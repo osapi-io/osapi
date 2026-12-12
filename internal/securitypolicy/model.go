@@ -96,11 +96,6 @@ var (
 	apparmorFamilies = []behavior.PlatformName{family.Debian}
 )
 
-// secretPaths are paths that a collector looks at but that the policy of
-// the agent never lets it read. Only root can read them, and the agent
-// does not run as root.
-var secretPaths = []string{"/etc/shadow", "/etc/gshadow"}
-
 // programNeeds is what a program that the agent runs does past its run:
 // the files that it reads, the sockets that it connects to, and the services
 // of D-Bus that it calls. Each Run of the model adds the needs of its
@@ -243,7 +238,10 @@ func Model(
 ) []Rule {
 	var rules []Rule
 	add := func(a Access, target, from string) {
-		if target == "" || slices.Contains(secretPaths, target) {
+		// A collector looks at a file that only root can read, such as
+		// /etc/shadow. The agent is not root, and its policy never lets it
+		// read one.
+		if target == "" || behavior.RootOnly(target) {
 			return
 		}
 		if slices.ContainsFunc(
