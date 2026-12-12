@@ -111,7 +111,10 @@ has `osapi.behavior.changed`.
 A span has the error status when its work failed: a failed job, a command that
 failed, or a `job.collect` with no answer. A host that skips a job is not an
 error. Its `job.process` has `job.status` `skipped` and a `job.skipped` event
-with the reason.
+with the reason. The `job.process` span of a job that fails with the cause
+`not_found` does not have the error status, because the job tells that the item
+is not on the host. It has `job.status` `failed` and a `job.not_found` event
+with the message.
 
 The health endpoints and the files of the UI have no spans. A probe and the UI
 call them each few seconds, and their traces would hide the traces of the jobs.

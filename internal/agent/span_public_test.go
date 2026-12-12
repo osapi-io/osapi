@@ -135,6 +135,40 @@ func (s *SpanPublicTestSuite) TestRecordOutcome() {
 			},
 		},
 		{
+			name: "when the job fails with another cause marks the span as an error",
+			response: job.Response{
+				Status:    types.AgentJobStatusFailed,
+				Error:     "service not managed",
+				ErrorCode: job.ErrorCodeNotManaged,
+			},
+			requestType: types.JobTypeModify,
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(map[string]string{"job.status": "failed"}, attrs(span.Attributes()))
+				s.Equal(codes.Error, span.Status().Code)
+				s.Equal("service not managed", span.Status().Description)
+				s.Empty(span.Events())
+			},
+		},
+		{
+			name: "when the item is not found adds an event and is not an error",
+			response: job.Response{
+				Status:    types.AgentJobStatusFailed,
+				Error:     "service not found",
+				ErrorCode: job.ErrorCodeNotFound,
+			},
+			requestType: types.JobTypeQuery,
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Equal(map[string]string{"job.status": "failed"}, attrs(span.Attributes()))
+				s.Equal(codes.Unset, span.Status().Code)
+				s.Require().Len(span.Events(), 1)
+				s.Equal("job.not_found", span.Events()[0].Name)
+				s.Equal(
+					map[string]string{"job.error": "service not found"},
+					attrs(span.Events()[0].Attributes),
+				)
+			},
+		},
+		{
 			name: "when the host skips adds an event and is not an error",
 			response: job.Response{
 				Status: types.AgentJobStatusSkipped,
