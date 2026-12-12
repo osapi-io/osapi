@@ -90,8 +90,12 @@ var ErrConfigNoJoin = errors.New("the config of the agent has no NATS join strin
 var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +
 	"read the log of osapi-nats")
 
-// waitFor is how long the install waits for NATS to make its files at its
-// first start.
+// ErrControllerNotReady is a controller that did not make its key in time.
+var ErrControllerNotReady = errors.New("the controller did not make its key: " +
+	"read the log of osapi-controller")
+
+// waitFor is how long the install waits for NATS, and for the controller,
+// to make its files at its first start.
 var waitFor = time.Minute
 
 // readFile reads the file name in dir, which a different user can write,
@@ -444,8 +448,41 @@ func (r *run) controller(
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
+	if err := r.component(ctx, controllerUnit, controllerConfig(creds, in.URL), units); err != nil {
+		return err
+	}
 
-	return r.component(ctx, controllerUnit, controllerConfig(creds, in.URL), units)
+	return r.controllerKey(ctx)
+}
+
+// controllerKey copies the public key of the controller to the key
+// directory of NATS, owner osapi-nats and mode 0644, after the controller
+// made it at its first start: NATS takes a record of the rotation of its
+// certificate only when a key that it trusts signed it
+// (osapi-io/osapi#2257). A host with no NATS has no key directory of NATS,
+// and gets no copy.
+func (r *run) controllerKey(
+	ctx context.Context,
+) error {
+	// The read of the credentials of NATS, under this directory, already
+	// failed on each error but one that it is not there.
+	if _, err := r.l.fs.Stat(NATSKeyDir); err != nil {
+		return nil
+	}
+	if !r.l.wait(ctx, filepath.Join(ControllerKeyDir, controllerPub)) {
+		return ErrControllerNotReady
+	}
+	data, err := readFile(ctx, ControllerKeyDir, controllerPub)
+	if err != nil {
+		return err
+	}
+	u := initsys.NATSUser
+	_, err = r.file(ctx, fileItem{
+		path: filepath.Join(NATSKeyDir, controllerPub), body: data,
+		mode: "0644", owner: u, group: u,
+	})
+
+	return err
 }
 
 // agent makes the groups, the user, the directories, the config, the

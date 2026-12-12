@@ -121,9 +121,36 @@ func (r *run) planController(
 		return err
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
+	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL),
+		controllerUnits(in.Binary, statErr == nil)); err != nil {
+		return err
+	}
 
-	return r.planService(ctx, controllerUnit, controllerConfig(false, in.URL),
-		controllerUnits(in.Binary, statErr == nil))
+	return r.planControllerKey(ctx)
+}
+
+// planControllerKey is the plan of the copy of the public key of the
+// controller for NATS. A controller that did not make its key yet has none
+// to plan: Install copies it after the controller starts.
+func (r *run) planControllerKey(
+	ctx context.Context,
+) error {
+	if _, err := r.l.fs.Stat(NATSKeyDir); err != nil {
+		return nil
+	}
+	if _, err := r.l.fs.Stat(filepath.Join(ControllerKeyDir, controllerPub)); err != nil {
+		return nil
+	}
+	data, err := readFile(ctx, ControllerKeyDir, controllerPub)
+	if err != nil {
+		return err
+	}
+	u := initsys.NATSUser
+
+	return r.planFile(ctx, fileItem{
+		path: filepath.Join(NATSKeyDir, controllerPub), body: data,
+		mode: "0644", owner: u, group: u,
+	})
 }
 
 // planCredentials is the plan of the copy of the credentials of NATS. A

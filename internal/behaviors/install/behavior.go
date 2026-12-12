@@ -134,6 +134,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"file update, service create or update, service enable and start, and for the agent "+
 			"sysctl create for the range of ping. It waits for NATS to make its certificate "+
 			"and its credentials, and copies the credentials that the controller uses. It "+
+			"waits for the controller to make its key, and copies its public key, "+
+			"controller.pub, to the key directory of NATS on the same host. It "+
 			"writes the config of a component only when the host does not have it. It "+
 			"refuses a join string when the host has the config of the agent. It refuses a "+
 			"join string that is not a NATS join string (nats:// or tls://), and a config of "+
