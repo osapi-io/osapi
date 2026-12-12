@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
+	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -53,12 +54,14 @@ func provide(
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
 	key controllerkey.Deps,
+	cond conditions.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
 		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
 		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
 		reconciler.Provide(controllerkey.Reconciler, func() controllerkey.Deps { return key }),
+		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return cond }),
 	)
 }
 
@@ -92,7 +95,11 @@ func startReconcilers(
 		stale.Admission, stale.After = enrolled.watcher, after
 	}
 	key := controllerkey.Deps{Rotation: enrolled.rotation}
-	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale, key); err != nil {
+	// The conditions reconciler keeps what it sent in the reconcile bucket,
+	// so a new leader does not send it again.
+	cond := conditions.Deps{Store: conn.NATS, Registry: conn.RegistryBucket, Records: kv.Bucket}
+	cond.Notifier, cond.Renotify = notifier(log, cfg.Controller.Notifications)
+	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale, key, cond); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()

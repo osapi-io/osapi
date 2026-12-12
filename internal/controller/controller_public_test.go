@@ -47,6 +47,7 @@ import (
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -239,6 +240,8 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		// wantStaleAfter is the delete_after that the stale-machine
 		// reconciler gets, with the admission watcher; zero is none.
 		wantStaleAfter time.Duration
+		// wantNotify is a conditions reconciler with a notifier.
+		wantNotify bool
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -297,6 +300,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				controller.WithMeterProvider(sdkmetric.NewMeterProvider()),
 			},
 			wantStaleAfter: 720 * time.Hour,
+			wantNotify:     true,
 		},
 		{
 			name: "when the join is in operator mode serves renewals",
@@ -370,7 +374,13 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
 				controller.SetProvideFn(
-					func(hostname.Deps, revocation.Deps, stalemachine.Deps, controllerkey.Deps) error {
+					func(
+						hostname.Deps,
+						revocation.Deps,
+						stalemachine.Deps,
+						controllerkey.Deps,
+						conditions.Deps,
+					) error {
 						return errors.New("the deps of the reconciler are wrong")
 					},
 				)
@@ -517,15 +527,17 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			// sets its own provide replaces this one.
 			var stale stalemachine.Deps
 			var key controllerkey.Deps
+			var cond conditions.Deps
 			controller.SetProvideFn(func(
 				host hostname.Deps,
 				revoke revocation.Deps,
 				st stalemachine.Deps,
 				k controllerkey.Deps,
+				c conditions.Deps,
 			) error {
-				stale, key = st, k
+				stale, key, cond = st, k, c
 
-				return controller.ExportProvide(host, revoke, st, k)
+				return controller.ExportProvide(host, revoke, st, k, c)
 			})
 
 			cfg := tc.cfg()
@@ -548,6 +560,10 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.Equal(tc.wantStaleAfter > 0, stale.Admission != nil)
 			s.NotNil(stale.Seen)
 			s.NotNil(key.Rotation)
+			s.Equal(tc.wantNotify, cond.Notifier != nil)
+			s.NotNil(cond.Store)
+			s.Equal("test-agent-registry", cond.Registry)
+			s.Equal("test-reconcile", cond.Records)
 			c.Stop(context.Background())
 		})
 	}

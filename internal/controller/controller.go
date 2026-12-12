@@ -19,7 +19,7 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package controller runs the controller process: the REST API, and the
-// watchers and the heartbeat that run beside it.
+// reconcilers, the watchers and the heartbeat that run beside it.
 package controller
 
 import (
@@ -83,9 +83,8 @@ func WithMeterProvider(
 }
 
 // New connects to NATS as cfg.Controller.NATS tells, and makes the REST API
-// with each handler. It starts the heartbeat, and the enrollment and
-// condition watchers that cfg turns on. They run until ctx ends. Start serves
-// the API.
+// with each handler. It starts the heartbeat, the enrollment watcher and the
+// reconcilers. They run until ctx ends. Start serves the API.
 func New(
 	ctx context.Context,
 	log *slog.Logger,
@@ -252,7 +251,6 @@ func newController(
 		cfg.Agent.ProcessConditions,
 		controllerCrypto(cfg),
 	)
-	startConditionWatcher(ctx, log, conn.NATS, conn.RegistryBucket, cfg.Controller.Notifications)
 
 	return &Controller{
 		api:           srv,

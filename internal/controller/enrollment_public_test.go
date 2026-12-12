@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -67,10 +68,11 @@ func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
 		revoke revocation.Deps,
 		stale stalemachine.Deps,
 		key controllerkey.Deps,
+		cond conditions.Deps,
 	) error {
 		got = revoke
 
-		return controller.ExportProvide(host, revoke, stale, key)
+		return controller.ExportProvide(host, revoke, stale, key, cond)
 	})
 
 	return &got

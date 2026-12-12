@@ -21,7 +21,6 @@
 package controller
 
 import (
-	"context"
 	"log/slog"
 	"time"
 
@@ -29,17 +28,15 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/notify"
 )
 
-// startConditionWatcher watches the registry bucket for condition changes,
-// and logs each one, if cfg turns notifications on.
-func startConditionWatcher(
-	ctx context.Context,
+// notifier is the notifier of the conditions reconciler, and its renotify
+// interval, when cfg turns notifications on. It is nil when they are off,
+// and then the reconciler sends nothing.
+func notifier(
 	log *slog.Logger,
-	registry notify.Registry,
-	registryBucket string,
 	cfg config.NotificationsConfig,
-) {
-	if !cfg.Enabled || registryBucket == "" {
-		return
+) (notify.Notifier, time.Duration) {
+	if !cfg.Enabled {
+		return nil, 0
 	}
 
 	var renotify time.Duration
@@ -56,12 +53,5 @@ func startConditionWatcher(
 		}
 	}
 
-	watcher := notify.NewWatcher(
-		registry,
-		registryBucket,
-		notify.NewLogNotifier(log),
-		log,
-		renotify,
-	)
-	background(ctx, log, "condition watcher", watcher.Start)
+	return notify.NewLogNotifier(log), renotify
 }

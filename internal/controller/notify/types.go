@@ -18,9 +18,9 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package notify provides a pluggable condition notification system that
-// watches the registry KV bucket for component condition transitions and
-// dispatches events via configurable notifiers.
+// Package notify is the condition notifications: the event of a condition
+// that starts or ends, and the notifiers that send it. The conditions
+// reconciler finds each event in the registry.
 package notify
 
 import (

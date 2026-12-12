@@ -21,18 +21,15 @@
 package controller_test
 
 import (
-	"context"
 	"log/slog"
 	"testing"
 	"time"
 
-	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
-	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
-	notifymocks "github.com/osapi-io/osapi/internal/controller/notify/mocks"
+	"github.com/osapi-io/osapi/internal/controller/notify"
 )
 
 type NotifyPublicTestSuite struct {
@@ -45,63 +42,37 @@ func TestNotifyPublicTestSuite(
 	suite.Run(t, new(NotifyPublicTestSuite))
 }
 
-func (s *NotifyPublicTestSuite) TestStartConditionWatcher() {
+func (s *NotifyPublicTestSuite) TestNotifier() {
 	tests := []struct {
-		name      string
-		cfg       config.NotificationsConfig
-		registry  bool
-		wantWatch bool
+		name         string
+		cfg          config.NotificationsConfig
+		wantNotifier bool
+		wantRenotify time.Duration
 	}{
-		{name: "when notifications are off starts nothing", registry: true},
+		{name: "when notifications are off gives no notifier"},
 		{
-			name: "when there is no registry starts nothing",
-			cfg:  config.NotificationsConfig{Enabled: true},
+			name:         "when the renotify interval is valid gives the log notifier with it",
+			cfg:          config.NotificationsConfig{Enabled: true, RenotifyInterval: "1m"},
+			wantNotifier: true,
+			wantRenotify: time.Minute,
 		},
 		{
-			name:      "when the renotify interval is valid starts the watcher",
-			cfg:       config.NotificationsConfig{Enabled: true, RenotifyInterval: "1m"},
-			registry:  true,
-			wantWatch: true,
-		},
-		{
-			name:      "when the renotify interval is not valid starts the watcher without it",
-			cfg:       config.NotificationsConfig{Enabled: true, RenotifyInterval: "soon"},
-			registry:  true,
-			wantWatch: true,
+			name:         "when the renotify interval is not valid gives the log notifier without it",
+			cfg:          config.NotificationsConfig{Enabled: true, RenotifyInterval: "soon"},
+			wantNotifier: true,
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
+			got, renotify := controller.ExportNotifier(slog.Default(), tc.cfg)
 
-			registry := notifymocks.NewMockRegistry(gomock.NewController(s.T()))
-			bucket := ""
-			watched := make(chan struct{})
-			if tc.registry {
-				bucket = "registry"
-				if tc.wantWatch {
-					// The watcher stops at once with this error, and
-					// background logs it.
-					registry.EXPECT().KVWatch(gomock.Any(), "registry", ">").DoAndReturn(
-						func(context.Context, string, string, ...jetstream.WatchOpt) (<-chan jetstream.KeyValueEntry, error) {
-							close(watched)
-							return nil, errBoom
-						},
-					)
-				}
+			if tc.wantNotifier {
+				s.IsType(&notify.LogNotifier{}, got)
+			} else {
+				s.Nil(got)
 			}
-
-			controller.ExportStartConditionWatcher(ctx, slog.Default(), registry, bucket, tc.cfg)
-
-			if tc.wantWatch {
-				select {
-				case <-watched:
-				case <-time.After(5 * time.Second):
-					s.Fail("the watcher did not start")
-				}
-			}
+			s.Equal(tc.wantRenotify, renotify)
 		})
 	}
 }

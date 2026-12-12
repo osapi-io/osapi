@@ -38,11 +38,12 @@ type Config struct {
 }
 
 // NotificationsConfig holds settings for the pluggable condition notification
-// system. When Enabled is true, a Watcher monitors the registry KV bucket and
-// dispatches ConditionEvents via the configured Notifier.
+// system. When Enabled is true, the conditions reconciler sends each
+// ConditionEvent that it finds in the registry KV bucket through the
+// configured Notifier.
 type NotificationsConfig struct {
-	// Enabled activates the condition watcher and notifier.
-	Enabled bool `mapstructure:"enabled" doc:"Enable the condition watcher and notifier."`
+	// Enabled turns on the notifications of the conditions reconciler.
+	Enabled bool `mapstructure:"enabled" doc:"Send the notifications of the conditions reconciler."`
 	// Notifier selects the notification backend: "log" (default).
 	Notifier string `mapstructure:"notifier" doc:"Notifier backend: 'log' (default)." validate:"omitempty,oneof=log"`
 	// RenotifyInterval is how often to re-fire active conditions.

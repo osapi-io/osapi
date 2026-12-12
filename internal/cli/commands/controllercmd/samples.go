@@ -58,10 +58,11 @@ var StartLogs = []command.LogLine{
 	},
 	{
 		Level: slog.LevelInfo,
-		Msg:   "condition watcher started",
+		Msg:   "took the lease of a reconciler",
 		Attrs: []slog.Attr{
 			slog.String("component", "controller"),
-			slog.String("subsystem", "controller.notify"),
+			slog.String("subsystem", "controller.reconciler"),
+			slog.String("name", "conditions"),
 		},
 	},
 	{

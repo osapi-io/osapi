@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/labstack/echo/v5"
@@ -44,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -185,15 +187,12 @@ func ExportSubComponents(
 	return subComponents(cfg)
 }
 
-// ExportStartConditionWatcher calls startConditionWatcher.
-func ExportStartConditionWatcher(
-	ctx context.Context,
+// ExportNotifier calls notifier.
+func ExportNotifier(
 	log *slog.Logger,
-	registry notify.Registry,
-	registryBucket string,
 	cfg config.NotificationsConfig,
-) {
-	startConditionWatcher(ctx, log, registry, registryBucket, cfg)
+) (notify.Notifier, time.Duration) {
+	return notifier(log, cfg)
 }
 
 // ExportBackground calls background.
@@ -221,7 +220,13 @@ func ResetHostnameFn() {
 // SetProvideFn replaces how the controller gives each reconciler its
 // deps.
 func SetProvideFn(
-	fn func(hostname.Deps, revocation.Deps, stalemachine.Deps, controllerkey.Deps) error,
+	fn func(
+		hostname.Deps,
+		revocation.Deps,
+		stalemachine.Deps,
+		controllerkey.Deps,
+		conditions.Deps,
+	) error,
 ) {
 	provideFn = fn
 }
@@ -232,8 +237,9 @@ func ExportProvide(
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
 	key controllerkey.Deps,
+	cond conditions.Deps,
 ) error {
-	return provide(host, revoke, stale, key)
+	return provide(host, revoke, stale, key, cond)
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler
