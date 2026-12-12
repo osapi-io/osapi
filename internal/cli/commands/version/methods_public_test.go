@@ -34,13 +34,27 @@ type MethodsPublicTestSuite struct {
 }
 
 func (s *MethodsPublicTestSuite) TestVersion() {
-	want := version.Info{Version: "v1.2.3", Commit: "abc", Platform: "linux/amd64"}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the build info",
+			validateFunc: func() {
+				want := version.Info{Version: "v1.2.3", Commit: "abc", Platform: "linux/amd64"}
 
-	got, err := version.Version(context.Background(),
-		version.Deps{Build: func() version.Info { return want }}, version.Input{})
+				got, err := version.Version(context.Background(),
+					version.Deps{Build: func() version.Info { return want }}, version.Input{})
 
-	s.Require().NoError(err)
-	s.Equal(want, got)
+				s.Require().NoError(err)
+				s.Equal(want, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

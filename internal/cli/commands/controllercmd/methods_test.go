@@ -42,7 +42,21 @@ func (sick) CheckHealth(context.Context) error              { return errors.New(
 func (sick) SubComponents() map[string]job.SubComponentInfo { return nil }
 
 func (s *MethodsTestSuite) TestReadiness() {
-	s.EqualError(readiness(sick{})(context.Background()), "no KV")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the KV is not there, it is the error",
+			validateFunc: func() {
+				s.EqualError(readiness(sick{})(context.Background()), "no KV")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsTestSuite(t *testing.T) {

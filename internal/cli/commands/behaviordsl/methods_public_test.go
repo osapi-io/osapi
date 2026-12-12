@@ -452,59 +452,142 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	s.Require().NoError(os.WriteFile(filepath.Join(all, "all.go"),
 		[]byte("// Package all registers every behavior.\npackage all\n\nimport (\n)\n"), 0o644))
 
-	got, err := behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
-		Name: "scaffoldtesta", Description: "The neighbor table", Root: root,
-	})
-	s.Require().NoError(err)
-	s.NotEmpty(got.Files)
-	s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtesta")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the root is given, the files go there",
+			validateFunc: func() {
+				got, err := behaviordsl.Create(
+					context.Background(),
+					s.deps(),
+					behaviordsl.CreateInput{
+						Name: "scaffoldtesta", Description: "The neighbor table", Root: root,
+					},
+				)
+				s.Require().NoError(err)
+				s.NotEmpty(got.Files)
+				s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtesta")
+			},
+		},
+		{
+			name: "when no root is given, the files go in the module of the directory",
+			validateFunc: func() {
+				s.T().Chdir(root)
+				got, err := behaviordsl.Create(context.Background(), s.deps(),
+					behaviordsl.CreateInput{Name: "scaffoldtestb", Description: "The message"})
+				s.Require().NoError(err)
+				s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtestb")
+			},
+		},
+		{
+			name: "when the name is not valid, it is an error",
+			validateFunc: func() {
+				_, err := behaviordsl.Create(context.Background(), s.deps(),
+					behaviordsl.CreateInput{Name: "Bad", Description: "x", Root: root})
+				s.Error(err)
+			},
+		},
+		{
+			name: "when it requires a behavior, the next steps call it",
+			validateFunc: func() {
+				s.T().Chdir(root)
+				got, err := behaviordsl.Create(
+					context.Background(),
+					s.deps(),
+					behaviordsl.CreateInput{
+						Name:        "scaffoldtestc",
+						Description: "The NTP config",
+						Requires:    []string{"managedfile"},
+					},
+				)
+				s.Require().NoError(err)
+				s.Contains(got.Next[2].Step, "call managedfile with behavior.Call in "+
+					"internal/behaviors/scaffoldtestc/linux.go")
+			},
+		},
+		{
+			name: "when it requires a behavior that is not registered, it is an error",
+			validateFunc: func() {
+				s.T().Chdir(root)
+				_, err := behaviordsl.Create(
+					context.Background(),
+					s.deps(),
+					behaviordsl.CreateInput{
+						Name: "chrony", Description: "x", Requires: []string{"nosuch"},
+					},
+				)
+				s.ErrorContains(err, `requires "nosuch", which is not a registered behavior`)
+			},
+		},
+	}
 
-	s.T().Chdir(root)
-	got, err = behaviordsl.Create(context.Background(), s.deps(),
-		behaviordsl.CreateInput{Name: "scaffoldtestb", Description: "The message"})
-	s.Require().NoError(err)
-	s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtestb")
-
-	_, err = behaviordsl.Create(context.Background(), s.deps(),
-		behaviordsl.CreateInput{Name: "Bad", Description: "x", Root: root})
-	s.Error(err)
-
-	got, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
-		Name: "scaffoldtestc", Description: "The NTP config", Requires: []string{"managedfile"},
-	})
-	s.Require().NoError(err)
-	s.Contains(got.Next[2].Step, "call managedfile with behavior.Call in "+
-		"internal/behaviors/scaffoldtestc/linux.go")
-
-	_, err = behaviordsl.Create(context.Background(), s.deps(), behaviordsl.CreateInput{
-		Name: "chrony", Description: "x", Requires: []string{"nosuch"},
-	})
-	s.ErrorContains(err, `requires "nosuch", which is not a registered behavior`)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	got, err := behaviordsl.Spec(context.Background(), s.deps(), behaviordsl.SpecInput{})
-	s.Require().NoError(err)
-	s.NotEmpty(got.Kinds)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it lists the kinds of a behavior",
+			validateFunc: func() {
+				got, err := behaviordsl.Spec(
+					context.Background(),
+					s.deps(),
+					behaviordsl.SpecInput{},
+				)
+				s.Require().NoError(err)
+				s.NotEmpty(got.Kinds)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
-	d := s.deps()
-	d.Validate = func() []behavior.Problem { return nil }
-	got, err := behaviordsl.Validate(context.Background(), d, behaviordsl.ValidateInput{})
-	s.Require().NoError(err)
-	s.True(got.Valid)
-
-	d.Validate = func() []behavior.Problem {
-		return []behavior.Problem{
-			{Behavior: "x", Rule: "r", Message: "m", Fix: "f"},
-			{Behavior: "y", Rule: "s"},
-		}
+	tests := []struct {
+		name         string
+		problems     []behavior.Problem
+		validateFunc func(got behaviordsl.ValidateOutput, err error)
+	}{
+		{
+			name: "when no rule breaks, it is valid",
+			validateFunc: func(got behaviordsl.ValidateOutput, err error) {
+				s.Require().NoError(err)
+				s.True(got.Valid)
+			},
+		},
+		{
+			name: "when a rule breaks, it fails with the fix of each rule that has one",
+			problems: []behavior.Problem{
+				{Behavior: "x", Rule: "r", Message: "m", Fix: "f"},
+				{Behavior: "y", Rule: "s"},
+			},
+			validateFunc: func(got behaviordsl.ValidateOutput, err error) {
+				s.ErrorIs(err, command.FailedError{})
+				s.False(got.Valid)
+				s.Equal(map[string]any{"r": "f"}, got.Fixes)
+			},
+		},
 	}
-	got, err = behaviordsl.Validate(context.Background(), d, behaviordsl.ValidateInput{})
-	s.ErrorIs(err, command.FailedError{})
-	s.False(got.Valid)
-	s.Equal(map[string]any{"r": "f"}, got.Fixes)
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			d := s.deps()
+			d.Validate = func() []behavior.Problem { return tc.problems }
+			tc.validateFunc(
+				behaviordsl.Validate(context.Background(), d, behaviordsl.ValidateInput{}),
+			)
+		})
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

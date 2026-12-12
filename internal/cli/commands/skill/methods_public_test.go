@@ -59,18 +59,36 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	got, err := skill.List(context.Background(), s.deps, skill.ListInput{})
-	s.Require().NoError(err)
-	s.Require().Len(got.Items, 1)
-	s.Equal("osapi", got.Items[0].Name)
-	s.True(got.Items[0].Init)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it lists each skill, and whether it is installed",
+			validateFunc: func() {
+				got, err := skill.List(context.Background(), s.deps, skill.ListInput{})
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal("osapi", got.Items[0].Name)
+				s.True(got.Items[0].Init)
+			},
+		},
+		{
+			name: "when the installed skills cannot be read, it is an error",
+			validateFunc: func() {
+				_, err := skill.List(
+					context.Background(),
+					skill.Deps{Installed: unreadable{}, Dev: fstest.MapFS{}},
+					skill.ListInput{},
+				)
+				s.Error(err)
+			},
+		},
+	}
 
-	_, err = skill.List(
-		context.Background(),
-		skill.Deps{Installed: unreadable{}, Dev: fstest.MapFS{}},
-		skill.ListInput{},
-	)
-	s.Error(err)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {

@@ -89,15 +89,33 @@ func (s *CommandPublicTestSuite) TestReadFile() {
 		Error: func(err error) { reported = err },
 	}))
 
-	path := filepath.Join(s.T().TempDir(), "a.conf")
-	s.Require().NoError(os.WriteFile(path, []byte("data"), 0o600))
-	data, ok := command.ReadFile(path)
-	s.True(ok)
-	s.Equal("data", string(data))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the file is there, it is the data",
+			validateFunc: func() {
+				path := filepath.Join(s.T().TempDir(), "a.conf")
+				s.Require().NoError(os.WriteFile(path, []byte("data"), 0o600))
+				data, ok := command.ReadFile(path)
+				s.True(ok)
+				s.Equal("data", string(data))
+			},
+		},
+		{
+			name: "when the file is missing, it reports the error",
+			validateFunc: func() {
+				_, ok := command.ReadFile(filepath.Join(s.T().TempDir(), "missing"))
+				s.False(ok)
+				s.ErrorContains(reported, "missing")
+			},
+		},
+	}
 
-	_, ok = command.ReadFile(filepath.Join(s.T().TempDir(), "missing"))
-	s.False(ok)
-	s.ErrorContains(reported, "missing")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *CommandPublicTestSuite) TestStrings() {
@@ -121,21 +139,45 @@ func (s *CommandPublicTestSuite) TestStrings() {
 }
 
 func (s *CommandPublicTestSuite) TestReport() {
-	var reported error
-	s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
-		Error: func(err error) { reported = err },
-	}))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the error goes to the Error of the deps",
+			validateFunc: func() {
+				var reported error
+				s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
+					Error: func(err error) { reported = err },
+				}))
 
-	command.Report(errors.New("api error (404): not found"))
+				command.Report(errors.New("api error (404): not found"))
 
-	s.EqualError(reported, "api error (404): not found")
+				s.EqualError(reported, "api error (404): not found")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *CommandPublicTestSuite) TestTraceID() {
-	command.SetTraceID("4bf92f3577b34da6a3ce929d0e0e4736")
-	s.Equal("4bf92f3577b34da6a3ce929d0e0e4736", command.TraceID())
-	command.SetTraceID("")
-	s.Empty(command.TraceID())
+	tests := []struct {
+		name string
+		id   string
+	}{
+		{name: "when a trace is set, it is its ID", id: "4bf92f3577b34da6a3ce929d0e0e4736"},
+		{name: "when no trace is set, it is empty"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			command.SetTraceID(tc.id)
+			s.Equal(tc.id, command.TraceID())
+		})
+	}
 }
 
 func (s *CommandPublicTestSuite) TestOutput() {

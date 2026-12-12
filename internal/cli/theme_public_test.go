@@ -121,12 +121,26 @@ func (suite *ThemePublicTestSuite) TestRoleHelpers() {
 }
 
 func (suite *ThemePublicTestSuite) TestFileWriter() {
-	// A file that is not a terminal renders plain.
-	f, err := os.CreateTemp(suite.T().TempDir(), "out")
-	suite.Require().NoError(err)
-	defer func() { _ = f.Close() }()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the writer is a file and not a terminal, it renders plain",
+			validateFunc: func() {
+				// A file that is not a terminal renders plain.
+				f, err := os.CreateTemp(suite.T().TempDir(), "out")
+				suite.Require().NoError(err)
+				defer func() { _ = f.Close() }()
 
-	assert.Equal(suite.T(), "x", cli.Mute(f, "x"))
+				assert.Equal(suite.T(), "x", cli.Mute(f, "x"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (suite *ThemePublicTestSuite) TestHeading() {
@@ -425,20 +439,58 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 }
 
 func (suite *ThemePublicTestSuite) TestPrintJSON() {
-	assert.Equal(
-		suite.T(),
-		"{\"a\":1}\n",
-		captureStdout(func() { cli.PrintJSON([]byte(`{"a":1}`)) }),
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it prints the JSON and a new line",
+			validateFunc: func() {
+				assert.Equal(
+					suite.T(),
+					"{\"a\":1}\n",
+					captureStdout(func() { cli.PrintJSON([]byte(`{"a":1}`)) }),
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestTreeCell holds the rows of a tree in a table: the tree lines keep
 // their spacing, and they are dim in any column.
 func (suite *ThemePublicTestSuite) TestTreeCell() {
-	suite.Equal("job.publish", ansi(cli.ExportRenderCell("SPAN", "job.publish")))
-	suite.Equal("│  └─ job.process", ansi(cli.ExportRenderCell("SPAN", "│  └─ job.process")))
-	suite.Equal("└─ api", ansi(cli.ExportRenderCell("TYPE", "└─ api")))
-	suite.Equal("   x", ansi(cli.ExportRenderCell("TYPE", "   x")))
+	tests := []struct {
+		name   string
+		column string
+		cell   string
+	}{
+		{
+			name:   "when a cell has no tree lines, it is the cell",
+			column: "SPAN",
+			cell:   "job.publish",
+		},
+		{
+			name:   "when a cell has tree lines, they keep their spacing",
+			column: "SPAN",
+			cell:   "│  └─ job.process",
+		},
+		{
+			name:   "when a cell of a different column has tree lines, they stay",
+			column: "TYPE",
+			cell:   "└─ api",
+		},
+		{name: "when a cell starts with spaces, they stay", column: "TYPE", cell: "   x"},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			suite.Equal(tc.cell, ansi(cli.ExportRenderCell(tc.column, tc.cell)))
+		})
+	}
 }
 
 func (suite *ThemePublicTestSuite) TestTreeSpacingIsKept() {

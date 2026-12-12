@@ -131,9 +131,29 @@ func (s *LocalPublicTestSuite) SetupSuite() {
 }
 
 func (s *LocalPublicTestSuite) TestParentValues() {
-	s.Equal(command.KnownParents(), command.ParentAgent.Values())
-	s.True(command.ParentNATS.Valid())
-	s.False(command.Parent("node").Valid())
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the values are the known parents",
+			validateFunc: func() {
+				s.Equal(command.KnownParents(), command.ParentAgent.Values())
+			},
+		},
+		{
+			name:         "when the parent is known, it is valid",
+			validateFunc: func() { s.True(command.ParentNATS.Valid()) },
+		},
+		{
+			name:         "when the parent is not known, it is not valid",
+			validateFunc: func() { s.False(command.Parent("node").Valid()) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LocalPublicTestSuite) TestDefine() {
@@ -189,13 +209,29 @@ func (s *LocalPublicTestSuite) TestDefine() {
 }
 
 func (s *LocalPublicTestSuite) TestConfig() {
-	type section struct{ Port int }
-	command.Register(command.Define("zzowner", "O", command.Config("zzsection", section{Port: 1})))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the section is a setting of its group, with its defaults",
+			validateFunc: func() {
+				type section struct{ Port int }
+				command.Register(
+					command.Define("zzowner", "O", command.Config("zzsection", section{Port: 1})),
+				)
 
-	got, ok := settings.Of("zzsection")
-	s.Require().True(ok)
-	s.Equal("zzowner", got.By)
-	s.Equal(section{Port: 1}, got.Defaults)
+				got, ok := settings.Of("zzsection")
+				s.Require().True(ok)
+				s.Equal("zzowner", got.By)
+				s.Equal(section{Port: 1}, got.Defaults)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LocalPublicTestSuite) TestRegistry() {
@@ -237,14 +273,34 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 
 func (s *LocalPublicTestSuite) TestProvide() {
 	g := command.Define("zzprovide", "Provided", command.Uses[localDeps]())
-	_ = wiring.Take()
-	command.Provide(g, func() int { return 1 })
-	s.EqualError(
-		wiring.Take(),
-		"command: zzprovide uses command_test.localDeps, and Provide gives int",
-	)
-	command.Provide(g, func() localDeps { return localDeps{} })
-	s.NoError(wiring.Take())
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the provider gives a different type, it is a wiring error",
+			validateFunc: func() {
+				command.Provide(g, func() int { return 1 })
+				s.EqualError(
+					wiring.Take(),
+					"command: zzprovide uses command_test.localDeps, and Provide gives int",
+				)
+			},
+		},
+		{
+			name: "when the provider gives the type of the group, it is no error",
+			validateFunc: func() {
+				command.Provide(g, func() localDeps { return localDeps{} })
+				s.NoError(wiring.Take())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		_ = wiring.Take()
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LocalPublicTestSuite) TestRun() {
@@ -585,8 +641,26 @@ func (s *LocalPublicTestSuite) TestAudits() {
 }
 
 func (s *LocalPublicTestSuite) TestCheck() {
-	s.NoError(command.Check(context.Background(), greetIn{Name: "ann"}))
-	s.EqualError(command.Check(context.Background(), greetIn{}), "--name is required")
+	tests := []struct {
+		name    string
+		in      greetIn
+		wantErr string
+	}{
+		{name: "when each required flag is set, it passes", in: greetIn{Name: "ann"}},
+		{name: "when a required flag is missing, it names the flag", wantErr: "--name is required"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := command.Check(context.Background(), tc.in)
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
 }
 
 func (s *LocalPublicTestSuite) TestReadBack() {

@@ -344,39 +344,83 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	got, err := commanddsl.Spec(context.Background(), s.deps(), commanddsl.SpecInput{})
-	s.Require().NoError(err)
-	s.Equal(
-		sdktypes.Append(command.Spec).Sections(),
-		got.Kinds,
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the sections of a command",
+			validateFunc: func() {
+				got, err := commanddsl.Spec(context.Background(), s.deps(), commanddsl.SpecInput{})
+				s.Require().NoError(err)
+				s.Equal(
+					sdktypes.Append(command.Spec).Sections(),
+					got.Kinds,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestValidate runs last: a broken group, once registered, stays.
 func (s *MethodsPublicTestSuite) TestValidate() {
-	got, err := commanddsl.Validate(context.Background(), s.deps(), commanddsl.ValidateInput{})
-	s.Require().NoError(err)
-	s.True(got.Valid)
-	s.Positive(got.Local)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when each group keeps the rules, it is valid",
+			validateFunc: func() {
+				got, err := commanddsl.Validate(
+					context.Background(),
+					s.deps(),
+					commanddsl.ValidateInput{},
+				)
+				s.Require().NoError(err)
+				s.True(got.Valid)
+				s.Positive(got.Local)
+			},
+		},
+		{
+			name: "when a group breaks a rule, it fails with the problems and the fix of the rule",
+			validateFunc: func() {
+				command.Register(command.Define("zzbroken", "Broken", command.Uses[struct{}](),
+					command.Method[struct{}, widgetOut]("frob").Short("X").
+						Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) {
+							return widgetOut{}, nil
+						})))
+				got, err := commanddsl.Validate(
+					context.Background(),
+					s.deps(),
+					commanddsl.ValidateInput{},
+				)
+				s.ErrorIs(err, command.FailedError{})
+				s.False(got.Valid)
+				s.NotEmpty(got.Problems)
+				s.Contains(got.Fixes, command.RuleVerb)
+			},
+		},
+		{
+			// A method whose output has no schema breaks a rule, and method get
+			// says so too.
+			name: "when the output of a method has no schema, method get says so",
+			validateFunc: func() {
+				command.Register(command.Define("zzbadout", "Bad output", command.Uses[struct{}](),
+					command.Method[struct{}, chan int]("list").Short("List them")))
+				_, err := commanddsl.MethodGet(context.Background(), s.deps(),
+					commanddsl.MethodInput{Name: "zzbadout", Method: "list"})
+				s.ErrorContains(err, "zzbadout list output")
+			},
+		},
+	}
 
-	command.Register(command.Define("zzbroken", "Broken", command.Uses[struct{}](),
-		command.Method[struct{}, widgetOut]("frob").Short("X").
-			Handle(func(context.Context, struct{}, struct{}) (widgetOut, error) {
-				return widgetOut{}, nil
-			})))
-	got, err = commanddsl.Validate(context.Background(), s.deps(), commanddsl.ValidateInput{})
-	s.ErrorIs(err, command.FailedError{})
-
-	// A method whose output has no schema breaks a rule, and method get
-	// says so too.
-	command.Register(command.Define("zzbadout", "Bad output", command.Uses[struct{}](),
-		command.Method[struct{}, chan int]("list").Short("List them")))
-	_, mErr := commanddsl.MethodGet(context.Background(), s.deps(),
-		commanddsl.MethodInput{Name: "zzbadout", Method: "list"})
-	s.ErrorContains(mErr, "zzbadout list output")
-	s.False(got.Valid)
-	s.NotEmpty(got.Problems)
-	s.Contains(got.Fixes, command.RuleVerb)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

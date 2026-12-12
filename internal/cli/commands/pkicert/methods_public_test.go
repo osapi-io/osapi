@@ -118,53 +118,119 @@ func (s *MethodsPublicTestSuite) natsDeps() pkicert.Deps {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	s.Run("each certificate that can be read, with its days left", func() {
-		got, err := pkicert.List(context.Background(), s.deps(), pkicert.ListInput{})
-		s.Require().NoError(err)
-		s.Len(got.Items, 4)
-		s.Equal("not made", got.Items[3].State)
-		s.Equal("ok", got.Items[0].State)
-		s.Equal("api", got.Items[0].Name)
-		s.Equal("self-signed", got.Items[0].Source)
-		s.Greater(*got.Items[0].DaysLeft, 1800)
-		s.Nil(got.Items[3].DaysLeft)
-		s.Nil(got.Items[3].FIPS)
-		s.Contains(got.Items[0].Names, "localhost")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each certificate that can be read, with its days left",
+			validateFunc: func() {
+				got, err := pkicert.List(context.Background(), s.deps(), pkicert.ListInput{})
+				s.Require().NoError(err)
+				s.Len(got.Items, 4)
+				s.Equal("not made", got.Items[3].State)
+				s.Equal("ok", got.Items[0].State)
+				s.Equal("api", got.Items[0].Name)
+				s.Equal("self-signed", got.Items[0].Source)
+				s.Greater(*got.Items[0].DaysLeft, 1800)
+				s.Nil(got.Items[3].DaysLeft)
+				s.Nil(got.Items[3].FIPS)
+				s.Contains(got.Items[0].Names, "localhost")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
-	s.Run("one certificate", func() {
-		got, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "nats"})
-		s.Require().NoError(err)
-		s.Contains(got.Fingerprint, "SHA256:")
-	})
-	s.Run("a certificate that this host does not have", func() {
-		_, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "missing"})
-		s.ErrorIs(err, pkicert.ErrNotMade)
-		s.ErrorContains(err, "missing is not on this host")
-	})
-	s.Run("a name that is not a certificate", func() {
-		_, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "none"})
-		s.ErrorIs(err, pkicert.ErrNoCert)
-	})
-	s.Run("a list with a certificate that cannot be read", func() {
-		s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "nats.crt"), []byte("nope"), 0o644))
-		got, err := pkicert.List(context.Background(), s.deps(), pkicert.ListInput{})
-		s.Require().NoError(err)
-		s.Contains(got.Items[1].State, "unreadable: ")
-	})
-	s.Run("a file that is not a certificate", func() {
-		s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "nats.crt"), []byte("nope"), 0o644))
-		_, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "nats"})
-		s.ErrorContains(err, "no PEM certificate")
-	})
-	s.Run("PEM that is not a certificate", func() {
-		s.Require().NoError(os.WriteFile(filepath.Join(s.dir, "nats.crt"),
-			[]byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"), 0o644))
-		_, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "nats"})
-		s.Error(err)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "one certificate",
+			validateFunc: func() {
+				got, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "nats"},
+				)
+				s.Require().NoError(err)
+				s.Contains(got.Fingerprint, "SHA256:")
+			},
+		},
+		{
+			name: "a certificate that this host does not have",
+			validateFunc: func() {
+				_, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "missing"},
+				)
+				s.ErrorIs(err, pkicert.ErrNotMade)
+				s.ErrorContains(err, "missing is not on this host")
+			},
+		},
+		{
+			name: "a name that is not a certificate",
+			validateFunc: func() {
+				_, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "none"},
+				)
+				s.ErrorIs(err, pkicert.ErrNoCert)
+			},
+		},
+		{
+			name: "a list with a certificate that cannot be read",
+			validateFunc: func() {
+				s.Require().
+					NoError(os.WriteFile(filepath.Join(s.dir, "nats.crt"), []byte("nope"), 0o644))
+				got, err := pkicert.List(context.Background(), s.deps(), pkicert.ListInput{})
+				s.Require().NoError(err)
+				s.Contains(got.Items[1].State, "unreadable: ")
+			},
+		},
+		{
+			name: "a file that is not a certificate",
+			validateFunc: func() {
+				s.Require().
+					NoError(os.WriteFile(filepath.Join(s.dir, "nats.crt"), []byte("nope"), 0o644))
+				_, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "nats"},
+				)
+				s.ErrorContains(err, "no PEM certificate")
+			},
+		},
+		{
+			name: "PEM that is not a certificate",
+			validateFunc: func() {
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(s.dir, "nats.crt"),
+					[]byte(
+						"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+					),
+					0o644,
+				))
+				_, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "nats"},
+				)
+				s.Error(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // writeCert writes a self-signed certificate of key, signed with alg, as
@@ -237,176 +303,234 @@ func (s *MethodsPublicTestSuite) TestAlgorithms() {
 }
 
 func (s *MethodsPublicTestSuite) TestRotate() {
-	s.Run("a self-signed certificate is made again, and audited", func() {
-		before, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "api"})
-		s.Require().NoError(err)
-		got, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "api"},
-		)
-		s.Require().NoError(err)
-		s.NotEqual(before.Fingerprint, got.Cert.Fingerprint)
-		s.Contains(got.Next, "next handshake")
-		s.Contains(got.Next, "join tokens made from now")
-		s.Require().Len(s.entries, 1)
-		s.Equal("cert.rotate", s.entries[0].Action)
-	})
-	s.Run("a metrics certificate says only when it is served", func() {
-		d := s.deps()
-		d.Certs = func() []pki.CertSource {
-			cert, key := config.SelfSignedFiles(s.dir, "api")
-			return []pki.CertSource{{
-				Name: "controller-metrics", CertFile: cert, KeyFile: key, SelfSigned: true,
-			}}
-		}
-		got, err := pkicert.Rotate(
-			context.Background(),
-			d,
-			pkicert.RotateInput{Name: "controller-metrics"},
-		)
-		s.Require().NoError(err)
-		s.Equal("the server serves it at its next handshake", got.Next)
-	})
-	s.Run("the NATS certificate asks NATS for a rotation that the agents follow", func() {
-		d := s.natsDeps()
-		before, err := pkicert.Get(context.Background(), d, pkicert.GetInput{Name: "nats"})
-		s.Require().NoError(err)
-		served, err := d.Served(context.Background())
-		s.Require().NoError(err)
-		ctrl := gomock.NewController(s.T())
-		kv := mocks.NewMockKV(ctrl)
-		kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey).
-			Return(nil, jetstream.ErrKeyNotFound)
-		var rec pki.CertRecord
-		kv.EXPECT().KVCreate(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey, gomock.Any()).
-			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
-				s.Require().NoError(json.Unmarshal(data, &rec))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a self-signed certificate is made again, and audited",
+			validateFunc: func() {
+				before, err := pkicert.Get(
+					context.Background(),
+					s.deps(),
+					pkicert.GetInput{Name: "api"},
+				)
+				s.Require().NoError(err)
+				got, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "api"},
+				)
+				s.Require().NoError(err)
+				s.NotEqual(before.Fingerprint, got.Cert.Fingerprint)
+				s.Contains(got.Next, "next handshake")
+				s.Contains(got.Next, "join tokens made from now")
+				s.Require().Len(s.entries, 1)
+				s.Equal("cert.rotate", s.entries[0].Action)
+			},
+		},
+		{
+			name: "a metrics certificate says only when it is served",
+			validateFunc: func() {
+				d := s.deps()
+				d.Certs = func() []pki.CertSource {
+					cert, key := config.SelfSignedFiles(s.dir, "api")
+					return []pki.CertSource{{
+						Name: "controller-metrics", CertFile: cert, KeyFile: key, SelfSigned: true,
+					}}
+				}
+				got, err := pkicert.Rotate(
+					context.Background(),
+					d,
+					pkicert.RotateInput{Name: "controller-metrics"},
+				)
+				s.Require().NoError(err)
+				s.Equal("the server serves it at its next handshake", got.Next)
+			},
+		},
+		{
+			name: "the NATS certificate asks NATS for a rotation that the agents follow",
+			validateFunc: func() {
+				d := s.natsDeps()
+				before, err := pkicert.Get(context.Background(), d, pkicert.GetInput{Name: "nats"})
+				s.Require().NoError(err)
+				served, err := d.Served(context.Background())
+				s.Require().NoError(err)
+				ctrl := gomock.NewController(s.T())
+				kv := mocks.NewMockKV(ctrl)
+				kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
+				var rec pki.CertRecord
+				kv.EXPECT().
+					KVCreate(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey, gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+						s.Require().NoError(json.Unmarshal(data, &rec))
 
-				return 1, nil
-			})
-		// The highest serial goes in the reconcile bucket.
-		kv.EXPECT().KVGet(gomock.Any(), "osapi-reconcile", "certserial.nats").
-			Return(nil, jetstream.ErrKeyNotFound).Times(2)
-		kv.EXPECT().KVCreate(gomock.Any(), "osapi-reconcile", "certserial.nats", []byte("1")).
-			Return(uint64(1), nil)
-		closed := false
-		d.Dial = func(context.Context) (certrotation.KV, func(), error) {
-			return kv, func() { closed = true }, nil
-		}
-		got, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
-		s.Require().NoError(err)
-		s.True(closed)
-		s.Equal(
-			before.Fingerprint,
-			got.Cert.Fingerprint,
-		)
-		s.Empty(got.NextCert)
-		s.Contains(got.Next, "pki nats get")
-		s.True(rec.Requested())
-		s.Equal(served, rec.Current)
-		s.Require().Len(s.entries, 1)
-		s.Equal("fingerprint="+pki.CertFingerprint(served), s.entries[0].RequestSummary)
-	})
-	s.Run("the NATS certificate needs the controller's key", func() {
-		d := s.natsDeps()
-		d.Config.Controller.PKI.KeyDir = filepath.Join(s.dir, "none")
-		_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
-		s.ErrorContains(err, "run this on the controller's host")
-	})
-	s.Run("the NATS certificate that is not on this host", func() {
-		d := s.natsDeps()
-		s.Require().NoError(os.Remove(filepath.Join(s.dir, "nats.crt")))
-		_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
-		s.ErrorIs(err, os.ErrNotExist)
-	})
-	s.Run("the NATS certificate when NATS does not connect", func() {
-		d := s.natsDeps()
-		d.Dial = func(context.Context) (certrotation.KV, func(), error) {
-			return nil, nil, os.ErrDeadlineExceeded
-		}
-		_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
-		s.ErrorIs(err, os.ErrDeadlineExceeded)
-	})
-	s.Run("the NATS certificate when the record does not write", func() {
-		d := s.natsDeps()
-		ctrl := gomock.NewController(s.T())
-		kv := mocks.NewMockKV(ctrl)
-		kv.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(nil, os.ErrPermission)
-		d.Dial = func(context.Context) (certrotation.KV, func(), error) {
-			return kv, func() {}, nil
-		}
-		_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
-		s.ErrorIs(err, os.ErrPermission)
-	})
-	s.Run("a cert_file of the operator is refused", func() {
-		_, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "mine"},
-		)
-		s.ErrorIs(err, pkicert.ErrOperatorCert)
-	})
-	s.Run("a name that is not a certificate", func() {
-		_, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "none"},
-		)
-		s.ErrorIs(err, pkicert.ErrNoCert)
-	})
-	s.Run("a certificate whose directory cannot hold a new one", func() {
-		d := s.deps()
-		blocked := filepath.Join(s.dir, "file")
-		s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
-		d.Certs = func() []pki.CertSource {
-			return []pki.CertSource{{
-				Name: "x", CertFile: filepath.Join(blocked, "x.crt"),
-				KeyFile: filepath.Join(blocked, "x.key"), SelfSigned: true,
-			}}
-		}
-		_, err := pkicert.Rotate(
-			context.Background(),
-			d,
-			pkicert.RotateInput{Name: "x"},
-		)
-		s.Error(err)
-	})
-	s.Run("a certificate that cannot be made again", func() {
-		defer func(w func(string, []byte, os.FileMode) error) { config.SelfSignedWrite = w }(
-			config.SelfSignedWrite,
-		)
-		config.SelfSignedWrite = func(string, []byte, os.FileMode) error { return os.ErrPermission }
-		_, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "api"},
-		)
-		s.ErrorIs(err, os.ErrPermission)
-	})
-	s.Run("a new certificate that cannot be read", func() {
-		defer func(w func(string, []byte, os.FileMode) error) { config.SelfSignedWrite = w }(
-			config.SelfSignedWrite,
-		)
-		config.SelfSignedWrite = func(name string, _ []byte, perm os.FileMode) error {
-			return os.WriteFile(name, []byte("nope"), perm)
-		}
-		_, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "api"},
-		)
-		s.ErrorContains(err, "no PEM certificate")
-	})
-	s.Run("a directory that cannot be removed from", func() {
-		s.Require().NoError(os.Chmod(s.dir, 0o500))
-		defer func() { s.NoError(os.Chmod(s.dir, 0o700)) }()
-		_, err := pkicert.Rotate(
-			context.Background(),
-			s.deps(),
-			pkicert.RotateInput{Name: "api"},
-		)
-		s.ErrorContains(err, "remove")
-	})
+						return 1, nil
+					})
+				// The highest serial goes in the reconcile bucket.
+				kv.EXPECT().KVGet(gomock.Any(), "osapi-reconcile", "certserial.nats").
+					Return(nil, jetstream.ErrKeyNotFound).Times(2)
+				kv.EXPECT().
+					KVCreate(gomock.Any(), "osapi-reconcile", "certserial.nats", []byte("1")).
+					Return(uint64(1), nil)
+				closed := false
+				d.Dial = func(context.Context) (certrotation.KV, func(), error) {
+					return kv, func() { closed = true }, nil
+				}
+				got, err := pkicert.Rotate(
+					context.Background(),
+					d,
+					pkicert.RotateInput{Name: "nats"},
+				)
+				s.Require().NoError(err)
+				s.True(closed)
+				s.Equal(
+					before.Fingerprint,
+					got.Cert.Fingerprint,
+				)
+				s.Empty(got.NextCert)
+				s.Contains(got.Next, "pki nats get")
+				s.True(rec.Requested())
+				s.Equal(served, rec.Current)
+				s.Require().Len(s.entries, 1)
+				s.Equal("fingerprint="+pki.CertFingerprint(served), s.entries[0].RequestSummary)
+			},
+		},
+		{
+			name: "the NATS certificate needs the controller's key",
+			validateFunc: func() {
+				d := s.natsDeps()
+				d.Config.Controller.PKI.KeyDir = filepath.Join(s.dir, "none")
+				_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
+				s.ErrorContains(err, "run this on the controller's host")
+			},
+		},
+		{
+			name: "the NATS certificate that is not on this host",
+			validateFunc: func() {
+				d := s.natsDeps()
+				s.Require().NoError(os.Remove(filepath.Join(s.dir, "nats.crt")))
+				_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
+				s.ErrorIs(err, os.ErrNotExist)
+			},
+		},
+		{
+			name: "the NATS certificate when NATS does not connect",
+			validateFunc: func() {
+				d := s.natsDeps()
+				d.Dial = func(context.Context) (certrotation.KV, func(), error) {
+					return nil, nil, os.ErrDeadlineExceeded
+				}
+				_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
+				s.ErrorIs(err, os.ErrDeadlineExceeded)
+			},
+		},
+		{
+			name: "the NATS certificate when the record does not write",
+			validateFunc: func() {
+				d := s.natsDeps()
+				ctrl := gomock.NewController(s.T())
+				kv := mocks.NewMockKV(ctrl)
+				kv.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, os.ErrPermission)
+				d.Dial = func(context.Context) (certrotation.KV, func(), error) {
+					return kv, func() {}, nil
+				}
+				_, err := pkicert.Rotate(context.Background(), d, pkicert.RotateInput{Name: "nats"})
+				s.ErrorIs(err, os.ErrPermission)
+			},
+		},
+		{
+			name: "a cert_file of the operator is refused",
+			validateFunc: func() {
+				_, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "mine"},
+				)
+				s.ErrorIs(err, pkicert.ErrOperatorCert)
+			},
+		},
+		{
+			name: "a name that is not a certificate",
+			validateFunc: func() {
+				_, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "none"},
+				)
+				s.ErrorIs(err, pkicert.ErrNoCert)
+			},
+		},
+		{
+			name: "a certificate whose directory cannot hold a new one",
+			validateFunc: func() {
+				d := s.deps()
+				blocked := filepath.Join(s.dir, "file")
+				s.Require().NoError(os.WriteFile(blocked, nil, 0o600))
+				d.Certs = func() []pki.CertSource {
+					return []pki.CertSource{{
+						Name: "x", CertFile: filepath.Join(blocked, "x.crt"),
+						KeyFile: filepath.Join(blocked, "x.key"), SelfSigned: true,
+					}}
+				}
+				_, err := pkicert.Rotate(
+					context.Background(),
+					d,
+					pkicert.RotateInput{Name: "x"},
+				)
+				s.Error(err)
+			},
+		},
+		{
+			name: "a certificate that cannot be made again",
+			validateFunc: func() {
+				defer func(w func(string, []byte, os.FileMode) error) { config.SelfSignedWrite = w }(
+					config.SelfSignedWrite,
+				)
+				config.SelfSignedWrite = func(string, []byte, os.FileMode) error { return os.ErrPermission }
+				_, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "api"},
+				)
+				s.ErrorIs(err, os.ErrPermission)
+			},
+		},
+		{
+			name: "a new certificate that cannot be read",
+			validateFunc: func() {
+				defer func(w func(string, []byte, os.FileMode) error) { config.SelfSignedWrite = w }(
+					config.SelfSignedWrite,
+				)
+				config.SelfSignedWrite = func(name string, _ []byte, perm os.FileMode) error {
+					return os.WriteFile(name, []byte("nope"), perm)
+				}
+				_, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "api"},
+				)
+				s.ErrorContains(err, "no PEM certificate")
+			},
+		},
+		{
+			name: "a directory that cannot be removed from",
+			validateFunc: func() {
+				s.Require().NoError(os.Chmod(s.dir, 0o500))
+				defer func() { s.NoError(os.Chmod(s.dir, 0o700)) }()
+				_, err := pkicert.Rotate(
+					context.Background(),
+					s.deps(),
+					pkicert.RotateInput{Name: "api"},
+				)
+				s.ErrorContains(err, "remove")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
