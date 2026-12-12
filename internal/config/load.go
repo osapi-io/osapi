@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cast"
@@ -178,6 +179,7 @@ func Read(
 		}
 		found = false
 	}
+	defaultReplicas(v)
 	if err := v.Unmarshal(c, decodeHook()); err != nil {
 		return found, broke(RuleParse, fmt.Errorf("parse %s: %w", path, err))
 	}
@@ -234,6 +236,9 @@ func Source(
 		return SourceFile
 	}
 	if _, ok := defaultOf(key); ok {
+		return SourceDefault
+	}
+	if slices.Contains(ReplicaKeys, key) && v.Get(key) != nil {
 		return SourceDefault
 	}
 
