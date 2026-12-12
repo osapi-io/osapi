@@ -12,6 +12,9 @@ describe("formatCell", () => {
     expect(formatCell(col(), true)).toBe("yes");
     expect(formatCell(col(), ["a", "b"])).toBe("a, b");
     expect(formatCell(col("bytes"), 2048)).toContain("KB");
+    expect(formatCell({ ...col(), decimals: 2 }, 0)).toBe("0.00");
+    expect(formatCell({ ...col(), none: "none" }, [])).toBe("none");
+    expect(formatCell(col(), undefined)).toBe("");
   });
 });
 
