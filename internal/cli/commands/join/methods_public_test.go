@@ -40,6 +40,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -289,14 +290,10 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				defer join.SetNATSChain(
 					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
+						// The probe has no credentials.
 						s.Equal(&natsclient.Options{
 							URLs: []string{"tls://hub:4222"},
 							Name: "osapi-join-token",
-							Auth: natsclient.AuthOptions{
-								AuthType: natsclient.UserPassAuth,
-								Username: "join",
-								Password: "jp",
-							},
 						}, opts)
 
 						return []*x509.Certificate{leaf}, nil
@@ -556,7 +553,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name: "with auth callout: no user in the string, and the callout user reads the server",
+			name: "with auth callout: no user in the string, and no credentials in the probe",
 			validateFunc: func() {
 				s.SetupTest()
 				ctx := context.Background()
@@ -573,11 +570,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				defer join.SetNATSChain(
 					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
-						s.Equal(natsclient.AuthOptions{
-							AuthType: natsclient.UserPassAuth,
-							Username: "callout",
-							Password: "cp",
-						}, opts.Auth)
+						s.Zero(opts.Auth)
 
 						return []*x509.Certificate{leaf}, nil
 					},
@@ -598,55 +591,6 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Empty(u.Query().Get("user"))
 				s.Empty(u.Query().Get("pass"))
 				s.Equal(got.Token, u.Query().Get("token"))
-			},
-		},
-		{
-			name: "with auth callout: the callout user's nkey reads the server",
-			validateFunc: func() {
-				s.SetupTest()
-				ctx := context.Background()
-				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
-				natsDeps := func(url string) join.Deps {
-					d := s.deps()
-					d.Config.NATS.Server.URL = url
-					d.Config.Controller.NATS.Namespace = "osapi"
-					d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
-						{Username: "join", Password: "jp", Role: "join"},
-					}
-
-					return d
-				}
-				seed := filepath.Join(s.T().TempDir(), "callout.nk")
-				u, _ := nkeys.CreateUser()
-				raw, _ := u.Seed()
-				s.Require().NoError(os.WriteFile(seed, raw, 0o600))
-				restore := join.SetNATSChain(
-					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
-						s.Equal(
-							natsclient.AuthOptions{AuthType: natsclient.NKeyAuth, NKeyFile: seed},
-							opts.Auth,
-						)
-
-						return []*x509.Certificate{leaf}, nil
-					},
-				)
-				d := natsDeps("tls://hub:4222")
-				d.Config.NATS.Server.Auth.Users = nil
-				d.Config.Controller.Join.Callout = config.JoinCallout{
-					IssuerKeyFile: "/etc/osapi/nats/issuer.nk",
-					Auth:          config.NATSAuth{Type: "nkey", NKeyFile: seed},
-				}
-				_, err := join.Create(ctx, d, in)
-				s.Require().NoError(err)
-				restore()
-
-				// The probe reads the seed before it dials.
-				d.Config.Controller.Join.Callout.Auth.NKeyFile = "/no/such/seed"
-				_, err = join.Create(ctx, d, in)
-				s.ErrorContains(
-					err,
-					"read the certificate of the NATS server at tls://hub:4222: connect to NATS: failed to read nkey seed file",
-				)
 			},
 		},
 		{
@@ -830,7 +774,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				srv := tlsServer(s.T())
+				srv := tlsServer(s.T(), nil)
 				defer srv.Shutdown()
 				d := natsDeps(strings.Replace(srv.ClientURL(), "nats://", "tls://", 1))
 				d.Config.NATS.Server.Auth.Users = nil
@@ -840,10 +784,78 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
 			},
 		},
+		{
+			name: "a real server: the probe sends no CONNECT and no password",
+			validateFunc: func() {
+				s.SetupTest()
+				ctx := context.Background()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				seen := &connects{}
+				srv := tlsServer(s.T(), seen)
+				defer srv.Shutdown()
+				d := s.deps()
+				d.Config.NATS.Server.URL = strings.Replace(srv.ClientURL(), "nats://", "tls://", 1)
+				d.Config.NATS.Server.Auth.Users = []config.NATSServerUser{
+					{Username: "join", Password: "jp", Role: "join"},
+				}
+				got, err := join.Create(ctx, d, in)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
+				s.Zero(seen.n.Load())
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestNATSChain() {
+	tests := []struct {
+		name         string
+		live         bool
+		down         int
+		validateFunc func(chain []*x509.Certificate, err error)
+	}{
+		{
+			name: "when the other servers of the list are down, it reads the one that answers",
+			live: true,
+			down: 3,
+			validateFunc: func(chain []*x509.Certificate, err error) {
+				s.Require().NoError(err)
+				s.Len(chain, 1)
+			},
+		},
+		{
+			name: "when each server is down, it reads none",
+			down: 2,
+			validateFunc: func(chain []*x509.Certificate, err error) {
+				s.ErrorContains(err, "read the certificate of the NATS server at tls://127.0.0.1:1")
+				s.Nil(chain)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var urls []string
+			if tc.live {
+				srv := tlsServer(s.T(), nil)
+				defer srv.Shutdown()
+				urls = append(urls, strings.Replace(srv.ClientURL(), "nats://", "tls://", 1))
+			}
+			// nats.go tries the servers in a random order.
+			for range tc.down {
+				urls = append(urls, "tls://127.0.0.1:1")
+			}
+
+			tc.validateFunc(join.NATSChain(
+				context.Background(),
+				&natsclient.Options{URLs: urls, Name: "test"},
+			))
+		})
 	}
 }
 
@@ -915,10 +927,22 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }
 
+// connects counts the CONNECTs that a NATS server gets, and refuses each.
+type connects struct{ n atomic.Int32 }
+
+func (c *connects) Check(
+	natsserver.ClientAuthentication,
+) bool {
+	c.n.Add(1)
+
+	return false
+}
+
 // tlsServer is a NATS server with TLS, on a free port, with a self-signed
-// certificate.
+// certificate. A non-nil auth checks each CONNECT.
 func tlsServer(
 	t *testing.T,
+	auth natsserver.Authentication,
 ) *natsserver.Server {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -941,6 +965,7 @@ func tlsServer(
 		MinVersion:   tls.VersionTLS12,
 		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
 	}
+	opts.CustomClientAuthentication = auth
 
 	return natstest.RunServer(&opts)
 }
