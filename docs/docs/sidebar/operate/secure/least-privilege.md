@@ -331,6 +331,20 @@ the type of the private keys of the host. Thus on SELinux only the mode of a
 private key keeps it closed to the agent. The AppArmor profile names each public
 key.
 
+The openSUSE image ships `/var/tmp/zypp.tmp`, the directory that libzypp
+downloads into, with no SELinux label. A move keeps the label. Thus each file
+that `zypper` as root moves from it into `/var/cache/zypp` has the type
+`unlabeled_t`. No rule of the policy may allow that type, so SELinux denies
+`zypper` as the agent each read of the file. The agent gives a warning at its
+start when it finds such a file in the cache. To fix it, remove the directory
+and clean the cache, as root:
+
+```bash
+rm -rf /var/tmp/zypp.tmp
+zypper clean --all
+zypper refresh
+```
+
 A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
