@@ -91,8 +91,9 @@ osapi config get --key controller.api.port  # one key in full
 osapi config validate -f /etc/osapi/osapi.yaml
 ```
 
-`config validate` checks a file as `start` checks it, and starts nothing. For
-each problem, it gives the key, the rule and the fix.
+`config validate` checks a file as `start` checks it, and starts nothing. It
+also refuses a key that osapi does not have, such as a misspelled key, which
+`start` ignores. For each problem, it gives the key, the rule and the fix.
 
 Durations are Go durations, such as `30s`, `5m` or `168h`. osapi does not accept
 a `d` suffix. Bucket names and namespaces accept letters, digits, `-` and `_`
