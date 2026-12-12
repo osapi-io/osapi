@@ -125,11 +125,13 @@ var transitions = map[string]string{
 	"zypper":   "rpm_t",
 }
 
-// The domains that run the programs of osapi: the agent runs as a service,
-// and a unit of the root broker runs in the domain of systemd.
+// The domains that run the programs of osapi as root: the root broker and
+// the unit of each of its steps run as a service, and a unit of a root call
+// runs in the domain of systemd. The agent has its own domain,
+// osapi_agent_t, with no transition, so a program that it runs stays in it.
 const (
-	agentDomain = "unconfined_service_t"
-	unitDomain  = "init_t"
+	brokerDomain = "unconfined_service_t"
+	unitDomain   = "init_t"
 )
 
 // SELinux is the module of osapi for behaviors, the collectors of specs and
@@ -240,7 +242,8 @@ func mountRules(
 }
 
 // transitionRules are the nnp_transition rules of each program that
-// behaviors run, as the agent or as a unit, that changes domain, sorted.
+// behaviors run as root, in a unit of a root call or in a step of the
+// broker, that changes domain, sorted.
 func transitionRules(
 	behaviors []*behavior.Behavior,
 ) []string {
@@ -265,9 +268,11 @@ func transitionRules(
 	}
 	for _, b := range behaviors {
 		for _, p := range selinuxPlatforms {
-			root, runs := b.Programs(p)
+			root, _ := b.Programs(p)
 			add(unitDomain, root)
-			add(agentDomain, runs)
+			for _, s := range b.StepsOn(p) {
+				add(brokerDomain, s.RunsPrograms)
+			}
 		}
 	}
 	slices.Sort(rules)
