@@ -446,6 +446,7 @@ func (s *ServerPublicTestSuite) TestUntraced() {
 		{name: "when the health status poll is skipped", path: "/api/health/status", want: true},
 		{name: "when the liveness probe is skipped", path: "/api/health", want: true},
 		{name: "when a file of the UI is skipped", path: "/assets/index.js", want: true},
+		{name: "when a call of a tool on /mcp is traced", path: "/mcp", want: false},
 	}
 
 	for _, tc := range tests {

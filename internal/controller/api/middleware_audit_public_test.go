@@ -121,6 +121,11 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			subject: "user@example.com",
 		},
 		{
+			name:    "the MCP path is excluded",
+			path:    "/mcp",
+			subject: "user@example.com",
+		},
+		{
 			name:      "authenticated request with trace context captures trace ID",
 			path:      "/api/node/hostname",
 			subject:   "user@example.com",

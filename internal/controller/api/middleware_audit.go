@@ -46,9 +46,12 @@ import (
 const maxAuditBodyBytes = 64 * 1024
 
 // excludedAuditPaths lists path prefixes that should not generate audit entries.
+// A call of a tool on /mcp is an API request, which writes the entry of the
+// call. An entry of the /mcp request would record each call two times.
 var excludedAuditPaths = []string{
 	"/api/health",
 	"/metrics",
+	"/mcp",
 }
 
 const (
