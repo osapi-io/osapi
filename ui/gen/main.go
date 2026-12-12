@@ -72,11 +72,13 @@ type cell struct {
 	Port   int        `json:"port,omitempty"   doc:"The port that it listens on"               prefix:":"`
 	Note   string     `json:"note,omitempty"   doc:"What it is for"                                       none:"none"`
 	Seen   time.Time  `json:"seen"             doc:"When it was last seen"       render:"time"            none:"never"`
+	// Checked has no render tag: the CLI prints a time as a time.
+	Checked time.Time `json:"checked" doc:"When it was last checked"`
 }
 
 // cells has an age from a time and from a number of seconds, a prefix, a
-// time, and a row that has only the text of a none tag, where the zero time
-// is no value.
+// time with and with no render tag, and a row that has only the text of a
+// none tag, where the zero time is no value.
 var cells = behavior.Define(
 	"cells",
 	"The cells that no behavior of the API has yet",
@@ -86,12 +88,13 @@ var cells = behavior.Define(
 		return nil, nil
 	}).Example("A service, and a row with only its none text", struct{}{}, []cell{
 		{
-			Name:   "web",
-			Since:  new(now.Add(-76 * time.Hour)),
-			Uptime: 4500,
-			Port:   8080,
-			Note:   "api",
-			Seen:   now.Add(-30 * time.Second),
+			Name:    "web",
+			Since:   new(now.Add(-76 * time.Hour)),
+			Uptime:  4500,
+			Port:    8080,
+			Note:    "api",
+			Seen:    now.Add(-30 * time.Second),
+			Checked: now.Add(-90 * time.Second),
 		},
 		{},
 	}),

@@ -208,7 +208,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 			{Name: "load", Label: "Load", Doc: "Its load", Decimals: 2, Kind: "value"},
 			{Name: "note", Label: "Note", Doc: "Its note", None: "none", Kind: "value"},
 			{Name: "port", Label: "Port", Doc: "Its port", Prefix: ":", Kind: "value"},
-			{Name: "seen", Label: "Seen", Doc: "When it was seen", Kind: "value"},
+			{Name: "seen", Label: "Seen", Doc: "When it was seen", Render: "time", Kind: "value"},
 		}, list.Columns, "the CLI's columns: labels, render tags, nested objects and lists; render:\"-\" is left out")
 
 		update := item.Methods[1]

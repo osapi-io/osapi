@@ -17639,6 +17639,13 @@
           "render": "time",
           "none": "never",
           "kind": "value"
+        },
+        {
+          "name": "checked",
+          "label": "Checked",
+          "doc": "When it was last checked",
+          "render": "time",
+          "kind": "value"
         }
       ],
       "examples": [
@@ -17648,6 +17655,7 @@
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
               {
+                "checked": "2026-06-01T11:58:30Z",
                 "hostname": "web-01",
                 "name": "web",
                 "note": "api",
@@ -17658,11 +17666,13 @@
                 "uptime": 4500
               },
               {
+                "checked": "0001-01-01T00:00:00Z",
                 "hostname": "web-01",
                 "seen": "0001-01-01T00:00:00Z",
                 "status": "ok"
               },
               {
+                "checked": "2026-06-01T11:58:30Z",
                 "hostname": "web-02",
                 "name": "web",
                 "note": "api",
@@ -17673,6 +17683,7 @@
                 "uptime": 4500
               },
               {
+                "checked": "0001-01-01T00:00:00Z",
                 "hostname": "web-02",
                 "seen": "0001-01-01T00:00:00Z",
                 "status": "ok"
@@ -17692,7 +17703,8 @@
             "UPTIME",
             "PORT",
             "NOTE",
-            "SEEN"
+            "SEEN",
+            "CHECKED"
           ],
           "rows": [
             [
@@ -17703,7 +17715,8 @@
               "1h 15m",
               ":8080",
               "api",
-              "2026-06-01 11:59:30"
+              "2026-06-01 11:59:30",
+              "2026-06-01 11:58:30"
             ],
             [
               "web-01",
@@ -17713,7 +17726,8 @@
               "",
               "",
               "none",
-              "never"
+              "never",
+              ""
             ],
             [
               "web-02",
@@ -17723,7 +17737,8 @@
               "1h 15m",
               ":8080",
               "api",
-              "2026-06-01 11:59:30"
+              "2026-06-01 11:59:30",
+              "2026-06-01 11:58:30"
             ],
             [
               "web-02",
@@ -17733,7 +17748,8 @@
               "",
               "",
               "none",
-              "never"
+              "never",
+              ""
             ]
           ],
           "errors": [
