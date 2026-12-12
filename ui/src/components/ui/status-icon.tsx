@@ -15,6 +15,9 @@ export function StatusIcon({ status, className }: StatusIconProps) {
       return <XCircle className={`${size} text-status-error`} />;
     case RowStatus.skipped:
       return <MinusCircle className={`${size} text-text-muted`} />;
+    // A read that found no item: an answer, in amber as the CLI prints it.
+    case RowStatus.not_found:
+      return <MinusCircle className={`${size} text-status-pending`} />;
     // The host did not answer: not a failure, since nobody knows whether
     // the operation ran.
     case RowStatus.timeout:
