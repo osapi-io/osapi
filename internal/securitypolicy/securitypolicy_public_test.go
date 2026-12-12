@@ -566,6 +566,18 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			want:   "/** ix,",
 		},
 		{
+			name:   "AppArmor: sh runs dash, the file that its link names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "sh"),
+			want:   "/{,usr/,usr/local/}{,s}bin/dash ix,",
+		},
+		{
+			name:   "AppArmor: netplan runs its script, the file that its link names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "netplan"),
+			want:   "/usr/share/netplan/netplan.script ix,",
+		},
+		{
 			name:   "AppArmor: the proc of the agent",
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Read, "/proc/self/status"),
