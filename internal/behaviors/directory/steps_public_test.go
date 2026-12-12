@@ -466,6 +466,30 @@ func (s *StepsPublicTestSuite) TestStatStep() {
 				s.ErrorContains(err, "is not an absolute, clean path")
 			},
 		},
+		{
+			name: "when only root can read the directory, it gives its mode and owner",
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll("/root/.ssh", 0o700))
+			},
+			path: "/root/.ssh",
+			validateFunc: func(e directory.Entry, err error) {
+				s.Require().NoError(err)
+				s.Equal(directory.Entry{
+					Path: "/root/.ssh", Exists: true, Mode: "0700", Owner: "root", Group: "root",
+				}, e)
+			},
+		},
+		{
+			name: "when a path that only root can read is not clean, it is refused",
+			prep: func(vfs avfs.VFS) {
+				s.Require().NoError(vfs.MkdirAll("/root/.ssh", 0o700))
+			},
+			path: "/root//.ssh",
+			validateFunc: func(e directory.Entry, err error) {
+				s.ErrorContains(err, "is not an absolute, clean path")
+				s.Zero(e)
+			},
+		},
 	}
 
 	for _, tc := range tests {

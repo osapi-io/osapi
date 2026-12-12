@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
@@ -59,6 +60,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 		// 1 MiB of content.
 		guarded bool
 		path    string
+		match   string
 		want    file.SumResult
 		wantErr string
 	}{
@@ -100,8 +102,48 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 		{
 			name:    "when the path is not one that file writes, the step refuses it",
 			writes:  []string{"/etc/osapi/*.conf"},
+			path:    "/etc/hosts",
+			wantErr: "/etc/hosts: not a path that file writes",
+		},
+		{
+			name:  "when a match is given, the result says whether the content has it",
+			path:  "/etc/osapi/a.conf",
+			match: hex.EncodeToString(digest[:]),
+			want: file.SumResult{
+				Exists:  true,
+				SHA256:  hex.EncodeToString(digest[:]),
+				Matches: true,
+				Mode:    "0600",
+				UID:     1000,
+				GID:     1001,
+			},
+		},
+		{
+			name:    "when a directory of the path is a link, the step refuses it",
+			path:    "/etc/osapi/keys/a.key",
+			wantErr: "/etc/osapi/keys: a link: the step reads no path through a link",
+		},
+		{
+			name:    "when only root can read the path and no match is given, the step refuses it",
 			path:    "/etc/shadow",
-			wantErr: "/etc/shadow: not a path that file writes",
+			wantErr: "/etc/shadow: only root can read the path: the step gives only whether it matches a SHA-256",
+		},
+		{
+			name:  "when only root can read the path and the content matches, the result has no SHA-256",
+			path:  "/etc/shadow",
+			match: hex.EncodeToString(digest[:]),
+			want:  file.SumResult{Exists: true, Matches: true, Mode: "0640"},
+		},
+		{
+			name:  "when only root can read the path and the content does not match, the result has no SHA-256",
+			path:  "/etc/shadow",
+			match: strings.Repeat("0", 64),
+			want:  file.SumResult{Exists: true, Mode: "0640"},
+		},
+		{
+			name:    "when the path is not clean, the step refuses it",
+			path:    "/etc//shadow",
+			wantErr: `"/etc//shadow" is not an absolute, clean path`,
 		},
 		{
 			name:   "when the path matches a pattern that file writes, the step reads it",
@@ -128,6 +170,10 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			s.Require().NoError(fs.Lchown("/etc/osapi/a.conf", 1000, 1001))
 			s.Require().NoError(fs.Symlink("/etc/osapi/a.conf", "/etc/osapi/link.conf"))
 			s.Require().NoError(fs.WriteFile("/etc/osapi/big.conf", big, 0o600))
+			s.Require().NoError(fs.WriteFile("/etc/shadow", content, 0o640))
+			s.Require().NoError(fs.MkdirAll("/etc/ssl/private", 0o700))
+			s.Require().NoError(fs.WriteFile("/etc/ssl/private/a.key", content, 0o600))
+			s.Require().NoError(fs.Symlink("/etc/ssl/private", "/etc/osapi/keys"))
 			h := host.Host{FS: fs}
 			if tt.guarded {
 				h.FS = privileged.Guard(fs, nil)
@@ -138,7 +184,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			got, err := file.SumStep(
 				context.Background(),
 				h,
-				file.SumInput{Path: tt.path},
+				file.SumInput{Path: tt.path, Match: tt.match},
 			)
 
 			if tt.wantErr != "" {

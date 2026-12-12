@@ -149,9 +149,11 @@ func (l *linux) Undeploy(
 // as /etc/shadow, never leaves the host. Nor does whether a path that osapi
 // did not deploy is a directory. Of such a path, it reports only whether
 // anything is at it, as the agent sees it: unmanaged or missing. A deployed
-// path goes straight to the sum step, so a file that only root can reach,
-// such as one in /etc/ssl/private, is read. A deployed path that is now a
-// directory is refused: osapi deploys files. A file whose content, mode,
+// path goes straight to the sum step, with the SHA-256 of the record, so a
+// file that only root can reach is read. Of a path of behavior.RootOnlyReads,
+// such as one in /etc/ssl/private, the step gives only whether the file
+// matches the record, so a drifted file there has no SHA-256 in the status.
+// A deployed path that is now a directory is refused: osapi deploys files. A file whose content, mode,
 // owner or group is not what osapi gave it drifted, as the next update would
 // change it.
 func (l *linux) Status(
@@ -170,7 +172,7 @@ func (l *linux) Status(
 	}
 	record := st.Record
 
-	now, err := l.read(ctx, path)
+	now, err := l.read(ctx, path, record.SHA256)
 	if err != nil {
 		return Status{}, fmt.Errorf("read %s: %w", path, err)
 	}
@@ -183,18 +185,19 @@ func (l *linux) Status(
 		return Status{Path: path, State: Pending, SHA256: now.SHA256}, nil
 	case !now.Exists:
 		return Status{Path: path, State: Missing}, nil
-	case now.SHA256 != record.SHA256:
+	case !now.Matches:
 		return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
 	}
 	owned, err := l.owned(ctx, record, now)
 	if err != nil {
 		return Status{}, fmt.Errorf("read the owner of %s: %w", path, err)
 	}
+	// The content matches, so its SHA-256 is the one of the record.
 	if !owned || (record.Mode != "" && now.Mode != record.Mode) {
-		return Status{Path: path, State: Drifted, SHA256: now.SHA256}, nil
+		return Status{Path: path, State: Drifted, SHA256: record.SHA256}, nil
 	}
 
-	return Status{Path: path, State: InSync, SHA256: now.SHA256}, nil
+	return Status{Path: path, State: InSync, SHA256: record.SHA256}, nil
 }
 
 // owned reports whether now has the owner and the group of record. An empty
