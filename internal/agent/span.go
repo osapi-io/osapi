@@ -50,9 +50,10 @@ func (a *Agent) identityAttrs() []attribute.KeyValue {
 // job.changed for a write that completed. A failed job gets the error status,
 // so that Jaeger marks it. A skipped job is not an error, because the host
 // cannot run the operation; job.status and an event say that it skipped. A
-// failed job with the cause not_found does not give this span the error status
-// either: it answers that the item is not there. job.status and an event with
-// the message say so.
+// failed read with the cause not_found does not give this span the error
+// status either: it answers that the item is not there. job.status and an
+// event with the message say so. A write or an action on an item that is not
+// there is an error, because the change did not happen.
 func recordOutcome(
 	span trace.Span,
 	response job.Response,
@@ -62,7 +63,7 @@ func recordOutcome(
 
 	switch response.Status {
 	case types.AgentJobStatusFailed:
-		if response.ErrorCode == job.ErrorCodeNotFound {
+		if response.ErrorCode == job.ErrorCodeNotFound && requestType == types.JobTypeQuery {
 			span.AddEvent("job.not_found", trace.WithAttributes(
 				attribute.String("job.error", response.Error),
 			))
