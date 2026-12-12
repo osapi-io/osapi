@@ -543,11 +543,3 @@ type AgentConfig struct {
 	// UpdatedAt is when the config last changed.
 	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
-
-// AgentConfigKey is the key of the config of the agent with machineID in
-// the state bucket.
-func AgentConfigKey(
-	machineID string,
-) string {
-	return "config." + machineID
-}

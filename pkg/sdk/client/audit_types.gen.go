@@ -56,8 +56,10 @@ type AuditEntry struct {
 	SourceIP string `json:"source_ip"`
 
 	// The calls of other behaviors that the method of the job made, for each host
-	// that answered before the request returned, also when one failed. Absent when
-	// no host made a call.
+	// that answered before the request returned, also when one failed. For a
+	// request with no job, its write of a key that a host applies, such as the
+	// config of an agent, with the version of the key. Absent when no host made a
+	// call.
 	Steps []AuditEntryStepsItem `json:"steps,omitempty"`
 
 	// What the action was on, such as a machine ID or a join token's ID.
@@ -85,7 +87,8 @@ type AuditEntryResponse struct {
 
 // AuditEntryStepsItem is the AuditEntryStepsItem of the spec.
 type AuditEntryStepsItem struct {
-	// The host that answered the job.
+	// The host that answered the job, or the host of the key that a request with
+	// no job wrote.
 	Hostname string `json:"hostname"`
 
 	// The calls, in the order that the method made them.

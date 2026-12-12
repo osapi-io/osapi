@@ -46,10 +46,10 @@ export function hostSteps(job: JobDetailResponse): HostSteps[] {
  * as osapi client job get prints it: root: write path=/etc/netplan/x.yaml.
  */
 export function stepLabel(step: Step): string {
-  if (step.root) {
-    return `root: ${step.method} ${step.target ?? ""}`.trim();
-  }
-  return `${step.behavior}.${step.method}`;
+  const label = step.root
+    ? `root: ${step.method}`
+    : `${step.behavior}.${step.method}`;
+  return `${label} ${step.target ?? ""}`.trim();
 }
 
 /**

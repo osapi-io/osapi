@@ -125,6 +125,15 @@ describe("stepRows", () => {
         { behavior: "netplan", method: "netplan", root: true, duration_ms: 1 },
         "root: netplan",
       ],
+      [
+        {
+          behavior: "agent",
+          method: "config.set",
+          target: "version 7",
+          duration_ms: 1,
+        },
+        "agent.config.set version 7",
+      ],
     ];
     for (const [step, want] of cases) {
       expect(stepLabel(step)).toBe(want);

@@ -68,7 +68,9 @@ type Entry struct {
 	JobID string `json:"job_id,omitempty"`
 	// Steps are the calls of other behaviors that the job's method made, for
 	// each host that answered before the request returned, also when one
-	// failed. Empty when no host made a call.
+	// failed. For a request with no job, they are its write of a key that a
+	// host applies, such as the config of an agent, with the version of the
+	// key. Empty when no host made a call.
 	Steps []HostSteps `json:"steps,omitempty"`
 	// RequestSummary is what the request asked for, with sensitive values
 	// replaced. Recorded for methods that change something, because "who ran
@@ -82,7 +84,8 @@ type Entry struct {
 // HostSteps are the calls of other behaviors that the job's method made on one
 // host.
 type HostSteps struct {
-	// Hostname is the host that answered the job.
+	// Hostname is the host that answered the job, or the host of the key that
+	// a request with no job wrote.
 	Hostname string `json:"hostname"`
 	// Steps are the calls, in the order that the method made them.
 	Steps []types.Step `json:"steps"`

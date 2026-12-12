@@ -93,6 +93,14 @@ request returned. A host that answers after the request returned, such as after
 a timeout, is not in the entry. Its steps are in the job. A method that calls no
 other behavior has no `steps` and no `chain`.
 
+A request with no job that writes a key that a host applies has one step: the
+write, with the version that it gave the key. `osapi client agent config update`
+records the write of the config of the agent:
+
+```text
+Chain:      web-01: agent config.set version 7 (changed)
+```
+
 The entry keeps the steps for the time that it keeps the entry. Thus the chain
 of an entry stays after the job expires from the job bucket.
 

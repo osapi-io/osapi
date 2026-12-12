@@ -21,6 +21,8 @@ package client_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -53,11 +55,13 @@ func (s *AgentConfigPublicTestSuite) SetupSubTest() {
 }
 
 func (s *AgentConfigPublicTestSuite) client(
-	state string,
+	bucket string,
 ) *client.Client {
 	c, err := newTrusted(
 		s.nc,
-		&client.Options{Timeout: time.Second, JobsBucket: "jobs", StateBucket: state},
+		&client.Options{
+			Timeout: time.Second, JobsBucket: "jobs", StateBucket: bucket, ConfigBucket: bucket,
+		},
 	)
 	s.Require().NoError(err)
 
@@ -75,35 +79,102 @@ func (s *AgentConfigPublicTestSuite) entry(
 	return e
 }
 
+// signedConfig is the value of the config of m-1 in the config bucket, as
+// the controller writes it: cfg for machine, signed with priv.
+func signedConfig(
+	machine string,
+	cfg job.AgentConfig,
+	priv ed25519.PrivateKey,
+) []byte {
+	payload, _ := json.Marshal(struct {
+		MachineID string          `json:"machine_id"`
+		Config    job.AgentConfig `json:"config"`
+	}{machine, cfg})
+	data, _ := json.Marshal(struct {
+		MachineID string          `json:"machine_id"`
+		Config    job.AgentConfig `json:"config"`
+		Signature []byte          `json:"signature"`
+	}{machine, cfg, ed25519.Sign(priv, append([]byte("osapi-agent-config-v1\n"), payload...))})
+
+	return data
+}
+
 func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 	ctx := context.Background()
-	stored, _ := json.Marshal(
-		job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}},
-	)
+	web := job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}}
+	_, otherPriv, _ := ed25519.GenerateKey(rand.Reader)
 	tests := []struct {
-		name    string
-		state   string
-		setup   func()
-		want    job.AgentConfig
-		wantErr string
+		name     string
+		bucket   string
+		noSigner bool
+		setup    func()
+		want     job.AgentConfig
+		wantErr  string
 	}{
-		{name: "no state bucket", state: "", wantErr: "agent state bucket not configured"},
-		{name: "an agent with no config has version 0", state: "state", setup: func() {
+		{name: "when no config bucket is set", wantErr: "agent config bucket not configured"},
+		{name: "when the agent has no config, it is version 0", bucket: "reconcile", setup: func() {
 			s.nc.EXPECT().
-				KVGet(gomock.Any(), "state", "config.m-1").
+				KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
 				Return(nil, jetstream.ErrKeyNotFound)
 		}},
-		{name: "the stored config", state: "state", setup: func() {
-			s.nc.EXPECT().KVGet(gomock.Any(), "state", "config.m-1").Return(s.entry(stored), nil)
-		}, want: job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}}},
-		{name: "a bucket that cannot be read", state: "state", setup: func() {
+		{
+			name:   "when the controller signed the config for the agent, it is the config",
+			bucket: "reconcile",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(signedConfig("m-1", web, testControllerPriv)), nil)
+			},
+			want: web,
+		},
+		{
+			name:   "when a key that is not the controller's signed the config, it is refused",
+			bucket: "reconcile",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(signedConfig("m-1", web, otherPriv)), nil)
+			},
+			wantErr: "the config of m-1 is not signed by a key of the controller",
+		},
+		{
+			name:   "when the config has no signature, it is refused",
+			bucket: "reconcile",
+			setup: func() {
+				unsigned, _ := json.Marshal(struct {
+					MachineID string          `json:"machine_id"`
+					Config    job.AgentConfig `json:"config"`
+				}{"m-1", web})
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(unsigned), nil)
+			},
+			wantErr: "is not signed by a key of the controller",
+		},
+		{
+			name:   "when the config names a different machine, it is refused",
+			bucket: "reconcile",
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(signedConfig("m-2", web, testControllerPriv)), nil)
+			},
+			wantErr: `the config of m-1 names the machine "m-2"`,
+		},
+		{
+			name:     "when the client has no signer, it trusts no config",
+			bucket:   "reconcile",
+			noSigner: true,
+			setup: func() {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(signedConfig("m-1", web, testControllerPriv)), nil)
+			},
+			wantErr: "is not signed by a key of the controller",
+		},
+		{name: "when the bucket cannot be read", bucket: "reconcile", setup: func() {
 			s.nc.EXPECT().
-				KVGet(gomock.Any(), "state", "config.m-1").
+				KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
 				Return(nil, errors.New("nats down"))
 		}, wantErr: "read the config of m-1: nats down"},
-		{name: "a config that is not JSON", state: "state", setup: func() {
+		{name: "when the config is not JSON", bucket: "reconcile", setup: func() {
 			s.nc.EXPECT().
-				KVGet(gomock.Any(), "state", "config.m-1").
+				KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
 				Return(s.entry([]byte("{")), nil)
 		}, wantErr: "the config of m-1"},
 	}
@@ -112,7 +183,11 @@ func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 			if tt.setup != nil {
 				tt.setup()
 			}
-			got, err := s.client(tt.state).GetAgentConfig(ctx, "m-1")
+			c := s.client(tt.bucket)
+			if tt.noSigner {
+				c.SetPKISigner(nil)
+			}
+			got, err := c.GetAgentConfig(ctx, "m-1")
 			if tt.wantErr != "" {
 				s.ErrorContains(err, tt.wantErr)
 				return
@@ -125,100 +200,175 @@ func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 
 func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 	ctx := context.Background()
-	stored, _ := json.Marshal(job.AgentConfig{Version: 2, Labels: map[string]string{"group": "db"}})
 	labels := map[string]string{"group": "web"}
+	// putConfig expects the write of the signed config of m-1 with version,
+	// which a client reads back.
+	putConfig := func(version int) {
+		s.nc.EXPECT().KVPut(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+				reader := jobmocks.NewMockNATSClient(s.ctrl)
+				reader.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(s.entry(data), nil)
+				c, err := newTrusted(reader, &client.Options{
+					Timeout: time.Second, JobsBucket: "jobs", ConfigBucket: "reconcile",
+				})
+				s.Require().NoError(err)
+				got, err := c.GetAgentConfig(ctx, "m-1")
+				s.Require().NoError(err)
+				s.Equal(version, got.Version)
+				s.Equal(labels, got.Labels)
+				s.Equal(4, got.MaxJobs)
+				s.Equal(types.LogDebug, got.LogLevel)
+				s.Equal("5m", got.FactsInterval)
+				s.False(got.UpdatedAt.IsZero())
 
-	s.Run("the next version, with the new labels, over the revision it read", func() {
-		s.nc.EXPECT().KVGet(gomock.Any(), "state", "config.m-1").Return(s.entry(stored), nil)
-		s.nc.EXPECT().KVUpdate(gomock.Any(), "state", "config.m-1", gomock.Any(), uint64(7)).
-			DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
-				var cfg job.AgentConfig
-				s.Require().NoError(json.Unmarshal(data, &cfg))
-				s.Equal(3, cfg.Version)
-				s.Equal(labels, cfg.Labels)
-				s.Equal(4, cfg.MaxJobs)
-				s.Equal(types.LogDebug, cfg.LogLevel)
-				s.Equal("5m", cfg.FactsInterval)
-				s.False(cfg.UpdatedAt.IsZero())
-
-				return 8, nil
+				return 1, nil
 			})
-		got, err := s.client("state").SetAgentConfig(ctx, "m-1",
-			job.AgentConfig{
-				Labels:        labels,
-				MaxJobs:       4,
-				LogLevel:      types.LogDebug,
-				FactsInterval: "5m",
-				Version:       9,
-			})
-		s.Require().NoError(err)
-		s.Equal(3, got.Version)
-	})
-	s.Run("an agent with no config gets version 1, created only if still absent", func() {
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "state", "config.m-1").
-			Return(nil, jetstream.ErrKeyNotFound)
-		s.nc.EXPECT().
-			KVCreate(gomock.Any(), "state", "config.m-1", gomock.Any()).
-			Return(uint64(1), nil)
-		got, err := s.client("state").SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.Require().NoError(err)
-		s.Equal(1, got.Version)
-	})
-	s.Run("a write that loses to another reads again and makes the version after it", func() {
-		newer, _ := json.Marshal(job.AgentConfig{Version: 3})
-		gomock.InOrder(
-			s.nc.EXPECT().KVGet(gomock.Any(), "state", "config.m-1").Return(s.entry(stored), nil),
-			s.nc.EXPECT().
-				KVUpdate(gomock.Any(), "state", "config.m-1", gomock.Any(), uint64(7)).
-				Return(uint64(0), jetstream.ErrKeyExists),
-			s.nc.EXPECT().KVGet(gomock.Any(), "state", "config.m-1").Return(s.entry(newer), nil),
-			s.nc.EXPECT().
-				KVUpdate(gomock.Any(), "state", "config.m-1", gomock.Any(), uint64(7)).
-				Return(uint64(9), nil),
-		)
-		got, err := s.client("state").SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.Require().NoError(err)
-		s.Equal(4, got.Version)
-	})
-	s.Run("a config that changes on each attempt", func() {
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "state", "config.m-1").
-			Return(s.entry(stored), nil).
-			Times(3)
-		s.nc.EXPECT().
-			KVUpdate(gomock.Any(), "state", "config.m-1", gomock.Any(), uint64(7)).
-			Return(uint64(0), jetstream.ErrKeyExists).
-			Times(3)
-		_, err := s.client("state").SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.ErrorContains(err, "it changed 3 times during the write")
-	})
-	s.Run("a config that cannot be read", func() {
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "state", "config.m-1").
-			Return(nil, errors.New("nats down"))
-		_, err := s.client("state").SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.ErrorContains(err, "nats down")
-	})
-	s.Run("a config that cannot be written", func() {
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "state", "config.m-1").
-			Return(nil, jetstream.ErrKeyNotFound)
-		s.nc.EXPECT().
-			KVCreate(gomock.Any(), "state", "config.m-1", gomock.Any()).
-			Return(uint64(0), errors.New("full"))
-		_, err := s.client("state").SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.ErrorContains(err, "write the config of m-1: full")
-	})
-	s.Run("a config that cannot be marshaled", func() {
-		s.nc.EXPECT().
-			KVGet(gomock.Any(), "state", "config.m-1").
-			Return(nil, jetstream.ErrKeyNotFound)
-		c := s.client("state")
-		c.JSONMarshalFn = func(any) ([]byte, error) { return nil, errors.New("no json") }
-		_, err := c.SetAgentConfig(ctx, "m-1", job.AgentConfig{Labels: labels})
-		s.ErrorContains(err, "marshal the config of m-1")
-	})
+	}
+	set := job.AgentConfig{
+		Labels: labels, MaxJobs: 4, LogLevel: types.LogDebug, FactsInterval: "5m", Version: 9,
+	}
+	tests := []struct {
+		name     string
+		bucket   string
+		noSigner bool
+		setup    func(c *client.Client)
+		want     int
+		wantErr  string
+	}{
+		{
+			name:   "when the agent has no version, the config is version 1, signed",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					[]byte("1")).Return(uint64(1), nil)
+				putConfig(1)
+			},
+			want: 1,
+		},
+		{
+			name:   "when the controller wrote version 5, the change is version 6, also when the bucket has an older config",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(s.entry([]byte("5")), nil)
+				s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					[]byte("6"), uint64(7)).Return(uint64(8), nil)
+				putConfig(6)
+			},
+			want: 6,
+		},
+		{
+			name:   "when a write of the version loses to another, it reads again and takes the version after it",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				gomock.InOrder(
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+						Return(s.entry([]byte("2")), nil),
+					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+						[]byte("3"), uint64(7)).Return(uint64(0), jetstream.ErrKeyExists),
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+						Return(s.entry([]byte("3")), nil),
+					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+						[]byte("4"), uint64(7)).Return(uint64(9), nil),
+				)
+				putConfig(4)
+			},
+			want: 4,
+		},
+		{
+			name:   "when the version changes on each attempt",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(s.entry([]byte("2")), nil).Times(3)
+				s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					gomock.Any(), uint64(7)).Return(uint64(0), jetstream.ErrKeyExists).Times(3)
+			},
+			wantErr: "it changed 3 times during the write",
+		},
+		{
+			name:   "when the version cannot be read",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "read the config version of m-1: nats down",
+		},
+		{
+			name:   "when the version is not a number",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(s.entry([]byte("x")), nil)
+			},
+			wantErr: "the config version of m-1",
+		},
+		{
+			name:   "when the version cannot be written",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					gomock.Any()).Return(uint64(0), errors.New("full"))
+			},
+			wantErr: "write the config version of m-1: full",
+		},
+		{
+			name:   "when the config cannot be written",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					gomock.Any()).Return(uint64(1), nil)
+				s.nc.EXPECT().KVPut(gomock.Any(), "reconcile", "agent-config.m-1", gomock.Any()).
+					Return(uint64(0), errors.New("full"))
+			},
+			wantErr: "write the config of m-1: full",
+		},
+		{
+			name:   "when the config cannot be marshaled",
+			bucket: "reconcile",
+			setup: func(c *client.Client) {
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.nc.EXPECT().KVCreate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+					gomock.Any()).Return(uint64(1), nil)
+				c.JSONMarshalFn = func(any) ([]byte, error) { return nil, errors.New("no json") }
+			},
+			wantErr: "marshal the config of m-1",
+		},
+		{name: "when no config bucket is set", wantErr: "agent config bucket not configured"},
+		{
+			name:     "when the client has no signer, it writes nothing",
+			bucket:   "reconcile",
+			noSigner: true,
+			wantErr:  "sign the config of m-1: no signer",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			c := s.client(tt.bucket)
+			if tt.noSigner {
+				c.SetPKISigner(nil)
+			}
+			if tt.setup != nil {
+				tt.setup(c)
+			}
+			got, err := c.SetAgentConfig(ctx, "m-1", set)
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tt.want, got.Version)
+		})
+	}
 }
 
 func (s *AgentConfigPublicTestSuite) TestControllerKey() {

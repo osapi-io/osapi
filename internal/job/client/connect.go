@@ -116,6 +116,7 @@ func Connect(
 		RegistryBucket: c.RegistryBucket,
 		FactsBucket:    c.FactsBucket,
 		StateBucket:    c.StateBucket,
+		ConfigBucket:   bus.ReconcileKV(namespace, cfg.Reconcile).Bucket,
 		StreamName:     job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name),
 		TargetResolver: resolve,
 		Consumers:      nc,

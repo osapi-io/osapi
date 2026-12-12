@@ -51,8 +51,10 @@ type Client struct {
 	registryBucket string
 	factsBucket    string
 	stateBucket    string
-	timeout        time.Duration
-	streamName     string
+	// configBucket is the KV bucket of the signed config of each agent.
+	configBucket string
+	timeout      time.Duration
+	streamName   string
 	// JSONMarshalFn is the function used to marshal JSON. Defaults to json.Marshal.
 	// Exported for testing.
 	JSONMarshalFn func(v any) ([]byte, error)
@@ -100,6 +102,9 @@ type Options struct {
 	FactsBucket string
 	// StateBucket is the KV bucket of the agent state.
 	StateBucket string
+	// ConfigBucket is the KV bucket of the signed config of each agent,
+	// which only the controller writes when NATS has users or an operator.
+	ConfigBucket string
 	// StreamName is the JetStream stream name (used to derive DLQ name).
 	StreamName string
 	// PKISigner signs job payloads. Nil until SetPKISigner.
@@ -146,6 +151,7 @@ func New(
 		registryBucket: opts.RegistryBucket,
 		factsBucket:    opts.FactsBucket,
 		stateBucket:    opts.StateBucket,
+		configBucket:   opts.ConfigBucket,
 		streamName:     opts.StreamName,
 		timeout:        timeout,
 		JSONMarshalFn:  json.Marshal,

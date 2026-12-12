@@ -33,7 +33,7 @@ export interface AuditEntry {
   roles: string[];
   /** Client IP address. */
   source_ip: string;
-  /** The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. Absent when no host made a call. */
+  /** The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call. */
   steps?: AuditEntryStepsItem[];
   /** What the action was on, such as a machine ID or a join token's ID. */
   target?: string;
