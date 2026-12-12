@@ -170,7 +170,7 @@ func recent(
 func (c *Client) evictFinished(
 	ctx context.Context,
 ) (int, error) {
-	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket)
+	keys, err := c.jobKeys(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("list the jobs to remove: %w", err)
 	}
