@@ -114,6 +114,10 @@ func apparmorAgent(
 		switch r.Access {
 		case Read, Watch:
 			add = []string{tree(r.Target) + " r,"}
+			if rest, ok := strings.CutPrefix(r.Target, "~/"); ok {
+				// The home of a user can be anywhere, such as /var/spool/lpd.
+				add = []string{"/**/" + rest + " r,"}
+			}
 		case Write:
 			add = []string{tree(r.Target) + " rwk,"}
 		case Run:

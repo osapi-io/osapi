@@ -179,6 +179,20 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 				"dns is its package.",
 		},
 		{
+			name: "when the collector reads in the home of each user, the fake host does not give it",
+			spec: collectors.Spec{
+				Name: "ssh", Package: "github.com/osapi-io/gohai/pkg/gohai/collectors/ssh",
+				Constructor: "ssh.NewWith(src)",
+				Reads: []collectors.Reads{
+					{Platform: "debian", Files: []string{"/etc/passwd", "~/.ssh/authorized_keys"}},
+				},
+			},
+			wantDoes: "Returns no fields. Build it with ssh.NewWith(h.Sources()).",
+			wantWhen: "An example's fake host gives, on debian: Exists for /etc/passwd. With content, " +
+				"it reads more under those paths. osapi agent collector get --name ssh shows it in full; " +
+				"ssh is its package.",
+		},
+		{
 			name: "when the collector reads only macOS",
 			spec: collectors.Spec{
 				Name: "launchd", Package: "github.com/osapi-io/gohai/pkg/gohai/collectors/launchd",

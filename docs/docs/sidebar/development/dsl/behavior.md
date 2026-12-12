@@ -1183,28 +1183,31 @@ in full; hostname is its package.
 Returns name, release, version, machine, processor, os, rosetta_translated.
 Build it with kernel.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for
-/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. With
-content, it reads more under those paths. osapi agent collector get --name
-kernel shows it in full; kernel is its package.
+Use: An example's fake host gives, on debian: Exists for /proc/sys/kernel/arch,
+/proc/sys/kernel/osrelease, /proc/sys/kernel/ostype, /proc/sys/kernel/version.
+On rhel: Exists for /proc/sys/kernel/arch, /proc/sys/kernel/osrelease,
+/proc/sys/kernel/ostype, /proc/sys/kernel/version. With content, it reads more
+under those paths. osapi agent collector get --name kernel shows it in full;
+kernel is its package.
 
 ### `kernel_modules`
 
 Returns modules. Build it with kernelmodules.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /proc/modules. On rhel:
-Exists for /proc/modules. With content, it reads more under those paths. osapi
-agent collector get --name kernel_modules shows it in full; kernelmodules is its
-package.
+Use: An example's fake host gives, on debian: Exists for /proc/modules,
+/sys/module. On rhel: Exists for /proc/modules, /sys/module. With content, it
+reads more under those paths. osapi agent collector get --name kernel_modules
+shows it in full; kernelmodules is its package.
 
 ### `uptime`
 
 Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
 uptime.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /proc/uptime. On rhel:
-Exists for /proc/uptime. With content, it reads more under those paths. osapi
-agent collector get --name uptime shows it in full; uptime is its package.
+Use: An example's fake host gives, on debian: Exists for /proc/stat,
+/proc/uptime. On rhel: Exists for /proc/stat, /proc/uptime. With content, it
+reads more under those paths. osapi agent collector get --name uptime shows it
+in full; uptime is its package.
 
 ### `virtualization`
 
@@ -1216,20 +1219,20 @@ Use: An example's fake host gives, on debian: Exists for /.dockerenv,
 /proc/modules, /proc/self/cgroup, /proc/self/environ, /proc/self/status,
 /proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock, /run/user,
 /sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
-/var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
-/var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v "$1" sh docker; sh
--c command -v "$1" sh nova; sh -c command -v "$1" sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. On rhel: Exists for /.dockerenv,
-/.dockerinit, /dev/lxd/sock, /proc/1/environ, /proc/bc/0, /proc/cpuinfo,
-/proc/modules, /proc/self/cgroup, /proc/self/environ, /proc/self/status,
-/proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock, /run/user,
-/sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
-/var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
-/var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v "$1" sh docker; sh
--c command -v "$1" sh nova; sh -c command -v "$1" sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. With content, it reads more under those
-paths. osapi agent collector get --name virtualization shows it in full;
-virtualization is its package.
+/sys/devices/virtual/misc/kvm, /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd,
+/var/run/docker.sock, /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command
+-v "$1" sh docker; sh -c command -v "$1" sh nova; sh -c command -v "$1" sh
+podman; systemd-detect-virt --container; systemd-detect-virt --vm. On rhel:
+Exists for /.dockerenv, /.dockerinit, /dev/lxd/sock, /proc/1/environ,
+/proc/bc/0, /proc/cpuinfo, /proc/modules, /proc/self/cgroup, /proc/self/environ,
+/proc/self/status, /proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock,
+/run/user, /sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
+/sys/devices/virtual/misc/kvm, /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd,
+/var/run/docker.sock, /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command
+-v "$1" sh docker; sh -c command -v "$1" sh nova; sh -c command -v "$1" sh
+podman; systemd-detect-virt --container; systemd-detect-virt --vm. With content,
+it reads more under those paths. osapi agent collector get --name virtualization
+shows it in full; virtualization is its package.
 
 ### `machine_id`
 
@@ -1250,9 +1253,11 @@ mhz_max, mhz_min, mhz_dynamic, bogomips, opmodes, byte_order, address_sizes,
 virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
 Build it with cpu.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /proc/cpuinfo. On rhel:
-Exists for /proc/cpuinfo. With content, it reads more under those paths. osapi
-agent collector get --name cpu shows it in full; cpu is its package.
+Use: An example's fake host gives, on debian: Exists for /proc/cpuinfo,
+/proc/stat, /sys/devices/system/cpu, Prints for lscpu. On rhel: Exists for
+/proc/cpuinfo, /proc/stat, /sys/devices/system/cpu, Prints for lscpu. With
+content, it reads more under those paths. osapi agent collector get --name cpu
+shows it in full; cpu is its package.
 
 ### `load`
 
@@ -1282,8 +1287,13 @@ agent collector get --name memory shows it in full; memory is its package.
 Returns mounts, unmounted, zfs_datasets. Build it with
 filesystem.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /proc/mounts. On rhel:
-Exists for /proc/mounts. With content, it reads more under those paths. osapi
+Use: An example's fake host gives, on debian: Exists for /proc/mounts,
+/sys/fs/btrfs, Prints for df -aiP; df -akP; lsblk -J -p -o
+NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,PARTUUID,PARTLABEL; zfs get -p -H -t
+filesystem,volume all. On rhel: Exists for /proc/mounts, /sys/fs/btrfs, Prints
+for df -aiP; df -akP; lsblk -J -p -o
+NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,PARTUUID,PARTLABEL; zfs get -p -H -t
+filesystem,volume all. With content, it reads more under those paths. osapi
 agent collector get --name filesystem shows it in full; filesystem is its
 package.
 
@@ -1301,18 +1311,27 @@ Returns interfaces, routes, neighbours, default_interface, default_gateway,
 default_inet6_interface, default_inet6_gateway. Build it with
 network.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /sys/class/net. On
-rhel: Exists for /sys/class/net. With content, it reads more under those paths.
-osapi agent collector get --name network shows it in full; network is its
-package.
+Use: An example's fake host gives, on debian: Exists for /proc/net/dev,
+/proc/vz, /sys/class/net, Prints for ethtool -a &lt;interface&gt;; ethtool -c
+&lt;interface&gt;; ethtool -g &lt;interface&gt;; ethtool -i &lt;interface&gt;;
+ethtool -k &lt;interface&gt;; ethtool -l &lt;interface&gt;; ip -d link; ip -o -4
+route show table main; ip -o -6 route show table main; ip -o addr show; ip neigh
+show. On rhel: Exists for /proc/net/dev, /proc/vz, /sys/class/net, Prints for
+ethtool -a &lt;interface&gt;; ethtool -c &lt;interface&gt;; ethtool -g
+&lt;interface&gt;; ethtool -i &lt;interface&gt;; ethtool -k &lt;interface&gt;;
+ethtool -l &lt;interface&gt;; ip -d link; ip -o -4 route show table main; ip -o
+-6 route show table main; ip -o addr show; ip neigh show. With content, it reads
+more under those paths. osapi agent collector get --name network shows it in
+full; network is its package.
 
 ### `process`
 
 Returns count, processes. Build it with process.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /proc. On rhel: Exists
-for /proc. With content, it reads more under those paths. osapi agent collector
-get --name process shows it in full; process is its package.
+Use: An example's fake host gives, on debian: Exists for /etc/passwd, /proc. On
+rhel: Exists for /etc/passwd, /proc. With content, it reads more under those
+paths. osapi agent collector get --name process shows it in full; process is its
+package.
 
 ### `users`
 
@@ -1359,10 +1378,10 @@ collector get --name dns shows it in full; dns is its package.
 
 Returns name. Build it with rootgroup.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /etc/passwd. On rhel:
-Exists for /etc/passwd. With content, it reads more under those paths. osapi
-agent collector get --name root_group shows it in full; rootgroup is its
-package.
+Use: An example's fake host gives, on debian: Exists for /etc/group,
+/etc/passwd. On rhel: Exists for /etc/group, /etc/passwd. With content, it reads
+more under those paths. osapi agent collector get --name root_group shows it in
+full; rootgroup is its package.
 
 ### `shells`
 
@@ -1737,9 +1756,10 @@ max_kernel_policy_version, loaded_policy_name, modules. Build it with
 selinux.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. With content, it reads more under those paths. osapi
-agent collector get --name selinux shows it in full; selinux is its package.
+/sys/fs/selinux/enforce, /var/lib/selinux, Prints for sestatus. On rhel: Exists
+for /etc/selinux/config, /sys/fs/selinux/enforce, /var/lib/selinux, Prints for
+sestatus. With content, it reads more under those paths. osapi agent collector
+get --name selinux shows it in full; selinux is its package.
 
 ### `apparmor`
 
@@ -1755,10 +1775,16 @@ its package.
 
 Returns services. Build it with services.NewWith(h.Sources()).
 
-Use: An example's fake host gives, on debian: Exists for /run/systemd/system. On
-rhel: Exists for /run/systemd/system. With content, it reads more under those
-paths. osapi agent collector get --name services shows it in full; services is
-its package.
+Use: An example's fake host gives, on debian: Exists for /run/systemd/system,
+Prints for systemctl list-unit-files --type=service,socket,timer --no-legend
+--no-pager; systemctl list-units --type=service,socket,timer --all --no-pager
+--plain; systemctl show --property=Id,Description --no-pager -- &lt;unit&gt;....
+On rhel: Exists for /run/systemd/system, Prints for systemctl list-unit-files
+--type=service,socket,timer --no-legend --no-pager; systemctl list-units
+--type=service,socket,timer --all --no-pager --plain; systemctl show
+--property=Id,Description --no-pager -- &lt;unit&gt;.... With content, it reads
+more under those paths. osapi agent collector get --name services shows it in
+full; services is its package.
 
 ### `ssh`
 

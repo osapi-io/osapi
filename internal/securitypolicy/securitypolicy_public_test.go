@@ -533,6 +533,33 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			wantErr: "/srv has no SELinux label in securitypolicy: add it to pathLabels",
 		},
 		{
+			name:   "SELinux: the module store of SELinux has its own type",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/var/lib/selinux"),
+			want: "(optional osapi_agent_read_semanage_store_t_dir (allow osapi_agent_t semanage_store_t " +
+				"(dir (getattr open read search))))",
+		},
+		{
+			name:   "SELinux: a read in the home of each user searches each home",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "~/.ssh/authorized_keys"),
+			want: "(optional osapi_agent_home_print_spool_t (allow osapi_agent_t print_spool_t " +
+				"(dir (search))))",
+		},
+		{
+			name:   "SELinux: a read in the home of each user reads the type of its path",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "~/.ssh/authorized_keys"),
+			want: "(optional osapi_agent_home_ssh_home_t_file (allow osapi_agent_t ssh_home_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:    "SELinux: a directory of a home with no label",
+			render:  securitypolicy.SELinuxAgent,
+			rules:   rule(securitypolicy.Read, "~/.gnupg/pubring.kbx"),
+			wantErr: "~/.gnupg/pubring.kbx has no SELinux label in securitypolicy: add it to homePathLabels",
+		},
+		{
 			name:   "AppArmor: a program that the caller names",
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Run, securitypolicy.AnyProgram),
@@ -583,6 +610,12 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Watch, "/etc/sysconfig"),
 			want:   "/etc/sysconfig{,/**} r,",
+		},
+		{
+			name:   "AppArmor: a read in the home of each user, wherever the home is",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Read, "~/.ssh/authorized_keys"),
+			want:   "/**/.ssh/authorized_keys r,",
 		},
 		{
 			name:   "AppArmor: a network family with no rule",
