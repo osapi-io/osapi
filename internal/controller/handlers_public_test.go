@@ -53,18 +53,57 @@ func TestHandlersPublicTestSuite(t *testing.T) {
 }
 
 func (s *HandlersPublicTestSuite) TestSecretsDeps() {
-	s.Nil(controller.ExportSecretsDeps(nil).Vaults, "no vault set is no vaults")
-
 	set, err := vault.Open(context.Background(), vault.Env{}, nil)
 	s.Require().NoError(err)
-	s.Equal(set, controller.ExportSecretsDeps(set).Vaults)
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when there is no set of vaults, there are no vaults",
+			validateFunc: func() {
+				s.Nil(controller.ExportSecretsDeps(nil).Vaults, "no vault set is no vaults")
+			},
+		},
+		{
+			name: "when there is a set of vaults, it is the set",
+			validateFunc: func() {
+				s.Equal(set, controller.ExportSecretsDeps(set).Vaults)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HandlersPublicTestSuite) TestSecretDeps() {
-	s.Nil(controller.ExportSecretDeps(nil).Vaults, "no set is a nil interface")
 	set, err := vault.Open(context.Background(), vault.Env{}, nil)
 	s.Require().NoError(err)
-	s.Equal(set, controller.ExportSecretDeps(set).Vaults)
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when there is no set of vaults, it is a nil interface",
+			validateFunc: func() {
+				s.Nil(controller.ExportSecretDeps(nil).Vaults, "no set is a nil interface")
+			},
+		},
+		{
+			name: "when there is a set of vaults, it is the set",
+			validateFunc: func() {
+				s.Equal(set, controller.ExportSecretDeps(set).Vaults)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HandlersPublicTestSuite) TestPKIDeps() {
@@ -137,22 +176,56 @@ func (s *HandlersPublicTestSuite) TestPKIDeps() {
 func (s *HandlersPublicTestSuite) TestTraceReader() {
 	var buf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&buf, nil))
-	s.Nil(controller.ExportTraceReader(log, config.TracingConfig{}), "no URL is no backend")
-	s.IsType(
-		&traces.Jaeger{},
-		controller.ExportTraceReader(log, config.TracingConfig{URL: "http://jaeger:16686"}),
-	)
 
-	s.IsType(&traces.Jaeger{}, controller.ExportTraceReader(log, config.TracingConfig{
-		URL: "https://jaeger:16686",
-		TLS: config.ClientTLS{InsecureSkipVerify: true},
-	}), "with TLS of its own")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when there is no URL, there is no backend",
+			validateFunc: func() {
+				s.Nil(
+					controller.ExportTraceReader(log, config.TracingConfig{}),
+					"no URL is no backend",
+				)
+			},
+		},
+		{
+			name: "when there is a URL, it is Jaeger",
+			validateFunc: func() {
+				s.IsType(
+					&traces.Jaeger{},
+					controller.ExportTraceReader(
+						log,
+						config.TracingConfig{URL: "http://jaeger:16686"},
+					),
+				)
+			},
+		},
+		{
+			name: "when there is a URL with TLS of its own, it is Jaeger",
+			validateFunc: func() {
+				s.IsType(&traces.Jaeger{}, controller.ExportTraceReader(log, config.TracingConfig{
+					URL: "https://jaeger:16686",
+					TLS: config.ClientTLS{InsecureSkipVerify: true},
+				}), "with TLS of its own")
+			},
+		},
+		{
+			name: "when the TLS does not load, there is no backend, and it logs why",
+			validateFunc: func() {
+				s.Nil(controller.ExportTraceReader(log, config.TracingConfig{
+					URL: "https://jaeger:16686",
+					TLS: config.ClientTLS{CAFile: "/no/such/ca.crt"},
+				}), "TLS that does not load is no backend")
+				s.Contains(buf.String(), "read traces: telemetry.tracing.tls")
+			},
+		},
+	}
 
-	s.Nil(controller.ExportTraceReader(log, config.TracingConfig{
-		URL: "https://jaeger:16686",
-		TLS: config.ClientTLS{CAFile: "/no/such/ca.crt"},
-	}), "TLS that does not load is no backend")
-	s.Contains(buf.String(), "read traces: telemetry.tracing.tls")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HandlersPublicTestSuite) TestHandlers() {

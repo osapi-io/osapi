@@ -325,10 +325,24 @@ func (s *EndpointPublicTestSuite) TestInternal() {
 }
 
 func (s *EndpointPublicTestSuite) TestErrorf() {
-	err := endpoint.Errorf(errMissing, "no node named %q", "web-01")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the message, and it wraps the error",
+			validateFunc: func() {
+				err := endpoint.Errorf(errMissing, "no node named %q", "web-01")
 
-	s.EqualError(err, `no node named "web-01"`)
-	s.ErrorIs(err, errMissing)
+				s.EqualError(err, `no node named "web-01"`)
+				s.ErrorIs(err, errMissing)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *EndpointPublicTestSuite) TestDefine() {
@@ -426,17 +440,46 @@ func (s *EndpointPublicTestSuite) TestPath() {
 func (s *EndpointPublicTestSuite) TestRegistry() {
 	g := endpoint.Register(endpoint.Define("zzregistry", "A test group"))
 
-	s.Same(g, endpoint.Lookup("zzregistry"))
-	s.Nil(endpoint.Lookup("zznone"))
-	s.Contains(endpoint.All(), g)
-	_ = wiring.Take()
-	endpoint.Register(endpoint.Define("zzregistry", "Again"))
-	s.EqualError(wiring.Take(), `endpoint: group "zzregistry" registered twice`)
-	s.Same(g, endpoint.Lookup("zzregistry"), "the first group stays")
-	endpoint.Register(endpoint.Define("zzaregistry", "Sorts first"))
-	all := endpoint.All()
-	for i := 1; i < len(all); i++ {
-		s.Less(all[i-1].Name, all[i].Name)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the group is registered, the lookup and the list have it",
+			validateFunc: func() {
+				s.Same(g, endpoint.Lookup("zzregistry"))
+				s.Contains(endpoint.All(), g)
+			},
+		},
+		{
+			name: "when the group is not registered, the lookup is nil",
+			validateFunc: func() {
+				s.Nil(endpoint.Lookup("zznone"))
+			},
+		},
+		{
+			name: "when a group is registered twice, it is a wiring error, and the first stays",
+			validateFunc: func() {
+				_ = wiring.Take()
+				endpoint.Register(endpoint.Define("zzregistry", "Again"))
+				s.EqualError(wiring.Take(), `endpoint: group "zzregistry" registered twice`)
+				s.Same(g, endpoint.Lookup("zzregistry"), "the first group stays")
+			},
+		},
+		{
+			name: "the list is in the order of the names",
+			validateFunc: func() {
+				endpoint.Register(endpoint.Define("zzaregistry", "Sorts first"))
+				all := endpoint.All()
+				for i := 1; i < len(all); i++ {
+					s.Less(all[i-1].Name, all[i].Name)
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 
@@ -895,53 +938,81 @@ func (s *EndpointPublicTestSuite) TestCommandPath() {
 //
 //testshape:allow method one definition sets the group, and each accessor reads one part of it
 func (s *EndpointPublicTestSuite) TestCommandLayer() {
-	g := endpoint.Define("sysctl", "Kernel parameters",
-		endpoint.Area(area.Config),
-		endpoint.CommandNotes("See the sysctl page."),
-		endpoint.CommandLong("Each parameter is a file under sysctl.d."),
-		endpoint.SubDoc("files", "Read the files"),
-		endpoint.SubDoc("keys", "Read the keys"),
-		endpoint.Get[noInput, Node]("list"),
-		endpoint.Put[noInput, Node]("set").Permission("sysctl:admin"),
-	)
-	s.Equal("sysctl", g.GroupName())
-	s.Equal("Kernel parameters", g.GroupDoc())
-	s.Equal(area.Config, g.GroupArea())
-	s.Equal("See the sysctl page.", g.GroupNotes())
-	s.Equal("Each parameter is a file under sysctl.d.", g.GroupLong())
-	s.Equal("Read the files", g.SubDoc("files"))
-	s.Equal("Read the keys", g.SubDoc("keys"))
-	s.Empty(g.SubDoc("other"))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the group and its methods are as the definition sets them",
+			validateFunc: func() {
+				g := endpoint.Define("sysctl", "Kernel parameters",
+					endpoint.Area(area.Config),
+					endpoint.CommandNotes("See the sysctl page."),
+					endpoint.CommandLong("Each parameter is a file under sysctl.d."),
+					endpoint.SubDoc("files", "Read the files"),
+					endpoint.SubDoc("keys", "Read the keys"),
+					endpoint.Get[noInput, Node]("list"),
+					endpoint.Put[noInput, Node]("set").Permission("sysctl:admin"),
+				)
+				s.Equal("sysctl", g.GroupName())
+				s.Equal("Kernel parameters", g.GroupDoc())
+				s.Equal(area.Config, g.GroupArea())
+				s.Equal("See the sysctl page.", g.GroupNotes())
+				s.Equal("Each parameter is a file under sysctl.d.", g.GroupLong())
+				s.Equal("Read the files", g.SubDoc("files"))
+				s.Equal("Read the keys", g.SubDoc("keys"))
+				s.Empty(g.SubDoc("other"))
 
-	methods := g.Commands()
-	s.Require().Len(methods, 2)
-	s.Equal("list", methods[0].MethodName())
-	s.Equal(reflect.TypeFor[noInput](), methods[0].Input())
-	s.Equal(types.Permission("sysctl:read"), g.CommandPermission(methods[0]))
-	s.Equal(types.Permission("sysctl:admin"), g.CommandPermission(methods[1]))
+				methods := g.Commands()
+				s.Require().Len(methods, 2)
+				s.Equal("list", methods[0].MethodName())
+				s.Equal(reflect.TypeFor[noInput](), methods[0].Input())
+				s.Equal(types.Permission("sysctl:read"), g.CommandPermission(methods[0]))
+				s.Equal(types.Permission("sysctl:admin"), g.CommandPermission(methods[1]))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestNoCommand is a method that a program calls: it has no command, and
 // the spec marks it, so the SDK needs no example of it.
 func (s *EndpointPublicTestSuite) TestNoCommand() {
-	g := endpoint.Define("agent", "Agents",
-		endpoint.Area(area.Fleet),
-		endpoint.Get[noInput, Node]("list"),
-		endpoint.Post[noInput, Node]("join").Sub("join").Public().NoCommand(),
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a method has no command, the commands skip it, and the spec marks it",
+			validateFunc: func() {
+				g := endpoint.Define("agent", "Agents",
+					endpoint.Area(area.Fleet),
+					endpoint.Get[noInput, Node]("list"),
+					endpoint.Post[noInput, Node]("join").Sub("join").Public().NoCommand(),
+				)
 
-	methods := g.Commands()
-	s.Require().Len(methods, 1, "join has no command")
-	s.Equal("list", methods[0].MethodName())
+				methods := g.Commands()
+				s.Require().Len(methods, 1, "join has no command")
+				s.Equal("list", methods[0].MethodName())
 
-	doc, err := endpoint.OpenAPI(g)
-	s.Require().NoError(err)
-	join := doc.Paths.Find("/api/agent/join").Post
-	s.Require().NotNil(join)
-	s.Equal(true, join.Extensions[endpoint.ProgramExtension])
-	list := doc.Paths.Find("/api/agent").Get
-	s.Require().NotNil(list)
-	s.NotContains(list.Extensions, endpoint.ProgramExtension)
+				doc, err := endpoint.OpenAPI(g)
+				s.Require().NoError(err)
+				join := doc.Paths.Find("/api/agent/join").Post
+				s.Require().NotNil(join)
+				s.Equal(true, join.Extensions[endpoint.ProgramExtension])
+				list := doc.Paths.Find("/api/agent").Get
+				s.Require().NotNil(list)
+				s.NotContains(list.Extensions, endpoint.ProgramExtension)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *EndpointPublicTestSuite) TestRefusals() {
@@ -953,17 +1024,33 @@ func (s *EndpointPublicTestSuite) TestRefusals() {
 }
 
 func (s *EndpointPublicTestSuite) TestParameterValidateTags() {
-	doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes",
-		endpoint.Get[keyInput, Node]("get")))
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each parameter of the path has its validate tags",
+			validateFunc: func() {
+				doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes",
+					endpoint.Get[keyInput, Node]("get")))
+				s.Require().NoError(err)
 
-	params := doc.Paths.Value("/api/node/{hostname}").Get.Parameters
-	s.Equal(map[string]any{
-		"x-oapi-codegen-extra-tags": map[string]string{"validate": "required,min=1,max=255"},
-	}, params[0].Value.Extensions)
-	s.Equal(map[string]any{
-		"x-oapi-codegen-extra-tags": map[string]string{"validate": "required"},
-	}, params[1].Value.Extensions)
+				params := doc.Paths.Value("/api/node/{hostname}").Get.Parameters
+				s.Equal(map[string]any{
+					"x-oapi-codegen-extra-tags": map[string]string{
+						"validate": "required,min=1,max=255",
+					},
+				}, params[0].Value.Extensions)
+				s.Equal(map[string]any{
+					"x-oapi-codegen-extra-tags": map[string]string{"validate": "required"},
+				}, params[1].Value.Extensions)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // sentEmptyIn has an optional body field with no json omitempty, a path

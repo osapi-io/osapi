@@ -189,13 +189,31 @@ func (s *SpecgenPublicTestSuite) TestFull() {
 }
 
 func (s *SpecgenPublicTestSuite) TestEncode() {
-	got, err := specgen.Encode(spec[node]("zeta", "Zeta API"), "header")
-	s.Require().NoError(err)
-	s.Contains(string(got), "# header\ncomponents:\n")
-	s.Contains(string(got), "example: 134217728\n")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the YAML of the spec, after the header",
+			validateFunc: func() {
+				got, err := specgen.Encode(spec[node]("zeta", "Zeta API"), "header")
+				s.Require().NoError(err)
+				s.Contains(string(got), "# header\ncomponents:\n")
+				s.Contains(string(got), "example: 134217728\n")
+			},
+		},
+		{
+			name: "when the spec cannot be encoded, it is an error",
+			validateFunc: func() {
+				_, err := specgen.Encode(unencodable(), "header")
+				s.ErrorContains(err, "unsupported type")
+			},
+		},
+	}
 
-	_, err = specgen.Encode(unencodable(), "header")
-	s.ErrorContains(err, "unsupported type")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // unencodable is a spec whose extension JSON cannot encode.

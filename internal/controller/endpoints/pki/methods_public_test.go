@@ -70,69 +70,119 @@ func (s *MethodsPublicTestSuite) fleet() {
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
-	s.Run("the controller's certificates, then each agent's", func() {
-		s.fleet()
-		got, err := pkiEndpoint.List(context.Background(), s.deps(), pkiEndpoint.ListInput{})
-		s.Require().NoError(err)
-		s.Equal(2, got.Total)
-		s.Equal("hub", got.Items[0].Hostname)
-		s.Equal("api", got.Items[0].Name)
-		s.Equal("web-01", got.Items[1].Hostname)
-		s.Equal(pki.CertNotMade, got.Items[1].State)
-	})
-	s.Run("only the host that the input names", func() {
-		s.fleet()
-		got, err := pkiEndpoint.List(context.Background(), s.deps(),
-			pkiEndpoint.ListInput{Hostname: "web-01"})
-		s.Require().NoError(err)
-		s.Equal(1, got.Total)
-		s.Equal("agent-metrics", got.Items[0].Name)
-	})
-	s.Run("a controller with no certificates of its own lists the agents'", func() {
-		s.fleet()
-		d := s.deps()
-		d.Local = nil
-		got, err := pkiEndpoint.List(context.Background(), d, pkiEndpoint.ListInput{})
-		s.Require().NoError(err)
-		s.Equal(1, got.Total)
-	})
-	s.Run("a registry that cannot be read is the error", func() {
-		s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("nats down"))
-		_, err := pkiEndpoint.List(context.Background(), s.deps(), pkiEndpoint.ListInput{})
-		s.ErrorContains(err, "nats down")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the controller's certificates, then each agent's",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.List(
+					context.Background(),
+					s.deps(),
+					pkiEndpoint.ListInput{},
+				)
+				s.Require().NoError(err)
+				s.Equal(2, got.Total)
+				s.Equal("hub", got.Items[0].Hostname)
+				s.Equal("api", got.Items[0].Name)
+				s.Equal("web-01", got.Items[1].Hostname)
+				s.Equal(pki.CertNotMade, got.Items[1].State)
+			},
+		},
+		{
+			name: "only the host that the input names",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.List(context.Background(), s.deps(),
+					pkiEndpoint.ListInput{Hostname: "web-01"})
+				s.Require().NoError(err)
+				s.Equal(1, got.Total)
+				s.Equal("agent-metrics", got.Items[0].Name)
+			},
+		},
+		{
+			name: "a controller with no certificates of its own lists the agents'",
+			validateFunc: func() {
+				s.fleet()
+				d := s.deps()
+				d.Local = nil
+				got, err := pkiEndpoint.List(context.Background(), d, pkiEndpoint.ListInput{})
+				s.Require().NoError(err)
+				s.Equal(1, got.Total)
+			},
+		},
+		{
+			name: "a registry that cannot be read is the error",
+			validateFunc: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("nats down"))
+				_, err := pkiEndpoint.List(context.Background(), s.deps(), pkiEndpoint.ListInput{})
+				s.ErrorContains(err, "nats down")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
-	s.Run("with no hostname, a certificate of the controller's host", func() {
-		s.fleet()
-		got, err := pkiEndpoint.Get(
-			context.Background(),
-			s.deps(),
-			pkiEndpoint.GetInput{Name: "api"},
-		)
-		s.Require().NoError(err)
-		s.Equal("hub", got.Hostname)
-	})
-	s.Run("a certificate of an agent", func() {
-		s.fleet()
-		got, err := pkiEndpoint.Get(context.Background(), s.deps(),
-			pkiEndpoint.GetInput{Name: "agent-metrics", Hostname: "web-01"})
-		s.Require().NoError(err)
-		s.Equal("agent", got.Component)
-	})
-	s.Run("a certificate that the host does not have is not found", func() {
-		s.fleet()
-		_, err := pkiEndpoint.Get(context.Background(), s.deps(),
-			pkiEndpoint.GetInput{Name: "api", Hostname: "web-02"})
-		s.ErrorIs(err, pkiEndpoint.ErrNotFound)
-		s.ErrorContains(err, `host "web-02" has no certificate "api"`)
-	})
-	s.Run("a registry that cannot be read is the error", func() {
-		s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("nats down"))
-		_, err := pkiEndpoint.Get(context.Background(), s.deps(), pkiEndpoint.GetInput{Name: "api"})
-		s.ErrorContains(err, "nats down")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "with no hostname, a certificate of the controller's host",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.Get(
+					context.Background(),
+					s.deps(),
+					pkiEndpoint.GetInput{Name: "api"},
+				)
+				s.Require().NoError(err)
+				s.Equal("hub", got.Hostname)
+			},
+		},
+		{
+			name: "a certificate of an agent",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.Get(context.Background(), s.deps(),
+					pkiEndpoint.GetInput{Name: "agent-metrics", Hostname: "web-01"})
+				s.Require().NoError(err)
+				s.Equal("agent", got.Component)
+			},
+		},
+		{
+			name: "a certificate that the host does not have is not found",
+			validateFunc: func() {
+				s.fleet()
+				_, err := pkiEndpoint.Get(context.Background(), s.deps(),
+					pkiEndpoint.GetInput{Name: "api", Hostname: "web-02"})
+				s.ErrorIs(err, pkiEndpoint.ErrNotFound)
+				s.ErrorContains(err, `host "web-02" has no certificate "api"`)
+			},
+		},
+		{
+			name: "a registry that cannot be read is the error",
+			validateFunc: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, errors.New("nats down"))
+				_, err := pkiEndpoint.Get(
+					context.Background(),
+					s.deps(),
+					pkiEndpoint.GetInput{Name: "api"},
+				)
+				s.ErrorContains(err, "nats down")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestKeyRotation() {

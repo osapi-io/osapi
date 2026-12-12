@@ -965,8 +965,28 @@ func (s *WatcherPublicTestSuite) TestEnrollSubject() {
 }
 
 func (s *WatcherPublicTestSuite) TestKVPrefix() {
-	s.Equal("enrollment.", admission.KVPrefix())
-	s.Equal("accepted.", admission.AcceptedKVPrefix)
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{
+			name: "the keys of an enrollment start with enrollment",
+			got:  admission.KVPrefix(),
+			want: "enrollment.",
+		},
+		{
+			name: "the keys of an accepted agent start with accepted",
+			got:  admission.AcceptedKVPrefix,
+			want: "accepted.",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.got)
+		})
+	}
 }
 
 // testEncryptionKey is a public P-256 key in pki.EncryptionKeyEncoding.

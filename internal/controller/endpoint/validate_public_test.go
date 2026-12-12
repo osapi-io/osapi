@@ -108,12 +108,26 @@ func (s *ValidatePublicTestSuite) TestSecretAndDiveInTheSpec() {
 }
 
 func (s *ValidatePublicTestSuite) TestSecretFields() {
-	endpoint.Register(endpoint.Define("zzsecretfields", "Secret fields",
-		endpoint.Post[secretIn, Node]("create")))
-	got := endpoint.SecretFields()
-	s.True(got["password"], "a secret.Value field")
-	s.True(got["env"], "a map of them")
-	s.False(got["tags"], "a field of another type")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the secret fields are the fields of a secret.Value and the maps of them",
+			validateFunc: func() {
+				endpoint.Register(endpoint.Define("zzsecretfields", "Secret fields",
+					endpoint.Post[secretIn, Node]("create")))
+				got := endpoint.SecretFields()
+				s.True(got["password"], "a secret.Value field")
+				s.True(got["env"], "a map of them")
+				s.False(got["tags"], "a field of another type")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestValidatePublicTestSuite(t *testing.T) {

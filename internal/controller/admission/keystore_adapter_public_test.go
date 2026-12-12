@@ -90,13 +90,27 @@ func (s *KeyStoreAdapterPublicTestSuite) SetupSubTest() {
 }
 
 func (s *KeyStoreAdapterPublicTestSuite) TestRenameAgentKey() {
-	s.mockKV.EXPECT().
-		KVGet(gomock.Any(), "enrollment", "accepted.machine-404").
-		Return(nil, jetstream.ErrKeyNotFound)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the agent has no key, it is ErrAgentKeyNotFound",
+			validateFunc: func() {
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-404").
+					Return(nil, jetstream.ErrKeyNotFound)
 
-	err := s.watcher.KeyStore().RenameAgentKey(s.ctx, "machine-404", "db-01")
+				err := s.watcher.KeyStore().RenameAgentKey(s.ctx, "machine-404", "db-01")
 
-	s.ErrorIs(err, admission.ErrAgentKeyNotFound)
+				s.ErrorIs(err, admission.ErrAgentKeyNotFound)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {

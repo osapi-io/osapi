@@ -56,6 +56,7 @@ type EnrollmentPublicTestSuite struct {
 
 func (s *EnrollmentPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
+	controller.ResetCalloutConnect()
 	controller.ResetRevocationConnect()
 }
 
@@ -138,94 +139,153 @@ func (s *EnrollmentPublicTestSuite) TestCalloutService() {
 }
 
 func (s *EnrollmentPublicTestSuite) TestCalloutConnect() {
-	s.Run("TLS that does not load is an error", func() {
-		var cfg config.Config
-		cfg.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.pem"}
-		s.Error(controller.ExportCalloutConnect(cfg))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "TLS that does not load is an error",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.pem"}
+				s.Error(controller.ExportCalloutConnect(cfg))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *EnrollmentPublicTestSuite) TestJoinGivesNoUser() {
-	acct, _ := nkeys.CreateAccount()
-	seed, _ := acct.Seed()
-	var cfg config.Config
-	cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
-	user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
-	s.Require().NoError(err)
-	s.Nil(mint, "the callout renews nothing: it decides each connection")
-	got, err := user(pki.JoinRequest{NATSUserKey: "UA1"})
-	s.Require().NoError(err)
-	s.Equal(pki.JoinNATS{Callout: true}, got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the callout decides each connection, a join gives no user, and nothing renews",
+			validateFunc: func() {
+				acct, _ := nkeys.CreateAccount()
+				seed, _ := acct.Seed()
+				var cfg config.Config
+				cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
+				user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				s.Require().NoError(err)
+				s.Nil(mint, "the callout renews nothing: it decides each connection")
+				got, err := user(pki.JoinRequest{NATSUserKey: "UA1"})
+				s.Require().NoError(err)
+				s.Equal(pki.JoinNATS{Callout: true}, got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestCalloutConnectFails: a callout that cannot connect stops its own
 // background task, and the controller starts.
 func (s *EnrollmentPublicTestSuite) TestCalloutConnectFails() {
-	controller.SetCalloutConnect(
-		func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
-			return nil, errors.New("no route")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the callout cannot connect, it stops its own task, and the controller starts",
+			validateFunc: func() {
+				controller.SetCalloutConnect(
+					func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
+						return nil, errors.New("no route")
+					},
+				)
+				cfg := startServer(s.T())
+				acct, _ := nkeys.CreateAccount()
+				seed, _ := acct.Seed()
+				cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				c, err := controller.New(ctx, slog.Default(), cfg)
+				s.Require().NoError(err)
+				s.Require().NoError(c.Start())
+				c.Stop(context.Background())
+			},
 		},
-	)
-	cfg := startServer(s.T())
-	acct, _ := nkeys.CreateAccount()
-	seed, _ := acct.Seed()
-	cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	c, err := controller.New(ctx, slog.Default(), cfg)
-	s.Require().NoError(err)
-	s.Require().NoError(c.Start())
-	c.Stop(context.Background())
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
-	s.Run("static users give each agent the agent user", func() {
-		var cfg config.Config
-		cfg.Controller.Join.Agent = config.NATSUser{Username: "agent", Password: "ap"}
-		user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
-		s.Require().NoError(err)
-		got, err := user(pki.JoinRequest{})
-		s.Require().NoError(err)
-		s.Equal(pki.JoinNATS{Username: "agent", Password: "ap"}, got)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "static users give each agent the agent user",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.Join.Agent = config.NATSUser{Username: "agent", Password: "ap"}
+				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				s.Require().NoError(err)
+				got, err := user(pki.JoinRequest{})
+				s.Require().NoError(err)
+				s.Equal(pki.JoinNATS{Username: "agent", Password: "ap"}, got)
+			},
+		},
+		{
+			name: "operator mode mints a JWT for the agent's own key",
+			validateFunc: func() {
+				acct, _ := nkeys.CreateAccount()
+				acctPub, _ := acct.PublicKey()
+				seed, _ := acct.Seed()
+				file := filepath.Join(s.T().TempDir(), "signing.nk")
+				s.Require().NoError(os.WriteFile(file, seed, 0o600))
+				var cfg config.Config
+				cfg.Controller.Join.SigningKeyFile = file
+				cfg.Controller.Join.Account = acctPub
+				cfg.NATS.Stream = config.NATSStream{Name: "JOBS", Subjects: "jobs.>"}
+				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				s.Require().NoError(err)
 
-	s.Run("operator mode mints a JWT for the agent's own key", func() {
-		acct, _ := nkeys.CreateAccount()
-		acctPub, _ := acct.PublicKey()
-		seed, _ := acct.Seed()
-		file := filepath.Join(s.T().TempDir(), "signing.nk")
-		s.Require().NoError(os.WriteFile(file, seed, 0o600))
-		var cfg config.Config
-		cfg.Controller.Join.SigningKeyFile = file
-		cfg.Controller.Join.Account = acctPub
-		cfg.NATS.Stream = config.NATSStream{Name: "JOBS", Subjects: "jobs.>"}
-		user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
-		s.Require().NoError(err)
+				kp, _ := nkeys.CreateUser()
+				pub, _ := kp.PublicKey()
+				got, err := user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: pub})
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(got.JWT)
+				s.Require().NoError(err)
+				s.Equal(pub, uc.Subject)
+				s.Equal("m-1", uc.Name)
+				s.Contains(uc.Pub.Allow, "osapi.enroll.request", "the agent's permissions")
+				s.Empty(got.Password)
 
-		kp, _ := nkeys.CreateUser()
-		pub, _ := kp.PublicKey()
-		got, err := user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: pub})
-		s.Require().NoError(err)
-		uc, err := jwt.DecodeUserClaims(got.JWT)
-		s.Require().NoError(err)
-		s.Equal(pub, uc.Subject)
-		s.Equal("m-1", uc.Name)
-		s.Contains(uc.Pub.Allow, "osapi.enroll.request", "the agent's permissions")
-		s.Empty(got.Password)
+				_, err = user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: "bad"})
+				s.ErrorContains(err, "is not a user public key")
+				s.Zero(uc.Expires, "with no agent_ttl the JWT never expires")
 
-		_, err = user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: "bad"})
-		s.ErrorContains(err, "is not a user public key")
-		s.Zero(uc.Expires, "with no agent_ttl the JWT never expires")
+				cfg.Controller.Join.AgentTTL = "1h"
+				_, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
+				s.Require().NoError(err)
+				token, err := mint(pub, "m-1")
+				s.Require().NoError(err)
+				uc, err = jwt.DecodeUserClaims(token)
+				s.Require().NoError(err)
+				s.InDelta(
+					time.Now().Add(time.Hour).Unix(),
+					uc.Expires,
+					5,
+					"the JWT lasts agent_ttl",
+				)
+			},
+		},
+	}
 
-		cfg.Controller.Join.AgentTTL = "1h"
-		_, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
-		s.Require().NoError(err)
-		token, err := mint(pub, "m-1")
-		s.Require().NoError(err)
-		uc, err = jwt.DecodeUserClaims(token)
-		s.Require().NoError(err)
-		s.InDelta(time.Now().Add(time.Hour).Unix(), uc.Expires, 5, "the JWT lasts agent_ttl")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestEnrollmentPublicTestSuite(t *testing.T) {
@@ -357,24 +417,41 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 // TestNoAccountJWT: a setup from before the revocation, with no account
 // JWT, starts with the revocation off.
 func (s *EnrollmentPublicTestSuite) TestNoAccountJWT() {
-	controller.SetRevocationConnect(
-		func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
-			s.Fail("a controller with no account JWT connects no revoker")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the setup has no account JWT, the controller starts with the revocation off",
+			validateFunc: func() {
+				controller.SetRevocationConnect(
+					func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
+						s.Fail("a controller with no account JWT connects no revoker")
 
-			return nil, errors.New("not called")
+						return nil, errors.New("not called")
+					},
+				)
+				cfg := startServer(s.T())
+				cfg.Controller.Join.Revocation.AccountJWTFile = filepath.Join(
+					s.T().TempDir(),
+					"account.jwt",
+				)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				revoke := s.revocationDeps()
+
+				c, err := controller.New(ctx, slog.Default(), cfg)
+				s.Require().NoError(err)
+				s.Require().NoError(c.Start())
+				c.Stop(context.Background())
+				s.Nil(revoke.Revoker)
+			},
 		},
-	)
-	cfg := startServer(s.T())
-	cfg.Controller.Join.Revocation.AccountJWTFile = filepath.Join(s.T().TempDir(), "account.jwt")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	revoke := s.revocationDeps()
+	}
 
-	c, err := controller.New(ctx, slog.Default(), cfg)
-	s.Require().NoError(err)
-	s.Require().NoError(c.Start())
-	c.Stop(context.Background())
-	s.Nil(revoke.Revoker)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *EnrollmentPublicTestSuite) TestServedNATSCert() {
@@ -401,18 +478,33 @@ func (s *EnrollmentPublicTestSuite) TestServedNATSCert() {
 }
 
 func (s *EnrollmentPublicTestSuite) TestRevocationConnect() {
-	s.Run("TLS that does not load is an error", func() {
-		var cfg config.Config
-		cfg.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.pem"}
-		s.Error(controller.ExportRevocationConnect(cfg))
-	})
-	s.Run("a server that is not there is an error", func() {
-		var cfg config.Config
-		cfg.Controller.NATS = config.NATSConnection{URLs: []string{"nats://127.0.0.1:1"}}
-		cfg.Controller.Join.Revocation.SystemCredsFile = filepath.Join(
-			s.T().TempDir(),
-			"system.creds",
-		)
-		s.Error(controller.ExportRevocationConnect(cfg))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "TLS that does not load is an error",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.pem"}
+				s.Error(controller.ExportRevocationConnect(cfg))
+			},
+		},
+		{
+			name: "a server that is not there is an error",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.NATS = config.NATSConnection{URLs: []string{"nats://127.0.0.1:1"}}
+				cfg.Controller.Join.Revocation.SystemCredsFile = filepath.Join(
+					s.T().TempDir(),
+					"system.creds",
+				)
+				s.Error(controller.ExportRevocationConnect(cfg))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

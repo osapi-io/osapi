@@ -549,21 +549,39 @@ func (s *MetricsPublicTestSuite) TestConfiguredBuckets() {
 }
 
 func (s *MetricsPublicTestSuite) TestStoreCheck() {
-	s.Run("when the bucket does not answer returns the error", func() {
-		s.nc.EXPECT().KVStatus(gomock.Any(), "jobs").Return(nil, errBoom)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the bucket does not answer returns the error",
+			validateFunc: func() {
+				s.nc.EXPECT().KVStatus(gomock.Any(), "jobs").Return(nil, errBoom)
 
-		err := controller.ExportNewHealthChecker(s.nc, "jobs").StoreCheck(context.Background())
+				err := controller.ExportNewHealthChecker(s.nc, "jobs").
+					StoreCheck(context.Background())
 
-		s.ErrorContains(err, "kv bucket not accessible")
-	})
+				s.ErrorContains(err, "kv bucket not accessible")
+			},
+		},
+		{
+			name: "when the status names no limit returns nil",
+			validateFunc: func() {
+				status := mocks.NewMockKeyValueStatus(s.ctrl)
+				status.EXPECT().Bytes().Return(uint64(1 << 30))
+				s.nc.EXPECT().KVStatus(gomock.Any(), "jobs").Return(status, nil)
 
-	s.Run("when the status names no limit returns nil", func() {
-		status := mocks.NewMockKeyValueStatus(s.ctrl)
-		status.EXPECT().Bytes().Return(uint64(1 << 30))
-		s.nc.EXPECT().KVStatus(gomock.Any(), "jobs").Return(status, nil)
+				s.NoError(
+					controller.ExportNewHealthChecker(s.nc, "jobs").
+						StoreCheck(context.Background()),
+				)
+			},
+		},
+	}
 
-		s.NoError(controller.ExportNewHealthChecker(s.nc, "jobs").StoreCheck(context.Background()))
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MetricsPublicTestSuite) TestStoreWarning() {
