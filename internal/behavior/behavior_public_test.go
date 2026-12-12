@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -108,8 +109,11 @@ func get(
 	p testProvider,
 	in getIn,
 ) (entry, error) {
-	if in.Key == "boom" {
+	switch in.Key {
+	case "boom":
 		return entry{}, errors.New("boom")
+	case "missing":
+		return entry{}, fmt.Errorf("key %q: %w", in.Key, behavior.ErrNotFound)
 	}
 
 	return entry{Key: in.Key, Value: p.prefix + in.Key}, nil
@@ -120,6 +124,10 @@ func set(
 	_ testProvider,
 	in getIn,
 ) (result, error) {
+	if in.Key == "missing" {
+		return result{}, fmt.Errorf("key %q: %w", in.Key, behavior.ErrNotFound)
+	}
+
 	return result{Key: in.Key, Changed: true}, nil
 }
 

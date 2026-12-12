@@ -194,6 +194,33 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 			},
 		},
 		{
+			name:   "when a read does not find its item, the span is no error and has the cause",
+			method: "get",
+			input:  `{"key":"missing"}`,
+			validateFunc: func(spans []sdktrace.ReadOnlySpan, metrics map[string]int64) {
+				s.Require().Len(spans, 1)
+				s.Equal(codes.Unset, spans[0].Status().Code)
+				attrs := attribute.NewSet(spans[0].Attributes()...)
+				v, _ := attrs.Value(behavior.AttrOutcome)
+				s.Equal(behavior.OutcomeError, v.AsString())
+				s.Require().Len(spans[0].Events(), 1)
+				s.Equal("behavior.not_found", spans[0].Events()[0].Name)
+				event := attribute.NewSet(spans[0].Events()[0].Attributes...)
+				v, _ = event.Value(behavior.AttrError)
+				s.Equal(`key "missing": not found`, v.AsString())
+				s.EqualValues(1, metrics[instruments.BehaviorCalls.Name])
+			},
+		},
+		{
+			name:   "when a write does not find its item, the span is an error",
+			method: "update",
+			input:  `{"key":"missing"}`,
+			validateFunc: func(spans []sdktrace.ReadOnlySpan, _ map[string]int64) {
+				s.Require().Len(spans, 1)
+				s.Equal(codes.Error, spans[0].Status().Code)
+			},
+		},
+		{
 			name:   "when the input does not decode",
 			method: "get",
 			input:  `{"key":`,
