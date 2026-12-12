@@ -231,6 +231,21 @@ func (s *CertRotationPublicTestSuite) TestNextFiles() {
 	s.Equal("/k/nats.next.key", key)
 }
 
+func (s *CertRotationPublicTestSuite) TestNew() {
+	s.Run("when the config has no clock, a start takes the time now", func() {
+		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
+			Return(nil, jetstream.ErrKeyNotFound)
+		s.kv.EXPECT().KVCreate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any()).
+			Return(uint64(1), nil)
+		before := time.Now()
+		got, err := certrotation.New(certrotation.Config{
+			KV: s.kv, Bucket: bucket, Keys: s.keys, Source: s.src, Grace: time.Hour,
+		}).Start(context.Background())
+		s.Require().NoError(err)
+		s.WithinRange(got.SwitchBy, before.Add(time.Hour), time.Now().Add(time.Hour))
+	})
+}
+
 func (s *CertRotationPublicTestSuite) TestStart() {
 	s.Run("when no rotation is in progress, it makes the next certificate and writes it", func() {
 		var written pki.CertRecord
@@ -598,20 +613,5 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		s.admitted.EXPECT().List(gomock.Any()).Return(nil, errBoom)
 		_, err := s.rotation(false).Step(context.Background())
 		s.ErrorIs(err, errBoom)
-	})
-}
-
-func (s *CertRotationPublicTestSuite) TestRun() {
-	s.Run("it steps until ctx is done, and logs a step that fails", func() {
-		defer certrotation.SetInterval(certrotation.SetInterval(time.Millisecond))
-		ctx, cancel := context.WithCancel(context.Background())
-		s.kv.EXPECT().KVGet(gomock.Any(), bucket, pki.NATSCertStateKey).
-			DoAndReturn(func(context.Context, string, string) (jetstream.KeyValueEntry, error) {
-				cancel()
-				return nil, errBoom
-			}).MinTimes(1)
-		s.NoError(certrotation.New(certrotation.Config{
-			KV: s.kv, Bucket: bucket, Keys: s.keys, Source: s.src,
-		}).Run(ctx))
 	})
 }

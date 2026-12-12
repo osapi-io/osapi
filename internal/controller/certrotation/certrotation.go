@@ -42,10 +42,6 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// interval is how often Run looks whether the agents trust the next
-// certificate.
-var interval = 10 * time.Second
-
 // newSelfSigned makes the PEMs of the next certificate. Tests swap it.
 var newSelfSigned = config.NewSelfSigned
 
@@ -413,27 +409,6 @@ func (r *Rotation) promote(
 	}
 
 	return nil
-}
-
-// Run switches the certificate when Step says so, every interval, until
-// ctx is done. An error of one step is logged, and the next step tries
-// again.
-func (r *Rotation) Run(
-	ctx context.Context,
-) error {
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			if _, err := r.Step(ctx); err != nil {
-				r.cfg.Logger.Warn("the rotation of the NATS certificate did not step",
-					slog.String("error", err.Error()))
-			}
-		}
-	}
 }
 
 // pairs is whether the PEM certificate cert and the key in keyFile are a

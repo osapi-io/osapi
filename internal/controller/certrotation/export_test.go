@@ -20,20 +20,7 @@
 
 package certrotation
 
-import (
-	"context"
-	"time"
-)
-
-// SetInterval sets how often Run steps, and returns the one before.
-func SetInterval(
-	d time.Duration,
-) time.Duration {
-	old := interval
-	interval = d
-
-	return old
-}
+import "context"
 
 // SetMakeCert sets how the next certificate is made, and returns the one
 // before.

@@ -494,7 +494,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindDeps,
 			Name: "CertRotation",
-			Does: "Starts and shows the rotation of the NATS server's certificate: the *certrotation.Rotation that startEnrollment makes and runs. A test gives a mockgen mock.",
+			Does: "Starts and shows the rotation of the NATS server's certificate: the *certrotation.Rotation that startEnrollment makes and the nats-cert reconciler steps. A test gives a mockgen mock.",
 			When: "For the pki group, whose nats get and nats rotate methods use it.",
 		},
 		{

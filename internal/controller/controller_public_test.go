@@ -51,6 +51,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -420,6 +421,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						revocation.Deps,
 						stalemachine.Deps,
 						controllerkey.Deps,
+						natscert.Deps,
 						conditions.Deps,
 						pendingconfirm.Deps,
 					) error {
@@ -569,6 +571,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			// sets its own provide replaces this one.
 			var stale stalemachine.Deps
 			var key controllerkey.Deps
+			var cert natscert.Deps
 			var cond conditions.Deps
 			var pending pendingconfirm.Deps
 			controller.SetProvideFn(func(
@@ -576,12 +579,13 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				revoke revocation.Deps,
 				st stalemachine.Deps,
 				k controllerkey.Deps,
+				nc natscert.Deps,
 				c conditions.Deps,
 				p pendingconfirm.Deps,
 			) error {
-				stale, key, cond, pending = st, k, c, p
+				stale, key, cert, cond, pending = st, k, nc, c, p
 
-				return controller.ExportProvide(host, revoke, st, k, c, p)
+				return controller.ExportProvide(host, revoke, st, k, nc, c, p)
 			})
 
 			cfg := tc.cfg()
@@ -604,6 +608,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.Equal(tc.wantStaleAfter > 0, stale.Admission != nil)
 			s.NotNil(stale.Seen)
 			s.NotNil(key.Rotation)
+			s.NotNil(cert.Rotation)
 			s.Equal(tc.wantNotify, cond.Notifier != nil)
 			s.NotNil(cond.Store)
 			s.Equal("test-agent-registry", cond.Registry)
