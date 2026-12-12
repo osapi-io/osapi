@@ -26,6 +26,7 @@ import (
 	// Each import registers its reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/revocation"

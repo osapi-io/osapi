@@ -226,7 +226,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			setup: func() {
 				s.joinWithUserKey(user)
 				// The operator deletes the machine, and it joins again.
-				delete(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+				delete(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 				admission.ResetKeyCache(s.watcher)
 				s.joinWithUserKey(other)
 			},
@@ -238,7 +238,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			name: "admission that cannot be read is an error, not a refusal",
 			setup: func() {
 				s.joinWithUserKey(user)
-				s.kv.failGet = admission.AcceptedKVPrefix()
+				s.kv.failGet = admission.AcceptedKVPrefix
 			},
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
 			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },

@@ -50,10 +50,10 @@ var nowFn = time.Now
 // kvPrefix is the key prefix for pending enrollment entries.
 const kvPrefix = "enrollment."
 
-// acceptedKVPrefix is the key prefix for accepted agents' stored keys. Both
+// AcceptedKVPrefix is the key prefix for accepted agents' stored keys. Both
 // prefixes share the enrollment bucket, so every scan of pending entries
 // must filter on kvPrefix rather than reading whatever keys it finds.
-const acceptedKVPrefix = "accepted."
+const AcceptedKVPrefix = "accepted."
 
 // Watcher monitors NATS for agent enrollment requests and manages
 // pending agents in a JetStream KV bucket.
@@ -69,7 +69,9 @@ type Watcher struct {
 
 	// keyCache holds accepted agents' records by machine ID. Verification
 	// touches it for every response and heartbeat, so the lookup does not
-	// hit the KV in steady state. Invalidated by acceptance and removal.
+	// hit the KV in steady state. Each change of a record in the enrollment
+	// bucket drops the record: the change of this controller at once, and
+	// the change of another controller through the keycache reconciler.
 	keyCacheMu sync.RWMutex
 	keyCache   map[string]*AcceptedAgent
 	// keyCacheGen counts each removal from keyCache. A lookup caches what

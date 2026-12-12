@@ -966,7 +966,7 @@ func (s *WatcherPublicTestSuite) TestEnrollSubject() {
 
 func (s *WatcherPublicTestSuite) TestKVPrefix() {
 	s.Equal("enrollment.", admission.KVPrefix())
-	s.Equal("accepted.", admission.AcceptedKVPrefix())
+	s.Equal("accepted.", admission.AcceptedKVPrefix)
 }
 
 // testEncryptionKey is a public P-256 key in pki.EncryptionKeyEncoding.

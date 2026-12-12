@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
@@ -73,10 +74,11 @@ func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
 		cert natscert.Deps,
 		cond conditions.Deps,
 		pending pendingconfirm.Deps,
+		keys keycache.Deps,
 	) error {
 		got = revoke
 
-		return controller.ExportProvide(host, revoke, stale, key, cert, cond, pending)
+		return controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys)
 	})
 
 	return &got

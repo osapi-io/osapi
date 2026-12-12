@@ -193,7 +193,7 @@ func (s *StorePublicTestSuite) TestList() {
 		"when the bucket has each state returns one record per machine in hostname order",
 		func() {
 			s.pending("m-new", "web-03")
-			s.put(admission.AcceptedKVPrefix()+"m-ok", admission.AcceptedAgent{
+			s.put(admission.AcceptedKVPrefix+"m-ok", admission.AcceptedAgent{
 				MachineID: "m-ok", Hostname: "web-01", Fingerprint: "SHA256:ok", AcceptedAt: s.at,
 				EncryptionKey: "XADMITTED",
 			})
@@ -273,7 +273,7 @@ func (s *StorePublicTestSuite) TestList() {
 func (s *StorePublicTestSuite) TestGet() {
 	s.Run("when the machine has a record returns it", func() {
 		s.put(
-			admission.AcceptedKVPrefix()+"m-ok",
+			admission.AcceptedKVPrefix+"m-ok",
 			admission.AcceptedAgent{MachineID: "m-ok", Hostname: "web-01"},
 		)
 
@@ -290,7 +290,7 @@ func (s *StorePublicTestSuite) TestGet() {
 	})
 
 	s.Run("when a record cannot be read returns the error, not ErrNotFound", func() {
-		s.kv.failGet = admission.AcceptedKVPrefix()
+		s.kv.failGet = admission.AcceptedKVPrefix
 
 		_, err := s.watcher.Get(context.Background(), "m-ok")
 
@@ -299,7 +299,7 @@ func (s *StorePublicTestSuite) TestGet() {
 	})
 
 	s.Run("when a record does not decode returns the error", func() {
-		s.kv.data[admission.AcceptedKVPrefix()+"m-bad"] = []byte("{")
+		s.kv.data[admission.AcceptedKVPrefix+"m-bad"] = []byte("{")
 
 		_, err := s.watcher.Get(context.Background(), "m-bad")
 
@@ -334,7 +334,7 @@ func (s *StorePublicTestSuite) TestAdmit() {
 
 		s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
 
-		s.Contains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 		s.Contains(s.kv.data, "rejected.m-1")
 	})
 
@@ -346,7 +346,7 @@ func (s *StorePublicTestSuite) TestAdmit() {
 		s.ErrorIs(err, admission.ErrFingerprintMismatch,
 			"the request's own fingerprint is not proof; the key's is")
 		s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix()+"m-1")
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	s.Run("when the fingerprint is empty admits nothing", func() {
@@ -469,7 +469,7 @@ func (s *StorePublicTestSuite) TestReject() {
 
 func (s *StorePublicTestSuite) TestRevoke() {
 	s.Run("when the machine is admitted removes its key and keeps a record", func() {
-		s.put(admission.AcceptedKVPrefix()+"m-1", admission.AcceptedAgent{
+		s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 			MachineID: "m-1", Hostname: "web-01", Fingerprint: s.fp, AcceptedAt: s.at,
 		})
 
@@ -489,7 +489,7 @@ func (s *StorePublicTestSuite) TestRevoke() {
 	})
 
 	s.Run("when the record cannot be read returns the error, not ErrNoAcceptedAgent", func() {
-		s.kv.failGet = admission.AcceptedKVPrefix()
+		s.kv.failGet = admission.AcceptedKVPrefix
 
 		err := s.watcher.Revoke(context.Background(), "m-1")
 
@@ -503,10 +503,10 @@ func (s *StorePublicTestSuite) TestWriteFailures() {
 		kv := &fakeKV{
 			ctrl:       s.ctrl,
 			data:       map[string][]byte{},
-			failDelete: admission.AcceptedKVPrefix(),
+			failDelete: admission.AcceptedKVPrefix,
 		}
 		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
-		kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
+		kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
 		s.ErrorContains(w.Revoke(context.Background(), "m-1"), "kv: down")
@@ -515,7 +515,7 @@ func (s *StorePublicTestSuite) TestWriteFailures() {
 	s.Run("when the revoked record cannot be stored revoke returns the error", func() {
 		kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failPut: "revoked."}
 		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
-		kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
+		kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
 		s.ErrorContains(

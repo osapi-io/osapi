@@ -82,7 +82,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 	admission.SetNowFn(func() time.Time { return now })
 	defer admission.ResetNowFn()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	s.put(admission.AcceptedKVPrefix()+"m-1", admission.AcceptedAgent{
+	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
 	})
 	request := func(machineID string, at time.Time, key ed25519.PrivateKey) []byte {
