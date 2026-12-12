@@ -35,14 +35,42 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(entry.Behavior, behavior.Lookup("log"))
-	s.Empty(behavior.ValidateBehavior(entry.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(entry.Behavior, behavior.Lookup("log"))
+				s.Empty(behavior.ValidateBehavior(entry.Behavior))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), entry.Behavior)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				behaviortest.Run(s.T(), entry.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestBehaviorPublicTestSuite(t *testing.T) {

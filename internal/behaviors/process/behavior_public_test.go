@@ -36,8 +36,22 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(process.Behavior, behavior.Lookup("process"))
-	s.Empty(behavior.ValidateBehavior(process.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(process.Behavior, behavior.Lookup("process"))
+				s.Empty(behavior.ValidateBehavior(process.Behavior))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each

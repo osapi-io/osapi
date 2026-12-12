@@ -36,14 +36,42 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	assert.Same(s.T(), sysctl.Behavior, behavior.Lookup("sysctl"))
-	assert.Empty(s.T(), behavior.ValidateBehavior(sysctl.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				assert.Same(s.T(), sysctl.Behavior, behavior.Lookup("sysctl"))
+				assert.Empty(s.T(), behavior.ValidateBehavior(sysctl.Behavior))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with the Linux
 // provider and checks its output and effects.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), sysctl.Behavior)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				behaviortest.Run(s.T(), sysctl.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestStepCaps: apply refuses the parameters that need CAP_SYS_PTRACE and
