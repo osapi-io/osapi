@@ -42,7 +42,6 @@ message internal/controller/admission/store_public_test.go 4
 message internal/controller/admission/watcher_public_test.go 6
 message internal/controller/api/server_public_test.go 2
 message internal/controller/api/tls_public_test.go 4
-message internal/controller/certrotation/certrotation_public_test.go 3
 message internal/controller/endpoint/dsl_public_test.go 1
 message internal/controller/endpoint/endpoint_public_test.go 12
 message internal/controller/endpoint/gen/specgen/specgen_public_test.go 8

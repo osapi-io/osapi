@@ -135,6 +135,13 @@ type PKINATSCertRotation struct {
 	// no rotation is in progress.
 	Next string `json:"next,omitempty"`
 
+	// Why NATS refused the last rotation, such as a cert_file of the operator.
+	Refused string `json:"refused,omitempty"`
+
+	// When a person or a token asked for the rotation. NATS then makes the next
+	// certificate and offers it.
+	RequestedAt time.Time `json:"requested_at,omitzero"`
+
 	// When the rotation started.
 	StartedAt time.Time `json:"started_at,omitzero"`
 

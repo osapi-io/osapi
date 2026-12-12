@@ -29,6 +29,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"os"
@@ -108,6 +109,10 @@ func (s *MethodsPublicTestSuite) natsDeps() pkicert.Deps {
 	d.Config.NATS.State.Bucket = "agent-state"
 	d.Config.NATS.Reconcile.Bucket = "reconcile"
 	d.Config.Controller.NATS.Namespace = "osapi"
+	// NATS serves the certificate of this host.
+	d.Served = func(context.Context) ([]byte, error) {
+		return os.ReadFile(filepath.Join(s.dir, "nats.crt"))
+	}
 
 	return d
 }
@@ -254,15 +259,22 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 		s.Require().NoError(err)
 		s.Equal("the server serves it at its next handshake", got.Next)
 	})
-	s.Run("the NATS certificate starts a rotation that the agents follow", func() {
+	s.Run("the NATS certificate asks NATS for a rotation that the agents follow", func() {
 		d := s.natsDeps()
 		before, _ := pkicert.Get(context.Background(), d, pkicert.GetInput{Name: "nats"})
+		served, err := d.Served(context.Background())
+		s.Require().NoError(err)
 		ctrl := gomock.NewController(s.T())
 		kv := mocks.NewMockKV(ctrl)
 		kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey).
 			Return(nil, jetstream.ErrKeyNotFound)
+		var rec pki.CertRecord
 		kv.EXPECT().KVCreate(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey, gomock.Any()).
-			Return(uint64(1), nil)
+			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+				s.Require().NoError(json.Unmarshal(data, &rec))
+
+				return 1, nil
+			})
 		// The highest serial goes in the reconcile bucket.
 		kv.EXPECT().KVGet(gomock.Any(), "osapi-reconcile", "certserial.nats").
 			Return(nil, jetstream.ErrKeyNotFound).Times(2)
@@ -279,13 +291,12 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			before.Fingerprint,
 			got.Cert.Fingerprint,
 		)
-		s.Contains(got.NextCert, "SHA256:")
-		s.NotEqual(got.Cert.Fingerprint, got.NextCert)
-		s.Contains(got.Next, "pki cert get")
-		next, _ := certrotation.NextFiles(d.Certs()[1])
-		s.FileExists(next)
+		s.Empty(got.NextCert)
+		s.Contains(got.Next, "pki nats get")
+		s.True(rec.Requested())
+		s.Equal(served, rec.Current)
 		s.Require().Len(s.entries, 1)
-		s.Contains(s.entries[0].RequestSummary, "next="+got.NextCert)
+		s.Equal("fingerprint="+pki.CertFingerprint(served), s.entries[0].RequestSummary)
 	})
 	s.Run("the NATS certificate needs the controller's key", func() {
 		d := s.natsDeps()

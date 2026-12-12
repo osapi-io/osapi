@@ -353,13 +353,15 @@ A `string`, one of `ok`, `soon`, `expired`, `unknown`.
 
 ### PKINATSCertRotation
 
-| Field       | Type                         | Description                                                                                                                                                  |
-| ----------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Agents`    | `[]PKINATSCertRotationAgent` | The admitted agents that the switch waits for: each one that reported within the grace period.                                                               |
-| `Current`   | `string`                     | The fingerprint of the certificate that the NATS server serves.                                                                                              |
-| `Next`      | `string`                     | The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress.                                                       |
-| `StartedAt` | `time.Time`                  | When the rotation started.                                                                                                                                   |
-| `SwitchBy`  | `time.Time`                  | When the server switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent trusts the next certificate. |
+| Field         | Type                         | Description                                                                                                                                                  |
+| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Agents`      | `[]PKINATSCertRotationAgent` | The admitted agents that the switch waits for: each one that reported within the grace period.                                                               |
+| `Current`     | `string`                     | The fingerprint of the certificate that the NATS server serves.                                                                                              |
+| `Next`        | `string`                     | The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress.                                                       |
+| `Refused`     | `string`                     | Why NATS refused the last rotation, such as a cert_file of the operator.                                                                                     |
+| `RequestedAt` | `time.Time`                  | When a person or a token asked for the rotation. NATS then makes the next certificate and offers it.                                                         |
+| `StartedAt`   | `time.Time`                  | When the rotation started.                                                                                                                                   |
+| `SwitchBy`    | `time.Time`                  | When the server switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent trusts the next certificate. |
 
 ### PKINATSCertRotationAgent
 

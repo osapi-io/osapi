@@ -151,6 +151,9 @@ func init() {
 			Dial: func(ctx context.Context) (certrotation.KV, func(), error) {
 				return keys.Dial(ctx)
 			},
+			Served: func(ctx context.Context) ([]byte, error) {
+				return bus.ServedCert(ctx, appConfig.Controller.NATS)
+			},
 		}
 	})
 	command.Provide(installcmd.Group, installDeps)

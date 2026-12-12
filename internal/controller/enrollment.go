@@ -67,6 +67,16 @@ type enrollment struct {
 	revoker *natsrevoke.Revoker
 }
 
+// servedNATSCert reads the certificate that the NATS server serves, with a
+// handshake of the controller's own connection to NATS.
+func servedNATSCert(
+	cfg config.Config,
+) func(ctx context.Context) ([]byte, error) {
+	return func(ctx context.Context) ([]byte, error) {
+		return bus.ServedCert(ctx, cfg.Controller.NATS)
+	}
+}
+
 // natsCertSource is the NATS server's certificate in cfg.
 func natsCertSource(
 	cfg config.Config,
@@ -250,10 +260,10 @@ func startEnrollment(
 		Serials:  bus.ReconcileKV(namespace, cfg.NATS.Reconcile).Bucket,
 		Keys:     keys,
 		Source:   natsCertSource(cfg),
+		Served:   servedNATSCert(cfg),
 		Admitted: watcher,
 		Seen:     conn.Jobs,
 		Grace:    grace,
-		Audit:    auditLog,
 		Logger:   log,
 	})
 

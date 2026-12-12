@@ -13,6 +13,10 @@ export interface PKINATSCertRotation {
   current: string;
   /** The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress. */
   next?: string;
+  /** Why NATS refused the last rotation, such as a cert_file of the operator. */
+  refused?: string;
+  /** When a person or a token asked for the rotation. NATS then makes the next certificate and offers it. */
+  requested_at?: string;
   /** When the rotation started. */
   started_at?: string;
   /** When the server switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent trusts the next certificate. */

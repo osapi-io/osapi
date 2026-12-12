@@ -38,7 +38,6 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -88,6 +87,9 @@ type Config struct {
 	Keys *pki.Manager
 	// Source is the NATS server's certificate.
 	Source pki.CertSource
+	// Served is the PEM certificate that NATS serves, read with a handshake,
+	// such as bus.ServedCert.
+	Served func(ctx context.Context) ([]byte, error)
 	// Admitted and Seen are the admitted agents and when each last
 	// reported. A Rotation with none of them, such as the one of the CLI,
 	// can start a rotation and show it, and does not switch.
@@ -95,8 +97,6 @@ type Config struct {
 	Seen     Seen
 	// Grace is how long a rotation waits for the agents before it switches.
 	Grace time.Duration
-	// Audit is the audit log, which has an entry for each switch, or nil.
-	Audit audit.Writer
 	// Logger logs the start and the switch.
 	Logger *slog.Logger
 	// Now is the clock. Nil is time.Now.
@@ -107,6 +107,10 @@ type Config struct {
 type Status struct {
 	// Current is the fingerprint of the certificate that the server serves.
 	Current string
+	// RequestedAt is when a person or a token asked for the rotation.
+	RequestedAt time.Time
+	// Refused is why NATS refused the last request, or empty.
+	Refused string
 	// Next is the fingerprint of the certificate that it switches to,
 	// during a rotation.
 	Next string

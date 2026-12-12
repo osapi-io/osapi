@@ -18,26 +18,31 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package natscert is the nats-cert reconciler. It switches the NATS server
-// to its next certificate when a rotation is ready.
+// Package natscert is the nats-cert reconciler. It takes the rotation of the
+// NATS server's certificate one step at a time: it takes the offer of NATS,
+// writes the switch when the agents are ready, and writes the record of the
+// switch when NATS serves the next certificate.
 package natscert
 
 import (
 	"time"
 
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
 // Reconciler is the nats-cert reconciler's definition. osapi dsl
-// reconciler spec get lists every option. It runs in each controller: the
-// certificate of the NATS server is a file on the host of a controller.
-// Its one key, tick, comes from an Every source, because the resync of the
-// framework is one minute at the least.
+// reconciler spec get lists every option. It runs in the leader only: it
+// writes only records, which each controller reads, and NATS changes its
+// own files. The record and the offer are its sources, and an Every source
+// of 10 seconds is the clock of the grace period, because the resync of the
+// framework is one minute at the least. Each key steps the one rotation.
 var Reconciler = reconciler.Register(reconciler.Define(
 	"nats-cert",
-	"Switches the NATS server to its next certificate when each agent that the rotation waits for trusts it, or the grace period ended.",
+	"Takes the rotation of the NATS server's certificate one step: the offer of NATS, the switch when each agent that the rotation waits for trusts the next certificate or the grace period ended, and the record of the switch when NATS serves it.",
 	Reconcile,
 	reconciler.Kind("NATSCert"),
+	reconciler.Watch(reconciler.BucketState, pki.NATSCertStateKey),
+	reconciler.Watch(reconciler.BucketState, pki.NATSCertOfferKey),
 	reconciler.Every(10*time.Second),
-	reconciler.Each(),
 ))

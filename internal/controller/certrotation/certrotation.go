@@ -23,52 +23,27 @@ package certrotation
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
-	"github.com/osapi-io/osapi/internal/safefile"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// newSelfSigned makes the PEMs of the next certificate. Tests swap it.
-var newSelfSigned = config.NewSelfSigned
-
-// makeCert makes the next certificate, with the key in the mode that NATS
-// reads through its group. The NATS user can write the directory of the
-// certificate, so it writes each file through no link. Tests swap it.
-var makeCert = func(ctx context.Context, certFile string, keyFile string) error {
-	cert, key, err := newSelfSigned()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Dir(certFile)
-	if err := safefile.WriteFile(ctx, dir, filepath.Base(keyFile), key,
-		config.NATSKeyMode); err != nil {
-		return err
-	}
-
-	return safefile.WriteFile(ctx, dir, filepath.Base(certFile), cert, 0o644)
-}
-
-// Rotation rotates the NATS server's certificate.
+// Rotation rotates the NATS server's certificate. The controller decides
+// and signs the record that NATS and the agents read; NATS makes, offers
+// and serves the next certificate, so its key never leaves the NATS
+// process.
 type Rotation struct {
 	cfg Config
-	// mu keeps one Start or switch at a time in this process.
+	// mu keeps one Start or step at a time in this process.
 	mu sync.Mutex
 }
 
@@ -89,15 +64,6 @@ func New(
 	cfg.Logger = cfg.Logger.With(slog.String("subsystem", "controller.certrotation"))
 
 	return &Rotation{cfg: cfg}
-}
-
-// NextFiles are the files of the next certificate of src, beside its own:
-// nats.next.crt and nats.next.key for nats.crt.
-func NextFiles(
-	src pki.CertSource,
-) (string, string) {
-	return strings.TrimSuffix(src.CertFile, ".crt") + ".next.crt",
-		strings.TrimSuffix(src.KeyFile, ".key") + ".next.key"
 }
 
 // read is the record and its revision, or the zero record and 0 when there
@@ -241,36 +207,10 @@ func (r *Rotation) trusted(
 	return rec, last, nil
 }
 
-// readTLS is the content of file in the directory of the NATS certificate.
-// The NATS user can write that directory, so a link in the place of a file
-// must not make the controller read a file of its own: it reads only a
-// regular file, through no link, of a limited size.
-func readTLS(
-	ctx context.Context,
-	file string,
-) ([]byte, error) {
-	return safefile.ReadFile(ctx, filepath.Dir(file), filepath.Base(file))
-}
-
-// current is the PEM certificate that the server serves now.
-func (r *Rotation) current(
-	ctx context.Context,
-) ([]byte, error) {
-	data, err := readTLS(ctx, r.cfg.Source.CertFile)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"read %s: rotate it on the host of the NATS server: %w",
-			r.cfg.Source.CertFile,
-			err,
-		)
-	}
-
-	return data, nil
-}
-
-// Start starts a rotation: it makes the next certificate beside the current
-// one, and writes the record that gives both to the agents. A rotation in
-// progress is not started again: Start shows it.
+// Start asks for a rotation: it reads the certificate that NATS serves with
+// a handshake, and writes the record of the request, with that certificate
+// as current. NATS makes the next certificate and offers it. A rotation in
+// progress is not asked for again: Start shows it.
 func (r *Rotation) Start(
 	ctx context.Context,
 ) (Status, error) {
@@ -287,31 +227,22 @@ func (r *Rotation) Start(
 	if err != nil {
 		return Status{}, err
 	}
-	if !rec.Rotating() {
-		current, err := r.current(ctx)
+	if !rec.Requested() && !rec.Rotating() {
+		current, err := r.cfg.Served(ctx)
 		if err != nil {
 			return Status{}, err
 		}
-		certFile, keyFile := NextFiles(r.cfg.Source)
-		if err := makeCert(ctx, certFile, keyFile); err != nil {
-			return Status{}, fmt.Errorf("make the next certificate: %w", err)
-		}
-		next, err := readTLS(ctx, certFile)
-		if err != nil {
-			return Status{}, fmt.Errorf("read the next certificate: %w", err)
-		}
 		rec = pki.CertRecord{
-			Serial:    max(rec.Serial, last) + 1,
-			Name:      r.cfg.Source.Name,
-			Current:   current,
-			Next:      next,
-			StartedAt: r.cfg.Now().UTC().Format(time.RFC3339Nano),
+			Serial:      max(rec.Serial, last) + 1,
+			Name:        r.cfg.Source.Name,
+			Current:     current,
+			RequestedAt: r.cfg.Now().UTC().Format(time.RFC3339Nano),
 		}
 		if err := r.write(ctx, rec, revision); err != nil {
 			return Status{}, err
 		}
-		r.cfg.Logger.Info("started the rotation of the NATS server's certificate",
-			slog.String("next", pki.CertFingerprint(next)))
+		r.cfg.Logger.Info("asked NATS for the next certificate",
+			slog.String("current", pki.CertFingerprint(current)))
 	}
 
 	return r.status(ctx, rec)
@@ -330,7 +261,7 @@ func (r *Rotation) Status(
 		return Status{}, err
 	}
 	if len(rec.Current) == 0 {
-		current, err := r.current(ctx)
+		current, err := r.cfg.Served(ctx)
 		if err != nil {
 			return Status{}, err
 		}
@@ -345,12 +276,13 @@ func (r *Rotation) status(
 	ctx context.Context,
 	rec pki.CertRecord,
 ) (Status, error) {
-	s := Status{Current: pki.CertFingerprint(rec.Current)}
+	s := Status{Current: pki.CertFingerprint(rec.Current), Refused: rec.Refused}
+	// The record holds the times that Start and Step formatted.
+	s.RequestedAt, _ = time.Parse(time.RFC3339Nano, rec.RequestedAt)
 	if !rec.Rotating() {
 		return s, nil
 	}
 	s.Next = pki.CertFingerprint(rec.Next)
-	// The record holds a time that write formatted.
 	s.StartedAt, _ = time.Parse(time.RFC3339Nano, rec.StartedAt)
 	s.SwitchBy = s.StartedAt.Add(r.cfg.Grace)
 	agents, err := r.waitingFor(ctx, s.Next)
@@ -408,9 +340,17 @@ func (r *Rotation) waitingFor(
 	return agents, nil
 }
 
-// Step switches to the next certificate when each agent that the switch
-// waits for trusts it, or the grace period ended. It reports whether it
-// switched.
+// Step takes the rotation one step, and reports whether NATS switched:
+//
+//   - a request: it takes the offer of NATS, and writes the next
+//     certificate, or the reason that NATS refused;
+//   - a rotation in progress: it writes the switch when each agent that
+//     the switch waits for trusts the next certificate, or the grace period
+//     ended;
+//   - a switch: it writes the record of the switch when NATS serves the
+//     next certificate.
+//
+// Each step finds its work done when it runs two times.
 func (r *Rotation) Step(
 	ctx context.Context,
 ) (bool, error) {
@@ -421,110 +361,119 @@ func (r *Rotation) Step(
 		return false, err
 	}
 	rec, _, err = r.trusted(ctx, rec)
-	if err != nil {
+	switch {
+	case err != nil:
 		return false, err
+	case rec.Requested():
+		return false, r.accept(ctx, rec, revision)
+	case rec.Switch != "":
+		return r.done(ctx, rec, revision)
+	case rec.Rotating():
+		return false, r.decide(ctx, rec, revision)
 	}
-	if !rec.Rotating() {
-		return false, nil
+
+	return false, nil
+}
+
+// accept takes the offer of NATS for the request rec, only when the key of
+// current signed it, NATS serves current, and its serial is the serial of
+// the request. Only the NATS process has the key of current: an offer that
+// it did not sign would make the controller sign a certificate of someone
+// else, which each agent would trust.
+func (r *Rotation) accept(
+	ctx context.Context,
+	rec pki.CertRecord,
+	revision uint64,
+) error {
+	entry, err := r.cfg.KV.KVGet(ctx, r.cfg.Bucket, pki.NATSCertOfferKey)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
 	}
-	next := pki.CertFingerprint(rec.Next)
+	if err != nil {
+		return fmt.Errorf("read the offer: %w", err)
+	}
+	var o pki.CertOffer
+	if json.Unmarshal(entry.Value(), &o) != nil || o.Serial != rec.Serial {
+		return nil
+	}
+	if !o.SignedBy(rec.Current) {
+		r.cfg.Logger.Warn("the offer of the next certificate is not signed by the key of "+
+			"the certificate that NATS serves: the controller does not take it",
+			slog.Uint64("serial", o.Serial))
+
+		return nil
+	}
+	served, err := r.cfg.Served(ctx)
+	if err != nil {
+		return err
+	}
+	if pki.CertFingerprint(served) != pki.CertFingerprint(rec.Current) {
+		r.cfg.Logger.Warn("NATS does not serve the certificate of the request: the "+
+			"controller does not take the offer",
+			slog.String("served", pki.CertFingerprint(served)))
+
+		return nil
+	}
+	next := pki.CertRecord{Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Current}
+	if o.Refused != "" {
+		next.Refused = o.Refused
+		r.cfg.Logger.Warn("NATS refused the rotation", slog.String("reason", o.Refused))
+	} else {
+		next.Next = o.Next
+		next.StartedAt = r.cfg.Now().UTC().Format(time.RFC3339Nano)
+	}
+
+	return r.write(ctx, next, revision)
+}
+
+// decide writes the switch of the rotation rec when each agent that the
+// switch waits for trusts the next certificate, or the grace period ended.
+func (r *Rotation) decide(
+	ctx context.Context,
+	rec pki.CertRecord,
+	revision uint64,
+) error {
+	reason := pki.SwitchGrace
 	start, _ := time.Parse(time.RFC3339Nano, rec.StartedAt)
 	if r.cfg.Now().Before(start.Add(r.cfg.Grace)) {
-		agents, err := r.waitingFor(ctx, next)
+		agents, err := r.waitingFor(ctx, pki.CertFingerprint(rec.Next))
 		if err != nil {
-			return false, err
+			return err
 		}
 		for _, a := range agents {
 			if !a.HasNext {
-				return false, nil
+				return nil
 			}
 		}
+		reason = pki.SwitchTrusted
 	}
-	if err := r.promote(ctx, next); err != nil {
+	rec.Serial++
+	rec.Switch = reason
+
+	return r.write(ctx, rec, revision)
+}
+
+// done writes the record of the switch rec when NATS serves the next
+// certificate: the next certificate alone.
+func (r *Rotation) done(
+	ctx context.Context,
+	rec pki.CertRecord,
+	revision uint64,
+) (bool, error) {
+	served, err := r.cfg.Served(ctx)
+	if err != nil {
 		return false, err
 	}
-	done := pki.CertRecord{Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Next}
-	if err := r.write(ctx, done, revision); err != nil {
+	next := pki.CertFingerprint(rec.Next)
+	if pki.CertFingerprint(served) != next {
+		return false, nil
+	}
+	if err := r.write(ctx, pki.CertRecord{
+		Serial: rec.Serial + 1, Name: rec.Name, Current: rec.Next,
+	}, revision); err != nil {
 		return false, err
 	}
-	r.cfg.Logger.Info("switched the NATS server to its next certificate",
-		slog.String("fingerprint", next))
-	r.record(ctx, "previous="+pki.CertFingerprint(rec.Current)+" current="+next)
+	r.cfg.Logger.Info("NATS serves its next certificate", slog.String("fingerprint", next))
 
 	return true, nil
-}
-
-// record writes the audit entry of a switch, with the fingerprints of the
-// certificates in summary and never a key. An entry that does not write is
-// logged: the switch is done.
-func (r *Rotation) record(
-	ctx context.Context,
-	summary string,
-) {
-	if r.cfg.Audit == nil {
-		return
-	}
-	entry := audit.Change(ctx, audit.ActorSystem, "controller", "cert.rotate", "nats",
-		http.StatusOK, summary)
-	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
-		r.cfg.Logger.Warn("failed to write an audit entry",
-			slog.String("action", "cert.rotate"), slog.String("error", err.Error()))
-	}
-}
-
-// promote renames the next files into place: the key first, so that a
-// handshake between the two renames finds a pair that does not load, and
-// the server keeps the last one. A switch that stopped after its renames
-// finds the next certificate in place, and only writes its record. A
-// switch that stopped between them finds the next key in place, and
-// renames only the certificate.
-func (r *Rotation) promote(
-	ctx context.Context,
-	next string,
-) error {
-	certFile, keyFile := NextFiles(r.cfg.Source)
-	data, err := readTLS(ctx, certFile)
-	if errors.Is(err, os.ErrNotExist) {
-		current, cerr := r.current(ctx)
-		if cerr == nil && pki.CertFingerprint(current) == next {
-			return nil
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("read the next certificate: %w", err)
-	}
-	if pki.CertFingerprint(data) != next {
-		return fmt.Errorf(
-			"the next certificate on the host is not the one of the record: %s, "+
-				"and the record has %s", pki.CertFingerprint(data), next)
-	}
-	dir := filepath.Dir(r.cfg.Source.CertFile)
-	if err := safefile.Rename(ctx, dir, filepath.Base(keyFile),
-		filepath.Base(r.cfg.Source.KeyFile)); err != nil {
-		if !errors.Is(err, os.ErrNotExist) || !pairs(ctx, data, r.cfg.Source.KeyFile) {
-			return fmt.Errorf("switch to the next certificate: %w", err)
-		}
-	}
-	if err := safefile.Rename(ctx, dir, filepath.Base(certFile),
-		filepath.Base(r.cfg.Source.CertFile)); err != nil {
-		return fmt.Errorf("switch to the next certificate: %w", err)
-	}
-
-	return nil
-}
-
-// pairs is whether the PEM certificate cert and the key in keyFile are a
-// pair.
-func pairs(
-	ctx context.Context,
-	cert []byte,
-	keyFile string,
-) bool {
-	key, err := readTLS(ctx, keyFile)
-	if err != nil {
-		return false
-	}
-	_, err = tls.X509KeyPair(cert, key)
-
-	return err == nil
 }
