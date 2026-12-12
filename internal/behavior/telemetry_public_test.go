@@ -202,7 +202,7 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 				s.Equal(codes.Unset, spans[0].Status().Code)
 				attrs := attribute.NewSet(spans[0].Attributes()...)
 				v, _ := attrs.Value(behavior.AttrOutcome)
-				s.Equal(behavior.OutcomeError, v.AsString())
+				s.Equal(behavior.OutcomeNotFound, v.AsString())
 				s.Require().Len(spans[0].Events(), 1)
 				s.Equal("behavior.not_found", spans[0].Events()[0].Name)
 				event := attribute.NewSet(spans[0].Events()[0].Attributes...)
@@ -218,6 +218,9 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 			validateFunc: func(spans []sdktrace.ReadOnlySpan, _ map[string]int64) {
 				s.Require().Len(spans, 1)
 				s.Equal(codes.Error, spans[0].Status().Code)
+				attrs := attribute.NewSet(spans[0].Attributes()...)
+				v, _ := attrs.Value(behavior.AttrOutcome)
+				s.Equal(behavior.OutcomeError, v.AsString())
 			},
 		},
 		{

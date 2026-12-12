@@ -110,8 +110,14 @@ func Get(
 	out.Controller = controllerMethods(endpoint.All(), ops)
 	out.RenderTags = clicommand.RenderTags()
 	out.Outcomes = []string{
-		string(types.RowStatusOK), "changed", string(types.RowStatusSkipped),
-		string(types.RowStatusTimeout), string(types.RowStatusFailed),
+		string(types.RowStatusOK),
+		"changed",
+		string(types.RowStatusSkipped),
+		string(
+			types.RowStatusNotFound,
+		),
+		string(types.RowStatusTimeout),
+		string(types.RowStatusFailed),
 	}
 
 	return out, nil

@@ -71,10 +71,12 @@ const (
 	attrInput = "osapi.behavior.input."
 )
 
-// Outcomes a call ends in.
+// Outcomes a call ends in. A read that finds no item ends in
+// OutcomeNotFound: it answers that the host does not have the item.
 const (
-	OutcomeOK    = "ok"
-	OutcomeError = "error"
+	OutcomeOK       = "ok"
+	OutcomeError    = "error"
+	OutcomeNotFound = "not_found"
 )
 
 // SpanName is the name of the span a method's call opens on the agent.
@@ -276,10 +278,10 @@ func (m *Method) run(
 	outcome := OutcomeOK
 	switch {
 	// A read of an item that is not there gave an answer, not a fault: the
-	// span keeps the outcome error, and shows the cause as an event. A write
-	// or an action on it failed, because the change did not happen.
+	// outcome not_found, and the cause as an event. A write or an action on
+	// it failed, because the change did not happen.
 	case m.Verb == types.VerbRead && errors.Is(err, ErrNotFound):
-		outcome = OutcomeError
+		outcome = OutcomeNotFound
 		span.AddEvent("behavior.not_found", trace.WithAttributes(AttrError.String(err.Error())))
 	case err != nil:
 		outcome = OutcomeError

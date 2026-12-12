@@ -40,8 +40,9 @@ set of values, as types with constants.
 
 4. **Check each host's row.** A method of a node answers with a `Collection`
    with one row for each host. Each row has its own status (`types.RowStatus`):
-   `ok`, `failed`, `skipped` or `timeout`. One host can fail while the others
-   succeed.
+   `ok`, `failed`, `skipped`, `not_found`, `timeout` or `pending`. One host can
+   fail while the others succeed. `not_found` is a read that found no item on
+   the host: an answer, not a failure, as `skipped` is not.
 
 5. **Give the token the least permission.** Each method needs one permission,
    which `osapi sdk get --name <Service>` names. Make the token of the program
@@ -62,7 +63,7 @@ if err != nil {
 }
 for _, row := range resp.Data.Results {
 	if row.Status != types.RowStatusOK {
-		// this host failed, was skipped or did not answer
+		// this host failed, was skipped, has no such item or did not answer
 	}
 }
 ```

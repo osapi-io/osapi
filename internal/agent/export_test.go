@@ -1407,3 +1407,10 @@ func SetConsumerFirstWait(
 
 	return func() { consumerFirstWait = prev }
 }
+
+// ExportReadJob is readJob, whether req is a read of a behavior.
+func ExportReadJob(
+	req job.Request,
+) bool {
+	return readJob(req)
+}

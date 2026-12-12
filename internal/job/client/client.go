@@ -224,7 +224,9 @@ func (c *Client) Query(
 		return "", nil, fmt.Errorf("failed to publish and wait: %w", err)
 	}
 
-	if resp.Status == types.AgentJobStatusFailed {
+	// A read that found no item is job.ErrNotFound for one host, as a
+	// failure with that cause is: the route answers 404.
+	if resp.Status == types.AgentJobStatusFailed || resp.Status == types.AgentJobStatusNotFound {
 		return jobID, nil, job.NewResponseError(resp)
 	}
 

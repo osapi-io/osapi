@@ -47,22 +47,24 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### RowStatus
 
-What happened on the host: ok, the operation ran and succeeded; failed, it ran
-and did not succeed; skipped, the host's OS family does not support it; timeout,
-the host did not answer, so nobody knows whether it ran.
+What happened on the host. ok: it ran and succeeded. failed: it ran and did not
+succeed. skipped: the OS family of the host does not support it. not_found: a
+read found no item, which is not a failure. timeout: the host did not answer, so
+nobody knows if it ran. pending: a change that can cut the host off ran, and
+waits for the confirm of the controller.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
+A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### UptimeEntry
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Seconds`  | `int`       | How long the host has run, in seconds.                                                                                                                                                                                   |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
-| `Uptime`   | `string`    | How long the host has run, in days, hours and minutes.                                                                                                                                                                   |
-| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Seconds`  | `int`       | How long the host has run, in seconds.                                                                                                                                                                                                                                                                                                                               |
+| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Uptime`   | `string`    | How long the host has run, in days, hours and minutes.                                                                                                                                                                                                                                                                                                               |
+| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
 
 ## Example
 

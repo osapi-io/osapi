@@ -143,26 +143,26 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### DirectoryEntry
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `Exists`   | `bool`      | Whether the host has a directory at the path.                                                                                                                                                                            |
-| `Group`    | `string`    | Group that owns the directory, or its ID when the host has no such group.                                                                                                                                                |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Mode`     | `string`    | Permissions in octal, such as 2770.                                                                                                                                                                                      |
-| `Owner`    | `string`    | User that owns the directory, or its ID when the host has no such user.                                                                                                                                                  |
-| `Path`     | `string`    | Absolute path of the directory.                                                                                                                                                                                          |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Exists`   | `bool`      | Whether the host has a directory at the path.                                                                                                                                                                                                                                                                                                                        |
+| `Group`    | `string`    | Group that owns the directory, or its ID when the host has no such group.                                                                                                                                                                                                                                                                                            |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Mode`     | `string`    | Permissions in octal, such as 2770.                                                                                                                                                                                                                                                                                                                                  |
+| `Owner`    | `string`    | User that owns the directory, or its ID when the host has no such user.                                                                                                                                                                                                                                                                                              |
+| `Path`     | `string`    | Absolute path of the directory.                                                                                                                                                                                                                                                                                                                                      |
+| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 
 ### DirectoryResult
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Path`     | `string`    | Absolute path of the directory.                                                                                                                                                                                          |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                                                                                                                                                            |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Path`     | `string`    | Absolute path of the directory.                                                                                                                                                                                                                                                                                                                                      |
+| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 
 ### DirectoryUpdateInput
 
@@ -175,11 +175,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### RowStatus
 
-What happened on the host: ok, the operation ran and succeeded; failed, it ran
-and did not succeed; skipped, the host's OS family does not support it; timeout,
-the host did not answer, so nobody knows whether it ran.
+What happened on the host. ok: it ran and succeeded. failed: it ran and did not
+succeed. skipped: the OS family of the host does not support it. not_found: a
+read found no item, which is not a failure. timeout: the host did not answer, so
+nobody knows if it ran. pending: a change that can cut the host off ran, and
+waits for the confirm of the controller.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
+A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ## Example
 

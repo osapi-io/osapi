@@ -57,9 +57,11 @@ var StatusPriority = map[types.AgentJobStatus]int{
 	types.AgentJobStatusStarted:      2,
 	// A pending change ranks under its final result, which a confirm or
 	// the rescue writes after it.
-	types.AgentJobStatusPending:   3,
-	types.AgentJobStatusFailed:    4,
-	types.AgentJobStatusSkipped:   4,
+	types.AgentJobStatusPending: 3,
+	types.AgentJobStatusFailed:  4,
+	types.AgentJobStatusSkipped: 4,
+	// A read that found no item is final, as a failure and a skip are.
+	types.AgentJobStatusNotFound:  4,
 	types.AgentJobStatusCompleted: 5,
 	types.AgentJobStatusRetried:   5,
 	// The controller's refusal of the result outranks what the agent said.
