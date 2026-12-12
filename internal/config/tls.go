@@ -25,6 +25,7 @@ import (
 	"cmp"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -69,6 +70,27 @@ func (c ClientTLS) Config() (*tls.Config, error) {
 	}
 
 	return out, nil
+}
+
+// CACerts are the certificates of ca_file, such as the CA that a join
+// string carries.
+func (c ClientTLS) CACerts() ([]*x509.Certificate, error) {
+	data, err := avfs.ReadFile(hostFS, c.CAFile)
+	if err != nil {
+		return nil, fmt.Errorf("read ca_file: %w", err)
+	}
+	var der []byte
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type == "CERTIFICATE" {
+			der = append(der, block.Bytes...)
+		}
+	}
+	certs, err := x509.ParseCertificates(der)
+	if err != nil || len(certs) == 0 {
+		return nil, fmt.Errorf("%s: %w", c.CAFile, errNoCertificate)
+	}
+
+	return certs, nil
 }
 
 // Dial is the TLS config of a connection to hosts that have no scheme to

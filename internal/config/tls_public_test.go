@@ -35,6 +35,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -821,4 +822,54 @@ func writeCertFor(
 	}
 
 	return cert, keyFile
+}
+
+func (s *TLSPublicTestSuite) TestCACerts() {
+	tests := []struct {
+		name         string
+		file         func(f tlsFixture) string
+		validateFunc func(certs []*x509.Certificate, err error, f tlsFixture)
+	}{
+		{
+			name: "when ca_file has certificates and a key, it is each certificate",
+			file: func(f tlsFixture) string {
+				cert, _ := os.ReadFile(f.cert)
+				next, _ := os.ReadFile(f.next)
+				key, _ := os.ReadFile(f.key)
+				file := filepath.Join(s.T().TempDir(), "both.crt")
+				s.Require().NoError(os.WriteFile(file, slices.Concat(cert, key, next), 0o600))
+
+				return file
+			},
+			validateFunc: func(certs []*x509.Certificate, err error, _ tlsFixture) {
+				s.Require().NoError(err)
+				s.Len(certs, 2)
+			},
+		},
+		{
+			name: "when ca_file has no certificate, it fails",
+			file: func(f tlsFixture) string {
+				return f.key
+			},
+			validateFunc: func(_ []*x509.Certificate, err error, _ tlsFixture) {
+				s.ErrorContains(err, "no PEM certificate")
+			},
+		},
+		{
+			name: "when ca_file is missing, it fails",
+			file: func(tlsFixture) string {
+				return "/no/such/ca.crt"
+			},
+			validateFunc: func(_ []*x509.Certificate, err error, _ tlsFixture) {
+				s.ErrorContains(err, "read ca_file")
+			},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			f := s.fixture([]string{"localhost"}, []string{"localhost"}, nil)
+			certs, err := config.ClientTLS{CAFile: tc.file(f)}.CACerts()
+			tc.validateFunc(certs, err, f)
+		})
+	}
 }

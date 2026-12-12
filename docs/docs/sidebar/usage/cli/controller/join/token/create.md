@@ -10,7 +10,9 @@ By default the agent joins over NATS, and needs to reach NATS only. The join
 string has the addresses of NATS (`controller.join.urls`, or else
 `nats.server.url`): one server, or each server of a cluster, with a comma
 between the hosts. It has the bootstrap user, which can only send the join
-request, and for a `tls://` server the fingerprint of its certificate, which the
+request, and for a `tls://` server the trust of the controller: the CA of its
+`controller.nats.tls.ca_file` and its `server_name`, when a CA issued the
+server's certificate, or else the fingerprint of the certificate, which the
 agent pins. The controller gives the agent its own NATS user at the join.
 
 With `--transport https`, the agent joins over the controller's API: the join
