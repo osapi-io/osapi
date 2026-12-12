@@ -1,0 +1,67 @@
+# Reset
+
+Remove osapi from each host of a cluster file.
+
+Run this on your computer, with the cluster file of osapi cluster apply. It
+connects to each host over SSH, as apply does, and runs osapi uninstall --purge:
+the agents first, and the host of the controller last. Each host is then new to
+osapi: its units, its configs and /var/lib/osapi are gone, but not its users and
+its groups. It needs no controller. A host with no osapi is skipped. To join an
+agent of the host to a different controller again, delete its admission there.
+
+```bash
+osapi cluster reset [flags]
+```
+
+## Examples
+
+```bash
+osapi cluster reset --file osapi-cluster.yaml
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi cluster reset --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster (2):[0m
+  [38;2;10;143;176mADDRESS     [0m[38;2;10;143;176mROLES                    [0m[38;2;10;143;176mSTATE[0m
+  192.0.2.11  agent                    removed
+  192.0.2.10  nats, controller, agent  removed
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "hosts": [
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "removed"
+    },
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "removed"
+    }
+  ]
+}
+```
+
+## Flags
+
+| Flag     | Description                                        | Default |
+| -------- | -------------------------------------------------- | ------- |
+| `--file` | The cluster file of osapi cluster apply (required) |         |
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](../output.md) tells how the result is printed, and what `--json` gives.

@@ -18,13 +18,13 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package cluster is osapi cluster apply, which installs osapi on the hosts
-// of a cluster file over SSH.
+// Package cluster is osapi cluster apply and osapi cluster reset, which
+// install osapi on the hosts of a cluster file over SSH, and remove it.
 package cluster
 
 import "github.com/osapi-io/osapi/internal/cli/command"
 
-// Group is the cluster group's definition: osapi cluster apply.
+// Group is the cluster group's definition: osapi cluster apply and reset.
 var Group = command.Register(command.Define(
 	"cluster", "Install osapi on the hosts of a cluster file over SSH",
 	command.Uses[Deps](),
@@ -49,4 +49,21 @@ var Group = command.Register(command.Define(
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
+	command.Method[ResetInput, ResetOutput]("reset").
+		Short("Remove osapi from each host of a cluster file").
+		Long("Run this on your computer, with the cluster file of osapi cluster\n"+
+			"apply. It connects to each host over SSH, as apply does, and runs\n"+
+			"osapi uninstall --purge: the agents first, and the host of the\n"+
+			"controller last. Each host is then new to osapi: its units, its\n"+
+			"configs and /var/lib/osapi are gone, but not its users and its groups.\n"+
+			"It needs no controller. A host with no osapi is skipped. To join an\n"+
+			"agent of the host to a different controller again, delete its\n"+
+			"admission there.").
+		Example("--file osapi-cluster.yaml").
+		Prints(sampleReset).
+		Fails("no cluster file", ResetInput{}).
+		NoAudit("removes osapi over SSH, with the controller that writes the audit log").
+		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
+			"suite does not have").
+		Handle(Reset),
 ))

@@ -32,3 +32,14 @@ var sampleApply = ApplyOutput{
 		{Address: "192.0.2.11", State: HostInstalled, Roles: []Role{RoleAgent}},
 	},
 }
+
+// sampleReset is the output of the example of reset.
+var sampleReset = ResetOutput{
+	Hosts: []HostResult{
+		{Address: "192.0.2.11", State: HostRemoved, Roles: []Role{RoleAgent}},
+		{
+			Address: "192.0.2.10", State: HostRemoved,
+			Roles: []Role{RoleNATS, RoleController, RoleAgent},
+		},
+	},
+}

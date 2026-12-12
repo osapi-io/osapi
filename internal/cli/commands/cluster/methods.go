@@ -99,6 +99,77 @@ func Apply(
 	return out, nil
 }
 
+// Reset removes osapi from each host of the cluster file over SSH, with
+// osapi uninstall --purge: the agents first, and the host of the
+// controller last. It needs no controller. A host with no osapi is
+// skipped.
+func Reset(
+	ctx context.Context,
+	d Deps,
+	in ResetInput,
+) (out ResetOutput, err error) {
+	stop, err := d.Tracer(ctx, tracerName)
+	if err != nil {
+		return ResetOutput{}, err
+	}
+	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
+	ctx, span := opspan.Root(ctx, tracerName, "cluster.reset")
+	defer func() { _ = opspan.End(span, err) }()
+
+	f, err := Load(ctx, d.FS, in.File)
+	if err != nil {
+		return ResetOutput{}, err
+	}
+	key, err := d.FS.ReadFile(expand(f.SSH.Key, d.Home))
+	if err != nil {
+		return ResetOutput{}, fmt.Errorf("read the private key: %w", err)
+	}
+
+	out = ResetOutput{Hosts: []HostResult{}}
+	hosts := f.ordered()
+	slices.Reverse(hosts)
+	for _, h := range hosts {
+		state, err := reset(ctx, d, f, h, key)
+		if err != nil {
+			return out, err
+		}
+		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
+	}
+
+	return out, nil
+}
+
+// reset removes osapi from h, with its configs and its state.
+func reset(
+	ctx context.Context,
+	d Deps,
+	f File,
+	h Host,
+	key []byte,
+) (HostState, error) {
+	sh, err := d.Dial(ctx, h.Address, f.SSH.User, key)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = sh.Close() }()
+	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
+		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
+	}
+	res, err := try(ctx, sh, h.Address, []string{"sudo", "-n", "test", "-x", binary}, nil)
+	if err != nil {
+		return "", err
+	}
+	if res.Code != 0 {
+		return HostSkipped, nil
+	}
+	if _, err := run(ctx, sh, h.Address,
+		[]string{"sudo", "-n", binary, "uninstall", "--purge"}, nil); err != nil {
+		return "", err
+	}
+
+	return HostRemoved, nil
+}
+
 // apply puts osapi on h, through sh, when h has no config of an agent: on
 // the host of the controller, with --url, and on another host, as an agent
 // with a join token from controller, nil for the host of the controller.
