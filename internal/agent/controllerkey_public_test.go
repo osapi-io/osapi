@@ -323,7 +323,7 @@ func (s *AgentPublicTestSuite) TestLoadNextControllerKey() {
 
 				return nil
 			},
-			wantErr: "parse " + agent.EnrolledControllerNextKey,
+			wantErr: "parse " + nextPath,
 		},
 		{
 			name: "a next key that does not read",
@@ -332,7 +332,7 @@ func (s *AgentPublicTestSuite) TestLoadNextControllerKey() {
 
 				return nil
 			},
-			wantErr: "read " + agent.EnrolledControllerNextKey,
+			wantErr: "read " + nextPath,
 		},
 	}
 

@@ -455,6 +455,14 @@ agents. The state bucket holds a record of the rotation at the key
    previous key. The previous key still verifies the jobs that the old key
    signed before the switch.
 
+The NATS server follows the same record, with the same rules, every 10 seconds.
+It keeps the controller's key as `controller.pub` and the next key as
+`controller.next.pub` in `nats.server.key_dir`, with mode 0644. It reads
+`controller.pub` again at each pass until the file is there: a copy of
+`controller.pub` of `controller.pki.key_dir`. Each change of one of its key
+files has a span and an audit entry of the actor `system` and the user `nats`,
+with the file and no key.
+
 `osapi client pki key get` (`GET /api/pki/key`) shows the rotation: the current
 key, the next key, when the controller switches at the latest, and each agent
 that the switch waits for, with `has_next`. `agent get` shows the

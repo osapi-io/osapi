@@ -1,0 +1,525 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package controllerkey_test
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
+
+	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/controllerkey"
+	"github.com/osapi-io/osapi/internal/controllerkey/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
+)
+
+const (
+	currentFile = "/keys/controller.pub"
+	nextFile    = "/keys/controller.next.pub"
+)
+
+type FollowPublicTestSuite struct {
+	suite.Suite
+
+	ctrl   *gomock.Controller
+	fs     avfs.VFS
+	record *mocks.MockReader
+	// spans are the spans that a row ended, and previous is the tracer
+	// provider before the row.
+	spans    *tracetest.SpanRecorder
+	previous trace.TracerProvider
+}
+
+func TestFollowPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(FollowPublicTestSuite))
+}
+
+func (s *FollowPublicTestSuite) SetupSubTest() {
+	s.spans = tracetest.NewSpanRecorder()
+	s.previous = otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
+	s.ctrl = gomock.NewController(s.T())
+	s.fs = memfs.New()
+	s.Require().NoError(s.fs.MkdirAll("/keys", 0o700))
+	s.record = mocks.NewMockReader(s.ctrl)
+}
+
+func (s *FollowPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
+}
+
+// spanOf is the span of the change that the row made, as its name and its
+// path. The audit spans of the row are not changes.
+func (s *FollowPublicTestSuite) spanOf() (string, string) {
+	var changes []sdktrace.ReadOnlySpan
+	for _, span := range s.spans.Ended() {
+		if strings.HasPrefix(span.Name(), "controller_key.") {
+			changes = append(changes, span)
+		}
+	}
+	s.Require().Len(changes, 1)
+	path := ""
+	for _, kv := range changes[0].Attributes() {
+		if kv.Key == "osapi.path" {
+			path = kv.Value.AsString()
+		}
+	}
+
+	return changes[0].Name(), path
+}
+
+// key is a controller key pair.
+func (s *FollowPublicTestSuite) key() (ed25519.PublicKey, ed25519.PrivateKey) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+
+	return pub, priv
+}
+
+// pemOf is the PEM file of key.
+func pemOf(
+	key ed25519.PublicKey,
+) []byte {
+	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
+}
+
+// failing is fsys with each call of fn failing.
+func failing(
+	fsys avfs.VFS,
+	fn avfs.FnVFS,
+) avfs.VFS {
+	vfs := failfs.New(fsys)
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
+		if got == fn {
+			return errors.New("injected")
+		}
+
+		return nil
+	})
+
+	return vfs
+}
+
+// follower is a follower of keys, with the suite's files.
+func (s *FollowPublicTestSuite) follower(
+	keys *pki.Manager,
+) controllerkey.Follower {
+	return controllerkey.Follower{
+		Log:         slog.New(slog.DiscardHandler),
+		FS:          s.fs,
+		Keys:        keys,
+		Record:      s.record,
+		CurrentFile: currentFile,
+		NextFile:    nextFile,
+		Mode:        0o644,
+		Pending:     audit.Pending{Log: slog.New(slog.DiscardHandler)},
+	}
+}
+
+func (s *FollowPublicTestSuite) TestLoad() {
+	current, _ := s.key()
+	next, _ := s.key()
+
+	tests := []struct {
+		name string
+		// setup writes the files and gives the keys that the process has.
+		setup        func(f *controllerkey.Follower, keys *pki.Manager)
+		wantErr      string
+		validateFunc func(keys *pki.Manager)
+	}{
+		{
+			name: "when the files are there, the current and the next key",
+			setup: func(*controllerkey.Follower, *pki.Manager) {
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, pemOf(current), 0o644))
+				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
+			},
+			validateFunc: func(keys *pki.Manager) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.Equal(next, keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the process has a current key, the file does not replace it",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager) {
+				keys.SetControllerPublicKey(next)
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, pemOf(current), 0o644))
+			},
+			validateFunc: func(keys *pki.Manager) {
+				s.Equal(next, keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name:  "when there is no file, no key",
+			setup: func(*controllerkey.Follower, *pki.Manager) {},
+			validateFunc: func(keys *pki.Manager) {
+				s.Nil(keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the current key does not parse, the error names the file",
+			setup: func(*controllerkey.Follower, *pki.Manager) {
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, []byte("x"), 0o644))
+			},
+			wantErr: "parse " + currentFile,
+		},
+		{
+			name: "when the next key does not read, the error names the file",
+			setup: func(f *controllerkey.Follower, keys *pki.Manager) {
+				keys.SetControllerPublicKey(current)
+				f.FS = failing(s.fs, avfs.FnOpenFile)
+			},
+			wantErr: "read " + nextFile,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keys := pki.New(s.fs, "/keys", "nats")
+			f := s.follower(keys)
+			tc.setup(&f, keys)
+
+			err := f.Load()
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			tc.validateFunc(keys)
+		})
+	}
+}
+
+func (s *FollowPublicTestSuite) TestFollow() {
+	// entries are the audit entries that the writer of a row got, and
+	// onDisk is the next key file of the row that writes to the disk.
+	var entries []audit.Entry
+	var onDisk string
+
+	tests := []struct {
+		name string
+		// setup gives the follower its keys, its files and its record, with
+		// current the key that the process has and priv its private key.
+		setup        func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey)
+		validateFunc func(keys *pki.Manager, current ed25519.PublicKey)
+	}{
+		{
+			name: "when the process has no key, it reads no record",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+				keys.SetControllerPublicKey(nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.Nil(keys.ControllerPublicKey())
+			},
+		},
+		{
+			name: "when the record does not read, nothing changes",
+			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+				s.record.EXPECT().ControllerKey(gomock.Any()).
+					Return(pki.ControllerKeyRecord{}, false, errors.New("no bucket"))
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+			},
+		},
+		{
+			name: "when there is no record, nothing changes",
+			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+				s.record.EXPECT().ControllerKey(gomock.Any()).
+					Return(pki.ControllerKeyRecord{}, false, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when a rotation starts, it keeps the next key, with an audit entry and no key in it",
+			setup: func(f *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				// The audit log sends the entry of a file that is on the
+				// disk, so the files of this row are.
+				dir := s.T().TempDir()
+				f.FS = osfs.NewWithNoIdm()
+				f.NextFile = filepath.Join(dir, "controller.next.pub")
+				onDisk = f.NextFile
+				f.Pending.Dir = dir
+				f.Pending.User = "nats"
+				writer := auditmocks.NewMockWriter(s.ctrl)
+				writer.EXPECT().Write(gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entries = append(entries, e)
+						return nil
+					})
+				f.Audit = writer
+				next, _ := s.key()
+				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				next := keys.NextControllerPublicKey()
+				s.Require().NotNil(next)
+				data, err := os.ReadFile(onDisk)
+				s.Require().NoError(err)
+				s.Equal(pemOf(next), data)
+				info, err := os.Stat(onDisk)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o644), info.Mode().Perm())
+				name, path := s.spanOf()
+				s.Equal("controller_key.next.keep", name)
+				s.Equal(onDisk, path)
+				s.Require().Len(entries, 1)
+				e := entries[0]
+				s.Equal(audit.ActorSystem, e.Actor)
+				s.Equal("nats", e.User)
+				s.Equal("controller_key.next.keep", e.Action)
+				s.Equal("controller-key", e.Target)
+				s.Equal("file="+onDisk, e.RequestSummary)
+				s.NotContains(e.RequestSummary, strings.TrimSpace(string(pemOf(next))))
+			},
+		},
+		{
+			name: "when it has the next key already, nothing changes",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				next, _ := s.key()
+				keys.SetNextControllerPublicKey(next)
+				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.NotNil(keys.NextControllerPublicKey())
+				s.NoFileExists(nextFile)
+			},
+		},
+		{
+			name: "when the next key does not write, it is not kept",
+			setup: func(f *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				f.FS = failing(s.fs, avfs.FnRename)
+				next, _ := s.key()
+				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when a record with no rotation replaced the next key, it drops it",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				next, _ := s.key()
+				keys.SetNextControllerPublicKey(next)
+				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
+				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.Nil(keys.NextControllerPublicKey())
+				_, err := s.fs.Stat(nextFile)
+				s.ErrorIs(err, os.ErrNotExist)
+				name, path := s.spanOf()
+				s.Equal("controller_key.next.drop", name)
+				s.Equal(currentFile, path)
+			},
+		},
+		{
+			name: "when the next key to drop has no file, it drops the key",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				next, _ := s.key()
+				keys.SetNextControllerPublicKey(next)
+				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the next key does not remove, it keeps it",
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				next, _ := s.key()
+				keys.SetNextControllerPublicKey(next)
+				f.FS = failing(s.fs, avfs.FnRemove)
+				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+				s.NotNil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when a record with no rotation comes and it has no next key, nothing changes",
+			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
+				rec.Sign(priv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the next key signs the switch, it becomes the current key",
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+				next, nextPriv := s.key()
+				keys.SetNextControllerPublicKey(next)
+				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
+				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
+				rec.Sign(nextPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				now := keys.ControllerPublicKey()
+				s.NotEqual(current, now)
+				s.Equal(current, keys.PreviousControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+				data, err := avfs.ReadFile(s.fs, currentFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(now), data)
+				s.NoFileExists(nextFile)
+				name, path := s.spanOf()
+				s.Equal("controller_key.switch", name)
+				s.Equal(currentFile, path)
+			},
+		},
+		{
+			name: "when the switch does not write the key, the current key stays",
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+				next, nextPriv := s.key()
+				keys.SetNextControllerPublicKey(next)
+				f.FS = failing(s.fs, avfs.FnRename)
+				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
+				rec.Sign(nextPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.NotNil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the switch does not remove the next file, the switch still holds",
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+				next, nextPriv := s.key()
+				keys.SetNextControllerPublicKey(next)
+				f.FS = failing(s.fs, avfs.FnRemove)
+				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
+				rec.Sign(nextPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.NotEqual(current, keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when a key that the process does not have signs, nothing changes",
+			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+				other, otherPriv := s.key()
+				rec := pki.ControllerKeyRecord{Serial: 9, Current: other}
+				rec.Sign(otherPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.NoFileExists(currentFile)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			entries = nil
+			keys := pki.New(s.fs, "/keys", "nats")
+			current, priv := s.key()
+			keys.SetControllerPublicKey(current)
+			f := s.follower(keys)
+			tc.setup(&f, keys, current, priv)
+
+			f.Follow(context.Background())
+
+			tc.validateFunc(keys, current)
+		})
+	}
+}
+
+func (s *FollowPublicTestSuite) TestWrite() {
+	key, _ := s.key()
+
+	tests := []struct {
+		name    string
+		fs      func() avfs.VFS
+		wantErr string
+	}{
+		{
+			name: "when it writes, the file has the PEM of the key",
+			fs:   func() avfs.VFS { return s.fs },
+		},
+		{
+			name:    "when it does not write, the error names the file",
+			fs:      func() avfs.VFS { return failing(s.fs, avfs.FnRename) },
+			wantErr: "write " + currentFile,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := controllerkey.Write(context.Background(), tc.fs(), currentFile, key, 0o644)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			data, err := avfs.ReadFile(s.fs, currentFile)
+			s.Require().NoError(err)
+			s.Equal(pemOf(key), data)
+		})
+	}
+}
