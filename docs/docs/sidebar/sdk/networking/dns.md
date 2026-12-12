@@ -144,8 +144,8 @@ The fields of each type are the properties of its schema in the API's spec.
 | `InterfaceName` | `string`   | The interface_name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                |
 | `OverrideDHCP`  | `bool`     | Use only these servers: drop the ones DHCP gives.                                                                                      |
 | `RescueAfter`   | `string`   | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
-| `SearchDomains` | `[]string` | The search domains; the interface's own when empty.                                                                                    |
-| `Servers`       | `[]string` | The DNS servers, IPv4 or IPv6; the interface's own when empty.                                                                         |
+| `SearchDomains` | `[]string` | The search domains; the interface's own when absent.                                                                                   |
+| `Servers`       | `[]string` | The DNS servers, IPv4 or IPv6; the interface's own when absent.                                                                        |
 
 ### DnsEntry
 

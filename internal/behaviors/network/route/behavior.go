@@ -28,6 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // The host of the Linux examples: eth0 has a DHCP default route, the route
@@ -178,6 +179,12 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(netconfig.NetplanDir+"/osapi-*-routes.yaml"),
+	// The API refuses a default route, and makes no job: the interface
+	// behavior sets the gateway.
+	behavior.Validator("not_default_route", notDefault,
+		func(t rule.Target) { t.Describe("A network that is not a default route.") },
+		"is a default route, which osapi does not write: "+
+			"give the interface a gateway with osapi client node interface"),
 	behavior.Read("list", List).
 		Describe("List the routes of an interface").
 		Explain("Reads the routes of the main table that go out of the interface, with ip "+
@@ -232,7 +239,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A default route",
 			CreateInput{Name: "osapi0", Destination: "0.0.0.0/0", Via: "198.51.100.1"},
-			"default route", osapi0Host...).
+			"(rule not_default_route)").
 		Fails("A gateway of the other family",
 			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "2001:db8::1"},
 			"not an address of the family", osapi0Host...).
@@ -258,7 +265,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface the host does not have",
 			CreateInput{Name: "eth9", Destination: v4.Destination, Via: v4.Via}, "not found",
 			osapi0Host...).
-		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "from 15s to 10m"),
+		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "(rule rescue_after)"),
 		func(r Route) any { return CreateInput(r) }),
 	refuse(behavior.Write("update", Update).AdminOnly().
 		Limited(netconfig.Limited).
@@ -285,7 +292,10 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
-		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "from 15s to 10m"),
+		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "(rule rescue_after)").
+		Fails("A default route",
+			UpdateInput{Name: "osapi0", Destination: "::/0", Via: "2001:db8::1"},
+			"(rule not_default_route)"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).AdminOnly().
 		Limited(netconfig.Limited).
@@ -332,5 +342,5 @@ var Behavior = behavior.Register(behavior.Define(
 				Name:        "osapi0",
 				Destination: v4.Destination,
 				RescueAfter: "5s",
-			}, "from 15s to 10m"),
+			}, "(rule rescue_after)"),
 ))

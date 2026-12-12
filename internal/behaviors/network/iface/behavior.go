@@ -268,7 +268,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface the host does not have", CreateInput{Name: "eth9", DHCP4: true}, "not found",
 			osapi0Host...).
 		Fails("A rescue delay under 15s", CreateInput{Name: "osapi0", DHCP4: true, RescueAfter: "5s"},
-			"from 15s to 10m"),
+			"(rule rescue_after)"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
 		Limited(netconfig.Limited).
@@ -292,7 +292,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface osapi does not configure", UpdateInput{Name: "osapi0", DHCP4: true},
 			"not found").
 		Fails("A rescue delay over 10m", UpdateInput{Name: "osapi0", DHCP4: true, RescueAfter: "11m"},
-			"from 15s to 10m"),
+			"(rule rescue_after)"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		Limited(netconfig.Limited).
@@ -319,5 +319,5 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay that is not a duration", DeleteInput{Name: "osapi0", RescueAfter: "soon"},
 			"rescue_after").
 		Fails("A rescue delay under 15s", DeleteInput{Name: "osapi0", RescueAfter: "5s"},
-			"from 15s to 10m"),
+			"(rule rescue_after)"),
 ))

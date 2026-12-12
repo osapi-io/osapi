@@ -279,6 +279,26 @@ func (s *JobPublicTestSuite) TestContext() {
 	})
 }
 
+func (s *JobPublicTestSuite) TestValidDelay() {
+	tests := []struct {
+		name  string
+		after string
+		want  bool
+	}{
+		{name: "when the delay is the lowest, it is valid", after: "15s", want: true},
+		{name: "when the delay is the highest, it is valid", after: "10m", want: true},
+		{name: "when the delay is under the lowest, it is not", after: "14s"},
+		{name: "when the delay is over the highest, it is not", after: "601s"},
+		{name: "when the delay is not a duration, it is not", after: "soon"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, rescue.ValidDelay(tc.after))
+		})
+	}
+}
+
 func (s *JobPublicTestSuite) TestDelay() {
 	tests := []struct {
 		name         string

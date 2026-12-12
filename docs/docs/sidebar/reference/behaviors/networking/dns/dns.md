@@ -119,10 +119,10 @@ None. Declare them with behavior.Config.
 | FIELD          | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | -------------- | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | interface_name | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| servers        | array   | no       |                                                                              | The DNS servers, IPv4 or IPv6; the interface's own when empty                                                                         |
-| search_domains | array   | no       |                                                                              | The search domains; the interface's own when empty                                                                                    |
+| servers        | array   | no       |                                                                              | The DNS servers, IPv4 or IPv6; the interface's own when absent                                                                        |
+| search_domains | array   | no       |                                                                              | The search domains; the interface's own when absent                                                                                   |
 | override_dhcp  | boolean | no       |                                                                              | Use only these servers: drop the ones DHCP gives                                                                                      |
-| rescue_after   | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after   | string  | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -159,7 +159,7 @@ None. Declare them with behavior.Config.
 | FIELD          | TYPE   | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | -------------- | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | interface_name | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| rescue_after   | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after   | string | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

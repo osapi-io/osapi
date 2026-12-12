@@ -127,10 +127,10 @@ None. Declare them with behavior.Config.
 | FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route                                                   |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route. A network that is not a default route.           |
 | via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.0.2.1                                                                |
 | metric       | integer | no       | min 0, max 4294967295                                                        | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
-| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string  | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -167,10 +167,10 @@ None. Declare them with behavior.Config.
 | FIELD        | TYPE    | REQUIRED | CONSTRAINTS                                                                  | DESCRIPTION                                                                                                                           |
 | ------------ | ------- | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string  | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
-| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route                                                   |
+| destination  | string  | yes      | format cidr                                                                  | Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route. A network that is not a default route.           |
 | via          | string  | yes      | format ip                                                                    | The gateway, an address of the destination's family, such as 192.0.2.1                                                                |
 | metric       | integer | no       | min 0, max 4294967295                                                        | The metric, from 0 to 4294967295; none when it is 0                                                                                   |
-| rescue_after | string  | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string  | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 
@@ -206,7 +206,7 @@ None. Declare them with behavior.Config.
 | ------------ | ------ | -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | name         | string | yes      | pattern ^(@fact\.\[a-z0-9_.]+\|\[a-zA-Z0-9]\[a-zA-Z0-9._-]&#123;0,14&#125;)$ | The interface, such as eth0, or a fact such as @fact.interface.primary                                                                |
 | destination  | string | yes      | format cidr                                                                  | The destination of the route, in CIDR notation, such as 203.0.113.0/24                                                                |
-| rescue_after | string | no       |                                                                              | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
+| rescue_after | string | no       | pattern ^(\[0-9]+(\.\[0-9]+)?(ns\|us\|µs\|ms\|s\|m\|h))+$                    | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |
 
 ### Output (2)
 

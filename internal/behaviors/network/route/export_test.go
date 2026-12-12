@@ -33,3 +33,6 @@ func ExportCheck(
 ) error {
 	return check(netconfig.Route{Destination: to, Via: via})
 }
+
+// ExportNotDefault exposes notDefault for testing.
+var ExportNotDefault = notDefault

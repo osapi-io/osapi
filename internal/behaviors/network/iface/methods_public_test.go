@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface/mocks"
 )
@@ -108,6 +109,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
 			},
 		},
+		{
+			// The API refuses a delay out of range; a call that skipped it
+			// is refused here, before the provider.
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := iface.Create(context.Background(), s.mock,
+					iface.CreateInput{Name: "eth1", RescueAfter: "5s"})
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -133,6 +144,14 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 				s.ErrorIs(err, boom)
 			},
 		},
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := iface.Update(context.Background(), s.mock,
+					iface.UpdateInput{Name: "eth1", RescueAfter: "11m"})
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -156,6 +175,14 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 				)
 				s.Require().NoError(err)
 				s.Equal(iface.Result{Name: "eth1", Changed: true}, got)
+			},
+		},
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := iface.Delete(context.Background(), s.mock,
+					iface.DeleteInput{Name: "eth1", RescueAfter: "soon"})
+				s.ErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}

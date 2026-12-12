@@ -6,6 +6,9 @@
  */
 
 export interface InterfaceDeleteRequest {
-  /** How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty */
+  /**
+     * How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+     * @pattern ^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$
+     */
   rescue_after?: string;
 }

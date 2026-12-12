@@ -51,10 +51,11 @@ func Delay(
 	if after == "" {
 		return nil
 	}
-	d, err := time.ParseDuration(after)
-	if err != nil || d < MinDelay || d > MaxDelay {
+	if !ValidDelay(after) {
 		return fmt.Errorf("rescue_after %q: %w", after, ErrDelay)
 	}
+	// ValidDelay parsed it.
+	d, _ := time.ParseDuration(after)
 	if j := FromContext(ctx); j != nil {
 		j.mu.Lock()
 		if !j.began {
@@ -64,6 +65,17 @@ func Delay(
 	}
 
 	return nil
+}
+
+// ValidDelay reports whether after is a rescue delay that a change can ask
+// for: a duration from MinDelay to MaxDelay. The rescue_after rule of the
+// network writes checks it at the API, before a job exists.
+func ValidDelay(
+	after string,
+) bool {
+	d, err := time.ParseDuration(after)
+
+	return err == nil && d >= MinDelay && d <= MaxDelay
 }
 
 // Job is the job that a change runs in, which the agent puts in the context

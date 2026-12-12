@@ -317,4 +317,31 @@ func (s *LinuxPublicTestSuite) TestCheck() {
 	}
 }
 
+func (s *LinuxPublicTestSuite) TestNotDefault() {
+	tests := []struct {
+		name string
+		to   string
+		want bool
+	}{
+		{
+			name: "when the destination is a network, it is not a default route",
+			to:   "203.0.113.0/24",
+			want: true,
+		},
+		{name: "when the destination is the IPv4 default route, it is one", to: "0.0.0.0/0"},
+		{name: "when the destination is the IPv6 default route, it is one", to: "::/0"},
+		{
+			name: "when the destination does not parse, the cidr rule refuses it",
+			to:   "default",
+			want: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, route.ExportNotDefault(tc.to))
+		})
+	}
+}
+
 func TestLinuxPublicTestSuite(t *testing.T) { suite.Run(t, new(LinuxPublicTestSuite)) }
