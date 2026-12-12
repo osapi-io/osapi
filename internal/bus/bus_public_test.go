@@ -229,12 +229,16 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 	suite.Require().NoError(os.WriteFile(blocked, nil, 0o600))
 	none := config.NATSServerAuth{Type: "none"}
 
-	named := filepath.Join(suite.T().TempDir(), "named.conf")
 	content, err := os.ReadFile(resolver)
 	suite.Require().NoError(err)
-	suite.Require().NoError(
-		os.WriteFile(named, append([]byte("server_name: from-the-file\n"), content...), 0o600),
-	)
+	// withResolver is the resolver file with block before it.
+	withResolver := func(name, block string) string {
+		path := filepath.Join(suite.T().TempDir(), name)
+		suite.Require().NoError(os.WriteFile(path, append([]byte(block+"\n"), content...), 0o600))
+
+		return path
+	}
+	named := withResolver("named.conf", "server_name: from-the-file")
 
 	tests := []struct {
 		name string
@@ -289,6 +293,32 @@ func (suite *BusPublicTestSuite) TestBuildNATSServerOptions() {
 			validateFunc: func(o *natsserver.Options) {
 				suite.Equal("hub", o.ServerName)
 			},
+		},
+		{
+			name: "when the resolver file has a cluster, the server refuses it",
+			auth: config.NATSServerAuth{
+				Type:         "operator",
+				ResolverFile: withResolver("cluster.conf", "cluster { name: c, port: 16222 }"),
+			},
+			wantErr: bus.ErrCluster.Error(),
+		},
+		{
+			name: "when the resolver file has a route, the server refuses it",
+			auth: config.NATSServerAuth{
+				Type: "operator",
+				ResolverFile: withResolver(
+					"routes.conf", "cluster { name: c, routes: [nats://127.0.0.1:16223] }",
+				),
+			},
+			wantErr: bus.ErrCluster.Error(),
+		},
+		{
+			name: "when the resolver file has a gateway, the server refuses it",
+			auth: config.NATSServerAuth{
+				Type:         "operator",
+				ResolverFile: withResolver("gateway.conf", "gateway { name: g, port: 17222 }"),
+			},
+			wantErr: bus.ErrCluster.Error(),
 		},
 		{
 			name:    "when operator without a resolver file",

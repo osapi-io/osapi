@@ -158,6 +158,9 @@ func ServerOptions(
 		if len(read.TrustedOperators) == 0 {
 			return nil, fmt.Errorf("%s names no operator", serverAuth.ResolverFile)
 		}
+		if read.Cluster.Port != 0 || len(read.Routes) > 0 || read.Gateway.Port != 0 {
+			return nil, fmt.Errorf("%s: %w", serverAuth.ResolverFile, ErrCluster)
+		}
 		opts = read
 	}
 
@@ -199,6 +202,15 @@ func ServerOptions(
 
 	return opts, nil
 }
+
+// ErrCluster is the refusal of a resolver_file with a cluster, a route or a
+// gateway: osapi's config has no setting of a cluster, so the embedded server
+// stays one server.
+var ErrCluster = errors.New(
+	"the embedded NATS server is one server and refuses a cluster, a route or a gateway: " +
+		"run your own NATS servers and connect osapi to them, as the NATS page of the docs " +
+		"tells in Your NATS",
+)
 
 // hostnameFn returns the name of the host (injectable for testing).
 var hostnameFn = os.Hostname
