@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -78,6 +78,9 @@ type File struct {
 	SSH SSH `yaml:"ssh"`
 	// Hosts are the hosts of the cluster.
 	Hosts []Host `yaml:"hosts" validate:"required,min=1,dive"`
+	// Tracing is the OTLP endpoint, host:port, that each new agent sends its
+	// traces to. Empty sends none.
+	Tracing string `yaml:"tracing" validate:"omitempty,hostname_port"`
 	// Binaries are the binaries of osapi for a host of another OS or CPU
 	// than this binary, by platform, linux/amd64 or linux/arm64, to a
 	// path. A platform with none gets the binary of the release of this
@@ -105,11 +108,13 @@ type Jump struct {
 }
 
 // Host is one host of a cluster file: its address, a host or host:port,
-// the components that it runs, and its labels.
+// the components that it runs, its labels, and the behaviors that the root
+// broker of its agent runs work for.
 type Host struct {
-	Address string            `yaml:"address" validate:"required"`
-	Roles   []Role            `yaml:"roles"   validate:"required,min=1,dive,enum"`
-	Labels  map[string]string `yaml:"labels"`
+	Address    string            `yaml:"address"    validate:"required"`
+	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
+	Labels     map[string]string `yaml:"labels"`
+	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,resource_name"`
 }
 
 // Role is a component that a host runs.

@@ -13,8 +13,9 @@ host. With --agent it installs only the agent, with the join string that
 content of a config only when the host does not have it, and sets the owner and
 the mode of each config on each run. A second run changes only what drifted, and
 restarts a component only when its unit, its config or this binary changed. To
-upgrade, replace the binary and run it again. --dry-run prints each step that it
-would change, and changes nothing.
+upgrade, replace the binary and run it again. --tracing is the OTLP endpoint,
+host:port, that the agent sends its traces to. --dry-run prints each step that
+it would change, and changes nothing.
 
 ```bash
 osapi install [flags]
@@ -102,6 +103,7 @@ With `--json`, the command prints:
 | `--labels`     | Labels of the host, as key=value, beside the labels of the join token                                                                                                                                                                                                          |         |
 | `--privileged` | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                                                                                          |         |
 | `--restart`    | Restart each component, also when nothing changed                                                                                                                                                                                                                              |         |
+| `--tracing`    | The OTLP endpoint, host:port, that the agent sends its traces to, such as collector.example.com:4317. The install writes it only in a new config of the agent                                                                                                                  |         |
 | `--url`        | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent                                                                                                                                                           |         |
 
 ## Global flags

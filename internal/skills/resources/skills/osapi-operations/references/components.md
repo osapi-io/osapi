@@ -50,6 +50,12 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 and the host of the controller last. It needs no controller, and skips a host
 with no osapi.
 
+`privileged` of a host names the behaviors that the root broker of its agent
+runs work for, as `osapi install --privileged` does, such as
+`privileged: [sysctl, hostname]`. `tracing` of the file is the OTLP endpoint
+that each new agent sends its traces to, such as
+`tracing: collector.example.com:4317`.
+
 When this computer cannot reach the hosts, `ssh.jump` names a jump host that the
 command goes through to each host, as `ProxyJump` of OpenSSH does:
 `jump: { address: hub.example.com, user: ops, key: ~/.ssh/id_hub }`. The user

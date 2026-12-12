@@ -199,7 +199,7 @@ func (r *run) planAgent(
 		return err
 	}
 
-	return r.planService(ctx, agentUnit, agentConfig("", nil),
+	return r.planService(ctx, agentUnit, agentConfig("", nil, ""),
 		agentUnits(in.Binary, behavior.GroupsOf(names)))
 }
 
