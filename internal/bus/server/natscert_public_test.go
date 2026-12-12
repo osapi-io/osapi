@@ -232,7 +232,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.Require().NotEmpty(next)
 				info, err := os.Stat(filepath.Join(s.dir, "nats.next.key"))
 				s.Require().NoError(err)
-				s.Equal(config.NATSKeyMode, info.Mode().Perm())
+				s.Equal(os.FileMode(0o600), info.Mode().Perm())
 				o := s.offer()
 				s.Equal(uint64(4), o.Serial)
 				s.Equal(next, o.Next)

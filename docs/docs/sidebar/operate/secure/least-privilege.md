@@ -518,7 +518,7 @@ of the controller.
 | `/var/lib/osapi/nats`                 | `osapi-nats`       | 0711 | the JetStream store, in `jetstream`                            |
 | `/var/lib/osapi/nats/pki`             | `osapi-nats`       | 0711 | `nats.server.key_dir`                                          |
 | `/var/lib/osapi/nats/pki/nats-auth`   | `osapi-nats`       | 0700 | the operator, the account and the credentials of each role     |
-| `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 2770 | `nats.crt` and `nats.key`, with the group `osapi-nats`         |
+| `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 0711 | `nats.crt`, mode 0644, and `nats.key`, mode 0600               |
 | `/var/lib/osapi/nats/pki/jetstream`   | `osapi-nats`       | 2750 | the key of the JetStream store, with the group `osapi-admin`   |
 | `/var/lib/osapi/controller`           | `osapi-controller` | 2711 | the vault key, `secrets.key`, with the group `osapi-admin`     |
 | `/var/lib/osapi/controller/pki`       | `osapi-controller` | 2750 | `controller.pki.key_dir`, with the group `osapi-admin`         |
@@ -532,24 +532,19 @@ key in them has mode 0640, the private keys too, so an admin runs
 `osapi controller join token create` with no root. No admin command reads the
 keys in the `nats-auth` of NATS, so they stay with NATS.
 
-The controller cannot read the directory of NATS. Two things cross the two
-users:
+The controller cannot read the directory of NATS. A client on the host passes
+through it to `nats.crt`, its `ca_file`. Only the credentials cross the two
+users. In operator mode, NATS makes the credentials of each role at its first
+start. `osapi install` waits for them, then, as root, copies the files that the
+controller uses into `/var/lib/osapi/controller/nats-auth`, with mode 0640 and
+the group `osapi-admin`, and the config of the controller names them. The keys
+of the operator and of the account, and `setup.creds`, stay with NATS. Run the
+install again after the operator changes.
 
-- **The credentials.** In operator mode, NATS makes the credentials of each role
-  at its first start. `osapi install` waits for them, then, as root, copies the
-  files that the controller uses into `/var/lib/osapi/controller/nats-auth`,
-  with mode 0640 and the group `osapi-admin`, and the config of the controller
-  names them. The keys of the operator and of the account, and `setup.creds`,
-  stay with NATS. Run the install again after the operator changes.
-- **The certificate.** The controller rotates the certificate of NATS
-  ([2. NATS](../nats.md#osapis-nats)). Thus its unit has
-  `SupplementaryGroups=osapi-nats` and
-  `ReadWritePaths=/var/lib/osapi/nats/pki/tls`. The set-group-ID bit of `tls`
-  gives each new file the group `osapi-nats`, and the key has mode 0640, so NATS
-  reads a key that the controller wrote. This lets the controller read and
-  replace the key of NATS. It already decides which certificate each agent
-  trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant. The
-  controller opens each file in `tls` with no link-following.
+NATS makes, keeps and switches its own certificate
+([2. NATS](../nats.md#osapis-nats)). The controller only signs the record of the
+rotation. Thus the unit of the controller has no group of NATS, and writes no
+file of NATS. The key of NATS has mode 0600, and never leaves the NATS process.
 
 These are the defaults of the config. Thus a command of the admin on the host,
 as root, finds each file with no config.

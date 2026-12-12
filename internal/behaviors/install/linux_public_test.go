@@ -594,6 +594,21 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			// NATS makes and switches its own certificate: a client on the
+			// host only passes through to nats.crt.
+			name: "when it installs NATS, only NATS writes the directory of its certificate",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS},
+				Binary:     bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi-nats:osapi-nats 0711",
+					deployed["/var/lib/osapi/nats/pki/tls#owner"])
+			},
+		},
+		{
 			name: "when the binary is new, it restarts each running component",
 			host: host{
 				files: natsReady, ping: "0 2147483647",
