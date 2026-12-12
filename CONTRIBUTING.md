@@ -222,7 +222,9 @@ name or the code. When a name must be different in an API, give it an explicit
 name, such as a struct tag.
 
 Do not write an em dash, in a page or in a Go comment. The generated docs come
-from the comments, so a comment is a page too.
+from the comments, so a comment is a page too. The rule also applies to a UI. Do
+not write an em dash in a comment of its source, or in the text that a person
+reads.
 
 `go-dead-check` runs `deadcode`. It fails on each function that no `main` and no
 test reaches, which no linter finds. Remove the function, or call it.
