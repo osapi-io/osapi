@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"sync"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
@@ -43,6 +44,11 @@ import (
 
 // hostFS is the filesystem of the host, where Pending keeps its file.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
+
+// pendingMu keeps one Rewrite or Send at a time in the process: a Send
+// between the keep of an entry and its write would find no file, and drop
+// the entry.
+var pendingMu sync.Mutex
 
 // Pending is the audit entries of one process that wait for its audit log:
 // the file audit.pending in Dir, with the entries of the actor system and
@@ -122,6 +128,8 @@ func (p Pending) Rewrite(
 	ctx, span := opspan.Root(ctx, tracerName, name, attribute.String("osapi.path", path))
 	defer func() { _ = opspan.End(span, err) }()
 	if p.Dir != "" {
+		pendingMu.Lock()
+		defer pendingMu.Unlock()
 		if err := p.keep(ctx, path, fingerprint, action, target, summary); err != nil {
 			return err
 		}
@@ -262,8 +270,8 @@ func (p Pending) write(
 // Send writes to w each pending entry that is marked written, then removes
 // the pending file. An entry that is not marked is of a stop between its
 // write and its mark: Send writes it when its file holds the content of
-// the write, and drops it when not. Send runs when no write of the process
-// is in progress: at its start, and after its own write. When w is nil,
+// the write, and drops it when not. Send waits for a Rewrite that runs,
+// so it sees no entry between its keep and its write. When w is nil,
 // the process keeps no audit log, and the entries are dropped. When an
 // entry is not written to w, the file keeps it and the entries after it,
 // for the next start, and the log has a warning: an entry that is written
@@ -275,6 +283,8 @@ func (p Pending) Send(
 	if p.Dir == "" {
 		return
 	}
+	pendingMu.Lock()
+	defer pendingMu.Unlock()
 	entries, err := p.read()
 	if err != nil {
 		p.Log.Warn("the pending audit entries are not in the audit log",

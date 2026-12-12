@@ -28,8 +28,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -377,6 +380,59 @@ func (s *PendingPublicTestSuite) TestRewrite() {
 			j.Send(context.Background(), w)
 
 			tc.validateFunc(entries, store)
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestConcurrent() {
+	tests := []struct {
+		name string
+		// writes is how many writes run, each beside a Send.
+		writes int
+	}{
+		{
+			name:   "when writes and sends run at the same time, each entry is sent once",
+			writes: 8,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			store := s.T().TempDir()
+			j := pendingIn(store)
+			var mu sync.Mutex
+			var got []string
+			w := mocks.NewMockWriter(gomock.NewController(s.T()))
+			w.EXPECT().Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					mu.Lock()
+					defer mu.Unlock()
+					got = append(got, e.RequestSummary)
+					return nil
+				}).AnyTimes()
+			var want []string
+			var wg sync.WaitGroup
+			for i := range tc.writes {
+				path := filepath.Join(store, strconv.Itoa(i))
+				content := []byte(strconv.Itoa(i))
+				want = append(want, "file="+path)
+				wg.Go(func() {
+					s.NoError(j.Rewrite(context.Background(), "test.next", path,
+						audit.Fingerprint(content), "cert.create", "nats", "file="+path,
+						func(context.Context) error {
+							// A write that takes time leaves room for a Send
+							// between the keep and the write.
+							time.Sleep(5 * time.Millisecond)
+							return os.WriteFile(path, content, 0o600)
+						}))
+				})
+				wg.Go(func() { j.Send(context.Background(), w) })
+			}
+			wg.Wait()
+			j.Send(context.Background(), w)
+
+			s.ElementsMatch(want, got)
+			s.NoFileExists(j.File())
 		})
 	}
 }
