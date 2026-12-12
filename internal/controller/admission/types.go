@@ -109,6 +109,7 @@ type NATSSubscriber interface {
 		handler natsclient.MsgHandler,
 	) (*nats.Subscription, error)
 	PublishCore(ctx context.Context, subject string, data []byte) error
+	Respond(ctx context.Context, msg *nats.Msg, data []byte) error
 }
 
 // Revoker cuts the NATS user with the public key userKey from the NATS

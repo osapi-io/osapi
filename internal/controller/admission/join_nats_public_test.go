@@ -26,6 +26,7 @@ import (
 	"errors"
 
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
@@ -59,6 +60,13 @@ func (l *joinLog) writer(
 	return m
 }
 
+// messageSpan is the span of a message that a handler of a listener gets:
+// the receive span that nats-client starts.
+var messageSpan = trace.NewSpanContext(trace.SpanContextConfig{
+	TraceID: trace.TraceID{2},
+	SpanID:  trace.SpanID{2},
+})
+
 // serveJoin runs ServeJoin with a listener that keeps the handler, sends
 // data to it as a join request, and returns the reply.
 func (s *StorePublicTestSuite) serveJoin(
@@ -66,23 +74,26 @@ func (s *StorePublicTestSuite) serveJoin(
 	respondErr error,
 ) pki.JoinReply {
 	var (
-		handler nats.MsgHandler
+		handler natsclient.MsgHandler
 		subject string
 		queue   string
 		got     []byte
 	)
 	ready := make(chan struct{})
-	listen := func(sub string, q string, h nats.MsgHandler) (*nats.Subscription, error) {
+	listen := func(_ context.Context, sub string, q string, h natsclient.MsgHandler) (*nats.Subscription, error) {
 		subject, queue, handler = sub, q, h
 		close(ready)
 
 		return &nats.Subscription{}, nil
 	}
-	defer admission.SetRespond(func(_ *nats.Msg, d []byte) error {
-		got = d
+	s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, _ *nats.Msg, d []byte) error {
+			// The reply continues the trace of the message.
+			s.Equal(messageSpan.TraceID(), trace.SpanContextFromContext(ctx).TraceID())
+			got = d
 
-		return respondErr
-	})()
+			return respondErr
+		})
 
 	sc := trace.NewSpanContext(trace.SpanContextConfig{
 		TraceID: trace.TraceID{1},
@@ -94,7 +105,10 @@ func (s *StorePublicTestSuite) serveJoin(
 		done <- s.watcher.ServeJoin(ctx, listen, admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}))
 	}()
 	<-ready
-	handler(&nats.Msg{Subject: "osapi.join.request", Data: data})
+	handler(
+		trace.ContextWithSpanContext(ctx, messageSpan),
+		&nats.Msg{Subject: "osapi.join.request", Data: data},
+	)
 	cancel()
 	s.Require().NoError(<-done)
 	s.Equal("osapi.join.request", subject)
@@ -136,7 +150,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		s.Equal(200, e.ResponseCode)
 		s.Equal("machine_id=m-1 hostname=web-01", e.RequestSummary)
 		s.NotContains(e.RequestSummary+e.User, "secret")
-		s.Equal(trace.TraceID{1}.String(), e.TraceID)
+		// The join continues the trace of its message, not of ServeJoin.
+		s.Equal(messageSpan.TraceID().String(), e.TraceID)
 	})
 
 	s.Run("a token that does not admit gets why, and no user", func() {
@@ -160,19 +175,20 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 	s.Run("a machine that is admitted but gets no user is told why", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
-		var handler nats.MsgHandler
+		var handler natsclient.MsgHandler
 		ready := make(chan struct{})
 		var got []byte
-		defer admission.SetRespond(func(_ *nats.Msg, d []byte) error {
-			got = d
+		s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ *nats.Msg, d []byte) error {
+				got = d
 
-			return nil
-		})()
+				return nil
+			})
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() {
 			done <- s.watcher.ServeJoin(ctx,
-				func(_ string, _ string, h nats.MsgHandler) (*nats.Subscription, error) {
+				func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
 					handler = h
 					close(ready)
 
@@ -183,7 +199,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				})
 		}()
 		<-ready
-		handler(&nats.Msg{Data: data})
+		handler(ctx, &nats.Msg{Data: data})
 		cancel()
 		s.Require().NoError(<-done)
 		var reply pki.JoinReply
@@ -219,12 +235,12 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 	})
 
 	s.Run("a message with no reply subject is logged, not answered", func() {
-		var handler nats.MsgHandler
+		var handler natsclient.MsgHandler
 		ready := make(chan struct{})
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() {
-			done <- s.watcher.ServeJoin(ctx, func(_ string, _ string, h nats.MsgHandler) (*nats.Subscription, error) {
+			done <- s.watcher.ServeJoin(ctx, func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
 				handler = h
 				close(ready)
 
@@ -232,7 +248,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 			}, admission.StaticUser(pki.JoinNATS{}))
 		}()
 		<-ready
-		s.NotPanics(func() { handler(&nats.Msg{Data: []byte("{")}) })
+		s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).Return(nats.ErrMsgNoReply)
+		s.NotPanics(func() { handler(ctx, &nats.Msg{Data: []byte("{")}) })
 		cancel()
 		s.NoError(<-done)
 	})
@@ -240,12 +257,26 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 	s.Run("a subscription that fails is the error", func() {
 		err := s.watcher.ServeJoin(
 			context.Background(),
-			func(string, string, nats.MsgHandler) (*nats.Subscription, error) {
+			func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
 				return nil, errors.New("no permission")
 			},
 			admission.StaticUser(pki.JoinNATS{}),
 		)
 
 		s.ErrorContains(err, "subscribe to join requests: no permission")
+	})
+
+	s.Run("a subscription that fails because ctx ended, as at a shutdown, is no error", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		err := s.watcher.ServeJoin(
+			ctx,
+			func(ctx context.Context, _, _ string, _ natsclient.MsgHandler) (*nats.Subscription, error) {
+				return nil, ctx.Err()
+			},
+			admission.StaticUser(pki.JoinNATS{}),
+		)
+
+		s.NoError(err)
 	})
 }

@@ -188,7 +188,7 @@ func startEnrollment(
 		}
 	}
 	background(ctx, log, "join over NATS", func(ctx context.Context) error {
-		return watcher.ServeJoin(ctx, conn.NATS.NC.QueueSubscribe, agentUser)
+		return watcher.ServeJoin(ctx, conn.NATS.QueueSubscribe, agentUser)
 	})
 	// With a NATS server's auth callout, the controller decides each
 	// connection of a join or an agent.
@@ -204,20 +204,20 @@ func startEnrollment(
 			}
 			defer bus.Close(c.NC)
 
-			return svc.Serve(ctx, c.Subscribe)
+			return svc.Serve(ctx, c)
 		})
 	}
 	// In operator mode an agent renews the JWT of its NATS user; only an
 	// admitted machine gets a new one.
 	if mint != nil {
 		background(ctx, log, "renewal over NATS", func(ctx context.Context) error {
-			return watcher.ServeRenew(ctx, conn.NATS.NC.QueueSubscribe, mint)
+			return watcher.ServeRenew(ctx, conn.NATS.QueueSubscribe, mint)
 		})
 	}
 
 	// An admitted agent rotates its keys over NATS, in each auth mode.
 	background(ctx, log, "key rotation over NATS", func(ctx context.Context) error {
-		return watcher.ServeRotate(ctx, conn.NATS.NC.QueueSubscribe)
+		return watcher.ServeRotate(ctx, conn.NATS.QueueSubscribe)
 	})
 
 	// The controller's own key rotates with no new admission of the agents:

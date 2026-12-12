@@ -23,7 +23,6 @@ package admission
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -52,7 +51,7 @@ func (w *Watcher) ServeRenew(
 	mint Mint,
 ) error {
 	subject := enrollSubject(w.namespace, pki.RenewRequestSuffix)
-	sub, err := listen(subject, joinQueue, func(msg *nats.Msg) {
+	_, err := listen(ctx, subject, joinQueue, func(ctx context.Context, msg *nats.Msg) {
 		ctx, span := opspan.Root(ctx, tracerName, "join.renew")
 		defer span.End()
 		reply := w.renewReply(ctx, msg.Data, mint)
@@ -60,17 +59,14 @@ func (w *Watcher) ServeRenew(
 			span.SetAttributes(attribute.String("osapi.renew.refused", reply.Error))
 		}
 		data, _ := json.Marshal(reply)
-		if err := respond(msg, data); err != nil {
+		if err := w.nc.Respond(ctx, msg, data); err != nil {
 			w.logger.Warn("failed to reply to a renewal", slog.String("error", err.Error()))
 		}
 	})
 	if err != nil {
-		return fmt.Errorf("subscribe to renewals: %w", err)
+		return subscribeError(ctx, "renewals", err)
 	}
 	w.logger.Info("renewal over NATS started", slog.String("subject", subject))
-
-	<-ctx.Done()
-	_ = sub.Unsubscribe()
 
 	return nil
 }

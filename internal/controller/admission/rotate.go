@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -47,7 +46,7 @@ func (w *Watcher) ServeRotate(
 	listen JoinListener,
 ) error {
 	subject := enrollSubject(w.namespace, pki.RotateRequestSuffix)
-	sub, err := listen(subject, joinQueue, func(msg *nats.Msg) {
+	_, err := listen(ctx, subject, joinQueue, func(ctx context.Context, msg *nats.Msg) {
 		ctx, span := opspan.Root(ctx, tracerName, "join.rotate")
 		defer span.End()
 		reply := w.rotateReply(ctx, msg.Data)
@@ -55,17 +54,14 @@ func (w *Watcher) ServeRotate(
 			span.SetAttributes(attribute.String("osapi.rotate.refused", reply.Error))
 		}
 		data, _ := json.Marshal(reply)
-		if err := respond(msg, data); err != nil {
+		if err := w.nc.Respond(ctx, msg, data); err != nil {
 			w.logger.Warn("failed to reply to a rotation", slog.String("error", err.Error()))
 		}
 	})
 	if err != nil {
-		return fmt.Errorf("subscribe to rotations: %w", err)
+		return subscribeError(ctx, "rotations", err)
 	}
 	w.logger.Info("key rotation over NATS started", slog.String("subject", subject))
-
-	<-ctx.Done()
-	_ = sub.Unsubscribe()
 
 	return nil
 }

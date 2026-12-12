@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	jetstream "github.com/nats-io/nats.go/jetstream"
+	client "github.com/osapi-io/nats-client/pkg/client"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -41,32 +42,18 @@ func (m *MockNATSStatus) EXPECT() *MockNATSStatusMockRecorder {
 	return m.recorder
 }
 
-// ConnectedServerVersion mocks base method.
-func (m *MockNATSStatus) ConnectedServerVersion() string {
+// Connection mocks base method.
+func (m *MockNATSStatus) Connection() client.Connection {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ConnectedServerVersion")
-	ret0, _ := ret[0].(string)
+	ret := m.ctrl.Call(m, "Connection")
+	ret0, _ := ret[0].(client.Connection)
 	return ret0
 }
 
-// ConnectedServerVersion indicates an expected call of ConnectedServerVersion.
-func (mr *MockNATSStatusMockRecorder) ConnectedServerVersion() *gomock.Call {
+// Connection indicates an expected call of Connection.
+func (mr *MockNATSStatusMockRecorder) Connection() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedServerVersion", reflect.TypeOf((*MockNATSStatus)(nil).ConnectedServerVersion))
-}
-
-// ConnectedURL mocks base method.
-func (m *MockNATSStatus) ConnectedURL() string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ConnectedURL")
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// ConnectedURL indicates an expected call of ConnectedURL.
-func (mr *MockNATSStatusMockRecorder) ConnectedURL() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedURL", reflect.TypeOf((*MockNATSStatus)(nil).ConnectedURL))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Connection", reflect.TypeOf((*MockNATSStatus)(nil).Connection))
 }
 
 // KVGet mocks base method.

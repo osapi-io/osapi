@@ -103,17 +103,6 @@ func RevokedKVPrefix() string {
 	return revokedKVPrefix
 }
 
-// SetRespond swaps how a join is replied to, and returns a func that puts it
-// back.
-func SetRespond(
-	fn func(msg *nats.Msg, data []byte) error,
-) func() {
-	old := respond
-	respond = fn
-
-	return func() { respond = old }
-}
-
 // ResetKeyCache forgets the cached accepted record of each machine.
 func ResetKeyCache(
 	w *Watcher,

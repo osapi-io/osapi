@@ -73,6 +73,48 @@ func (mr *MockNATSConnectorMockRecorder) Connect(url any, opts ...any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Connect", reflect.TypeOf((*MockNATSConnector)(nil).Connect), varargs...)
 }
 
+// ConnectedAddr mocks base method.
+func (m *MockNATSConnector) ConnectedAddr() string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConnectedAddr")
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// ConnectedAddr indicates an expected call of ConnectedAddr.
+func (mr *MockNATSConnectorMockRecorder) ConnectedAddr() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedAddr", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedAddr))
+}
+
+// ConnectedServerID mocks base method.
+func (m *MockNATSConnector) ConnectedServerID() string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConnectedServerID")
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// ConnectedServerID indicates an expected call of ConnectedServerID.
+func (mr *MockNATSConnectorMockRecorder) ConnectedServerID() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedServerID", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedServerID))
+}
+
+// ConnectedServerName mocks base method.
+func (m *MockNATSConnector) ConnectedServerName() string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConnectedServerName")
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// ConnectedServerName indicates an expected call of ConnectedServerName.
+func (mr *MockNATSConnectorMockRecorder) ConnectedServerName() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedServerName", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedServerName))
+}
+
 // ConnectedServerVersion mocks base method.
 func (m *MockNATSConnector) ConnectedServerVersion() string {
 	m.ctrl.T.Helper()
@@ -87,32 +129,32 @@ func (mr *MockNATSConnectorMockRecorder) ConnectedServerVersion() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedServerVersion", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedServerVersion))
 }
 
-// ConnectedUrl mocks base method.
-func (m *MockNATSConnector) ConnectedUrl() string {
+// ConnectedURLRedacted mocks base method.
+func (m *MockNATSConnector) ConnectedURLRedacted() string {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ConnectedUrl")
+	ret := m.ctrl.Call(m, "ConnectedURLRedacted")
 	ret0, _ := ret[0].(string)
 	return ret0
 }
 
-// ConnectedUrl indicates an expected call of ConnectedUrl.
-func (mr *MockNATSConnectorMockRecorder) ConnectedUrl() *gomock.Call {
+// ConnectedURLRedacted indicates an expected call of ConnectedURLRedacted.
+func (mr *MockNATSConnectorMockRecorder) ConnectedURLRedacted() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedUrl", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedUrl))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConnectedURLRedacted", reflect.TypeOf((*MockNATSConnector)(nil).ConnectedURLRedacted))
 }
 
-// Publish mocks base method.
-func (m *MockNATSConnector) Publish(subject string, data []byte) error {
+// DiscoveredServers mocks base method.
+func (m *MockNATSConnector) DiscoveredServers() []string {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Publish", subject, data)
-	ret0, _ := ret[0].(error)
+	ret := m.ctrl.Call(m, "DiscoveredServers")
+	ret0, _ := ret[0].([]string)
 	return ret0
 }
 
-// Publish indicates an expected call of Publish.
-func (mr *MockNATSConnectorMockRecorder) Publish(subject, data any) *gomock.Call {
+// DiscoveredServers indicates an expected call of DiscoveredServers.
+func (mr *MockNATSConnectorMockRecorder) DiscoveredServers() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Publish", reflect.TypeOf((*MockNATSConnector)(nil).Publish), subject, data)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DiscoveredServers", reflect.TypeOf((*MockNATSConnector)(nil).DiscoveredServers))
 }
 
 // PublishMsg mocks base method.

@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/osapi-io/osapi/internal/cli"
@@ -43,8 +44,7 @@ import (
 
 // natsStatus is the part of a NATS client that the health metrics read.
 type natsStatus interface {
-	ConnectedURL() string
-	ConnectedServerVersion() string
+	Connection() natsclient.Connection
 	StreamInfo(ctx context.Context, name string) (*jetstream.StreamInfo, error)
 	KVStatus(ctx context.Context, bucket string) (jetstream.KeyValueStatus, error)
 	KVKeys(ctx context.Context, bucket string, filters ...string) ([]string, error)
@@ -56,14 +56,14 @@ type natsStatus interface {
 // answers.
 func newHealthChecker(
 	nc interface {
-		ConnectedURL() string
+		Connection() natsclient.Connection
 		KVStatus(ctx context.Context, bucket string) (jetstream.KeyValueStatus, error)
 	},
 	jobsBucket string,
 ) *health.NATSChecker {
 	return &health.NATSChecker{
 		NATSCheck: func(context.Context) error {
-			if nc.ConnectedURL() == "" {
+			if nc.Connection().URL == "" {
 				return fmt.Errorf("nats not connected")
 			}
 
@@ -175,14 +175,14 @@ func newMetricsProvider(
 ) *health.ClosureMetricsProvider {
 	return &health.ClosureMetricsProvider{
 		NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-			url := nc.ConnectedURL()
-			if url == "" {
+			conn := nc.Connection()
+			if conn.URL == "" {
 				return nil, fmt.Errorf("NATS client unavailable")
 			}
 
 			return &health.NATSMetrics{
-				URL:     url,
-				Version: nc.ConnectedServerVersion(),
+				URL:     conn.URL,
+				Version: conn.Version,
 			}, nil
 		},
 		StreamInfoFn: func(fnCtx context.Context) ([]health.StreamMetrics, error) {

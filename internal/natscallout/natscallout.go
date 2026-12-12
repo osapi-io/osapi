@@ -135,13 +135,16 @@ func (s Service) Reply(
 	return []byte(out), nil
 }
 
-// Subscribe subscribes a handler to a subject until ctx ends: the Subscribe
-// of a *natsclient.Client.
-type Subscribe func(
-	ctx context.Context,
-	subject string,
-	handler natsclient.MsgHandler,
-) (*nats.Subscription, error)
+// Conn is the connection that the callout answers on: it subscribes to the
+// authorization requests and sends each answer. A *natsclient.Client is one.
+type Conn interface {
+	Subscribe(
+		ctx context.Context,
+		subject string,
+		handler natsclient.MsgHandler,
+	) (*nats.Subscription, error)
+	Respond(ctx context.Context, msg *nats.Msg, data []byte) error
+}
 
 // logger is the Logger, or the default logger when it is nil.
 func (s Service) logger() *slog.Logger {
@@ -154,14 +157,14 @@ func (s Service) logger() *slog.Logger {
 }
 
 // Serve answers each authorization request until ctx ends, at most
-// maxInFlight at once. subscribe must be of a connection of one of the
-// server's auth_users, which the callout does not decide.
+// maxInFlight at once. conn must be a connection of one of the server's
+// auth_users, which the callout does not decide.
 func (s Service) Serve(
 	ctx context.Context,
-	subscribe Subscribe,
+	conn Conn,
 ) error {
 	slots := make(chan struct{}, maxInFlight)
-	sub, err := subscribe(ctx, Subject, func(msgCtx context.Context, msg *nats.Msg) {
+	sub, err := conn.Subscribe(ctx, Subject, func(msgCtx context.Context, msg *nats.Msg) {
 		select {
 		case slots <- struct{}{}:
 		case <-ctx.Done():
@@ -169,7 +172,7 @@ func (s Service) Serve(
 		}
 		go func() {
 			defer func() { <-slots }()
-			s.answer(msgCtx, msg)
+			s.answer(msgCtx, conn, msg)
 		}()
 	})
 	if err != nil {
@@ -184,6 +187,7 @@ func (s Service) Serve(
 // answer sends the reply to the authorization request msg.
 func (s Service) answer(
 	ctx context.Context,
+	conn Conn,
 	msg *nats.Msg,
 ) {
 	out, err := s.Reply(ctx, msg.Data)
@@ -193,7 +197,7 @@ func (s Service) answer(
 
 		return
 	}
-	if err := msg.Respond(out); err != nil {
+	if err := conn.Respond(ctx, msg, out); err != nil {
 		s.logger().Warn("could not send the answer to an authorization request",
 			slog.String("error", err.Error()))
 	}
