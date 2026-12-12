@@ -26,6 +26,7 @@ import { Count } from "@/components/ui/count";
 import { KVList } from "@/components/ui/kv-list";
 import { formatBytes } from "@/lib/format";
 import { RegistryHeader } from "@/components/domain/registry-header";
+import { NATSServer } from "@/components/domain/nats-server";
 import { type SubRow, subRows } from "@/lib/registry";
 
 export function Dashboard() {
@@ -184,6 +185,11 @@ export function Dashboard() {
                       reference={health.version}
                       tls={tls.find("controller", controllerEntry?.hostname)}
                     />
+                    {controllerEntry?.nats && (
+                      <p className="truncate border-b border-border/20 px-3 py-1.5 text-xs text-text-muted">
+                        NATS <NATSServer connection={controllerEntry.nats} />
+                      </p>
+                    )}
                     {grouped.controller.map((row, i) => (
                       <ComponentRow
                         key={row.name}
