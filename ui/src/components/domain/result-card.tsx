@@ -1,5 +1,9 @@
 import { Trash2 } from "lucide-react";
-import type { FileInfo, FileUploadResponse } from "@/sdk/gen/schemas";
+import type {
+  FileInfo,
+  FileUploadResponse,
+  StaleDeploymentsResponse,
+} from "@/sdk/gen/schemas";
 import { KeyValue } from "@/components/ui/key-value";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { Text } from "@/components/ui/text";
@@ -104,18 +108,11 @@ export function ResultCard({
     return <FileUploadResult data={data as unknown as FileUploadResponse} />;
   }
 
-  // File stale: a list of stale deployments
-  if (run === "objectstore.stale" && Array.isArray(data.stale)) {
-    type StaleEntry = {
-      object_name: string;
-      hostname: string;
-      provider: string;
-      path: string;
-      deployed_sha: string;
-      current_sha: string;
-      deployed_at: string;
-    };
-    const entries = data.stale as StaleEntry[];
+  // File stale: the items of the response. The generated type names the
+  // field, so a rename fails the type check.
+  const stale = result as Partial<StaleDeploymentsResponse>;
+  if (run === "objectstore.stale" && Array.isArray(stale.items)) {
+    const entries = stale.items;
     return (
       <ResultShell
         label={`${entries.length} stale deployment${entries.length !== 1 ? "s" : ""}`}
