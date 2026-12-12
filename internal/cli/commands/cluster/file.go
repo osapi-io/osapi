@@ -83,6 +83,15 @@ func Load(
 			controllers++
 		}
 	}
+	for p := range f.Binaries {
+		if !slices.Contains(platforms, p) {
+			return File{}, fmt.Errorf(
+				"%s: binaries has %s: give linux/amd64 or linux/arm64",
+				path,
+				p,
+			)
+		}
+	}
 	if controllers != 1 {
 		return File{}, fmt.Errorf("%s: %d hosts have the controller: give it to one", path,
 			controllers)
@@ -90,6 +99,9 @@ func Load(
 
 	return f, nil
 }
+
+// platforms are the platforms of a host, which a release has a binary of.
+var platforms = []string{"linux/amd64", "linux/arm64"}
 
 // errSplit is NATS and the controller on different hosts, which the
 // install cannot do until osapi-io/osapi#1991 is built: the install of the

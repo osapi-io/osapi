@@ -33,8 +33,12 @@ var Group = command.Register(command.Define(
 		Long("Run this on your computer. It reads the cluster file, checks it, and\n"+
 			"connects to each host over SSH as the user of the file, with its key.\n"+
 			"The key of each host must be in ~/.ssh/known_hosts, and the user needs\n"+
-			"sudo with no password. It copies this binary to a host that does not\n"+
-			"have this build. On the host of the controller it runs osapi install\n"+
+			"sudo with no password. It copies osapi of this build to a host that\n"+
+			"does not have it: this binary, or for a host of another OS or CPU the\n"+
+			"path of binaries in the file, or else the binary of the release of this\n"+
+			"build. The checksums.txt of the same release finds a damaged download.\n"+
+			"It does not prove who made the release. On the host of the controller\n"+
+			"it runs osapi install\n"+
 			"--url, and makes an admin token. On each other host it runs osapi\n"+
 			"install --agent with a join token of one use, which goes on the\n"+
 			"standard input of the session, never in a file or an argument. A host\n"+
