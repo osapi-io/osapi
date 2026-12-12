@@ -297,6 +297,7 @@ require (
 tool (
 	github.com/boumenot/gocover-cobertura
 	github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+	github.com/nats-io/nats-server/v2
 	github.com/nats-io/nats.go/jetstream
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 	github.com/spf13/cobra-cli

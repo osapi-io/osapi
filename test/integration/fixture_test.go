@@ -453,7 +453,7 @@ func writeConfig(
 	}
 	// The suite's own server under its real units as root keeps the
 	// default, which its unit can write.
-	if dir != tempDir || !serviceAgent() {
+	if dir != tempDir || !serviceServer() {
 		controller["secrets"] = map[string]any{"vaults": []map[string]any{{
 			"name": "default", "type": "nats", "key_file": filepath.Join(dir, "secrets.key"),
 		}}}

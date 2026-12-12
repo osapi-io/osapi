@@ -82,6 +82,8 @@ func (s *ScenarioSuite) runScenario(
 		t.Skip("runs only against a deployment such as the lab: it takes the target down")
 	case sc.rootLinux && (runtime.GOOS != "linux" || os.Geteuid() != 0):
 		t.Skip("needs root on Linux, as on the CI runner")
+	case sc.ownNATS && natsCluster:
+		t.Skip("reads osapi's NATS server: the cluster mode has none")
 	case sc.rootLinux && serviceAgent():
 		t.Skip("the suite's own agent is the service of this host: " +
 			"set OSAPI_INTEGRATION_AGENT_SERVICE=1, as the step Agent service of go-int.yml does")
@@ -108,7 +110,13 @@ func (s *ScenarioSuite) runScenario(
 	}
 	r.base = t.TempDir()
 	if sc.fixture {
-		r.f = startFixture(t, sc.fixtureAutoAdmit, func(cfg map[string]any) {
+		// In the cluster mode a scenario in operator mode, such as the
+		// revocation, runs on a cluster of its own.
+		start := startFixture
+		if natsCluster && sc.fixtureOperator {
+			start = startClusterFixture
+		}
+		r.f = start(t, sc.fixtureAutoAdmit, func(cfg map[string]any) {
 			agent, _ := cfg["agent"].(map[string]any)
 			consumer, _ := agent["consumer"].(map[string]any)
 			for k, v := range sc.fixtureConsumer {

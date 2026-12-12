@@ -29,7 +29,8 @@ import "github.com/osapi-io/osapi/internal/cryptoreport"
 func cryptoScenarios() []scenario {
 	return []scenario{
 		{
-			name: "each process reports its crypto",
+			name:    "each process reports its crypto",
+			ownNATS: true,
 			steps: []step{
 				{
 					name: "health status has the crypto of the controller and of NATS",
