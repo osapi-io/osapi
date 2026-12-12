@@ -21,8 +21,15 @@
 package behavior_test
 
 import (
+	"encoding/json"
 	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +37,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
+	"golang.org/x/tools/imports"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
@@ -88,6 +96,159 @@ func (s *ScaffoldPublicTestSuite) checkout(
 		filepath.Join(root, "internal", "behaviors", "all", "all.go"), []byte(all), 0o644))
 
 	return root
+}
+
+// tutorialPage builds motd from the scaffold, and shows each change as a Go
+// block whose title names its file.
+const tutorialPage = "../../docs/docs/sidebar/development/your-first-behavior.md"
+
+// tutorialBlock is a Go block of the page and the file that its title names.
+var tutorialBlock = regexp.MustCompile(
+	"(?s)```go title=\"(internal/behaviors/motd/[^\"]+)\"\n(.*?)\n```",
+)
+
+// methodsMark is where the Define block of the page leaves the methods. The
+// block of the methods that follows it is no declaration: it goes there.
+const methodsMark = "// the methods, below"
+
+// declName is the name of a declaration: Type.Method for a method.
+func declName(
+	d ast.Decl,
+) string {
+	switch d := d.(type) {
+	case *ast.FuncDecl:
+		if d.Recv == nil {
+			return d.Name.Name
+		}
+		t := d.Recv.List[0].Type
+		if star, ok := t.(*ast.StarExpr); ok {
+			t = star.X
+		}
+
+		return t.(*ast.Ident).Name + "." + d.Name.Name
+	case *ast.GenDecl:
+		switch sp := d.Specs[0].(type) {
+		case *ast.TypeSpec:
+			return sp.Name.Name
+		case *ast.ValueSpec:
+			return sp.Names[0].Name
+		}
+	}
+
+	return ""
+}
+
+// splice puts the declarations of the blocks in the Go file src: each one in
+// place of the declaration of the same name, which keeps its doc, or at the
+// end. goimports then drops each import that the file no longer uses.
+func splice(
+	src []byte,
+	blocks []string,
+) ([]byte, error) {
+	var code []string
+	for _, b := range blocks {
+		if _, err := parser.ParseFile(token.NewFileSet(), "", "package p\n"+b, 0); err != nil &&
+			len(code) > 0 && strings.Contains(code[len(code)-1], methodsMark) {
+			code[len(code)-1] = strings.Replace(code[len(code)-1], methodsMark, b, 1)
+
+			continue
+		}
+		code = append(code, b)
+	}
+	page := "package p\n" + strings.Join(code, "\n")
+	pf, err := parser.ParseFile(token.NewFileSet(), "", page, 0)
+	if err != nil {
+		return nil, err
+	}
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "", src, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	at := map[string]ast.Decl{}
+	for _, d := range f.Decls {
+		at[declName(d)] = d
+	}
+	type edit struct {
+		start, end int
+		text       string
+	}
+	var edits []edit
+	for _, d := range pf.Decls {
+		text := page[d.Pos()-1 : d.End()-1]
+		if old, ok := at[declName(d)]; ok {
+			edits = append(edits, edit{
+				fset.Position(old.Pos()).Offset, fset.Position(old.End()).Offset, text,
+			})
+
+			continue
+		}
+		edits = append(edits, edit{len(src), len(src), "\n" + text + "\n"})
+	}
+	slices.SortFunc(edits, func(a, b edit) int { return b.start - a.start })
+	out := string(src)
+	for _, e := range edits {
+		out = out[:e.start] + e.text + out[e.end:]
+	}
+
+	return imports.Process("splice.go", []byte(out), nil)
+}
+
+// tutorial puts the Go blocks of the page in the motd that the scaffold
+// wrote under root, as a reader does, and builds its tests in this
+// checkout. Then it runs the suite of the definition: behavior validate, and
+// the examples through behaviortest.Run. methods_public_test.go needs the
+// mocks that go generate writes, so the build leaves it out.
+//
+//testshape:allow message the file and the output of go test tell what failed
+func (s *ScaffoldPublicTestSuite) tutorial(
+	root string,
+	files []string,
+) {
+	page, err := s.fs.ReadFile(tutorialPage)
+	s.Require().NoError(err)
+	blocks := map[string][]string{}
+	for _, m := range tutorialBlock.FindAllStringSubmatch(string(page), -1) {
+		blocks[m[1]] = append(blocks[m[1]], m[2])
+	}
+	repo, err := filepath.Abs("../..")
+	s.Require().NoError(err)
+	overlay := map[string]string{}
+	for _, rel := range files {
+		if !strings.HasPrefix(rel, "internal/behaviors/motd/") ||
+			strings.HasSuffix(rel, "methods_public_test.go") ||
+			strings.Contains(rel, "/mocks/") {
+			continue
+		}
+		path := filepath.Join(root, rel)
+		if blocks[rel] != nil {
+			src, err := s.fs.ReadFile(path)
+			s.Require().NoError(err)
+			src, err = splice(src, blocks[rel])
+			s.Require().NoError(err, rel)
+			s.Require().NoError(s.fs.WriteFile(path, src, 0o644))
+			delete(blocks, rel)
+		}
+		overlay[filepath.Join(repo, rel)] = path
+	}
+	s.Empty(blocks)
+	data, err := json.Marshal(map[string]any{"Replace": overlay})
+	s.Require().NoError(err)
+	overlayFile := filepath.Join(root, "overlay.json")
+	s.Require().NoError(s.fs.WriteFile(overlayFile, data, 0o644))
+
+	// The package is only in the overlay, so its test binary runs in the
+	// directory of the files: behaviortest.Run reads them there.
+	bin := filepath.Join(root, "motd.test")
+	build := exec.CommandContext(s.T().Context(), "go", "test", "-c", "-vet=off",
+		"-overlay", overlayFile, "-o", bin, "./internal/behaviors/motd/")
+	build.Dir = repo
+	out, err := build.CombinedOutput()
+	s.Require().NoError(err, string(out))
+	run := exec.CommandContext(s.T().Context(), bin, "-test.run", "TestBehaviorPublicTestSuite")
+	run.Dir = filepath.Join(root, "internal/behaviors/motd")
+	out, err = run.CombinedOutput()
+	s.Require().NoError(err, string(out))
 }
 
 // template is a scaffold of one template, for the cases a template is wrong.
@@ -217,6 +378,14 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				s.Contains(string(linux),
 					"if managedfileProvider == nil ||\n\t\tbehavior_testProvider == nil {")
 			},
+		},
+		{
+			name:         "when the code of your-first-behavior.md goes in, it passes its checks",
+			setup:        func() string { return s.checkout(allGo) },
+			bname:        "motd",
+			doc:          "The message shown at login",
+			requires:     []string{"managedfile"},
+			validateFunc: s.tutorial,
 		},
 		{
 			name:     "when a required behavior is not registered",

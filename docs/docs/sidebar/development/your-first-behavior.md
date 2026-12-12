@@ -301,6 +301,14 @@ provider checks for it.
 behavior, such as `update`. `behavior.Call` maps one to the other:
 
 ```go title="internal/behaviors/motd/linux_public_test.go"
+type LinuxPublicTestSuite struct {
+    suite.Suite
+
+    fs       avfs.VFS
+    files    *managedfilemocks.MockProvider
+    provider motd.Provider
+}
+
 func (s *LinuxPublicTestSuite) SetupSubTest() {
     ctrl := gomock.NewController(s.T())
     s.fs = memfs.New()
