@@ -357,6 +357,9 @@ write example with none of them.
    `docs/docs/sidebar/development/your-first-behavior.md` builds such a
    behavior, `motd`, with each signature.
 6. Run the checks below until they pass.
+7. When the behavior declares a call or a privileged step, attack its
+   declarations with the `break-a-behavior` skill:
+   `go run . skill get --name break-a-behavior`.
 
 ## Design docs
 
