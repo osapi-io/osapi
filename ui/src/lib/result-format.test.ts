@@ -15,6 +15,8 @@ describe("formatCell", () => {
     expect(formatCell({ ...col(), decimals: 2 }, 0)).toBe("0.00");
     expect(formatCell({ ...col(), none: "none" }, [])).toBe("none");
     expect(formatCell(col(), undefined)).toBe("");
+    expect(formatCell(col("age"), 4500)).toBe("1h 15m");
+    expect(formatCell({ ...col(), prefix: ":" }, 8080)).toBe(":8080");
   });
 });
 

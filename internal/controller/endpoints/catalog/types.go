@@ -177,19 +177,20 @@ type Field struct {
 
 // Column is one field of the rows that a method answers, as the
 // CLI's output shows it: its label, its render tag, such as bytes, the text
-// for no value, and the decimals of a number. A field that holds an object
-// or a list of objects has the columns of the object, so the UI shows it as
-// the CLI does, with no card of its own.
+// for no value, the text in front of a value, and the decimals of a number.
+// A field that holds an object or a list of objects has the columns of the
+// object, so the UI shows it as the CLI does, with no card of its own.
 type Column struct {
 	_ struct{} `schema:"CatalogColumn"`
 
-	Name     string           `json:"name"               doc:"The json name of the field."                                    example:"total"`
-	Label    string           `json:"label"              doc:"The label of the field."                                        example:"Total"`
+	Name     string           `json:"name"               doc:"The json name of the field."                                        example:"total"`
+	Label    string           `json:"label"              doc:"The label of the field."                                            example:"Total"`
 	Doc      string           `json:"doc"                doc:"What the field is."`
-	Render   string           `json:"render,omitempty"   doc:"The render tag of the field, such as bytes."                    example:"bytes"`
-	None     string           `json:"none,omitempty"     doc:"The text of the field when it has no value, from its none tag." example:"none"`
-	Decimals int              `json:"decimals,omitempty" doc:"The decimals that a number of the field prints with."           example:"2"`
-	Kind     types.ColumnKind `json:"kind"               doc:"What the field holds: value, values, object or list."           example:"value" validate:"enum"`
+	Render   string           `json:"render,omitempty"   doc:"The render tag of the field, such as bytes."                        example:"bytes"`
+	None     string           `json:"none,omitempty"     doc:"The text of the field when it has no value, from its none tag."     example:"none"`
+	Prefix   string           `json:"prefix,omitempty"   doc:"The text in front of each value of the field, from its prefix tag." example:":"`
+	Decimals int              `json:"decimals,omitempty" doc:"The decimals that a number of the field prints with."               example:"2"`
+	Kind     types.ColumnKind `json:"kind"               doc:"What the field holds: value, values, object or list."               example:"value" validate:"enum"`
 	Columns  []Column         `json:"columns,omitempty"  doc:"The columns of an object, or of a list of objects."`
 }
 
