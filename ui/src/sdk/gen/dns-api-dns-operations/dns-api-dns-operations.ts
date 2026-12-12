@@ -164,7 +164,7 @@ export const getGetNodeDnsByKeyUrl = (hostname: string,
 }
 
 /**
- * Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container.
+ * Reads the servers and the search domains of the interface: resolvectl, or nmcli on a host with NetworkManager and no systemd-resolved, with resolv.conf on a host that has no resolvers per interface, such as a container.
  * @summary Get the DNS resolvers of an interface
  */
 export const getNodeDnsByKey = async (hostname: string,

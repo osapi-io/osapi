@@ -65,18 +65,18 @@ None. Declare them with behavior.Config.
 
 ## Method get
 
-|             |                                                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | get                                                                                                                                                         |
-| Verb        | read                                                                                                                                                        |
-| Description | Get the DNS resolvers of an interface                                                                                                                       |
-| Detail      | Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container. |
-| HTTP        | GET                                                                                                                                                         |
-| Route       | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125;                                                                                               |
-| Permission  | dns:read                                                                                                                                                    |
-| Command     | [osapi client node dns get](../../../../usage/cli/client/node/dns/get.md)                                                                                   |
-| Input type  | GetInput                                                                                                                                                    |
-| Output type | Entry                                                                                                                                                       |
+|             |                                                                                                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | get                                                                                                                                                                                                                         |
+| Verb        | read                                                                                                                                                                                                                        |
+| Description | Get the DNS resolvers of an interface                                                                                                                                                                                       |
+| Detail      | Reads the servers and the search domains of the interface: resolvectl, or nmcli on a host with NetworkManager and no systemd-resolved, with resolv.conf on a host that has no resolvers per interface, such as a container. |
+| HTTP        | GET                                                                                                                                                                                                                         |
+| Route       | /api/node/&#123;hostname&#125;/dns/&#123;interface_name&#125;                                                                                                                                                               |
+| Permission  | dns:read                                                                                                                                                                                                                    |
+| Command     | [osapi client node dns get](../../../../usage/cli/client/node/dns/get.md)                                                                                                                                                   |
+| Input type  | GetInput                                                                                                                                                                                                                    |
+| Output type | Entry                                                                                                                                                                                                                       |
 
 ### Input (1)
 
@@ -92,12 +92,13 @@ None. Declare them with behavior.Config.
 | search_domains | array | The search domains                                                |
 | warnings       | array | The parts of the read that failed, when the host was read in part |
 
-### Examples (2)
+### Examples (3)
 
-| EXAMPLE                                     | INPUT                 | OUTPUT                                                    |
-| ------------------------------------------- | --------------------- | --------------------------------------------------------- |
-| An interface with servers and a domain      | interface_name=osapi0 | servers=\[1.1.1.1 8.8.8.8], search_domains=\[example.com] |
-| A container with no resolvers per interface | interface_name=osapi0 | servers=\[192.0.2.2], search_domains=\[svc.local]         |
+| EXAMPLE                                                            | INPUT                 | OUTPUT                                                    | NOT LIVE                                                |
+| ------------------------------------------------------------------ | --------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
+| An interface with servers and a domain                             | interface_name=osapi0 | servers=\[1.1.1.1 8.8.8.8], search_domains=\[example.com] |                                                         |
+| A container with no resolvers per interface                        | interface_name=osapi0 | servers=\[192.0.2.2], search_domains=\[svc.local]         |                                                         |
+| An interface on a host with NetworkManager and no systemd-resolved | interface_name=osapi0 | servers=\[192.0.2.53], search_domains=\[corp.example]     | it reads the servers that the fake host gives each link |
 
 ## Method update
 
@@ -131,14 +132,15 @@ None. Declare them with behavior.Config.
 | interface_name | string  | The interface            |
 | changed        | boolean | Whether the host changed |
 
-### Examples (4)
+### Examples (5)
 
-| EXAMPLE                                                           | INPUT                                                                     | OUTPUT                              |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- |
-| Set the servers of an interface                                   | interface_name=osapi0, servers=\[9.9.9.9]                                 | interface_name=osapi0, changed=true |
-| Set the search domains, and keep the servers                      | interface_name=osapi0, search_domains=\[corp.example], override_dhcp=true | interface_name=osapi0, changed=true |
-| An interface with no resolvers yet, with DHCP's dropped           | interface_name=osapi0, servers=\[9.9.9.9], override_dhcp=true             | interface_name=osapi0, changed=true |
-| Set the servers of an interface, in its profile of NetworkManager | interface_name=osapi0, servers=\[9.9.9.9]                                 | interface_name=osapi0, changed=true |
+| EXAMPLE                                                                                      | INPUT                                                                     | OUTPUT                              | NOT LIVE                                               |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| Set the servers of an interface                                                              | interface_name=osapi0, servers=\[9.9.9.9]                                 | interface_name=osapi0, changed=true |                                                        |
+| Set the search domains, and keep the servers                                                 | interface_name=osapi0, search_domains=\[corp.example], override_dhcp=true | interface_name=osapi0, changed=true |                                                        |
+| An interface with no resolvers yet, with DHCP's dropped                                      | interface_name=osapi0, servers=\[9.9.9.9], override_dhcp=true             | interface_name=osapi0, changed=true |                                                        |
+| Set the servers of an interface, in its profile of NetworkManager                            | interface_name=osapi0, servers=\[9.9.9.9]                                 | interface_name=osapi0, changed=true |                                                        |
+| Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface | interface_name=osapi0, search_domains=\[corp.example], override_dhcp=true | interface_name=osapi0, changed=true | it keeps the servers that the fake host gives the link |
 
 ## Method delete
 

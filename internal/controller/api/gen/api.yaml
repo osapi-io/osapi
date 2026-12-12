@@ -4476,7 +4476,7 @@ paths:
             interface_name: osapi0
       x-osapi-method: delete
     get:
-      description: 'Reads the servers and the search domains of the interface: resolvectl, with resolv.conf on a host that has no resolvers per interface, such as a container.'
+      description: 'Reads the servers and the search domains of the interface: resolvectl, or nmcli on a host with NetworkManager and no systemd-resolved, with resolv.conf on a host that has no resolvers per interface, such as a container.'
       operationId: GetNodeDnsByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'

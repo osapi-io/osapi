@@ -30,7 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// reader reads the resolvers through gohai: resolvectl and resolv.conf.
+// reader reads the resolvers through gohai: resolvectl, nmcli and resolv.conf.
 type reader struct {
 	src source.Sources
 }

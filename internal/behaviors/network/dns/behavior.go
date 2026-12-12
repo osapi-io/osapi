@@ -75,6 +75,28 @@ var nmWrites = []behavior.HostOption{
 	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 }
 
+// nmLinks is what nmcli gives for the links of a host with NetworkManager
+// and no systemd-resolved: osapi0 has its own server and domain, and eth0 the
+// server of DHCP.
+const nmLinks = "GENERAL.DEVICE:osapi0\nIP4.DNS[1]:192.0.2.53\nIP4.DOMAIN[1]:corp.example\n" +
+	"GENERAL.DEVICE:eth0\nIP4.DNS[1]:192.0.2.1\nGENERAL.DEVICE:lo\n"
+
+// nmHost is a host with NetworkManager and no systemd-resolved, such as
+// openSUSE: resolv.conf has the servers of each link, and nmcli the servers
+// of each one. osapi0 has a profile of osapi.
+var nmHost = []behavior.HostOption{
+	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
+	behavior.Exists(
+		"/etc/resolv.conf",
+		"nameserver 192.0.2.53\nnameserver 192.0.2.1\nsearch corp.example\n",
+	),
+	behavior.Prints(
+		"nmcli -t -f GENERAL.DEVICE,IP4.DNS,IP6.DNS,IP4.DOMAIN,IP6.DOMAIN device show",
+		nmLinks,
+	),
+	behavior.Exists(netconfig.KeyfileOf("osapi0"), osapi0Keyfile),
+}
+
 // osapi0File and osapi0YAML are the netplan file that sets osapi0's resolvers.
 const (
 	osapi0File = netconfig.NetplanDir + "/osapi-dns-osapi0.yaml"
@@ -112,8 +134,8 @@ var Behavior = behavior.Register(behavior.Define(
 	),
 	behavior.Runs("ip"),
 	// A host with no systemd-resolved, such as openSUSE with NetworkManager
-	// or a container, has no resolvectl: get reads resolv.conf there
-	// (osapi-io/osapi#1496).
+	// or a container, has no resolvectl: gohai reads the links from nmcli
+	// there, or only resolv.conf in a container (osapi-io/osapi#1496).
 	behavior.RunsIfPresent("resolvectl"),
 	behavior.RunsIfPresent("ethtool"),
 	behavior.Writes(
@@ -123,6 +145,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Read("get", Get).Key("interface_name").
 		Describe("Get the DNS resolvers of an interface").
 		Explain("Reads the servers and the search domains of the interface: resolvectl, "+
+			"or nmcli on a host with NetworkManager and no systemd-resolved, "+
 			"with resolv.conf on a host that has no resolvers per interface, "+
 			"such as a container.").
 		Example("An interface with servers and a domain", GetInput{InterfaceName: "osapi0"},
@@ -139,6 +162,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
 			behavior.Exists("/etc/resolv.conf", "nameserver 192.0.2.2\nsearch svc.local\n"),
 			behavior.Live("interface_name", behavior.FactInterface),
+		).
+		Example("An interface on a host with NetworkManager and no systemd-resolved",
+			GetInput{InterfaceName: "osapi0"},
+			Entry{Servers: []string{"192.0.2.53"}, SearchDomains: []string{"corp.example"}},
+			append(slices.Clone(nmHost),
+				behavior.OnPlatform(behavior.PlatformDebian, behavior.PlatformLinux),
+				behavior.NotLive("it reads the servers that the fake host gives each link"),
+			)...,
 		).
 		Fails("An interface the host does not have", GetInput{InterfaceName: "eth9"}, "not found",
 			linuxHost...).
@@ -225,6 +256,26 @@ var Behavior = behavior.Register(behavior.Define(
 				),
 				behavior.NoReadBack("NetworkManager gives systemd-resolved no server of a dummy, "+
 					"as on Fedora, so dns get there finds none"),
+			)...,
+		).
+		Example("Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface",
+			UpdateInput{
+				InterfaceName: "osapi0",
+				SearchDomains: []string{"corp.example"},
+				OverrideDHCP:  true,
+			},
+			Result{InterfaceName: "osapi0", Changed: true},
+			append(
+				append(slices.Clone(nmHost), nmWrites...),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), netconfig.DummyKeyfile("osapi0", osapi0Dummy,
+					&netconfig.DNS{
+						Servers: []string{
+							"192.0.2.53",
+						},
+						SearchDomains: []string{"corp.example"},
+						OverrideDHCP:  true,
+					}, nil)),
+				behavior.NotLive("it keeps the servers that the fake host gives the link"),
 			)...,
 		).
 		Fails("No servers and no search domains", UpdateInput{InterfaceName: "osapi0"},
