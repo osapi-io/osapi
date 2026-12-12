@@ -132,15 +132,16 @@ func (s *ServerPublicTestSuite) TestDecode() {
 }
 
 type uploadForm struct {
-	Name string `json:"name"           in:"form"`
-	Kind string `json:"kind,omitempty" in:"form"`
-	File []byte `json:"file"           in:"form"`
-	Note string `json:"note"`
+	Name     string `json:"name"               in:"form"`
+	Kind     string `json:"kind,omitempty"     in:"form"`
+	Revision int    `json:"revision,omitempty" in:"form"`
+	File     []byte `json:"file"               in:"form"`
+	Note     string `json:"note"`
 }
 
 // TestForm reads a multipart form into the in:"form" fields of an input: a
-// string from its value, a []byte from its file, and nothing into another
-// field.
+// string from its value, a number as its type, a []byte from its file, and
+// nothing into another field.
 func (s *ServerPublicTestSuite) TestForm() {
 	tests := []struct {
 		name string
@@ -195,6 +196,36 @@ func (s *ServerPublicTestSuite) TestForm() {
 			validateFunc: func(in uploadForm, msg string, ok bool) {
 				s.Require().True(ok, msg)
 				s.Equal(uploadForm{Name: "a.conf", File: []byte("data")}, in)
+			},
+		},
+		{
+			name: "when a field of the form is a number, it is read as its type",
+			body: func() (*bytes.Buffer, string) {
+				b := &bytes.Buffer{}
+				w := multipart.NewWriter(b)
+				_ = w.WriteField("revision", "3")
+				_ = w.Close()
+
+				return b, w.FormDataContentType()
+			},
+			validateFunc: func(in uploadForm, _ string, ok bool) {
+				s.Require().True(ok)
+				s.Equal(3, in.Revision)
+			},
+		},
+		{
+			name: "when a field of a number does not parse, it says so",
+			body: func() (*bytes.Buffer, string) {
+				b := &bytes.Buffer{}
+				w := multipart.NewWriter(b)
+				_ = w.WriteField("revision", "three")
+				_ = w.Close()
+
+				return b, w.FormDataContentType()
+			},
+			validateFunc: func(_ uploadForm, msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "invalid form field revision")
 			},
 		},
 		{

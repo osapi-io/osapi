@@ -97,22 +97,31 @@ func Body(
 	return "", true
 }
 
-// text sets *field from value: a string as it is, any other type as JSON,
-// so a number or a boolean in the path or the query is read as its type.
+// text sets *field from value, as set does.
 func text[T any](
 	value string,
 	what string,
 	field *T,
 ) (string, bool) {
+	return set(value, what, reflect.ValueOf(field).Elem())
+}
+
+// set sets v from value: a string as it is, any other type as JSON, so a
+// number or a boolean in the path, the query or a form is read as its type.
+func set(
+	value string,
+	what string,
+	v reflect.Value,
+) (string, bool) {
 	if value == "" {
 		return "", true
 	}
-	if v := reflect.ValueOf(field).Elem(); v.Kind() == reflect.String {
+	if v.Kind() == reflect.String {
 		v.SetString(value)
 
 		return "", true
 	}
-	if err := json.Unmarshal([]byte(value), field); err != nil {
+	if err := json.Unmarshal([]byte(value), v.Addr().Interface()); err != nil {
 		return "invalid " + what + ": " + err.Error(), false
 	}
 
@@ -201,8 +210,8 @@ func patternsOf(
 const maxForm = 32 << 20
 
 // Form reads the fields of in that are tagged in:"form" from a
-// multipart/form-data body: a string from its value, and a []byte from the
-// file of that name.
+// multipart/form-data body: a []byte from the file of that name, and each
+// other field from its value, as set reads it.
 func Form(
 	c *echo.Context,
 	in any,
@@ -238,7 +247,9 @@ func Form(
 
 			continue
 		}
-		v.Field(i).SetString(req.FormValue(name))
+		if msg, ok := set(req.FormValue(name), "form field "+name, v.Field(i)); !ok {
+			return msg, false
+		}
 	}
 
 	return "", true

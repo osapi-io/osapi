@@ -548,7 +548,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindTag,
 			Name: `in:"form"`,
-			Does: "Makes the field a part of a multipart/form-data body. A []byte field is the file, a string of format binary.",
+			Does: "Makes the field a part of a multipart/form-data body. A []byte field is the file, a string of format binary. Each other field is a value of the form, read as its type.",
 			When: "For an upload of a file, such as POST /api/file.",
 		},
 		{
