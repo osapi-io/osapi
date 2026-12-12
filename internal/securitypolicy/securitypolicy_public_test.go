@@ -21,6 +21,7 @@
 package securitypolicy_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -116,16 +117,23 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 		{
 			name: "a program that changes domain gets a transition from the domain that runs it",
 			behaviors: []*behavior.Behavior{
-				probe("a", behavior.Root("/usr/bin/dnf", "install").RootEquivalent(),
-					behavior.Runs("chronyc", "uptime")),
+				probe(
+					"a",
+					behavior.Root("/usr/bin/dnf", "install").RootEquivalent(),
+					behavior.Runs("chronyc", "uptime"),
+					behavior.Privileged("set", func(context.Context, any, struct{}) (struct{}, error) {
+						return struct{}{}, nil
+					}).
+						Runs("chpasswd"),
+				),
 			},
 			want: []string{
 				"(optional osapi_nnp_init_t_rpm_t (allow init_t rpm_t " +
 					"(process2 (nnp_transition nosuid_transition))))\n",
-				"(optional osapi_nnp_unconfined_service_t_chronyc_t (allow unconfined_service_t " +
-					"chronyc_t (process2 (nnp_transition nosuid_transition))))\n",
+				"(optional osapi_nnp_unconfined_service_t_passwd_t (allow unconfined_service_t " +
+					"passwd_t (process2 (nnp_transition nosuid_transition))))\n",
 			},
-			wantNot: []string{"uptime", "osapi_nnp_init_t_chronyc_t"},
+			wantNot: []string{"uptime", "chronyc_t"},
 		},
 		{
 			name: "a file of the agent with no label",

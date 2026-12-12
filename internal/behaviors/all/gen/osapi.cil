@@ -18,9 +18,8 @@
 ;; The programs that change domain under NoNewPrivileges.
 (optional osapi_nnp_init_t_container_runtime_t (allow init_t container_runtime_t (process2 (nnp_transition nosuid_transition))))
 (optional osapi_nnp_init_t_rpm_t (allow init_t rpm_t (process2 (nnp_transition nosuid_transition))))
-(optional osapi_nnp_unconfined_service_t_chronyc_t (allow unconfined_service_t chronyc_t (process2 (nnp_transition nosuid_transition))))
 (optional osapi_nnp_unconfined_service_t_container_runtime_t (allow unconfined_service_t container_runtime_t (process2 (nnp_transition nosuid_transition))))
-(optional osapi_nnp_unconfined_service_t_rpm_t (allow unconfined_service_t rpm_t (process2 (nnp_transition nosuid_transition))))
+(optional osapi_nnp_unconfined_service_t_passwd_t (allow unconfined_service_t passwd_t (process2 (nnp_transition nosuid_transition))))
 
 ;; The domain of the agent, in complain mode: the kernel records each
 ;; access that the domain does not allow, and does not stop it.
