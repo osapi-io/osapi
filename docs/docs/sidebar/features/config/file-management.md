@@ -298,7 +298,7 @@ Stale detection includes all providers that use the file provider:
 File management uses two NATS parts in addition to the general job system:
 
 - **Object Store** (`nats.objects`) keeps the uploaded file content. Configure
-  its bucket name, maximum size, storage backend and chunk size.
+  its bucket name, maximum size, storage backend and replicas.
 - **File State KV** (`nats.file_state`) records the deploy state (SHA-256, path,
   times) for each host. The machine ID of the host is the key of each record. A
   rename of the host does not change the machine ID, thus the records stay with
@@ -314,7 +314,6 @@ nats:
     max_bytes: 104857600
     storage: 'file'
     replicas: 1
-    max_chunk_size: 262144
 
   file_state:
     bucket: 'file-state'
