@@ -42,6 +42,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"An interface on a host with NetworkManager and no systemd-resolved\" is run",
+			args: []string{"node", "dns", "get", "--target", "server1", "--interface-name", "osapi0"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"Set the servers of an interface\" is run",
 			args: []string{"node", "dns", "update", "--target", "server1", "--interface-name", "osapi0", "--servers", "9.9.9.9"},
 			want: commandtest.Request{
@@ -75,6 +84,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 				Method: "PUT",
 				Path:   "/api/node/server1/dns/osapi0",
 				Body:   "{\"servers\":[\"9.9.9.9\"]}",
+			},
+		},
+		{
+			name: "when the example \"Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface\" is run",
+			args: []string{"node", "dns", "update", "--target", "server1", "--interface-name", "osapi0", "--search-domains", "corp.example", "--override-dhcp"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   "{\"search_domains\":[\"corp.example\"],\"override_dhcp\":true}",
 			},
 		},
 		{

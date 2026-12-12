@@ -35,6 +35,9 @@ osapi client node dns update --target web-01 --interface-name osapi0 --servers 9
 
 # Set the servers of an interface, in its profile of NetworkManager
 osapi client node dns update --target web-01 --interface-name osapi0 --servers 9.9.9.9
+
+# Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface
+osapi client node dns update --target web-01 --interface-name osapi0 --search-domains corp.example --override-dhcp
 ```
 
 ## Result
@@ -207,14 +210,58 @@ With `--json`, the API's response:
 }
 ```
 
+Drop what DHCP gives on a host with NetworkManager, and keep the server of the
+one interface, on one host:
+
+```ansi
+$ osapi client node dns update --target web-01 --interface-name osapi0 --search-domains corp.example --override-dhcp
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mINTERFACE NAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  osapi0
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node dns update --target _all --interface-name osapi0 --search-domains corp.example --override-dhcp
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mINTERFACE NAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  osapi0
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  osapi0
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "interface_name": "osapi0",
+      "status": "ok"
+    }
+  ]
+}
+```
+
 With the default settings, each example does this on the host:
 
-| Example                                                           | On the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set the servers of an interface                                   | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 9.9.9.9`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Set the search domains, and keep the servers                      | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 1.1.1.1\n          - 8.8.8.8\n        search:\n          - corp.example\n      dhcp4-overrides:\n        use-dns: false\n      dhcp6-overrides:\n        use-dns: false`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                          |
-| An interface with no resolvers yet, with DHCP's dropped           | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 9.9.9.9\n      dhcp4-overrides:\n        use-dns: false\n      dhcp6-overrides:\n        use-dns: false`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                          |
-| Set the servers of an interface, in its profile of NetworkManager | runs `nmcli connection load /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`; runs `nmcli connection up id osapi-osapi0`; writes `/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`: `[connection]\nid=osapi-osapi0\nuuid=dac5671b-718f-5fe6-a96a-2710cad5ea49\ntype=dummy\ninterface-name=osapi0\nautoconnect-priority=999\n\n[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\ndns=9.9.9.9;\n\n[ipv6]\nmethod=ignore\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\nosapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}\nosapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}\nosapi.dns={"servers":["9.9.9.9"]}` |
+| Example                                                                                      | On the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Set the servers of an interface                                                              | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 9.9.9.9`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Set the search domains, and keep the servers                                                 | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 1.1.1.1\n          - 8.8.8.8\n        search:\n          - corp.example\n      dhcp4-overrides:\n        use-dns: false\n      dhcp6-overrides:\n        use-dns: false`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| An interface with no resolvers yet, with DHCP's dropped                                      | writes `/etc/netplan/osapi-dns-osapi0.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n        addresses:\n          - 9.9.9.9\n      dhcp4-overrides:\n        use-dns: false\n      dhcp6-overrides:\n        use-dns: false`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Set the servers of an interface, in its profile of NetworkManager                            | runs `nmcli connection load /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`; runs `nmcli connection up id osapi-osapi0`; writes `/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`: `[connection]\nid=osapi-osapi0\nuuid=dac5671b-718f-5fe6-a96a-2710cad5ea49\ntype=dummy\ninterface-name=osapi0\nautoconnect-priority=999\n\n[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\ndns=9.9.9.9;\n\n[ipv6]\nmethod=ignore\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\nosapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}\nosapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}\nosapi.dns={"servers":["9.9.9.9"]}`                                                                                                                                    |
+| Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface | runs `nmcli connection load /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`; runs `nmcli connection up id osapi-osapi0`; writes `/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`: `[connection]\nid=osapi-osapi0\nuuid=dac5671b-718f-5fe6-a96a-2710cad5ea49\ntype=dummy\ninterface-name=osapi0\nautoconnect-priority=999\n\n[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\ndns=192.0.2.53;\ndns-search=corp.example;\nignore-auto-dns=true\n\n[ipv6]\nmethod=ignore\nignore-auto-dns=true\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\nosapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}\nosapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}\nosapi.dns={"servers":["192.0.2.53"],"search_domains":["corp.example"],"override_dhcp":true}` |
 
 The command fails in these cases:
 

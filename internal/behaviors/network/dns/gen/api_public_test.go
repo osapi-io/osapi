@@ -140,6 +140,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":["svc.local"],"servers":["192.0.2.2"],"status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"An interface on a host with NetworkManager and no systemd-resolved\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/dns/osapi0",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"dns.get",
+				dns.GetInput{InterfaceName: "osapi0"},
+				servertest.Completed("server1", `{"servers":["192.0.2.53"],"search_domains":["corp.example"]}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":["corp.example"],"servers":["192.0.2.53"],"status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"An interface on a host with NetworkManager and no systemd-resolved\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/dns/osapi0",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"dns.get",
+				dns.GetInput{InterfaceName: "osapi0"},
+				servertest.Completed("server1", `{"servers":["192.0.2.53"],"search_domains":["corp.example"]}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","search_domains":["corp.example"],"servers":["192.0.2.53"],"status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -474,6 +508,50 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				dns.UpdateInput{
 					InterfaceName: "osapi0",
 					Servers:       []string{"9.9.9.9"},
+				},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","search_domains":["corp.example"],"override_dhcp":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"dns.update",
+				dns.UpdateInput{
+					InterfaceName: "osapi0",
+					OverrideDHCP:  true,
+					SearchDomains: []string{"corp.example"},
+				},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","search_domains":["corp.example"],"override_dhcp":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"dns.update",
+				dns.UpdateInput{
+					InterfaceName: "osapi0",
+					OverrideDHCP:  true,
+					SearchDomains: []string{"corp.example"},
 				},
 				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
 				servertest.Skipped("server2"),
