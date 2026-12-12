@@ -52,6 +52,12 @@ import (
 // OSAPI_INTEGRATION_WRITE_BEHAVIORS=1: each write example runs after the calls
 // its example names with behavior.After, must report the example's changed,
 // and run again must report changed: false.
+//
+// OSAPI_INTEGRATION_BEHAVIOR=<name> verifies one behavior: the suite runs
+// its reads, refusals and examples only. At the end, the suite prints the
+// report of verify, each example that failed or that the agent's policy
+// recorded, with the declaration that the evidence points to
+// (verify_test.go).
 type BehaviorSmokeSuite struct {
 	suite.Suite
 	// family is the platform of the target, which platform reads once.
@@ -62,6 +68,13 @@ type BehaviorSmokeSuite struct {
 	// prefix starts the name of each object that the write examples store,
 	// which is the run's own: see ownObjects.
 	prefix string
+	// started is when the suite started: the report of verify reads the
+	// records of the agent's policy since then.
+	started time.Time
+	// findings is the evidence of each read and write example, for the
+	// report of verify, and current is the one of the subtest that runs.
+	findings []*finding
+	current  *finding
 }
 
 // rowTally is the rows of one behavior's write examples, by status.
@@ -153,6 +166,11 @@ func (s *BehaviorSmokeSuite) output(
 	for _, r := range body.Results {
 		s.T().Logf("%s: %v", strings.Join(args, " "), r)
 		s.Contains([]any{"ok", "skipped"}, r["status"])
+		// A read that finds nothing is not_found, which names no
+		// declaration.
+		if !slices.Contains([]any{"ok", "skipped", "not_found"}, r["status"]) {
+			s.note(fmt.Sprintf("%v: %v: %v", r["hostname"], r["status"], r["error"]))
+		}
 	}
 
 	return body.Results, stdout
@@ -200,6 +218,7 @@ func (s *BehaviorSmokeSuite) noFailedSteps(
 	for _, r := range job.Responses {
 		failed = append(failed, failedSteps(r.Hostname, r.Steps, stepsMayFail[example])...)
 	}
+	s.note(failed...)
 	s.Empty(failed)
 }
 
@@ -280,7 +299,7 @@ func (s *BehaviorSmokeSuite) missingPrograms() map[string][]string {
 
 func (s *BehaviorSmokeSuite) TestReads() {
 	for _, b := range behavior.All() {
-		if !b.CLI {
+		if !b.CLI || !verifies(b) {
 			continue
 		}
 		for _, m := range b.Methods {
@@ -290,6 +309,7 @@ func (s *BehaviorSmokeSuite) TestReads() {
 				continue
 			}
 			s.Run(b.Name+" "+m.Name, func() {
+				defer s.track(b.Name + " " + m.Name)()
 				s.results(commandLine(b, m, nil))
 			})
 		}
@@ -329,7 +349,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 	defer func() { s.NoError(dropDummy()) }()
 
 	for _, b := range behavior.All() {
-		if !b.CLI {
+		if !b.CLI || !verifies(b) {
 			continue
 		}
 		for _, m := range b.Methods {
@@ -344,6 +364,7 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
+					defer s.track(b.Name + " " + m.Name + " " + ex.Doc)()
 					if ex.NotLive != "" {
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
 					}
