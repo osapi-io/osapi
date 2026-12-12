@@ -18,11 +18,11 @@ Install osapi on the hosts of a cluster file over SSH.
 
 ## [osapi cluster apply](../../usage/cli/cluster/apply.md)
 
-|             |                                                                |
-| ----------- | -------------------------------------------------------------- |
-| Method      | apply                                                          |
-| Description | Install osapi on each host of a cluster file that has no agent |
-| Refuses     | no cluster file                                                |
+|             |                                                        |
+| ----------- | ------------------------------------------------------ |
+| Method      | apply                                                  |
+| Description | Install or update osapi on each host of a cluster file |
+| Refuses     | no cluster file                                        |
 
 ### Flags (1)
 

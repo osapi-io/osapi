@@ -62,9 +62,12 @@ type HostState string
 const (
 	// HostInstalled is a host that got osapi from this run.
 	HostInstalled HostState = "installed"
-	// HostSkipped is a host that has the config of an agent, which a
-	// second run of apply does not install again, or a host with no osapi,
-	// which reset has nothing to remove from.
+	// HostUpdated is a host that had the config of an agent, which apply
+	// installed again with the build of this run and the values of the
+	// file.
+	HostUpdated HostState = "updated"
+	// HostSkipped is a host with no osapi, which reset has nothing to
+	// remove from.
 	HostSkipped HostState = "skipped"
 	// HostRemoved is a host whose osapi reset removed.
 	HostRemoved HostState = "removed"

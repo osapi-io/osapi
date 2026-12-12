@@ -48,11 +48,12 @@ const binary = "/usr/local/bin/osapi"
 // adminSubject is the subject of the admin token that the command makes.
 const adminSubject = "osapi-cluster-apply"
 
-// Apply puts an agent on each host of the cluster file that has none, over
-// SSH: osapi install --url on the host of the controller, and osapi install
-// --agent with a join token of one use on each other host. A host that has
-// the config of an agent is skipped, so a second run installs only a new
-// host. It gives the URL and a new admin token.
+// Apply installs osapi on each host of the cluster file, over SSH: osapi
+// install --url on the host of the controller, and osapi install --agent
+// with a join token of one use on each other host. A host that has the
+// config of an agent gets the install again, with no join token: the build
+// of this run, and the values of the file. It gives the URL and a new admin
+// token.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -238,9 +239,10 @@ func keys(
 	return key, []sshexec.Hop{hop}, nil
 }
 
-// apply puts osapi on h, through sh, when h has no config of an agent: on
-// the host of the controller, with --url, and on another host, as an agent
-// with a join token from controller, nil for the host of the controller.
+// apply puts osapi of this build on h, through sh, and runs its install:
+// on the host of the controller, with --url, and on another host, as an
+// agent, with a join token from controller, nil for the host of the
+// controller. A host that has the config of an agent gets no join token.
 func apply(
 	ctx context.Context,
 	f File,
@@ -257,17 +259,19 @@ func apply(
 	if err != nil {
 		return "", err
 	}
-	if res.Code == 0 {
-		return HostSkipped, nil
-	}
+	joined := res.Code == 0
 	if err := put(ctx, st, sh, h.Address); err != nil {
 		return "", err
 	}
 	args := []string{"sudo", "-n", binary, "install"}
 	var stdin []byte
-	if controller == nil {
+	switch {
+	case controller == nil:
 		args = append(args, "--url", f.URL)
-	} else {
+	case joined:
+		// The agent has its keys: the install refuses a join string.
+		args = append(args, "--agent")
+	default:
 		join, err := joinToken(ctx, controller.sh, controller.address)
 		if err != nil {
 			return "", err
@@ -295,6 +299,9 @@ func apply(
 	}
 	if _, err := run(ctx, sh, h.Address, args, stdin); err != nil {
 		return "", err
+	}
+	if joined {
+		return HostUpdated, nil
 	}
 
 	return HostInstalled, nil
