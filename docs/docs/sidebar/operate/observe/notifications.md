@@ -21,14 +21,14 @@ in logs and alerts.
 
 ## Conditions
 
-| Condition               | Components       | Description                                               |
-| ----------------------- | ---------------- | --------------------------------------------------------- |
-| `MemoryPressure`        | agent            | Host memory usage exceeds threshold (default 90%)         |
-| `HighLoad`              | agent            | Load average exceeds CPU count × multiplier (default 2.0) |
-| `DiskPressure`          | agent            | Any disk usage exceeds threshold (default 90%)            |
-| `ProcessMemoryPressure` | agent, api, nats | Process RSS exceeds configured byte threshold             |
-| `ProcessHighCPU`        | agent, api, nats | Process CPU usage exceeds configured percent threshold    |
-| `ComponentUnreachable`  | agent, api, nats | Heartbeat expired (TTL timeout)                           |
+| Condition               | Components              | Description                                               |
+| ----------------------- | ----------------------- | --------------------------------------------------------- |
+| `MemoryPressure`        | agent                   | Host memory usage exceeds threshold (default 90%)         |
+| `HighLoad`              | agent                   | Load average exceeds CPU count × multiplier (default 2.0) |
+| `DiskPressure`          | agent                   | Any disk usage exceeds threshold (default 90%)            |
+| `ProcessMemoryPressure` | agent, controller, nats | Process RSS exceeds configured byte threshold             |
+| `ProcessHighCPU`        | agent, controller, nats | Process CPU usage exceeds configured percent threshold    |
+| `ComponentUnreachable`  | agent, controller, nats | Heartbeat expired (TTL timeout)                           |
 
 Only agents calculate the host conditions. All components calculate the process
 conditions. The reconciler sends `ComponentUnreachable` when the TTL of a
