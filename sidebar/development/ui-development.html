@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">UI Development | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/ui-development"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="UI Development | OSAPI"><meta data-rh="true" name="description" content="The embedded management dashboard is in the ui/ directory. It is a React"><meta data-rh="true" property="og:description" content="The embedded management dashboard is in the ui/ directory. It is a React"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/ui-development"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/ui-development" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/ui-development" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"UI Development","item":"https://osapi-io.github.io/osapi/sidebar/development/ui-development"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.e827229b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cc1af3a8.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
 </head>
 <body>
@@ -75,8 +75,9 @@ publish it. All other links on this page are relative.</p></div></div>
 <p>The recipes are in the justfile, not on this page. <code>just --list</code> shows each
 recipe. The recipes of this directory start with <code>react-</code>, and the list shows
 them under <code>[react]</code>. Build with <code>just build</code>, <code>just ready</code> or <code>just test</code>, not
-with a <code>react-</code> recipe directly. Each of them builds the UI before the binary.
-The binary embeds the UI, so the UI must exist first.</p>
+with a <code>react-</code> recipe directly. Each of them builds the UI before the binary,
+so the binary embeds the UI. A binary that has no UI serves a page that tells
+how to build it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="related">Related<a href="#related" class="hash-link" aria-label="Direct link to Related" title="Direct link to Related" translate="no">​</a></h2>
 <ul>
 <li class=""><a class="" href="/osapi/sidebar/development/contributing">Contributing</a>: the setup, the build and the code conventions</li>
