@@ -238,22 +238,37 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name:         "when a controller reports a condition sends none, as the condition watcher did",
+			name:         "when a controller reports a condition sends it with the controller's name",
 			key:          "controller.ctl-01",
 			registration: `{"hostname":"ctl-01","conditions":[{"type":"ProcessHighCPU","status":true}]}`,
 			validateFunc: func(r result) {
 				s.NoError(r.err)
-				s.Empty(r.sent)
-				s.JSONEq(`{"name":"ctl-01"}`, r.written)
+				s.Equal([]notify.ConditionEvent{{
+					ComponentType: "controller", Hostname: "ctl-01",
+					Condition: types.ConditionProcessHighCPU, Active: true, Timestamp: now,
+				}}, r.sent)
+				s.JSONEq(
+					`{"name":"ctl-01","sent":{"ProcessHighCPU":"2026-11-19T01:00:00Z"}}`,
+					r.written,
+				)
 			},
 		},
 		{
 			name:         "when the registration of a component that is not an agent does not read the key ends",
-			key:          "api.api-01",
+			key:          "nats.nats-01",
 			registration: `{"hostname":`,
 			validateFunc: func(r result) {
 				s.ErrorIs(r.err, reconciler.ErrEnded)
-				s.JSONEq(`{"name":"api-01"}`, r.written)
+				s.JSONEq(`{"name":"nats-01"}`, r.written)
+			},
+		},
+		{
+			name: "when the key is of a component that the registry does not have sends nothing",
+			key:  "api.api-01",
+			validateFunc: func(r result) {
+				s.NoError(r.err)
+				s.Empty(r.sent)
+				s.Empty(r.written)
 			},
 		},
 		{

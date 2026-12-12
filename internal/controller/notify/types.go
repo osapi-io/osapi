@@ -37,7 +37,7 @@ const ConditionComponentUnreachable types.ConditionType = "ComponentUnreachable"
 
 // ConditionEvent represents a condition state transition on a component.
 type ConditionEvent struct {
-	// ComponentType is "agent", "api", or "nats".
+	// ComponentType is "agent", "controller" or "nats".
 	ComponentType string
 	// Hostname identifies the component.
 	Hostname string

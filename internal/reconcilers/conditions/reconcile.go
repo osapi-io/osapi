@@ -351,7 +351,7 @@ func resolveDisplayName(
 }
 
 // extractConditions parses a registration value into its conditions, by
-// the component type. A type with no conditions has none.
+// the component type.
 func extractConditions(
 	componentType string,
 	value []byte,
@@ -364,15 +364,13 @@ func extractConditions(
 		}
 		return reg.Conditions, nil
 
-	case "api", "nats":
+	default:
+		// A controller or a NATS server.
 		var reg job.ComponentRegistration
 		if err := json.Unmarshal(value, &reg); err != nil {
 			return nil, err
 		}
 		return reg.Conditions, nil
-
-	default:
-		return nil, nil
 	}
 }
 
@@ -394,8 +392,6 @@ func parseRegistryKey(
 		// For agents, the identifier is the machine ID (not hostname).
 		// The hostname is extracted from the registration value by the caller.
 		return "agent", identifier, true
-	case "api":
-		return "api", identifier, true
 	case "controller":
 		return "controller", identifier, true
 	case "nats":
