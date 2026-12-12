@@ -342,13 +342,15 @@ write example with none of them.
    `go generate ./internal/behaviors/<name>/mocks`.
 5. When the behavior needs root, read `osapi dsl behavior spec get` for `Root`,
    `Privileged`, `Writes`, `Reads`, `UsesSteps` and `UsesCalls`. The agent has
-   no root. The root broker runs only what the behavior declares. Declare each
-   call, step and path there. Then run `go run . dsl behavior validate`. A
-   behavior that writes a file the agent does not own, such as one under `/etc`,
-   requires `managedfile`. It declares its own steps with
-   `behavior.Options(managedfile.Steps(false, paths...)...)` (`true` when a
-   write to the path gives root, such as a unit file). Its builder makes the
-   provider with
+   no root. The root broker runs only what the behavior declares. Use the first
+   of these that works: work in Go as the agent, such as the ICMP socket of
+   `connectivity` in place of `ping`; a declared call; a privileged step;
+   `RootEquivalent()`. Declare each call, step and path there. Then run
+   `go run . dsl behavior validate`. A behavior that writes a file the agent
+   does not own, such as one under `/etc`, requires `managedfile`. It declares
+   its own steps with `behavior.Options(managedfile.Steps(false, paths...)...)`
+   (`true` when a write to the path gives root, such as a unit file). Its
+   builder makes the provider with
    `managedfile.Through(host.Require[managedfile.Provider](h, managedfile.Behavior), h, Name)`.
    `UsesSteps` is for the steps of another behavior that this one calls, as
    `schedule` uses the `write` and `remove` steps of `service`. The tutorial
@@ -406,12 +408,14 @@ go test ./internal/behaviors/<name>/... ./internal/behaviors/all/
 mise exec -- just test
 ```
 
-CI also runs the write examples against a real agent on Linux, as root, in its
-`Integration` step, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`. So a write
-example sets its starting state with `After`, not with `Prints` or `Exists`
-alone: a live host has its own files and programs, and only a call can put it in
-the state the example needs. A behavior with no `delete` gets its item back
-after each example, through `get` and `update`.
+CI also runs the write examples against a real agent on Linux, in its
+`Integration` step, with `OSAPI_INTEGRATION_WRITE_BEHAVIORS=1`. The agent runs
+as `osapi` under its unit, and each write that needs root goes through the root
+broker. Thus a call or a step that the behavior does not declare fails in CI. A
+write example sets its starting state with `After`, not with `Prints` or
+`Exists` alone: a live host has its own files and programs, and only a call can
+put it in the state the example needs. A behavior with no `delete` gets its item
+back after each example, through `get` and `update`.
 
 A failure of `dsl behavior validate` or of a behavior's tests ends with its fix.
 `osapi dsl behavior validate --help` lists each rule and each test check before
