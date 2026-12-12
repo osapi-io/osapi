@@ -48,6 +48,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -226,6 +227,7 @@ func SetProvideFn(
 		revocation.Deps,
 		stalemachine.Deps,
 		controllerkey.Deps,
+		natscert.Deps,
 		conditions.Deps,
 		pendingconfirm.Deps,
 	) error,
@@ -239,10 +241,11 @@ func ExportProvide(
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
 	key controllerkey.Deps,
+	cert natscert.Deps,
 	cond conditions.Deps,
 	pending pendingconfirm.Deps,
 ) error {
-	return provide(host, revoke, stale, key, cond, pending)
+	return provide(host, revoke, stale, key, cert, cond, pending)
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler

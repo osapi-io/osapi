@@ -72,8 +72,8 @@ Do these steps on the host of NATS and the controller.
      that it trusts, and `osapi client agent get` shows it as `nats_cert_next`.
    - When each admitted agent trusts it, or
      `controller.pki.rotation_grace_period` ends, the controller renames it into
-     place. NATS serves it at its next handshake, and the agents' connections
-     stay up.
+     place. Its `nats-cert` reconciler looks every 10 seconds. NATS serves it at
+     its next handshake, and the agents' connections stay up.
    - An agent that was away for the whole overlap trusts the new certificate
      from the record at its next heartbeat, if it still has a connection.
      Otherwise, it joins again.

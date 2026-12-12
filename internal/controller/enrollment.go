@@ -242,9 +242,8 @@ func startEnrollment(
 	// rotation is ready.
 	background(ctx, log, "load of the controller key record", rotation.Load)
 
-	// The NATS server's self-signed certificate rotates with no new join of
-	// the agents, when it is on this host: the grace period is the overlap,
-	// in which the agents trust both certificates.
+	// The nats-cert reconciler steps the rotation of the NATS server's
+	// certificate.
 	certs := certrotation.New(certrotation.Config{
 		KV:       conn.NATS,
 		Bucket:   bus.StateKV(namespace, cfg.NATS.State).Bucket,
@@ -255,7 +254,6 @@ func startEnrollment(
 		Grace:    grace,
 		Logger:   log,
 	})
-	background(ctx, log, "NATS certificate rotation", certs.Run)
 
 	return enrollment{watcher: watcher, rotation: rotation, certs: certs, revoker: revoker}, nil
 }
