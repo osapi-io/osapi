@@ -31,7 +31,8 @@ func (s *HostnameService) Get(
 // HostnameUpdateInput is the input of HostnameService.Update. A field of the
 // path goes in the path, and each other field in the body.
 type HostnameUpdateInput struct {
-	// The hostname to set, such as web-01.
+	// The hostname to set, such as web-01. Each label, between the dots, has 1 to
+	// 63 letters, digits and dashes, and does not start or end with a dash.
 	Name string `json:"name"`
 }
 

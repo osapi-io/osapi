@@ -45,7 +45,15 @@ func (s *LinuxPublicTestSuite) TestInProcess() {
 		made      bool
 		run       func(ctx context.Context, p directory.Provider) (bool, error)
 		wantEntry directory.Entry
+		wantErr   error
 	}{
+		{
+			name: "when the mode has a setuid bit, update refuses it before it makes the directory",
+			run: func(ctx context.Context, p directory.Provider) (bool, error) {
+				return p.Set(ctx, directory.Dir{Path: dir, Mode: 0o4755})
+			},
+			wantErr: directory.ErrSpecialMode,
+		},
 		{
 			name: "when the host has no broker, update makes the directory in this process",
 			run: func(ctx context.Context, p directory.Provider) (bool, error) {
@@ -85,6 +93,12 @@ func (s *LinuxPublicTestSuite) TestInProcess() {
 
 			changed, err := tc.run(ctx, prov)
 
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+				s.False(changed)
+
+				return
+			}
 			s.Require().NoError(err)
 			s.True(changed)
 			got, err := prov.Get(ctx, dir)

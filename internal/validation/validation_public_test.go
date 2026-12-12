@@ -995,6 +995,125 @@ func (s *ValidationPublicTestSuite) TestResourceName() {
 	})
 }
 
+// TestInputRules runs the rules that a behavior's input takes so that the
+// API, not the host, refuses a value that needs no host to refuse:
+// no_option, dir_mode, clean_path and env_name.
+func (s *ValidationPublicTestSuite) TestInputRules() {
+	tests := []struct {
+		name         string
+		tag          string
+		field        string
+		validateFunc func(msg string, ok bool)
+	}{
+		{
+			name:  "when a name does not start with a dash, no_option takes it",
+			tag:   "no_option",
+			field: "backup",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a name starts with a dash, no_option refuses it",
+			tag:   "no_option",
+			field: "--now",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"--now" starts with a dash`)
+			},
+		},
+		{
+			name:  "when a mode has the setgid bit, dir_mode takes it",
+			tag:   "dir_mode",
+			field: "2770",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a mode has three digits, dir_mode takes it",
+			tag:   "dir_mode",
+			field: "755",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a mode has the setuid bit, dir_mode refuses it",
+			tag:   "dir_mode",
+			field: "4755",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "a directory takes only setgid")
+			},
+		},
+		{
+			name:  "when a mode has the sticky bit, dir_mode refuses it",
+			tag:   "dir_mode",
+			field: "1777",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when a path is absolute and clean, clean_path takes it",
+			tag:   "clean_path",
+			field: "/var/lib/app",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a path has a .. part, clean_path refuses it",
+			tag:   "clean_path",
+			field: "/var/lib/../app",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "is not an absolute, clean path")
+			},
+		},
+		{
+			name:  "when a path ends with a slash, clean_path refuses it",
+			tag:   "clean_path",
+			field: "/var/lib/",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when a path is relative, clean_path refuses it",
+			tag:   "clean_path",
+			field: "var/lib",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "when a name is letters, digits and _, env_name takes it",
+			tag:   "env_name",
+			field: "APP_PORT2",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a name starts with a digit, env_name refuses it",
+			tag:   "env_name",
+			field: "1X",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"1X" is not an environment variable name`)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(validation.Var(context.Background(), tt.field, tt.tag))
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestNATSName() {
 	tests := []struct {
 		name  string

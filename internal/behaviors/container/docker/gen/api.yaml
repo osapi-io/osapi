@@ -85,7 +85,7 @@ components:
           type: object
           writeOnly: true
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,dive,keys,env_name,endkeys
           x-osapi-secret: true
         image:
           description: The image to run, such as alpine:3.20; docker pulls it when the host does not have it
@@ -230,7 +230,7 @@ components:
           type: object
           writeOnly: true
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,dive,keys,env_name,endkeys
           x-osapi-secret: true
         working_dir:
           description: The directory the command runs in

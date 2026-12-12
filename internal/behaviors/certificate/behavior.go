@@ -254,7 +254,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Exists(susePath, pem),
 		).
 		Fails("A name that is an option", CreateInput{Name: "-r", Object: "internal-ca.pem"},
-			"not a valid name").
+			"no_option").
 		Fails("No object", CreateInput{Name: "internal-ca"}, "required").
 		Fails("A name with a space", CreateInput{Name: "a b", Object: "internal-ca.pem"}, "resource_name"),
 	behavior.Write("update", Update).AdminOnly().Key("name").
@@ -295,7 +295,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}),
 		).
 		Fails("A CA that osapi did not deploy", UpdateInput{Name: "nothing"}, "not found").
-		Fails("A name that is an option", UpdateInput{Name: "-r"}, "not a valid name").
+		Fails("A name that is an option", UpdateInput{Name: "-r"}, "no_option").
 		Fails("A name with a space", UpdateInput{Name: "a b"}, "resource_name"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		On(behavior.PlatformDebian, behavior.PlatformSUSE, behavior.PlatformLinux).
@@ -334,6 +334,6 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "internal-ca"},
 			behavior.ReadsNone(GetInput{Name: "internal-ca"}, Entry{Name: "internal-ca", Managed: true}, "name", "managed"),
 		).
-		Fails("A name that is an option", DeleteInput{Name: "-r"}, "not a valid name").
+		Fails("A name that is an option", DeleteInput{Name: "-r"}, "no_option").
 		Fails("A name with a space", DeleteInput{Name: "a b"}, "resource_name"),
 ))

@@ -113,7 +113,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("A schedule that osapi deployed", GetInput{Name: "osapitest"}, entry, stored, deployed).
 		Fails("A schedule that osapi did not deploy", GetInput{Name: "osapitest"}, "not found", theirs).
 		Fails("A name with a space", GetInput{Name: "a b"}, "name").
-		Fails("A name that is an option", GetInput{Name: "--now"}, "not a valid schedule name").
+		Fails("A name that is an option", GetInput{Name: "--now"}, "no_option").
 		Fails("A name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}, "name"),
 	behavior.Write("create", Create).
 		AdminOnly().
@@ -254,7 +254,7 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Name: "a/b", Object: "osapitest.cmd", Schedule: daily}, "name").
 		Fails("A name that is an option",
 			CreateInput{Name: "--now", Object: "osapitest.cmd", Schedule: daily},
-			"not a valid schedule name").
+			"no_option").
 		Fails("A name over 64 characters",
 			CreateInput{Name: strings.Repeat("a", 65), Object: "osapitest.cmd", Schedule: daily},
 			"name").
@@ -333,7 +333,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A calendar that starts with a dash",
 			UpdateInput{Name: "osapitest", Schedule: "-1"}, "schedule").
 		Fails("A name with a space", UpdateInput{Name: "a b"}, "name").
-		Fails("A name that is an option", UpdateInput{Name: "--now"}, "not a valid schedule name").
+		Fails("A name that is an option", UpdateInput{Name: "--now"}, "no_option").
 		Fails("A name over 64 characters", UpdateInput{Name: strings.Repeat("a", 65)}, "name").
 		Fails("An object name over 255 characters",
 			UpdateInput{Name: "osapitest", Object: strings.Repeat("a", 256)}, "object").
@@ -371,6 +371,6 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Name: "osapitest"}, Entry{Name: "osapitest"}, "name"),
 		).
 		Fails("A name with a space", DeleteInput{Name: "a b"}, "name").
-		Fails("A name that is an option", DeleteInput{Name: "--now"}, "not a valid schedule name").
+		Fails("A name that is an option", DeleteInput{Name: "--now"}, "no_option").
 		Fails("A name over 64 characters", DeleteInput{Name: strings.Repeat("a", 65)}, "name"),
 ))

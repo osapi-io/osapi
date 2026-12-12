@@ -168,7 +168,7 @@ The command fails in these cases:
 
 | Call                                   | Flags              | Fails with    |
 | -------------------------------------- | ------------------ | ------------- |
-| A relative path                        | `--path var/lib/x` | startswith    |
+| A relative path                        | `--path var/lib/x` | clean_path    |
 | A directory of the system              | `--path /etc`      | of the system |
 | A directory under a tree of the system | `--path /usr/lib`  | of the system |
 

@@ -12,7 +12,7 @@ export interface ScheduleCreateRequest {
   /**
      * The schedule, and the name of its units, such as backup for osapi-backup.timer
      * @maxLength 64
-     * @pattern ^[a-zA-Z0-9_-]+$
+     * @pattern ^[^-]
      */
   name: string;
   /**

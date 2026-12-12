@@ -49,7 +49,7 @@ func (s *ProcessService) Get(
 // ProcessSignalInput is the input of ProcessService.Signal. A field of the
 // path goes in the path, and each other field in the body.
 type ProcessSignalInput struct {
-	// The pid of the path: the process ID, such as 1234.
+	// The pid of the path: the process ID, such as 1234; not 1, init.
 	PID int `json:"-"`
 
 	// Signal is a signal that osapi sends to a process, by its name without SIG.

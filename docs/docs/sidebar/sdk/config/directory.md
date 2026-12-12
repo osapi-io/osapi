@@ -136,10 +136,10 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### DirectoryDeleteInput
 
-| Field       | Type     | Description                                                                           |
-| ----------- | -------- | ------------------------------------------------------------------------------------- |
-| `Path`      | `string` | Absolute path of the directory.                                                       |
-| `Recursive` | `bool`   | Also remove what the directory holds; without it, only an empty directory is removed. |
+| Field       | Type     | Description                                                                                           |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `Path`      | `string` | Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. |
+| `Recursive` | `bool`   | Also remove what the directory holds; without it, only an empty directory is removed.                 |
 
 ### DirectoryEntry
 
@@ -166,12 +166,12 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### DirectoryUpdateInput
 
-| Field   | Type     | Description                                                                                                       |
-| ------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `Group` | `string` | Group that owns the directory; root for a new one, and left as it is when empty.                                  |
-| `Mode`  | `string` | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes. |
-| `Owner` | `string` | User that owns the directory; root for a new one, and left as it is when empty.                                   |
-| `Path`  | `string` | Absolute path of the directory; the parents that are not there are made with 0755.                                |
+| Field   | Type     | Description                                                                                                                                              |
+| ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Group` | `string` | Group that owns the directory; root for a new one, and left as it is when empty.                                                                         |
+| `Mode`  | `string` | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes.                                        |
+| `Owner` | `string` | User that owns the directory; root for a new one, and left as it is when empty.                                                                          |
+| `Path`  | `string` | Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end. |
 
 ### RowStatus
 

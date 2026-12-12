@@ -4209,10 +4209,11 @@ paths:
           name: path
           required: true
           schema:
+            description: 'It is absolute and clean: no . or .. part, no // and no / at its end.'
             pattern: ^/
             type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       responses:
         "200":
           content:
@@ -7926,7 +7927,7 @@ paths:
       operationId: GetNodeProcessByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ProcessPid'
+        - $ref: '#/components/parameters/ProcessGetPid'
       responses:
         "200":
           content:
@@ -7989,7 +7990,7 @@ paths:
       operationId: PostNodeProcessSignal
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/ProcessPid'
+        - $ref: '#/components/parameters/ProcessSignalPid'
       requestBody:
         content:
           application/json:
@@ -9347,7 +9348,7 @@ paths:
       operationId: DeleteNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/SysctlKey'
+        - $ref: '#/components/parameters/SysctlDeleteKey'
       responses:
         "200":
           content:
@@ -9408,7 +9409,7 @@ paths:
       operationId: GetNodeSysctlByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/SysctlKey'
+        - $ref: '#/components/parameters/SysctlGetKey'
       responses:
         "200":
           content:
@@ -9478,7 +9479,7 @@ paths:
       operationId: PutNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/SysctlKey'
+        - $ref: '#/components/parameters/SysctlUpdateKey'
       requestBody:
         content:
           application/json:
@@ -13352,10 +13353,10 @@ components:
       properties:
         name:
           description: The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt
-          pattern: ^[a-zA-Z0-9_-]+$
+          pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,resource_name
+            validate: required,resource_name,no_option
         object:
           description: The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it
           minLength: 1
@@ -13697,11 +13698,11 @@ components:
     DirectoryDeleteRequest:
       properties:
         path:
-          description: Absolute path of the directory
+          description: 'Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
         recursive:
           description: Also remove what the directory holds; without it, only an empty directory is removed
           type: boolean
@@ -13801,10 +13802,10 @@ components:
             validate: omitempty,account_name
         mode:
           description: Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes
-          pattern: ^[0-7]{3,4}$
+          pattern: ^[02]?[0-7]{3}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,file_mode
+            validate: required,file_mode,dir_mode
         owner:
           description: User that owns the directory; root for a new one, and left as it is when empty
           pattern: ^[a-z_][a-z0-9_-]*\$?$
@@ -13812,11 +13813,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: Absolute path of the directory; the parents that are not there are made with 0755
+          description: 'Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       required:
         - path
         - mode
@@ -14095,7 +14096,7 @@ components:
           type: object
           writeOnly: true
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,dive,keys,env_name,endkeys
           x-osapi-secret: true
         image:
           description: The image to run, such as alpine:3.20; docker pulls it when the host does not have it
@@ -14240,7 +14241,7 @@ components:
           type: object
           writeOnly: true
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,dive,keys,env_name,endkeys
           x-osapi-secret: true
         working_dir:
           description: The directory the command runs in
@@ -14772,12 +14773,12 @@ components:
     HostnameUpdateRequest:
       properties:
         name:
-          description: The hostname to set, such as web-01
-          format: hostname
+          description: The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
           maxLength: 253
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=253,hostname
+            validate: required,max=253,dns_name
       required:
         - name
       type: object
@@ -16340,10 +16341,10 @@ components:
         name:
           description: The schedule, and the name of its units, such as backup for osapi-backup.timer
           maxLength: 64
-          pattern: ^[a-zA-Z0-9_-]+$
+          pattern: ^[^-]
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=64,resource_name
+            validate: required,max=64,resource_name,no_option
         object:
           description: The object that holds the command, from osapi client file upload
           maxLength: 255
@@ -16861,18 +16862,19 @@ components:
     SysctlCreateRequest:
       properties:
         key:
-          description: Parameter name, such as net.ipv4.ip_forward
+          description: 'Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable.'
+          maxLength: 128
           minLength: 1
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,sysctl_key
+            validate: required,min=1,max=128,sysctl_key,sysctl_settable
         value:
           description: Value to set
-          pattern: ^[^\r\n]*$
+          pattern: ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,no_linebreak
+            validate: required,sysctl_value
       required:
         - key
         - value
@@ -16972,10 +16974,10 @@ components:
       properties:
         value:
           description: Value to set
-          pattern: ^[^\r\n]*$
+          pattern: ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,no_linebreak
+            validate: required,sysctl_value
       required:
         - value
       type: object
@@ -17539,10 +17541,10 @@ components:
       name: name
       required: true
       schema:
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,resource_name
+        validate: required,resource_name,no_option
     CertificateGetName:
       description: The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one
       in: path
@@ -17560,10 +17562,10 @@ components:
       name: name
       required: true
       schema:
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,resource_name
+        validate: required,resource_name,no_option
     Hostname:
       description: 'Target: _all, _any, hostname, or label (group:web.dev).'
       in: path
@@ -17658,7 +17660,7 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,uuid
-    ProcessPid:
+    ProcessGetPid:
       description: The process ID, such as 1234
       in: path
       name: pid
@@ -17669,6 +17671,17 @@ components:
         type: integer
       x-oapi-codegen-extra-tags:
         validate: required,min=1,max=4194304
+    ProcessSignalPid:
+      description: The process ID, such as 1234; not 1, init
+      in: path
+      name: pid
+      required: true
+      schema:
+        maximum: 4194304
+        minimum: 2
+        type: integer
+      x-oapi-codegen-extra-tags:
+        validate: required,min=2,max=4194304
     ScheduleName:
       description: The schedule, such as backup
       in: path
@@ -17676,10 +17689,10 @@ components:
       required: true
       schema:
         maxLength: 64
-        pattern: ^[a-zA-Z0-9_-]+$
+        pattern: ^[^-]
         type: string
       x-oapi-codegen-extra-tags:
-        validate: required,max=64,resource_name
+        validate: required,max=64,resource_name,no_option
     ServiceDeleteName:
       description: The service, such as app for osapi-app.service
       in: path
@@ -17775,7 +17788,7 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,max=240,service_name
-    SysctlKey:
+    SysctlDeleteKey:
       description: Parameter name, such as net.ipv4.ip_forward
       in: path
       name: key
@@ -17786,6 +17799,30 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,min=1,sysctl_key
+    SysctlGetKey:
+      description: Parameter name, such as net.ipv4.ip_forward
+      in: path
+      name: key
+      required: true
+      schema:
+        minLength: 1
+        pattern: ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,min=1,sysctl_key
+    SysctlUpdateKey:
+      description: Parameter name, such as net.ipv4.ip_forward
+      in: path
+      name: key
+      required: true
+      schema:
+        description: 'osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable.'
+        maxLength: 128
+        minLength: 1
+        pattern: ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,min=1,max=128,sysctl_key,sysctl_settable
     UserName:
       description: The user to remove, with its home directory, such as alice
       in: path

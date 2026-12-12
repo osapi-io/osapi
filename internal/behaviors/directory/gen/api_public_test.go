@@ -633,6 +633,36 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a setuid bit, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/directory",
+				Body:   `{"path":"/var/lib/osapi-directory-example","mode":"4755"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a sticky bit, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/directory",
+				Body:   `{"path":"/var/lib/osapi-directory-example","mode":"1777"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a path that is not clean, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/directory",
+				Body:   `{"path":"/var/lib/../x","mode":"0755"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an owner that is not a user name, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,

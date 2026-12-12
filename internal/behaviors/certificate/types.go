@@ -31,20 +31,20 @@ type GetInput struct {
 // CreateInput is the CA to add to the trust store, from an object in the
 // Object Store.
 type CreateInput struct {
-	Name   string `json:"name"   validate:"required,resource_name" doc:"The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt"             telemetry:"attr"`
-	Object string `json:"object" validate:"required,min=1"         doc:"The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it"`
+	Name   string `json:"name"   validate:"required,resource_name,no_option" doc:"The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt"             telemetry:"attr"`
+	Object string `json:"object" validate:"required,min=1"                   doc:"The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it"`
 }
 
 // UpdateInput writes a CA that osapi deployed again, from its object or from
 // a different one.
 type UpdateInput struct {
-	Name   string `json:"name"             validate:"required,resource_name" doc:"The CA that osapi deployed, such as internal-ca"`
-	Object string `json:"object,omitempty" validate:"omitempty,min=1"        doc:"The object that has the PEM; the one it was deployed from when empty"`
+	Name   string `json:"name"             validate:"required,resource_name,no_option" doc:"The CA that osapi deployed, such as internal-ca"`
+	Object string `json:"object,omitempty" validate:"omitempty,min=1"                  doc:"The object that has the PEM; the one it was deployed from when empty"`
 }
 
 // DeleteInput names the CA that osapi deployed to remove.
 type DeleteInput struct {
-	Name string `json:"name" validate:"required,resource_name" doc:"The CA that osapi deployed, such as internal-ca"`
+	Name string `json:"name" validate:"required,resource_name,no_option" doc:"The CA that osapi deployed, such as internal-ca"`
 }
 
 // Entry is a certificate authority that the host trusts.

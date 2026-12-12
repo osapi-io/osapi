@@ -28,6 +28,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -173,6 +174,12 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("A name that is an option", CreateInput{Name: "-f", Image: image}, "container_id").
 		Fails("No image", CreateInput{Name: name}, "required").
+		Fails("An environment variable name that docker does not take as one",
+			CreateInput{
+				Name:  name,
+				Image: image,
+				Env:   map[string]secret.Value{"1X": "a"},
+			}, "env_name").
 		Fails("An image that is an option", CreateInput{Name: name, Image: "--privileged"}, "image_ref").
 		Fails("A hostname that is an option",
 			CreateInput{Name: name, Image: image, HostName: "-x"}, "dns_name").
@@ -276,6 +283,13 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("An empty command", ExecInput{Name: name, Command: []string{}}, "min").
 		Fails("No command", ExecInput{Name: name}, "required").
+		Fails("An environment variable name that docker does not take as one",
+			ExecInput{
+				Name:    name,
+				Command: []string{"env"},
+				Env:     map[string]secret.Value{"1X": "a"},
+			},
+			"env_name").
 		Fails("A name that is an option", ExecInput{Name: "-f", Command: []string{"true"}}, "container_id").
 		Fails("A name longer than 255 characters",
 			ExecInput{Name: strings.Repeat("a", 256), Command: []string{"true"}}, "max").

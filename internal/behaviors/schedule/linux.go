@@ -51,18 +51,6 @@ const (
 	metaUser     = "user"
 )
 
-// check refuses a name that a program would read as an option, such as
-// --now: systemctl reads a unit of that name as one.
-func check(
-	name string,
-) error {
-	if strings.HasPrefix(name, "-") {
-		return fmt.Errorf("%q is not a valid schedule name", name)
-	}
-
-	return nil
-}
-
 // linux deploys each schedule as two units of service: osapi-<name>.service,
 // which runs the command, and osapi-<name>.timer, which starts it at the
 // times of the calendar. Both record the behavior schedule, so service does
@@ -143,9 +131,6 @@ func (d *linux) Get(
 	ctx context.Context,
 	name string,
 ) (Entry, error) {
-	if err := check(name); err != nil {
-		return Entry{}, err
-	}
 	entry, found, err := d.entry(ctx, name)
 	if err != nil {
 		return Entry{}, err
@@ -162,10 +147,6 @@ func (d *linux) Create(
 	ctx context.Context,
 	in CreateInput,
 ) (bool, error) {
-	if err := check(in.Name); err != nil {
-		return false, err
-	}
-
 	return d.deploy(ctx, in.Name, true, settings{
 		object:      in.Object,
 		schedule:    in.Schedule,
@@ -203,9 +184,6 @@ func (d *linux) Delete(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if err := check(name); err != nil {
-		return false, err
-	}
 	units := service.For(d.services, Behavior.Name, nil)
 	changed := false
 	for _, unit := range []string{name + ".timer", name} {
