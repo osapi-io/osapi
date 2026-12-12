@@ -338,16 +338,21 @@ func (s *ServerPublicTestSuite) TestServe() {
 	full := note[:len(note)-1] + strings.Repeat(" ", behavior.MaxStepInput-len(note)) + "}"
 	tests := append([]serveCase{
 		{
-			name: "when the peer is not the agent", body: `{}`, peer: 0,
-			wantErr: "refused: the peer is the user ID 0, not the agent",
+			name: "when the peer is not the agent",
+			body: `{}`,
+			peer: 0,
+			wantErr: "refused: the peer is the user ID 0, not the agent; only the agent, as osapi, " +
+				"sends a request to the broker",
 		},
 		{
-			name: "when the request does not come", body: ``, peer: 1000,
+			name: "when the request does not come",
+			body: ``,
+			peer: 1000,
 			conn: func(_ string, done chan struct{}) io.Reader {
 				return held{strings.NewReader(""), done}
 			},
 			readTimeout: 10 * time.Millisecond,
-			wantErr:     "refused: no request in 10ms",
+			wantErr:     "refused: no request in 10ms; the agent of this build sends each request; restart the agent after an upgrade",
 		},
 		{
 			name: "when the request does not read", body: `{}`, peer: 1000,
@@ -374,16 +379,17 @@ func (s *ServerPublicTestSuite) TestServe() {
 		},
 		{
 			name: "when the declarations differ", body: `{"hash":"x"}`, peer: 1000,
-			wantErr: "the declarations of the agent are not those of the broker",
+			wantErr: "the declarations of the agent are not those of the broker; restart the agent",
 		},
 		{
 			name: "when the request is a ping", body: body(privileged.Request{}), peer: 1000,
 			want: &privileged.Response{}, wantEntries: []privileged.Entry{},
 		},
 		{
-			name: "when there is no such behavior", peer: 1000,
+			name:    "when there is no such behavior",
+			peer:    1000,
 			body:    body(callReq("nosuch", "nosuch", 0)),
-			wantErr: "refused: no behavior nosuch",
+			wantErr: "refused: no behavior nosuch; osapi dsl behavior list names each behavior; the agent of this build sends each request; restart the agent after an upgrade",
 		},
 		{
 			name: "when the enabled list does not name the requester", peer: 1000,
@@ -403,17 +409,19 @@ func (s *ServerPublicTestSuite) TestServe() {
 			wantErr: "a group or others may write it",
 		},
 		{
-			name: "when the request names a call and a step", peer: 1000,
+			name:    "when the request names a call and a step",
+			peer:    1000,
 			enabled: []string{"privuses"},
 			body: body(privileged.Request{
 				Requester: "privuses", Owner: "privcall", Call: at(0), Step: "note",
 			}),
-			wantErr: "a request names one call with its arguments, or one step",
+			wantErr: "a request names one call with its arguments, or one step with its input; the agent of this build sends each request; restart the agent after an upgrade",
 		},
 		{
 			name: "when the call is out of range", peer: 1000, enabled: []string{"privuses"},
-			body:    body(callReq("privuses", "privcall", 9)),
-			wantErr: "the behavior privuses grants no call 9 of privcall",
+			body: body(callReq("privuses", "privcall", 9)),
+			wantErr: "the behavior privuses grants no call 9 of privcall; declare the call with " +
+				"behavior.Root in privcall, or grant it to privuses with behavior.UsesCalls",
 		},
 		{
 			name: "when the call index is negative", peer: 1000, enabled: []string{"privuses"},
@@ -429,7 +437,8 @@ func (s *ServerPublicTestSuite) TestServe() {
 			name: "when the arguments do not match the call", peer: 1000,
 			enabled: []string{"privuses"}, body: body(callReq("privuses", "privcall", 0,
 				"apply", "x")),
-			wantErr: "the arguments do not match the call netplan apply",
+			wantErr: "the arguments do not match the call netplan apply; declare a call with " +
+				"behavior.Root whose shape matches the arguments",
 		},
 		{
 			name: "when a call that reads no standard input gets some", peer: 1000,
@@ -438,12 +447,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 				Requester: "privuses", Owner: "privcall", Call: at(0), Args: []string{"apply"},
 				Stdin: "x",
 			}),
-			wantErr: "the call netplan reads no standard input",
+			wantErr: "the call netplan reads no standard input; declare it with .Stdin() on its " +
+				"behavior.Root",
 		},
 		{
 			name: "when the requester does not grant the step", peer: 1000,
 			enabled: []string{"privcall"}, body: body(noteReq("privcall", note)),
-			wantErr: "the behavior privcall grants no privileged step note of privtest",
+			wantErr: "the behavior privcall grants no privileged step note of privtest; declare " +
+				"the step with behavior.Privileged in privtest, or grant it to privcall with " +
+				"behavior.UsesSteps",
 		},
 		{
 			name: "when the input of the step does not decode", peer: 1000,
@@ -497,8 +509,9 @@ func (s *ServerPublicTestSuite) TestServe() {
 		{
 			name: "when osapi has no path for the program", peer: 1000,
 			platform: behavior.PlatformDebian, enabled: []string{"privcall"},
-			body:    body(callReq("privcall", "privcall", 4, "show")),
-			wantErr: "refused: osapi has no path for motdctl",
+			body: body(callReq("privcall", "privcall", 4, "show")),
+			wantErr: "refused: osapi has no path for motdctl; add the path of the program to " +
+				"internal/rootpath",
 		},
 		{
 			name: "when the output of a call is cut", peer: 1000,
@@ -594,10 +607,12 @@ func (s *ServerPublicTestSuite) TestServe() {
 			}},
 		},
 		{
-			name: "when the job ID is not a UUID", peer: 1000, platform: behavior.PlatformDebian,
-			enabled: []string{"privtest"},
-			body:    body(originReq(noteReq("privtest", note), "job-1", "", "")),
-			wantErr: `the job ID "job-1" is not a UUID`,
+			name:     "when the job ID is not a UUID",
+			peer:     1000,
+			platform: behavior.PlatformDebian,
+			enabled:  []string{"privtest"},
+			body:     body(originReq(noteReq("privtest", note), "job-1", "", "")),
+			wantErr:  `the job ID "job-1" is not a UUID; the agent of this build sends each request; restart the agent after an upgrade`,
 		},
 		{
 			name: "when the person is too long", peer: 1000, platform: behavior.PlatformDebian,

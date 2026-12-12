@@ -88,9 +88,11 @@ func (c *Client) RunRoot(
 		}
 	}
 	if index < 0 {
-		err := fmt.Errorf("%q: no declared call of %s that %s grants matches it",
+		err := fmt.Errorf("%q: no declared call of %s that %s grants matches it; declare "+
+			"it with behavior.Root in %s, with the shape of its arguments, or grant it to "+
+			"%s with behavior.UsesCalls",
 			strings.Join(append([]string{program}, args...), " "), behaviorName,
-			requester.Name)
+			requester.Name, behaviorName, requester.Name)
 		root.Error = err.Error()
 
 		return "", "", 0, err
