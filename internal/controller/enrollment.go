@@ -220,14 +220,6 @@ func startEnrollment(
 		return watcher.ServeRotate(ctx, conn.NATS.NC.QueueSubscribe)
 	})
 
-	// A machine that went away without a delete keeps its key until an
-	// operator removes it, unless delete_after removes it.
-	if after, err := time.ParseDuration(cfg.Controller.PKI.DeleteAfter); err == nil && after > 0 {
-		background(ctx, log, "stale machine cleanup", func(ctx context.Context) error {
-			return watcher.RunStaleCleanup(ctx, conn.Jobs, after)
-		})
-	}
-
 	// The controller's own key rotates with no new admission of the agents:
 	// the grace period is the overlap, in which both keys verify.
 	// A retired key verifies the jobs that it signed for its lifetime only,

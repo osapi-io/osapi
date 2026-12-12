@@ -22,6 +22,7 @@ package admission
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -30,17 +31,20 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// Seen tells whether an admitted machine still reports: the agents in the
-// registry now, and the last report of each machine.
+// Seen tells whether an admitted machine still reports: whether it is in
+// the registry now, and its last report. A *jobclient.Client is one.
 type Seen interface {
-	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
-	AgentsLastSeen(ctx context.Context) (map[string]time.Time, error)
+	AgentRegistered(ctx context.Context, machineID string) (bool, error)
+	AgentLastSeen(ctx context.Context, machineID string) (time.Time, error)
 }
+
+// AdmittedKeys is the pattern of the record of each admitted machine in the
+// enrollment bucket: accepted.<machine ID>.
+const AdmittedKeys = acceptedKVPrefix + "*"
 
 // Delete removes a machine from admission, in an admission.delete span: its
 // key, and each record of it. Unlike revoke, it keeps no record, so a machine
@@ -85,109 +89,74 @@ func (w *Watcher) deleteMachine(
 	return nil
 }
 
-// DeleteStale deletes each admitted machine that has not reported for
-// after: it is not in the registry, and its last report, or its admission
-// when it never reported, is older than after. It returns the machine IDs
-// that it deleted. When the registry or the last reports do not read, it
-// deletes nothing: a machine that cannot be seen is not a machine that is
-// gone.
+// DeleteStale deletes machineID, in an admission.stale_cleanup span, when
+// it is admitted, it is not in the registry, and its last report, or its
+// admission when it never reported, is older than after. It returns the
+// time until that deadline, when the machine has one that is not past. When
+// a read fails it deletes nothing: a machine that cannot be seen is not a
+// machine that is gone.
 func (w *Watcher) DeleteStale(
 	ctx context.Context,
 	seen Seen,
+	machineID string,
 	after time.Duration,
-) ([]string, error) {
-	agents, err := seen.ListAgents(ctx)
+) (wait time.Duration, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "admission.stale_cleanup",
+		attribute.String("osapi.agent.machine_id", machineID),
+	)
+	deleted := 0
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.admission.deleted", deleted))
+		err = opspan.End(span, err)
+	}()
+
+	r, err := w.get(ctx, machineID)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("list agents: %w", err)
+		return 0, err
 	}
-	last, err := seen.AgentsLastSeen(ctx)
+	if r.State != types.AdmissionAdmitted {
+		return 0, nil
+	}
+	// A machine that reports now has its deadline after from now, at the
+	// earliest.
+	online, err := seen.AgentRegistered(ctx, machineID)
 	if err != nil {
-		return nil, fmt.Errorf("read last seen: %w", err)
+		return 0, err
 	}
-	records, err := w.list(ctx)
+	if online {
+		return after, nil
+	}
+	at, err := seen.AgentLastSeen(ctx, machineID)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-
-	online := make(map[string]bool, len(agents))
-	for _, a := range agents {
-		online[a.MachineID] = true
+	if at.IsZero() {
+		at = r.AdmittedAt
 	}
-
-	now := nowFn()
-	var deleted []string
-	for _, r := range records {
-		if r.State != types.AdmissionAdmitted || online[r.MachineID] {
-			continue
-		}
-		at := last[r.MachineID]
-		if at.IsZero() {
-			at = r.AdmittedAt
-		}
-		if at.IsZero() || now.Sub(at) < after {
-			continue
-		}
-		if err := w.deleteMachine(ctx, r.MachineID); err != nil {
-			w.logger.Warn("failed to delete a stale machine",
-				slog.String("machine_id", r.MachineID),
-				slog.String("error", err.Error()),
-			)
-
-			continue
-		}
-		w.logger.Info("deleted a machine that has not reported",
-			slog.String("machine_id", r.MachineID),
-			slog.String("hostname", r.Hostname),
-			slog.Time("last_seen", at),
-			slog.Duration("delete_after", after),
-		)
-		w.event(ctx, r.MachineID, r.Hostname, "deleted",
-			"deleted by delete_after: not seen since "+at.UTC().Format(time.RFC3339))
-		w.record(ctx, audit.Change(ctx, audit.ActorSystem, "delete_after", "agent.delete",
-			r.MachineID, http.StatusOK,
-			"hostname="+r.Hostname+" last_seen="+at.UTC().Format(time.RFC3339)))
-		deleted = append(deleted, r.MachineID)
+	if at.IsZero() {
+		return 0, nil
 	}
-
-	return deleted, nil
-}
-
-// staleInterval is how often RunStaleCleanup looks. The agents write their
-// last report once a minute, so a shorter interval sees nothing new.
-var staleInterval = time.Minute
-
-// RunStaleCleanup runs DeleteStale every staleInterval until ctx is done.
-func (w *Watcher) RunStaleCleanup(
-	ctx context.Context,
-	seen Seen,
-	after time.Duration,
-) error {
-	w.logger.Info("stale machine cleanup started", slog.Duration("delete_after", after))
-
-	ticker := time.NewTicker(staleInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			w.cleanOnce(ctx, seen, after)
-		}
+	if left := after - nowFn().Sub(at); left > 0 {
+		return left, nil
 	}
-}
-
-// cleanOnce is one pass of the stale cleanup, in an admission.stale_cleanup
-// span of its own: a timer starts it, not a request.
-func (w *Watcher) cleanOnce(
-	ctx context.Context,
-	seen Seen,
-	after time.Duration,
-) {
-	ctx, span := opspan.Root(ctx, tracerName, "admission.stale_cleanup")
-	deleted, err := w.DeleteStale(ctx, seen, after)
-	span.SetAttributes(attribute.Int("osapi.admission.deleted", len(deleted)))
-	if opspan.End(span, err) != nil {
-		w.logger.Warn("stale machine cleanup skipped", slog.String("error", err.Error()))
+	if err := w.deleteMachine(ctx, machineID); err != nil {
+		return 0, err
 	}
+	deleted = 1
+	w.logger.Info("deleted a machine that has not reported",
+		slog.String("machine_id", machineID),
+		slog.String("hostname", r.Hostname),
+		slog.Time("last_seen", at),
+		slog.Duration("delete_after", after),
+	)
+	w.event(ctx, machineID, r.Hostname, "deleted",
+		"deleted by delete_after: not seen since "+at.UTC().Format(time.RFC3339))
+	w.record(ctx, audit.Change(ctx, audit.ActorSystem, "delete_after", "agent.delete",
+		machineID, http.StatusOK,
+		"hostname="+r.Hostname+" last_seen="+at.UTC().Format(time.RFC3339)))
+
+	return 0, nil
 }

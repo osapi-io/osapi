@@ -25,44 +25,18 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"sync/atomic"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
-	"github.com/osapi-io/osapi/internal/job"
+	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 )
-
-// fakeSeen is the registry and the last reports that DeleteStale reads. It
-// is a recorder, the third exception of CONTRIBUTING's Test doubles: the
-// loop of StartDeleteStale calls ListAgents from its own goroutine, and the
-// test cannot wait for that goroutine, so it reads the count of calls.
-type fakeSeen struct {
-	online  []string
-	last    map[string]time.Time
-	listErr error
-	seenErr error
-	calls   atomic.Int32
-}
-
-func (f *fakeSeen) ListAgents(context.Context) ([]job.AgentInfo, error) {
-	f.calls.Add(1)
-	if f.listErr != nil {
-		return nil, f.listErr
-	}
-	out := make([]job.AgentInfo, 0, len(f.online))
-	for _, id := range f.online {
-		out = append(out, job.AgentInfo{MachineID: id})
-	}
-
-	return out, nil
-}
-
-func (f *fakeSeen) AgentsLastSeen(context.Context) (map[string]time.Time, error) {
-	return f.last, f.seenErr
-}
 
 // admitted stores an admitted record of machineID, admitted at at.
 func (s *StorePublicTestSuite) admitted(
@@ -110,111 +84,202 @@ func (s *StorePublicTestSuite) TestDelete() {
 
 func (s *StorePublicTestSuite) TestDeleteStale() {
 	after := time.Hour
+	errDown := errors.New("kv down")
 
-	s.Run("when an admitted machine has not reported for after deletes it", func() {
-		s.admitted("gone", s.at.Add(-48*time.Hour))
-		s.admitted("old", s.at.Add(-48*time.Hour))
-		s.admitted("new", s.at.Add(-time.Minute))
-		s.admitted("up", s.at.Add(-48*time.Hour))
-		s.admitted("recent", s.at.Add(-48*time.Hour))
-		s.admitted("unknown", time.Time{})
-		s.pending("asks", "web-asks")
-		seen := &fakeSeen{
-			online: []string{"up"},
-			last: map[string]time.Time{
-				"gone":   s.at.Add(-2 * time.Hour),
-				"recent": s.at.Add(-time.Minute),
+	tests := []struct {
+		name string
+		// setup stores the records and gives the reads of seen.
+		setup        func(seen *admissionMocks.MockSeen)
+		validateFunc func(wait time.Duration, err error, log *joinLog, deleted int64)
+	}{
+		{
+			name: "when an admitted machine has not reported for after deletes it",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(s.at.Add(-2*time.Hour), nil)
 			},
-		}
+			validateFunc: func(wait time.Duration, err error, log *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Equal(int64(1), deleted)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.ErrorIs(err, admission.ErrNotFound)
+				s.Require().Len(log.entries, 1)
+				s.Equal(audit.ActorSystem, log.entries[0].Actor)
+				s.Equal("delete_after", log.entries[0].User)
+				s.Equal("agent.delete", log.entries[0].Action)
+				s.Equal("m-1", log.entries[0].Target)
+			},
+		},
+		{
+			name: "when an admitted machine never reported deletes it by its admission",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(time.Time{}, nil)
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Equal(int64(1), deleted)
+				s.Len(log.entries, 1)
+			},
+		},
+		{
+			name: "when a machine reported recently keeps it until its deadline",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(s.at.Add(-time.Minute), nil)
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Equal(59*time.Minute, wait)
+				s.Zero(deleted)
+				s.Empty(log.entries)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a machine is in the registry keeps it for after",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(true, nil)
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Equal(after, wait)
+				s.Zero(deleted)
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when a machine has no time keeps it",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", time.Time{})
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(time.Time{}, nil)
+			},
+			validateFunc: func(wait time.Duration, err error, log *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(deleted)
+				s.Empty(log.entries)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a machine is not admitted keeps it",
+			setup: func(*admissionMocks.MockSeen) {
+				s.pending("m-1", "web-01")
+			},
+			validateFunc: func(wait time.Duration, err error, _ *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(deleted)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.NoError(err)
+			},
+		},
+		{
+			name:  "when a machine has no record does nothing",
+			setup: func(*admissionMocks.MockSeen) {},
+			validateFunc: func(wait time.Duration, err error, _ *joinLog, deleted int64) {
+				s.Require().NoError(err)
+				s.Zero(wait)
+				s.Zero(deleted)
+			},
+		},
+		{
+			name: "when the record does not read deletes nothing",
+			setup: func(*admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				s.kv.failGet = admission.AcceptedKVPrefix()
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, deleted int64) {
+				s.ErrorContains(err, "kv: down")
+				s.Zero(deleted)
+				s.Empty(log.entries)
+			},
+		},
+		{
+			name: "when the registry does not read deletes nothing",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, errDown)
+			},
+			validateFunc: func(_ time.Duration, err error, _ *joinLog, deleted int64) {
+				s.ErrorIs(err, errDown)
+				s.Zero(deleted)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the last report does not read deletes nothing",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(time.Time{}, errDown)
+			},
+			validateFunc: func(_ time.Duration, err error, _ *joinLog, deleted int64) {
+				s.ErrorIs(err, errDown)
+				s.Zero(deleted)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the delete fails returns the error and writes no audit entry",
+			setup: func(seen *admissionMocks.MockSeen) {
+				s.admitted("m-1", s.at.Add(-48*time.Hour))
+				s.kv.failDelete = admission.AcceptedKVPrefix()
+				seen.EXPECT().AgentRegistered(gomock.Any(), "m-1").Return(false, nil)
+				seen.EXPECT().AgentLastSeen(gomock.Any(), "m-1").Return(time.Time{}, nil)
+			},
+			validateFunc: func(_ time.Duration, err error, log *joinLog, deleted int64) {
+				s.ErrorContains(err, "kv: down")
+				s.Zero(deleted)
+				s.Empty(log.entries)
+			},
+		},
+	}
 
-		log := &joinLog{}
-		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
-		deleted, err := s.watcher.DeleteStale(context.Background(), seen, after)
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+			defer otel.SetTracerProvider(previous)
+			seen := admissionMocks.NewMockSeen(s.ctrl)
+			tt.setup(seen)
+			log := &joinLog{}
+			s.watcher.SetAudit(log.writer(s.ctrl))
+			ctx, reconcile := otel.Tracer("test").
+				Start(context.Background(), "reconciler.reconcile")
 
-		s.Require().NoError(err)
-		s.Len(log.entries, 2, "each deletion by delete_after is audited")
-		for _, e := range log.entries {
-			s.Equal(audit.ActorSystem, e.Actor)
-			s.Equal("delete_after", e.User)
-			s.Equal("agent.delete", e.Action)
-		}
-		s.ElementsMatch(
-			[]string{"gone", "old"},
-			deleted,
-			"gone by its last report, old by its admission; not online, recent, new, unknown or pending",
-		)
-		for _, id := range []string{"up", "recent", "new", "unknown", "asks"} {
-			_, err := s.watcher.Get(context.Background(), id)
-			s.NoError(err, id)
-		}
-	})
+			wait, err := s.watcher.DeleteStale(ctx, seen, "m-1", after)
+			reconcile.End()
 
-	s.Run("when the registry does not read deletes nothing", func() {
-		s.admitted("gone", s.at.Add(-48*time.Hour))
-
-		_, err := s.watcher.DeleteStale(
-			context.Background(),
-			&fakeSeen{listErr: errors.New("kv down")},
-			after,
-		)
-
-		s.ErrorContains(err, "list agents")
-		_, err = s.watcher.Get(context.Background(), "gone")
-		s.NoError(err)
-	})
-
-	s.Run("when the last reports do not read deletes nothing", func() {
-		s.admitted("gone", s.at.Add(-48*time.Hour))
-
-		_, err := s.watcher.DeleteStale(
-			context.Background(),
-			&fakeSeen{seenErr: errors.New("kv down")},
-			after,
-		)
-
-		s.ErrorContains(err, "read last seen")
-	})
-
-	s.Run("when the records do not read returns the error", func() {
-		s.kv.keysErr = errors.New("kv down")
-
-		_, err := s.watcher.DeleteStale(context.Background(), &fakeSeen{}, after)
-
-		s.Error(err)
-	})
-
-	s.Run("when a delete fails logs it and goes on", func() {
-		kv := &fakeKV{
-			ctrl:       s.ctrl,
-			data:       map[string][]byte{},
-			failDelete: admission.AcceptedKVPrefix(),
-		}
-		data, _ := json.Marshal(
-			admission.AcceptedAgent{MachineID: "m-1", AcceptedAt: s.at.Add(-48 * time.Hour)},
-		)
-		kv.data[admission.AcceptedKVPrefix()+"m-1"] = data
-		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
-
-		deleted, err := w.DeleteStale(context.Background(), &fakeSeen{}, after)
-
-		s.NoError(err)
-		s.Empty(deleted)
-	})
-}
-
-func (s *StorePublicTestSuite) TestRunStaleCleanup() {
-	s.Run("when it runs looks each interval and stops with the context", func() {
-		admission.SetStaleInterval(time.Millisecond)
-		defer admission.ResetStaleInterval()
-		s.admitted("gone", s.at.Add(-48*time.Hour))
-		seen := &fakeSeen{listErr: errors.New("kv down")}
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error)
-
-		go func() { done <- s.watcher.RunStaleCleanup(ctx, seen, time.Hour) }()
-		s.Eventually(func() bool { return seen.calls.Load() >= 2 }, time.Second, time.Millisecond)
-		cancel()
-
-		s.NoError(<-done)
-	})
+			var span sdktrace.ReadOnlySpan
+			for _, sp := range recorder.Ended() {
+				if sp.Name() == "admission.stale_cleanup" {
+					span = sp
+				}
+			}
+			s.Require().NotNil(span)
+			s.Equal(reconcile.SpanContext().SpanID(), span.Parent().SpanID())
+			s.Contains(span.Attributes(), attribute.String("osapi.agent.machine_id", "m-1"))
+			var deleted int64 = -1
+			for _, a := range span.Attributes() {
+				if a.Key == "osapi.admission.deleted" {
+					deleted = a.Value.AsInt64()
+				}
+			}
+			tt.validateFunc(wait, err, log, deleted)
+		})
+	}
 }

@@ -199,8 +199,9 @@ with no admin. Use it only on a test fleet.
   has enough uses and an expiry later than the life of the image.
 - Target the hosts by their labels, such as `--target group:web`, not by their
   hostnames.
-- Set `controller.pki.delete_after`, such as `24h`. Then a host that went away
-  leaves no record.
+- Set `controller.pki.delete_after`, such as `24h`. Then the `stale-machine`
+  [reconciler](../development/reconcilers.md) deletes a host that went away, and
+  the host leaves no record.
 
 ## Remove a host
 

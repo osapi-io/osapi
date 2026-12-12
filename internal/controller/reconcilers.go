@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -35,6 +36,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
+	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
 
 // provideFn gives each reconciler its deps, and newManagerFn makes the
@@ -48,10 +50,12 @@ var (
 func provide(
 	host hostname.Deps,
 	revoke revocation.Deps,
+	stale stalemachine.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
 		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
+		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
 	)
 }
 
@@ -78,7 +82,13 @@ func startReconcilers(
 	if enrolled.revoker != nil {
 		revoke.Revoker = enrolled.revoker
 	}
-	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke); err != nil {
+	// A machine that went away without a delete keeps its key until an
+	// operator removes it, unless delete_after removes it.
+	stale := stalemachine.Deps{Seen: conn.Jobs}
+	if after, err := time.ParseDuration(cfg.Controller.PKI.DeleteAfter); err == nil && after > 0 {
+		stale.Admission, stale.After = enrolled.watcher, after
+	}
+	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()

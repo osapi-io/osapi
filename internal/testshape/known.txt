@@ -32,7 +32,7 @@ message internal/config/spec_public_test.go 1
 message internal/config/ui_public_test.go 1
 message internal/config/vaults_public_test.go 2
 message internal/controller/admission/callout_public_test.go 1
-message internal/controller/admission/delete_public_test.go 6
+message internal/controller/admission/delete_public_test.go 3
 message internal/controller/admission/join_nats_public_test.go 3
 message internal/controller/admission/join_public_test.go 3
 message internal/controller/admission/keystore_public_test.go 2

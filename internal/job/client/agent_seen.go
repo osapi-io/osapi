@@ -22,9 +22,14 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/nats-io/nats.go/jetstream"
+
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // seenKVPrefix is the key prefix of each agent's last-seen time in the
@@ -74,4 +79,49 @@ func (c *Client) AgentsLastSeen(
 	}
 
 	return seen, nil
+}
+
+// AgentLastSeen returns when the agent with machineID last reported. A
+// machine that never reported has the zero time, and so has a value that
+// does not read.
+func (c *Client) AgentLastSeen(
+	ctx context.Context,
+	machineID string,
+) (time.Time, error) {
+	if c.stateBucket == "" {
+		return time.Time{}, nil
+	}
+	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, seenKVPrefix+machineID)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read last seen of %s: %w", machineID, err)
+	}
+	var t time.Time
+	if t.UnmarshalText(entry.Value()) != nil {
+		return time.Time{}, nil
+	}
+
+	return t, nil
+}
+
+// AgentRegistered tells whether the agent with machineID is in the
+// registry: its heartbeat has not expired.
+func (c *Client) AgentRegistered(
+	ctx context.Context,
+	machineID string,
+) (bool, error) {
+	if c.registryBucket == "" {
+		return false, fmt.Errorf("agent registry not configured")
+	}
+	_, err := c.natsClient.KVGet(ctx, c.registryBucket, "agents."+job.SanitizeHostname(machineID))
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, readError("agent", machineID, err)
+	}
+
+	return true, nil
 }

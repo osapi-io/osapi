@@ -42,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
+	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
 
 type EnrollmentPublicTestSuite struct {
@@ -60,10 +61,14 @@ func (s *EnrollmentPublicTestSuite) TearDownTest() {
 // reconciler, and gives each reconciler its deps as the controller does.
 func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
 	var got revocation.Deps
-	controller.SetProvideFn(func(host hostname.Deps, revoke revocation.Deps) error {
+	controller.SetProvideFn(func(
+		host hostname.Deps,
+		revoke revocation.Deps,
+		stale stalemachine.Deps,
+	) error {
 		got = revoke
 
-		return controller.ExportProvide(host, revoke)
+		return controller.ExportProvide(host, revoke, stale)
 	})
 
 	return &got
