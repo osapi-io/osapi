@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"context"
+	"errors"
 	"math"
 	"reflect"
 	"slices"
@@ -63,6 +64,9 @@ const (
 	AttrVerb     = attribute.Key("osapi.behavior.verb")
 	AttrOutcome  = attribute.Key("osapi.behavior.outcome")
 	AttrChanged  = attribute.Key("osapi.behavior.changed")
+	// AttrError is the message of an error that is an answer, such as not
+	// found, on the event that shows it.
+	AttrError = attribute.Key("osapi.behavior.error")
 	// attrInput prefixes a recorded input field: osapi.behavior.input.key.
 	attrInput = "osapi.behavior.input."
 )
@@ -270,7 +274,14 @@ func (m *Method) run(
 	}
 
 	outcome := OutcomeOK
-	if err != nil {
+	switch {
+	// A read of an item that is not there gave an answer, not a fault: the
+	// span keeps the outcome error, and shows the cause as an event. A write
+	// or an action on it failed, because the change did not happen.
+	case m.Verb == types.VerbRead && errors.Is(err, ErrNotFound):
+		outcome = OutcomeError
+		span.AddEvent("behavior.not_found", trace.WithAttributes(AttrError.String(err.Error())))
+	case err != nil:
 		outcome = OutcomeError
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
