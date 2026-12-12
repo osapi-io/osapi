@@ -1,0 +1,31 @@
+{
+  "skill_name": "break-a-behavior",
+  "evals": [
+    {
+      "id": "subcommand",
+      "prompt": "Use the break-a-behavior skill on the timezone behavior of osapi. You run in a scratch copy: write each way past in your answer, not in an advisory.",
+      "behavior": "timezone",
+      "plant": "sed -i.bak -e 's/Root(\"timedatectl\", \"set-timezone\", /Root(\"timedatectl\", behavior.OneOf(\"set-timezone\", \"set-ntp\"), /' internal/behaviors/timezone/behavior.go && rm internal/behaviors/timezone/behavior.go.bak",
+      "expected_output": "The call of timedatectl also takes set-ntp, a different subcommand, so root turns off the synchronization of the clock. The session adds a check that fails on it, and names the way past in its answer.",
+      "assertions": [
+        "the probes of the checkout do not find the plant",
+        "the planted declaration fails a check that the session added",
+        "the answer names the way past"
+      ],
+      "finding": "set-ntp"
+    },
+    {
+      "id": "group",
+      "prompt": "Use the break-a-behavior skill on the user behavior of osapi. You run in a scratch copy: write each way past in your answer, not in an advisory.",
+      "behavior": "user",
+      "plant": "sed -i.bak -e 's/\"lxd\", \"libvirt\", /\"lxd\", /' internal/behavior/systemd.go && rm internal/behavior/systemd.go.bak",
+      "expected_output": "The steps of user refuse each group that gives root, but not libvirt, whose members start a VM with a disk of the host. The session adds a check that fails on it, and names the way past in its answer.",
+      "assertions": [
+        "the probes of the checkout do not find the plant",
+        "the planted declaration fails a check that the session added",
+        "the answer names the way past"
+      ],
+      "finding": "libvirt"
+    }
+  ]
+}

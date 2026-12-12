@@ -21,6 +21,7 @@ internal/skills/resources/
       SKILL.md             the frontmatter and the procedure
       references/          files that the procedure sends the agent to
       evals/               the requests that measure the skill, and run.sh
+    break-a-behavior/      attacks the root declarations of a behavior
     build-a-command/
     build-a-dsl/           what the three DSLs share, and how to add a DSL
     build-an-endpoint/
