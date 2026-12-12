@@ -35,7 +35,7 @@ var (
 		State:         "pending",
 		Online:        true,
 		LastSeen:      &sampleSeen,
-		Fingerprint:   "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
+		Fingerprint:   "SHA256:1f53dea6dba17ae38388b931df5c6370076c8236018d6e8a2adecc8474ae93ef",
 		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
 		RequestedAt:   &sampleRequested,
 	}
@@ -50,7 +50,7 @@ var (
 				State:         "admitted",
 				Online:        true,
 				LastSeen:      &sampleSeen,
-				Fingerprint:   "SHA256:9a7c3e1b5d2f4a6c8e0b1d3f5a7c9e2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f1a3c",
+				Fingerprint:   "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
 				EncryptionKey: "BMZNeoFQM2Jn2FyzAJvsHXrFT1T8vNHfsPS1c09_uxIyhom9_kn_vJIRmuDL3MYmZjkWWwSbXSjzJEZOKzQrots",
 				AdmittedAt:    &sampleRequested,
 			},

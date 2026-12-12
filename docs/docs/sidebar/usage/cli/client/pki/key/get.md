@@ -23,7 +23,7 @@ The command prints:
 ```ansi
 $ osapi client pki key get
 [1;38;2;0;213;255mController key:[0m
-  [38;2;10;143;176mCurrent:[0m     SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a
+  [38;2;10;143;176mCurrent:[0m     SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4
   [38;2;10;143;176mNext:[0m        SHA256:9c2e41b07d3a8f6e5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5c
   [38;2;10;143;176mStarted at:[0m  2026-11-26 12:00:00
   [38;2;10;143;176mSwitch by:[0m   2026-11-27 12:00:00
@@ -39,7 +39,7 @@ With `--json`, the API's response:
 
 ```json
 {
-  "current": "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
+  "current": "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
   "next": "SHA256:9c2e41b07d3a8f6e5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5c",
   "started_at": "2026-11-26T12:00:00Z",
   "switch_by": "2026-11-27T12:00:00Z",

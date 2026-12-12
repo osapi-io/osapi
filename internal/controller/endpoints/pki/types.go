@@ -75,7 +75,7 @@ type RotateInput struct{}
 // Rotation is the controller's key and its rotation.
 type Rotation struct {
 	_         struct{}        `schema:"PKIKeyRotation" title:"Controller key"`
-	Current   string          `                                               json:"current"             doc:"The fingerprint of the key that the controller signs jobs with."                                                                                       example:"SHA256:1f53dea6"`
+	Current   string          `                                               json:"current"             doc:"The fingerprint of the key that the controller signs jobs with."                                                                                       example:"SHA256:9c1f2e3d"`
 	Next      string          `                                               json:"next,omitempty"      doc:"The fingerprint of the key that the controller switches to. Empty when no rotation is in progress."                                                    example:"SHA256:9c2e41b0"`
 	StartedAt time.Time       `                                               json:"started_at,omitzero" doc:"When the rotation started."`
 	SwitchBy  time.Time       `                                               json:"switch_by,omitzero"  doc:"When the controller switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent has the next key."                           label:"Switch by"`
