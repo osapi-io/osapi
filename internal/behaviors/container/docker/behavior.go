@@ -263,7 +263,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"than 0 is an answer, not a failure. It changes what the command changes, which "+
 			"osapi cannot tell, so it reports changed: true. Its permission is docker:exec, "+
 			"which only the admin role gets, apart from the docker:execute of start and stop. An agent with agent.command.enabled false refuses it, as it "+
-			"refuses a command.").
+			"refuses a command. The answer fits in the 1 MiB of output that the root broker "+
+			"keeps. A stream gets half of it, and the room that the other stream does not "+
+			"use. A stream that is longer ends with the line [N more bytes of output not "+
+			"kept].").
 		Example("Run a command", ExecInput{Name: name, Command: []string{"echo", "hello"}},
 			ExecResult{Stdout: "hello\n", Changed: true},
 			answers, made, created, started, details,
