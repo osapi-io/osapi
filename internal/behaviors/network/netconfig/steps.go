@@ -28,6 +28,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // ReadInput is the input of the read step: one of osapi's netplan files.
@@ -87,6 +88,29 @@ func ReadStep(
 	}
 
 	return ReadResult{Exists: true, Content: content, Mode: uint32(info.Mode().Perm())}, nil
+}
+
+// jobPattern is the ID of a job, a lowercase UUID.
+const jobPattern = `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`
+
+// checkpointStep is the step that destroys the checkpoint of NetworkManager
+// of a confirmed change. The rescue unit made it as root, so root destroys
+// it, and reads it from the directory of the rescue, not from the agent.
+func checkpointStep() behavior.Option {
+	return behavior.Privileged(rescue.CheckpointStep, CheckpointStep).
+		Describe("Destroy the checkpoint of NetworkManager of a confirmed change").
+		Arg("job", jobPattern)
+}
+
+// CheckpointStep destroys the checkpoint of the change of in.Job, as root.
+func CheckpointStep(
+	ctx context.Context,
+	h host.Host,
+	in rescue.CheckpointInput,
+) (rescue.CheckpointResult, error) {
+	destroyed, err := rescue.New(h.FS, nil).DestroyCheckpoint(ctx, in.Job)
+
+	return rescue.CheckpointResult{Destroyed: destroyed}, err
 }
 
 // ReadFile is the content and the mode of path, one of osapi's netplan
