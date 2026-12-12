@@ -93,8 +93,11 @@ const (
 // StatusTones maps a status word to its tone: green for ok, amber for
 // attention, red for wrong. The word is the first one in the cell,
 // lowercased, so "ok nats://localhost:4222" and "Ready" both match. A word
-// that is not here is plain. The catalog endpoint serves this map to the
-// UI, so a page and a terminal show a word in the same color.
+// that is not here is plain, such as requeue, the outcome of a reconcile
+// that waits in normal work. An ended reconcile is red: it does not run
+// again until its key changes, so a person must act on it. The catalog
+// endpoint serves this map to the UI, so a page and a terminal show a word
+// in the same color.
 var StatusTones = map[string]string{
 	"ok":              ToneOK,
 	"ready":           ToneOK,
@@ -105,6 +108,7 @@ var StatusTones = map[string]string{
 	"active":          ToneOK,
 	"enabled":         ToneOK,
 	"admitted":        ToneOK,
+	"done":            ToneOK,
 	"skipped":         ToneWarn,
 	"disabled":        ToneWarn,
 	"draining":        ToneWarn,
@@ -125,6 +129,7 @@ var StatusTones = map[string]string{
 	"rejected":        ToneErr,
 	"revoked":         ToneErr,
 	"refused":         ToneErr,
+	"ended":           ToneErr,
 }
 
 // toneStyles is the style of each tone.
