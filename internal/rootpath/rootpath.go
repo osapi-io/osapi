@@ -38,6 +38,7 @@ var paths = map[string]string{
 	"apt-get":                "/usr/bin/apt-get",
 	"kill":                   "/usr/bin/kill",
 	"netplan":                "/usr/sbin/netplan",
+	"nmcli":                  "/usr/bin/nmcli",
 	"shutdown":               "/usr/sbin/shutdown",
 	"sysctl":                 "/usr/sbin/sysctl",
 	"systemctl":              "/usr/bin/systemctl",

@@ -27,16 +27,18 @@ interface's own, `/etc/netplan/osapi-dns-<interface>.yaml`, on the Debian
 family. It validates the file with `netplan generate` on a copy of the config,
 and applies it as a pending change that the controller confirms
 ([pending changes](network-interface-management.md#a-change-is-pending-until-the-controller-confirms-it)).
-Thus DNS changes stay after a reboot, and the resolvers of each interface are
-separate. An update or a delete reports skipped in a container and on other
-platforms.
+On the other families, an update writes the servers and the search domains in
+the profile of osapi of the interface in NetworkManager, and loads and activates
+it as a pending change too. Thus DNS changes stay after a reboot, and the
+resolvers of each interface are separate. An update or a delete reports skipped
+in a container.
 
 The `--interface-name` parameter accepts
 [fact references](../node/system-facts.md). Use `@fact.interface.primary` to
 target the default route interface automatically. Use `--override-dhcp` to
 disable the DNS servers from DHCP, so that the host uses only the configured
 servers. Without it, the host uses the DHCP DNS servers and the configured
-servers together (the default of Netplan).
+servers together (the default of Netplan and of NetworkManager).
 
 :::note IPv6 Router Advertisement DNS
 

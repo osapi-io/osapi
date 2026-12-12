@@ -1,9 +1,10 @@
 # Network interface management
 
 osapi manages the network interface configuration and the static routes of
-managed hosts. It configures interfaces and routes with Netplan drop-in files.
-Thus the configuration stays after a reboot, and it works with the network
-management of Ubuntu.
+managed hosts. On the Debian family, it configures interfaces and routes with
+Netplan drop-in files. On the other families, it configures them with one
+profile of NetworkManager for each interface. Thus the configuration stays after
+a reboot, and it works with the network management of the host.
 
 ## How it works
 
@@ -22,9 +23,10 @@ of the main table that go out of the interface, through gohai on every platform:
 `ip route`. A route has its destination, gateway, interface, family, metric,
 `proto` (where it came from, such as `dhcp`, `kernel` or `static`) and scope.
 
-`create`, `update` and `delete` write a Netplan file of the interface's own on
-the Debian family, through the internal
-[netconfig behavior](../../reference/behaviors/internal/netconfig/netconfig.md):
+`create`, `update` and `delete` write through the internal
+[netconfig behavior](../../reference/behaviors/internal/netconfig/netconfig.md).
+On the Debian family, each behavior writes a Netplan file of the interface's
+own:
 
 - **Interfaces**: `osapi-{name}.yaml` has the addresses, DHCP, default gateways,
   MTU, MAC and Wake-on-LAN of the named interface. `dhcp4` and `dhcp6` are
@@ -61,36 +63,79 @@ Give the interface a definition of its own first. An interface that the host
 does not have is not found: `netplan status` lists only the interfaces that
 Netplan manages, so osapi reads the interfaces through gohai.
 
+### NetworkManager
+
+On Fedora, the RHEL family and SUSE, the three behaviors write one profile of
+osapi for each interface. NetworkManager does not merge profiles, and only one
+profile is active on an interface. The profile of `eth0` is `osapi-eth0`, in the
+keyfile `/etc/NetworkManager/system-connections/osapi-eth0.nmconnection`, with
+mode 0600. Its `autoconnect-priority` is 999, so NetworkManager selects it at
+boot before each other profile of the interface. Its UUID comes from its name,
+so the same parts give the same keyfile.
+
+At the first write to an interface, osapi reads the profile that is active on
+the interface with `nmcli --get-values`. This profile is the base: its type, its
+IP config of each family, its MTU and its MAC address. The keyfile keeps the
+base and the part of each behavior in its `[user]` group. osapi makes the
+profile from the base, and then from each part over it. A part sets only its own
+fields. When a part goes, its fields come from the base again. Thus a DNS write
+to an interface that DHCP configures keeps DHCP. NetworkManager takes no DNS of
+a family that the profile does not configure. Thus osapi refuses a DNS server of
+such a family, and puts the search domains on IPv6 when IPv4 has no config.
+
+osapi refuses a base that it cannot copy: a type other than ethernet or dummy, a
+port of a bond or a bridge, or 802.1X. It also refuses a DNS or route write to
+an interface with no active profile. Give the interface a config of osapi first,
+with `interface create`: a config part needs no base. A dummy has no base, and
+NetworkManager makes its link.
+
+After the write, the root broker runs `nmcli connection load` on the keyfile and
+`nmcli connection up id osapi-eth0`. If NetworkManager refuses the keyfile,
+osapi puts back the old content of the file, or removes a new file. When the
+last part of an interface goes, osapi removes the keyfile and loads its path.
+NetworkManager then drops the profile, removes a dummy that the profile made,
+and connects the interface with its next profile.
+
 ### A change is pending until the controller confirms it
 
-A netplan change can cut the host off from osapi, for example a route that takes
+A network change can cut the host off from osapi, for example a route that takes
 the path to the NATS server. Thus each interface, route and DNS write is a
 pending change:
 
-1. The agent asks the unit `osapi-netplan-check@<job>` to check the new config.
-   The unit runs as root: it runs `netplan generate --root-dir` on a copy of
-   `/etc/netplan` that it makes under `/run`. If netplan refuses it, nothing
-   changes, and the job returns the error.
+1. On the Debian family, the agent asks the unit `osapi-netplan-check@<job>` to
+   check the new config. The unit runs as root: it runs
+   `netplan generate --root-dir` on a copy of `/etc/netplan` that it makes under
+   `/run`. If netplan refuses it, nothing changes, and the job returns the
+   error. NetworkManager has no such check: step 3 loads the keyfile.
 2. The agent keeps a snapshot of each file that the change touches in
    `/var/lib/osapi/agent/pending/<job>/`, and starts the unit
    `osapi-rescue@<job>`, an instance of the template that `osapi install`
-   writes. The unit waits for the time of the rescue.
-3. The agent writes the file and runs `netplan apply`. The first result of the
-   job is `pending`, with the time of the rescue. If `netplan apply` fails, the
-   agent rolls the change back at once, and the job returns the error.
+   writes. The unit waits for the time of the rescue. On NetworkManager, the
+   unit first makes a checkpoint of the device of the interface over D-Bus. The
+   timeout of the checkpoint is the time of the rescue and 30 s more. A unit
+   that starts again uses the same checkpoint.
+3. The agent writes the file and runs `netplan apply`, or
+   `nmcli connection load` and `nmcli connection up`. The first result of the
+   job is `pending`, with the time of the rescue. If a command fails, the agent
+   rolls the change back at once, and the job returns the error.
 4. The controller confirms the change when it gets the pending result. The agent
    stops the unit, the record of the file becomes managed, and the job gets its
    final result, `ok`. The agent keeps the snapshot until the records are
    settled and the result is written, so a confirm that fails or comes again
    finishes. The chain of the job keeps the calls of the change and ends with
-   `pending confirm (changed)`.
+   `pending confirm (changed)`. On NetworkManager, the confirm also destroys the
+   checkpoint, through the step `checkpoint-destroy` of the root broker. If the
+   destroy fails, the next confirm tries again.
 5. If no confirm comes before the rescue time, the unit runs
    `osapi agent rescue --wait --job <job>`. It puts each file back and runs
    `netplan apply --state` with the config that the change tried. Thus netplan
-   also deletes an interface that the change added. When the agent reaches the
-   controller again, the job fails with `rolled back`, and the record keeps the
-   version that osapi managed before. The chain of the job ends with
-   `pending rollback (failed)`. Nothing applies the change again.
+   also deletes an interface that the change added. On NetworkManager, the unit
+   rolls the checkpoint back, puts each keyfile back, and loads it. If no
+   checkpoint rolls back, such as after a reboot, the unit also activates the
+   profile. When the agent reaches the controller again, the job fails with
+   `rolled back`, and the record keeps the version that osapi managed before.
+   The chain of the job ends with `pending rollback (failed)`. Nothing applies
+   the change again.
 
 The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
 `--rescue-after` on a write sets the time for that change, from 15s to 10m.
@@ -115,15 +160,18 @@ as declared calls of netconfig: see
 
 ### DNS delete
 
-The DNS behavior also supports delete: it removes the interface's own
-`/etc/netplan/osapi-dns-<interface>.yaml` and runs `netplan apply`. It returns
-`changed: true` if the file existed.
+The DNS behavior also supports delete. On the Debian family, it removes the
+interface's own `/etc/netplan/osapi-dns-<interface>.yaml` and runs
+`netplan apply`. On NetworkManager, it removes the DNS part from the profile of
+osapi of the interface. It returns `changed: true` if osapi had the DNS config.
 
 ## Safety features
 
-- **Validation with netplan generate.** All writes run `netplan generate` on a
-  copy of the config before they change the host. If netplan refuses it, the
-  config on the host does not change, and the job returns an error.
+- **Validation by the network program.** On the Debian family, all writes run
+  `netplan generate` on a copy of the config before they change the host. On
+  NetworkManager, `nmcli connection load` reads the keyfile, and osapi puts the
+  old keyfile back if NetworkManager refuses it. In each case the config on the
+  host does not change, and the job returns an error.
 - **A pending change and its rescue.** A change that cuts the host off from
   osapi rolls back on the host by itself, and its job fails.
 - **Protection of the default route.** The route behavior does not write a
@@ -238,8 +286,8 @@ Skipped and failed hosts appear with their error in the output.
 ## Container behavior
 
 Interface and route writes return `status: skipped` inside containers. List and
-get read the container's own interfaces and routes. Netplan requires direct host
-access and is not available in standard container environments.
+get read the container's own interfaces and routes. Netplan and NetworkManager
+require direct host access, and a standard container does not have them.
 
 ## Related
 

@@ -91,7 +91,7 @@ export const getDeleteNodeInterfaceRouteUrl = (hostname: string,
 }
 
 /**
- * Drops the route from the interface's netplan file and applies what is left; the last route removes the file. A route osapi does not have does not change.
+ * Drops the route from the interface's netplan file, or from its profile of NetworkManager, and applies what is left; the last route removes the netplan file. A route osapi does not have does not change.
  * @summary Drop a route that osapi wrote
  */
 export const deleteNodeInterfaceRoute = async (hostname: string,
@@ -232,7 +232,7 @@ export const getPostNodeInterfaceRouteUrl = (hostname: string,
 }
 
 /**
- * Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en*, is refused, because the route would go on each interface the match takes. It runs on the Debian family, and elsewhere, and in a container, reports skipped.
+ * Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en*, is refused, because the route would go on each interface the match takes. On the families with NetworkManager, the route goes in the profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it reports skipped.
  * @summary Add a static route to an interface
  */
 export const postNodeInterfaceRoute = async (hostname: string,
@@ -303,7 +303,7 @@ export const getPutNodeInterfaceRouteUrl = (hostname: string,
 }
 
 /**
- * Writes the route over the one osapi has to the same destination, and applies it. A destination osapi has no route to is not found: create adds it.
+ * Writes the route over the one osapi has to the same destination, in the netplan file or in the profile of NetworkManager of the interface, and applies it. A destination osapi has no route to is not found: create adds it.
  * @summary Change the gateway or the metric of a route
  */
 export const putNodeInterfaceRoute = async (hostname: string,

@@ -60,6 +60,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A route, in the profile of NetworkManager\" is run",
+			args: []string{"node", "interface", "route", "create", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24", "--via", "198.51.100.1"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   "{\"destination\":\"203.0.113.0/24\",\"via\":\"198.51.100.1\"}",
+			},
+		},
+		{
 			name: "when the example \"A route osapi already has\" is run",
 			args: []string{"node", "interface", "route", "create", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24", "--via", "198.51.100.1"},
 			want: commandtest.Request{
@@ -78,6 +87,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A new gateway, in the profile of NetworkManager\" is run",
+			args: []string{"node", "interface", "route", "update", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24", "--via", "198.51.100.2", "--metric", "10"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   "{\"destination\":\"203.0.113.0/24\",\"via\":\"198.51.100.2\",\"metric\":10}",
+			},
+		},
+		{
 			name: "when the example \"One of two routes\" is run",
 			args: []string{"node", "interface", "route", "delete", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24"},
 			want: commandtest.Request{
@@ -88,6 +106,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 		},
 		{
 			name: "when the example \"The last route\" is run",
+			args: []string{"node", "interface", "route", "delete", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   "{\"destination\":\"203.0.113.0/24\"}",
+			},
+		},
+		{
+			name: "when the example \"One of two routes, in the profile of NetworkManager\" is run",
 			args: []string{"node", "interface", "route", "delete", "--target", "server1", "--name", "osapi0", "--destination", "203.0.113.0/24"},
 			want: commandtest.Request{
 				Method: "DELETE",

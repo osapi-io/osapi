@@ -392,6 +392,50 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"2001:db8:1::/48","hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A route, in the profile of NetworkManager\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.1"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.create",
+				route.CreateInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+					Via:         "198.51.100.1",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A route, in the profile of NetworkManager\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.1"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"route.create",
+				route.CreateInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+					Via:         "198.51.100.1",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A route osapi already has\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -791,6 +835,52 @@ func (s *APIPublicTestSuite) TestUpdate() {
 		},
 		{
 			Name: "when the example \"A new gateway and metric\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.2","metric":10}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"route.update",
+				route.UpdateInput{
+					Destination: "203.0.113.0/24",
+					Metric:      10,
+					Name:        "osapi0",
+					Via:         "198.51.100.2",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"A new gateway, in the profile of NetworkManager\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.2","metric":10}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.update",
+				route.UpdateInput{
+					Destination: "203.0.113.0/24",
+					Metric:      10,
+					Name:        "osapi0",
+					Via:         "198.51.100.2",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A new gateway, in the profile of NetworkManager\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/interface/osapi0/route",
@@ -1215,6 +1305,48 @@ func (s *APIPublicTestSuite) TestDelete() {
 		},
 		{
 			Name: "when the example \"The last route\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/_all/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"route.delete",
+				route.DeleteInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"One of two routes, in the profile of NetworkManager\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.delete",
+				route.DeleteInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+				},
+				servertest.Completed("server1", `{"destination":"203.0.113.0/24","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"destination":"203.0.113.0/24","hostname":"server1","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"One of two routes, in the profile of NetworkManager\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/interface/osapi0/route",

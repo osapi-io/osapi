@@ -46,3 +46,9 @@ func ExportOthers(
 ) string {
 	return d.others(name)
 }
+
+// ExportNewLinux exposes newLinux for testing.
+var ExportNewLinux = newLinux
+
+// ExportNMValues exposes nmValues for testing.
+var ExportNMValues = nmValues

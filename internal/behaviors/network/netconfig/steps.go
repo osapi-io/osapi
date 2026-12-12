@@ -31,13 +31,14 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
-// ReadInput is the input of the read step: one of osapi's netplan files.
+// ReadInput is the input of the read step: one of osapi's netplan files or
+// keyfiles.
 type ReadInput struct {
 	Path string `json:"path"`
 }
 
-// ReadResult is the output of the read step. netplan keeps its files 0600
-// and root's, so the agent reads osapi's own files through it.
+// ReadResult is the output of the read step. osapi keeps its netplan files
+// and keyfiles 0600 and root's, so the agent reads them through it.
 type ReadResult struct {
 	// Exists is false when the host has no such file.
 	Exists bool `json:"exists"`
@@ -47,21 +48,22 @@ type ReadResult struct {
 	Mode uint32 `json:"mode"`
 }
 
-// readPattern is a file of osapi in /etc/netplan. The step checks it with
-// own as well.
-const readPattern = `/etc/netplan/osapi-[A-Za-z0-9._-]{1,200}\.yaml`
+// readPattern is a file of osapi in /etc/netplan, or a keyfile of osapi of
+// NetworkManager. The step checks it with own as well.
+const readPattern = `/etc/netplan/osapi-[A-Za-z0-9._-]{1,200}\.yaml|` +
+	`/etc/NetworkManager/system-connections/osapi-[A-Za-z0-9._-]{1,200}\.nmconnection`
 
-// readStep is the read step of osapi's netplan files.
+// readStep is the read step of osapi's netplan files and keyfiles.
 func readStep() behavior.Option {
 	return behavior.Privileged("read", ReadStep).
-		Describe("Read a netplan file that osapi wrote").
+		Describe("Read a netplan file or a keyfile that osapi wrote").
 		Arg("path", readPattern).
 		// The files are 0600 and root's.
 		Needs("CAP_DAC_READ_SEARCH").
 		Read()
 }
 
-// ReadStep reads one of osapi's netplan files as root. It refuses a path
+// ReadStep reads one of osapi's netplan files or keyfiles as root. It refuses a path
 // that is not a regular file, such as a link, as the filesystem of the step
 // does.
 func ReadStep(
@@ -114,7 +116,7 @@ func CheckpointStep(
 }
 
 // ReadFile is the content and the mode of path, one of osapi's netplan
-// files: through the read step when the host has a root broker, else from
+// files or keyfiles: through the read step when the host has a root broker, else from
 // the filesystem of h. A file that is not there is fs.ErrNotExist.
 func ReadFile(
 	ctx context.Context,

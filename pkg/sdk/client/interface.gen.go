@@ -98,9 +98,14 @@ type InterfaceCreateInput struct {
 // false unless given, so the interface has only the addresses given. An
 // interface that a match defines, such as cloud-init's all for en*, is
 // refused, because the config would change each interface the match takes, now
-// and later. An interface osapi already configures does not change: update
-// replaces its config. It runs on the Debian family, and elsewhere, and in a
-// container, reports skipped.
+// and later. On the families with NetworkManager, the config goes in a profile
+// of osapi of the interface, such as osapi-osapi0 in
+// /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0,
+// which nmcli connection load reads and nmcli connection up activates:
+// NetworkManager makes a dummy. An ethernet with a profile of type bond,
+// bridge or VLAN, or a port, is refused. An interface osapi already configures
+// does not change: update replaces its config. In a container it reports
+// skipped.
 //
 // It sends POST /api/node/{hostname}/interface/{name}, and needs the
 // permission interface:write.
@@ -157,8 +162,9 @@ type InterfaceUpdateInput struct {
 // Writes the interface's netplan file over the one osapi has, as create writes
 // it, and applies it. Without type dummy, the config goes in the section that
 // netplan status gives, which is dummy-devices for a dummy, so a dummy stays a
-// dummy. An interface osapi does not configure is not found: create configures
-// it.
+// dummy. On the families with NetworkManager, writes the config part of the
+// profile of osapi of the interface, and loads and activates it. An interface
+// osapi does not configure is not found: create configures it.
 //
 // It sends PUT /api/node/{hostname}/interface/{name}, and needs the permission
 // interface:write.
@@ -187,7 +193,10 @@ type InterfaceDeleteInput struct {
 //
 // Removes the interface's netplan file and applies what is left. netplan apply
 // leaves the link of a dummy, so delete then deletes the link with ip link
-// delete. An interface osapi does not configure does not change.
+// delete. On the families with NetworkManager, drops the config part from the
+// profile of osapi of the interface. A profile with no other part goes, and
+// NetworkManager removes the dummy that it made. An interface osapi does not
+// configure does not change.
 //
 // It sends DELETE /api/node/{hostname}/interface/{name}, and needs the
 // permission interface:write.

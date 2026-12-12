@@ -11,9 +11,13 @@ dummy-devices, and netplan apply makes it, so the host need not have it.
 dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless
 given, so the interface has only the addresses given. An interface that a match
 defines, such as cloud-init's all for en\*, is refused, because the config would
-change each interface the match takes, now and later. An interface osapi already
-configures does not change: update replaces its config. It runs on the Debian
-family, and elsewhere, and in a container, reports skipped.
+change each interface the match takes, now and later. On the families with
+NetworkManager, the config goes in a profile of osapi of the interface, such as
+osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection
+for osapi0, which nmcli connection load reads and nmcli connection up activates:
+NetworkManager makes a dummy. An ethernet with a profile of type bond, bridge or
+VLAN, or a port, is refused. An interface osapi already configures does not
+change: update replaces its config. In a container it reports skipped.
 
 ```bash
 osapi client node interface create [flags]
@@ -27,6 +31,9 @@ osapi client node interface create --target web-01 --name osapi0 --type dummy --
 
 # Each setting
 osapi client node interface create --target web-01 --name osapi0 --type dummy --dhcp6 --addresses 2001:db8::5/64 --mtu 9000 --mac-address 52:54:00:aa:bb:cc
+
+# A dummy interface with a static address, which NetworkManager makes
+osapi client node interface create --target web-01 --name osapi0 --type dummy --addresses 198.51.100.5/24
 
 # An interface the host has
 osapi client node interface create --target web-01 --name eth1 --dhcp4 --wakeonlan
@@ -94,6 +101,49 @@ On each host, where one cannot run it:
 
 ```ansi
 $ osapi client node interface create --target _all --name osapi0 --type dummy --dhcp6 --addresses 2001:db8::5/64 --mtu 9000 --mac-address 52:54:00:aa:bb:cc
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapi0[0m
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  [1mosapi0[0m
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "name": "osapi0",
+      "status": "ok"
+    }
+  ]
+}
+```
+
+A dummy interface with a static address, which NetworkManager makes, on one
+host:
+
+```ansi
+$ osapi client node interface create --target web-01 --name osapi0 --type dummy --addresses 198.51.100.5/24
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapi0[0m
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node interface create --target _all --name osapi0 --type dummy --addresses 198.51.100.5/24
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mNAME[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  [1mosapi0[0m
@@ -207,11 +257,12 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                 | On the host                                                                                                                                                                                                                                                                              |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A dummy interface with a static address | writes `/etc/netplan/osapi-osapi0.yaml`: `network:\n  version: 2\n  dummy-devices:\n    osapi0:\n      dhcp4: false\n      dhcp6: false\n      addresses:\n        - 198.51.100.5/24`; runs `netplan generate`; runs `netplan apply`                                                     |
-| Each setting                            | writes `/etc/netplan/osapi-osapi0.yaml`: `network:\n  version: 2\n  dummy-devices:\n    osapi0:\n      dhcp4: false\n      dhcp6: true\n      addresses:\n        - 2001:db8::5/64\n      mtu: 9000\n      macaddress: 52:54:00:aa:bb:cc`; runs `netplan generate`; runs `netplan apply` |
-| An interface the host has               | writes `/etc/netplan/osapi-eth1.yaml`: `network:\n  version: 2\n  ethernets:\n    eth1:\n      dhcp4: true\n      dhcp6: false\n      wakeonlan: true`; runs `netplan generate`; runs `netplan apply`                                                                                    |
+| Example                                                             | On the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A dummy interface with a static address                             | writes `/etc/netplan/osapi-osapi0.yaml`: `network:\n  version: 2\n  dummy-devices:\n    osapi0:\n      dhcp4: false\n      dhcp6: false\n      addresses:\n        - 198.51.100.5/24`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Each setting                                                        | writes `/etc/netplan/osapi-osapi0.yaml`: `network:\n  version: 2\n  dummy-devices:\n    osapi0:\n      dhcp4: false\n      dhcp6: true\n      addresses:\n        - 2001:db8::5/64\n      mtu: 9000\n      macaddress: 52:54:00:aa:bb:cc`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                             |
+| A dummy interface with a static address, which NetworkManager makes | runs `nmcli connection load /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`; runs `nmcli connection up id osapi-osapi0`; writes `/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`: `[connection]\nid=osapi-osapi0\nuuid=dac5671b-718f-5fe6-a96a-2710cad5ea49\ntype=dummy\ninterface-name=osapi0\nautoconnect-priority=999\n\n[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\n\n[ipv6]\nmethod=ignore\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\nosapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}\nosapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}` |
+| An interface the host has                                           | writes `/etc/netplan/osapi-eth1.yaml`: `network:\n  version: 2\n  ethernets:\n    eth1:\n      dhcp4: true\n      dhcp6: false\n      wakeonlan: true`; runs `netplan generate`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 The command fails in these cases:
 
