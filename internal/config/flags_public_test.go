@@ -84,9 +84,9 @@ func (s *FlagsPublicTestSuite) TestBindFlags() {
 		},
 		{
 			name: "when the key is a bool, the flag is one",
-			key:  "agent.command.enabled",
+			key:  "agent.metrics.enabled",
 			validateFunc: func(fs *pflag.FlagSet, wired error) {
-				f := fs.Lookup(config.FlagName("agent.command.enabled"))
+				f := fs.Lookup(config.FlagName("agent.metrics.enabled"))
 				s.Require().NotNil(f)
 				s.NoError(wired)
 				s.Equal("bool", f.Value.Type())

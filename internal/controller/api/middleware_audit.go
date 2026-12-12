@@ -27,6 +27,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -37,6 +38,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -320,6 +322,9 @@ func isMutatingMethod(
 	return false
 }
 
+// routeParam is a parameter of a route of echo, such as :hostname.
+var routeParam = regexp.MustCompile(`:([A-Za-z_][A-Za-z0-9_]*)`)
+
 // summarizeRequest reads the request body, restores it for the handler, and
 // returns what the audit log should keep of it.
 //
@@ -360,5 +365,10 @@ func summarizeRequest(
 		return fmt.Sprintf("[body over %d bytes, not recorded]", maxAuditBodyBytes)
 	}
 
-	return audit.Summarize(body, req.Header.Get("Content-Type"))
+	// The route of echo names a parameter :name; the route of a behavior
+	// names it {name}.
+	route := routeParam.ReplaceAllString(c.Path(), "{$1}")
+	digests := behavior.DigestFields()[req.Method+" "+route]
+
+	return audit.Summarize(body, req.Header.Get("Content-Type"), digests)
 }

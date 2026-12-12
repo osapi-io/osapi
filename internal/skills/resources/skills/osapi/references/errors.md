@@ -17,4 +17,8 @@ Under `--json`, a failure writes one document to stderr:
 | `fatal`                | the CLI could not start, usually its config file; `details` says which                                     |
 
 A host that failed inside a successful command is not here: it is a result row
-with `status: failed` and its own `error`.
+with `status: failed` and its own `error`. A row of `command exec`,
+`command shell` or `docker exec` with
+`command execution is not enabled on this host` is a host whose enabled list
+does not name `command`. An admin fixes it on the host, as root:
+`sudo osapi agent privileged enable --name command`.

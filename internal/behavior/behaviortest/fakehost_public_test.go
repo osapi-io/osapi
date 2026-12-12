@@ -70,6 +70,8 @@ func (p probe) run(
 		return fmt.Sprintf("%s exit=%d", out.Stdout, out.ExitCode), nil
 	case "name":
 		return p.h.Name(), nil
+	case "commands":
+		return fmt.Sprint(p.h.RunsCommands()), nil
 	case "shadow":
 		_, _ = p.h.FS.ReadFile("/etc/shadow")
 
@@ -128,6 +130,11 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 		declared []string
 		wantErr  string
 	}{
+		{
+			name: "when a method asks, the fake host runs a caller's command",
+			in:   probeIn{Op: "commands"},
+			want: "true",
+		},
 		{
 			name:    "when a command is given input, it is recorded",
 			in:      probeIn{Op: "stdin"},

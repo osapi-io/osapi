@@ -713,19 +713,6 @@ func runAgainst(
 	return finish(runPrepared(m))
 }
 
-// skipIfCommandOff skips a command test when the agent has
-// agent.command.enabled off, as the lab's agents do. The suite's own agent
-// has it on.
-func skipIfCommandOff(
-	t *testing.T,
-	output string,
-) {
-	t.Helper()
-	if strings.Contains(output, "command execution is disabled") {
-		t.Skip("the agent has agent.command.enabled off")
-	}
-}
-
 // confirmed waits for the controller's confirm of a write whose rows are
 // pending: a netplan change is pending until the controller confirms it, in
 // a few seconds. Each pending row then gets the final status of its job, ok

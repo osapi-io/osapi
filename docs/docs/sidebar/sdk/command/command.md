@@ -30,8 +30,11 @@ Run a program with its arguments.
 Runs the program with its arguments, each one word, with no shell between them:
 a ; or a | in an argument is that character. It answers with standard output and
 standard error apart, the exit code and the duration. A program that exits
-non-zero is a result, not an error. Only the admin role may run it, and the
-agent runs it only where agent.command.enabled is true.
+non-zero is a result, not an error. It runs as root through the root broker, on
+a host whose enabled list names command (osapi agent privileged enable --name
+command). Only the admin role may run it. The audit entry and the answer of job
+get and job list keep only the length and the SHA-256 of the JSON of the
+arguments.
 
 It sends `POST /api/node/{hostname}/command/exec`, and needs the permission
 `command:execute`.
@@ -78,7 +81,8 @@ Run a command line through /bin/sh -c.
 Runs the command line through /bin/sh -c, so pipes, redirects and variables
 work. It answers as exec does. Its permission is command:shell, apart from
 exec's command:execute: a token that may run a program may not open a shell.
-Only the admin role gets it.
+Only the admin role gets it. The audit entry and the answer of job get and job
+list keep only the length and the SHA-256 of the command line.
 
 It sends `POST /api/node/{hostname}/command/shell`, and needs the permission
 `command:shell`.
@@ -103,12 +107,12 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CommandExecInput
 
-| Field     | Type       | Description                                                       |
-| --------- | ---------- | ----------------------------------------------------------------- |
-| `Args`    | `[]string` | Its arguments, each one word, such as -la /tmp.                   |
-| `Command` | `string`   | The program, a name on the agent's PATH or a path, such as ls.    |
-| `Cwd`     | `string`   | The directory to run it in; the agent's own when empty.           |
-| `Timeout` | `int`      | Seconds to let it run before it is stopped, up to 300; 30 when 0. |
+| Field     | Type       | Description                                                                                                                                 |
+| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Args`    | `[]string` | Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON. |
+| `Command` | `string`   | The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB.                              |
+| `Cwd`     | `string`   | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB.                                                      |
+| `Timeout` | `int`      | Seconds to let it run before it is stopped, up to 300; 30 when 0.                                                                           |
 
 ### CommandResult
 
@@ -125,11 +129,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CommandShellInput
 
-| Field     | Type     | Description                                                                |
-| --------- | -------- | -------------------------------------------------------------------------- |
-| `Command` | `string` | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log. |
-| `Cwd`     | `string` | The directory to run it in; the agent's own when empty.                    |
-| `Timeout` | `int`    | Seconds to let it run before it is stopped, up to 300; 30 when 0.          |
+| Field     | Type     | Description                                                                                                                                            |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Command` | `string` | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256. |
+| `Cwd`     | `string` | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB.                                                                 |
+| `Timeout` | `int`    | Seconds to let it run before it is stopped, up to 300; 30 when 0.                                                                                      |
 
 ### RowStatus
 

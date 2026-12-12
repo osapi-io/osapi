@@ -289,7 +289,6 @@
 (optional osapi_agent_read_var_t_sock_file (allow osapi_agent_t var_t (sock_file (getattr))))
 (optional osapi_agent_run_bin_t_file (allow osapi_agent_t bin_t (file (getattr open read execute execute_no_trans map))))
 (optional osapi_agent_run_container_runtime_exec_t_file (allow osapi_agent_t container_runtime_exec_t (file (getattr open read execute execute_no_trans map))))
-(optional osapi_agent_run_exec_type_file (allow osapi_agent_t exec_type (file (getattr open read execute execute_no_trans map))))
 (optional osapi_agent_run_hostname_exec_t_file (allow osapi_agent_t hostname_exec_t (file (getattr open read execute execute_no_trans map))))
 (optional osapi_agent_run_ifconfig_exec_t_file (allow osapi_agent_t ifconfig_exec_t (file (getattr open read execute execute_no_trans map))))
 (optional osapi_agent_run_rpm_exec_t_file (allow osapi_agent_t rpm_exec_t (file (getattr open read execute execute_no_trans map))))

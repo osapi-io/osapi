@@ -237,6 +237,24 @@ func (s *SetupPublicTestSuite) TestNewBehaviorHost() {
 				s.Equal("web-02", h.Name())
 			},
 		},
+		{
+			name: "the host runs a caller's command when the enabled list names command, read at each call",
+			validateFunc: func(h host.Host) {
+				defer agent.ResetPreflight()
+				agent.SetPreflightHost(nil, func() ([]string, error) {
+					return []string{"sysctl", "command"}, nil
+				})
+				s.True(h.RunsCommands())
+				agent.SetPreflightHost(nil, func() ([]string, error) {
+					return []string{"sysctl"}, nil
+				})
+				s.False(h.RunsCommands())
+				agent.SetPreflightHost(nil, func() ([]string, error) {
+					return nil, errors.New("only root may own and write the enabled list")
+				})
+				s.False(h.RunsCommands())
+			},
+		},
 	}
 
 	for _, tc := range tests {

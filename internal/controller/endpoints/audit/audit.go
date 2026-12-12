@@ -67,13 +67,16 @@ var Group = endpoint.Register(endpoint.Define(
 		Describe("List audit log entries").
 		Explain("Returns a paginated list of audit log entries, newest first. A token with a "+
 			"target scope gets only the entries of requests to a target in its scope, and the "+
-			"total includes only those entries.").
+			"total includes only those entries. The arguments of command exec and the command "+
+			"line of command shell are only their length and their SHA-256.").
 		Returns("List of audit entries.").
 		Command("List audit log entries",
 			"The list shows recent API activity: the user, the HTTP method, the path,\n"+
 				"the response status and the duration. The filters narrow it: --writes\n"+
 				"for the requests that change something, --user, --operation for text of\n"+
-				"the operation ID or the path, and --status.").
+				"the operation ID or the path, and --status. The arguments of command exec\n"+
+				"and the command line of command shell are only their length and their\n"+
+				"SHA-256.").
 		Example("").
 		Prints(sampleList).
 		Example("--limit 10 --offset 20").
@@ -96,12 +99,15 @@ var Group = endpoint.Register(endpoint.Define(
 			"when the request names none. next is the after of the page that follows, and "+
 			"it is empty on the last page. A page holds only its own entries, so an export "+
 			"of a large log does not hold all of it. A token with a target scope gets only "+
-			"the entries of requests to a target in its scope.").
+			"the entries of requests to a target in its scope. The arguments of command exec "+
+			"and the command line of command shell are only their length and their SHA-256.").
 		Returns("A page of the audit entries.").
 		Command("Show each audit log entry, a page at a time",
 			"The command reads each page, and prints each page as it reads it. With\n"+
-				"--json, each page is one JSON document. To save them, send the JSON to\n"+
-				"a file: osapi client audit export --json > audit.json").
+				"--json, each page is one JSON document. The arguments of command exec\n"+
+				"and the command line of command shell are only their length and their\n"+
+				"SHA-256. To save the pages, send the JSON to a file:\n"+
+				"osapi client audit export --json > audit.json").
 		Example("").
 		Prints(sampleExport).
 		Example("--json").
@@ -114,7 +120,9 @@ var Group = endpoint.Register(endpoint.Define(
 		ID("GetAuditLogByID").
 		Describe("Get a single audit log entry").
 		Explain("Returns a single audit log entry by ID. An entry of a request to a target "+
-			"outside the target scope of the token is not found.").
+			"outside the target scope of the token is not found. The arguments of command "+
+			"exec and the command line of command shell are only their length and their "+
+			"SHA-256.").
 		Returns("Audit entry found.").
 		Command("Get a single audit log entry", "").
 		Example("--id 550e8400-e29b-41d4-a716-446655440000").

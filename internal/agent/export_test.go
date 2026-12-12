@@ -555,7 +555,7 @@ func ExportNewBehaviorHost(
 ) behaviorHost.Host {
 	e := hostEnv{log: slog.Default(), fs: memfs.New()}
 
-	return newBehaviorHost(e, config.Config{}, &agentFacts{agent: a})
+	return newBehaviorHost(e, &agentFacts{agent: a})
 }
 
 // ExportAgentMachineID returns the machine ID that a behavior's host reads,

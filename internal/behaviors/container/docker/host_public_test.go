@@ -124,7 +124,9 @@ func (s *HostPublicTestSuite) provider(
 	if expect != nil {
 		expect(m, root)
 	}
-	p, err := docker.NewCLI(host.Host{Exec: m, Escalator: esc, CommandEnabled: enabled})
+	p, err := docker.NewCLI(host.Host{
+		Exec: m, Escalator: esc, CommandEnabled: func() bool { return enabled },
+	})
 	s.Require().NoError(err)
 
 	return p
@@ -390,7 +392,7 @@ func (s *HostPublicTestSuite) TestCreate() {
 		s.ErrorIs(err, boom)
 	})
 	// A create with a command or a bind mount runs a command on the host as
-	// root, so an agent that runs no caller's command refuses it
+	// root, so a host whose enabled list does not name command refuses it
 	// (GHSA-5wjc-r9cp-cx5x).
 	commandsOff := []struct {
 		name         string
@@ -498,11 +500,11 @@ func (s *HostPublicTestSuite) TestExec() {
 		validateFunc func()
 	}{
 		{
-			name: "an agent that runs no caller's command refuses it",
+			name: "a host whose enabled list does not name command refuses it",
 			validateFunc: func() {
 				_, err := s.provider("running", false, nil).
 					Exec(ctx, docker.ExecInput{Name: "web", Command: []string{"id"}})
-				s.ErrorContains(err, "agent.command.enabled")
+				s.ErrorContains(err, "osapi agent privileged enable --name command")
 			},
 		},
 		{

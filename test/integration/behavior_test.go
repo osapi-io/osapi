@@ -161,7 +161,6 @@ func (s *BehaviorSmokeSuite) output(
 	}
 	s.T().Log(stdout)
 	s.Require().NoError(parseJSON(stdout, &body))
-	skipIfCommandOff(s.T(), stdout)
 	confirmed(stdout, body.Results)
 	for _, r := range body.Results {
 		s.T().Logf("%s: %v", strings.Join(args, " "), r)

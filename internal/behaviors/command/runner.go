@@ -27,20 +27,22 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// runner runs commands through the agent's executor, as its own user, on
-// each platform.
+// Name is the name of the behavior.
+const Name = "command"
+
+// runner sends each command to the root broker, which runs it as root with
+// the step run, in a transient unit. It runs nothing as the agent: the agent
+// reads its key and its NATS credentials, so a command as the agent could
+// act as the agent.
 type runner struct {
-	exec host.Exec
-	// enabled is agent.command.enabled: the runner refuses each command
-	// when it is false.
-	enabled bool
+	h host.Host
 }
 
 // newRunner is the provider on each platform.
 func newRunner(
 	h host.Host,
 ) (Provider, error) {
-	return &runner{exec: h.Exec, enabled: h.CommandEnabled}, nil
+	return &runner{h: h}, nil
 }
 
 // Exec runs in.Command with in.Args, with no shell.
@@ -48,7 +50,10 @@ func (r *runner) Exec(
 	ctx context.Context,
 	in ExecInput,
 ) (Result, error) {
-	return r.run(ctx, in.Command, in.Args, in.Cwd, in.Timeout)
+	return r.run(
+		ctx,
+		RunStepInput{Program: in.Command, Args: in.Args, Cwd: in.Cwd, Timeout: in.Timeout},
+	)
 }
 
 // Shell runs in.Command through /bin/sh -c.
@@ -56,27 +61,27 @@ func (r *runner) Shell(
 	ctx context.Context,
 	in ShellInput,
 ) (Result, error) {
-	return r.run(ctx, shell, []string{"-c", in.Command}, in.Cwd, in.Timeout)
+	return r.run(ctx, RunStepInput{
+		Program: shell, Args: []string{"-c", in.Command}, Cwd: in.Cwd, Timeout: in.Timeout,
+	})
 }
 
 // shell is the program that runs a command line.
 const shell = "/bin/sh"
 
-// run runs name with args and is what it did. A command that exits non-zero
-// is a result; only a command that cannot start is an error.
+// run sends in to the step run, on a host whose enabled list names command.
+// A command that exits non-zero is a result; only a command that cannot
+// start, or a refusal of the broker, is an error.
 func (r *runner) run(
 	ctx context.Context,
-	name string,
-	args []string,
-	cwd string,
-	timeout int,
+	in RunStepInput,
 ) (Result, error) {
-	if !r.enabled {
+	if !r.h.RunsCommands() {
 		return Result{}, host.ErrCommandDisabled
 	}
-	out, err := r.exec.RunCmdFull(ctx, name, args, cwd, timeout)
+	out, err := host.Escalate[RunStepResult](ctx, r.h, Name, "run", in)
 	if err != nil {
-		return Result{}, fmt.Errorf("run %s: %w", name, err)
+		return Result{}, fmt.Errorf("run %s: %w", in.Program, err)
 	}
 
 	return Result{

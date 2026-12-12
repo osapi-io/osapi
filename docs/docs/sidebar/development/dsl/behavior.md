@@ -778,13 +778,19 @@ Use: For a write, such as systemctl start or apt-get install, and for a read of
 what is not a fact of the host, with .NotAFact. A read of a fact goes through
 h.Sources().
 
-### `h.CommandEnabled bool`
+### `h.CommandEnabled func() bool`
 
-The agent's agent.command.enabled: false refuses each command that a caller
-names. The tests give true.
+Whether the enabled list of the root broker names command, read at each call:
+false refuses each command that a caller names. The tests give true.
 
 Use: In a method that runs a command the caller names, such as docker exec:
 refuse the call when it is false, as the command DSL does.
+
+### `h.RunsCommands() bool`
+
+h.CommandEnabled, and false on a host that has none, such as the host of a step.
+
+Use: In place of h.CommandEnabled, which a host can leave nil.
 
 ### `h.Sources() source.Sources`
 
@@ -1009,6 +1015,18 @@ recorded without it.
 
 Use: On the field that names the item, when the method has no key, and on other
 fields a trace must show.
+
+### `audit:"digest"`
+
+Keeps only the length and the SHA-256 of the input field in the records of the
+controller: the audit entry of the request and the answer of job get and job
+list. A field that is not a string has one SHA-256 of its JSON, so a list has
+one SHA-256 for all of its items. The tag rule fails another value, and a field
+that is also telemetry:"attr".
+
+Use: On an input that can hold a secret and that the method must keep whole,
+such as the arguments of command exec. Use secret.Value for a value that is only
+a secret.
 
 ### `form:"text"`
 

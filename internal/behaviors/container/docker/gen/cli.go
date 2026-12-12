@@ -54,7 +54,7 @@ var dockerCreateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Create a container\n  osapi client node docker create --target web-01 --name osapitest --image alpine:3.20 --command sleep --command 300\n\n  # A container that the host has\n  osapi client node docker create --target web-01 --name osapitest --image alpine:3.20 --command sleep --command 300",
-	Long:    "Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. An agent with agent.command.enabled false refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker's standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.",
+	Long:    "Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. A host whose enabled list does not name command refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker's standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")
@@ -139,7 +139,7 @@ var dockerExecCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  # Run a command\n  osapi client node docker exec --target web-01 --name osapitest --command echo --command hello",
-	Long:    "Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. An agent with agent.command.enabled false refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].",
+	Long:    "Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. A host whose enabled list does not name command (osapi agent privileged enable --name command) refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")

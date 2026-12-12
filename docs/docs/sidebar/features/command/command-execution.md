@@ -66,17 +66,36 @@ references.
 
 ## Security model
 
-**Command execution is off by default.** The agent refuses each `exec` and
-`shell` job until you set `agent.command.enabled: true`. The agent makes this
-check, not the API. Thus a job that gets to the agent without the API is refused
-too.
+**Command execution is off by default.** A command runs only on a host where an
+admin enabled the `command` behavior of the root broker. The agent reads the
+enabled list at each job, so an enable has an effect at the next job. The root
+broker reads the list again. Thus a job that gets to the agent without the API
+is refused too.
 
-A command runs as the user of the agent. If the agent runs as root, each command
-runs as root. Turn it on only on hosts where that is acceptable.
+A command runs as root, in a transient unit of the root broker, never as the
+user of the agent. The unit keeps each capability, and turns off each setting of
+the sandbox that a behavior can turn off. Turn it on only on hosts where a root
+command is acceptable. A command in its unit:
 
-> **Upgrade note.** Before this release, command execution was always on. After
-> an upgrade, `exec`, `shell` and container `exec` jobs fail until you set
-> `agent.command.enabled: true` on each agent that must run them.
+- sees its own `/tmp`, not the `/tmp` of the host
+- cannot write a cgroup, and cannot open a packet socket, so `tcpdump` fails
+- runs in `/` when you give no directory
+- has `HOME=/tmp` and the `PATH` that systemd gives a service, not the
+  environment of the agent
+- runs for at most 300 seconds
+- ends with each process that it starts, also a process in the background. To
+  keep a process, start it in a unit of its own, such as with `systemd-run`
+
+The audit entry of the request keeps only the length and the SHA-256 of the
+command line of `shell`, and of the JSON of the arguments of `exec`, such as
+`["-la","/tmp"]`. The arguments have one SHA-256 for all of them. The answers of
+`osapi client job get` and `job list`, and the journal entry of the root broker,
+do the same. To prove which command ran, compare its SHA-256 with the hash in a
+record.
+
+The API refuses a request with 400 when the JSON of the arguments of `exec`, or
+of the command line of `shell`, is over 55 KiB. It also refuses a program or a
+directory whose JSON is over 4 KiB. Each `<`, `>` and `&` is 6 bytes of JSON.
 
 Command execution has two permissions. Thus a role can run commands without
 shell access:
@@ -117,16 +136,15 @@ osapi controller token generate -r read -u user@example.com \
 
 ## Configuration
 
-Turn command execution on, in the config of each agent that must run commands:
+Turn command execution on, as root, on each host that must run commands:
 
-```yaml
-agent:
-  command:
-    enabled: true
+```bash
+sudo osapi agent privileged enable --name command
 ```
 
-When it is off, each `exec` and `shell` job fails with an error that names
-`agent.command.enabled`. Refer to
+`osapi install --agent --privileged command` does the same at the install. When
+the enabled list does not name `command`, each `exec` and `shell` job fails with
+an error that names `osapi agent privileged enable --name command`. Refer to
 [Configuration](../../operate/plan.md#the-config-file) for NATS, agent and
 authentication settings.
 
