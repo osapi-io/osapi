@@ -26,6 +26,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -72,7 +73,9 @@ func (s *ServedCertPublicTestSuite) tlsServer() (config.NATSConnection, string) 
 	s.T().Cleanup(func() { srv.Stop(context.Background()) })
 	certFile, _ := config.SelfSignedFiles(config.NATSTLSDir(keyDir), "nats")
 
-	return config.NATSConnection{Host: "127.0.0.1", Port: port}, certFile
+	return config.NATSConnection{
+		URLs: []string{"tls://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(port))},
+	}, certFile
 }
 
 func (s *ServedCertPublicTestSuite) TestServedCert() {

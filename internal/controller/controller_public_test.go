@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -171,8 +172,7 @@ func startServer(
 	var cfg config.Config
 	cfg.NATS = n
 	cfg.Controller.NATS = config.NATSConnection{
-		Host:       "127.0.0.1",
-		Port:       n.Server.Port,
+		URLs:       []string{fmt.Sprintf("nats://127.0.0.1:%d", n.Server.Port)},
 		Namespace:  "test",
 		ClientName: "test-controller",
 		Auth:       config.NATSAuth{Type: "none"},
@@ -216,8 +216,7 @@ func natsOptions(
 	cfg config.Config,
 ) *natsclient.Options {
 	return &natsclient.Options{
-		Host: cfg.Controller.NATS.Host,
-		Port: cfg.Controller.NATS.Port,
+		URLs: cfg.Controller.NATS.URLs,
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	}
@@ -525,8 +524,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			cfg: func() config.Config {
 				var cfg config.Config
 				cfg.Controller.NATS = config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: freePort(s.T()),
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", freePort(s.T()))},
 					Auth: config.NATSAuth{Type: "none"},
 				}
 				return cfg

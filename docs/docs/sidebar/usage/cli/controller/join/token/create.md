@@ -7,10 +7,11 @@ The controller keeps a hash of it, not the token: this command prints the token
 one time.
 
 By default the agent joins over NATS, and needs to reach NATS only. The join
-string has the address of NATS (`controller.join.url`, or else
-`nats.server.url`), the bootstrap user, which can only send the join request,
-and for a `tls://` server the fingerprint of its certificate, which the agent
-pins. The controller gives the agent its own NATS user at the join.
+string has the addresses of NATS (`controller.join.urls`, or else
+`nats.server.url`): one server, or each server of a cluster, with a comma
+between the hosts. It has the bootstrap user, which can only send the join
+request, and for a `tls://` server the fingerprint of its certificate, which the
+agent pins. The controller gives the agent its own NATS user at the join.
 
 With `--transport https`, the agent joins over the controller's API: the join
 string has `controller.api.url` and the fingerprint of the API's certificate. It

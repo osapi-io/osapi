@@ -26,8 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
-	"strconv"
+	"strings"
 
 	"github.com/avfs/avfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
@@ -152,8 +151,8 @@ func loadAgentKeys(
 	return load()
 }
 
-// natsDialOptions is the URL and the options of a connection named name
-// to NATS from conn.
+// natsDialOptions is the URLs, for a message, and the options of a
+// connection named name to NATS from conn.
 func natsDialOptions(
 	name string,
 	conn config.NATSConnection,
@@ -162,14 +161,6 @@ func natsDialOptions(
 	if err != nil {
 		return "", nil, err
 	}
-	scheme := "nats"
-	if opts.TLS != nil {
-		scheme = "tls"
-	}
 
-	return fmt.Sprintf(
-		"%s://%s",
-		scheme,
-		net.JoinHostPort(conn.Host, strconv.Itoa(conn.Port)),
-	), opts, nil
+	return strings.Join(conn.URLs, ","), opts, nil
 }

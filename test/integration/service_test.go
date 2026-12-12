@@ -222,7 +222,8 @@ func writeServerConfig(
 			"the suite's config has no nats.server, controller.nats or controller.api",
 		)
 	}
-	server["port"], ctlNATS["port"], api["port"] = natsPort, natsPort, apiPort
+	server["port"], api["port"] = natsPort, apiPort
+	ctlNATS["urls"] = []string{fmt.Sprintf("tls://localhost:%d", natsPort)}
 	server["store_dir"], server["key_dir"] = install.NATSStoreDir, install.NATSKeyDir
 	// The join token that the install makes carries this URL, as the suite's
 	// own commands take it from OSAPI_NATS_SERVER_URL; the install runs with

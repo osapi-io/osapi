@@ -137,6 +137,9 @@ func Problems(
 	if err := c.NATS.sharedBucket(); err != nil {
 		problems = append(problems, Problem{Rule: RuleBucket, Message: err.Error()})
 	}
+	if err := c.natsURLs(); err != nil {
+		problems = append(problems, Problem{Rule: RuleURLs, Message: err.Error()})
+	}
 
 	return withFixes(problems)
 }

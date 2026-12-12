@@ -25,6 +25,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"strings"
@@ -754,8 +755,7 @@ func startNATS(
 	require.True(t, ns.ReadyForConnections(5*time.Second))
 
 	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: "127.0.0.1",
-		Port: port,
+		URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	})

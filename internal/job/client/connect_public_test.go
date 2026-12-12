@@ -107,8 +107,7 @@ func (s *ConnectPublicTestSuite) startServer() (config.NATS, config.NATSConnecti
 	s.T().Cleanup(func() { srv.Stop(context.Background()) })
 
 	return cfg, config.NATSConnection{
-		Host:       "127.0.0.1",
-		Port:       cfg.Server.Port,
+		URLs:       []string{fmt.Sprintf("nats://127.0.0.1:%d", cfg.Server.Port)},
 		Namespace:  "test",
 		ClientName: "test",
 		Auth:       config.NATSAuth{Type: "none"},
@@ -129,8 +128,7 @@ func (s *ConnectPublicTestSuite) fullServer() (config.NATS, config.NATSConnectio
 	s.T().Cleanup(func() { srv.Stop(context.Background()) })
 
 	return cfg, config.NATSConnection{
-		Host:       "127.0.0.1",
-		Port:       cfg.Server.Port,
+		URLs:       []string{fmt.Sprintf("nats://127.0.0.1:%d", cfg.Server.Port)},
 		ClientName: "test",
 		Auth:       config.NATSAuth{Type: "none"},
 	}
@@ -195,11 +193,23 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			},
 		},
 		{
+			name: "when one of three servers runs connects to it",
+			setup: func() (config.NATS, config.NATSConnection) {
+				cfg, conn := s.startServer()
+				conn.URLs = append([]string{
+					fmt.Sprintf("nats://127.0.0.1:%d", s.freePort()),
+					fmt.Sprintf("nats://127.0.0.1:%d", s.freePort()),
+				}, conn.URLs...)
+
+				return cfg, conn
+			},
+			wantFacts: true,
+		},
+		{
 			name: "when nothing listens returns the error",
 			setup: func() (config.NATS, config.NATSConnection) {
 				return natsConfig(config.NATSServer{}), config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: s.freePort(),
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", s.freePort())},
 					Auth: config.NATSAuth{Type: "none"},
 				}
 			},
@@ -209,8 +219,7 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 			name: "when the connection's TLS does not load returns the error",
 			setup: func() (config.NATS, config.NATSConnection) {
 				return natsConfig(config.NATSServer{}), config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: s.freePort(),
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", s.freePort())},
 					Auth: config.NATSAuth{Type: "none"},
 					TLS:  config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"},
 				}

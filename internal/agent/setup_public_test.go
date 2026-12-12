@@ -23,6 +23,7 @@ package agent_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -111,8 +112,7 @@ func agentConfig(
 	t.Cleanup(func() { srv.Stop(context.Background()) })
 
 	cfg.Agent.NATS = config.NATSConnection{
-		Host:       "127.0.0.1",
-		Port:       cfg.NATS.Server.Port,
+		URLs:       []string{fmt.Sprintf("nats://127.0.0.1:%d", cfg.NATS.Server.Port)},
 		Namespace:  "test",
 		ClientName: "test-agent",
 		Auth:       config.NATSAuth{Type: "none"},
@@ -184,8 +184,7 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			cfg: func() config.Config {
 				var cfg config.Config
 				cfg.Agent.NATS = config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: freePort(s.T()),
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", freePort(s.T()))},
 					Auth: config.NATSAuth{Type: "none"},
 				}
 				return cfg

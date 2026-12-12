@@ -221,10 +221,13 @@ sequenceDiagram
 
 The bootstrap user can send the join request, and nothing else. A join that
 fails, such as with an expired token, stops the agent with the reason. The join
-string sets the address of NATS: `controller.join.url`, or else
-`nats.server.url`. The users default to the users of `nats.server.auth.users`
-with the roles `join` and `agent`, or set `controller.join.user` and
-`controller.join.agent` for a server that osapi does not run.
+string sets the addresses of NATS: `controller.join.urls`, or else
+`nats.server.url`. A list names each server of a cluster, and the string has the
+hosts in its address, with a comma between them, such as
+`tls://nats-1.example.com:4222,nats-2.example.com:4222?token=...`. The users
+default to the users of `nats.server.auth.users` with the roles `join` and
+`agent`, or set `controller.join.user` and `controller.join.agent` for a server
+that osapi does not run.
 
 With `--transport https`, the agent joins over the controller's API in place of
 NATS. The string is

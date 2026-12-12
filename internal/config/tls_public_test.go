@@ -604,6 +604,29 @@ func (s *TLSPublicTestSuite) TestDial() {
 			},
 		},
 		{
+			name: "when the connection dialed a host by name, it checks that name, not the list",
+			tls:  caClient,
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				// nats.go names each server of a list in the handshake.
+				got.ServerName = "localhost"
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when the connection has no name and no host, it fails",
+			tls:  caClient,
+			host: "",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.ErrorContains(
+					handshake(f.server, got),
+					"certificate is valid for localhost, not ",
+				)
+			},
+		},
+		{
 			name: "when the server sends no certificate, it fails",
 			tls:  caClient,
 			host: "localhost",

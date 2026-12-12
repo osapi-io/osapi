@@ -33,10 +33,10 @@ import (
 	"log/slog"
 	"maps"
 	"net"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -73,14 +73,15 @@ const natsJoinCA = "nats-join-ca.pem"
 
 // errNATSJoinString is a join string that is not nats:// or tls:// with a token.
 var errNATSJoinString = errors.New(
-	"the join string is not nats://<host>:<port> or tls://<host>:<port> with a token",
+	"the join string is not nats://<host>:<port>[,<host>:<port>...] or " +
+		"tls://<host>:<port>[,<host>:<port>...] with a token",
 )
 
 // natsJoinString is a join string for NATS, parsed.
 type natsJoinString struct {
-	scheme      string
-	host        string
-	port        int
+	scheme string
+	// urls are the servers of the string, each scheme://host:port.
+	urls        []string
 	token       string
 	user        string
 	password    string
@@ -95,13 +96,12 @@ type natsJoinString struct {
 
 // savedJoin is what NATSJoinFile holds.
 type savedJoin struct {
-	Scheme    string `json:"scheme"`
-	Host      string `json:"host"`
-	Port      int    `json:"port"`
-	Namespace string `json:"namespace"`
-	Username  string `json:"username,omitempty"`
-	Password  string `json:"password,omitempty"`
-	CredsFile string `json:"creds_file,omitempty"`
+	// URLs are the servers of the join, each scheme://host:port.
+	URLs      []string `json:"urls"`
+	Namespace string   `json:"namespace"`
+	Username  string   `json:"username,omitempty"`
+	Password  string   `json:"password,omitempty"`
+	CredsFile string   `json:"creds_file,omitempty"`
 	// NKeyFile is, with auth callout, the seed of the agent's own NATS user.
 	NKeyFile string `json:"nkey_file,omitempty"`
 	// Labels are the labels of the join token.
@@ -148,25 +148,31 @@ func joinTrust(
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leaf.Raw})), ""
 }
 
-// parseNATSJoin parses s:
-// nats|tls://<host>:<port>?token=<t>&user=<u>&pass=<p>&fp=SHA256:<hex>&ns=<ns>.
-// A tls:// string needs fp, which the agent pins.
+// parseNATSJoin parses s: nats|tls://<host>:<port>,<host>:<port>?token=<t>
+// &user=<u>&pass=<p>&fp=SHA256:<hex>&ns=<ns>. The servers are in the
+// authority, with a comma between them, and each has its port. A tls://
+// string needs fp, which the agent pins.
 func parseNATSJoin(
 	s string,
 ) (natsJoinString, error) {
 	// joinNATS calls it only with a string that config.IsNATSJoin parsed.
-	u, _ := url.Parse(s)
-	host, portStr, err := net.SplitHostPort(u.Host)
-	port, portErr := strconv.Atoi(portStr)
-	q := u.Query()
+	scheme, servers, q, _ := config.SplitNATSJoin(s)
 	j := natsJoinString{
-		scheme: u.Scheme, host: host, port: port,
-		token: q.Get("token"), user: q.Get("user"), password: q.Get("pass"),
+		scheme: scheme,
+		token:  q.Get("token"), user: q.Get("user"), password: q.Get("pass"),
 		fingerprint: q.Get("fp"), namespace: q.Get("ns"), hasNamespace: q.Has("ns"),
+	}
+	valid := true
+	for _, hostPort := range servers {
+		host, port, err := net.SplitHostPort(hostPort)
+		if _, portErr := strconv.Atoi(port); err != nil || portErr != nil || host == "" {
+			valid = false
+		}
+		j.urls = append(j.urls, scheme+"://"+hostPort)
 	}
 	creds, credsErr := base64.RawURLEncoding.DecodeString(q.Get("creds"))
 	j.creds = creds
-	if err != nil || portErr != nil || credsErr != nil || j.token == "" ||
+	if !valid || credsErr != nil || j.token == "" ||
 		(j.scheme == "tls" && j.fingerprint == "") {
 		return natsJoinString{}, errNATSJoinString
 	}
@@ -257,6 +263,13 @@ func readJoin(
 	if err := json.Unmarshal(data, &s); err != nil {
 		return savedJoin{}, fmt.Errorf("%s: %w", NATSJoinFile, err)
 	}
+	// A join of an earlier version kept one host and one port.
+	if len(s.URLs) == 0 {
+		return savedJoin{}, fmt.Errorf(
+			"%s has no urls: join again with a new join string",
+			NATSJoinFile,
+		)
+	}
 
 	return s, nil
 }
@@ -309,7 +322,7 @@ func joinNow(
 	data, _ := json.Marshal(req)
 
 	var seen []*x509.Certificate
-	opts := &natsclient.Options{Host: j.host, Port: j.port, Name: "osapi-agent-join"}
+	opts := &natsclient.Options{URLs: j.urls, Name: "osapi-agent-join"}
 	switch {
 	// Creds win over a user: token create never writes both.
 	case len(j.creds) > 0:
@@ -341,7 +354,7 @@ func joinNow(
 	if j.namespace != "" {
 		subject = j.namespace + "." + subject
 	}
-	addr := fmt.Sprintf("%s://%s", j.scheme, net.JoinHostPort(j.host, strconv.Itoa(j.port)))
+	addr := strings.Join(j.urls, ",")
 	log.Info(
 		"joining over NATS",
 		slog.String("server", addr),
@@ -418,7 +431,7 @@ func keepJoin(
 		return savedJoin{}, err
 	}
 	s := savedJoin{
-		Scheme: j.scheme, Host: j.host, Port: j.port, Namespace: j.namespace,
+		URLs: j.urls, Namespace: j.namespace,
 		Username: reply.NATS.Username, Password: reply.NATS.Password,
 		Labels: reply.Labels,
 	}
@@ -453,7 +466,7 @@ func applyJoin(
 	s savedJoin,
 ) (config.Config, error) {
 	n := &cfg.Agent.NATS
-	n.Host, n.Port, n.Namespace = s.Host, s.Port, s.Namespace
+	n.URLs, n.Namespace = s.URLs, s.Namespace
 	n.Auth = config.NATSAuth{Type: "none"}
 	switch {
 	case s.CredsFile != "":
@@ -467,7 +480,7 @@ func applyJoin(
 	// the join saved.
 	own := n.TLS
 	n.TLS = config.ClientTLS{}
-	if s.Scheme == "tls" {
+	if strings.HasPrefix(s.URLs[0], "tls://") {
 		n.TLS.Enabled = true
 		n.TLS.ServerName = cmp.Or(own.ServerName, s.ServerName)
 		n.TLS.CAFile = own.CAFile

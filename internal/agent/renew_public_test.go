@@ -68,7 +68,7 @@ func (s *AgentPublicTestSuite) renewSetup(
 	creds, _ := jwt.FormatUserConfig(token, seed)
 	s.Require().NoError(avfs.WriteFile(s.appFs, "/pki/nats.creds", creds, 0o600))
 	fields := map[string]any{
-		"scheme": scheme, "host": "hub", "port": 4222, "namespace": "osapi",
+		"urls": []string{scheme + "://hub:4222"}, "namespace": "osapi",
 		"creds_file": "/pki/nats.creds",
 	}
 	maps.Copy(fields, join)
@@ -131,8 +131,7 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			) {
 				s.Require().NoError(err)
 				s.Require().Len(calls, 1)
-				s.Equal("hub", calls[0].opts.Host)
-				s.Equal(4222, calls[0].opts.Port)
+				s.Equal([]string{"tls://hub:4222"}, calls[0].opts.URLs)
 				s.Equal("osapi-agent-renew", calls[0].opts.Name)
 				s.Equal("osapi.join.renew", calls[0].subject)
 				s.Equal("nats.example.com", calls[0].opts.TLS.ServerName)

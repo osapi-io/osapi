@@ -26,6 +26,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"log/slog"
 	"os"
 	"testing"
@@ -70,8 +71,7 @@ func (s *ControllerKeyPublicTestSuite) putRecord(
 	rec pki.ControllerKeyRecord,
 ) {
 	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		Host: cfg.Server.Host,
-		Port: cfg.Server.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	})

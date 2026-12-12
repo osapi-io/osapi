@@ -40,8 +40,9 @@ var Group = command.Register(command.Define(
 			"gone. The controller keeps a hash of it, not the token: this command prints\n"+
 			"the token one time.\n\n"+
 			"By default the agent joins over NATS, and needs to reach NATS only. The join\n"+
-			"string has the address of NATS (`controller.join.url`, or else\n"+
-			"`nats.server.url`), the bootstrap user, which can only send the join request,\n"+
+			"string has the addresses of NATS (`controller.join.urls`, or else\n"+
+			"`nats.server.url`): one server, or each server of a cluster, with a comma\n"+
+			"between the hosts. It has the bootstrap user, which can only send the join request,\n"+
 			"and for a `tls://` server the fingerprint of its certificate, which the agent\n"+
 			"pins. The controller gives the agent its own NATS user at the join.\n\n"+
 			"With `--transport https`, the agent joins over the controller's API: the join\n"+

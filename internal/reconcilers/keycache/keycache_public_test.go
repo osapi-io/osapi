@@ -75,7 +75,7 @@ func (s *KeycachePublicTestSuite) SetupTest() {
 	s.Require().True(ns.ReadyForConnections(wait))
 
 	s.nc = natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: "127.0.0.1", Port: port,
+		URLs: []string{ns.ClientURL()},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth}, Name: "test",
 	})
 	s.Require().NoError(s.nc.Connect(context.Background()))

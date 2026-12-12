@@ -24,6 +24,8 @@ import (
 	"net"
 	"net/url"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
 // TrustLocal is c where each client that connects to a server of osapi on
@@ -55,7 +57,7 @@ func TrustLocal(
 			creds[&c.Agent.NATS] = "agent.creds"
 		}
 		for n, file := range creds {
-			if isLocal(n.Host) && (n.Auth.Type == "" || n.Auth.Type == "none") {
+			if allLocal(n.Hosts()) && (n.Auth.Type == "" || n.Auth.Type == "none") {
 				n.Auth = NATSAuth{Type: "creds", CredsFile: filepath.Join(dir, file)}
 			}
 		}
@@ -77,7 +79,7 @@ func TrustLocal(
 		clients = append(clients, &c.Agent.NATS)
 	}
 	for _, n := range clients {
-		if n.TLS.Enabled && n.TLS.CAFile == "" && isLocal(n.Host) &&
+		if n.TLS.Enabled && n.TLS.CAFile == "" && allLocal(n.Hosts()) &&
 			c.NATS.Server.TLS.CertFile == "" {
 			n.TLS.CAFile = natsCA
 		}
@@ -129,9 +131,31 @@ func NATSControllerNextKey(
 func IsNATSJoin(
 	s string,
 ) bool {
-	u, err := url.Parse(s)
+	_, _, _, ok := SplitNATSJoin(s)
 
-	return err == nil && (u.Scheme == "nats" || u.Scheme == "tls")
+	return ok
+}
+
+// SplitNATSJoin splits s, a join string for NATS, into its scheme, its
+// servers, each host:port, and its query, such as
+// tls://nats-1.example.com:4222,[2001:db8::2]:4222?token=t. The servers are in
+// the authority, with a comma between them. url.Parse refuses an IPv6 address
+// after the first server, so the authority is split before it is read. ok is
+// false for a string that is not nats:// or tls://.
+func SplitNATSJoin(
+	s string,
+) (string, []string, url.Values, bool) {
+	scheme, rest, found := strings.Cut(s, "://")
+	if !found || (scheme != "nats" && scheme != "tls") {
+		return "", nil, nil, false
+	}
+	authority, query, _ := strings.Cut(rest, "?")
+	q, err := url.ParseQuery(query)
+	if err != nil || authority == "" {
+		return "", nil, nil, false
+	}
+
+	return scheme, strings.Split(authority, ","), q, true
 }
 
 // isLocal is whether host is this host by its loopback name or address.
@@ -144,4 +168,11 @@ func isLocal(
 	ip := net.ParseIP(host)
 
 	return ip != nil && ip.IsLoopback()
+}
+
+// allLocal reports whether hosts has a host and each is this host's.
+func allLocal(
+	hosts []string,
+) bool {
+	return len(hosts) > 0 && !slices.ContainsFunc(hosts, func(h string) bool { return !isLocal(h) })
 }

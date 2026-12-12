@@ -54,8 +54,7 @@ func (s *MethodsPublicTestSuite) TestSetup() {
 				s.Require().NoError(err)
 				s.Equal(
 					natssetup.Output{
-						Host:      "nats.example",
-						Port:      4222,
+						URLs:      []string{"nats://nats.example:4222"},
 						Namespace: "osapi",
 						Auth:      "none",
 					},
@@ -76,7 +75,7 @@ func (s *MethodsPublicTestSuite) TestSetup() {
 			name:       "when the server cannot be prepared, it is the error",
 			prepareErr: errors.New("no route"),
 			validateFunc: func(_ natssetup.Output, _ *natsclient.Options, err error) {
-				s.EqualError(err, "set up JetStream on nats.example:4222: no route")
+				s.EqualError(err, "set up JetStream on nats://nats.example:4222: no route")
 			},
 		},
 	}
@@ -84,8 +83,7 @@ func (s *MethodsPublicTestSuite) TestSetup() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			cfg := config.Config{}
-			cfg.Controller.NATS.Host = "nats.example"
-			cfg.Controller.NATS.Port = 4222
+			cfg.Controller.NATS.URLs = []string{"nats://nats.example:4222"}
 			cfg.Controller.NATS.Namespace = "osapi"
 			cfg.Controller.NATS.Auth.Type = "none"
 			cfg.Controller.NATS.TLS = tc.tls

@@ -55,5 +55,9 @@ func Validate(
 		return broke(RuleValue, joined(valueProblems(err, RuleValue, reflect.TypeOf(*c), "")))
 	}
 
+	if err := broke(RuleURLs, c.natsURLs()); err != nil {
+		return err
+	}
+
 	return broke(RuleBucket, c.NATS.sharedBucket())
 }

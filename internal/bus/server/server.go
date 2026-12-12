@@ -138,9 +138,12 @@ func New(
 		return nil, fmt.Errorf("start embedded NATS server: %w", err)
 	}
 
+	scheme := "nats"
+	if selfTLS != nil {
+		scheme = "tls"
+	}
 	nc, err := dialFn(ctx, log, bus.Telemetry(&natsclient.Options{
-		Host: sc.Host,
-		Port: sc.Port,
+		URLs: []string{scheme + "://" + net.JoinHostPort(sc.Host, strconv.Itoa(sc.Port))},
 		Auth: bus.ServerClientAuth(sc.Auth),
 		Name: "osapi-nats-server",
 		TLS:  selfTLS,

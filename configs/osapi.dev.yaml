@@ -9,8 +9,8 @@ debug: true
 
 agent:
   nats:
-    host: host.docker.internal
-    port: 4222
+    urls:
+      - tls://host.docker.internal:4222
     client_name: osapi-agent-dev
     namespace: osapi
     auth:

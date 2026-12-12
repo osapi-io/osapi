@@ -25,6 +25,11 @@ The rules:
 - `bucket`: Each NATS bucket has its own name. A shared bucket mixes the keys of
   two roles. Fix: Give one of the two keys that the message names a different
   bucket.
+- `urls`: Each list of NATS URLs, controller.nats.urls, agent.nats.urls and
+  controller.join.urls, has one scheme. tls:// goes with tls.enabled: true of
+  its connection. A URL has no user and no password. Fix: Give each URL of the
+  list the scheme of the others, set tls.enabled to agree with it, and give a
+  user or a password in auth.
 - `vault`: Each vault of controller.secrets.vaults has its own name and its own
   key_file, a type of vault that osapi knows, a config block that its type
   takes, and what its type needs, such as the key of a nats vault. Fix: Correct

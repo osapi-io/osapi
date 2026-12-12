@@ -26,8 +26,7 @@ import "github.com/osapi-io/osapi/internal/config"
 // start owns. osapi config default get prints them.
 var Defaults = config.AgentConfig{
 	NATS: config.NATSConnection{
-		Host:       "localhost",
-		Port:       4222,
+		URLs:       []string{"tls://localhost:4222"},
 		ClientName: "osapi-agent",
 		Namespace:  "osapi",
 		Auth:       config.NATSAuth{Type: "none"},

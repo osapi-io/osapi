@@ -221,8 +221,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
 			s.Equal(&natsclient.Options{
-				Host: "hub",
-				Port: 4222,
+				URLs: []string{"nats://hub:4222"},
 				Name: "osapi-agent-join",
 				Auth: auth,
 			}, opts)
@@ -262,8 +261,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			setup: func() { use(id, s.reply(admitted, "osapi.join.request")) },
 			validateFunc: func(got config.Config, err error) {
 				s.Require().NoError(err)
-				s.Equal("hub", got.Agent.NATS.Host)
-				s.Equal(4222, got.Agent.NATS.Port)
+				s.Equal([]string{"nats://hub:4222"}, got.Agent.NATS.URLs)
 				s.Equal(
 					config.NATSAuth{Type: "user_pass", Username: "agent", Password: "ap"},
 					got.Agent.NATS.Auth,
@@ -294,6 +292,37 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				)
 				s.Require().NoError(err)
 				s.Equal(got.Agent.NATS, again.Agent.NATS)
+			},
+		},
+		{
+			name: "when the saved join of an earlier version has no urls the agent joins again",
+			setup: func() {
+				saved, _ := json.Marshal(
+					map[string]any{"scheme": "nats", "host": "hub", "port": 4222},
+				)
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"nats://hub:4222"}, got.Agent.NATS.URLs)
+			},
+		},
+		{
+			name: "when the string names three servers the agent keeps each",
+			setup: func() {
+				s.cfg.Agent.Join = "nats://nats-1.example.com:4222,nats-2.example.com:4222," +
+					"[2001:db8::3]:4222?token=osapi_jt_t1.secret&user=join&pass=jp"
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					"nats://nats-1.example.com:4222",
+					"nats://nats-2.example.com:4222",
+					"nats://[2001:db8::3]:4222",
+				}, got.Agent.NATS.URLs)
 			},
 		},
 		{
@@ -743,7 +772,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			setup: func() {
 				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
 				saved, _ := json.Marshal(
-					map[string]any{"scheme": "tls", "host": "hub", "port": 4222, "ca": "x"},
+					map[string]any{"urls": []string{"tls://hub:4222"}, "ca": "x"},
 				)
 				s.Require().
 					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))

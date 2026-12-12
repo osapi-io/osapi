@@ -336,10 +336,8 @@ type NATSDLQ struct {
 
 // NATSConnection is a reusable NATS connection configuration block.
 type NATSConnection struct {
-	// Host the NATS server hostname.
-	Host string `mapstructure:"host" doc:"NATS server hostname to connect to."`
-	// Port the NATS server port.
-	Port int `mapstructure:"port" doc:"NATS server port to connect to." validate:"min=1,max=65535"`
+	// URLs are the NATS servers: one, or each server of a cluster.
+	URLs []string `mapstructure:"urls" doc:"The NATS servers to connect to, each nats://host:port or tls://host:port: one, or each server of a cluster. Each has the same scheme, tls:// goes with tls.enabled, and none has a user or a password: the credentials are in auth." validate:"min=1,dive,url,startswith=nats://|startswith=tls://"`
 	// ClientName the NATS client name for identification.
 	ClientName string `mapstructure:"client_name" doc:"Client name sent to NATS for identification."`
 	// Namespace is a prefix for all NATS subjects used by this client.
@@ -372,8 +370,8 @@ type Controller struct {
 // the join gives the agent. With the embedded server, the two users default
 // to the users of nats.server.auth.users with the roles join and agent.
 type ControllerJoin struct {
-	// URL is where an agent reaches NATS, in the join string.
-	URL string `mapstructure:"url" doc:"Where an agent reaches NATS, nats://host:port or tls://host:port, which the join string carries. Empty is nats.server.url." validate:"omitempty,url,startswith=nats://|startswith=tls://" choice:"where the agents reach NATS; empty is nats.server.url"`
+	// URLs are where an agent reaches NATS, in the join string.
+	URLs []string `mapstructure:"urls" doc:"Where an agent reaches NATS, each nats://host:port or tls://host:port, which the join string carries: one, or each server of a cluster, with the same scheme. Empty is nats.server.url." validate:"omitempty,dive,url,startswith=nats://|startswith=tls://" choice:"where the agents reach NATS; empty is nats.server.url"`
 	// User is the bootstrap user, which can only send the join request.
 	User NATSUser `mapstructure:"user" doc:"The bootstrap NATS user that the join string carries: a user that can only send the join request. Empty is the user of nats.server.auth.users with the role join." choice:"the deployment's own user; empty takes the embedded server's"`
 	// SigningKeyFile is, in operator mode, an account signing key seed, which
@@ -455,14 +453,17 @@ func (c Config) JoinUsers() (NATSUser, NATSUser) {
 	return join, agent
 }
 
-// JoinURL is where an agent reaches NATS in a join: controller.join.url, or
-// else nats.server.url.
-func (c Config) JoinURL() string {
-	if c.Controller.Join.URL != "" {
-		return c.Controller.Join.URL
+// JoinURLs are where an agent reaches NATS in a join: controller.join.urls,
+// or else nats.server.url, or none.
+func (c Config) JoinURLs() []string {
+	if len(c.Controller.Join.URLs) > 0 {
+		return c.Controller.Join.URLs
+	}
+	if c.NATS.Server.URL != "" {
+		return []string{c.NATS.Server.URL}
 	}
 
-	return c.NATS.Server.URL
+	return nil
 }
 
 // ControllerSecrets holds the vaults of the controller.
