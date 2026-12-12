@@ -170,6 +170,11 @@ func init() {
 			Groups: func(ctx context.Context, _ []string) (bool, error) {
 				return applyGroups(ctx)
 			},
+			SudoUser: func() string { return os.Getenv("SUDO_USER") },
+			Record:   privileged.Record,
+			Audit:    localAudit,
+			Tracer:   startTracer,
+			Logger:   logger,
 		}
 	})
 	command.Provide(commanddsl.Group, commandDSLDeps)

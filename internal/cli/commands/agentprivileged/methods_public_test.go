@@ -20,23 +20,45 @@
 package agentprivileged_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"testing"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentprivileged"
+	"github.com/osapi-io/osapi/internal/privileged"
 )
 
 type MethodsPublicTestSuite struct {
 	suite.Suite
 	fs     avfs.VFS
 	groups [][]string
+	// records are the journal entries that the commands wrote, spans the
+	// spans that their tracer exported, and log what they logged.
+	records []privileged.Entry
+	audits  []audit.Entry
+	spans   *tracetest.SpanRecorder
+	log     *bytes.Buffer
+	// provider is the tracer provider before the test, which the tracer
+	// of the commands replaces.
+	provider trace.TracerProvider
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -59,6 +81,26 @@ func (s *MethodsPublicTestSuite) TearDownSuite() {
 func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.fs = memfs.New()
 	s.groups = nil
+	s.records = nil
+	s.audits = nil
+	s.spans = tracetest.NewSpanRecorder()
+	s.log = &bytes.Buffer{}
+	s.provider = otel.GetTracerProvider()
+}
+
+func (s *MethodsPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.provider)
+}
+
+// span is the one span that the tracer exported, by name.
+func (s *MethodsPublicTestSuite) span(
+	name string,
+) sdktrace.ReadOnlySpan {
+	ended := s.spans.Ended()
+	s.Require().Len(ended, 1)
+	s.Equal(name, ended[0].Name())
+
+	return ended[0]
 }
 
 const enabled = "/etc/osapi/privileged/enabled"
@@ -78,7 +120,33 @@ func (s *MethodsPublicTestSuite) deps(
 
 			return changed, err
 		},
+		SudoUser: func() string { return "alice" },
+		Record:   func(e privileged.Entry) { s.records = append(s.records, e) },
+		Audit:    s.writer().Write,
+		Tracer: func(context.Context, string) (func(context.Context) error, error) {
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.spans)))
+
+			return func(context.Context) error { return nil }, nil
+		},
+		Logger: slog.New(slog.NewTextHandler(s.log, nil)),
 	}
+}
+
+// writer is a mock audit Writer that keeps each entry of enable and
+// disable in s.audits.
+func (s *MethodsPublicTestSuite) writer() *auditmocks.MockWriter {
+	keep := func(_ context.Context, e audit.Entry) error {
+		s.audits = append(s.audits, e)
+
+		return nil
+	}
+	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+	w.EXPECT().Write(gomock.Any(), audittest.Action("agent.privileged.enable")).
+		DoAndReturn(keep).AnyTimes()
+	w.EXPECT().Write(gomock.Any(), audittest.Action("agent.privileged.disable")).
+		DoAndReturn(keep).AnyTimes()
+
+	return w
 }
 
 // noWrite is a file system that cannot write.
@@ -121,6 +189,52 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 				data, err := avfs.ReadFile(s.fs, enabled)
 				s.Require().NoError(err)
 				s.Contains(string(data), "\nhostname\nsysctl\n")
+				span := s.span("agent.privileged.enable")
+				s.Equal(codes.Unset, span.Status().Code)
+				s.Equal([]attribute.KeyValue{
+					attribute.StringSlice(
+						"osapi.privileged.behaviors",
+						[]string{"hostname", "sysctl"},
+					),
+				}, span.Attributes())
+				s.Equal([]privileged.Entry{{
+					Behavior: "hostname,sysctl", What: "enable", Result: "ok",
+					RequestedBy: "alice", TraceID: span.SpanContext().TraceID().String(),
+				}}, s.records)
+				s.Require().Len(s.audits, 1)
+				s.Equal("agent.privileged.enable", s.audits[0].Action)
+				s.Equal("hostname,sysctl", s.audits[0].Target)
+				s.Equal("ok", s.audits[0].RequestSummary)
+			},
+		},
+		{
+			name:  "when the behaviors are enabled already, the list does not change",
+			names: []string{"hostname"},
+			setup: func(d *agentprivileged.Deps) {
+				_, err := agentprivileged.Enable(context.Background(), *d,
+					agentprivileged.NamesInput{Names: []string{"hostname"}})
+				s.Require().NoError(err)
+				s.records = nil
+			},
+			validateFunc: func(_ agentprivileged.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.records)
+			},
+		},
+		{
+			name:  "when the tracer does not start, the change goes on and sends no span",
+			names: []string{"hostname"},
+			setup: func(d *agentprivileged.Deps) {
+				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+					return nil, errors.New("no exporter")
+				}
+			},
+			validateFunc: func(got agentprivileged.ListOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"hostname"}, got.Enabled)
+				s.Empty(s.spans.Ended())
+				s.Contains(s.log.String(), "the tracer did not start")
+				s.Len(s.records, 1)
 			},
 		},
 		{
@@ -177,6 +291,8 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			},
 			validateFunc: func(_ agentprivileged.ListOutput, err error) {
 				s.ErrorContains(err, "write "+enabled+": read-only")
+				s.Empty(s.audits)
+				s.Len(s.records, 1)
 			},
 		},
 		{
@@ -186,6 +302,10 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			validateFunc: func(got agentprivileged.ListOutput, err error) {
 				s.ErrorContains(err, "apply the groups to the agent's unit: no unit")
 				s.Equal([]string{"hostname"}, got.Enabled)
+				s.Equal(codes.Error, s.span("agent.privileged.enable").Status().Code)
+				s.Require().Len(s.records, 1)
+				s.Equal("error: apply the groups to the agent's unit: no unit",
+					s.records[0].Result)
 			},
 		},
 	}
@@ -221,6 +341,16 @@ func (s *MethodsPublicTestSuite) TestDisable() {
 				s.Require().NoError(err)
 				s.Equal([]string{"hostname"}, got.Enabled)
 				s.Equal([]string{"hostname"}, got.Granted)
+				s.Require().Len(s.records, 2)
+				s.Equal("sysctl", s.records[1].Behavior)
+				s.Equal("disable", s.records[1].What)
+				s.Require().Len(s.audits, 2)
+				s.Equal("agent.privileged.disable", s.audits[1].Action)
+				s.Equal("sysctl", s.audits[1].Target)
+				s.Equal("alice", s.records[1].RequestedBy)
+				ended := s.spans.Ended()
+				s.Require().Len(ended, 2)
+				s.Equal("agent.privileged.disable", ended[1].Name())
 			},
 		},
 	}
