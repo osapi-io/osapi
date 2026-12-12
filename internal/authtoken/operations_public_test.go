@@ -34,7 +34,14 @@ type OperationsPublicTestSuite struct {
 }
 
 func (s *OperationsPublicTestSuite) TestOperationPermissions() {
-	spec := []byte(`
+	tests := []struct {
+		name         string
+		spec         string
+		validateFunc func(got map[string]authtoken.Permission, err error)
+	}{
+		{
+			name: "a public operation needs no permission, and parameters is not an operation",
+			spec: `
 paths:
   /node/{hostname}/status:
     parameters:
@@ -47,16 +54,33 @@ paths:
   /health:
     get:
       operationId: GetHealth
-`)
-	got, err := authtoken.OperationPermissions(spec)
-	s.Require().NoError(err)
-	s.Equal(map[string]authtoken.Permission{"GetNodeStatus": "status:read"}, got,
-		"a public operation needs no permission, and parameters is not an operation")
+`,
+			validateFunc: func(got map[string]authtoken.Permission, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]authtoken.Permission{"GetNodeStatus": "status:read"}, got)
+			},
+		},
+		{
+			name: "when the spec is not YAML, it is an error",
+			spec: "paths: [",
+			validateFunc: func(_ map[string]authtoken.Permission, err error) {
+				s.Error(err)
+			},
+		},
+		{
+			name: "when an operation is not a map, it is an error",
+			spec: "paths:\n  /a:\n    get: [1]\n",
+			validateFunc: func(_ map[string]authtoken.Permission, err error) {
+				s.Error(err)
+			},
+		},
+	}
 
-	_, refusesBadYAMLErr := authtoken.OperationPermissions([]byte("paths: ["))
-	s.Error(refusesBadYAMLErr)
-	_, refusesBadYAMLErr = authtoken.OperationPermissions([]byte("paths:\n  /a:\n    get: [1]\n"))
-	s.Error(refusesBadYAMLErr)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(authtoken.OperationPermissions([]byte(tc.spec)))
+		})
+	}
 }
 
 func (s *OperationsPublicTestSuite) TestOperations() {

@@ -93,15 +93,38 @@ func (s *KeyringPublicTestSuite) TestParseKeyring() {
 
 func (s *KeyringPublicTestSuite) TestNewKeyring() {
 	old := natsvault.NewKeyring(natsvault.Keyring{})
-	s.Equal(1, old.Len())
-	s.Len(old.ID(), 16)
-
 	ring := natsvault.NewKeyring(old)
 
-	s.Equal(2, ring.Len(), "the old key stays for reads")
-	s.NotEqual(old.ID(), ring.ID(), "the new key is the current key")
-	s.Equal(1, ring.Current().Len())
-	s.Equal(ring.ID(), ring.Current().ID())
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when there is no keyring, it is one key with an ID",
+			validateFunc: func() {
+				s.Equal(1, old.Len())
+				s.Len(old.ID(), 16)
+			},
+		},
+		{
+			name: "when there is a keyring, the old key stays for reads",
+			validateFunc: func() {
+				s.Equal(2, ring.Len())
+			},
+		},
+		{
+			name: "when there is a keyring, the new key is the current key",
+			validateFunc: func() {
+				s.NotEqual(old.ID(), ring.ID())
+				s.Equal(1, ring.Current().Len())
+				s.Equal(ring.ID(), ring.Current().ID())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestKeyringPublicTestSuite(t *testing.T) {

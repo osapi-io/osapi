@@ -73,7 +73,21 @@ func (s *KeysPublicTestSuite) TearDownTest() {
 }
 
 func (s *KeysPublicTestSuite) TestEnvName() {
-	s.Equal("OSAPI_CONTROLLER_API_PORT", config.EnvName("controller.api.port"))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is OSAPI and the key in capitals",
+			validateFunc: func() {
+				s.Equal("OSAPI_CONTROLLER_API_PORT", config.EnvName("controller.api.port"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestDocsHaveNoDash: osapi config default get prints each doc, so a doc

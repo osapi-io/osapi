@@ -120,16 +120,44 @@ func (s *HostnamePublicTestSuite) TestGetAgentHostname() {
 }
 
 func (s *HostnamePublicTestSuite) TestGohaiHostnameProvider() {
-	hostname, err := job.ExportNewGohaiHostnameProvider().Hostname()
-	s.NoError(err)
-	s.NotEmpty(hostname)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it reads the hostname of this host",
+			validateFunc: func() {
+				hostname, err := job.ExportNewGohaiHostnameProvider().Hostname()
+				s.NoError(err)
+				s.NotEmpty(hostname)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HostnamePublicTestSuite) TestMachineName() {
-	_, err := job.ExportMachineName(source.Sources{
-		FS: memfs.New(), Exec: gohaitest.Commands(s.T(), nil), Family: "debian",
-	})
-	s.Error(err, "no hostname command and no /proc/sys/kernel/hostname")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the host has no hostname command and no hostname file, it is an error",
+			validateFunc: func() {
+				_, err := job.ExportMachineName(source.Sources{
+					FS: memfs.New(), Exec: gohaitest.Commands(s.T(), nil), Family: "debian",
+				})
+				s.Error(err, "no hostname command and no /proc/sys/kernel/hostname")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestHostnamePublicTestSuite(t *testing.T) {

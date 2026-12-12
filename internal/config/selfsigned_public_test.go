@@ -66,8 +66,6 @@ func (s *SelfSignedPublicTestSuite) cert(
 	return c
 }
 
-// TestWithCurrentSelfSigned holds that a metrics certificate follows a rename
-// of the host, and stays the same while the name does (osapi-io/osapi#1493).
 func (s *SelfSignedPublicTestSuite) TestCertSources() {
 	var c config.Config
 	c.Controller.PKI.KeyDir = "/ctl"
@@ -75,69 +73,153 @@ func (s *SelfSignedPublicTestSuite) TestCertSources() {
 	c.NATS.Server.KeyDir = "/nats"
 	c.Agent.PKI.KeyDir = "/agent"
 
-	got := config.CertSources(c)
-	s.Require().Len(got, 5)
-	s.Equal("api", got[0].Name)
-	s.Equal("/op/api.crt", got[0].CertFile, "a cert_file is the operator's")
-	s.False(got[0].SelfSigned)
-	metricsCert, _ := config.SelfSignedFiles("/ctl", "controller-metrics")
-	s.Equal(metricsCert, got[1].CertFile, "otherwise the self-signed one in the key directory")
-	s.True(got[1].SelfSigned)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a cert_file is set, it is the operator's",
+			validateFunc: func() {
+				got := config.CertSources(c)
+				s.Require().Len(got, 5)
+				s.Equal("api", got[0].Name)
+				s.Equal("/op/api.crt", got[0].CertFile)
+				s.False(got[0].SelfSigned)
+			},
+		},
+		{
+			name: "when no cert_file is set, it is the self-signed one in the key directory",
+			validateFunc: func() {
+				got := config.CertSources(c)
+				metricsCert, _ := config.SelfSignedFiles("/ctl", "controller-metrics")
+				s.Equal(metricsCert, got[1].CertFile)
+				s.True(got[1].SelfSigned)
+			},
+		},
+		{
+			name: "when the sources are of some components, they are only theirs",
+			validateFunc: func() {
+				agent := config.CertSourcesOf(c, "agent")
+				s.Require().Len(agent, 1)
+				s.Equal("agent-metrics", agent[0].Name)
+				s.Len(config.CertSourcesOf(c, "controller", "nats"), 4)
+			},
+		},
+	}
 
-	agent := config.CertSourcesOf(c, "agent")
-	s.Require().Len(agent, 1)
-	s.Equal("agent-metrics", agent[0].Name)
-	s.Len(config.CertSourcesOf(c, "controller", "nats"), 4)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
+// TestWithCurrentSelfSigned holds that a metrics certificate follows a rename
+// of the host, and stays the same while the name does (osapi-io/osapi#1493).
 func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
-	s.Run("a renamed host gets a certificate for its new name", func() {
-		dir := s.T().TempDir()
-		config.SelfSignedHostname = func() (string, error) { return "ubuntu-1", nil }
-		first, err := config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(dir, "agent-metrics")
-		s.Require().NoError(err)
-		before := s.cert(first.CertFile)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a renamed host gets a certificate for its new name",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				config.SelfSignedHostname = func() (string, error) { return "ubuntu-1", nil }
+				first, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					dir,
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				before := s.cert(first.CertFile)
 
-		again, err := config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(dir, "agent-metrics")
-		s.Require().NoError(err)
-		s.Equal(before.Raw, s.cert(again.CertFile).Raw, "the same name keeps the certificate")
+				again, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					dir,
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				s.Equal(
+					before.Raw,
+					s.cert(again.CertFile).Raw,
+					"the same name keeps the certificate",
+				)
 
-		config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
-		renamed, err := config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(dir, "agent-metrics")
-		s.Require().NoError(err)
-		after := s.cert(renamed.CertFile)
-		s.NotEqual(before.Raw, after.Raw)
-		s.Contains(after.DNSNames, "web-01")
-		s.NotContains(after.DNSNames, "ubuntu-1")
-	})
-	s.Run("a file that is not a certificate is made again", func() {
-		dir := s.T().TempDir()
-		config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
-		crt, _ := config.SelfSignedFiles(dir, "agent-metrics")
-		s.Require().NoError(os.WriteFile(crt, []byte("nope"), 0o644))
-		got, err := config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(dir, "agent-metrics")
-		s.Require().NoError(err)
-		s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
-	})
-	s.Run("a cert_file of the operator and TLS off are as they are", func() {
-		in := config.ServerTLS{Enabled: true, CertFile: "/etc/x.crt", KeyFile: "/etc/x.key"}
-		got, err := in.WithCurrentSelfSigned(s.T().TempDir(), "agent-metrics")
-		s.Require().NoError(err)
-		s.Equal(in, got)
-		got, err = config.ServerTLS{}.WithCurrentSelfSigned(s.T().TempDir(), "agent-metrics")
-		s.Require().NoError(err)
-		s.Equal(config.ServerTLS{}, got)
-	})
-	s.Run("PEM that is not a certificate is made again", func() {
-		dir := s.T().TempDir()
-		config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
-		crt, _ := config.SelfSignedFiles(dir, "agent-metrics")
-		s.Require().NoError(os.WriteFile(crt,
-			[]byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"), 0o644))
-		got, err := config.ServerTLS{Enabled: true}.WithCurrentSelfSigned(dir, "agent-metrics")
-		s.Require().NoError(err)
-		s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
-	})
+				config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
+				renamed, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					dir,
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				after := s.cert(renamed.CertFile)
+				s.NotEqual(before.Raw, after.Raw)
+				s.Contains(after.DNSNames, "web-01")
+				s.NotContains(after.DNSNames, "ubuntu-1")
+			},
+		},
+		{
+			name: "a file that is not a certificate is made again",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
+				crt, _ := config.SelfSignedFiles(dir, "agent-metrics")
+				s.Require().NoError(os.WriteFile(crt, []byte("nope"), 0o644))
+				got, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					dir,
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
+			},
+		},
+		{
+			name: "a cert_file of the operator and TLS off are as they are",
+			validateFunc: func() {
+				in := config.ServerTLS{Enabled: true, CertFile: "/etc/x.crt", KeyFile: "/etc/x.key"}
+				got, err := in.WithCurrentSelfSigned(s.T().TempDir(), "agent-metrics")
+				s.Require().NoError(err)
+				s.Equal(in, got)
+				got, err = config.ServerTLS{}.WithCurrentSelfSigned(
+					s.T().TempDir(),
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				s.Equal(config.ServerTLS{}, got)
+			},
+		},
+		{
+			name: "PEM that is not a certificate is made again",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
+				crt, _ := config.SelfSignedFiles(dir, "agent-metrics")
+				s.Require().NoError(os.WriteFile(
+					crt,
+					[]byte(
+						"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+					),
+					0o644,
+				))
+				got, err := config.ServerTLS{
+					Enabled: true,
+				}.WithCurrentSelfSigned(
+					dir,
+					"agent-metrics",
+				)
+				s.Require().NoError(err)
+				s.Contains(s.cert(got.CertFile).DNSNames, "web-01")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *SelfSignedPublicTestSuite) TestNeedsSelfSigned() {

@@ -476,11 +476,26 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 }
 
 func (s *PermissionsPublicTestSuite) TestPermissionRule() {
-	_, ok := validation.Var(context.Background(), "job:read", authtoken.PermissionRule)
-	s.True(ok, "a permission that osapi knows")
-	msg, ok := validation.Var(context.Background(), "helth:read", authtoken.PermissionRule)
-	s.False(ok)
-	s.Contains(msg, "is not a permission")
+	tests := []struct {
+		name    string
+		value   string
+		wantMsg string
+	}{
+		{name: "when osapi knows the permission, it passes", value: "job:read"},
+		{
+			name:    "when osapi does not know the permission, it says so",
+			value:   "helth:read",
+			wantMsg: "is not a permission",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			msg, ok := validation.Var(context.Background(), tc.value, authtoken.PermissionRule)
+			s.Equal(tc.wantMsg == "", ok)
+			s.Contains(msg, tc.wantMsg)
+		})
+	}
 }
 
 func (s *PermissionsPublicTestSuite) TestRoles() {
@@ -520,13 +535,51 @@ func (s *PermissionsPublicTestSuite) TestPrivileged() {
 }
 
 func (s *PermissionsPublicTestSuite) TestAdminOnly() {
-	s.True(authtoken.AdminOnly(types.PermCommandShell), "by its verb")
-	s.True(authtoken.AdminOnly(types.PermDockerExec), "by its verb")
-	s.True(authtoken.AdminOnly(types.PermCommandExecute), "by its mark")
-	s.True(authtoken.AdminOnly(types.PermPowerExecute))
-	s.False(authtoken.AdminOnly(types.PermConnectivityExecute))
-	s.True(authtoken.AdminOnly(types.PermAgentWrite))
-	s.False(authtoken.AdminOnly(types.PermAgentRead))
+	tests := []struct {
+		name string
+		perm authtoken.Permission
+		want bool
+	}{
+		{
+			name: "when the verb is shell, only an admin has it",
+			perm: types.PermCommandShell,
+			want: true,
+		},
+		{
+			name: "when the verb is exec, only an admin has it",
+			perm: types.PermDockerExec,
+			want: true,
+		},
+		{
+			name: "when the permission is marked, only an admin has it",
+			perm: types.PermCommandExecute,
+			want: true,
+		},
+		{
+			name: "when the power of the host changes, only an admin has it",
+			perm: types.PermPowerExecute,
+			want: true,
+		},
+		{
+			name: "when a check of connectivity runs, a role other than admin can have it",
+			perm: types.PermConnectivityExecute,
+		},
+		{
+			name: "when an agent is changed, only an admin has it",
+			perm: types.PermAgentWrite,
+			want: true,
+		},
+		{
+			name: "when an agent is read, a role other than admin can have it",
+			perm: types.PermAgentRead,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, authtoken.AdminOnly(tc.perm))
+		})
+	}
 }
 
 func (s *PermissionsPublicTestSuite) TestCheck() {
@@ -554,11 +607,30 @@ func (s *PermissionsPublicTestSuite) TestGo() {
 }
 
 func (s *PermissionsPublicTestSuite) TestConstName() {
-	s.Equal("PermDiskRead", authtoken.ConstName("disk:read"))
-	s.Equal("PermUpdatepackagesWrite", authtoken.ConstName("updatepackages:write"))
-	s.Equal("PermScheduleRead", authtoken.ConstName("schedule:read"),
-		"the name is the permission's, not a domain's old name")
-	s.Equal("Perm", authtoken.ConstName(""), "an empty permission has no parts")
+	tests := []struct {
+		name string
+		perm authtoken.Permission
+		want string
+	}{
+		{name: "it is Perm, the domain and the verb", perm: "disk:read", want: "PermDiskRead"},
+		{
+			name: "a domain of one word has one capital",
+			perm: "updatepackages:write",
+			want: "PermUpdatepackagesWrite",
+		},
+		{
+			name: "the name is the permission's, not the old name of a domain",
+			perm: "schedule:read",
+			want: "PermScheduleRead",
+		},
+		{name: "when the permission is empty, it has no parts", want: "Perm"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, authtoken.ConstName(tc.perm))
+		})
+	}
 }
 
 func (s *PermissionsPublicTestSuite) TestRoleTable() {

@@ -34,9 +34,24 @@ type ActorPublicTestSuite struct {
 }
 
 func (s *ActorPublicTestSuite) TestActor() {
-	ctx := context.Background()
-	s.Empty(vault.Actor(ctx))
-	s.Equal("ops@example.com", vault.Actor(vault.WithActor(ctx, "ops@example.com")))
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want string
+	}{
+		{name: "when the context has no actor, it is empty", ctx: context.Background()},
+		{
+			name: "when the context has an actor, it is the actor",
+			ctx:  vault.WithActor(context.Background(), "ops@example.com"),
+			want: "ops@example.com",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, vault.Actor(tc.ctx))
+		})
+	}
 }
 
 func TestActorPublicTestSuite(t *testing.T) {

@@ -39,21 +39,35 @@ type DefaultYAMLPublicTestSuite struct {
 // TestDefaultYAML is each key at its default, which loads back as a valid
 // config: the file that osapi config default get prints runs as it is.
 func (s *DefaultYAMLPublicTestSuite) TestDefaultYAML() {
-	out := config.DefaultYAML()
-	s.Contains(out, "controller:\n  client:\n")
-	s.Contains(out, "    port: 8080\n")
-	s.Contains(out, "# url: (where a person reaches it; empty shows the bind address)",
-		"a choice of the operator is commented out, with why")
-	s.Contains(out, "back_off:\n      - 30s\n", "a list is a block under its key")
-	// A list of one item is a block too.
-	s.Contains(out, "urls:\n      - tls://localhost:4222\n")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each key is at its default, and the file loads back as a valid config",
+			validateFunc: func() {
+				out := config.DefaultYAML()
+				s.Contains(out, "controller:\n  client:\n")
+				s.Contains(out, "    port: 8080\n")
+				s.Contains(out, "# url: (where a person reaches it; empty shows the bind address)",
+					"a choice of the operator is commented out, with why")
+				s.Contains(out, "back_off:\n      - 30s\n", "a list is a block under its key")
+				// A list of one item is a block too.
+				s.Contains(out, "urls:\n      - tls://localhost:4222\n")
 
-	path := filepath.Join(s.T().TempDir(), "osapi.yaml")
-	s.Require().NoError(os.WriteFile(path, []byte(out), 0o600))
-	var c config.Config
-	s.Require().NoError(config.Load(viper.New(), path, &c))
-	s.Equal(8080, c.Controller.API.Port)
-	s.True(strings.HasPrefix(out, "# The config of osapi"))
+				path := filepath.Join(s.T().TempDir(), "osapi.yaml")
+				s.Require().NoError(os.WriteFile(path, []byte(out), 0o600))
+				var c config.Config
+				s.Require().NoError(config.Load(viper.New(), path, &c))
+				s.Equal(8080, c.Controller.API.Port)
+				s.True(strings.HasPrefix(out, "# The config of osapi"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestDefaultYAMLPublicTestSuite(t *testing.T) {

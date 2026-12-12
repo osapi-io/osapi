@@ -595,27 +595,47 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 var errNoLog = errors.New("no audit log")
 
 func (s *PendingPublicTestSuite) TestDefaultConfirm() {
-	s.Run("when the confirm is sent, it is a modify job of the pending category", func() {
-		var stored []byte
-		s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).AnyTimes().
-			DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
-				stored = v
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the confirm is sent, it is a modify job of the pending category",
+			validateFunc: func() {
+				var stored []byte
+				s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).AnyTimes().
+					DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
+						stored = v
 
-				return 1, nil
-			})
-		s.nc.EXPECT().KVKeys(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-		s.nc.EXPECT().
-			Publish(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(errors.New("no stream"))
-		err := client.ExportDefaultConfirmFn(context.Background(), s.jobs, "m-web-1", "job-2")
-		s.ErrorContains(err, "no stream")
-		var envelope struct {
-			Payload []byte `json:"payload"`
-		}
-		s.Require().NoError(json.Unmarshal(stored, &envelope))
-		s.Contains(string(envelope.Payload), `"type":"pending.confirm"`,
-			"the agent reads the category from the type")
-	})
+						return 1, nil
+					})
+				s.nc.EXPECT().
+					KVKeys(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil, nil).
+					AnyTimes()
+				s.nc.EXPECT().
+					Publish(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errors.New("no stream"))
+				err := client.ExportDefaultConfirmFn(
+					context.Background(),
+					s.jobs,
+					"m-web-1",
+					"job-2",
+				)
+				s.ErrorContains(err, "no stream")
+				var envelope struct {
+					Payload []byte `json:"payload"`
+				}
+				s.Require().NoError(json.Unmarshal(stored, &envelope))
+				s.Contains(string(envelope.Payload), `"type":"pending.confirm"`,
+					"the agent reads the category from the type")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestPendingPublicTestSuite(t *testing.T) {
