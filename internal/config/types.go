@@ -245,6 +245,9 @@ type NATSServer struct {
 	Host string `mapstructure:"host" doc:"Host the embedded NATS server binds to."`
 	// Port the server will bind to.
 	Port int `mapstructure:"port" doc:"Port the embedded NATS server listens on."`
+	// Name is the name of the server, which each client reads as the
+	// server that it is on. NATS refuses a name with a space.
+	Name string `mapstructure:"name" doc:"The name of the embedded NATS server, which each client reads as the server that it is on. Empty is the host name. NATS refuses a name with a space." validate:"excludes= " choice:"a name for the server; empty is the host name"`
 	// URL is where a person reaches the server, as nats:// or tls://. Health
 	// shows it beside the bind address.
 	URL string `mapstructure:"url" doc:"Where a person reaches the NATS server, as nats:// or tls://, shown by health beside the bind address." validate:"omitempty,url,startswith=nats://|startswith=tls://" choice:"where a person reaches it; empty shows the bind address"`
