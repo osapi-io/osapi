@@ -145,7 +145,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 								MAC:    "02:42:ac:11:00:02",
 								Family: "dual",
 							},
-							{Name: "wg0", IPv6: "fd00::2", Family: "inet6"},
+							{Name: "wg0", IPv6: "2001:db8::2", Family: "inet6"},
 							{Name: "eth2", IPv4: "198.51.100.2", Family: "inet"},
 						}, reg.Interfaces, "up, not loopback; the first address of each family")
 						s.Equal([]job.Route{

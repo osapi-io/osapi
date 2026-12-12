@@ -795,7 +795,7 @@ func FakeFacts(context.Context) (*gohai.Facts, error) {
 				{Name: "eth1", State: "down"},
 				{
 					Name: "wg0", State: "up",
-					Addresses: []network.Address{{Addr: "fd00::2", Family: "inet6"}},
+					Addresses: []network.Address{{Addr: "2001:db8::2", Family: "inet6"}},
 				},
 				{
 					Name: "eth2", State: "up",
