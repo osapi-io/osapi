@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/api"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -64,6 +65,74 @@ func (s *MiddlewarePublicTestSuite) generateTokenWithPerms(
 	s.Require().NoError(err)
 
 	return token
+}
+
+func (s *MiddlewarePublicTestSuite) TestAuthenticate() {
+	tests := []struct {
+		name         string
+		header       string
+		roles        authtoken.CustomRoles
+		validateFunc func(claims *authtoken.CustomClaims, perms map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse)
+	}{
+		{
+			name:   "when a token of a custom role gives its subject and the permissions of the role",
+			header: "Bearer " + s.generateToken([]types.Role{"web"}),
+			roles:  authtoken.CustomRoles{"web": {"agent:read"}},
+			validateFunc: func(claims *authtoken.CustomClaims, perms map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse) {
+				s.Require().Nil(refusal)
+				s.Equal("test-subject", claims.Subject)
+				s.True(authtoken.HasPermission(perms, authtoken.Permission("agent:read")))
+				s.False(authtoken.HasPermission(perms, authtoken.Permission("audit:read")))
+			},
+		},
+		{
+			name: "when the permissions of the token replace those of its roles",
+			header: "Bearer " + s.generateTokenWithPerms(
+				[]types.Role{types.RoleAdmin}, []string{"agent:read"}),
+			validateFunc: func(_ *authtoken.CustomClaims, perms map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse) {
+				s.Require().Nil(refusal)
+				s.True(authtoken.HasPermission(perms, authtoken.Permission("agent:read")))
+				s.False(authtoken.HasPermission(perms, authtoken.Permission("audit:read")))
+			},
+		},
+		{
+			name:   "when there is no header",
+			header: "",
+			validateFunc: func(_ *authtoken.CustomClaims, _ map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse) {
+				s.Equal(&endpoint.ErrorResponse{
+					Error: "Bearer token required", Reason: types.ReasonUnauthorized,
+				}, refusal)
+			},
+		},
+		{
+			name:   "when the header is not a bearer token",
+			header: "Basic YWxpY2U6c2VjcmV0",
+			validateFunc: func(_ *authtoken.CustomClaims, _ map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse) {
+				s.Equal("Bearer token required", refusal.Error)
+			},
+		},
+		{
+			name:   "when the token is not valid",
+			header: "Bearer not-a-token",
+			validateFunc: func(_ *authtoken.CustomClaims, _ map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse) {
+				s.Require().NotNil(refusal)
+				s.Contains(refusal.Error, "Invalid token: ")
+				s.Equal(types.ReasonUnauthorized, refusal.Reason)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			claims, perms, refusal := api.Authenticate(
+				tc.header,
+				s.tokenManager,
+				authtoken.Keys{testSigningKey},
+				tc.roles,
+			)
+			tc.validateFunc(claims, perms, refusal)
+		})
+	}
 }
 
 func (s *MiddlewarePublicTestSuite) TestScopeMiddleware() {

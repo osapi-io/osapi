@@ -666,17 +666,66 @@ func (s *ServerPublicTestSuite) TestHandler() {
 			Handler: func(c *echo.Context) error { return c.String(http.StatusOK, "ok") },
 		}}
 	})
-
 	e := echo.New()
 	for _, register := range server.Handler(slog.Default(), authtoken.Keys{signingKey}, nil) {
 		register(e)
 	}
-	rec := httptest.NewRecorder()
-	e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/zzhandler", nil))
-
 	s.Equal(1, called)
-	s.Equal(http.StatusOK, rec.Code)
-	s.True(strings.HasPrefix(rec.Body.String(), "ok"))
+
+	tests := []struct {
+		name         string
+		method       string
+		path         string
+		token        string
+		body         string
+		validateFunc func(rec *httptest.ResponseRecorder)
+	}{
+		{
+			name:   "when a route of a registered group is served",
+			method: http.MethodGet,
+			path:   "/api/zzhandler",
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusOK, rec.Code)
+				s.True(strings.HasPrefix(rec.Body.String(), "ok"))
+			},
+		},
+		{
+			name:   "when /mcp refuses a token that is not valid with the 401 of a route",
+			method: http.MethodPost,
+			path:   "/mcp",
+			token:  "not-a-token",
+			body:   `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`,
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusUnauthorized, rec.Code)
+				s.Contains(rec.Body.String(), "Invalid token: ")
+			},
+		},
+		{
+			name:   "when /mcp serves a valid token",
+			method: http.MethodPost,
+			path:   "/mcp",
+			token:  token("sysctl:read"),
+			body:   `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`,
+			validateFunc: func(rec *httptest.ResponseRecorder) {
+				s.Equal(http.StatusOK, rec.Code)
+				s.Contains(rec.Body.String(), `"tools"`)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			if tc.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tc.token)
+			}
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			tc.validateFunc(rec)
+		})
+	}
 }
 
 func TestServerPublicTestSuite(
