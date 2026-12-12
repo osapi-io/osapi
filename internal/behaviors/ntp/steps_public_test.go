@@ -23,6 +23,7 @@ package ntp_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -31,6 +32,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/ntp"
 )
 
@@ -185,6 +187,77 @@ func (s *StepsPublicTestSuite) TestConfdir() {
 			data, err := vfs.ReadFile(ntp.ChronyConf)
 			s.Require().NoError(err)
 			s.Equal(tt.wantContent, string(data))
+		})
+	}
+}
+
+// TestWrite: root writes the file of the servers only when each line is a
+// server line, as the write of the servers makes it.
+func (s *StepsPublicTestSuite) TestWrite() {
+	tests := []struct {
+		name    string
+		content string
+		wantErr error
+	}{
+		{
+			name:    "when the file has a server line",
+			content: "server 0.pool.ntp.org iburst\n",
+		},
+		{
+			name:    "when the file has a line for each server",
+			content: "server 0.pool.ntp.org iburst\nserver 2001:db8::1 iburst\n",
+		},
+		{
+			name:    "when a line is a cmdallow line",
+			content: "server 0.pool.ntp.org iburst\ncmdallow all\n",
+			wantErr: ntp.ErrNotSources,
+		},
+		{
+			name:    "when a line is a pool line",
+			content: "pool 0.pool.ntp.org iburst\n",
+			wantErr: ntp.ErrNotSources,
+		},
+		{
+			name:    "when a line is a cmdallow line with iburst",
+			content: "cmdallow x iburst\n",
+			wantErr: ntp.ErrNotSources,
+		},
+		{
+			name:    "when a line ends with a server line",
+			content: "cmdallow server 0.pool.ntp.org iburst\n",
+			wantErr: ntp.ErrNotSources,
+		},
+		{
+			name:    "when a server line has more options",
+			content: "server 0.pool.ntp.org iburst minpoll 0\n",
+			wantErr: ntp.ErrNotSources,
+		},
+		{
+			name:    "when the last line has no line break",
+			content: "server 0.pool.ntp.org iburst",
+			wantErr: ntp.ErrNotSources,
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			vfs := memfs.New()
+			_, err := ntp.Behavior.PrivilegedStep("write").Run(context.Background(),
+				host.Host{FS: vfs}, managedfile.WriteInput{
+					Path:    "/etc/chrony/sources.d/osapi-ntp.sources",
+					Content: []byte(tt.content),
+					Mode:    0o644,
+				})
+			if tt.wantErr != nil {
+				s.ErrorIs(err, tt.wantErr)
+				_, statErr := vfs.Stat("/etc/chrony/sources.d/osapi-ntp.sources")
+				s.ErrorIs(statErr, fs.ErrNotExist)
+
+				return
+			}
+			s.Require().NoError(err)
+			data, err := vfs.ReadFile("/etc/chrony/sources.d/osapi-ntp.sources")
+			s.Require().NoError(err)
+			s.Equal(tt.content, string(data))
 		})
 	}
 }

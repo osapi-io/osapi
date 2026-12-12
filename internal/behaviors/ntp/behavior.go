@@ -34,7 +34,10 @@ import (
 // serverPattern is an NTP server as chrony's server directive takes it: a
 // hostname, an IPv4 address or an IPv6 address. A space or a line break is
 // not one, so a server cannot add a directive of its own to the file.
-const serverPattern = `^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$`
+const serverPattern = "^" + serverName + "$"
+
+// serverName is serverPattern with no anchors.
+const serverName = `[A-Za-z0-9][A-Za-z0-9.:-]{0,252}`
 
 // ntpReadBack is why no read shows what a write of the servers changed:
 // ntp get answers the sources that chrony resolved, as addresses, and not
@@ -128,8 +131,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Writes(debSourcesFile, confFile, chronyConf),
 	// Root adds the confdir line to the config of the RHEL family.
 	confdirStep(),
-	// Root writes the file of the servers, through these steps.
-	behavior.Options(managedfile.Steps(false, debSourcesFile, confFile)...),
+	// Root writes the file of the servers, through these steps, and checks
+	// that each line is a server line.
+	behavior.Options(managedfile.StepsChecked(false, checkSources, debSourcesFile, confFile)...),
 	behavior.Validator("ntp_server", serverRE.MatchString,
 		func(t rule.Target) { t.Pattern(serverPattern) },
 		"is not a hostname or an IP address"),
