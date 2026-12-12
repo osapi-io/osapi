@@ -79,11 +79,12 @@ func Components(
 ) (command.Running, error) {
 	log := d.Logger.With("component", "controller")
 	ms, err := metrics.FromConfig(
+		ctx,
 		d.Config.Controller.Metrics,
 		d.Config.Controller.PKI.KeyDir,
 		"controller.pki.key_dir",
 		"controller-metrics",
-		log,
+		controller.Pending(d.Config, log),
 	)
 	if err != nil {
 		return command.Running{}, err

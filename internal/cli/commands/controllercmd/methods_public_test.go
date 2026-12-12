@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -41,6 +42,8 @@ type MethodsPublicTestSuite struct {
 
 // result is what Start made, and what its cleanup did.
 type result struct {
+	// cfg is the config of the row.
+	cfg     config.Config
 	n       int
 	opts    int
 	err     error
@@ -53,10 +56,24 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		name           string
 		metrics        bool
 		badMetricsCert bool
-		tracerErr      error
-		newErr         error
-		validateFunc   func(got result)
+		// metricsTLS turns on TLS of the metrics server, with no certificate.
+		metricsTLS   bool
+		tracerErr    error
+		newErr       error
+		validateFunc func(got result)
 	}{
+		{
+			name:       "when the metrics server makes its certificate, the controller keeps its audit entry",
+			metrics:    true,
+			metricsTLS: true,
+			validateFunc: func(got result) {
+				s.Require().NoError(got.err)
+				b, err := os.ReadFile(controller.Pending(got.cfg, nil).File())
+				s.Require().NoError(err)
+				s.Contains(string(b), `"target":"controller-metrics"`)
+				s.Contains(string(b), `"user":"controller"`)
+			},
+		},
 		{
 			name: "when it starts, the controller is the one component, and the cleanup stops the tracer",
 			validateFunc: func(got result) {
@@ -106,6 +123,10 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			var opts int
 			cfg := config.Config{}
 			cfg.Controller.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
+			if tc.metricsTLS {
+				cfg.Controller.Metrics.TLS = config.ServerTLS{Enabled: true}
+				cfg.Controller.PKI.KeyDir = s.T().TempDir()
+			}
 			if tc.badMetricsCert {
 				cfg.Controller.Metrics.TLS = config.ServerTLS{
 					Enabled:  true,
@@ -134,6 +155,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 
 			r, err := controllercmd.Start(context.Background(), d)
 			tc.validateFunc(result{
+				cfg:     cfg,
 				n:       len(r.Components),
 				opts:    opts,
 				err:     err,

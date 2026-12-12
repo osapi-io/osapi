@@ -25,17 +25,13 @@ package server
 import (
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
-	"net/http"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"time"
 
@@ -43,7 +39,6 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	natsembedded "github.com/osapi-io/nats-server/pkg/server"
-	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -52,7 +47,6 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsauth"
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
@@ -89,18 +83,19 @@ func New(
 ) (*Server, error) {
 	log = log.With(slog.String("subsystem", "nats.server"))
 	sc := cfg.Server
+	p := Pending(sc, log)
 	// In operator mode with no resolver_file, the server makes the
 	// operator, the account and a credential for each role at its first
 	// start, as osapi nats auth operator create does (osapi-io/osapi#1413).
 	if sc.Auth.Type == "operator" && sc.Auth.ResolverFile == "" {
-		auth, err := selfMadeOperator(ctx, log, cfg)
+		auth, err := selfMadeOperator(ctx, p, cfg)
 		if err != nil {
 			return nil, fmt.Errorf("NATS server: %w", err)
 		}
 		sc.Auth = auth
 	}
 
-	if err := selfMadeCert(ctx, log, sc); err != nil {
+	if err := selfMadeCert(ctx, p, sc); err != nil {
 		return nil, fmt.Errorf("NATS server: %w", err)
 	}
 	opts, err := bus.ServerOptions(sc.Host, sc.Port, sc.StoreDir, sc.Auth, sc.TLS, sc.KeyDir)
@@ -112,7 +107,7 @@ func New(
 	}
 	// The server's own connection trusts its own certificate.
 	selfTLS := config.SelfClient(opts.TLSConfig)
-	if err := selfMadeJetStreamKey(ctx, log, sc); err != nil {
+	if err := selfMadeJetStreamKey(ctx, p, sc); err != nil {
 		return nil, fmt.Errorf("NATS server: %w", err)
 	}
 	opts.JetStreamKey, err = bus.JetStreamKey(sc.JetStream)
@@ -161,7 +156,7 @@ func New(
 			job.ApplyNamespaceToSubjects(sc.Namespace, cfg.Audit.Subject),
 		)
 	}
-	sendPending(ctx, log, w, sc.StoreDir)
+	p.Send(ctx, w)
 
 	log.Info(
 		"embedded NATS server running",
@@ -233,10 +228,10 @@ func registryBucket(
 
 // selfMadeOperator is the operator auth of the credentials in
 // config.NATSAuthDir, which it makes when they do not exist, as a first-start
-// write.
+// write of p.
 func selfMadeOperator(
 	ctx context.Context,
-	log *slog.Logger,
+	p audit.Pending,
 	cfg config.NATS,
 ) (config.NATSServerAuth, error) {
 	dir := config.NATSAuthDir(cfg.Server.KeyDir)
@@ -246,7 +241,7 @@ func selfMadeOperator(
 		if err := hostFS.MkdirAll(dir, 0o700); err != nil {
 			return config.NATSServerAuth{}, fmt.Errorf("make %s: %w", dir, err)
 		}
-		if err := firstWrite(ctx, log, cfg.Server.StoreDir, "nats.operator.create", resolver,
+		if err := p.Make(ctx, "nats.operator.create", resolver,
 			"natsauth.create", dir, "type=operator",
 			func(ctx context.Context) error {
 				_, err := natsauthOperator(ctx, hostFS, dir, cfg.Server.Namespace, cfg)
@@ -258,7 +253,7 @@ func selfMadeOperator(
 	} else if _, err := hostFS.Stat(accountJWT); err != nil {
 		// Credentials from before the revocation of an agent's NATS user get
 		// its keys and files. The other keys stay, so no agent joins again.
-		if err := firstWrite(ctx, log, cfg.Server.StoreDir, "nats.operator.update", accountJWT,
+		if err := p.Make(ctx, "nats.operator.update", accountJWT,
 			"natsauth.update", dir, "type=operator",
 			func(ctx context.Context) error {
 				_, err := natsauthUpdateOperator(ctx, hostFS, dir, cfg.Server.Namespace, cfg)
@@ -287,8 +282,15 @@ var (
 	natsauthUpdateOperator = natsauth.UpdateOperator
 )
 
-// tracerName is the tracer of the spans of the server.
-const tracerName = "osapi-nats-server"
+// Pending is the audit entries of the server of sc that wait for its audit
+// log, such as of its first-start writes: in its store_dir, by the user
+// nats. The metrics server of NATS makes its certificate through it too.
+func Pending(
+	sc config.NATSServer,
+	log *slog.Logger,
+) audit.Pending {
+	return audit.Pending{Dir: sc.StoreDir, User: "nats", Log: log}
+}
 
 // selfMadeJetStreamKey makes a random key in nats.server.jetstream.key_file
 // at the first start of the server, with mode 0640, when the file does not
@@ -298,7 +300,7 @@ const tracerName = "osapi-nats-server"
 // replaced in silence.
 func selfMadeJetStreamKey(
 	ctx context.Context,
-	log *slog.Logger,
+	p audit.Pending,
 	sc config.NATSServer,
 ) error {
 	file := sc.JetStream.KeyFile
@@ -321,7 +323,7 @@ func selfMadeJetStreamKey(
 			"is not replaced; put the key of the store in the file", file, sc.StoreDir)
 	}
 
-	return firstWrite(ctx, log, sc.StoreDir, "nats.jetstream_key.create", file,
+	return p.Make(ctx, "nats.jetstream_key.create", file,
 		"key.create", "jetstream", "file="+file,
 		func(ctx context.Context) error {
 			raw := make([]byte, 32)
@@ -339,182 +341,24 @@ func selfMadeJetStreamKey(
 }
 
 // selfMadeCert makes the self-signed certificate of the server in the tls of
-// its key directory, as a first-start write, when TLS is on with no
-// cert_file and the certificate does not load: the case where
-// bus.ServerOptions would make it.
+// its key directory, as a write of p, when bus.ServerOptions
+// would make it.
 func selfMadeCert(
 	ctx context.Context,
-	log *slog.Logger,
+	p audit.Pending,
 	sc config.NATSServer,
 ) error {
-	if !sc.TLS.Enabled || sc.TLS.CertFile != "" {
-		return nil
-	}
 	dir := config.NATSTLSDir(sc.KeyDir)
-	certFile, keyFile := config.SelfSignedFiles(dir, "nats")
-	if _, err := tls.LoadX509KeyPair(certFile, keyFile); err == nil {
+	if !sc.TLS.NeedsSelfSigned(dir, "nats", false) {
 		return nil
 	}
+	certFile, _ := config.SelfSignedFiles(dir, "nats")
 
-	return firstWrite(ctx, log, sc.StoreDir, "nats.tls_cert.create", certFile,
+	return p.Make(ctx, "nats.tls_cert.create", certFile,
 		"cert.create", "nats", "file="+certFile,
 		func(context.Context) error {
 			_, err := sc.TLS.WithSelfSigned(dir, "nats")
 			return err
 		},
 	)
-}
-
-// pendingEntry is the audit entry of a first-start write, and the file that
-// the write makes.
-type pendingEntry struct {
-	Path  string      `json:"path"`
-	Entry audit.Entry `json:"entry"`
-}
-
-// pendingFile is where the server keeps the audit entries of its first-start
-// writes, in its store directory, until the audit stream has them. A start
-// that fails after a write sends them at the next start.
-func pendingFile(
-	storeDir string,
-) string {
-	return filepath.Join(storeDir, "audit.pending")
-}
-
-// firstWrite runs write, a first-start write that makes path, in the span
-// name, which names path and never a key or a credential. Before the write,
-// it keeps the audit entry of action on target, by actor system and user
-// nats, in the pending file: a stop between the two loses no entry, and
-// sendPending sends an entry only when its file is there. An entry of path
-// from a start that failed is not kept two times.
-func firstWrite(
-	ctx context.Context,
-	log *slog.Logger,
-	storeDir string,
-	name string,
-	path string,
-	action string,
-	target string,
-	summary string,
-	write func(ctx context.Context) error,
-) (err error) {
-	ctx, span := opspan.Root(ctx, tracerName, name, attribute.String("osapi.path", path))
-	defer func() { _ = opspan.End(span, err) }()
-	file := pendingFile(storeDir)
-	entries, err := readPending(log, file)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(entries, func(p pendingEntry) bool { return p.Path == path }) {
-		entries = append(entries, pendingEntry{
-			Path: path,
-			Entry: audit.Change(
-				ctx,
-				audit.ActorSystem,
-				"nats",
-				action,
-				target,
-				http.StatusOK,
-				summary,
-			),
-		})
-		_ = hostFS.MkdirAll(storeDir, 0o700)
-		if err := writePending(ctx, file, entries); err != nil {
-			return fmt.Errorf("keep the audit entry of %s: %w", path, err)
-		}
-	}
-	if err := write(ctx); err != nil {
-		return err
-	}
-	log.Info("made at the first start", slog.String("action", action), slog.String("path", path))
-
-	return nil
-}
-
-// readPending is the entries in the pending file, or none when there is no
-// file. A file that does not parse goes to file.bad, with a warning: it does
-// not stop the next first-start write, and a person can read it.
-func readPending(
-	log *slog.Logger,
-	file string,
-) ([]pendingEntry, error) {
-	b, err := avfs.ReadFile(hostFS, file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read the pending audit entries %s: %w", file, err)
-	}
-	var entries []pendingEntry
-	if err := json.Unmarshal(b, &entries); err != nil {
-		log.Warn("the pending audit entries of NATS do not parse: they go to "+file+".bad",
-			slog.String("path", file),
-			slog.String("error", err.Error()))
-		// A file that does not move is written over by the next entry.
-		_ = hostFS.Rename(file, file+".bad")
-
-		return nil, nil
-	}
-
-	return entries, nil
-}
-
-// writePending writes entries to the pending file.
-func writePending(
-	ctx context.Context,
-	file string,
-	entries []pendingEntry,
-) error {
-	// A slice of entries marshals with no error.
-	b, _ := json.Marshal(entries)
-
-	return atomicfile.Write(ctx, hostFS, file, b, 0o600)
-}
-
-// sendPending writes to w each pending entry of storeDir whose file is
-// there, then removes the pending file. An entry whose write did not make
-// its file is dropped. When w is nil, the server keeps no audit log, and the
-// entries are dropped. When an entry is not written, the file keeps it and
-// the entries after it, for the next start, and the log has a warning: an
-// entry that is written is not written again.
-func sendPending(
-	ctx context.Context,
-	log *slog.Logger,
-	w audit.Writer,
-	storeDir string,
-) {
-	file := pendingFile(storeDir)
-	entries, err := readPending(log, file)
-	if err != nil {
-		log.Warn("the first-start writes of NATS are not in the audit log",
-			slog.String("error", err.Error()))
-
-		return
-	}
-	if len(entries) == 0 {
-		return
-	}
-	if w != nil {
-		ctx, span := opspan.Root(ctx, tracerName, "nats.audit.pending",
-			attribute.Int("osapi.audit.count", len(entries)))
-		for i, p := range entries {
-			if _, err := hostFS.Stat(p.Path); err != nil {
-				continue
-			}
-			if err := w.Write(ctx, p.Entry); err != nil {
-				// A file that is not written keeps each entry: the next start
-				// writes the entries before i again.
-				_ = writePending(ctx, file, entries[i:])
-				_ = opspan.End(span, err)
-				log.Warn("a first-start write of NATS is not in the audit log yet",
-					slog.String("action", p.Entry.Action),
-					slog.String("path", p.Path),
-					slog.String("error", err.Error()))
-
-				return
-			}
-		}
-		span.End()
-	}
-	_ = hostFS.Remove(file)
 }

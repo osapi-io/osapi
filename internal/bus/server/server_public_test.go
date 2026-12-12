@@ -52,10 +52,8 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
-	"github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -504,7 +502,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 
 				s.firstStart(r, config.NATSConnection{}, "nats.jetstream_key.create",
 					"key.create", "jetstream", key)
-				s.NoFileExists(server.PendingFile(r.cfg.Server.StoreDir))
+				s.NoFileExists(server.Pending(r.cfg.Server, nil).File())
 
 				r.srv.Stop(context.Background())
 				s.False(storeHas(s.T(), r.cfg.Server.StoreDir, "SECRET-MARK-2"))
@@ -569,7 +567,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(r newResult) {
 				s.ErrorContains(r.err, "start embedded NATS server: ")
 				key := fileText(s.T(), r.cfg.Server.JetStream.KeyFile)
-				s.FileExists(server.PendingFile(r.cfg.Server.StoreDir))
+				s.FileExists(server.Pending(r.cfg.Server, nil).File())
 				s.Require().NoError(busy.Close())
 
 				srv, err := server.New(context.Background(), slog.Default(), r.cfg, nil)
@@ -577,7 +575,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 				defer stop(srv)
 				s.firstStart(r, config.NATSConnection{}, "nats.jetstream_key.create",
 					"key.create", "jetstream", key)
-				s.NoFileExists(server.PendingFile(r.cfg.Server.StoreDir))
+				s.NoFileExists(server.Pending(r.cfg.Server, nil).File())
 			},
 		},
 		{
@@ -593,7 +591,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(r newResult) {
 				s.Require().NoError(r.err)
 				s.Empty(auditEntries(s.T(), r.cfg, config.NATSConnection{}))
-				s.NoFileExists(server.PendingFile(r.cfg.Server.StoreDir))
+				s.NoFileExists(server.Pending(r.cfg.Server, nil).File())
 			},
 		},
 		{
@@ -784,252 +782,6 @@ func fileText(
 	require.NoError(t, err)
 
 	return strings.TrimSpace(string(b))
-}
-
-func (s *ServerPublicTestSuite) TestFirstWrite() {
-	tests := []struct {
-		name string
-		// setup makes the store directory, and is the file that the write
-		// makes.
-		setup        func(store string) string
-		writeErr     error
-		validateFunc func(err error, store string, writes int)
-	}{
-		{
-			name: "when the write runs, its entry waits in the pending file",
-			setup: func(store string) string {
-				return filepath.Join(store, "made")
-			},
-			validateFunc: func(err error, store string, writes int) {
-				s.Require().NoError(err)
-				s.Equal(1, writes)
-				s.Contains(fileText(s.T(), server.PendingFile(store)), `"action":"key.create"`)
-			},
-		},
-		{
-			name: "when the write fails, its entry is kept once over two starts",
-			setup: func(store string) string {
-				return filepath.Join(store, "made")
-			},
-			writeErr: errors.New("disk full"),
-			validateFunc: func(err error, store string, writes int) {
-				s.EqualError(err, "disk full")
-				s.Equal(2, writes)
-				pending := fileText(s.T(), server.PendingFile(store))
-				s.Equal(1, strings.Count(pending, `"action":"key.create"`))
-			},
-		},
-		{
-			name: "when the pending file does not parse, it goes to audit.pending.bad, and the write runs",
-			setup: func(store string) string {
-				s.Require().NoError(os.WriteFile(server.PendingFile(store), []byte("{"), 0o600))
-				return filepath.Join(store, "made")
-			},
-			validateFunc: func(err error, store string, writes int) {
-				s.Require().NoError(err)
-				s.Equal(1, writes)
-				s.Equal("{", fileText(s.T(), server.PendingFile(store)+".bad"))
-				s.Contains(fileText(s.T(), server.PendingFile(store)), `"action":"key.create"`)
-			},
-		},
-		{
-			name: "when the pending file cannot be read, the write does not run",
-			setup: func(store string) string {
-				s.Require().NoError(os.Mkdir(server.PendingFile(store), 0o700))
-				return filepath.Join(store, "made")
-			},
-			validateFunc: func(err error, _ string, writes int) {
-				s.ErrorContains(err, "read the pending audit entries")
-				s.Zero(writes)
-			},
-		},
-		{
-			name: "when the entry cannot be kept, the write does not run",
-			setup: func(store string) string {
-				// The store is a link to a directory that is gone: no
-				// pending file is there, and none can be written.
-				s.Require().NoError(os.RemoveAll(store))
-				s.Require().NoError(os.Symlink(store+".gone", store))
-				return filepath.Join(store, "made")
-			},
-			validateFunc: func(err error, _ string, writes int) {
-				s.ErrorContains(err, "keep the audit entry of")
-				s.Zero(writes)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			store := s.T().TempDir()
-			path := tc.setup(store)
-			writes := 0
-			write := func(context.Context) error {
-				writes++
-				return tc.writeErr
-			}
-			log := slog.New(slog.DiscardHandler)
-			first := func() error {
-				return server.ExportFirstWrite(context.Background(), log, store,
-					"nats.test.create", path, "key.create", "jetstream", "file="+path, write)
-			}
-
-			err := first()
-			if tc.writeErr != nil {
-				err = first()
-			}
-
-			tc.validateFunc(err, store, writes)
-		})
-	}
-}
-
-func (s *ServerPublicTestSuite) TestSendPending() {
-	tests := []struct {
-		name string
-		// setup keeps the pending entries in store, and makes their files.
-		setup func(store string)
-		// writer is the audit log, or nil for none.
-		writer       func(w *mocks.MockWriter) audit.Writer
-		validateFunc func(store string, logs string)
-	}{
-		{
-			name: "when the entries are written, the pending file goes",
-			setup: func(store string) {
-				s.pending(store, "made", true)
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				w.EXPECT().Write(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, e audit.Entry) error {
-						s.Equal("key.create", e.Action)
-						return nil
-					})
-				return w
-			},
-			validateFunc: func(store string, logs string) {
-				s.NoFileExists(server.PendingFile(store))
-				s.Empty(logs)
-			},
-		},
-		{
-			name: "when an entry is not written, the file stays for the next start",
-			setup: func(store string) {
-				s.pending(store, "made", true)
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errors.New("stream down"))
-				return w
-			},
-			validateFunc: func(store string, logs string) {
-				s.FileExists(server.PendingFile(store))
-				s.Contains(logs, "a first-start write of NATS is not in the audit log yet")
-				s.Contains(logs, "stream down")
-			},
-		},
-		{
-			name: "when the write did not make its file, its entry is dropped",
-			setup: func(store string) {
-				s.pending(store, "made", false)
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				return w
-			},
-			validateFunc: func(store string, _ string) {
-				s.NoFileExists(server.PendingFile(store))
-			},
-		},
-		{
-			name: "when there is no audit log, the entries are dropped",
-			setup: func(store string) {
-				s.pending(store, "made", true)
-			},
-			writer: func(*mocks.MockWriter) audit.Writer {
-				return nil
-			},
-			validateFunc: func(store string, _ string) {
-				s.NoFileExists(server.PendingFile(store))
-			},
-		},
-		{
-			name: "when the second entry is not written, the file keeps only it",
-			setup: func(store string) {
-				s.pending(store, "first", true)
-				s.pending(store, "second", true)
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				gomock.InOrder(
-					w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil),
-					w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(errors.New("stream down")),
-				)
-				return w
-			},
-			validateFunc: func(store string, logs string) {
-				pending := fileText(s.T(), server.PendingFile(store))
-				s.NotContains(pending, filepath.Join(store, "first"))
-				s.Contains(pending, filepath.Join(store, "second"))
-				s.Contains(logs, "stream down")
-			},
-		},
-		{
-			name: "when the pending file does not parse, it goes to audit.pending.bad",
-			setup: func(store string) {
-				s.Require().NoError(os.WriteFile(server.PendingFile(store), []byte("{"), 0o600))
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				return w
-			},
-			validateFunc: func(store string, logs string) {
-				s.NoFileExists(server.PendingFile(store))
-				s.FileExists(server.PendingFile(store) + ".bad")
-				s.Contains(logs, "the pending audit entries of NATS do not parse")
-			},
-		},
-		{
-			name: "when the pending file cannot be read, it warns",
-			setup: func(store string) {
-				s.Require().NoError(os.Mkdir(server.PendingFile(store), 0o700))
-			},
-			writer: func(w *mocks.MockWriter) audit.Writer {
-				return w
-			},
-			validateFunc: func(store string, logs string) {
-				s.DirExists(server.PendingFile(store))
-				s.Contains(logs, "the first-start writes of NATS are not in the audit log")
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			store := s.T().TempDir()
-			tc.setup(store)
-			w := tc.writer(mocks.NewMockWriter(gomock.NewController(s.T())))
-			var buf lockedBuffer
-
-			server.ExportSendPending(context.Background(),
-				slog.New(slog.NewTextHandler(&buf, nil)), w, store)
-
-			tc.validateFunc(store, buf.String())
-		})
-	}
-}
-
-// pending keeps in store the entry of a first-start write of the file name
-// in store, and makes the file when made is true.
-func (s *ServerPublicTestSuite) pending(
-	store string,
-	name string,
-	made bool,
-) {
-	path := filepath.Join(store, name)
-	s.Require().NoError(server.ExportFirstWrite(context.Background(), slog.New(slog.DiscardHandler),
-		store, "nats.test.create", path, "key.create", "jetstream", "file="+path,
-		func(context.Context) error {
-			if !made {
-				return nil
-			}
-			return os.WriteFile(path, nil, 0o600)
-		}))
 }
 
 func (s *ServerPublicTestSuite) TestStop() {

@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -39,6 +40,8 @@ import (
 
 // result is what Start made, and what its cleanup did.
 type result struct {
+	// keyDir is the key directory of the agent of the row.
+	keyDir  string
 	leveled bool
 	n       int
 	version string
@@ -58,12 +61,25 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		name           string
 		metrics        bool
 		badMetricsCert bool
-		level          bool
-		hostErr        error
-		tracerErr      error
-		agentErr       error
-		validateFunc   func(got result)
+		// metricsTLS turns on TLS of the metrics server, with no certificate.
+		metricsTLS   bool
+		level        bool
+		hostErr      error
+		tracerErr    error
+		agentErr     error
+		validateFunc func(got result)
 	}{
+		{
+			name:       "when the metrics server makes its certificate, the agent keeps no audit entry",
+			metrics:    true,
+			metricsTLS: true,
+			validateFunc: func(got result) {
+				s.Require().NoError(got.err)
+				s.FileExists(filepath.Join(got.keyDir, "agent-metrics.crt"))
+				s.NoFileExists(filepath.Join(got.keyDir, "audit.pending"))
+				s.NoFileExists("audit.pending")
+			},
+		},
 		{
 			name: "when it starts, the agent is the one component, and the cleanup closes, then stops the tracer",
 			validateFunc: func(got result) {
@@ -141,6 +157,10 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			var closed, stopped bool
 			cfg := config.Config{}
 			cfg.Agent.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
+			if tc.metricsTLS {
+				cfg.Agent.Metrics.TLS = config.ServerTLS{Enabled: true}
+				cfg.Agent.PKI.KeyDir = s.T().TempDir()
+			}
 			if tc.badMetricsCert {
 				cfg.Agent.Metrics.TLS = config.ServerTLS{
 					Enabled:  true,
@@ -172,6 +192,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			}
 			r, err := agentcmd.Start(context.Background(), d)
 			tc.validateFunc(result{
+				keyDir:  cfg.Agent.PKI.KeyDir,
 				n:       len(r.Components),
 				version: version,
 				metered: metered,

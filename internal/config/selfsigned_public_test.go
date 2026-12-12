@@ -140,6 +140,66 @@ func (s *SelfSignedPublicTestSuite) TestWithCurrentSelfSigned() {
 	})
 }
 
+func (s *SelfSignedPublicTestSuite) TestNeedsSelfSigned() {
+	tests := []struct {
+		name string
+		in   config.ServerTLS
+		// before makes the certificate of a start before, for the host.
+		before       string
+		current      bool
+		validateFunc func(needs bool)
+	}{
+		{
+			name:         "when TLS is off, no certificate is due",
+			validateFunc: func(needs bool) { s.False(needs) },
+		},
+		{
+			name:         "when TLS names a cert_file, no certificate is due",
+			in:           config.ServerTLS{Enabled: true, CertFile: "/etc/osapi/tls/x.crt"},
+			validateFunc: func(needs bool) { s.False(needs) },
+		},
+		{
+			name:         "when there is no certificate, it is due",
+			in:           config.ServerTLS{Enabled: true},
+			validateFunc: func(needs bool) { s.True(needs) },
+		},
+		{
+			name:         "when the certificate loads, it is not due",
+			in:           config.ServerTLS{Enabled: true},
+			before:       "web-01",
+			validateFunc: func(needs bool) { s.False(needs) },
+		},
+		{
+			name:         "when the certificate names another host, it is due for current only",
+			in:           config.ServerTLS{Enabled: true},
+			before:       "ubuntu-1",
+			current:      true,
+			validateFunc: func(needs bool) { s.True(needs) },
+		},
+		{
+			name:         "when the certificate names this host, it is not due for current",
+			in:           config.ServerTLS{Enabled: true},
+			before:       "web-01",
+			current:      true,
+			validateFunc: func(needs bool) { s.False(needs) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			dir := s.T().TempDir()
+			if tc.before != "" {
+				config.SelfSignedHostname = func() (string, error) { return tc.before, nil }
+				_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(dir, "agent-metrics")
+				s.Require().NoError(err)
+			}
+			config.SelfSignedHostname = func() (string, error) { return "web-01", nil }
+
+			tc.validateFunc(tc.in.NeedsSelfSigned(dir, "agent-metrics", tc.current))
+		})
+	}
+}
+
 func (s *SelfSignedPublicTestSuite) TestNewSelfSigned() {
 	cert, key, err := config.NewSelfSigned()
 	s.Require().NoError(err)
