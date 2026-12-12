@@ -32,6 +32,49 @@ controller checks it before a host sees it.
 Run `osapi skill install` again after you upgrade osapi, so that the skills
 agree with the binary.
 
+## Connect an MCP client
+
+The controller serves the Model Context Protocol (MCP) at `/mcp`, on the
+listener and with the TLS of the API. Each method of a behavior is one tool,
+named by its operation ID, such as `PostNodeSysctl`. The client gets the input
+schema of each tool, so the agent does not compose a command. A call of a tool
+is one API request. It has the token, the permission, the target scope and the
+[audit](usage/cli/client/audit/audit.mdx) entry of that request.
+
+Give the client the URL and the token. The `.mcp.json` of Claude Code reads the
+token from the environment, so no file holds it:
+
+```json
+{
+  "mcpServers": {
+    "osapi": {
+      "type": "http",
+      "url": "https://<controller>:8080/mcp",
+      "headers": {
+        "Authorization": "Bearer ${OSAPI_API_CLIENT_SECURITY_BEARER_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+The list of tools has only the tools whose permission the token has. Give the
+token the role of the work:
+
+| Work                          | `osapi controller token generate` flags               |
+| ----------------------------- | ----------------------------------------------------- |
+| Look at hosts, change nothing | `-r read`                                             |
+| Change hosts                  | `-r automation`                                       |
+| One area, on some hosts       | `-r read -p sysctl:read -p sysctl:write -t group:web` |
+
+A field that holds a secret takes only a reference, `secret://<vault>/<key>`.
+The server refuses a value, because the arguments of a call stay in the
+transcript of the client. Put the value in a vault first, with
+`osapi client secret create --vault <vault> --key <key> --value -`.
+
+A request with no token, or with a token that is not valid, gets 401. A `GET` of
+`/mcp` gets 405: the server keeps no session.
+
 ## What to ask
 
 Ask for the outcome, not the commands:

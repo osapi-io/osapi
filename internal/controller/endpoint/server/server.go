@@ -38,8 +38,10 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/controller/mcp"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/telemetry/respspan"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -123,7 +125,9 @@ func Register(
 	routers = append(routers, routes)
 }
 
-// Handler returns the route registrations for every registered group.
+// Handler returns the route registrations for every registered group, and
+// /mcp, the MCP server, whose tools are the operations of the groups of the
+// served behaviors. A tool that /mcp cannot serve is logged and skipped.
 func Handler(
 	logger *slog.Logger,
 	signingKeys authtoken.Keys,
@@ -137,8 +141,22 @@ func Handler(
 			for _, routes := range routers {
 				s.Mount(e, routes(s))
 			}
+			mcp.New(s.logger, e, behavior.All(), s.authenticate).Mount()
 		},
 	}
+}
+
+// authenticate checks the token of a request to /mcp with the check of
+// each route: its subject and its permissions.
+func (s *Server) authenticate(
+	header string,
+) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
+	claims, perms, refusal := api.Authenticate(header, s.tokens, s.signingKeys, s.customRoles)
+	if refusal != nil {
+		return "", nil, refusal
+	}
+
+	return claims.Subject, perms, nil
 }
 
 // Mount adds routes to e, each behind the check that the request's token

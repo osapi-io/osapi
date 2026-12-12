@@ -48,6 +48,38 @@ type TokenValidator interface {
 	) (*authtoken.CustomClaims, error)
 }
 
+// Authenticate checks the bearer token of header, an Authorization header,
+// and resolves the permissions of its roles and its own permissions.
+// ScopeMiddleware and the MCP server of /mcp use it, so the two checks
+// cannot become different. A refusal is the body of the 401.
+func Authenticate(
+	header string,
+	tokenManager TokenValidator,
+	signingKeys authtoken.Keys,
+	customRoles authtoken.CustomRoles,
+) (*authtoken.CustomClaims, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
+	if header == "" || !strings.HasPrefix(header, "Bearer ") {
+		return nil, nil, &endpoint.ErrorResponse{
+			Error:  "Bearer token required",
+			Reason: types.ReasonUnauthorized,
+		}
+	}
+
+	claims, err := tokenManager.Validate(strings.TrimPrefix(header, "Bearer "), signingKeys)
+	if err != nil {
+		return nil, nil, &endpoint.ErrorResponse{
+			Error:  "Invalid token: " + err.Error(),
+			Reason: types.ReasonUnauthorized,
+		}
+	}
+
+	return claims, authtoken.ResolvePermissions(
+		claims.Roles,
+		authtoken.PermissionsOf(claims.Permissions),
+		customRoles,
+	), nil
+}
+
 // ScopeMiddleware validates JWT tokens and checks for required permissions.
 func ScopeMiddleware(
 	handler StrictHandlerFunc,
@@ -82,21 +114,14 @@ func ScopeMiddleware(
 				return response, err
 			}
 
-			authHeader := ctx.Request().Header.Get("Authorization")
-			if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-				return nil, ctx.JSON(http.StatusUnauthorized, endpoint.ErrorResponse{
-					Error:  "Bearer token required",
-					Reason: types.ReasonUnauthorized,
-				})
-			}
-
-			tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-			claims, err := tokenManager.Validate(tokenString, signingKeys)
-			if err != nil {
-				return nil, ctx.JSON(http.StatusUnauthorized, endpoint.ErrorResponse{
-					Error:  "Invalid token: " + err.Error(),
-					Reason: types.ReasonUnauthorized,
-				})
+			claims, resolved, refusal := Authenticate(
+				ctx.Request().Header.Get("Authorization"),
+				tokenManager,
+				signingKeys,
+				customRoles,
+			)
+			if refusal != nil {
+				return nil, ctx.JSON(http.StatusUnauthorized, refusal)
 			}
 
 			// Inject user identity into context for handlers and audit logging.
@@ -105,11 +130,6 @@ func ScopeMiddleware(
 			ctx.Set(ContextKeyTargets, claims.Targets)
 			// The permissions go in the context too, for a check in the
 			// handler, such as secret:use for a reference to a secret.
-			resolved := authtoken.ResolvePermissions(
-				claims.Roles,
-				authtoken.PermissionsOf(claims.Permissions),
-				customRoles,
-			)
 			ctx.SetRequest(ctx.Request().WithContext(
 				authtoken.WithSubject(
 					authtoken.WithPermissions(

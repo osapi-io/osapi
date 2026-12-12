@@ -44,6 +44,13 @@ host.
    `secret://default/registry-token`.
    `osapi client secret list --vault default --json` gives the keys. Never put a
    value in a flag, a plan or a file: the shell history and the disk keep it.
+6. **Call a tool when the client has the tools of osapi.** When the client is
+   connected to the `/mcp` of the controller, call the tool of the operation,
+   such as `PostNodeSysctl`, in place of the command. The tool has the input
+   schema, and its result is the body of the API response. The other rules stay:
+   read before a write, check the `status` of each host, and give a secret as a
+   reference. The `osapi-operations` skill tells how to connect a client, in
+   `references/mcp.md`.
 
 ## Route
 
