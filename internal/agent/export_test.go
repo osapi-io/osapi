@@ -134,14 +134,16 @@ func ExportConsumerNamePrefix(
 }
 
 // SetDrainStuckAfter sets how long a drain waits before it reports the
-// DrainStuck condition, and returns a func that restores it.
+// DrainStuck condition.
 func SetDrainStuckAfter(
 	d time.Duration,
-) func() {
-	prev := drainStuckAfter
+) {
 	drainStuckAfter = d
+}
 
-	return func() { drainStuckAfter = prev }
+// ResetDrainStuckAfter puts back what SetDrainStuckAfter replaced.
+func ResetDrainStuckAfter() {
+	drainStuckAfter = origDrainStuckAfter
 }
 
 // ExportDrainCondition exposes drainCondition for testing.
@@ -152,15 +154,16 @@ func ExportDrainCondition(
 }
 
 // SetConsumerRetryInterval sets how long the agent waits before it tries
-// again to create or bind a failed job consumer, and returns a func that
-// restores it.
+// again to create or bind a failed job consumer.
 func SetConsumerRetryInterval(
 	d time.Duration,
-) func() {
-	prev := consumerRetryInterval
+) {
 	consumerRetryInterval = d
+}
 
-	return func() { consumerRetryInterval = prev }
+// ResetConsumerRetryInterval puts back what SetConsumerRetryInterval replaced.
+func ResetConsumerRetryInterval() {
+	consumerRetryInterval = origConsumerRetryInterval
 }
 
 // ExportConsumersCondition exposes consumersCondition for testing.
@@ -923,14 +926,16 @@ func SignalRenamed(
 }
 
 // SetRenameWait sets how long a hostname update waits for the agent to
-// register, and returns a func that puts it back.
+// register.
 func SetRenameWait(
 	d time.Duration,
-) func() {
-	old := renameWait
+) {
 	renameWait = d
+}
 
-	return func() { renameWait = old }
+// ResetRenameWait puts back what SetRenameWait replaced.
+func ResetRenameWait() {
+	renameWait = origRenameWait
 }
 
 // ExportNoteRename exposes the private noteRename for testing, and reports
@@ -980,20 +985,17 @@ func ExportJoinNATS(
 }
 
 // SetJoinNATSFns swaps how a join over NATS finds the host's identity and
-// sends its request, and returns a func that puts them back.
+// sends its request.
 func SetJoinNATSFns(
 	id func(avfs.VFS, string) (*identity.Identity, error),
 	req func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error),
-) func() {
-	oldID, oldReq := getIdentity, natsRequest
+) {
 	if id != nil {
 		getIdentity = id
 	}
 	if req != nil {
 		natsRequest = req
 	}
-
-	return func() { getIdentity, natsRequest = oldID, oldReq }
 }
 
 // The functions of a join and a renewal before a test swaps them.
@@ -1017,15 +1019,16 @@ func ResetRenewFns() {
 	renewNow, renewCheck, writeCreds = origRenewNow, origRenewCheck, origWriteCreds
 }
 
-// SetNewNATSUser swaps how the agent makes its NATS user nkey, and returns a
-// func that puts it back.
+// SetNewNATSUser swaps how the agent makes its NATS user nkey.
 func SetNewNATSUser(
 	fn func() ([]byte, string, error),
-) func() {
-	old := newNATSUser
+) {
 	newNATSUser = fn
+}
 
-	return func() { newNATSUser = old }
+// ResetNewNATSUser puts back what SetNewNATSUser replaced.
+func ResetNewNATSUser() {
+	newNATSUser = origNewNATSUser
 }
 
 // ExportLifecycle calls lifecycle, as the agent with machineID and hostname.
@@ -1049,13 +1052,12 @@ func ExportVersionOrUnknown(
 }
 
 // SetRenewFns swaps the time, the check interval and the write of a
-// renewal, and returns a func that puts them back.
+// renewal.
 func SetRenewFns(
 	now func() time.Time,
 	check time.Duration,
 	write func(context.Context, avfs.VFS, string, []byte, os.FileMode) error,
-) func() {
-	oldNow, oldCheck, oldWrite := renewNow, renewCheck, writeCreds
+) {
 	if now != nil {
 		renewNow = now
 	}
@@ -1065,8 +1067,6 @@ func SetRenewFns(
 	if write != nil {
 		writeCreds = write
 	}
-
-	return func() { renewNow, renewCheck, writeCreds = oldNow, oldCheck, oldWrite }
 }
 
 // ExportRenewIfDue calls renewIfDue with the join that key_dir keeps, as
@@ -1155,14 +1155,16 @@ func ExportHandleJobMessageJSWith(
 }
 
 // SetJoinRoots sets the roots that a join checks the NATS server's chain
-// against, in place of the system's, and returns a func that puts them back.
+// against, in place of the system's.
 func SetJoinRoots(
 	roots *x509.CertPool,
-) func() {
-	old := joinRoots
+) {
 	joinRoots = roots
+}
 
-	return func() { joinRoots = old }
+// ResetJoinRoots puts back what SetJoinRoots replaced.
+func ResetJoinRoots() {
+	joinRoots = origJoinRoots
 }
 
 // ExportBuiltProviders is every provider built, in the order of the registry.
@@ -1398,14 +1400,16 @@ func ResetPendingReportInterval() {
 }
 
 // SetConsumerFirstWait sets how long Start waits for the first create of
-// each job consumer, and returns a func that restores it.
+// each job consumer.
 func SetConsumerFirstWait(
 	d time.Duration,
-) func() {
-	prev := consumerFirstWait
+) {
 	consumerFirstWait = d
+}
 
-	return func() { consumerFirstWait = prev }
+// ResetConsumerFirstWait puts back what SetConsumerFirstWait replaced.
+func ResetConsumerFirstWait() {
+	consumerFirstWait = origConsumerFirstWait
 }
 
 // ExportReadJob is readJob, whether req is a read of a behavior.
@@ -1414,3 +1418,14 @@ func ExportReadJob(
 ) bool {
 	return readJob(req)
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origDrainStuckAfter       = drainStuckAfter
+	origConsumerRetryInterval = consumerRetryInterval
+	origRenameWait            = renameWait
+	origNewNATSUser           = newNATSUser
+	origJoinRoots             = joinRoots
+	origConsumerFirstWait     = consumerFirstWait
+)

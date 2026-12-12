@@ -58,8 +58,7 @@ func (s *ReaderPublicTestSuite) TestKeysOf() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			restore := sshkey.SetCollectSSH(tc.collect)
-			defer restore()
+			sshkey.SetCollectSSH(tc.collect)
 
 			keys, err := sshkey.KeysOf(context.Background(), source.Sources{}, "alice", nil)
 			if tc.wantErr != "" {
@@ -116,4 +115,8 @@ func (s *ReaderPublicTestSuite) TestFingerprint() {
 
 func TestReaderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReaderPublicTestSuite))
+}
+
+func (s *ReaderPublicTestSuite) TearDownSubTest() {
+	sshkey.ResetCollectSSH()
 }

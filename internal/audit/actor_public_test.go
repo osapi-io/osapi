@@ -114,23 +114,23 @@ func (s *ActorPublicTestSuite) TestLocalUser() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer audit.SetCurrentUser(func() (*user.User, error) { return tc.user, tc.err })()
-			defer audit.SetLookupEnv(func(key string) (string, bool) {
+			audit.SetCurrentUser(func() (*user.User, error) { return tc.user, tc.err })
+			audit.SetLookupEnv(func(key string) (string, bool) {
 				if key == "SUDO_USER" && tc.sudoUser != "" {
 					return tc.sudoUser, true
 				}
 
 				return "", false
-			})()
+			})
 			s.Equal(tc.want, audit.LocalUser())
 		})
 	}
 }
 
 func (s *ActorPublicTestSuite) TestRecordLocal() {
-	defer audit.SetCurrentUser(
+	audit.SetCurrentUser(
 		func() (*user.User, error) { return &user.User{Username: "ops"}, nil },
-	)()
+	)
 	var logs bytes.Buffer
 	defer slog.SetDefault(slog.Default())
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
@@ -149,4 +149,13 @@ func (s *ActorPublicTestSuite) TestRecordLocal() {
 	s.Contains(logs.String(), "the stream is down")
 
 	s.NotPanics(func() { audit.RecordLocal(context.Background(), nil, "x", "y", "") })
+}
+
+func (s *ActorPublicTestSuite) TearDownSubTest() {
+	audit.ResetCurrentUser()
+	audit.ResetLookupEnv()
+}
+
+func (s *ActorPublicTestSuite) TearDownTest() {
+	audit.ResetCurrentUser()
 }

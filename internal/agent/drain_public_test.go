@@ -317,7 +317,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			name:         "when a consumer does not stop, the drain returns and reports DrainStuck",
 			initialState: types.AgentReady,
 			setupMock: func() {
-				s.T().Cleanup(agent.SetDrainStuckAfter(100 * time.Millisecond))
+				agent.SetDrainStuckAfter(100 * time.Millisecond)
 				s.noLifecycle()
 				release := make(chan struct{})
 				s.release = func() { close(release) }
@@ -434,4 +434,8 @@ func (s *DrainPublicTestSuite) wholeSet(
 ) {
 	s.Require().Eventually(func() bool { return started.Load() == consumerSet },
 		5*time.Second, time.Millisecond)
+}
+
+func (s *DrainPublicTestSuite) TearDownSubTest() {
+	agent.ResetDrainStuckAfter()
 }

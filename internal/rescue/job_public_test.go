@@ -226,7 +226,7 @@ func (s *JobPublicTestSuite) TestFollow() {
 }
 
 func (s *JobPublicTestSuite) TestAbort() {
-	defer rescue.SetAbortTiming(5*time.Millisecond, time.Second)()
+	rescue.SetAbortTiming(5*time.Millisecond, time.Second)
 	tests := []struct {
 		name         string
 		begin        bool
@@ -372,4 +372,8 @@ func (s *JobPublicTestSuite) TestDelay() {
 
 func TestJobPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(JobPublicTestSuite))
+}
+
+func (s *JobPublicTestSuite) TearDownTest() {
+	rescue.ResetAbortTiming()
 }

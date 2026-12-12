@@ -27,24 +27,33 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
-// SetCollectUsers sets the users collector of the steps, and returns a
-// function that puts it back.
+// SetCollectUsers sets the users collector of the steps.
 func SetCollectUsers(
 	fn func(context.Context, source.Sources) (any, error),
-) func() {
-	old := collectUsers
+) {
 	collectUsers = fn
-
-	return func() { collectUsers = old }
 }
 
-// SetMountOf sets the mount reader of the remove step, and returns a function
-// that puts it back.
+// ResetCollectUsers puts back what SetCollectUsers replaced.
+func ResetCollectUsers() {
+	collectUsers = origCollectUsers
+}
+
+// SetMountOf sets the mount reader of the remove step.
 func SetMountOf(
 	fn func(avfs.VFS, string) (uint64, error),
-) func() {
-	old := mountOf
+) {
 	mountOf = fn
-
-	return func() { mountOf = old }
 }
+
+// ResetMountOf puts back what SetMountOf replaced.
+func ResetMountOf() {
+	mountOf = origMountOf
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCollectUsers = collectUsers
+	origMountOf      = mountOf
+)

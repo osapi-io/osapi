@@ -37,27 +37,36 @@ func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
 }
 
-// SetLookupEnv swaps how a variable of the environment is read, and
-// returns a func that puts it back.
+// SetLookupEnv swaps how a variable of the environment is read.
 func SetLookupEnv(
 	fn func(key string) (string, bool),
-) func() {
-	old := lookupEnv
+) {
 	lookupEnv = fn
-
-	return func() { lookupEnv = old }
 }
 
-// SetCurrentUser swaps how the user of the operating system is read, and
-// returns a func that puts it back.
+// ResetLookupEnv puts back what SetLookupEnv replaced.
+func ResetLookupEnv() {
+	lookupEnv = origLookupEnv
+}
+
+// SetCurrentUser swaps how the user of the operating system is read.
 func SetCurrentUser(
 	fn func() (*user.User, error),
-) func() {
-	old := currentUser
+) {
 	currentUser = fn
+}
 
-	return func() { currentUser = old }
+// ResetCurrentUser puts back what SetCurrentUser replaced.
+func ResetCurrentUser() {
+	currentUser = origCurrentUser
 }
 
 // ReadPage is readPage, for tests that read more than one page.
 const ReadPage = readPage
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCurrentUser = currentUser
+	origLookupEnv   = lookupEnv
+)

@@ -38,16 +38,17 @@ func SetExecutor(
 var ExportStartSpan = startSpan
 
 // SetKillGroup replaces the function that kills a command's process group
-// and the wait for its output after that, and returns a function that puts
-// both back.
+// and the wait for its output after that.
 func SetKillGroup(
 	kill func(pid int, sig syscall.Signal) error,
 	delay time.Duration,
-) func() {
-	oldKill, oldDelay := killGroup, waitDelay
+) {
 	killGroup, waitDelay = kill, delay
+}
 
-	return func() { killGroup, waitDelay = oldKill, oldDelay }
+// ResetKillGroup puts back what SetKillGroup replaced.
+func ResetKillGroup() {
+	killGroup, waitDelay = origKillGroup, origWaitDelay
 }
 
 // NewOutput returns the writer of a command's output, which keeps the first
@@ -60,3 +61,10 @@ func NewOutput(
 } {
 	return &output{max: maxBytes}
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origKillGroup = killGroup
+	origWaitDelay = waitDelay
+)

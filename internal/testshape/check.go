@@ -47,6 +47,7 @@ const (
 	ruleTable   = "table"
 	ruleSuite   = "suite"
 	ruleEntry   = "entry"
+	ruleSetter  = "setter"
 	// ruleWarning is a finding that does not fail the check.
 	ruleWarning = "warning"
 )
@@ -54,7 +55,7 @@ const (
 // rules are the rules that a directive can name.
 var rules = map[string]bool{
 	ruleMethod: true, ruleMessage: true, ruleRunner: true, ruleTable: true, ruleSuite: true,
-	ruleEntry: true,
+	ruleEntry: true, ruleSetter: true,
 }
 
 // httpSuffixes are the suffixes of a test method that tests a function
@@ -352,6 +353,19 @@ func checkFile(
 					"one line, as go test shows it", fd.Name.Name),
 			})
 		}
+		if !allowed.covers(ruleSetter, fd) &&
+			strings.HasSuffix(
+				fset.Position(f.Package).Filename,
+				"export_test.go",
+			) && givesRestore(fd) {
+			out = append(out, finding{
+				pos:  fset.Position(fd.Name.Pos()),
+				rule: ruleSetter,
+				text: fmt.Sprintf("%s gives back a func that puts the value back: return nothing, "+
+					"add Reset%s, and call it from TearDownSubTest or TearDownTest",
+					fd.Name.Name, strings.TrimPrefix(fd.Name.Name, "Set")),
+			})
+		}
 		if !allowed.covers(ruleRunner, fd) && notRunner(fd) {
 			out = append(out, finding{
 				pos:  fset.Position(fd.Name.Pos()),
@@ -523,6 +537,20 @@ func embedsSuite(
 	}
 
 	return false
+}
+
+// givesRestore is whether fd is a setter, a function whose name starts
+// with Set, that gives back a func() that puts the value back.
+func givesRestore(
+	fd *ast.FuncDecl,
+) bool {
+	if fd.Recv != nil || !strings.HasPrefix(fd.Name.Name, "Set") || fd.Type.Results == nil ||
+		len(fd.Type.Results.List) != 1 {
+		return false
+	}
+	ft, ok := fd.Type.Results.List[0].Type.(*ast.FuncType)
+
+	return ok && ft.Params.NumFields() == 0 && ft.Results == nil
 }
 
 // isTest is whether fd is an entry point that go test calls: a function

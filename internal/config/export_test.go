@@ -113,14 +113,12 @@ func ResetSigningKeyFSFn() {
 }
 
 // SetSelfSignedFns replaces how a self-signed certificate and its key are
-// made; a nil func keeps the real one. It returns a func that puts them
-// back.
+// made; a nil func keeps the real one.
 func SetSelfSignedFns(
 	key func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error),
 	cert func(io.Reader, *x509.Certificate, *x509.Certificate, any, any) ([]byte, error),
 	pkcs8 func(any) ([]byte, error),
-) func() {
-	oldK, oldC, oldP := generateKey, createCertificate, marshalPKCS8
+) {
 	if key != nil {
 		generateKey = key
 	}
@@ -130,8 +128,11 @@ func SetSelfSignedFns(
 	if pkcs8 != nil {
 		marshalPKCS8 = pkcs8
 	}
+}
 
-	return func() { generateKey, createCertificate, marshalPKCS8 = oldK, oldC, oldP }
+// ResetSelfSignedFns puts back what SetSelfSignedFns replaced.
+func ResetSelfSignedFns() {
+	generateKey, createCertificate, marshalPKCS8 = origGenerateKey, origCreateCertificate, origMarshalPKCS8
 }
 
 // CountKeys counts each call of Keys until ResetKeys.
@@ -152,3 +153,11 @@ func ResetKeys() {
 	defaults.byKey = nil
 	defaults.Unlock()
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origGenerateKey       = generateKey
+	origCreateCertificate = createCertificate
+	origMarshalPKCS8      = marshalPKCS8
+)

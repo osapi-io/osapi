@@ -39,13 +39,20 @@ func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
 }
 
-// SetCollectUsers sets the users collector of the write step, and returns
-// a function that puts it back.
+// SetCollectUsers sets the users collector of the write step.
 func SetCollectUsers(
 	fn func(context.Context, source.Sources) (any, error),
-) func() {
-	old := collectUsers
+) {
 	collectUsers = fn
-
-	return func() { collectUsers = old }
 }
+
+// ResetCollectUsers puts back what SetCollectUsers replaced.
+func ResetCollectUsers() {
+	collectUsers = origCollectUsers
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCollectUsers = collectUsers
+)

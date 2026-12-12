@@ -21,16 +21,22 @@
 package catalog
 
 // SetChains replaces the runs of the examples, and builds the behaviors of
-// the catalog again on the next Get. It returns a func that puts both back.
+// the catalog again on the next Get.
 func SetChains(
 	r Runs,
-) func() {
-	old := chains
+) {
 	chains = r
 	built = nil
-
-	return func() {
-		chains = old
-		built = nil
-	}
 }
+
+// ResetChains puts back what SetChains replaced.
+func ResetChains() {
+	chains = origChains
+	built = nil
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origChains = chains
+)

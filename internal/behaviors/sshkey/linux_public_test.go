@@ -116,11 +116,11 @@ func (s *LinuxPublicTestSuite) TestKeys() {
 			if tc.escalate != nil {
 				tc.escalate(escalator)
 			}
-			defer sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
+			sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
 				return &ssh.Info{AuthorizedKeys: map[string][]ssh.AuthorizedKey{
 					"osapitest": {{Type: "ssh-ed25519", FingerprintSHA256: fp1}},
 				}}, nil
-			})()
+			})
 			p, err := sshkey.NewLinux(host.Host{
 				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
@@ -182,7 +182,7 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			ctrl := gomock.NewController(s.T())
 			users := usermocks.NewMockProvider(ctrl)
 			users.EXPECT().List(gomock.Any()).Return([]user.Account{tc.account}, tc.userErr)
-			defer sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
+			sshkey.SetCollectSSH(func(context.Context, source.Sources) (any, error) {
 				if tc.collectErr != nil {
 					return nil, tc.collectErr
 				}
@@ -190,7 +190,7 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 				return &ssh.Info{AuthorizedKeys: map[string][]ssh.AuthorizedKey{
 					"osapitest": tc.keys,
 				}}, nil
-			})()
+			})
 			p, err := sshkey.NewLinux(host.Host{
 				Platform:  behavior.PlatformLinux,
 				FS:        memfs.New(),
@@ -208,4 +208,8 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			s.False(changed)
 		})
 	}
+}
+
+func (s *LinuxPublicTestSuite) TearDownSubTest() {
+	sshkey.ResetCollectSSH()
 }

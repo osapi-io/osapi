@@ -53,7 +53,7 @@ func (s *CommandPublicTestSuite) TestTimeoutKill() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer exec.SetKillGroup(tc.kill, 100*time.Millisecond)()
+			exec.SetKillGroup(tc.kill, 100*time.Millisecond)
 			e := exec.New(slog.Default())
 
 			start := time.Now()
@@ -68,4 +68,8 @@ func (s *CommandPublicTestSuite) TestTimeoutKill() {
 
 func TestCommandPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CommandPublicTestSuite))
+}
+
+func (s *CommandPublicTestSuite) TearDownSubTest() {
+	exec.ResetKillGroup()
 }

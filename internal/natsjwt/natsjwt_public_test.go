@@ -124,9 +124,9 @@ func (s *NatsJWTPublicTestSuite) TestNewCreds() {
 	_, err = natsjwt.BrokenSigner(s.account).NewCreds("x", bus.Permissions{}, time.Time{})
 	s.Error(err, "a key with no seed cannot sign")
 
-	defer natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
+	natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
 		return nil, errors.New("no entropy")
-	})()
+	})
 	_, err = signer.NewCreds("x", bus.Permissions{}, time.Time{})
 	s.ErrorContains(err, "no entropy")
 }
@@ -165,9 +165,9 @@ func (s *NatsJWTPublicTestSuite) TestNewUser() {
 		{
 			name: "when the key cannot be made it is the error",
 			setup: func() {
-				s.T().Cleanup(natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
+				natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
 					return nil, errors.New("no entropy")
-				}))
+				})
 			},
 			validateFunc: func(_ []byte, _ string, err error) {
 				s.ErrorContains(err, "no entropy")
@@ -255,4 +255,12 @@ func (s *NatsJWTPublicTestSuite) TestLoad() {
 	signer, err := natsjwt.Load(file, "")
 	s.Require().NoError(err)
 	s.NotNil(signer)
+}
+
+func (s *NatsJWTPublicTestSuite) TearDownSubTest() {
+	natsjwt.ResetCreateUser()
+}
+
+func (s *NatsJWTPublicTestSuite) TearDownTest() {
+	natsjwt.ResetCreateUser()
 }

@@ -42,27 +42,29 @@ func ExportReport(
 	return h.undeclared
 }
 
-// SetSourceDir sets the directory Run reads Go files from, and returns a
-// function that puts it back.
+// SetSourceDir sets the directory Run reads Go files from.
 func SetSourceDir(
 	dir string,
-) func() {
-	previous := sourceDir
+) {
 	sourceDir = dir
-
-	return func() { sourceDir = previous }
 }
 
-// SetPrivilegedCollectors sets the packages of the collectors of gohai
-// that declare what they read that only root can read, and returns a
-// function that puts the list back.
+// ResetSourceDir puts back what SetSourceDir replaced.
+func ResetSourceDir() {
+	sourceDir = origSourceDir
+}
+
+// SetPrivilegedCollectors sets the packages of the collectors of gohai that
+// declare what they read that only root can read.
 func SetPrivilegedCollectors(
 	packages []string,
-) func() {
-	previous := privilegedCollectors
+) {
 	privilegedCollectors = func() []string { return packages }
+}
 
-	return func() { privilegedCollectors = previous }
+// ResetPrivilegedCollectors puts back what SetPrivilegedCollectors replaced.
+func ResetPrivilegedCollectors() {
+	privilegedCollectors = origPrivilegedCollectors
 }
 
 // ExportClock is the time the fake host's clock gives.
@@ -72,3 +74,10 @@ func ExportClock() time.Time {
 
 // ExportListenEcho opens the ICMP socket of the fake host.
 var ExportListenEcho = listenEcho
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origSourceDir            = sourceDir
+	origPrivilegedCollectors = privilegedCollectors
+)

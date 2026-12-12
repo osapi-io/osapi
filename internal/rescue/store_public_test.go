@@ -83,6 +83,7 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 
 func (s *StorePublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	rescue.ResetAbortTiming()
 }
 
 func (s *StorePublicTestSuite) store() *rescue.Store {
@@ -2048,7 +2049,7 @@ func (s *StorePublicTestSuite) TestAbort() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer rescue.SetAbortTiming(5*time.Millisecond, 100*time.Millisecond)()
+			rescue.SetAbortTiming(5*time.Millisecond, 100*time.Millisecond)
 			st := tc.setup()
 			id := job
 			if tc.name == "when the job is not an ID, it is refused" {
@@ -2069,7 +2070,7 @@ func (s *StorePublicTestSuite) TestAbort() {
 	}
 
 	s.Run("when the ctx ends while it waits, it is the error of the ctx", func() {
-		defer rescue.SetAbortTiming(5*time.Millisecond, time.Minute)()
+		rescue.SetAbortTiming(5*time.Millisecond, time.Minute)
 		st := s.begun()
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -2945,7 +2946,7 @@ func (s *StorePublicTestSuite) TestWalk() {
 	}
 
 	s.Run("when the abort marker is a FIFO, the unit does not wait for a writer", func() {
-		defer rescue.SetAbortTiming(5*time.Millisecond, time.Minute)()
+		rescue.SetAbortTiming(5*time.Millisecond, time.Minute)
 		root := s.T().TempDir() + "/pending"
 		st := rescue.NewAt(osfs.NewWithNoIdm(), s.run, root,
 			func() time.Time { return start }).OnPlatform("debian")

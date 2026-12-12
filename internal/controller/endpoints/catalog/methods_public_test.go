@@ -113,11 +113,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	// first Get only. A second Get has the same behaviors and runs none.
 	s.Run("when it is called again it runs no example", func() {
 		var runs int
-		s.T().Cleanup(catalog.SetChains(func(b *behavior.Behavior) []behaviortest.ChainRun {
+		catalog.SetChains(func(b *behavior.Behavior) []behaviortest.ChainRun {
 			runs++
 
 			return behaviortest.Chains(b)
-		}))
+		})
 
 		first, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
 		s.Require().NoError(err)
@@ -134,7 +134,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	// A behavior registered after a Get is in the
 	// next catalog.
 	s.Run("when a behavior is registered later it lists it", func() {
-		s.T().Cleanup(catalog.SetChains(behaviortest.Chains))
+		catalog.SetChains(behaviortest.Chains)
 		before, err := catalog.Get(context.Background(), catalog.Deps{}, catalog.GetInput{})
 		s.Require().NoError(err)
 
@@ -190,4 +190,8 @@ func (s *MethodsPublicTestSuite) TestSpecEnums() {
 
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
+}
+
+func (s *MethodsPublicTestSuite) TearDownSubTest() {
+	catalog.ResetChains()
 }
