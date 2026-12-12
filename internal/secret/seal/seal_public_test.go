@@ -109,35 +109,74 @@ func (s *SealPublicTestSuite) kek(
 func (s *SealPublicTestSuite) TestRoundTrip() {
 	value, key, from := s.sealed("job-1", "hunter2")
 
-	s.True(strings.HasPrefix(value, seal.Prefix))
-	s.NotContains(value, "hunter2")
-	o, err := seal.Open("job-1", key, from, s.agent)
-	s.Require().NoError(err)
-	got, err := o.Value(secret.Value(value))
-	s.Require().NoError(err)
-	s.Equal(secret.Value("hunter2"), got)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the sealed value has the prefix, and not the value",
+			validateFunc: func() {
+				s.True(strings.HasPrefix(value, seal.Prefix))
+				s.NotContains(value, "hunter2")
+			},
+		},
+		{
+			name: "the opener of the job opens the value",
+			validateFunc: func() {
+				o, err := seal.Open("job-1", key, from, s.agent)
+				s.Require().NoError(err)
+				got, err := o.Value(secret.Value(value))
+				s.Require().NoError(err)
+				s.Equal(secret.Value("hunter2"), got)
+			},
+		},
+		{
+			name: "each seal has its own nonce",
+			validateFunc: func() {
+				again, _, _ := s.sealed("job-1", "hunter2")
+				s.NotEqual(value, again)
+			},
+		},
+	}
 
-	again, _, _ := s.sealed("job-1", "hunter2")
-	s.NotEqual(value, again, "each seal has its own nonce")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestWireFormat opens a sealed key and a sealed value with the steps that
 // the package documentation gives, and no code of the package.
 func (s *SealPublicTestSuite) TestWireFormat() {
-	value, key, from := s.sealed("job-1", "hunter2")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the steps of the package documentation open a sealed key and a sealed value",
+			validateFunc: func() {
+				value, key, from := s.sealed("job-1", "hunter2")
 
-	raw, err := base64.RawURLEncoding.DecodeString(key)
-	s.Require().NoError(err)
-	s.Len(raw, 12+32+16, "the nonce, the job key and the tag")
-	jobKey, err := gcmOf(s.kek(from)).Open(nil, nil, raw, []byte("job-1"))
-	s.Require().NoError(err)
-	s.Len(jobKey, 32)
+				raw, err := base64.RawURLEncoding.DecodeString(key)
+				s.Require().NoError(err)
+				s.Len(raw, 12+32+16, "the nonce, the job key and the tag")
+				jobKey, err := gcmOf(s.kek(from)).Open(nil, nil, raw, []byte("job-1"))
+				s.Require().NoError(err)
+				s.Len(jobKey, 32)
 
-	sealedValue, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(value, seal.Prefix))
-	s.Require().NoError(err)
-	plain, err := gcmOf(jobKey).Open(nil, nil, sealedValue, []byte("job-1"))
-	s.Require().NoError(err)
-	s.Equal("hunter2", string(plain))
+				sealedValue, err := base64.RawURLEncoding.DecodeString(
+					strings.TrimPrefix(value, seal.Prefix),
+				)
+				s.Require().NoError(err)
+				plain, err := gcmOf(jobKey).Open(nil, nil, sealedValue, []byte("job-1"))
+				s.Require().NoError(err)
+				s.Equal("hunter2", string(plain))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *SealPublicTestSuite) TestOpen() {
@@ -405,11 +444,30 @@ func (s *SealPublicTestSuite) TestOpenOne() {
 }
 
 func (s *SealPublicTestSuite) TestOpenerContext() {
-	s.Nil(seal.OpenerFrom(context.Background()))
-	_, key, from := s.sealed("job-1", "x")
-	o, err := seal.Open("job-1", key, from, s.agent)
-	s.Require().NoError(err)
-	s.Same(o, seal.OpenerFrom(seal.WithOpener(context.Background(), o)))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the context has no opener, it is nil",
+			validateFunc: func() {
+				s.Nil(seal.OpenerFrom(context.Background()))
+			},
+		},
+		{
+			name: "when the context has an opener, it is that opener",
+			validateFunc: func() {
+				_, key, from := s.sealed("job-1", "x")
+				o, err := seal.Open("job-1", key, from, s.agent)
+				s.Require().NoError(err)
+				s.Same(o, seal.OpenerFrom(seal.WithOpener(context.Background(), o)))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSealPublicTestSuite(t *testing.T) {

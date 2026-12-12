@@ -70,68 +70,97 @@ func (s *DeadLettersPublicTestSuite) advisory(seq, streamSeq uint64) {
 }
 
 func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
-	s.Run("the newest first, each with its job, up to the limit", func() {
-		s.state(1, 3, 3)
-		s.advisory(3, 30)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(30)).
-			Return(&jetstream.RawStreamMsg{Data: []byte("job-3")}, nil)
-		s.advisory(2, 20)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(20)).
-			Return(nil, jetstream.ErrMsgNotFound)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the newest first, each with its job, up to the limit",
+			validateFunc: func() {
+				s.state(1, 3, 3)
+				s.advisory(3, 30)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(30)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("job-3")}, nil)
+				s.advisory(2, 20)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(20)).
+					Return(nil, jetstream.ErrMsgNotFound)
 
-		got, total, err := s.jobs.ListDeadLetters(context.Background(), 2)
-		s.Require().NoError(err)
-		s.Equal(3, total)
-		s.Require().Len(got, 2)
-		s.Equal(uint64(3), got[0].Seq)
-		s.Equal("job-3", got[0].JobID)
-		s.Equal("jobs-agent", got[0].Consumer)
-		s.Equal(uint64(5), got[0].Deliveries)
-		s.Equal(time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC), got[0].Time)
-		s.Empty(got[1].JobID, "a job whose message is gone has no ID")
-	})
-	s.Run("a sequence that the stream no longer has is skipped", func() {
-		s.state(1, 2, 1)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(2)).
-			Return(nil, jetstream.ErrMsgNotFound)
-		s.advisory(1, 10)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
-			Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 2)
+				s.Require().NoError(err)
+				s.Equal(3, total)
+				s.Require().Len(got, 2)
+				s.Equal(uint64(3), got[0].Seq)
+				s.Equal("job-3", got[0].JobID)
+				s.Equal("jobs-agent", got[0].Consumer)
+				s.Equal(uint64(5), got[0].Deliveries)
+				s.Equal(time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC), got[0].Time)
+				s.Empty(got[1].JobID, "a job whose message is gone has no ID")
+			},
+		},
+		{
+			name: "a sequence that the stream no longer has is skipped",
+			validateFunc: func() {
+				s.state(1, 2, 1)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(2)).
+					Return(nil, jetstream.ErrMsgNotFound)
+				s.advisory(1, 10)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
 
-		got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
-		s.Require().NoError(err)
-		s.Require().Len(got, 1)
-		s.Equal(uint64(1), got[0].Seq)
-	})
-	s.Run("an empty stream is none", func() {
-		s.state(0, 0, 0)
-		got, total, err := s.jobs.ListDeadLetters(context.Background(), 10)
-		s.Require().NoError(err)
-		s.Empty(got)
-		s.Zero(total)
-	})
-	s.Run("a stream that cannot be read is the error", func() {
-		s.nats.EXPECT().StreamInfo(gomock.Any(), "JOBS-DLQ").Return(nil, errors.New("nats down"))
-		_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
-		s.ErrorContains(err, "read the dead letter stream JOBS-DLQ: nats down")
-	})
-	s.Run("a dead letter that cannot be read is the error", func() {
-		s.state(1, 1, 1)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(1)).
-			Return(nil, errors.New("timeout"))
-		_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
-		s.ErrorContains(err, "read dead letter 1: timeout")
-	})
-	s.Run("a dead letter that is not an advisory is skipped, not the error", func() {
-		s.state(1, 2, 2)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(2)).
-			Return(&jetstream.RawStreamMsg{Data: []byte("not json")}, nil)
-		s.advisory(1, 10)
-		s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
-			Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
-		got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
-		s.Require().NoError(err)
-		s.Require().Len(got, 1)
-		s.Equal("job-1", got[0].JobID)
-	})
+				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Equal(uint64(1), got[0].Seq)
+			},
+		},
+		{
+			name: "an empty stream is none",
+			validateFunc: func() {
+				s.state(0, 0, 0)
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				s.Require().NoError(err)
+				s.Empty(got)
+				s.Zero(total)
+			},
+		},
+		{
+			name: "a stream that cannot be read is the error",
+			validateFunc: func() {
+				s.nats.EXPECT().
+					StreamInfo(gomock.Any(), "JOBS-DLQ").
+					Return(nil, errors.New("nats down"))
+				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				s.ErrorContains(err, "read the dead letter stream JOBS-DLQ: nats down")
+			},
+		},
+		{
+			name: "a dead letter that cannot be read is the error",
+			validateFunc: func() {
+				s.state(1, 1, 1)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(1)).
+					Return(nil, errors.New("timeout"))
+				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				s.ErrorContains(err, "read dead letter 1: timeout")
+			},
+		},
+		{
+			name: "a dead letter that is not an advisory is skipped, not the error",
+			validateFunc: func() {
+				s.state(1, 2, 2)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(2)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("not json")}, nil)
+				s.advisory(1, 10)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
+				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				s.Require().NoError(err)
+				s.Require().Len(got, 1)
+				s.Equal("job-1", got[0].JobID)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

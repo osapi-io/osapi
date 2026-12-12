@@ -68,7 +68,21 @@ func (s *SpecPublicTestSuite) TestSpecOf() {
 
 // TestSpec has a term for each key.
 func (s *SpecPublicTestSuite) TestSpec() {
-	s.Len(config.Spec().Terms, len(config.Keys()))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it has a term for each key",
+			validateFunc: func() {
+				s.Len(config.Spec().Terms, len(config.Keys()))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSpecPublicTestSuite(t *testing.T) {

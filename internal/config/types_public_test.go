@@ -84,12 +84,33 @@ func (s *TypesPublicTestSuite) TestJoinUsers() {
 }
 
 func (s *TypesPublicTestSuite) TestJoinURLs() {
-	var c config.Config
-	s.Empty(c.JoinURLs())
-	c.NATS.Server.URL = "tls://hub:4222"
-	s.Equal([]string{"tls://hub:4222"}, c.JoinURLs())
-	c.Controller.Join.URLs = []string{"nats://edge-1:4222", "nats://edge-2:4222"}
-	s.Equal([]string{"nats://edge-1:4222", "nats://edge-2:4222"}, c.JoinURLs())
+	tests := []struct {
+		name     string
+		natsURL  string
+		joinURLs []string
+		want     []string
+	}{
+		{name: "when no URL is set, there is no join URL"},
+		{
+			name:    "when no join URL is set, it is the URL of the NATS server",
+			natsURL: "tls://hub:4222",
+			want:    []string{"tls://hub:4222"},
+		},
+		{
+			name:     "when join URLs are set, they are the join URLs",
+			natsURL:  "tls://hub:4222",
+			joinURLs: []string{"nats://edge-1:4222", "nats://edge-2:4222"},
+			want:     []string{"nats://edge-1:4222", "nats://edge-2:4222"},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var c config.Config
+			c.NATS.Server.URL = tc.natsURL
+			c.Controller.Join.URLs = tc.joinURLs
+			s.Equal(tc.want, c.JoinURLs())
+		})
+	}
 }
 
 func TestTypesPublicTestSuite(t *testing.T) {

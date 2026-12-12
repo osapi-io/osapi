@@ -208,21 +208,33 @@ func (s *JobPublicTestSuite) TestPendingFor() {
 // TestFollow holds the job that repeats the change of another job: it waits
 // for that job, and has its rescue time.
 func (s *JobPublicTestSuite) TestFollow() {
-	s.Run("when the job follows a pending change, it has its job and rescue time", func() {
-		j := s.job(nil)
-		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
-			Return("", nil).AnyTimes()
-		holder := &rescue.Job{ID: other, Delay: time.Minute, Store: j.Store}
-		s.Require().NoError(holder.Begin(context.Background(), "netconfig", "update", nil))
-		c, err := j.Store.Get(other)
-		s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the job follows a pending change, it has its job and rescue time",
+			validateFunc: func() {
+				j := s.job(nil)
+				s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
+					Return("", nil).AnyTimes()
+				holder := &rescue.Job{ID: other, Delay: time.Minute, Store: j.Store}
+				s.Require().NoError(holder.Begin(context.Background(), "netconfig", "update", nil))
+				c, err := j.Store.Get(other)
+				s.Require().NoError(err)
 
-		j.Follow(c)
+				j.Follow(c)
 
-		s.Equal(other, j.Follows())
-		s.Equal(c.RescueAt, j.RescueAt())
-		s.False(j.Began())
-	})
+				s.Equal(other, j.Follows())
+				s.Equal(c.RescueAt, j.RescueAt())
+				s.False(j.Began())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *JobPublicTestSuite) TestAbort() {
@@ -272,11 +284,23 @@ func (s *JobPublicTestSuite) TestAbort() {
 }
 
 func (s *JobPublicTestSuite) TestContext() {
-	s.Run("when a job is in the context, it is found, and not outside it", func() {
-		j := s.job(nil)
-		s.Same(j, rescue.FromContext(rescue.WithJob(context.Background(), j)))
-		s.Nil(rescue.FromContext(context.Background()))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a job is in the context, it is found, and not outside it",
+			validateFunc: func() {
+				j := s.job(nil)
+				s.Same(j, rescue.FromContext(rescue.WithJob(context.Background(), j)))
+				s.Nil(rescue.FromContext(context.Background()))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *JobPublicTestSuite) TestValidDelay() {

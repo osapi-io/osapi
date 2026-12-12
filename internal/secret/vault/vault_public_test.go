@@ -87,20 +87,52 @@ func (s *VaultPublicTestSuite) SetupTest() {
 }
 
 func (s *VaultPublicTestSuite) TestRegister() {
-	//nolint:errcheck // it clears the errors of SetupTest
-	_ = wiring.Take()
-	vault.Register(vault.Define[struct{}]("test", "", nil, nil))
-	s.EqualError(wiring.Take(), `vault: type "test" registered twice`)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a type is registered twice, it is a wiring error",
+			validateFunc: func() {
+				//nolint:errcheck // it clears the errors of SetupTest
+				_ = wiring.Take()
+				vault.Register(vault.Define[struct{}]("test", "", nil, nil))
+				s.EqualError(wiring.Take(), `vault: type "test" registered twice`)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *VaultPublicTestSuite) TestLookup() {
-	t, ok := vault.Lookup("test")
-	s.True(ok)
-	s.Equal("A store for the tests", t.Doc)
-	s.Equal("testConfig", t.Config.Name())
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the type is registered, it is the type",
+			validateFunc: func() {
+				t, ok := vault.Lookup("test")
+				s.True(ok)
+				s.Equal("A store for the tests", t.Doc)
+				s.Equal("testConfig", t.Config.Name())
+			},
+		},
+		{
+			name: "when the type is not registered, it is not found",
+			validateFunc: func() {
+				_, ok := vault.Lookup("nope")
+				s.False(ok)
+			},
+		},
+	}
 
-	_, ok = vault.Lookup("nope")
-	s.False(ok)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *VaultPublicTestSuite) TestTypes() {
@@ -114,15 +146,33 @@ func (s *VaultPublicTestSuite) TestTypes() {
 }
 
 func (s *VaultPublicTestSuite) TestTypeOf() {
-	t, err := vault.TypeOf(vault.Spec{Name: "default", Type: "test"})
-	s.Require().NoError(err)
-	s.Equal("test", t.Name)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the type is registered, it is the type",
+			validateFunc: func() {
+				t, err := vault.TypeOf(vault.Spec{Name: "default", Type: "test"})
+				s.Require().NoError(err)
+				s.Equal("test", t.Name)
+			},
+		},
+		{
+			name: "when the type is not registered, it is an error that lists the types",
+			validateFunc: func() {
+				_, err := vault.TypeOf(vault.Spec{Name: "default", Type: "nope"})
+				s.EqualError(
+					err,
+					`vault "default": type "nope" is not a type of vault: the types are plain, test`,
+				)
+			},
+		},
+	}
 
-	_, err = vault.TypeOf(vault.Spec{Name: "default", Type: "nope"})
-	s.EqualError(
-		err,
-		`vault "default": type "nope" is not a type of vault: the types are plain, test`,
-	)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *VaultPublicTestSuite) TestDecode() {
@@ -168,12 +218,38 @@ func (s *VaultPublicTestSuite) TestDecode() {
 }
 
 func (s *VaultPublicTestSuite) TestCheck() {
-	t, _ := vault.Lookup("test")
-	s.NoError(t.Check(vault.Spec{Name: "default"}))
-	s.EqualError(t.Check(vault.Spec{Name: "default", KeyFile: "bad"}), `vault "default": bad key`)
+	tests := []struct {
+		name    string
+		typ     string
+		spec    vault.Spec
+		wantErr string
+	}{
+		{name: "when the spec is good, it passes", typ: "test", spec: vault.Spec{Name: "default"}},
+		{
+			name:    "when the spec is bad, it is the error of the type",
+			typ:     "test",
+			spec:    vault.Spec{Name: "default", KeyFile: "bad"},
+			wantErr: `vault "default": bad key`,
+		},
+		{
+			name: "when the type has no check, it passes",
+			typ:  "plain",
+			spec: vault.Spec{Name: "default", KeyFile: "bad"},
+		},
+	}
 
-	plain, _ := vault.Lookup("plain")
-	s.NoError(plain.Check(vault.Spec{Name: "default", KeyFile: "bad"}), "a type with no check")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			t, _ := vault.Lookup(tc.typ)
+			err := t.Check(tc.spec)
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
+
+				return
+			}
+			s.NoError(err)
+		})
+	}
 }
 
 func TestVaultPublicTestSuite(t *testing.T) {

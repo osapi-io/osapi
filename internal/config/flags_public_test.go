@@ -39,7 +39,21 @@ type FlagsPublicTestSuite struct {
 }
 
 func (s *FlagsPublicTestSuite) TestFlagName() {
-	s.Equal("agent-consumer-back-off", config.FlagName("agent.consumer.back_off"))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the key with dashes",
+			validateFunc: func() {
+				s.Equal("agent-consumer-back-off", config.FlagName("agent.consumer.back_off"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *FlagsPublicTestSuite) TestBindFlags() {

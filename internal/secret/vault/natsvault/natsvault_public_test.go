@@ -226,189 +226,238 @@ func (s *NATSVaultPublicTestSuite) TestOpen() {
 }
 
 func (s *NATSVaultPublicTestSuite) TestPut() {
-	s.Run("when the key is new and then changes, each Put is a new version", func() {
-		v, _ := s.realVault()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the key is new and then changes, each Put is a new version",
+			validateFunc: func() {
+				v, _ := s.realVault()
 
-		first, err := v.Put(s.ctx, "registry-token", []byte("one"))
-		s.Require().NoError(err)
-		s.Equal("registry-token", first.Key)
-		s.Equal(uint64(1), first.Version)
-		s.Equal("ops@example.com", first.By)
-		s.False(first.Changed.IsZero())
+				first, err := v.Put(s.ctx, "registry-token", []byte("one"))
+				s.Require().NoError(err)
+				s.Equal("registry-token", first.Key)
+				s.Equal(uint64(1), first.Version)
+				s.Equal("ops@example.com", first.By)
+				s.False(first.Changed.IsZero())
 
-		second, err := v.Put(context.Background(), "registry-token", []byte("two"))
-		s.Require().NoError(err)
-		s.Equal(uint64(2), second.Version)
-		s.Empty(second.By, "a Put with no actor records nobody")
+				second, err := v.Put(context.Background(), "registry-token", []byte("two"))
+				s.Require().NoError(err)
+				s.Equal(uint64(2), second.Version)
+				s.Empty(second.By, "a Put with no actor records nobody")
 
-		value, meta, err := v.Get(s.ctx, "registry-token")
-		s.Require().NoError(err)
-		s.Equal("two", string(value))
-		s.Equal(second, meta)
-	})
+				value, meta, err := v.Get(s.ctx, "registry-token")
+				s.Require().NoError(err)
+				s.Equal("two", string(value))
+				s.Equal(second, meta)
+			},
+		},
+		{
+			name: "when the same value is put two times, the stored values differ",
+			validateFunc: func() {
+				nc := startNATS(s.T())
+				_, keys := keyFile(s.T())
+				v, err := natsvault.Open(s.ctx, nc, testBucket, "default", keys)
+				s.Require().NoError(err)
 
-	s.Run("when the same value is put two times, the stored values differ", func() {
-		nc := startNATS(s.T())
-		_, keys := keyFile(s.T())
-		v, err := natsvault.Open(s.ctx, nc, testBucket, "default", keys)
-		s.Require().NoError(err)
+				_, err = v.Put(s.ctx, "a", []byte("same"))
+				s.Require().NoError(err)
+				_, err = v.Put(s.ctx, "b", []byte("same"))
+				s.Require().NoError(err)
+				a, err := nc.KVGet(s.ctx, testBucket, "default.a")
+				s.Require().NoError(err)
+				b, err := nc.KVGet(s.ctx, testBucket, "default.b")
+				s.Require().NoError(err)
+				s.NotEqual(a.Value(), b.Value(), "each value has its own nonce")
+				s.NotContains(string(a.Value()), "same", "the bucket has no plain value")
+			},
+		},
+		{
+			name: "when the key is not a valid name refuses it",
+			validateFunc: func() {
+				_, v, _ := s.mockVault()
 
-		_, err = v.Put(s.ctx, "a", []byte("same"))
-		s.Require().NoError(err)
-		_, err = v.Put(s.ctx, "b", []byte("same"))
-		s.Require().NoError(err)
-		a, err := nc.KVGet(s.ctx, testBucket, "default.a")
-		s.Require().NoError(err)
-		b, err := nc.KVGet(s.ctx, testBucket, "default.b")
-		s.Require().NoError(err)
-		s.NotEqual(a.Value(), b.Value(), "each value has its own nonce")
-		s.NotContains(string(a.Value()), "same", "the bucket has no plain value")
-	})
+				_, err := v.Put(s.ctx, "a.b", []byte("x"))
 
-	s.Run("when the key is not a valid name refuses it", func() {
-		_, v, _ := s.mockVault()
+				s.ErrorContains(err, `key "a.b": a key is 1 to 128 letters, digits, - or _`)
+			},
+		},
+		{
+			name: "when the key file is gone returns the error",
+			validateFunc: func() {
+				_, v, fs := s.mockVault()
+				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
 
-		_, err := v.Put(s.ctx, "a.b", []byte("x"))
+				_, err := v.Put(s.ctx, "token", []byte("x"))
 
-		s.ErrorContains(err, `key "a.b": a key is 1 to 128 letters, digits, - or _`)
-	})
+				s.ErrorContains(err, "read the vault key: ")
+			},
+		},
+		{
+			name: "when the bucket does not answer returns the error",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(nil, errors.New("timeout"))
 
-	s.Run("when the key file is gone returns the error", func() {
-		_, v, fs := s.mockVault()
-		s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+				_, err := v.Put(s.ctx, "token", []byte("x"))
 
-		_, err := v.Put(s.ctx, "token", []byte("x"))
+				s.EqualError(err, "get default/token: timeout")
+			},
+		},
+		{
+			name: "when the stored value is not a record returns the error",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry([]byte("{"), 3), nil)
 
-		s.ErrorContains(err, "read the vault key: ")
-	})
+				_, err := v.Put(s.ctx, "token", []byte("x"))
 
-	s.Run("when the bucket does not answer returns the error", func() {
-		kv, v, _ := s.mockVault()
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(nil, errors.New("timeout"))
+				s.ErrorContains(err, "get default/token: ")
+			},
+		},
+		{
+			name: "when a different Put changed the key at the same time fails",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				data := s.sealed(kv, v, "token", "old")
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(data, 4), nil)
+				kv.EXPECT().
+					KVUpdate(gomock.Any(), testBucket, "default.token", gomock.Any(), uint64(4)).
+					Return(uint64(0), jetstream.ErrKeyExists)
 
-		_, err := v.Put(s.ctx, "token", []byte("x"))
+				_, err := v.Put(s.ctx, "token", []byte("new"))
 
-		s.EqualError(err, "get default/token: timeout")
-	})
+				s.ErrorIs(err, jetstream.ErrKeyExists)
+			},
+		},
+	}
 
-	s.Run("when the stored value is not a record returns the error", func() {
-		kv, v, _ := s.mockVault()
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry([]byte("{"), 3), nil)
-
-		_, err := v.Put(s.ctx, "token", []byte("x"))
-
-		s.ErrorContains(err, "get default/token: ")
-	})
-
-	s.Run("when a different Put changed the key at the same time fails", func() {
-		kv, v, _ := s.mockVault()
-		data := s.sealed(kv, v, "token", "old")
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(data, 4), nil)
-		kv.EXPECT().KVUpdate(gomock.Any(), testBucket, "default.token", gomock.Any(), uint64(4)).
-			Return(uint64(0), jetstream.ErrKeyExists)
-
-		_, err := v.Put(s.ctx, "token", []byte("new"))
-
-		s.ErrorIs(err, jetstream.ErrKeyExists)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NATSVaultPublicTestSuite) TestGet() {
-	s.Run("when the key is there is its value and metadata", func() {
-		v, _ := s.realVault()
-		_, err := v.Put(s.ctx, "token", []byte("s3cret"))
-		s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the key is there is its value and metadata",
+			validateFunc: func() {
+				v, _ := s.realVault()
+				_, err := v.Put(s.ctx, "token", []byte("s3cret"))
+				s.Require().NoError(err)
 
-		value, meta, err := v.Get(s.ctx, "token")
+				value, meta, err := v.Get(s.ctx, "token")
 
-		s.Require().NoError(err)
-		s.Equal("s3cret", string(value))
-		s.Equal(uint64(1), meta.Version)
-	})
+				s.Require().NoError(err)
+				s.Equal("s3cret", string(value))
+				s.Equal(uint64(1), meta.Version)
+			},
+		},
+		{
+			name: "when the key is not there is ErrNotFound",
+			validateFunc: func() {
+				v, _ := s.realVault()
 
-	s.Run("when the key is not there is ErrNotFound", func() {
-		v, _ := s.realVault()
+				_, _, err := v.Get(s.ctx, "token")
 
-		_, _, err := v.Get(s.ctx, "token")
+				s.ErrorIs(err, vault.ErrNotFound)
+				s.EqualError(err, "default/token: secret not found")
+			},
+		},
+		{
+			name: "when the key file is gone returns the error",
+			validateFunc: func() {
+				kv, v, fs := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(data, 1), nil)
+				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
 
-		s.ErrorIs(err, vault.ErrNotFound)
-		s.EqualError(err, "default/token: secret not found")
-	})
+				_, _, err := v.Get(s.ctx, "token")
 
-	s.Run("when the key file is gone returns the error", func() {
-		kv, v, fs := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(data, 1), nil)
-		s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+				s.ErrorContains(err, "read the vault key: ")
+			},
+		},
+		{
+			name: "when the value is under a key that the file does not have fails",
+			validateFunc: func() {
+				kv, v, fs := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(data, 1), nil)
+				s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
+				_, err := natsvault.CreateKey(s.ctx, fs, "/etc/osapi/secrets.key")
+				s.Require().NoError(err)
 
-		_, _, err := v.Get(s.ctx, "token")
+				_, _, err = v.Get(s.ctx, "token")
 
-		s.ErrorContains(err, "read the vault key: ")
-	})
+				s.ErrorContains(err, "which the vault key does not have")
+			},
+		},
+		{
+			name: "when the value was copied from a different key does not decrypt",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.other").
+					Return(s.entry(data, 1), nil)
 
-	s.Run("when the value is under a key that the file does not have fails", func() {
-		kv, v, fs := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(data, 1), nil)
-		s.Require().NoError(fs.Remove("/etc/osapi/secrets.key"))
-		_, err := natsvault.CreateKey(s.ctx, fs, "/etc/osapi/secrets.key")
-		s.Require().NoError(err)
+				_, _, err := v.Get(s.ctx, "other")
 
-		_, _, err = v.Get(s.ctx, "token")
+				s.ErrorContains(err, "get default/other: the value does not decrypt: ")
+			},
+		},
+		{
+			name: "when the data is shorter than its nonce does not decrypt",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				var rec map[string]any
+				s.Require().NoError(json.Unmarshal(data, &rec))
+				rec["data"] = "AAAA"
+				bad, err := json.Marshal(rec)
+				s.Require().NoError(err)
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(bad, 1), nil)
 
-		s.ErrorContains(err, "which the vault key does not have")
-	})
+				_, _, err = v.Get(s.ctx, "token")
 
-	s.Run("when the value was copied from a different key does not decrypt", func() {
-		kv, v, _ := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.other").
-			Return(s.entry(data, 1), nil)
+				s.ErrorContains(err, "get default/token: the value does not decrypt: ")
+			},
+		},
+		{
+			name: "when the record keeps its nonce apart, the old form, does not decrypt",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				var rec map[string]any
+				s.Require().NoError(json.Unmarshal(data, &rec))
+				raw, err := base64.StdEncoding.DecodeString(rec["data"].(string))
+				s.Require().NoError(err)
+				rec["nonce"] = base64.StdEncoding.EncodeToString(raw[:12])
+				rec["data"] = base64.StdEncoding.EncodeToString(raw[12:])
+				old, err := json.Marshal(rec)
+				s.Require().NoError(err)
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(old, 1), nil)
 
-		_, _, err := v.Get(s.ctx, "other")
+				_, _, err = v.Get(s.ctx, "token")
 
-		s.ErrorContains(err, "get default/other: the value does not decrypt: ")
-	})
+				s.ErrorContains(err, "the value does not decrypt: ")
+			},
+		},
+	}
 
-	s.Run("when the data is shorter than its nonce does not decrypt", func() {
-		kv, v, _ := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		var rec map[string]any
-		s.Require().NoError(json.Unmarshal(data, &rec))
-		rec["data"] = "AAAA"
-		bad, err := json.Marshal(rec)
-		s.Require().NoError(err)
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(bad, 1), nil)
-
-		_, _, err = v.Get(s.ctx, "token")
-
-		s.ErrorContains(err, "get default/token: the value does not decrypt: ")
-	})
-
-	s.Run("when the record keeps its nonce apart, the old form, does not decrypt", func() {
-		kv, v, _ := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		var rec map[string]any
-		s.Require().NoError(json.Unmarshal(data, &rec))
-		raw, err := base64.StdEncoding.DecodeString(rec["data"].(string))
-		s.Require().NoError(err)
-		rec["nonce"] = base64.StdEncoding.EncodeToString(raw[:12])
-		rec["data"] = base64.StdEncoding.EncodeToString(raw[12:])
-		old, err := json.Marshal(rec)
-		s.Require().NoError(err)
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(old, 1), nil)
-
-		_, _, err = v.Get(s.ctx, "token")
-
-		s.ErrorContains(err, "the value does not decrypt: ")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NATSVaultPublicTestSuite) TestMeta() {
@@ -481,31 +530,45 @@ func (s *NATSVaultPublicTestSuite) TestMeta() {
 }
 
 func (s *NATSVaultPublicTestSuite) TestDelete() {
-	s.Run("when the key is there deletes it, and a new Put starts again", func() {
-		v, _ := s.realVault()
-		_, err := v.Put(s.ctx, "token", []byte("x"))
-		s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the key is there deletes it, and a new Put starts again",
+			validateFunc: func() {
+				v, _ := s.realVault()
+				_, err := v.Put(s.ctx, "token", []byte("x"))
+				s.Require().NoError(err)
 
-		s.Require().NoError(v.Delete(s.ctx, "token"))
+				s.Require().NoError(v.Delete(s.ctx, "token"))
 
-		_, _, err = v.Get(s.ctx, "token")
-		s.ErrorIs(err, vault.ErrNotFound)
-		s.ErrorIs(v.Delete(s.ctx, "token"), vault.ErrNotFound)
-		meta, err := v.Put(s.ctx, "token", []byte("y"))
-		s.Require().NoError(err)
-		s.Equal(uint64(1), meta.Version)
-	})
+				_, _, err = v.Get(s.ctx, "token")
+				s.ErrorIs(err, vault.ErrNotFound)
+				s.ErrorIs(v.Delete(s.ctx, "token"), vault.ErrNotFound)
+				meta, err := v.Put(s.ctx, "token", []byte("y"))
+				s.Require().NoError(err)
+				s.Equal(uint64(1), meta.Version)
+			},
+		},
+		{
+			name: "when the bucket does not delete returns the error",
+			validateFunc: func() {
+				kv, v, _ := s.mockVault()
+				data := s.sealed(kv, v, "token", "x")
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(data, 1), nil)
+				kv.EXPECT().KVDelete(gomock.Any(), testBucket, "default.token").
+					Return(errors.New("timeout"))
 
-	s.Run("when the bucket does not delete returns the error", func() {
-		kv, v, _ := s.mockVault()
-		data := s.sealed(kv, v, "token", "x")
-		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
-			Return(s.entry(data, 1), nil)
-		kv.EXPECT().KVDelete(gomock.Any(), testBucket, "default.token").
-			Return(errors.New("timeout"))
+				s.EqualError(v.Delete(s.ctx, "token"), "delete default/token: timeout")
+			},
+		},
+	}
 
-		s.EqualError(v.Delete(s.ctx, "token"), "delete default/token: timeout")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NATSVaultPublicTestSuite) TestList() {

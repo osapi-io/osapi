@@ -33,8 +33,21 @@ type UIPublicTestSuite struct {
 }
 
 func (s *UIPublicTestSuite) TestUIEnabled() {
-	s.True(config.UIConfig{Enabled: true}.UIEnabled())
-	s.False(config.UIConfig{}.UIEnabled(), "the default, true, is in controller start's defaults")
+	tests := []struct {
+		name string
+		ui   config.UIConfig
+		want bool
+	}{
+		{name: "when the UI is enabled, it is on", ui: config.UIConfig{Enabled: true}, want: true},
+		// The default, true, is in the defaults of controller start.
+		{name: "when the config does not set it, it is off", ui: config.UIConfig{}},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.ui.UIEnabled())
+		})
+	}
 }
 
 func TestUIPublicTestSuite(t *testing.T) {

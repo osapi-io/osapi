@@ -63,34 +63,53 @@ func (s *AgentSeenPublicTestSuite) client(
 }
 
 func (s *AgentSeenPublicTestSuite) TestWriteAgentSeen() {
-	s.Run("when the state bucket is set writes the time under the machine ID", func() {
-		var stored []byte
-		s.nc.EXPECT().KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
-			DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
-				stored = v
-				return 1, nil
-			})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the state bucket is set writes the time under the machine ID",
+			validateFunc: func() {
+				var stored []byte
+				s.nc.EXPECT().KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
+						stored = v
+						return 1, nil
+					})
 
-		s.Require().NoError(s.client("state").WriteAgentSeen(context.Background(), "m-1"))
-		var t time.Time
-		s.Require().NoError(t.UnmarshalText(stored))
-		s.WithinDuration(time.Now(), t, 5*time.Second)
-	})
+				s.Require().NoError(s.client("state").WriteAgentSeen(context.Background(), "m-1"))
+				var t time.Time
+				s.Require().NoError(t.UnmarshalText(stored))
+				s.WithinDuration(time.Now(), t, 5*time.Second)
+			},
+		},
+		{
+			name: "when the write fails returns the error",
+			validateFunc: func() {
+				s.nc.EXPECT().
+					KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
+					Return(uint64(0), errors.New("kv down"))
 
-	s.Run("when the write fails returns the error", func() {
-		s.nc.EXPECT().
-			KVPut(gomock.Any(), "state", "seen.m-1", gomock.Any()).
-			Return(uint64(0), errors.New("kv down"))
+				s.ErrorContains(
+					s.client("state").WriteAgentSeen(context.Background(), "m-1"),
+					"write last seen: kv down",
+				)
+			},
+		},
+		{
+			name: "when there is no state bucket returns an error",
+			validateFunc: func() {
+				s.ErrorContains(
+					s.client("").WriteAgentSeen(context.Background(), "m-1"),
+					"not configured",
+				)
+			},
+		},
+	}
 
-		s.ErrorContains(
-			s.client("state").WriteAgentSeen(context.Background(), "m-1"),
-			"write last seen: kv down",
-		)
-	})
-
-	s.Run("when there is no state bucket returns an error", func() {
-		s.ErrorContains(s.client("").WriteAgentSeen(context.Background(), "m-1"), "not configured")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *AgentSeenPublicTestSuite) TestAgentsLastSeen() {

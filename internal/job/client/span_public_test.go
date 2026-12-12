@@ -337,23 +337,39 @@ func (s *SpanPublicTestSuite) TestReads() {
 }
 
 func (s *SpanPublicTestSuite) TestEndCollectSpan() {
-	s.Run("when an agent times out counts it and names it in an event", func() {
-		_, span := otel.Tracer("test").Start(context.Background(), "job.collect")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when an agent times out counts it and names it in an event",
+			validateFunc: func() {
+				_, span := otel.Tracer("test").Start(context.Background(), "job.collect")
 
-		client.ExportEndCollectSpan(span, 2, map[string]*job.Response{
-			"web-01": {Status: types.AgentJobStatusCompleted},
-			"web-02": {Status: types.AgentJobStatusTimeout},
-		})
+				client.ExportEndCollectSpan(span, 2, map[string]*job.Response{
+					"web-01": {Status: types.AgentJobStatusCompleted},
+					"web-02": {Status: types.AgentJobStatusTimeout},
+				})
 
-		got := s.spans()["job.collect"]
-		s.Require().NotNil(got)
-		s.Contains(attrMap(got), "job.expected=2")
-		s.Contains(attrMap(got), "job.answered=1")
-		s.Contains(attrMap(got), "job.timed_out=1")
-		s.Equal(codes.Unset, got.Status().Code, "a timed-out agent is not an error of the request")
-		s.Require().Len(got.Events(), 1)
-		s.Equal("job.timeout", got.Events()[0].Name)
-	})
+				got := s.spans()["job.collect"]
+				s.Require().NotNil(got)
+				s.Contains(attrMap(got), "job.expected=2")
+				s.Contains(attrMap(got), "job.answered=1")
+				s.Contains(attrMap(got), "job.timed_out=1")
+				s.Equal(
+					codes.Unset,
+					got.Status().Code,
+					"a timed-out agent is not an error of the request",
+				)
+				s.Require().Len(got.Events(), 1)
+				s.Equal("job.timeout", got.Events()[0].Name)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // under reports whether the span id is top or under it, such as a call
