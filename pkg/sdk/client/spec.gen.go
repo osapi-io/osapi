@@ -555,7 +555,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[InterfaceResult]",
 		}, {
 			Doc:        "Change the config osapi has of a network interface",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "PUT /api/node/{hostname}/interface/{name}",
 			Input:      "InterfaceUpdateInput",
 			Name:       "Update",

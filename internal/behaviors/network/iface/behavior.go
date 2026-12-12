@@ -98,9 +98,33 @@ var osapi0Host = []behavior.HostOption{
 	behavior.Prints("netplan status --format json", osapi0Status),
 }
 
+// onDebian and onLinux limit an example to the provider of netconfig on the
+// Debian family, which uses netplan, or on the other families, which use
+// NetworkManager.
+var (
+	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
+	onLinux  = behavior.OnPlatform(behavior.PlatformLinux)
+)
+
+// nmWrites is what a write of the profile of osapi0 runs with
+// NetworkManager.
+var nmWrites = []behavior.HostOption{
+	onLinux,
+	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
+}
+
+// osapi0Keyfile is the keyfile of osapi0 with config.
+func osapi0Keyfile(
+	config netconfig.Config,
+) string {
+	return netconfig.DummyKeyfile("osapi0", &config, nil, nil)
+}
+
 // writes is what a write of osapi0's config runs, on a host that does not
 // have osapi0 yet: netplan makes it.
 var writes = []behavior.HostOption{
+	onDebian,
 	behavior.Prints("netplan status --format json", osapi0Status),
 	behavior.Ran("netplan", "generate"),
 	behavior.Ran("netplan", "apply"),
@@ -108,6 +132,7 @@ var writes = []behavior.HostOption{
 
 // eth1Host is a host with eth1, an interface that netplan does not manage.
 var eth1Host = []behavior.HostOption{
+	onDebian,
 	behavior.Exists("/sys/class/net/eth1/ifindex", "3"),
 	behavior.Exists("/sys/class/net/eth1/flags", "0x1003"),
 	behavior.Prints("netplan status --format json", osapi0Status),
@@ -162,9 +187,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Networking),
 	behavior.CLI,
-	// The one provider writes through netconfig, which writes on the Debian
-	// family only. Declared for debian too, the writes run their examples
-	// on a host where netconfig has a provider.
+	// The one provider writes through netconfig, which has a provider for
+	// debian and for linux. Declared for each, the writes run their examples
+	// with each provider of netconfig.
 	behavior.Platform(behavior.PlatformDebian, newLinux),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(netconfig.Behavior),
@@ -176,11 +201,16 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-start",
 		"rescue-stop",
 		"check",
+		"load",
+		"up",
 		"link-delete",
 	),
 	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(netconfig.NetplanDir+"/osapi-*.yaml"),
+	behavior.Writes(
+		netconfig.NetplanDir+"/osapi-*.yaml",
+		netconfig.NetworkManagerDir+"/osapi-*.nmconnection",
+	),
 	behavior.Validator("mac_address", macRE.MatchString,
 		func(t rule.Target) { t.Pattern(macPattern) },
 		"is not a MAC address of six octets split by colons"),
@@ -201,8 +231,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "name").
 		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Configure a network interface").
 		Explain("Writes a netplan file of the interface's own, such as "+
 			"/etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that "+
@@ -214,9 +242,13 @@ var Behavior = behavior.Register(behavior.Define(
 			"false unless given, so the interface has only the addresses given. An "+
 			"interface that a match defines, such as cloud-init's all for en*, is refused, "+
 			"because the config would change each interface the match takes, now and later. "+
+			"On the families with NetworkManager, the config goes in a profile of osapi of the "+
+			"interface, such as osapi-osapi0 in "+netconfig.KeyfileOf("osapi0")+" for osapi0, "+
+			"which nmcli connection load reads and nmcli connection up activates: "+
+			"NetworkManager makes a dummy. An ethernet with a profile of type bond, bridge or "+
+			"VLAN, or a port, is refused. "+
 			"An interface osapi already configures does not change: update replaces its "+
-			"config. It runs on the Debian family, and elsewhere, and in a container, "+
-			"reports skipped.").
+			"config. In a container it reports skipped.").
 		Example("A dummy interface with a static address", osapi0Static,
 			Result{Name: "osapi0", Changed: true},
 			append(
@@ -240,6 +272,16 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", MTU: 9000, MAC: "52:54:00:aa:bb:cc"}),
 			)...,
 		).
+		Example("A dummy interface with a static address, which NetworkManager makes", osapi0Static,
+			Result{Name: "osapi0", Changed: true},
+			append(
+				slices.Clone(nmWrites),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Config{
+					Type: "dummy", Addresses: []string{"198.51.100.5/24"},
+				})),
+				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
+			)...,
+		).
 		Example("An interface the host has",
 			CreateInput{Name: "eth1", DHCP4: true, WakeOnLAN: true},
 			Result{Name: "eth1", Changed: true},
@@ -257,12 +299,14 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Fails("An interface in a match that takes other interfaces",
 			CreateInput{Name: "enp0s1", DHCP4: true}, "also takes enp0s2",
+			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
 			behavior.Prints("netplan status --format json",
 				`{"enp0s1":{"type":"ethernet","id":"all"},"enp0s2":{"type":"ethernet","id":"all"}}`),
 		).
 		Fails("An interface in a match that takes it alone, for now",
 			CreateInput{Name: "enp0s1", DHCP4: true}, "any interface it matches later",
+			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
 			behavior.Prints("netplan status --format json", `{"enp0s1":{"type":"ethernet","id":"all"}}`),
 		).
@@ -272,14 +316,13 @@ var Behavior = behavior.Register(behavior.Define(
 			"(rule rescue_after)"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Change the config osapi has of a network interface").
 		Explain("Writes the interface's netplan file over the one osapi has, as create "+
 			"writes it, and applies it. Without type dummy, the config goes in the section "+
 			"that netplan status gives, which is dummy-devices for a dummy, so a dummy "+
-			"stays a dummy. An interface osapi does not configure is not found: create "+
-			"configures it.").
+			"stays a dummy. On the families with NetworkManager, writes the config part of "+
+			"the profile of osapi of the interface, and loads and activates it. An interface "+
+			"osapi does not configure is not found: create configures it.").
 		Example("Move an interface to DHCP", UpdateInput{Name: "osapi0", Type: "dummy", DHCP4: true},
 			Result{Name: "osapi0", Changed: true},
 			append(
@@ -290,27 +333,53 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.5/24"}}),
 			)...,
 		).
+
+		// A dummy gets no lease: NetworkManager fails the activation of DHCP
+		// there, so the example of NetworkManager changes the address.
+		Example("Change the address of an interface, in its profile of NetworkManager",
+			UpdateInput{Name: "osapi0", Type: "dummy", Addresses: []string{"198.51.100.6/24"}},
+			Result{Name: "osapi0", Changed: true},
+			append(
+				slices.Clone(nmWrites),
+				behavior.After(osapi0Static),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Config{
+					Type: "dummy", Addresses: []string{"198.51.100.6/24"},
+				})),
+				behavior.Reads(GetInput{Name: "osapi0"}, Entry{Name: "osapi0", Addresses: []string{"198.51.100.6/24"}}),
+			)...,
+		).
 		Fails("An interface osapi does not configure", UpdateInput{Name: "osapi0", DHCP4: true},
 			"not found").
 		Fails("A rescue delay over 10m", UpdateInput{Name: "osapi0", DHCP4: true, RescueAfter: "11m"},
 			"(rule rescue_after)"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Drop the config osapi has of a network interface").
 		Explain("Removes the interface's netplan file and applies what is left. netplan "+
 			"apply leaves the link of a dummy, so delete then deletes the link with ip "+
-			"link delete. An interface osapi does not configure does not change.").
+			"link delete. On the families with NetworkManager, drops the config part from the "+
+			"profile of osapi of the interface. A profile with no other part goes, and "+
+			"NetworkManager removes the dummy that it made. An interface osapi does not "+
+			"configure does not change.").
 		Example("A dummy interface osapi configures", DeleteInput{Name: "osapi0"},
 			Result{Name: "osapi0", Changed: true},
 			append(slices.Clone(osapi0Host),
+				onDebian,
 				behavior.After(osapi0Static),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
 				behavior.Ran("ip", "link", "delete", "osapi0"),
 				behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
 			)...,
+		).
+		Example("A dummy interface osapi configures, in its profile of NetworkManager",
+			DeleteInput{Name: "osapi0"},
+			Result{Name: "osapi0", Changed: true},
+			onLinux,
+			behavior.After(osapi0Static),
+			behavior.Removed(netconfig.KeyfileOf("osapi0")),
+			behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+			behavior.ReadsNone(GetInput{Name: "osapi0"}, Entry{Name: "osapi0"}, "name"),
 		).
 		Example("An interface osapi does not configure", DeleteInput{Name: "osapi0"},
 			Result{Name: "osapi0"},

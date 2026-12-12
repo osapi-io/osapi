@@ -65,8 +65,10 @@ type InterfaceRouteCreateInput struct {
 // interface behavior sets the gateway. An interface the host does not have is
 // not found. An interface that a match defines, such as cloud-init's all for
 // en*, is refused, because the route would go on each interface the match
-// takes. It runs on the Debian family, and elsewhere, and in a container,
-// reports skipped.
+// takes. On the families with NetworkManager, the route goes in the profile of
+// osapi of the interface, such as osapi-osapi0 in
+// /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0,
+// as an item of ipv4.routes or ipv6.routes. In a container it reports skipped.
 //
 // It sends POST /api/node/{hostname}/interface/{name}/route, and needs the
 // permission interface:write.
@@ -103,8 +105,10 @@ type InterfaceRouteUpdateInput struct {
 // Update is the operation PutNodeInterfaceRoute: change the gateway or the
 // metric of a route.
 //
-// Writes the route over the one osapi has to the same destination, and applies
-// it. A destination osapi has no route to is not found: create adds it.
+// Writes the route over the one osapi has to the same destination, in the
+// netplan file or in the profile of NetworkManager of the interface, and
+// applies it. A destination osapi has no route to is not found: create adds
+// it.
 //
 // It sends PUT /api/node/{hostname}/interface/{name}/route, and needs the
 // permission interface:write.
@@ -134,9 +138,9 @@ type InterfaceRouteDeleteInput struct {
 // Delete is the operation DeleteNodeInterfaceRoute: drop a route that osapi
 // wrote.
 //
-// Drops the route from the interface's netplan file and applies what is left;
-// the last route removes the file. A route osapi does not have does not
-// change.
+// Drops the route from the interface's netplan file, or from its profile of
+// NetworkManager, and applies what is left; the last route removes the netplan
+// file. A route osapi does not have does not change.
 //
 // It sends DELETE /api/node/{hostname}/interface/{name}/route, and needs the
 // permission interface:write.

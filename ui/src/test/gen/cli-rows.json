@@ -3255,6 +3255,55 @@
               "message": "operation not supported on this OS family"
             }
           ]
+        },
+        {
+          "doc": "Set the servers of an interface, in its profile of NetworkManager",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "INTERFACE NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
         }
       ]
     },
@@ -3280,6 +3329,55 @@
       "examples": [
         {
           "doc": "An interface osapi set",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "INTERFACE NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "An interface osapi set, in its profile of NetworkManager",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -6731,6 +6829,55 @@
           ]
         },
         {
+          "doc": "A dummy interface with a static address, which NetworkManager makes",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
           "doc": "An interface the host has",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -6898,6 +7045,55 @@
               "message": "operation not supported on this OS family"
             }
           ]
+        },
+        {
+          "doc": "Change the address of an interface, in its profile of NetworkManager",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
         }
       ]
     },
@@ -6923,6 +7119,55 @@
       "examples": [
         {
           "doc": "A dummy interface osapi configures",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A dummy interface osapi configures, in its profile of NetworkManager",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -7404,6 +7649,55 @@
           ]
         },
         {
+          "doc": "A route, in the profile of NetworkManager",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-01",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-02",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "DESTINATION"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "203.0.113.0/24"
+            ],
+            [
+              "web-02",
+              "changed",
+              "203.0.113.0/24"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
           "doc": "A route osapi already has",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
@@ -7476,6 +7770,55 @@
       "examples": [
         {
           "doc": "A new gateway and metric",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-01",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-02",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "DESTINATION"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "203.0.113.0/24"
+            ],
+            [
+              "web-02",
+              "changed",
+              "203.0.113.0/24"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A new gateway, in the profile of NetworkManager",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -7596,6 +7939,55 @@
         },
         {
           "doc": "The last route",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-01",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "destination": "203.0.113.0/24",
+                "hostname": "web-02",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "DESTINATION"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "203.0.113.0/24"
+            ],
+            [
+              "web-02",
+              "changed",
+              "203.0.113.0/24"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "One of two routes, in the profile of NetworkManager",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [

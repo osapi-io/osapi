@@ -13,26 +13,26 @@ examples make.
 
 ## Behavior
 
-|                 |                                                       |
-| --------------- | ----------------------------------------------------- |
-| Name            | route                                                 |
-| Description     | The routes of an interface                            |
-| Placement       | node                                                  |
-| Of              | interface                                             |
-| Area            | networking                                            |
-| Internal        | no                                                    |
-| API             | yes                                                   |
-| CLI             | yes                                                   |
-| Next            | no                                                    |
-| Platforms       | debian, linux                                         |
-| Root            | none                                                  |
-| Privileged      | none                                                  |
-| Root equivalent | no                                                    |
-| Runs            | ip                                                    |
-| Writes          | /etc/netplan/osapi-\*-routes.yaml                     |
-| Keeps state     | no                                                    |
-| Uses            | [netconfig](../../../internal/netconfig/netconfig.md) |
-| Used by         | none                                                  |
+|                 |                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| Name            | route                                                                                           |
+| Description     | The routes of an interface                                                                      |
+| Placement       | node                                                                                            |
+| Of              | interface                                                                                       |
+| Area            | networking                                                                                      |
+| Internal        | no                                                                                              |
+| API             | yes                                                                                             |
+| CLI             | yes                                                                                             |
+| Next            | no                                                                                              |
+| Platforms       | debian, linux                                                                                   |
+| Root            | none                                                                                            |
+| Privileged      | none                                                                                            |
+| Root equivalent | no                                                                                              |
+| Runs            | ip                                                                                              |
+| Writes          | /etc/netplan/osapi-\*-routes.yaml, /etc/NetworkManager/system-connections/osapi-\*.nmconnection |
+| Keeps state     | no                                                                                              |
+| Uses            | [netconfig](../../../internal/netconfig/netconfig.md)                                           |
+| Used by         | none                                                                                            |
 
 ### Methods (4)
 
@@ -58,13 +58,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Span            | behavior.route.&lt;method&gt;                                                                                                                                                    |
-| Child spans     | behavior.netconfig.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                        |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                  |
-| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                        |
+|                 |                                                                                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.route.&lt;method&gt;                                                                                                                                                                |
+| Child spans     | behavior.netconfig.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, exec nmcli, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                                    |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                              |
+| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                                    |
 
 ## Method list
 
@@ -109,18 +109,18 @@ None. Declare them with behavior.Config.
 
 ## Method create
 
-|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Description | Add a static route to an interface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Detail      | Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en\*, is refused, because the route would go on each interface the match takes. It runs on the Debian family, and elsewhere, and in a container, reports skipped. |
-| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Permission  | interface:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Command     | [osapi client node interface route create](../../../../../usage/cli/client/node/interface/route/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+|             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | create                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Verb        | write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Description | Add a static route to an interface                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Detail      | Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en\*, is refused, because the route would go on each interface the match takes. On the families with NetworkManager, the route goes in the profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it reports skipped. |
+| HTTP        | POST                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Permission  | interface:write                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Command     | [osapi client node interface route create](../../../../../usage/cli/client/node/interface/route/create.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Input type  | CreateInput                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Output type | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### Input (5)
 
@@ -139,28 +139,29 @@ None. Declare them with behavior.Config.
 | destination | string  | The destination of the route |
 | changed     | boolean | Whether the host changed     |
 
-### Examples (3)
+### Examples (4)
 
-| EXAMPLE                       | INPUT                                                                 | OUTPUT                                    |
-| ----------------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
-| A route                       | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=true  |
-| A second route, with a metric | name=osapi0, destination=2001:db8:1::/48, via=2001:db8::1, metric=200 | destination=2001:db8:1::/48, changed=true |
-| A route osapi already has     | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=false |
+| EXAMPLE                                   | INPUT                                                                 | OUTPUT                                    |
+| ----------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------- |
+| A route                                   | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=true  |
+| A second route, with a metric             | name=osapi0, destination=2001:db8:1::/48, via=2001:db8::1, metric=200 | destination=2001:db8:1::/48, changed=true |
+| A route, in the profile of NetworkManager | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=true  |
+| A route osapi already has                 | name=osapi0, destination=203.0.113.0/24, via=198.51.100.1             | destination=203.0.113.0/24, changed=false |
 
 ## Method update
 
-|             |                                                                                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                             |
-| Verb        | write                                                                                                                                              |
-| Description | Change the gateway or the metric of a route                                                                                                        |
-| Detail      | Writes the route over the one osapi has to the same destination, and applies it. A destination osapi has no route to is not found: create adds it. |
-| HTTP        | PUT                                                                                                                                                |
-| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                    |
-| Permission  | interface:write                                                                                                                                    |
-| Command     | [osapi client node interface route update](../../../../../usage/cli/client/node/interface/route/update.md)                                         |
-| Input type  | UpdateInput                                                                                                                                        |
-| Output type | Result                                                                                                                                             |
+|             |                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                       |
+| Verb        | write                                                                                                                                                                                                                        |
+| Description | Change the gateway or the metric of a route                                                                                                                                                                                  |
+| Detail      | Writes the route over the one osapi has to the same destination, in the netplan file or in the profile of NetworkManager of the interface, and applies it. A destination osapi has no route to is not found: create adds it. |
+| HTTP        | PUT                                                                                                                                                                                                                          |
+| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                                              |
+| Permission  | interface:write                                                                                                                                                                                                              |
+| Command     | [osapi client node interface route update](../../../../../usage/cli/client/node/interface/route/update.md)                                                                                                                   |
+| Input type  | UpdateInput                                                                                                                                                                                                                  |
+| Output type | Result                                                                                                                                                                                                                       |
 
 ### Input (5)
 
@@ -179,26 +180,27 @@ None. Declare them with behavior.Config.
 | destination | string  | The destination of the route |
 | changed     | boolean | Whether the host changed     |
 
-### Examples (1)
+### Examples (2)
 
-| EXAMPLE                  | INPUT                                                                | OUTPUT                                   |
-| ------------------------ | -------------------------------------------------------------------- | ---------------------------------------- |
-| A new gateway and metric | name=osapi0, destination=203.0.113.0/24, via=198.51.100.2, metric=10 | destination=203.0.113.0/24, changed=true |
+| EXAMPLE                                         | INPUT                                                                | OUTPUT                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- |
+| A new gateway and metric                        | name=osapi0, destination=203.0.113.0/24, via=198.51.100.2, metric=10 | destination=203.0.113.0/24, changed=true |
+| A new gateway, in the profile of NetworkManager | name=osapi0, destination=203.0.113.0/24, via=198.51.100.2, metric=10 | destination=203.0.113.0/24, changed=true |
 
 ## Method delete
 
-|             |                                                                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | delete                                                                                                                                                    |
-| Verb        | write                                                                                                                                                     |
-| Description | Drop a route that osapi wrote                                                                                                                             |
-| Detail      | Drops the route from the interface's netplan file and applies what is left; the last route removes the file. A route osapi does not have does not change. |
-| HTTP        | DELETE                                                                                                                                                    |
-| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                           |
-| Permission  | interface:write                                                                                                                                           |
-| Command     | [osapi client node interface route delete](../../../../../usage/cli/client/node/interface/route/delete.md)                                                |
-| Input type  | DeleteInput                                                                                                                                               |
-| Output type | Result                                                                                                                                                    |
+|             |                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | delete                                                                                                                                                                                                    |
+| Verb        | write                                                                                                                                                                                                     |
+| Description | Drop a route that osapi wrote                                                                                                                                                                             |
+| Detail      | Drops the route from the interface's netplan file, or from its profile of NetworkManager, and applies what is left; the last route removes the netplan file. A route osapi does not have does not change. |
+| HTTP        | DELETE                                                                                                                                                                                                    |
+| Route       | /api/node/&#123;hostname&#125;/interface/&#123;name&#125;/route                                                                                                                                           |
+| Permission  | interface:write                                                                                                                                                                                           |
+| Command     | [osapi client node interface route delete](../../../../../usage/cli/client/node/interface/route/delete.md)                                                                                                |
+| Input type  | DeleteInput                                                                                                                                                                                               |
+| Output type | Result                                                                                                                                                                                                    |
 
 ### Input (3)
 
@@ -215,10 +217,11 @@ None. Declare them with behavior.Config.
 | destination | string  | The destination of the route |
 | changed     | boolean | Whether the host changed     |
 
-### Examples (3)
+### Examples (4)
 
-| EXAMPLE                     | INPUT                                   | OUTPUT                                    |
-| --------------------------- | --------------------------------------- | ----------------------------------------- |
-| One of two routes           | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
-| The last route              | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
-| A route osapi does not have | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=false |
+| EXAMPLE                                             | INPUT                                   | OUTPUT                                    |
+| --------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
+| One of two routes                                   | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
+| The last route                                      | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
+| One of two routes, in the profile of NetworkManager | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=true  |
+| A route osapi does not have                         | name=osapi0, destination=203.0.113.0/24 | destination=203.0.113.0/24, changed=false |

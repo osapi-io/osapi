@@ -24,6 +24,11 @@
 package netconfig
 
 import (
+	"slices"
+	"strings"
+
+	"github.com/google/uuid"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
@@ -33,11 +38,6 @@ import (
 
 // durationPattern is a Go duration, such as 90s or 2m.
 const durationPattern = `^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$`
-
-// Limited is the reason that the network writes run on the Debian family
-// only, for .Limited on each of them.
-const Limited = "The network writes use netplan, which only the Debian family has. " +
-	"osapi-io/osapi#2002 adds NetworkManager for the other families."
 
 // The files of the examples, and their YAML.
 const (
@@ -71,9 +71,61 @@ var (
 	}}
 )
 
+// onDebian and onLinux limit an example to the provider of netplan, or of
+// NetworkManager.
+var (
+	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
+	onLinux  = behavior.OnPlatform(behavior.PlatformLinux)
+)
+
+// The keyfiles of the examples.
+var (
+	eth0Keyfile   = KeyfileOf("eth0")
+	osapi0Keyfile = KeyfileOf("osapi0")
+)
+
+// keyfile is the keyfile of osapi of the interface name, with the groups
+// after its connection group, for the examples.
+func keyfile(
+	name string,
+	typ string,
+	groups string,
+) string {
+	return "[connection]\nid=osapi-" + name + "\nuuid=" +
+		uuid.NewSHA1(uuid.Nil, []byte("osapi-"+name)).String() + "\ntype=" + typ +
+		"\ninterface-name=" + name + "\nautoconnect-priority=999\n\n" + groups
+}
+
+// nmValues is what nmcli --get-values prints for values, one on each line.
+func nmValues(
+	values ...string,
+) string {
+	return strings.Join(values, "\n") + "\n"
+}
+
+// eth0Base is the profile of NetworkManager that DHCP configures on eth0:
+// the base of the first write of osapi.
+var eth0Base = []behavior.HostOption{
+	behavior.Prints(
+		"nmcli -g GENERAL.CON-UUID device show eth0",
+		"0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60\n",
+	),
+	behavior.Prints("nmcli -g "+strings.Join(baseFields, ",")+
+		" connection show uuid 0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60",
+		nmValues("802-3-ethernet", "", "", "auto", "", "", "", "", "no", "",
+			"auto", "", "", "", "", "no", "", "auto", "")),
+}
+
+// eth0DNSKeyfile is the keyfile of the dns part of eth0 over its base.
+var eth0DNSKeyfile = keyfile("eth0", "ethernet", "[ipv4]\nmethod=auto\ndns=192.0.2.53;\n\n"+
+	"[ipv6]\nmethod=auto\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\n"+
+	`osapi.base={"type":"ethernet","ipv4":{"method":"auto"},"ipv6":{"method":"auto"}}`+"\n"+
+	`osapi.dns={"servers":["192.0.2.53"]}`+"\n")
+
 // netplanRuns is what a write runs on a host with status: netplan status for
 // the definition, then netplan generate and apply.
 var netplanRuns = []behavior.HostOption{
+	onDebian,
 	behavior.Prints("netplan status --format json", status),
 	behavior.Ran("netplan", "generate"),
 	behavior.Ran("netplan", "apply"),
@@ -96,16 +148,23 @@ var netplanRunFiles = []string{
 	"/run/systemd/network/*", "/run/NetworkManager/*", "/run/udev/rules.d/*", "/run/netplan/*",
 }
 
+// ifaceArg is an interface name, as the root calls take it.
+var ifaceArg = []behavior.Segment{
+	behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14),
+}
+
 // Behavior writes, validates and applies the parts of the config of an
 // interface for the dns, interface and route behaviors, which require it.
 // The provider of the Debian family keeps each part in a netplan file of its
-// own, with its record through managedfile.
+// own, and the provider of the other families keeps each part in one profile
+// of NetworkManager, each file with its record through managedfile.
 var Behavior = behavior.Register(behavior.Define(
 	"netconfig",
 	"The network config of an interface that osapi keeps, written and applied",
 	behavior.Node,
 	behavior.Internal,
 	behavior.Platform(behavior.PlatformDebian, newDebian),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(managedfile.Behavior),
 	// generate writes the files of networkd and NetworkManager under /run,
 	// with the mode 0640 and the group systemd-network: without CAP_CHOWN
@@ -126,29 +185,47 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.RootOnPlatform(behavior.PlatformDebian, "systemctl", "start", unitOf(rescue.CheckTemplate)).
 		Named("check"),
 	// netplan apply leaves the link of a dummy after its config goes.
-	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(
-		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))).
-		Named("link-delete").Needs("CAP_NET_ADMIN"),
+	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(ifaceArg...)).
+		Named("link-delete").
+		Needs("CAP_NET_ADMIN"),
+	// nmcli talks to NetworkManager on the system bus, which makes each
+	// change: load reads one keyfile of osapi, and up activates its profile.
+	behavior.RootOnPlatform(behavior.PlatformLinux, "nmcli", "connection", "load",
+		behavior.Arg(append(append([]behavior.Segment{behavior.Lit(NetworkManagerDir + "/osapi-")},
+			ifaceArg...), behavior.Lit(".nmconnection"))...)).Named("load"),
+	behavior.RootOnPlatform(
+		behavior.PlatformLinux,
+		"nmcli",
+		"connection",
+		"up",
+		"id",
+		behavior.Arg(
+			append([]behavior.Segment{behavior.Lit("osapi-")}, ifaceArg...)...),
+	).Named("up"),
 	behavior.Relaxes(behavior.ProtectKernelTunables),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "netplan"),
+	behavior.RunsOnPlatform(behavior.PlatformLinux, "nmcli"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(NetplanDir+"/"+rescue.NetplanFiles),
+	behavior.Writes(
+		NetplanDir+"/"+rescue.NetplanFiles,
+		NetworkManagerDir+"/"+rescue.NetworkManagerFiles,
+	),
 	// rescue_after is the delay that the writes of dns, interface and route
 	// take, which each requires netconfig: the API refuses a delay out of
 	// range, and makes no job.
 	behavior.Validator("rescue_after", rescue.ValidDelay,
 		func(t rule.Target) { t.Pattern(durationPattern) },
 		"is not a duration from 15s to 10m"),
-	// Root writes the netplan files, through these steps, for netconfig and
-	// for each behavior that uses it.
-	behavior.Options(managedfile.Steps(false, NetplanDir+"/"+rescue.NetplanFiles)...),
-	// The agent reads them through this step: netplan keeps them 0600.
+	// Root writes the netplan files and the keyfiles, through these steps,
+	// for netconfig and for each behavior that uses it.
+	behavior.Options(managedfile.Steps(false,
+		NetplanDir+"/"+rescue.NetplanFiles, NetworkManagerDir+"/"+rescue.NetworkManagerFiles)...),
+	// The agent reads them through this step: each is 0600.
 	readStep(),
 	// The confirm of a change that keeps a checkpoint of NetworkManager
 	// destroys it through this step.
 	checkpointStep(),
 	behavior.Write("update", Update).
-		Limited(Limited).
 		Describe("Write one part of the config of an interface, and apply it").
 		Explain("Takes exactly one part: config, dns or routes. On the Debian family, writes "+
 			"the part in a netplan file of its own with mode 0600, validates the whole config "+
@@ -157,8 +234,15 @@ var Behavior = behavior.Register(behavior.Define(
 			"all for en*. The config and routes parts go only under the interface's own "+
 			"definition, and an interface that a match defines is refused. A dummy goes "+
 			"under dummy-devices. When netplan generate refuses the file, the file gets "+
-			"back the content it had, or a new file is removed. A part that is already "+
-			"as given changes nothing.").
+			"back the content it had, or a new file is removed. On the other families, writes "+
+			"each part of the interface in one profile of NetworkManager, such as osapi-eth0 in "+
+			eth0Keyfile+" for eth0, with mode 0600, loads it with nmcli "+
+			"connection load, and activates it with nmcli connection up. At the first write, "+
+			"the profile that is active on the interface is the base that each part goes over, "+
+			"and a base of a type other than ethernet or dummy, a port, or 802.1X is refused: "+
+			"a config part needs no base. When NetworkManager refuses the keyfile, the file gets "+
+			"back the content it had, or a new file is removed. A part that is already as given "+
+			"changes nothing.").
 		Example("The dns part of an interface", eth0DNSIn,
 			Result{Name: "eth0", Part: PartDNS, Changed: true},
 			append([]behavior.HostOption{behavior.Wrote(eth0DNS, eth0DNSYAML)}, netplanRuns...)...,
@@ -175,9 +259,29 @@ var Behavior = behavior.Register(behavior.Define(
 				[]behavior.HostOption{behavior.Wrote(osapi0Config, osapi0ConfigYAML)},
 				netplanRuns...)...,
 		).
+		Example("The dns part of an interface, over the profile of NetworkManager that DHCP configures",
+			eth0DNSIn,
+			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			append(slices.Clone(eth0Base), onLinux,
+				behavior.Wrote(eth0Keyfile, eth0DNSKeyfile),
+				behavior.Ran("nmcli", "connection", "load", eth0Keyfile),
+				behavior.Ran("nmcli", "connection", "up", "id", "osapi-eth0"))...,
+		).
+		Example("The config part of a dummy, which NetworkManager makes", osapi0In,
+			Result{Name: "osapi0", Part: PartConfig, Changed: true},
+			onLinux,
+			behavior.Wrote(osapi0Keyfile, keyfile("osapi0", "dummy",
+				"[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\n\n[ipv6]\nmethod=ignore\n\n"+
+					"[user]\norg.freedesktop.NetworkManager.origin=osapi\n"+
+					`osapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}`+"\n"+
+					`osapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}`+"\n")),
+			behavior.Ran("nmcli", "connection", "load", osapi0Keyfile),
+			behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
+		).
 		Example("The dns part of a bond, in the section that netplan status gives",
 			UpdateInput{Name: "bond0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
 			Result{Name: "bond0", Part: PartDNS, Changed: true},
+			onDebian,
 			behavior.Prints("netplan status --format json",
 				`{"bond0":{"index":4,"type":"bond","id":"bond0"}}`),
 			behavior.Wrote(NetplanDir+"/osapi-dns-bond0.yaml", "network:\n  version: 2\n  bonds:\n"+
@@ -210,6 +314,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("The dns part of a VLAN on a netplan without status",
 			UpdateInput{Name: "eth0.10", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
 			Result{Name: "eth0.10", Part: PartDNS, Changed: true},
+			onDebian,
 			behavior.Prints("netplan status --format json", "Invalid command: status\n"),
 			behavior.Exists("/sys/class/net/eth0.10/type", "1\n"),
 			behavior.Exists("/sys/class/net/eth0.10/uevent", "DEVTYPE=vlan\nINTERFACE=eth0.10\n"),
@@ -225,6 +330,7 @@ var Behavior = behavior.Register(behavior.Define(
 				MTU: 9000, MACAddress: "52:54:00:aa:bb:cc", WakeOnLAN: true,
 			}},
 			Result{Name: "br0", Part: PartConfig, Changed: true},
+			onDebian,
 			behavior.Prints("netplan status --format json", "Invalid command: status\n"),
 			behavior.Exists("/sys/class/net/br0/type", "1\n"),
 			behavior.Exists("/sys/class/net/br0/bridge/bridge_id", "8000.000000000000\n"),
@@ -239,6 +345,7 @@ var Behavior = behavior.Register(behavior.Define(
 		).
 		Example("A part that is already as given", eth0DNSIn,
 			Result{Name: "eth0", Part: PartDNS},
+			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.After(eth0DNSIn),
 		).
@@ -247,25 +354,53 @@ var Behavior = behavior.Register(behavior.Define(
 			"give exactly one part").
 		Fails("The config part of an interface in a match that takes other interfaces",
 			UpdateInput{Name: "enp0s1", Config: &Config{DHCP4: true}}, "also takes enp0s2",
-			behavior.Prints("netplan status --format json", status)).
+			onDebian, behavior.Prints("netplan status --format json", status)).
+		Fails("The dns part of a port of a bond, whose profile osapi does not copy",
+			UpdateInput{
+				Name: "eth1",
+				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
+			}, "a port of bond0",
+			onLinux,
+			behavior.Prints("nmcli -g GENERAL.CON-UUID device show eth1", "7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b\n"),
+			behavior.Prints("nmcli -g "+strings.Join(baseFields, ",")+
+				" connection show uuid 7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b",
+				nmValues("802-3-ethernet", "bond0"))).
+		Fails("The dns part of an interface with no profile of NetworkManager",
+			UpdateInput{
+				Name: "eth2",
+				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
+			}, "no active profile",
+			onLinux).
 		Fails("A name that is not an interface name",
 			UpdateInput{Name: "eth0;reboot", DNS: &DNS{}}, "name"),
 	behavior.Write("delete", Delete).
-		Limited(Limited).
 		Describe("Remove one part of the config of an interface, and apply what is left").
 		Explain("On the Debian family, removes the netplan file of the part and runs netplan "+
 			"apply. netplan apply leaves the link of a dummy, so a removal of its config part "+
-			"then deletes the link with ip link delete. A part that osapi does not keep does "+
-			"not change.").
+			"then deletes the link with ip link delete. On the other families, writes the "+
+			"profile of osapi with the parts that are left, and loads and activates it. When "+
+			"no part is left, removes the keyfile and loads its path: NetworkManager drops the "+
+			"profile, removes a dummy that the profile made, and connects the interface with "+
+			"its next profile. A part that osapi does not keep does not change.").
 		Example("The dns part of an interface", DeleteInput{Name: "eth0", Part: PartDNS},
 			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.After(eth0DNSIn),
 			behavior.Removed(eth0DNS),
 			behavior.Ran("netplan", "apply"),
 		).
+		Example("The last part of an interface, whose keyfile goes",
+			DeleteInput{Name: "eth0", Part: PartDNS},
+			Result{Name: "eth0", Part: PartDNS, Changed: true},
+			append(slices.Clone(eth0Base), onLinux,
+				behavior.After(eth0DNSIn),
+				behavior.Removed(eth0Keyfile),
+				behavior.Ran("nmcli", "connection", "load", eth0Keyfile))...,
+		).
 		Example("The config part of a dummy", DeleteInput{Name: "osapi0", Part: PartConfig},
 			Result{Name: "osapi0", Part: PartConfig, Changed: true},
+			onDebian,
 			behavior.Prints("netplan status --format json", status),
 			behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 			behavior.After(osapi0In),
@@ -280,10 +415,16 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is not an interface name",
 			DeleteInput{Name: "eth0;reboot", Part: PartDNS}, "name"),
 	behavior.Read("get", Get).Key("name").
-		Limited(Limited).
 		NotAFact("the parts are osapi's own config of the interface, not a fact of the host").
 		Describe("Get each part of the config that osapi keeps of an interface").
-		Explain("Reads the file of each part. A part with no file is not kept.").
+		Explain("On the Debian family, reads the netplan file of each part. On the other "+
+			"families, reads each part from the user data of the keyfile of the interface. A "+
+			"part with no file is not kept.").
+		Example("An interface with a dns part in its keyfile", GetInput{Name: "eth0"},
+			Entry{Name: "eth0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
+			onLinux,
+			behavior.Exists(eth0Keyfile, eth0DNSKeyfile),
+		).
 		Example("An interface with a dns part and a routes part", GetInput{Name: "eth0"},
 			Entry{
 				Name: "eth0",
@@ -292,6 +433,7 @@ var Behavior = behavior.Register(behavior.Define(
 					Destination: "203.0.113.0/24", Via: "192.0.2.1", Metric: 100,
 				}},
 			},
+			onDebian,
 			behavior.Exists(eth0DNS, eth0DNSYAML),
 			behavior.Exists(eth0Routes, eth0RoutesYAML),
 		).
@@ -304,6 +446,7 @@ var Behavior = behavior.Register(behavior.Define(
 				},
 				DNS: &DNS{Servers: []string{"192.0.2.53"}, OverrideDHCP: true},
 			},
+			onDebian,
 			behavior.Exists(NetplanDir+"/osapi-br0.yaml", "network:\n  version: 2\n  bridges:\n"+
 				"    br0:\n      dhcp4: true\n      dhcp6: false\n"+
 				"      routes:\n        - to: default\n          via: 198.51.100.1\n"+
@@ -317,6 +460,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Entry{Name: "osapi0", Config: &Config{
 				Type: types.InterfaceDummy, Addresses: []string{"198.51.100.5/24"},
 			}},
+			onDebian,
 			behavior.Exists(osapi0Config, osapi0ConfigYAML),
 		).
 		Example("An interface with no part", GetInput{Name: "eth0"}, Entry{Name: "eth0"}).

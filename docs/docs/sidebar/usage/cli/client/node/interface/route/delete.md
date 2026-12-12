@@ -2,8 +2,9 @@
 
 Drop a route that osapi wrote.
 
-Drops the route from the interface's netplan file and applies what is left; the
-last route removes the file. A route osapi does not have does not change.
+Drops the route from the interface's netplan file, or from its profile of
+NetworkManager, and applies what is left; the last route removes the netplan
+file. A route osapi does not have does not change.
 
 ```bash
 osapi client node interface route delete [flags]
@@ -16,6 +17,9 @@ osapi client node interface route delete [flags]
 osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 
 # The last route
+osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
+
+# One of two routes, in the profile of NetworkManager
 osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
 
 # A route osapi does not have
@@ -108,6 +112,48 @@ With `--json`, the API's response:
 }
 ```
 
+One of two routes, in the profile of NetworkManager, on one host:
+
+```ansi
+$ osapi client node interface route delete --target web-01 --name osapi0 --destination 203.0.113.0/24
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node interface route delete --target _all --name osapi0 --destination 203.0.113.0/24
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mDESTINATION[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  203.0.113.0/24
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "destination": "203.0.113.0/24",
+      "hostname": "web-01",
+      "status": "ok"
+    }
+  ]
+}
+```
+
 A route osapi does not have, on one host:
 
 ```ansi
@@ -152,10 +198,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example           | On the host                                                                                                                                                                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One of two routes | runs `netplan generate`; runs `netplan apply`; writes `/etc/netplan/osapi-osapi0-routes.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n        - to: 2001:db8:1::/48\n          via: 2001:db8::1\n          metric: 200` |
-| The last route    | removes `/etc/netplan/osapi-osapi0-routes.yaml`; runs `netplan apply`                                                                                                                                                                               |
+| Example                                             | On the host                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One of two routes                                   | runs `netplan generate`; runs `netplan apply`; writes `/etc/netplan/osapi-osapi0-routes.yaml`: `network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n        - to: 2001:db8:1::/48\n          via: 2001:db8::1\n          metric: 200`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| The last route                                      | removes `/etc/netplan/osapi-osapi0-routes.yaml`; runs `netplan apply`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| One of two routes, in the profile of NetworkManager | runs `nmcli connection load /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`; runs `nmcli connection up id osapi-osapi0`; writes `/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection`: `[connection]\nid=osapi-osapi0\nuuid=dac5671b-718f-5fe6-a96a-2710cad5ea49\ntype=dummy\ninterface-name=osapi0\nautoconnect-priority=999\n\n[ipv4]\nmethod=manual\naddress1=198.51.100.5/24\n\n[ipv6]\nmethod=ignore\nroute1=2001:db8:1::/48,2001:db8::1,200\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\nosapi.base={"type":"dummy","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}\nosapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}\nosapi.routes=[{"destination":"2001:db8:1::/48","via":"2001:db8::1","metric":200}]` |
 
 The command fails in these cases:
 

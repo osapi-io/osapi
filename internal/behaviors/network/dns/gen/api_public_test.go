@@ -441,6 +441,48 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"Set the servers of an interface, in its profile of NetworkManager\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"dns.update",
+				dns.UpdateInput{
+					InterfaceName: "osapi0",
+					Servers:       []string{"9.9.9.9"},
+				},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"Set the servers of an interface, in its profile of NetworkManager\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"dns.update",
+				dns.UpdateInput{
+					InterfaceName: "osapi0",
+					Servers:       []string{"9.9.9.9"},
+				},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -793,6 +835,42 @@ func (s *APIPublicTestSuite) TestDelete() {
 		},
 		{
 			Name: "when the example \"An interface osapi set\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/_all/dns/osapi0",
+				Body:   `{"interface_name":"osapi0"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"dns.delete",
+				dns.DeleteInput{InterfaceName: "osapi0"},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"An interface osapi set, in its profile of NetworkManager\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"dns.delete",
+				dns.DeleteInput{InterfaceName: "osapi0"},
+				servertest.Completed("server1", `{"interface_name":"osapi0","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","interface_name":"osapi0","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"An interface osapi set, in its profile of NetworkManager\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/dns/osapi0",

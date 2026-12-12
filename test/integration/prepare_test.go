@@ -131,8 +131,10 @@ func setPing() error {
 
 // makeDummy makes dummy on the target, and notes when the suite made it.
 func makeDummy() error {
+	// An IPv4 address, so a profile of NetworkManager takes the DNS of the
+	// dns examples: it refuses DNS of a family with no config.
 	rows, err := cli("client", "node", "interface", "create",
-		"--name", dummy, "--type", "dummy")
+		"--name", dummy, "--type", "dummy", "--addresses", "198.51.100.5/24")
 	for _, r := range rows {
 		if r["changed"] == true {
 			prepared.dummy = true

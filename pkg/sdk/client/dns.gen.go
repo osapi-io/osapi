@@ -60,8 +60,15 @@ type DNSUpdateInput struct {
 // resolvers. An empty list writes nothing for that list, so the interface
 // keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP
 // gives, and then an empty list keeps the interface's current ones in the
-// file; an interface with no resolvers yet starts from none. It runs on the
-// Debian family, and elsewhere, and in a container, reports skipped.
+// file; an interface with no resolvers yet starts from none. On the families
+// with NetworkManager, the resolvers go in the profile of osapi of the
+// interface, such as osapi-eth0 in
+// /etc/NetworkManager/system-connections/osapi-eth0.nmconnection for eth0, as
+// ipv4.dns, ipv6.dns and ipv4.dns-search, and override_dhcp sets
+// ignore-auto-dns. NetworkManager takes no DNS of a family that the profile
+// does not configure: a server of that family is refused, and the search
+// domains go on IPv6 when IPv4 has no config. In a container it reports
+// skipped.
 //
 // It sends PUT /api/node/{hostname}/dns/{interface_name}, and needs the
 // permission dns:write.
@@ -88,8 +95,10 @@ type DNSDeleteInput struct {
 // Delete is the operation DeleteNodeDns: drop the DNS resolvers osapi set on
 // an interface.
 //
-// Removes the interface's netplan file and applies what is left. An interface
-// osapi set nothing on does not change.
+// Removes the interface's netplan file and applies what is left. On the
+// families with NetworkManager, drops the resolvers from the profile of osapi
+// of the interface, and removes the profile when it has no other part. An
+// interface osapi set nothing on does not change.
 //
 // It sends DELETE /api/node/{hostname}/dns/{interface_name}, and needs the
 // permission dns:write.

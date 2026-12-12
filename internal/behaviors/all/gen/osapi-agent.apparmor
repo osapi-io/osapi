@@ -16,6 +16,7 @@ profile osapi-agent flags=(complain,attach_disconnected) {
   /boot/grub/grubenv{,/**} r,
   /boot/grub2/grubenv{,/**} r,
   /dev/lxd/sock{,/**} r,
+  /etc/NetworkManager/system-connections{,/**} r,
   /etc/SuSE-release{,/**} r,
   /etc/apt/apt.conf.d{,/**} r,
   /etc/apt/apt.conf{,/**} r,
