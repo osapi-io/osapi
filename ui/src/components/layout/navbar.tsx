@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   GitBranch,
   KeyRound,
+  Repeat,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { IconButton } from "@/components/ui/icon-button";
@@ -55,6 +56,12 @@ const adminLinks: {
     label: "Secrets",
     icon: KeyRound,
     operation: "GetSecretVaults",
+  },
+  {
+    to: "/admin/reconcilers",
+    label: "Reconcilers",
+    icon: Repeat,
+    operation: "GetReconcilers",
   },
   { to: "/admin/roles", label: "Roles", icon: Shield },
   {
