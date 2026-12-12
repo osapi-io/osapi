@@ -35,6 +35,16 @@ type Spec struct {
 	Reads []Reads `json:"reads"`
 	// Network is what it reads on the network, not on the host, or "".
 	Network string `json:"network,omitempty"`
+	// Privilege is what it reads that only root can read.
+	Privilege Privilege `json:"privilege"`
+}
+
+// Privilege is what a collector reads that only root can read, as gohai
+// declares it with collector.NeedsPrivilege. A run that is not root, such
+// as the agent's, goes without it.
+type Privilege struct {
+	// Needs names what it reads, such as /etc/shadow, in a sentence.
+	Needs string `json:"needs,omitempty"`
 }
 
 // Field is one field of the fact of a collector.

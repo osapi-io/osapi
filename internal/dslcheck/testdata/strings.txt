@@ -106,6 +106,7 @@ behavior.RootStep.Name string	boundary	a record of a root step that a chain prin
 behavior.RootStep.Owner string	boundary	a record of a root step that a chain prints
 behavior.RootStep.Requester string	boundary	a record of a root step that a chain prints
 behavior.RootStep.Target string	boundary	a record of a root step that a chain prints
+behavior.RootOnly(p string)	path pattern	a path that the agent reads, which the fake host matches against RootOnlyReads
 behavior.Step.Requester string	boundary	a record that a check or a chain prints
 behavior.Step.Target string	boundary	a record that a check or a chain prints
 behavior.Stored(content string)	fixture	what an example sets up or expects

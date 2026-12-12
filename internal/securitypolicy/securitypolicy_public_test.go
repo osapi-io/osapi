@@ -227,7 +227,10 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			Reads: []collectors.Reads{
 				{
 					Platform: "debian",
-					Files:    []string{"/etc/debian_version", "/etc/shadow"},
+					Files: []string{
+						"/etc/debian_version", "/etc/shadow", "/etc/ssh/ssh_host_ed25519_key",
+						"/root/.ssh",
+					},
 					Commands: []string{"lsb_release -a"},
 				},
 				{Platform: "rhel", Files: []string{"/etc/redhat-release"}},
@@ -248,7 +251,10 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 				{Access: securitypolicy.Run, Target: "lsb_release", From: "collector os"},
 				{Access: securitypolicy.Run, Target: "chronyc", From: "behavior a"},
 			},
-			wantNot: []string{"/etc/shadow", "/etc/redhat-release"},
+			wantNot: []string{
+				"/etc/shadow", "/etc/ssh/ssh_host_ed25519_key", "/root/.ssh",
+				"/etc/redhat-release",
+			},
 		},
 		{
 			name:     "a program that the agent runs adds what it needs",
