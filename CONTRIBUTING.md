@@ -622,19 +622,30 @@ callbacks. The integration suite in `test/integration/` is the exception: its
 files are `*_test.go` in package `integration_test`, and `go-test-name-check`
 skips the directory.
 
-`just test-shape-check` (`internal/testshape`) finds two of these rules. It
-fails a test method whose name is `Test`, the name of a function of the package
-and a suffix, such as `TestGetWithALabel` beside `Get`, when no function has the
-full name. It does not fail the `HTTP` and `RBACHTTP` suffixes of the test
-layers. It also fails a testify assertion with a custom message, or its `f`
-form. A test file states an exception with `//testshape:allow <rule> <reason>`,
-where the rule is `method` or `message`. In the doc or the body of a function,
-the exception covers that function. Put an exception for the whole file before
-the package clause. The check warns for one after it, because a blank line can
-cut the doc of a function off its function. `internal/testshape/known.txt` holds
-the breaks that the repository had when the check came. osapi-io/osapi#2021 and
-osapi-io/osapi#2022 remove them. Remove or change the line of each break that
-you fix, because the check fails for a line that does not match.
+`just test-shape-check` (`internal/testshape`) finds these rules. Each rule has
+a name, which an exception uses:
+
+- `method`: a test method whose name is `Test`, the name of a function of the
+  package and a suffix, such as `TestGetWithALabel` beside `Get`, when no
+  function has the full name. It does not fail the `HTTP` and `RBACHTTP`
+  suffixes of the test layers.
+- `message`: a testify assertion with a custom message, or its `f` form.
+- `table`: a test method of a suite with no table. A method has a table when it
+  has a `range`, or gives a slice of cases to a call, as the generated HTTP
+  tests do. A method that ranges over a registry or a tree has no input of its
+  own, and passes.
+- `runner`: a `Test` function that does more than `suite.Run`, after
+  `t.Parallel()` or not. `TestMain` is not a test.
+- `suite`: a second suite in a test file.
+
+A test file states an exception with `//testshape:allow <rule> <reason>`. In the
+doc or the body of a function, the exception covers that function. Put an
+exception for the whole file before the package clause. The check warns for one
+after it, because a blank line can cut the doc of a function off its function.
+`internal/testshape/known.txt` holds the breaks that the repository had when
+each rule came. osapi-io/osapi#2021, osapi-io/osapi#2022 and osapi-io/osapi#1941
+remove them. Remove or change the line of each break that you fix, because the
+check fails for a line that does not match.
 
 `just example-address-check` finds the address part of the example values rule.
 It fails an address of a private range in a file of the repository: an address

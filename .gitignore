@@ -18,6 +18,7 @@ tmp/
 # for its directory.
 /gen
 /group
+/testshape
 
 # UI
 ui/dist/
