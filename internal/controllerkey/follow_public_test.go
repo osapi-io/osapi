@@ -488,6 +488,86 @@ func (s *FollowPublicTestSuite) TestFollow() {
 	}
 }
 
+func (s *FollowPublicTestSuite) TestTake() {
+	tests := []struct {
+		name string
+		// key is the key that the controller sends, or nil for a new one.
+		key          ed25519.PublicKey
+		failFS       bool
+		validateFunc func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry)
+	}{
+		{
+			name: "when the controller sends its key, it is the current key, with an audit entry of its fingerprint",
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.ControllerPublicKey())
+				data, err := os.ReadFile(f.CurrentFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(key), data)
+				name, path := s.spanOf()
+				s.Equal("controller_key.take", name)
+				s.Equal(f.CurrentFile, path)
+				s.Require().Len(entries, 1)
+				e := entries[0]
+				s.Equal(audit.ActorSystem, e.Actor)
+				s.Equal("nats", e.User)
+				s.Equal("controller_key.take", e.Action)
+				s.Equal("controller-key", e.Target)
+				s.Equal("file="+f.CurrentFile+" key="+pki.FingerprintOf(key), e.RequestSummary)
+			},
+		},
+		{
+			name: "when the key is not an Ed25519 key, it keeps nothing",
+			key:  ed25519.PublicKey("short"),
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
+				s.ErrorIs(err, controllerkey.ErrKeySize)
+				s.Nil(f.Keys.ControllerPublicKey())
+				s.NoFileExists(f.CurrentFile)
+				s.Empty(entries)
+			},
+		},
+		{
+			name:   "when the file does not write, the key is not taken",
+			failFS: true,
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
+				s.Error(err)
+				s.Nil(f.Keys.ControllerPublicKey())
+				s.Empty(entries)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The audit log sends the entry of a file that is on the disk,
+			// so the files of this test are.
+			dir := s.T().TempDir()
+			f := s.follower(pki.New(osfs.NewWithNoIdm(), dir, "nats"))
+			f.FS = osfs.NewWithNoIdm()
+			if tc.failFS {
+				f.FS = failing(f.FS, avfs.FnRename)
+			}
+			f.CurrentFile = filepath.Join(dir, "controller.pub")
+			f.Pending.Dir = dir
+			f.Pending.User = "nats"
+			var entries []audit.Entry
+			writer := auditmocks.NewMockWriter(s.ctrl)
+			writer.EXPECT().Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
+					return nil
+				}).AnyTimes()
+			f.Audit = writer
+			key := tc.key
+			if key == nil {
+				key, _ = s.key()
+			}
+			err := f.Take(context.Background(), key)
+			tc.validateFunc(err, f, key, entries)
+		})
+	}
+}
+
 func (s *FollowPublicTestSuite) TestWrite() {
 	key, _ := s.key()
 
