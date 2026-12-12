@@ -84,7 +84,7 @@ test: linux-tune
 # both, so a check that the go module adds later runs here too. In CI the
 # quick checks share one job; .github/workflows/go.yml names each slow check,
 # and its quick job fails when a slow check is not in the workflow.
-go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check md-link-check"
+go_extra_quick_checks := "just-fmt-check docs-fmt-check react-fmt-check react-lint react-typecheck react-unit react-generate-check go-pkg-check test-shape-check example-address-check md-link-check prose-check"
 go_extra_slow_checks := "behavior-gen-check go-generate-check docs-gen-check cli-docs-gen-check behavior-scaffold-check endpoint-scaffold-check command-scaffold-check reconciler-scaffold-check behavior-cover-check examples-check spec-client-check sdk-gen-check"
 # One unit shard for each 13000 lines of test code, up to go_shard_max (10).
 # Test code fell to about 133000 lines as behaviors moved to generated tests,
@@ -268,6 +268,34 @@ md-link-check:
         [ -e "$f" ] || { echo "missing $f" >&2; rc=1; }
     done
     exit "$rc"
+
+# Fail on an em dash, or on the word MUST, in a page or in a Go comment
+#
+# A page is a Markdown file, generated pages included: the fix of a generated
+# page is in its source. Code style in CONTRIBUTING.md forbids the em dash, and
+# the specs constitution forbids MUST in a page. They came back with no check:
+# 62 em dashes in Go comments (osapi-io/osapi#1754, osapi-io/osapi#1925). The
+# Docusaurus Lint workflow runs this check too.
+prose-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    words='(—|(^|[^A-Za-z0-9_])MUST([^A-Za-z0-9_]|$))'
+    fail=0
+    scan() {
+        local rc=0
+        git grep -nIE "$1" -- "${@:2}" || rc=$?
+        case "$rc" in
+            0) fail=1 ;;
+            1) ;;
+            *) exit "$rc" ;;
+        esac
+    }
+    scan "$words" '*.md' '*.mdx'
+    scan "//.*$words" '*.go'
+    if [ "$fail" = 1 ]; then
+        echo "write the sentence with no em dash and no MUST" >&2
+        exit 1
+    fi
 
 # Fail when anything under pkg/ reaches internal/
 #

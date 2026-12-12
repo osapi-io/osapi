@@ -39,3 +39,5 @@ jobs:
         run: just example-address-check
       - name: Fail on a dead link of a Markdown file at the root
         run: just md-link-check
+      - name: Fail on an em dash or MUST in a page or a Go comment
+        run: just prose-check
