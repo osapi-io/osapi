@@ -339,8 +339,10 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 		},
 		{
 			name: "when no call matches", behavior: "privuses", program: "netplan",
-			args:      []string{"apply", "x"},
-			wantErr:   `"netplan apply x": no declared call of privuses that privuses grants`,
+			args: []string{"apply", "x"},
+			wantErr: `"netplan apply x": no declared call of privuses that privuses grants ` +
+				"matches it; declare it with behavior.Root in privuses, with the shape of its " +
+				"arguments, or grant it to privuses with behavior.UsesCalls",
 			wantChain: "root: netplan apply x (failed)",
 		},
 		{
@@ -437,14 +439,17 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 		{
 			name: "when the requester grants no such step", step: "nosuch", in: in,
 			wantErr: "privtest nosuch: refused: the behavior privtest grants no privileged " +
-				"step nosuch of privtest",
+				"step nosuch of privtest; declare the step with behavior.Privileged in " +
+				"privtest, or grant it to privtest with behavior.UsesSteps",
 			wantChain: []types.Step{
 				{
 					Behavior:  "privtest",
 					Method:    "nosuch",
 					Root:      true,
 					Requester: "privtest",
-					Error:     "refused: the behavior privtest grants no privileged step nosuch of privtest",
+					Error: "refused: the behavior privtest grants no privileged step nosuch " +
+						"of privtest; declare the step with behavior.Privileged in privtest, or " +
+						"grant it to privtest with behavior.UsesSteps",
 				},
 			},
 		},
