@@ -97,13 +97,13 @@ func NATSConfigBody(
 }
 
 // AgentConfigBody is the body of the config of an agent, with the tracing
-// endpoint tracing, for a test.
+// of in, for a test.
 func AgentConfigBody(
 	join string,
 	labels map[string]string,
-	tracing string,
+	in UpdateInput,
 ) string {
-	return string(agentConfig(join, labels, tracing).body)
+	return string(agentConfig(join, labels, in.tracing()).body)
 }
 
 // SetPolicyText sets the SELinux module of osapi and the AppArmor

@@ -27,14 +27,17 @@ import (
 
 // InstallInput is what osapi install puts on the host.
 type InstallInput struct {
-	Agent      bool              `json:"agent"      validate:"omitempty"                                                     doc:"Install only the agent, which joins the controller of --join."`
-	Join       secret.Value      `json:"join"       validate:"excluded_without=Agent,max=8192"                               doc:"The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input."`
-	URL        string            `json:"url"        validate:"required_without=Agent,excluded_with=Agent,omitempty,http_url" doc:"Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent."`
-	Privileged []string          `json:"privileged" validate:"omitempty,dive,max=64,resource_name"                           doc:"The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list."`
-	Labels     map[string]string `json:"labels"     validate:"omitempty"                                                     doc:"Labels of the host, as key=value, beside the labels of the join token."`
-	Tracing    string            `json:"tracing"    validate:"omitempty,max=255,no_linebreak"                                doc:"The OTLP endpoint, host:port, that the agent sends its traces to, such as collector.example.com:4317. The install writes it only in a new config of the agent."`
-	Restart    bool              `json:"restart"    validate:"omitempty"                                                     doc:"Restart each component, also when nothing changed."`
-	DryRun     bool              `json:"dry_run"    validate:"omitempty"                                                     doc:"Print each step that the install would change, and change nothing."`
+	Agent             bool              `json:"agent"               validate:"omitempty"                                                     doc:"Install only the agent, which joins the controller of --join."`
+	Join              secret.Value      `json:"join"                validate:"excluded_without=Agent,max=8192"                               doc:"The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input."`
+	URL               string            `json:"url"                 validate:"required_without=Agent,excluded_with=Agent,omitempty,http_url" doc:"Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent."`
+	Privileged        []string          `json:"privileged"          validate:"omitempty,dive,max=64,resource_name"                           doc:"The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list."`
+	Labels            map[string]string `json:"labels"              validate:"omitempty"                                                     doc:"Labels of the host, as key=value, beside the labels of the join token."`
+	Tracing           string            `json:"tracing"             validate:"omitempty,max=255,no_linebreak"                                doc:"The OTLP endpoint, host:port, that the agent sends its traces to, such as collector.example.com:4317. The install writes it only in a new config of the agent."`
+	TracingTLS        bool              `json:"tracing_tls"         validate:"omitempty"                                                     doc:"Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of the agent."`
+	TracingServerName string            `json:"tracing_server_name" validate:"omitempty,max=255,no_linebreak"                                doc:"The name to check the certificate of the collector against, when it is not the host of --tracing: telemetry.tracing.tls.server_name."`
+	TracingCAFile     string            `json:"tracing_ca_file"     validate:"omitempty,startswith=/,max=4096,no_linebreak"                  doc:"A PEM certificate on this host to trust for the collector, besides the roots of the system: telemetry.tracing.tls.ca_file."`
+	Restart           bool              `json:"restart"             validate:"omitempty"                                                     doc:"Restart each component, also when nothing changed."`
+	DryRun            bool              `json:"dry_run"             validate:"omitempty"                                                     doc:"Print each step that the install would change, and change nothing."`
 }
 
 // InstallOutput is each step of the install, and what to do next.

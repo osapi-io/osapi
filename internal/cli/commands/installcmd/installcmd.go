@@ -54,7 +54,9 @@ var Group = command.Register(command.Define(
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
 			"and run it again. --tracing is the OTLP endpoint, host:port, that the\n"+
-			"agent sends its traces to. --dry-run prints each step that it would\n"+
+			"agent sends its traces to, and --tracing-tls, --tracing-server-name and\n"+
+			"--tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls\n"+
+			"of the config of the agent has them. --dry-run prints each step that it would\n"+
 			"change, and changes nothing.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
@@ -84,6 +86,21 @@ var Group = command.Register(command.Define(
 		}).
 		Fails("a --tracing on two lines", InstallInput{
 			Agent: true, Tracing: "collector.example.com:4317\nx",
+		}).
+		Fails("a --tracing-server-name of more than 255 characters", InstallInput{
+			Agent: true, TracingServerName: strings.Repeat("a", 256),
+		}).
+		Fails("a --tracing-server-name on two lines", InstallInput{
+			Agent: true, TracingServerName: "collector.example.com\nx",
+		}).
+		Fails("a relative --tracing-ca-file", InstallInput{
+			Agent: true, TracingCAFile: "ca.pem",
+		}).
+		Fails("a --tracing-ca-file of more than 4096 characters", InstallInput{
+			Agent: true, TracingCAFile: "/" + strings.Repeat("a", 4096),
+		}).
+		Fails("a --tracing-ca-file on two lines", InstallInput{
+			Agent: true, TracingCAFile: "/etc/ssl/ca.pem\nx",
 		}).
 		NoAudit("installs the controller, which writes the audit log, before it runs, as root on its host").
 		Handle(Install),

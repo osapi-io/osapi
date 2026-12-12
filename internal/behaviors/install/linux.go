@@ -514,7 +514,7 @@ func (r *run) agent(
 	if err := r.apparmor(ctx); err != nil {
 		return err
 	}
-	cfg := agentConfig(in.Join.Reveal(), in.Labels, in.Tracing)
+	cfg := agentConfig(in.Join.Reveal(), in.Labels, in.tracing())
 
 	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
 }

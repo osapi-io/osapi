@@ -297,7 +297,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			name: "when the file has a tracing endpoint and a host has privileged behaviors, its install gets them",
 			file: "url: https://ops.example.com\n" +
 				"ssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
-				"tracing: hub.example.com:4317\n" +
+				"tracing: {otlp_endpoint: hub.example.com:4317}\n" +
 				"hosts:\n" +
 				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
 				"  - {address: 192.0.2.11, roles: [agent], privileged: [sysctl, hostname]}\n",
@@ -310,8 +310,30 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when the collector takes TLS, each install gets its TLS",
+			file: clusterFile + "tracing:\n  otlp_endpoint: hub.example.com:4317\n" +
+				"  tls: {enabled: true, server_name: hub.example.com, ca_file: /etc/ssl/collector.pem}\n",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range hosts {
+					s.Contains(
+						strings.Join(h.got, "\n"),
+						" --tracing hub.example.com:4317 --tracing-tls "+
+							"--tracing-server-name hub.example.com --tracing-ca-file /etc/ssl/collector.pem",
+					)
+				}
+			},
+		},
+		{
+			name: "when the CA file of the collector is not absolute, the file is not valid",
+			file: clusterFile + "tracing: {otlp_endpoint: hub.example.com:4317, tls: {ca_file: ca.pem}}\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
 			name: "when the tracing endpoint is not host:port, the file is not valid",
-			file: clusterFile + "tracing: hub.example.com\n",
+			file: clusterFile + "tracing: {otlp_endpoint: hub.example.com}\n",
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
 			},
