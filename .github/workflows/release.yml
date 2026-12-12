@@ -19,10 +19,19 @@ jobs:
           fetch-depth: 0
       - name: Fetch tags
         run: git fetch --force --tags
+      # The binary has the standard library of the Go that builds it. go.mod has
+      # the minimum for a consumer, which can have known flaws, so the release
+      # takes the version of .mise.toml. setup-go cannot read that file.
+      - name: Read the Go version
+        id: go
+        run: |
+          version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$version" ]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ steps.go.outputs.version }}
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
