@@ -9,9 +9,11 @@ import {
 /**
  * A value as the CLI's output shows it, by its column's render tag: bytes
  * as a size, a time in the one time format, milliseconds as a duration, and
- * short=N cut to N characters. A list is joined.
+ * short=N cut to N characters. A float has its column's decimals. A list is
+ * joined. No value is the column's none text, or nothing.
  */
 export function formatCell(c: CatalogColumn, v: unknown): string {
+  if (!hasValue(v)) return c.none ?? "";
   if (Array.isArray(v)) return v.map((x) => formatCell(c, x)).join(", ");
   if (v !== null && typeof v === "object") return objectText(c, v);
   const r = c.render ?? "";
@@ -20,6 +22,7 @@ export function formatCell(c: CatalogColumn, v: unknown): string {
   if (r === "duration=ms" && typeof v === "number") {
     return formatDurationMs(v);
   }
+  if (c.decimals && typeof v === "number") return v.toFixed(c.decimals);
   if (r.startsWith("short=")) {
     const n = Number(r.slice("short=".length));
     const t = String(v);
@@ -39,7 +42,7 @@ export function objectText(c: CatalogColumn, v: object): string {
       .join(", ");
   }
   return cols
-    .filter((sub) => hasValue(o[sub.name]))
+    .filter((sub) => hasValue(o[sub.name]) || sub.none)
     .map((sub) => `${sub.label.toLowerCase()} ${formatCell(sub, o[sub.name])}`)
     .join(", ");
 }

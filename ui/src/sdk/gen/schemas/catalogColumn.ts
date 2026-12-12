@@ -9,6 +9,8 @@ import type { ColumnKind } from './columnKind';
 export interface CatalogColumn {
   /** The columns of an object, or of a list of objects. */
   columns?: CatalogColumn[];
+  /** The decimals that a number of the field prints with. */
+  decimals?: number;
   /** What the field is. */
   doc: string;
   kind: ColumnKind;
@@ -16,6 +18,8 @@ export interface CatalogColumn {
   label: string;
   /** The json name of the field. */
   name: string;
+  /** The text of the field when it has no value, from its none tag. */
+  none?: string;
   /** The render tag of the field, such as bytes. */
   render?: string;
 }

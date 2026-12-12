@@ -63,6 +63,8 @@ type row struct {
 	Disks   []*usage `json:"disks"   doc:"Its disks"`
 	Tags    []string `json:"tags"    doc:"Its tags"`
 	Ptr     *usage   `json:"ptr"     doc:"A pointer"`
+	Load    *float64 `json:"load"    doc:"Its load"`
+	Note    string   `json:"note"    doc:"Its note"                                              none:"none"`
 	Hidden  string   `json:"hidden"  doc:"Not shown"                render:"-"`
 	Skip    string   `json:"-"`
 	_       string
@@ -158,7 +160,10 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 		s.Equal(types.Permission("item:read"), list.Permission)
 		s.Equal([]string{"debian", "suse"}, list.Platforms)
 		s.Equal("itemIn { name*, mode, count, on, tags, labels, token, body }", list.Input)
-		s.Equal("[]row { name, changed, size, usage, disks, tags, ptr, hidden }", list.Output)
+		s.Equal(
+			"[]row { name, changed, size, usage, disks, tags, ptr, load, note, hidden }",
+			list.Output,
+		)
 		s.Equal([]catalog.Example{
 			{Doc: "Lists the items", Input: map[string]any{
 				"name": "a", "mode": "", "count": float64(0), "on": false, "tags": nil,
@@ -197,6 +202,8 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 			{Name: "disks", Label: "Disks", Doc: "Its disks", Kind: "list", Columns: total},
 			{Name: "tags", Label: "Tags", Doc: "Its tags", Kind: "values"},
 			{Name: "ptr", Label: "Ptr", Doc: "A pointer", Kind: "object", Columns: total},
+			{Name: "load", Label: "Load", Doc: "Its load", Decimals: 2, Kind: "value"},
+			{Name: "note", Label: "Note", Doc: "Its note", None: "none", Kind: "value"},
 		}, list.Columns, "the CLI's columns: labels, render tags, nested objects and lists; render:\"-\" is left out")
 
 		update := item.Methods[1]

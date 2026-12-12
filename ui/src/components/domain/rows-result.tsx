@@ -26,7 +26,7 @@ export function Pairs({
   return (
     <>
       {cols
-        .filter((c) => c.kind !== "list" && hasValue(item[c.name]))
+        .filter((c) => c.kind !== "list" && (hasValue(item[c.name]) || c.none))
         .map((c, j) => (
           <KeyValue
             key={c.name}

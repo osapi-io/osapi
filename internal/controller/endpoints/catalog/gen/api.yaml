@@ -99,6 +99,10 @@ components:
           items:
             $ref: '#/components/schemas/CatalogColumn'
           type: array
+        decimals:
+          description: The decimals that a number of the field prints with.
+          example: 2
+          type: integer
         doc:
           description: What the field is.
           type: string
@@ -111,6 +115,10 @@ components:
         name:
           description: The json name of the field.
           example: total
+          type: string
+        none:
+          description: The text of the field when it has no value, from its none tag.
+          example: none
           type: string
         render:
           description: The render tag of the field, such as bytes.

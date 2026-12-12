@@ -66,6 +66,9 @@ type CatalogColumn struct {
 	// The columns of an object, or of a list of objects.
 	Columns []CatalogColumn `json:"columns,omitempty"`
 
+	// The decimals that a number of the field prints with.
+	Decimals int `json:"decimals,omitempty"`
+
 	// What the field is.
 	Doc string `json:"doc"`
 
@@ -77,6 +80,9 @@ type CatalogColumn struct {
 
 	// The json name of the field.
 	Name string `json:"name"`
+
+	// The text of the field when it has no value, from its none tag.
+	None string `json:"none,omitempty"`
 
 	// The render tag of the field, such as bytes.
 	Render string `json:"render,omitempty"`
