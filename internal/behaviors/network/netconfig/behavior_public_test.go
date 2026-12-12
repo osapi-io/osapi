@@ -90,7 +90,21 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), netconfig.Behavior)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				behaviortest.Run(s.T(), netconfig.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRootCalls holds the shapes of the calls of the rescue and the check:

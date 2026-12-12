@@ -35,8 +35,22 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(dns.Behavior, behavior.Lookup("dns"))
-	s.Empty(behavior.ValidateBehavior(dns.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(dns.Behavior, behavior.Lookup("dns"))
+				s.Empty(behavior.ValidateBehavior(dns.Behavior))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
@@ -52,7 +66,21 @@ func (s *BehaviorPublicTestSuite) TestPrograms() {
 }
 
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), dns.Behavior)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				behaviortest.Run(s.T(), dns.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestBehaviorPublicTestSuite(t *testing.T) {
