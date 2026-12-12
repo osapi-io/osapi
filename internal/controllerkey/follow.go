@@ -277,6 +277,35 @@ func (f Follower) change(
 	return nil
 }
 
+// ErrKeySize is a controller key that is not an Ed25519 public key.
+var ErrKeySize = errors.New("the controller key is not an Ed25519 public key")
+
+// Take keeps key as the current controller key, in CurrentFile: the key
+// that a controller on another host sends at its NATS join, which the
+// one-time credential of the join authorizes. The follower then takes the
+// records that key signed. The write has the span and the audit entry
+// controller_key.take, with the fingerprint of the key and never the key.
+func (f Follower) Take(
+	ctx context.Context,
+	key ed25519.PublicKey,
+) error {
+	if len(key) != ed25519.PublicKeySize {
+		return ErrKeySize
+	}
+	if err := f.Pending.Rewrite(ctx, "controller_key.take", f.CurrentFile,
+		audit.Fingerprint(PEM(key)), "controller_key.take", "controller-key",
+		"file="+f.CurrentFile+" key="+pki.FingerprintOf(key),
+		func(ctx context.Context) error {
+			return Write(ctx, f.FS, f.CurrentFile, key, f.Mode)
+		}); err != nil {
+		return err
+	}
+	f.Pending.Send(ctx, f.Audit)
+	f.Keys.SetControllerPublicKey(key)
+
+	return nil
+}
+
 // PEM is key as a PEM public key, the content of a key file.
 func PEM(
 	key ed25519.PublicKey,
