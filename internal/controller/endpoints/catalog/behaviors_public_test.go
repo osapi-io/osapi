@@ -23,6 +23,7 @@ package catalog_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -56,17 +57,19 @@ type itemIn struct {
 }
 
 type row struct {
-	Name    string   `json:"name"    doc:"The item"`
-	Changed bool     `json:"changed" doc:"Whether the host changed"`
-	Size    int      `json:"size"    doc:"Its size"                 render:"bytes" label:"Bytes"`
-	Usage   usage    `json:"usage"   doc:"Its usage"`
-	Disks   []*usage `json:"disks"   doc:"Its disks"`
-	Tags    []string `json:"tags"    doc:"Its tags"`
-	Ptr     *usage   `json:"ptr"     doc:"A pointer"`
-	Load    *float64 `json:"load"    doc:"Its load"`
-	Note    string   `json:"note"    doc:"Its note"                                              none:"none"`
-	Hidden  string   `json:"hidden"  doc:"Not shown"                render:"-"`
-	Skip    string   `json:"-"`
+	Name    string     `json:"name"    doc:"The item"`
+	Changed bool       `json:"changed" doc:"Whether the host changed"`
+	Size    int        `json:"size"    doc:"Its size"                 render:"bytes" label:"Bytes"`
+	Usage   usage      `json:"usage"   doc:"Its usage"`
+	Disks   []*usage   `json:"disks"   doc:"Its disks"`
+	Tags    []string   `json:"tags"    doc:"Its tags"`
+	Ptr     *usage     `json:"ptr"     doc:"A pointer"`
+	Load    *float64   `json:"load"    doc:"Its load"`
+	Note    string     `json:"note"    doc:"Its note"                                              none:"none"`
+	Port    int        `json:"port"    doc:"Its port"                                                          prefix:":"`
+	Seen    *time.Time `json:"seen"    doc:"When it was seen"`
+	Hidden  string     `json:"hidden"  doc:"Not shown"                render:"-"`
+	Skip    string     `json:"-"`
 	_       string
 }
 
@@ -161,7 +164,7 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 		s.Equal([]string{"debian", "suse"}, list.Platforms)
 		s.Equal("itemIn { name*, mode, count, on, tags, labels, token, body }", list.Input)
 		s.Equal(
-			"[]row { name, changed, size, usage, disks, tags, ptr, load, note, hidden }",
+			"[]row { name, changed, size, usage, disks, tags, ptr, load, note, port, seen, hidden }",
 			list.Output,
 		)
 		s.Equal([]catalog.Example{
@@ -204,6 +207,8 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 			{Name: "ptr", Label: "Ptr", Doc: "A pointer", Kind: "object", Columns: total},
 			{Name: "load", Label: "Load", Doc: "Its load", Decimals: 2, Kind: "value"},
 			{Name: "note", Label: "Note", Doc: "Its note", None: "none", Kind: "value"},
+			{Name: "port", Label: "Port", Doc: "Its port", Prefix: ":", Kind: "value"},
+			{Name: "seen", Label: "Seen", Doc: "When it was seen", Kind: "value"},
 		}, list.Columns, "the CLI's columns: labels, render tags, nested objects and lists; render:\"-\" is left out")
 
 		update := item.Methods[1]

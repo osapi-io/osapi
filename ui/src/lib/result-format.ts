@@ -1,5 +1,11 @@
 import { hostOutcomes } from "@/lib/outcome";
-import { formatBytes, formatDurationMs, formatTime } from "@/lib/format";
+import {
+  formatAge,
+  formatAgeSince,
+  formatBytes,
+  formatDurationMs,
+  formatTime,
+} from "@/lib/format";
 import {
   hasValue,
   type CatalogColumn,
@@ -8,16 +14,23 @@ import {
 
 /**
  * A value as the CLI's output shows it, by its column's render tag: bytes
- * as a size, a time in the one time format, milliseconds as a duration, and
- * short=N cut to N characters. A float has its column's decimals. A list is
- * joined. No value is the column's none text, or nothing.
+ * as a size, an age from a time or a number of seconds, a time in the one
+ * time format, milliseconds as a duration, and short=N cut to N characters.
+ * A float has its column's decimals. A list is joined. The column's prefix
+ * is in front. No value is the column's none text, or nothing.
  */
 export function formatCell(c: CatalogColumn, v: unknown): string {
   if (!hasValue(v)) return c.none ?? "";
-  if (Array.isArray(v)) return v.map((x) => formatCell(c, x)).join(", ");
+  return (c.prefix ?? "") + formatValue(c, v);
+}
+
+function formatValue(c: CatalogColumn, v: unknown): string {
+  if (Array.isArray(v)) return v.map((x) => formatValue(c, x)).join(", ");
   if (v !== null && typeof v === "object") return objectText(c, v);
   const r = c.render ?? "";
   if (r === "bytes" && typeof v === "number") return formatBytes(v);
+  if (r === "age" && typeof v === "number") return formatAge(v * 1000);
+  if (r === "age" && typeof v === "string") return formatAgeSince(v);
   if (r === "time" && typeof v === "string") return formatTime(v);
   if (r === "duration=ms" && typeof v === "number") {
     return formatDurationMs(v);

@@ -23,6 +23,7 @@ package catalog
 import (
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
@@ -268,8 +269,8 @@ func kind(
 
 // columns is the fields of the rows of out, the element of a list or out,
 // as the CLI's output reads them: clicommand.Columns, with its labels,
-// render tags and none texts, and the decimals of a float. A struct field,
-// or a list of structs, has its own columns.
+// render tags, none texts and prefixes, and the decimals of a float. A
+// struct field, or a list of structs, has its own columns.
 func columns(
 	t reflect.Type,
 ) []Column {
@@ -293,6 +294,7 @@ func columns(
 			Doc:    docs[c.JSON],
 			Render: c.Render,
 			None:   c.None,
+			Prefix: c.Prefix,
 			Kind:   "value",
 		}
 		inner := c.Type
@@ -300,7 +302,8 @@ func columns(
 			inner = inner.Elem()
 		}
 		switch {
-		case inner.Kind() == reflect.Struct:
+		// A time is one value, as the CLI prints it, not an object.
+		case inner.Kind() == reflect.Struct && inner != reflect.TypeFor[time.Time]():
 			col.Kind, col.Columns = "object", columns(inner)
 		case inner.Kind() == reflect.Slice && elem(inner).Kind() == reflect.Struct:
 			col.Kind, col.Columns = "list", columns(inner)

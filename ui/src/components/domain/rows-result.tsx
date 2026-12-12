@@ -85,7 +85,8 @@ export function GenericRowsResult({
     }
     // A write that answers only changed has no row: its host keeps changed.
     host.changed ||= row.changed === true;
-    if (shown.some((c) => hasValue(row[c.name]))) host.rows.push(row);
+    // A row whose only values are none texts is a row, as the CLI prints it.
+    if (shown.some((c) => hasValue(row[c.name]) || c.none)) host.rows.push(row);
   }
   const total = hosts.reduce((n, h) => n + h.rows.length, 0);
   return (
