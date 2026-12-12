@@ -271,6 +271,7 @@ func (s *SummaryPublicTestSuite) TestJobIDSink() {
 func (s *SummaryPublicTestSuite) TestStepsSink() {
 	update := []types.Step{{Behavior: "managedfile", Method: "update"}}
 	failed := []types.Step{{Behavior: "managedfile", Method: "update", Error: "denied"}}
+	configSet := types.Step{Behavior: "agent", Method: "config.set", Target: "version 7"}
 
 	tests := []struct {
 		name   string
@@ -317,6 +318,27 @@ func (s *SummaryPublicTestSuite) TestStepsSink() {
 			ctx:  func() context.Context { return audit.WithJobIDSink(context.Background()) },
 			record: func(ctx context.Context) {
 				audit.RecordSteps(ctx, "job-1", "web-01", update)
+			},
+		},
+		{
+			name: "the step of a request with no job",
+			ctx:  func() context.Context { return audit.WithJobIDSink(context.Background()) },
+			record: func(ctx context.Context) {
+				audit.RecordStep(ctx, "web-01", configSet)
+			},
+			want: []audit.HostSteps{{Hostname: "web-01", Steps: []types.Step{configSet}}},
+		},
+		{
+			name:   "a step with no sink records nothing",
+			ctx:    context.Background,
+			record: func(ctx context.Context) { audit.RecordStep(ctx, "web-01", configSet) },
+		},
+		{
+			name: "a step of the request when it has a job",
+			ctx:  func() context.Context { return audit.WithJobIDSink(context.Background()) },
+			record: func(ctx context.Context) {
+				audit.RecordJobID(ctx, "job-1")
+				audit.RecordStep(ctx, "web-01", configSet)
 			},
 		},
 	}

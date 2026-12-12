@@ -22,15 +22,32 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
 )
 
+// ConfigVersionFile is the file in agent.pki.key_dir of the version of
+// the last config that the agent took from the controller.
+const ConfigVersionFile = "config.version"
+
 // applyConfig reads the config that the controller holds for the agent,
-// and applies a new version: its labels replace the labels of the agent's
+// and applies a new version. The job client refuses a config that a
+// controller key did not sign, or that names a different machine. The
+// agent also refuses a version that is lower than the last one that it
+// took, which it keeps in ConfigVersionFile, so the version that it applies
+// only goes up, also after a restart. At its start, the agent applies the
+// version that it took before again. Its labels replace the labels of the agent's
 // config file with the same keys, and its max jobs replaces the file's
 // when it is set, as its log level replaces the level of the file. A
 // change of labels or of max jobs restarts the job
@@ -47,6 +64,29 @@ func (a *Agent) applyConfig(
 	}
 	if cfg.Version == a.configVersion {
 		return
+	}
+	versionFile := filepath.Join(a.appConfig.Agent.PKI.KeyDir, ConfigVersionFile)
+	taken, err := a.takenConfigVersion(versionFile)
+	if err != nil {
+		a.logger.Warn("failed to read the version of the agent's config",
+			slog.String("error", err.Error()))
+
+		return
+	}
+	if cfg.Version < taken {
+		a.logger.Warn("refused a config older than the one that the agent took",
+			slog.Int("version", cfg.Version), slog.Int("taken", taken))
+
+		return
+	}
+	if cfg.Version > taken {
+		if err := atomicfile.Write(ctx, a.appFs, versionFile,
+			[]byte(strconv.Itoa(cfg.Version)), 0o640); err != nil {
+			a.logger.Warn("failed to keep the version of the agent's config",
+				slog.String("error", err.Error()))
+
+			return
+		}
 	}
 	labels := maps.Clone(a.fileLabels)
 	if labels == nil {
@@ -123,6 +163,25 @@ func (a *Agent) applyConfig(
 			),
 		)
 	}
+}
+
+// takenConfigVersion is the version in file, or 0 when there is no file.
+func (a *Agent) takenConfigVersion(
+	file string,
+) (int, error) {
+	data, err := avfs.ReadFile(a.appFs, file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read %s: %w", file, err)
+	}
+	version, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		return 0, fmt.Errorf("parse %s: %w", file, err)
+	}
+
+	return version, nil
 }
 
 // labelString is labels as k=v, in order.

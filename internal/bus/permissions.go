@@ -86,6 +86,10 @@ func RolePermissions(
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
+		// The agent reads its signed config from the reconcile bucket, and
+		// no other key of it: a lease that it could read or write is the
+		// controller's.
+		p.readKeys(n.reconcile, AgentConfigPrefix+">")
 		p.consume(n.stream)
 		p.pub[subject(namespace, pki.EnrollRequestSuffix)] = true
 		p.pub[subject(namespace, pki.RenewRequestSuffix)] = true
@@ -298,6 +302,29 @@ func (p perms) kv(
 	}
 	p.consume(kvStream(bucket))
 	p.pub["$KV."+bucket+".>"] = true
+}
+
+// AgentConfigPrefix is the start of the key of the signed config of each
+// agent in the reconcile bucket, which only the controller writes when NATS
+// has users or an operator, and AgentConfigVersionPrefix is the start of
+// the key of the highest version that the controller wrote for it. The
+// agent role reads only the first.
+const (
+	AgentConfigPrefix        = "agent-config."
+	AgentConfigVersionPrefix = "agent-config-version."
+)
+
+// readKeys lets the role read the keys of bucket under prefix, such as
+// agent-config.>, by a direct get, and nothing else of it.
+func (p perms) readKeys(
+	bucket string,
+	keys string,
+) {
+	if bucket == "" {
+		return
+	}
+	p.pub["$JS.API.STREAM.INFO."+kvStream(bucket)] = true
+	p.pub["$JS.API.DIRECT.GET."+kvStream(bucket)+".$KV."+bucket+"."+keys] = true
 }
 
 // readObjects lets the role read the object store bucket.

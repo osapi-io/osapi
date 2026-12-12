@@ -7,7 +7,7 @@
 import type { Step } from './step';
 
 export type AuditEntryStepsItem = {
-  /** The host that answered the job. */
+  /** The host that answered the job, or the host of the key that a request with no job wrote. */
   hostname: string;
   /** The calls, in the order that the method made them. */
   steps: Step[];

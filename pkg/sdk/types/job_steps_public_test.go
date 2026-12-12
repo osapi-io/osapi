@@ -89,6 +89,13 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 			}},
 			want: "root: netplan apply (failed)",
 		},
+		{
+			name: "when a step has a target, the target follows its method",
+			steps: []types.Step{{
+				Behavior: "agent", Method: "config.set", Target: "version 7", Changed: &changed,
+			}},
+			want: "agent config.set version 7 (changed)",
+		},
 	}
 
 	for _, tc := range tests {

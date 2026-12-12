@@ -11130,11 +11130,11 @@ components:
           example: 192.0.2.100
           type: string
         steps:
-          description: The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. Absent when no host made a call.
+          description: The calls of other behaviors that the method of the job made, for each host that answered before the request returned, also when one failed. For a request with no job, its write of a key that a host applies, such as the config of an agent, with the version of the key. Absent when no host made a call.
           items:
             properties:
               hostname:
-                description: The host that answered the job.
+                description: The host that answered the job, or the host of the key that a request with no job wrote.
                 type: string
               steps:
                 description: The calls, in the order that the method made them.
