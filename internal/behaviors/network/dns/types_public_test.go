@@ -73,8 +73,6 @@ func (s *TypesPublicTestSuite) TestListRules() {
 	}
 }
 
-func TestTypesPublicTestSuite(
-	t *testing.T,
-) {
+func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }

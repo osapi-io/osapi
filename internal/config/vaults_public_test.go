@@ -41,9 +41,7 @@ type VaultsPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestVaultsPublicTestSuite(
-	t *testing.T,
-) {
+func TestVaultsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(VaultsPublicTestSuite))
 }
 

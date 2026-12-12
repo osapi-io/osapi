@@ -360,8 +360,6 @@ func (s *AuthTokenPublicTestSuite) TestSigner() {
 	}
 }
 
-func TestAuthTokenPublicTestSuite(
-	t *testing.T,
-) {
+func TestAuthTokenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AuthTokenPublicTestSuite))
 }

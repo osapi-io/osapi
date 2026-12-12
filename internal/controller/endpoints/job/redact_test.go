@@ -137,8 +137,6 @@ func (s *RedactTestSuite) TestRedactOperation() {
 	}
 }
 
-func TestRedactTestSuite(
-	t *testing.T,
-) {
+func TestRedactTestSuite(t *testing.T) {
 	suite.Run(t, new(RedactTestSuite))
 }

@@ -366,8 +366,6 @@ func (s *RequestPublicTestSuite) TestSend() {
 	s.ErrorContains(err, "PUT /api/x: encode request")
 }
 
-func TestRequestPublicTestSuite(
-	t *testing.T,
-) {
+func TestRequestPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RequestPublicTestSuite))
 }

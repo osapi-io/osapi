@@ -174,8 +174,6 @@ func (s *ProcessorPublicTestSuite) TestProviderFactoryMethods() {
 	}
 }
 
-func TestProcessorPublicTestSuite(
-	t *testing.T,
-) {
+func TestProcessorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ProcessorPublicTestSuite))
 }

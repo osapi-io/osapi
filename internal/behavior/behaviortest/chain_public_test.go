@@ -294,8 +294,6 @@ func (s *ChainPublicTestSuite) TestChainProblems() {
 	})
 }
 
-func TestChainPublicTestSuite(
-	t *testing.T,
-) {
+func TestChainPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ChainPublicTestSuite))
 }

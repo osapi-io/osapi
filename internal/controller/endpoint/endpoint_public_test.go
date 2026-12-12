@@ -1315,9 +1315,7 @@ func (s *EndpointPublicTestSuite) TestValidate() {
 	)
 }
 
-func TestEndpointPublicTestSuite(
-	t *testing.T,
-) {
+func TestEndpointPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(EndpointPublicTestSuite))
 }
 

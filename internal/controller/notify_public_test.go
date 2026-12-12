@@ -36,9 +36,7 @@ type NotifyPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestNotifyPublicTestSuite(
-	t *testing.T,
-) {
+func TestNotifyPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(NotifyPublicTestSuite))
 }
 

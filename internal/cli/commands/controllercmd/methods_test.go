@@ -45,8 +45,6 @@ func (s *MethodsTestSuite) TestReadiness() {
 	s.EqualError(readiness(sick{})(context.Background()), "no KV")
 }
 
-func TestMethodsTestSuite(
-	t *testing.T,
-) {
+func TestMethodsTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsTestSuite))
 }

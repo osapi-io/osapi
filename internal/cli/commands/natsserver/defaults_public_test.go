@@ -32,9 +32,7 @@ type DefaultsPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestDefaultsPublicTestSuite(
-	t *testing.T,
-) {
+func TestDefaultsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DefaultsPublicTestSuite))
 }
 

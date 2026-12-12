@@ -131,8 +131,6 @@ func (s *InFlightSuite) TestJobOutlivesNewLabels() {
 	s.False(strings.Contains(r.out, "timeout"))
 }
 
-func TestInFlightSuite(
-	t *testing.T,
-) {
+func TestInFlightSuite(t *testing.T) {
 	suite.Run(t, new(InFlightSuite))
 }

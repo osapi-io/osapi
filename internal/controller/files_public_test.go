@@ -39,9 +39,7 @@ type FilesPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestFilesPublicTestSuite(
-	t *testing.T,
-) {
+func TestFilesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(FilesPublicTestSuite))
 }
 

@@ -428,6 +428,30 @@ func (h helper) TestBoxFill() {}
 				"validateFunc rows" + end,
 		},
 		{
+			name: "a test entry point on more than one line fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": bare + `func TestPSuite(t *testing.T) { suite.Run(t, new(PSuite)) }
+
+func TestQSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(PSuite))
+}
+
+func TestMain(
+	m *testing.M,
+) {
+}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:15: TestQSuite is on more than one line: write a test entry " +
+				"point on one line, as go test shows it\n" +
+				"p/p_test.go:21: TestMain is on more than one line: write a test entry " +
+				"point on one line, as go test shows it" + end,
+		},
+		{
 			name: "a second suite in a file fails",
 			files: map[string]string{
 				"p/p.go":      prod,
@@ -540,8 +564,6 @@ func (s *PSuite) TestPut() {
 	}
 }
 
-func TestCheckTestSuite(
-	t *testing.T,
-) {
+func TestCheckTestSuite(t *testing.T) {
 	suite.Run(t, new(CheckTestSuite))
 }

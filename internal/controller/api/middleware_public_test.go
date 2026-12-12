@@ -416,9 +416,7 @@ type scopeResult struct {
 	rec     *httptest.ResponseRecorder
 }
 
-func TestMiddlewarePublicTestSuite(
-	t *testing.T,
-) {
+func TestMiddlewarePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MiddlewarePublicTestSuite))
 }
 

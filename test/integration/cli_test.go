@@ -778,8 +778,6 @@ func splitWords(
 	return words
 }
 
-func TestCommandSmokeSuite(
-	t *testing.T,
-) {
+func TestCommandSmokeSuite(t *testing.T) {
 	suite.Run(t, new(CommandSmokeSuite))
 }

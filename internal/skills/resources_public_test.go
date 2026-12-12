@@ -77,8 +77,6 @@ func (s *ResourcesPublicTestSuite) TestEveryDescriptionReads() {
 	}
 }
 
-func TestResourcesPublicTestSuite(
-	t *testing.T,
-) {
+func TestResourcesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ResourcesPublicTestSuite))
 }

@@ -299,8 +299,6 @@ func indexOf(
 	return -1
 }
 
-func TestGenfilePublicTestSuite(
-	t *testing.T,
-) {
+func TestGenfilePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GenfilePublicTestSuite))
 }

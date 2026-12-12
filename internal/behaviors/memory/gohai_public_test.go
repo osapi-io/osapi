@@ -81,8 +81,6 @@ func (s *GohaiPublicTestSuite) TestUsage() {
 	}
 }
 
-func TestGohaiPublicTestSuite(
-	t *testing.T,
-) {
+func TestGohaiPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GohaiPublicTestSuite))
 }

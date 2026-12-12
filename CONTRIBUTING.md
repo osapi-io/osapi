@@ -637,6 +637,8 @@ a name, which an exception uses:
 - `runner`: a `Test` function that does more than `suite.Run`, after
   `t.Parallel()` or not. `TestMain` is not a test.
 - `suite`: a second suite in a test file.
+- `entry`: a `Test` function, or `TestMain`, on more than one line. Write a test
+  entry point on one line, as `go test` shows it.
 
 A test file states an exception with `//testshape:allow <rule> <reason>`. In the
 doc or the body of a function, the exception covers that function. Put an

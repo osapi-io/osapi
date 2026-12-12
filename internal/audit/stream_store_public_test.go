@@ -767,9 +767,7 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 	}
 }
 
-func TestStreamStorePublicTestSuite(
-	t *testing.T,
-) {
+func TestStreamStorePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StreamStorePublicTestSuite))
 }
 

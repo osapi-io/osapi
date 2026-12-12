@@ -1875,9 +1875,7 @@ func (s *ClientPublicTestSuite) TearDownSubTest() {
 	client.ResetSigningMarshalFn()
 }
 
-func TestClientPublicTestSuite(
-	t *testing.T,
-) {
+func TestClientPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ClientPublicTestSuite))
 }
 

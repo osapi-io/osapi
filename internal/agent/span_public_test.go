@@ -39,9 +39,7 @@ type SpanPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestSpanPublicTestSuite(
-	t *testing.T,
-) {
+func TestSpanPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SpanPublicTestSuite))
 }
 

@@ -76,8 +76,6 @@ func (s *OperationsPublicTestSuite) TestOperations() {
 	s.NotContains(got, "GetZzsplitOpen", "a public method needs no permission")
 }
 
-func TestOperationsPublicTestSuite(
-	t *testing.T,
-) {
+func TestOperationsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(OperationsPublicTestSuite))
 }

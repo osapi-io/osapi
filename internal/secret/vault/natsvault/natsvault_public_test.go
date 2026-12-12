@@ -746,9 +746,7 @@ func (s *NATSVaultPublicTestSuite) TestRotate() {
 	}
 }
 
-func TestNATSVaultPublicTestSuite(
-	t *testing.T,
-) {
+func TestNATSVaultPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(NATSVaultPublicTestSuite))
 }
 

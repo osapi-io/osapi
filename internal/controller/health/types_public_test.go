@@ -33,9 +33,7 @@ type TypesPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestTypesPublicTestSuite(
-	t *testing.T,
-) {
+func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }
 

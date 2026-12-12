@@ -63,8 +63,6 @@ func (s *GrantedPublicTestSuite) TestGranted() {
 	}
 }
 
-func TestGrantedPublicTestSuite(
-	t *testing.T,
-) {
+func TestGrantedPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GrantedPublicTestSuite))
 }

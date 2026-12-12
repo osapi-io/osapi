@@ -42,9 +42,7 @@ type AgentSeenPublicTestSuite struct {
 	nc   *jobmocks.MockNATSClient
 }
 
-func TestAgentSeenPublicTestSuite(
-	t *testing.T,
-) {
+func TestAgentSeenPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AgentSeenPublicTestSuite))
 }
 

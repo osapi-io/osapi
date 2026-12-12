@@ -92,8 +92,6 @@ func (s *TypesPublicTestSuite) TestJoinURLs() {
 	s.Equal([]string{"nats://edge-1:4222", "nats://edge-2:4222"}, c.JoinURLs())
 }
 
-func TestTypesPublicTestSuite(
-	t *testing.T,
-) {
+func TestTypesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TypesPublicTestSuite))
 }

@@ -48,9 +48,7 @@ type SystemdPublicTestSuite struct {
 	sd   *mocks.MockSystemd
 }
 
-func TestSystemdPublicTestSuite(
-	t *testing.T,
-) {
+func TestSystemdPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SystemdPublicTestSuite))
 }
 

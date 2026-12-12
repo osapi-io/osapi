@@ -39,9 +39,7 @@ type ReaderPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestReaderPublicTestSuite(
-	t *testing.T,
-) {
+func TestReaderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReaderPublicTestSuite))
 }
 

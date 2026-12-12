@@ -81,8 +81,6 @@ func (s *ExecPublicTestSuite) TestRunCmdImpl() {
 	}
 }
 
-func TestExecPublicTestSuite(
-	t *testing.T,
-) {
+func TestExecPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ExecPublicTestSuite))
 }

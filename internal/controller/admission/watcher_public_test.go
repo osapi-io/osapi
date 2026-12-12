@@ -1023,9 +1023,7 @@ func (s *WatcherPublicTestSuite) makePendingJSON(
 // WatcherPublicTestSuite checks that each admission operation the API calls
 // has its own span under the request, with its KV calls inside it.
 
-func TestWatcherPublicTestSuite(
-	t *testing.T,
-) {
+func TestWatcherPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(WatcherPublicTestSuite))
 }
 

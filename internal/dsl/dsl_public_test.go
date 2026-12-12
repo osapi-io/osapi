@@ -53,8 +53,6 @@ func (s *DSLPublicTestSuite) TestCommands() {
 	}, dsl.Commands())
 }
 
-func TestDSLPublicTestSuite(
-	t *testing.T,
-) {
+func TestDSLPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DSLPublicTestSuite))
 }

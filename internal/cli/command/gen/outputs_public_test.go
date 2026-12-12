@@ -198,8 +198,6 @@ func (s *OutputsPublicTestSuite) TestOutputs() {
 	}
 }
 
-func TestOutputsPublicTestSuite(
-	t *testing.T,
-) {
+func TestOutputsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(OutputsPublicTestSuite))
 }

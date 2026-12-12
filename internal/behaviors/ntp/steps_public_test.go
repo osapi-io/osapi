@@ -266,8 +266,6 @@ func (s *StepsPublicTestSuite) TestWrite() {
 	}
 }
 
-func TestStepsPublicTestSuite(
-	t *testing.T,
-) {
+func TestStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StepsPublicTestSuite))
 }

@@ -199,8 +199,6 @@ type unreadable struct{}
 
 func (unreadable) Open(string) (fs.File, error) { return nil, errors.New("denied") }
 
-func TestCatalogPublicTestSuite(
-	t *testing.T,
-) {
+func TestCatalogPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CatalogPublicTestSuite))
 }

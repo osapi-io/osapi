@@ -217,7 +217,8 @@ go-fips-test:
 #
 # It fails a second test method for one function, a custom assertion
 # message, a test method with no table, a Test function that does more than
-# run its suite, and a second suite in a file. internal/testshape/known.txt
+# run its suite, a second suite in a file, and a test entry point on more
+# than one line. internal/testshape/known.txt
 # holds the breaks that the repository had when each rule came:
 # osapi-io/osapi#2021, #2022 and #1941 remove them.
 test-shape-check:

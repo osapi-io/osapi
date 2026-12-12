@@ -105,8 +105,6 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 	}
 }
 
-func TestJobStepsPublicTestSuite(
-	t *testing.T,
-) {
+func TestJobStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(JobStepsPublicTestSuite))
 }

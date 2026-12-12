@@ -843,8 +843,6 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 	}
 }
 
-func TestConsumerPublicTestSuite(
-	t *testing.T,
-) {
+func TestConsumerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ConsumerPublicTestSuite))
 }

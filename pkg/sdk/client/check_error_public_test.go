@@ -212,8 +212,6 @@ func (suite *CheckErrorPublicTestSuite) TestCheckError() {
 	}
 }
 
-func TestCheckErrorPublicTestSuite(
-	t *testing.T,
-) {
+func TestCheckErrorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CheckErrorPublicTestSuite))
 }

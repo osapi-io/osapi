@@ -669,9 +669,7 @@ func (s *LocalPublicTestSuite) TestFlagName() {
 	}
 }
 
-func TestLocalPublicTestSuite(
-	t *testing.T,
-) {
+func TestLocalPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LocalPublicTestSuite))
 }
 

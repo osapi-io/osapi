@@ -368,8 +368,6 @@ func (s *TemplatePublicTestSuite) TestTemplateRule() {
 	}
 }
 
-func TestTemplatePublicTestSuite(
-	t *testing.T,
-) {
+func TestTemplatePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(TemplatePublicTestSuite))
 }

@@ -68,9 +68,7 @@ func (l *lockedLog) String() string {
 	return l.buf.String()
 }
 
-func TestHeartbeatPublicTestSuite(
-	t *testing.T,
-) {
+func TestHeartbeatPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HeartbeatPublicTestSuite))
 }
 

@@ -278,9 +278,7 @@ func (s *SchemaPublicTestSuite) TestRequired() {
 	}
 }
 
-func TestSchemaPublicTestSuite(
-	t *testing.T,
-) {
+func TestSchemaPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SchemaPublicTestSuite))
 }
 

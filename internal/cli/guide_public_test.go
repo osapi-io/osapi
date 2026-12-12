@@ -74,8 +74,6 @@ func (s *GuidePublicTestSuite) TestPrintBlock() {
 	}
 }
 
-func TestGuidePublicTestSuite(
-	t *testing.T,
-) {
+func TestGuidePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(GuidePublicTestSuite))
 }

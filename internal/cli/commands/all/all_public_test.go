@@ -298,8 +298,6 @@ func (s *AllPublicTestSuite) TestEachPackageDocNamesItsPackage() {
 	}
 }
 
-func TestAllPublicTestSuite(
-	t *testing.T,
-) {
+func TestAllPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AllPublicTestSuite))
 }

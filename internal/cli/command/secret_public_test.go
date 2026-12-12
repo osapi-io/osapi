@@ -163,8 +163,6 @@ func (s *SecretPublicTestSuite) TestSecrets() {
 	}
 }
 
-func TestSecretPublicTestSuite(
-	t *testing.T,
-) {
+func TestSecretPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SecretPublicTestSuite))
 }

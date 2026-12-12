@@ -181,8 +181,6 @@ func (suite *IdentityPublicTestSuite) TestDefaultGetMachineID() {
 	}
 }
 
-func TestIdentityPublicTestSuite(
-	t *testing.T,
-) {
+func TestIdentityPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(IdentityPublicTestSuite))
 }

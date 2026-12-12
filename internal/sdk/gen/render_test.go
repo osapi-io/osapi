@@ -269,8 +269,6 @@ func (s *RenderTestSuite) TestSetQuery() {
 	}
 }
 
-func TestRenderTestSuite(
-	t *testing.T,
-) {
+func TestRenderTestSuite(t *testing.T) {
 	suite.Run(t, new(RenderTestSuite))
 }

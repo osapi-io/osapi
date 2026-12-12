@@ -53,9 +53,7 @@ type AdmissionPublicTestSuite struct {
 	jobs  *mocks.MockJobs
 }
 
-func TestAdmissionPublicTestSuite(
-	t *testing.T,
-) {
+func TestAdmissionPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AdmissionPublicTestSuite))
 }
 

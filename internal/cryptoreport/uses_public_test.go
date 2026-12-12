@@ -171,8 +171,6 @@ func (s *UsesPublicTestSuite) TestMode() {
 	}
 }
 
-func TestUsesPublicTestSuite(
-	t *testing.T,
-) {
+func TestUsesPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(UsesPublicTestSuite))
 }

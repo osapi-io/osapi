@@ -544,8 +544,6 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 	}
 }
 
-func TestLinuxPublicTestSuite(
-	t *testing.T,
-) {
+func TestLinuxPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(LinuxPublicTestSuite))
 }

@@ -116,8 +116,6 @@ func (s *ValidatePublicTestSuite) TestSecretFields() {
 	s.False(got["tags"], "a field of another type")
 }
 
-func TestValidatePublicTestSuite(
-	t *testing.T,
-) {
+func TestValidatePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ValidatePublicTestSuite))
 }

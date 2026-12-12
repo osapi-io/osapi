@@ -63,8 +63,6 @@ func (s *AudittestPublicTestSuite) TestAction() {
 	}
 }
 
-func TestAudittestPublicTestSuite(
-	t *testing.T,
-) {
+func TestAudittestPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AudittestPublicTestSuite))
 }

@@ -81,8 +81,6 @@ func (s *APITestSuite) TestResponseCases() {
 	}
 }
 
-func TestAPITestSuite(
-	t *testing.T,
-) {
+func TestAPITestSuite(t *testing.T) {
 	suite.Run(t, new(APITestSuite))
 }

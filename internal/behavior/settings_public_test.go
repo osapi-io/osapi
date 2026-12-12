@@ -130,8 +130,6 @@ func (s *SettingsPublicTestSuite) TestCurrentSettings() {
 	}
 }
 
-func TestSettingsPublicTestSuite(
-	t *testing.T,
-) {
+func TestSettingsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(SettingsPublicTestSuite))
 }

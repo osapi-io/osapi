@@ -78,8 +78,6 @@ func (s *OpenAPIPublicTestSuite) TestTag() {
 	}
 }
 
-func TestOpenAPIPublicTestSuite(
-	t *testing.T,
-) {
+func TestOpenAPIPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(OpenAPIPublicTestSuite))
 }

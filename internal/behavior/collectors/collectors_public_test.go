@@ -231,8 +231,6 @@ func (s *CollectorsPublicTestSuite) TestTerms() {
 	}
 }
 
-func TestCollectorsPublicTestSuite(
-	t *testing.T,
-) {
+func TestCollectorsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CollectorsPublicTestSuite))
 }

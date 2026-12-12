@@ -79,8 +79,6 @@ func (s *RunPrivilegedCmdFullPublicTestSuite) TestRunPrivilegedCmdFull() {
 	}
 }
 
-func TestRunPrivilegedCmdFullPublicTestSuite(
-	t *testing.T,
-) {
+func TestRunPrivilegedCmdFullPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(RunPrivilegedCmdFullPublicTestSuite))
 }

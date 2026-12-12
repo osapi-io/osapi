@@ -197,8 +197,6 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 	}
 }
 
-func TestKeyStoreAdapterPublicTestSuite(
-	t *testing.T,
-) {
+func TestKeyStoreAdapterPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeyStoreAdapterPublicTestSuite))
 }

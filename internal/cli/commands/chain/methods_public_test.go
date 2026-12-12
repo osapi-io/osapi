@@ -259,8 +259,6 @@ func (s *MethodsPublicTestSuite) TestSpec() {
 	s.Equal("What a chain is", got.Kinds[0].Title)
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

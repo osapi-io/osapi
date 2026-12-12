@@ -127,8 +127,6 @@ func (s *HashPublicTestSuite) TestCheck() {
 	}
 }
 
-func TestHashPublicTestSuite(
-	t *testing.T,
-) {
+func TestHashPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HashPublicTestSuite))
 }

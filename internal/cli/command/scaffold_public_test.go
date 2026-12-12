@@ -295,9 +295,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 	}
 }
 
-func TestScaffoldPublicTestSuite(
-	t *testing.T,
-) {
+func TestScaffoldPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ScaffoldPublicTestSuite))
 }
 

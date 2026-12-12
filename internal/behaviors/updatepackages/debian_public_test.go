@@ -107,8 +107,6 @@ func (s *DebianPublicTestSuite) TestUpdates() {
 	}
 }
 
-func TestDebianPublicTestSuite(
-	t *testing.T,
-) {
+func TestDebianPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(DebianPublicTestSuite))
 }

@@ -601,8 +601,6 @@ func (s *ModelPublicTestSuite) TestGoName() {
 	}
 }
 
-func TestModelPublicTestSuite(
-	t *testing.T,
-) {
+func TestModelPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ModelPublicTestSuite))
 }

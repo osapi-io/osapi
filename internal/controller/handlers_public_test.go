@@ -48,9 +48,7 @@ type HandlersPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestHandlersPublicTestSuite(
-	t *testing.T,
-) {
+func TestHandlersPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HandlersPublicTestSuite))
 }
 

@@ -723,9 +723,7 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditWriterClose() {
 	}
 }
 
-func TestAuditMiddlewarePublicTestSuite(
-	t *testing.T,
-) {
+func TestAuditMiddlewarePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AuditMiddlewarePublicTestSuite))
 }
 

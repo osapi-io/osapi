@@ -275,8 +275,6 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 	})
 }
 
-func TestBehaviorsPublicTestSuite(
-	t *testing.T,
-) {
+func TestBehaviorsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BehaviorsPublicTestSuite))
 }

@@ -221,8 +221,6 @@ func (s *CheckTestSuite) TestCheck() {
 	}
 }
 
-func TestCheckTestSuite(
-	t *testing.T,
-) {
+func TestCheckTestSuite(t *testing.T) {
 	suite.Run(t, new(CheckTestSuite))
 }

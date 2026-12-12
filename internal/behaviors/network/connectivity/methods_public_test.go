@@ -84,8 +84,6 @@ func (s *MethodsPublicTestSuite) TestPing() {
 	}
 }
 
-func TestMethodsPublicTestSuite(
-	t *testing.T,
-) {
+func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

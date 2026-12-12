@@ -92,8 +92,6 @@ func (s *MarkdownPublicTestSuite) TestFormats() {
 	s.Contains(m.String(), "| A | b |")
 }
 
-func TestMarkdownPublicTestSuite(
-	t *testing.T,
-) {
+func TestMarkdownPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MarkdownPublicTestSuite))
 }
