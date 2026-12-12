@@ -144,9 +144,13 @@ func rotateNATS(
 		return RotateOutput{}, err
 	}
 	defer closeKV()
-	bucket := bus.StateKV(d.Config.Controller.NATS.Namespace, d.Config.NATS.State).Bucket
+	ns := d.Config.Controller.NATS.Namespace
 	status, err := certrotation.New(certrotation.Config{
-		KV: kv, Bucket: bucket, Keys: keys, Source: src,
+		KV:      kv,
+		Bucket:  bus.StateKV(ns, d.Config.NATS.State).Bucket,
+		Serials: bus.ReconcileKV(ns, d.Config.NATS.Reconcile).Bucket,
+		Keys:    keys,
+		Source:  src,
 	}).Start(ctx)
 	if err != nil {
 		return RotateOutput{}, err

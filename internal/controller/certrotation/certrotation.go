@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +71,10 @@ type Rotation struct {
 	// mu keeps one Start or switch at a time in this process.
 	mu sync.Mutex
 }
+
+// serialKey is the key of the highest serial of the record that a
+// controller wrote, in the reconcile bucket.
+const serialKey = "certserial.nats"
 
 // New is a Rotation with cfg.
 func New(
@@ -128,6 +133,13 @@ func (r *Rotation) write(
 	rec pki.CertRecord,
 	revision uint64,
 ) error {
+	// The serial goes first. A serial that does not write leaves the record
+	// as it was, so no earlier record passes trusted; a record that does
+	// not write after it leaves a serial above the record, which the next
+	// start writes above.
+	if err := r.keepSerial(ctx, rec.Serial); err != nil {
+		return err
+	}
 	rec.Sign(r.cfg.Keys.PrivateKey())
 	// A record of byte slices, a number and strings always marshals.
 	data, _ := json.Marshal(rec)
@@ -144,13 +156,62 @@ func (r *Rotation) write(
 	return nil
 }
 
+// lastSerial is the highest serial of the record that a controller wrote,
+// and the revision of its key, or 0 and 0 when none did.
+func (r *Rotation) lastSerial(
+	ctx context.Context,
+) (uint64, uint64, error) {
+	entry, err := r.cfg.KV.KVGet(ctx, r.cfg.Serials, serialKey)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, fmt.Errorf("read the serial of the certificate record: %w", err)
+	}
+	// Only a controller writes the key, as a number: one that does not parse
+	// takes no record, as a read that fails does.
+	serial, err := strconv.ParseUint(string(entry.Value()), 10, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("the serial of the certificate record does not read: %w", err)
+	}
+
+	return serial, entry.Revision(), nil
+}
+
+// keepSerial writes serial as the highest serial of the record that a
+// controller wrote, when it is higher than the one there.
+func (r *Rotation) keepSerial(
+	ctx context.Context,
+	serial uint64,
+) error {
+	last, revision, err := r.lastSerial(ctx)
+	if err != nil || serial <= last {
+		return err
+	}
+	data := []byte(strconv.FormatUint(serial, 10))
+	if revision == 0 {
+		_, err = r.cfg.KV.KVCreate(ctx, r.cfg.Serials, serialKey, data)
+	} else {
+		_, err = r.cfg.KV.KVUpdate(ctx, r.cfg.Serials, serialKey, data, revision)
+	}
+	if err != nil {
+		return fmt.Errorf("write the serial of the certificate record: %w", err)
+	}
+
+	return nil
+}
+
 // trusted is the record when the controller's key signed it, or its previous
-// key, which signed the records before a rotation of the controller's key.
-// An agent can write the state bucket, so a record that neither signed is
-// not the controller's: it is the zero record, as if there were none.
+// key, which signed the records before a rotation of the controller's key,
+// and its serial is not lower than the highest one that a controller wrote,
+// which trusted also returns. An agent can write the state bucket, so a
+// record that neither signed is not the controller's, and a lower serial is
+// an earlier record written again: it is the zero record, as if there were
+// none.
 func (r *Rotation) trusted(
+	ctx context.Context,
 	rec pki.CertRecord,
-) pki.CertRecord {
+) (pki.CertRecord, uint64, error) {
 	verify := func(data []byte, signature []byte) bool {
 		for _, key := range []ed25519.PublicKey{
 			r.cfg.Keys.PublicKey(), r.cfg.Keys.PreviousControllerPublicKey(),
@@ -162,11 +223,22 @@ func (r *Rotation) trusted(
 
 		return false
 	}
-	if rec.SignedWith(verify) {
-		return rec
+	last, _, err := r.lastSerial(ctx)
+	if err != nil {
+		return pki.CertRecord{}, 0, err
+	}
+	if !rec.SignedWith(verify) {
+		return pki.CertRecord{}, last, nil
+	}
+	if rec.Serial < last {
+		r.cfg.Logger.Warn("the certificate record is older than the last one that "+
+			"a controller wrote, and the next rotation replaces it",
+			slog.Uint64("serial", rec.Serial), slog.Uint64("last", last))
+
+		return pki.CertRecord{}, last, nil
 	}
 
-	return pki.CertRecord{}
+	return rec, last, nil
 }
 
 // readTLS is the content of file in the directory of the NATS certificate.
@@ -211,7 +283,10 @@ func (r *Rotation) Start(
 	if err != nil {
 		return Status{}, err
 	}
-	rec = r.trusted(rec)
+	rec, last, err := r.trusted(ctx, rec)
+	if err != nil {
+		return Status{}, err
+	}
 	if !rec.Rotating() {
 		current, err := r.current(ctx)
 		if err != nil {
@@ -226,7 +301,7 @@ func (r *Rotation) Start(
 			return Status{}, fmt.Errorf("read the next certificate: %w", err)
 		}
 		rec = pki.CertRecord{
-			Serial:    rec.Serial + 1,
+			Serial:    max(rec.Serial, last) + 1,
 			Name:      r.cfg.Source.Name,
 			Current:   current,
 			Next:      next,
@@ -250,7 +325,10 @@ func (r *Rotation) Status(
 	if err != nil {
 		return Status{}, err
 	}
-	rec = r.trusted(rec)
+	rec, _, err = r.trusted(ctx, rec)
+	if err != nil {
+		return Status{}, err
+	}
 	if len(rec.Current) == 0 {
 		current, err := r.current(ctx)
 		if err != nil {
@@ -342,7 +420,10 @@ func (r *Rotation) Step(
 	if err != nil {
 		return false, err
 	}
-	rec = r.trusted(rec)
+	rec, _, err = r.trusted(ctx, rec)
+	if err != nil {
+		return false, err
+	}
 	if !rec.Rotating() {
 		return false, nil
 	}

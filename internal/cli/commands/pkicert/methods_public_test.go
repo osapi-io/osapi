@@ -106,6 +106,7 @@ func (s *MethodsPublicTestSuite) natsDeps() pkicert.Deps {
 	s.Require().NoError(pki.New(d.FS, keyDir, "controller").LoadOrGenerate(context.Background()))
 	d.Config.Controller.PKI.KeyDir = keyDir
 	d.Config.NATS.State.Bucket = "agent-state"
+	d.Config.NATS.Reconcile.Bucket = "reconcile"
 	d.Config.Controller.NATS.Namespace = "osapi"
 
 	return d
@@ -261,6 +262,11 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 		kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey).
 			Return(nil, jetstream.ErrKeyNotFound)
 		kv.EXPECT().KVCreate(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey, gomock.Any()).
+			Return(uint64(1), nil)
+		// The highest serial goes in the reconcile bucket.
+		kv.EXPECT().KVGet(gomock.Any(), "osapi-reconcile", "certserial.nats").
+			Return(nil, jetstream.ErrKeyNotFound).Times(2)
+		kv.EXPECT().KVCreate(gomock.Any(), "osapi-reconcile", "certserial.nats", []byte("1")).
 			Return(uint64(1), nil)
 		closed := false
 		d.Dial = func(context.Context) (certrotation.KV, func(), error) {
