@@ -67,10 +67,19 @@ jobs:
     name: integration (${{ matrix.client }}${{ matrix.nats == 'cluster' && ', cluster' || '' }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # This job is not the build of the minimum, which go.yml runs: it takes
+      # the Go of .mise.toml, as a developer does. setup-go cannot read that
+      # file.
+      - name: Read the Go version
+        id: go
+        run: |
+          version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$version" ]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ steps.go.outputs.version }}
       - name: Install just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
       # A Fedora VM and an openSUSE VM with SELinux enforcing need KVM on the
