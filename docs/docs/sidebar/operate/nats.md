@@ -223,6 +223,52 @@ Your server needs:
   such as 3 for three servers. It is the replicas of each stream and bucket that
   does not set its own. One server refuses more than one replica.
 
+### A cluster of servers
+
+osapi's NATS server is one server, for a small install. When the jobs must
+continue after a server stops, run a cluster of NATS servers, and connect the
+controller and the agents to it:
+
+| NATS                | A stop of one server                                           | Who runs NATS                                           |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| osapi's NATS server | stops the jobs until the server starts again                   | osapi                                                   |
+| your cluster        | moves each client to a different server, and the jobs continue | you: the servers, their upgrades and their certificates |
+
+1. Load the auth of osapi on each server: include the `resolver.conf` that
+   `osapi nats auth operator create` writes ([Operator mode](#operator-mode)),
+   and set `max_control_line: 32KB`.
+1. Give each server a certificate of one CA. Each certificate names the name
+   that the clients use, or each server announces its own name with
+   `client_advertise`.
+1. Give the controller each server and the CA, the join each server, and each
+   stream and bucket three replicas:
+
+   ```yaml
+   controller:
+     nats:
+       urls:
+         - tls://nats-1.example.com:4222
+         - tls://nats-2.example.com:4222
+         - tls://nats-3.example.com:4222
+       tls:
+         enabled: true
+         ca_file: /etc/osapi/nats/ca.crt
+     join:
+       urls:
+         - tls://nats-1.example.com:4222
+         - tls://nats-2.example.com:4222
+         - tls://nats-3.example.com:4222
+   nats:
+     replicas: 3
+   ```
+
+1. Run `osapi nats setup`.
+
+A join string then names each server, and carries the CA
+([TLS to your server](#tls-to-your-server)). An agent that joins with it trusts
+each server that has a certificate of the CA. nats.go connects to one server of
+the list, and moves to a different one when its server stops.
+
 ### When someone else runs the server
 
 osapi cannot add an operator to a server that it does not run: the operator is

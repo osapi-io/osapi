@@ -87,6 +87,14 @@ func serviceAgent() bool {
 		os.Getenv("OSAPI_INTEGRATION_AGENT_SERVICE") != "1"
 }
 
+// serviceServer is whether NATS and the controller of the suite's own
+// server run under their real units. In the cluster mode the cluster is the
+// NATS, the controller runs as a process, and as root only the agent is a
+// service, which joins the cluster.
+func serviceServer() bool {
+	return serviceAgent() && !natsCluster
+}
+
 // keyDirOf is the key directory of component, such as nats, of the server
 // in dir: the directory of its real unit for the suite's own server as root,
 // else pki/<component> in dir.
@@ -94,7 +102,7 @@ func keyDirOf(
 	dir string,
 	component string,
 ) string {
-	if dir == tempDir && serviceAgent() {
+	if dir == tempDir && (serviceServer() || component == "agent" && serviceAgent()) {
 		return filepath.Join("/var/lib/osapi", component, "pki")
 	}
 
@@ -118,8 +126,22 @@ var serverProcesses []*exec.Cmd
 // the controller and the agent as three processes, or, as root, each
 // component under its real units with osapi install.
 func startServer() error {
-	if !serviceAgent() {
-		for _, c := range []string{"nats", "controller", "agent"} {
+	if !serviceServer() {
+		components := []string{"nats", "controller", "agent"}
+		if natsCluster {
+			// The cluster is the NATS of the server. An admin makes the
+			// streams and the buckets of osapi on it with nats setup. As
+			// root the agent is a service, which startServiceAgent installs
+			// with a join string of the cluster.
+			components = components[1:]
+			if serviceAgent() {
+				components = components[:1]
+			}
+			if err := cluster.setup(configPath, serverEnv()); err != nil {
+				return err
+			}
+		}
+		for _, c := range components {
 			cmd := exec.Command(binaryPath, c, "start", "-f", configPath)
 			cmd.Env = serverEnv()
 			cmd.Stdout = os.Stdout
@@ -341,6 +363,11 @@ func stopServers() {
 func startServiceAgent() error {
 	if !serviceAgent() {
 		return nil
+	}
+	if natsCluster {
+		if err := installClusterAgent(); err != nil {
+			return err
+		}
 	}
 	if err := addAgentSettings(); err != nil {
 		return err

@@ -32,7 +32,8 @@ func natsConnScenarios() []scenario {
 
 	return []scenario{
 		{
-			name: "each process reports the NATS server that it is on",
+			name:    "each process reports the NATS server that it is on",
+			ownNATS: true,
 			steps: []step{
 				{
 					name: "health status has the NATS server of the controller",

@@ -140,9 +140,24 @@ func runSuite(
 		return runAgainst(m, file)
 	}
 
+	// In the cluster mode the suite's server connects to a NATS cluster
+	// that the suite runs, in place of osapi's own NATS.
+	var edits []func(cfg map[string]any)
+	if natsCluster {
+		edit, err := startCluster()
+		defer cluster.stopAll()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "start the NATS cluster: %v\n", err)
+			cluster.printLogs()
+
+			return 1
+		}
+		edits = append(edits, edit)
+	}
+
 	// The suite's own server keeps its vault key in its directory, so a
 	// user that is not root runs it too.
-	configPath, err = writeConfig(tempDir, false)
+	configPath, err = writeConfig(tempDir, false, edits...)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		return 1
@@ -179,6 +194,9 @@ func runSuite(
 	if err := waitForReady(30 * time.Second); err != nil {
 		fmt.Fprintf(os.Stderr, "wait for ready: %v\n", err)
 		printAgentJournal()
+		if natsCluster {
+			cluster.printLogs()
+		}
 
 		return 1
 	}
@@ -289,8 +307,8 @@ func serverEnv() []string {
 		fmt.Sprintf("OSAPI_NATS_SERVER_STORE_DIR=%s", storeDir),
 		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_PORT=%d", apiPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_NATS_URLS=tls://localhost:%d", natsPort),
-		fmt.Sprintf("OSAPI_AGENT_NATS_URLS=tls://localhost:%d", natsPort),
+		"OSAPI_CONTROLLER_NATS_URLS="+natsURLs(),
+		"OSAPI_AGENT_NATS_URLS="+natsURLs(),
 		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=%s", token),
 		// PKI is always on: the controller keeps its keys in the suite's
 		// directory. The agent keeps its keys there too, or, under its
@@ -323,7 +341,7 @@ func hostEnv() []string {
 		fmt.Sprintf("OSAPI_NATS_SERVER_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_NATS_SERVER_URL=tls://localhost:%d", natsPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_NATS_URLS=tls://localhost:%d", natsPort),
+		"OSAPI_CONTROLLER_NATS_URLS=" + natsURLs(),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),

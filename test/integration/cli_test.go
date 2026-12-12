@@ -128,6 +128,9 @@ func (s *CommandSmokeSuite) TestExamples() {
 					s.T().Skip("a write: set OSAPI_INTEGRATION_WRITES=1")
 				case p.madeByWrite && !runWrites:
 					s.T().Skip("reads what a write makes: set OSAPI_INTEGRATION_WRITES=1")
+				case natsCluster && strings.HasPrefix(c.path, "client pki nats"):
+					s.T().
+						Skip("reads the certificate of osapi's NATS server: the cluster mode has none")
 				}
 				// A command that reads the files of a component on its host
 				// runs against a fixture server of the suite's own when the

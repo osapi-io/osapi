@@ -42,9 +42,9 @@ func TestServiceUsersSuite(t *testing.T) {
 }
 
 func (s *ServiceUsersSuite) TestUnitUser() {
-	if !serviceAgent() {
+	if !serviceServer() {
 		s.T().
-			Skip("the components run under their real units only as root, against the suite's own server")
+			Skip("the components run under their real units only as root, against the suite's own server, with osapi's NATS")
 	}
 	tests := []struct {
 		name string
