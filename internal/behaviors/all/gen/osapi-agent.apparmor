@@ -8,7 +8,6 @@ include <tunables/global>
 profile osapi-agent flags=(complain,attach_disconnected) {
   include <abstractions/base>
 
-  /** ix,
   /**/.ssh/authorized_keys r,
   /**/.ssh/authorized_keys2 r,
   /.dockerenv{,/**} r,

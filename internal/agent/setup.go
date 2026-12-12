@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -154,7 +155,7 @@ func Setup(
 		memoryProvider,
 		loadProvider,
 		process.New(),
-		buildRegistry(e, cfg, facts),
+		buildRegistry(e, facts),
 		conn.RegistryBucket,
 		conn.FactsBucket,
 		execManager,
@@ -298,7 +299,6 @@ func subComponents(
 // of e, and registers each one.
 func buildRegistry(
 	e hostEnv,
-	cfg config.Config,
 	facts *agentFacts,
 ) *ProviderRegistry {
 	r := NewProviderRegistry()
@@ -307,7 +307,7 @@ func buildRegistry(
 
 	// Behaviors run beside the categories above.
 	// Each builds its own provider for this platform from what it declares.
-	h := newBehaviorHost(e, cfg, facts)
+	h := newBehaviorHost(e, facts)
 	behaviorProviders := BuildBehaviorProviders(h, e.log)
 	r.Register(job.CategoryBehavior, NewBehaviorProcessor(behaviorProviders, e.log))
 
@@ -320,7 +320,6 @@ func buildRegistry(
 // the machine ID that Start reads reaches each job.
 func newBehaviorHost(
 	e hostEnv,
-	cfg config.Config,
 	facts *agentFacts,
 ) host.Host {
 	h := host.Host{
@@ -331,9 +330,13 @@ func newBehaviorHost(
 		Logger:    e.log,
 		FS:        e.fs,
 		Exec:      e.exec,
-		// A method that runs a caller's command, such as docker exec, reads
-		// this, as the command processor does.
-		CommandEnabled:  cfg.Agent.Command.Enabled,
+		// A method that runs a caller's command, such as command exec or
+		// docker exec, reads the enabled list of the broker at each call.
+		CommandEnabled: func() bool {
+			names, err := readEnabled()
+
+			return err == nil && slices.Contains(names, "command")
+		},
 		FileState:       e.fileState,
 		FileStateBucket: e.fileStateBucket,
 		Objects:         e.objects,

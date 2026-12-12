@@ -42,6 +42,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/mocks"
+	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -52,7 +53,9 @@ type AuditMiddlewarePublicTestSuite struct {
 
 func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 	tests := []struct {
-		name        string
+		name string
+		// route is the route of the handler, as echo names it; "" is path.
+		route       string
 		path        string
 		method      string
 		body        string
@@ -98,6 +101,37 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			wantWrite: true,
 			validateFunc: func(entry audit.Entry) {
 				s.Equal([]string{"group:web"}, entry.Targets)
+			},
+		},
+		{
+			name:        "the arguments of command exec are their length and their SHA-256",
+			route:       "/api/node/:hostname/command/exec",
+			path:        "/api/node/web-01/command/exec",
+			method:      http.MethodPost,
+			body:        `{"command":"curl","args":["-H","Authorization: Bearer marker"]}`,
+			contentType: "application/json",
+			subject:     "user@example.com",
+			roles:       []types.Role{types.RoleAdmin},
+			wantWrite:   true,
+			validateFunc: func(entry audit.Entry) {
+				s.NotContains(entry.RequestSummary, "marker")
+				s.Contains(entry.RequestSummary, `"command":"curl"`)
+				s.Contains(entry.RequestSummary, "sha256")
+			},
+		},
+		{
+			name:        "the command line of command shell is its length and its SHA-256",
+			route:       "/api/node/:hostname/command/shell",
+			path:        "/api/node/web-01/command/shell",
+			method:      http.MethodPost,
+			body:        `{"command":"curl -H 'Authorization: Bearer marker'","cwd":"/tmp"}`,
+			contentType: "application/json",
+			subject:     "user@example.com",
+			roles:       []types.Role{types.RoleAdmin},
+			wantWrite:   true,
+			validateFunc: func(entry audit.Entry) {
+				s.NotContains(entry.RequestSummary, "marker")
+				s.Contains(entry.RequestSummary, `"cwd":"/tmp"`)
 			},
 		},
 		{
@@ -446,11 +480,15 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 				return c.String(http.StatusOK, "ok")
 			}
 
+			route := tt.route
+			if route == "" {
+				route = tt.path
+			}
 			switch method {
 			case http.MethodPost:
-				e.POST(tt.path, handler)
+				e.POST(route, handler)
 			default:
-				e.GET(tt.path, handler)
+				e.GET(route, handler)
 			}
 
 			var reqBody io.Reader

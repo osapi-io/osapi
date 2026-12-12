@@ -23,11 +23,8 @@ package docker
 import (
 	"context"
 	"fmt"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -227,105 +224,16 @@ func execStep(
 			return ExecStepResult{}, fmt.Errorf("docker exec %s: %w", in.Name, err)
 		}
 
-		return fit(ExecStepResult{Stdout: stdout, Stderr: stderr, ExitCode: code}), nil
+		stdout, stderr = privileged.Fit(stdout, stderr)
+
+		return ExecStepResult{Stdout: stdout, Stderr: stderr, ExitCode: code}, nil
 	}
 	r, err := h.Exec.RunCmdFull(ctx, "docker", args, "", 0)
 	if err != nil {
 		return ExecStepResult{}, fmt.Errorf("docker exec %s: %w", in.Name, err)
 	}
 
-	return fit(ExecStepResult{Stdout: r.Stdout, Stderr: r.Stderr, ExitCode: r.ExitCode}), nil
-}
+	stdout, stderr := privileged.Fit(r.Stdout, r.Stderr)
 
-// maxResult is the most bytes of the JSON of the streams of the result of
-// exec. The step writes its result as JSON on the standard output of its
-// unit, and the broker keeps privileged.MaxOutput bytes of the standard
-// output and the standard error of the unit together: past them it stops
-// the unit, and the step fails. The rest is room for the names of the
-// fields, the exit code and the line of each stream that fit cuts.
-const maxResult = privileged.MaxOutput - 4<<10
-
-// notKept is the last line of a stream that internal/exec cut, with the
-// bytes that it did not keep.
-var notKept = regexp.MustCompile(`\n\[(\d+) more bytes of output not kept\]\n$`)
-
-// fit keeps the streams of r short enough that their JSON is at most
-// maxResult bytes. A stream gets half of it, and the room that the other
-// does not use. A stream that fit cuts ends with the line of internal/exec,
-// which counts each byte that the command wrote and r does not keep.
-func fit(
-	r ExecStepResult,
-) ExecStepResult {
-	out, errs := jsonLen(r.Stdout), jsonLen(r.Stderr)
-	half := maxResult / 2
-	switch {
-	case out+errs <= maxResult:
-	case out <= half:
-		r.Stderr = keep(r.Stderr, maxResult-out)
-	case errs <= half:
-		r.Stdout = keep(r.Stdout, maxResult-errs)
-	default:
-		r.Stdout, r.Stderr = keep(r.Stdout, half), keep(r.Stderr, half)
-	}
-
-	return r
-}
-
-// keep is the start of s whose JSON, with the line of the bytes not kept,
-// is at most room bytes.
-func keep(
-	s string,
-	room int,
-) string {
-	dropped := 0
-	if m := notKept.FindStringSubmatchIndex(s); m != nil {
-		dropped, _ = strconv.Atoi(s[m[2]:m[3]])
-		s = s[:m[0]]
-	}
-	// The line, its JSON and the quotes of the string.
-	room -= 64
-	n, used := 0, 0
-	for n < len(s) {
-		r, size := utf8.DecodeRuneInString(s[n:])
-		if used+escaped(r, size) > room {
-			break
-		}
-		used += escaped(r, size)
-		n += size
-	}
-
-	return fmt.Sprintf("%s\n[%d more bytes of output not kept]\n", s[:n], dropped+len(s)-n)
-}
-
-// jsonLen is the most bytes of the JSON of s, with its quotes.
-func jsonLen(
-	s string,
-) int {
-	n := 2
-	for i := 0; i < len(s); {
-		r, size := utf8.DecodeRuneInString(s[i:])
-		n += escaped(r, size)
-		i += size
-	}
-
-	return n
-}
-
-// escaped is the most bytes of the JSON of the rune r, which is size bytes
-// of a string: encoding/json writes a quote, a backslash and a line break
-// as two bytes, and a control character, <, >, &, U+2028, U+2029 and each
-// byte that is not UTF-8 as six.
-func escaped(
-	r rune,
-	size int,
-) int {
-	switch {
-	case r == utf8.RuneError && size == 1, r < 0x20 && r != '\n' && r != '\r' && r != '\t',
-		r == '<', r == '>', r == '&', r == '\u2028', r == '\u2029':
-		return 6
-	case r == '"', r == '\\', r == '\n', r == '\r', r == '\t':
-		return 2
-	default:
-		return size
-	}
+	return ExecStepResult{Stdout: stdout, Stderr: stderr, ExitCode: r.ExitCode}, nil
 }

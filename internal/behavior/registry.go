@@ -21,9 +21,15 @@
 package behavior
 
 import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"reflect"
 	"sort"
+	"strings"
 	"sync"
 
+	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
@@ -93,6 +99,60 @@ func Reset() {
 
 	registry = map[string]*Behavior{}
 	duplicates = nil
+}
+
+// DigestFields are the JSON names of the input fields tagged
+// audit:"digest" of each method of each registered behavior, keyed by its
+// operation, such as command.exec, and by its route, such as
+// POST /api/node/{hostname}/command/exec. The audit entry of a request and
+// the answer of job get and job list keep only the Digest of such a field.
+// They find it by the operation, not by the name: command of exec is the
+// program, which they keep.
+func DigestFields() map[string][]string {
+	out := map[string][]string{}
+	for _, b := range All() {
+		for _, m := range b.Methods {
+			if m.In.Kind() != reflect.Struct {
+				continue
+			}
+			var names []string
+			for i := range m.In.NumField() {
+				if f := m.In.Field(i); f.Tag.Get("audit") == "digest" {
+					names = append(names, jsontag.Name(f))
+				}
+			}
+			if len(names) > 0 {
+				out[b.Operation(m)] = names
+				out[m.HTTPMethod()+" "+b.Path(m)] = names
+			}
+		}
+	}
+
+	return out
+}
+
+// Digest is what a record keeps of v, a value of a field tagged
+// audit:"digest": the length and the SHA-256 of a string, and of the JSON of
+// each other value, such as a list of arguments as one whole, as the record
+// of a privileged step keeps a Data field. A list has one digest, so the
+// record says nothing of the length or the order of its items.
+func Digest(
+	v any,
+) string {
+	text, ok := v.(string)
+	if !ok {
+		// json.Marshal writes &, < and > as \u0026, \u003c and \u003e, so
+		// its hash would not be the hash of the JSON, such as of the list
+		// ["sh","-c","echo a > /tmp/x"].
+		var b strings.Builder
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(v)
+		text = strings.TrimSuffix(b.String(), "\n")
+	}
+	sum := sha256.Sum256([]byte(text))
+
+	return fmt.Sprintf("(%d bytes, sha256 %x)", len(text), sum)
 }
 
 // SecretFields are the JSON names of every secret.Value input field, at

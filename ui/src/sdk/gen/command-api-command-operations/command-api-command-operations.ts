@@ -93,7 +93,7 @@ export const getPostNodeCommandExecUrl = (hostname: string,) => {
 }
 
 /**
- * Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. Only the admin role may run it, and the agent runs it only where agent.command.enabled is true.
+ * Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. It runs as root through the root broker, on a host whose enabled list names command (osapi agent privileged enable --name command). Only the admin role may run it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the JSON of the arguments.
  * @summary Run a program with its arguments
  */
 export const postNodeCommandExec = async (hostname: string,
@@ -160,7 +160,7 @@ export const getPostNodeCommandShellUrl = (hostname: string,) => {
 }
 
 /**
- * Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec's command:execute: a token that may run a program may not open a shell. Only the admin role gets it.
+ * Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec's command:execute: a token that may run a program may not open a shell. Only the admin role gets it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the command line.
  * @summary Run a command line through /bin/sh -c
  */
 export const postNodeCommandShell = async (hostname: string,

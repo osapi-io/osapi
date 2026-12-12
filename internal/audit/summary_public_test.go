@@ -75,8 +75,35 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 		name         string
 		body         string
 		contentType  string
+		digests      []string
 		validateFunc func(string)
 	}{
+		{
+			name:        "a field of the operation tagged audit:digest keeps only its length and its SHA-256",
+			body:        `{"command":"curl","args":["-H","Authorization: Bearer marker"],"cwd":"/tmp"}`,
+			contentType: "application/json",
+			digests:     []string{"args"},
+			validateFunc: func(got string) {
+				s.NotContains(got, "marker")
+				s.Contains(got, `"command":"curl"`)
+				s.Contains(got, `"cwd":"/tmp"`)
+				s.Contains(
+					got,
+					`"args":"(37 bytes, sha256 5189ffc13f7bb6a3f46f901e376e8f5a4879b874d1879d69ab622e7bb4cc2fb1)"`,
+				)
+				s.NotContains(got, "(2 bytes, sha256 ")
+			},
+		},
+		{
+			name:        "a digest of a field that is not a string or a list is of its JSON",
+			body:        `{"command":{"line":"echo marker"}}`,
+			contentType: "application/json",
+			digests:     []string{"command", "absent"},
+			validateFunc: func(got string) {
+				s.NotContains(got, "marker")
+				s.Contains(got, "(22 bytes, sha256 ")
+			},
+		},
 		{
 			name:        "a command and its arguments, which is the whole point",
 			body:        `{"command":"systemctl","args":["restart","nginx"]}`,
@@ -199,7 +226,7 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(audit.Summarize([]byte(tt.body), tt.contentType))
+			tt.validateFunc(audit.Summarize([]byte(tt.body), tt.contentType, tt.digests))
 		})
 	}
 
@@ -211,7 +238,7 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 		return nil, errors.New("encoder failed")
 	})
 
-	got := audit.Summarize([]byte(`{"command":"ls"}`), "application/json")
+	got := audit.Summarize([]byte(`{"command":"ls"}`), "application/json", nil)
 	s.Contains(got, "unsummarizable json")
 	s.NotContains(got, "ls")
 }

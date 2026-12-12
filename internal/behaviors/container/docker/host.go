@@ -43,16 +43,18 @@ import (
 // them with the docker CLI. It is the same on each platform: docker answers
 // the same way on each.
 type cli struct {
-	h       host.Host
-	src     source.Sources
-	enabled bool
+	h   host.Host
+	src source.Sources
+	// enabled reports whether the enabled list of the root broker names
+	// command: a create with a command or a bind mount, and an exec, need it.
+	enabled func() bool
 }
 
 // newCLI is the provider on each platform.
 func newCLI(
 	h host.Host,
 ) (Provider, error) {
-	return &cli{h: h, src: h.Sources(), enabled: h.CommandEnabled}, nil
+	return &cli{h: h, src: h.Sources(), enabled: h.RunsCommands}, nil
 }
 
 // containers are the containers of the host. The agent is in no group that
@@ -209,7 +211,7 @@ func (c *cli) Create(
 ) (Result, error) {
 	// A command or a bind mount makes the container a way to run a command
 	// on the host, so it is refused where commands are.
-	if !c.enabled && (len(in.Command) > 0 || len(in.Volumes) > 0) {
+	if !c.enabled() && (len(in.Command) > 0 || len(in.Volumes) > 0) {
 		return Result{}, host.ErrCommandDisabled
 	}
 	existing, err := c.byName(ctx, in.Name)
@@ -325,7 +327,7 @@ func (c *cli) Exec(
 	ctx context.Context,
 	in ExecInput,
 ) (ExecResult, error) {
-	if !c.enabled {
+	if !c.enabled() {
 		return ExecResult{}, host.ErrCommandDisabled
 	}
 	// The values of the environment go on docker's standard input, not in

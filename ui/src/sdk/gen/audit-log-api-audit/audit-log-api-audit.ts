@@ -70,7 +70,7 @@ export const getGetAuditLogsUrl = (params?: GetAuditLogsParams,) => {
 }
 
 /**
- * Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries.
+ * Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
  * @summary List audit log entries
  */
 export const getAuditLogs = async (params?: GetAuditLogsParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditLogsResponse> => {
@@ -138,7 +138,7 @@ export const getGetAuditLogByIDUrl = (id: string,) => {
 }
 
 /**
- * Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found.
+ * Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
  * @summary Get a single audit log entry
  */
 export const getAuditLogByID = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditLogByIDResponse> => {
@@ -208,7 +208,7 @@ export const getGetAuditExportUrl = (params?: GetAuditExportParams,) => {
 }
 
 /**
- * Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope.
+ * Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
  * @summary Export the audit log, a page at a time
  */
 export const getAuditExport = async (params?: GetAuditExportParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAuditExportResponse> => {

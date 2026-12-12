@@ -145,6 +145,68 @@ func (s *RegistryPublicTestSuite) TestSecretFields() {
 	}
 }
 
+func (s *RegistryPublicTestSuite) TestDigestFields() {
+	tests := []struct {
+		name string
+		b    *behavior.Behavior
+		want map[string][]string
+	}{
+		{
+			name: "a field tagged audit:digest, by operation and by route, and an input that is not a struct has none",
+			b: behavior.Define("vault", "x", behavior.Node, onLinux,
+				behavior.Action("run", readDigest),
+				behavior.Read("status", readBare),
+			),
+			want: map[string][]string{
+				"vault.run":                           {"args"},
+				"POST /api/node/{hostname}/vault/run": {"args"},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			behavior.Register(tc.b)
+			s.Equal(tc.want, behavior.DigestFields())
+		})
+	}
+}
+
+func (s *RegistryPublicTestSuite) TestDigest() {
+	tests := []struct {
+		name string
+		v    any
+		want string
+	}{
+		{
+			name: "a string is its length and its SHA-256",
+			v:    "hi",
+			want: "(2 bytes, sha256 8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4)",
+		},
+		{
+			name: "a list is one digest of its JSON, not a digest of each item",
+			v:    []any{"hi", "there"},
+			want: "(14 bytes, sha256 26f11752635611b723aa38ccecd776526391eecaa05ff6199d2a3c2bc80e5373)",
+		},
+		{
+			name: "a list with > and & is the digest of its JSON, with no escape of them",
+			v:    []any{"sh", "-c", "echo a > /tmp/x && true"},
+			want: "(37 bytes, sha256 573d24360102ced561e94dbdac6dffcbf85c628a75e3d4df9dc815fcc44f50d4)",
+		},
+		{
+			name: "another value is the digest of its JSON",
+			v:    float64(7),
+			want: "(1 bytes, sha256 7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, behavior.Digest(tc.v))
+		})
+	}
+}
+
 func (s *RegistryPublicTestSuite) TestLookup() {
 	b := behavior.Register(behavior.Define("sysctl", "x", behavior.Node))
 

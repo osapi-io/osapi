@@ -22,30 +22,36 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/command"
-	"github.com/osapi-io/osapi/internal/exec"
 )
 
 type RunnerPublicTestSuite struct {
 	suite.Suite
 
 	ctrl *gomock.Controller
-	exec *hostmocks.MockExec
+	esc  *hostmocks.MockEscalator
 	p    command.Provider
 }
 
 func (s *RunnerPublicTestSuite) SetupTest() {
 	s.ctrl = gomock.NewController(s.T())
-	s.exec = hostmocks.NewMockExec(s.ctrl)
-	p, err := command.Behavior.Provider("debian", host.Host{Exec: s.exec, CommandEnabled: true})
+	s.esc = hostmocks.NewMockEscalator(s.ctrl)
+	p, err := command.Behavior.Provider("debian", host.Host{
+		Escalator: s.esc, CommandEnabled: func() bool { return true },
+	})
 	s.Require().NoError(err)
 	s.p = p.(command.Provider)
 }
@@ -54,45 +60,64 @@ func (s *RunnerPublicTestSuite) TearDownTest() {
 	s.ctrl.Finish()
 }
 
+// answer is the JSON of the result of the step run.
+func (s *RunnerPublicTestSuite) answer(
+	r command.RunStepResult,
+) []byte {
+	b, err := json.Marshal(r)
+	s.Require().NoError(err)
+
+	return b
+}
+
 func (s *RunnerPublicTestSuite) TestExec() {
 	tests := []struct {
 		name    string
 		in      command.ExecInput
-		answer  *exec.CmdResult
+		step    command.RunStepInput
+		answer  command.RunStepResult
 		err     error
 		want    command.Result
 		wantErr string
 	}{
 		{
-			name: "when the program exits zero",
+			name: "when the program exits zero, the broker ran it as root",
 			in: command.ExecInput{
 				Command: "echo",
 				Args:    []string{"hi"},
 				Cwd:     "/tmp",
 				Timeout: 5,
 			},
-			answer: &exec.CmdResult{Stdout: "hi\n", DurationMs: 3},
+			step: command.RunStepInput{
+				Program: "echo",
+				Args:    []string{"hi"},
+				Cwd:     "/tmp",
+				Timeout: 5,
+			},
+			answer: command.RunStepResult{Stdout: "hi\n", DurationMs: 3},
 			want:   command.Result{Stdout: "hi\n", DurationMs: 3, Changed: true},
 		},
 		{
 			name:   "when the program exits non-zero it is a result",
 			in:     command.ExecInput{Command: "false"},
-			answer: &exec.CmdResult{Stderr: "no\n", ExitCode: 1},
+			step:   command.RunStepInput{Program: "false"},
+			answer: command.RunStepResult{Stderr: "no\n", ExitCode: 1},
 			want:   command.Result{Stderr: "no\n", ExitCode: 1, Changed: true},
 		},
 		{
-			name:    "when the program cannot start",
+			name:    "when the broker refuses the step",
 			in:      command.ExecInput{Command: "nope"},
-			err:     errors.New("not found"),
-			wantErr: "run nope: not found",
+			step:    command.RunStepInput{Program: "nope"},
+			err:     errors.New("the behavior command is not enabled"),
+			wantErr: "run nope: the behavior command is not enabled",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.exec.EXPECT().
-				RunCmdFull(gomock.Any(), tc.in.Command, tc.in.Args, tc.in.Cwd, tc.in.Timeout).
-				Return(tc.answer, tc.err)
+			s.esc.EXPECT().
+				Escalate(gomock.Any(), command.Name, "run", tc.step).
+				Return(s.answer(tc.answer), tc.err)
 
 			got, err := s.p.Exec(context.Background(), tc.in)
 			if tc.wantErr != "" {
@@ -112,11 +137,16 @@ func (s *RunnerPublicTestSuite) TestShell() {
 		validateFunc func()
 	}{
 		{
-			name: "a shell command runs in /bin/sh with its directory and timeout",
+			name: "a command line runs in /bin/sh -c as root, with its directory and timeout",
 			validateFunc: func() {
-				s.exec.EXPECT().
-					RunCmdFull(gomock.Any(), "/bin/sh", []string{"-c", "echo a | wc -l"}, "/", 9).
-					Return(&exec.CmdResult{Stdout: "1\n"}, nil)
+				s.esc.EXPECT().
+					Escalate(gomock.Any(), command.Name, "run", command.RunStepInput{
+						Program: "/bin/sh",
+						Args:    []string{"-c", "echo a | wc -l"},
+						Cwd:     "/",
+						Timeout: 9,
+					}).
+					Return(s.answer(command.RunStepResult{Stdout: "1\n"}), nil)
 
 				got, err := s.p.Shell(context.Background(),
 					command.ShellInput{Command: "echo a | wc -l", Cwd: "/", Timeout: 9})
@@ -131,34 +161,88 @@ func (s *RunnerPublicTestSuite) TestShell() {
 	}
 }
 
-// TestDisabled: an agent with agent.command.enabled false runs no command.
+// TestDisabled: a host whose enabled list does not name command runs no
+// command, and sends nothing to the broker.
 func (s *RunnerPublicTestSuite) TestDisabled() {
 	tests := []struct {
-		name         string
-		validateFunc func()
+		name    string
+		enabled func() bool
 	}{
 		{
-			name: "an agent with commands off refuses exec and shell",
-			validateFunc: func() {
-				p, err := command.Behavior.Provider("debian", host.Host{Exec: s.exec})
-				s.Require().NoError(err)
-
-				_, err = p.(command.Provider).Exec(
-					context.Background(),
-					command.ExecInput{Command: "true"},
-				)
-				s.ErrorIs(err, host.ErrCommandDisabled)
-				_, err = p.(command.Provider).Shell(
-					context.Background(),
-					command.ShellInput{Command: "true"},
-				)
-				s.ErrorContains(err, "agent.command.enabled")
-			},
+			name:    "a host whose enabled list does not name command refuses exec and shell",
+			enabled: func() bool { return false },
 		},
+		{name: "a host with no reader of the enabled list refuses exec and shell"},
 	}
 
 	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
+		s.Run(tc.name, func() {
+			p, err := command.Behavior.Provider("debian",
+				host.Host{Escalator: s.esc, CommandEnabled: tc.enabled})
+			s.Require().NoError(err)
+
+			_, err = p.(command.Provider).Exec(
+				context.Background(),
+				command.ExecInput{Command: "true"},
+			)
+			s.ErrorIs(err, host.ErrCommandDisabled)
+			_, err = p.(command.Provider).Shell(
+				context.Background(),
+				command.ShellInput{Command: "true"},
+			)
+			s.ErrorContains(err, "osapi agent privileged enable --name command")
+		})
+	}
+}
+
+// TestSpans: the spans of exec and shell hold no argument and no part of the
+// command line, also when the broker refuses the step.
+func (s *RunnerPublicTestSuite) TestSpans() {
+	tests := []struct {
+		name   string
+		method string
+		input  string
+		err    error
+	}{
+		{
+			name:   "when exec runs",
+			method: "exec",
+			input:  `{"command":"curl","args":["-H","marker"]}`,
+		},
+		{
+			name:   "when the broker refuses exec",
+			method: "exec",
+			input:  `{"command":"curl","args":["marker"]}`,
+			err:    errors.New("refused"),
+		},
+		{
+			name:   "when shell runs",
+			method: "shell",
+			input:  `{"command":"echo marker","cwd":"/tmp"}`,
+		},
+	}
+	prev := otel.GetTracerProvider()
+	s.T().Cleanup(func() { otel.SetTracerProvider(prev) })
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			spans := tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			s.esc.EXPECT().
+				Escalate(gomock.Any(), command.Name, "run", gomock.Any()).
+				Return(s.answer(command.RunStepResult{Stdout: "ok"}), tc.err)
+
+			_, _ = command.Behavior.Method(tc.method).
+				Invoke(context.Background(), s.p, []byte(tc.input))
+
+			s.Require().NotEmpty(spans.Ended())
+			for _, sp := range spans.Ended() {
+				s.NotContains(
+					fmt.Sprint(sp.Name(), sp.Attributes(), sp.Events(), sp.Status()),
+					"marker",
+				)
+			}
+		})
 	}
 }
 

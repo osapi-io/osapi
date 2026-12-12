@@ -22,6 +22,7 @@ package privileged
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"syscall"
@@ -300,6 +301,13 @@ func bindMounts(
 	}
 
 	return mounts, nil
+}
+
+// Capabilities are the names of the capabilities of Linux that the broker
+// knows, sorted, such as for a step that runs a program that a caller
+// names and needs each of them.
+func Capabilities() []string {
+	return slices.Sorted(maps.Keys(capabilities))
 }
 
 // capabilities are the numbers of the capabilities of Linux, from

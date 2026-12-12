@@ -31,7 +31,8 @@ List jobs.
 
 Retrieve jobs, optionally filtered by status. A token with a target scope gets
 only the jobs whose target is in its scope, and the counts include only those
-jobs.
+jobs. The arguments of command exec and the command line of command shell are
+only their length and their SHA-256.
 
 It sends `GET /api/job`, and needs the permission `job:read`.
 
@@ -96,7 +97,8 @@ func (s *JobService) Get(
 Get job detail.
 
 Retrieve details of a specific job by its ID. A job whose target is outside the
-target scope of the token is not found.
+target scope of the token is not found. The arguments of command exec and the
+command line of command shell are only their length and their SHA-256.
 
 It sends `GET /api/job/{id}`, and needs the permission `job:read`.
 

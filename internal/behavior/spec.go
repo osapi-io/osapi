@@ -324,9 +324,15 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
-			Name: "h.CommandEnabled bool",
-			Does: "The agent's agent.command.enabled: false refuses each command that a caller names. The tests give true.",
+			Name: "h.CommandEnabled func() bool",
+			Does: "Whether the enabled list of the root broker names command, read at each call: false refuses each command that a caller names. The tests give true.",
 			When: "In a method that runs a command the caller names, such as docker exec: refuse the call when it is false, as the command DSL does.",
+		},
+		{
+			Kind: KindHost,
+			Name: "h.RunsCommands() bool",
+			Does: "h.CommandEnabled, and false on a host that has none, such as the host of a step.",
+			When: "In place of h.CommandEnabled, which a host can leave nil.",
 		},
 		{
 			Kind: KindHost,
@@ -692,6 +698,12 @@ var Spec = guide.Spec{
 			Name: `telemetry:"attr"`,
 			Does: "Records the input field on the span of the method. The field that .Key names is recorded without it.",
 			When: "On the field that names the item, when the method has no key, and on other fields a trace must show.",
+		},
+		{
+			Kind: KindTag,
+			Name: `audit:"digest"`,
+			Does: "Keeps only the length and the SHA-256 of the input field in the records of the controller: the audit entry of the request and the answer of job get and job list. A field that is not a string has one SHA-256 of its JSON, so a list has one SHA-256 for all of its items. The tag rule fails another value, and a field that is also telemetry:\"attr\".",
+			When: "On an input that can hold a secret and that the method must keep whole, such as the arguments of command exec. Use secret.Value for a value that is only a secret.",
 		},
 		{
 			Kind: KindTag,

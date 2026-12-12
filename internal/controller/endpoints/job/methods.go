@@ -26,9 +26,11 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
@@ -250,6 +252,16 @@ func operation(
 		return nil
 	}
 	kind, _ := redacted["type"].(string)
+	// A field tagged audit:"digest", such as args of command exec, is its
+	// length and its SHA-256: job:read is in the read role.
+	op := strings.TrimPrefix(kind, job.CategoryBehavior+".")
+	if data, ok := redacted["data"].(map[string]any); ok {
+		for _, name := range behavior.DigestFields()[op] {
+			if v, ok := data[name]; ok {
+				data[name] = behavior.Digest(v)
+			}
+		}
+	}
 
 	return &Operation{Type: kind, Data: redacted["data"]}
 }

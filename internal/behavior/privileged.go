@@ -23,7 +23,6 @@ package behavior
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -435,20 +434,29 @@ func (s *PrivilegedStep) Run(
 }
 
 // Record is the input as the record of the step holds it: each field by its
-// JSON name, with the length of a secret in place of its value.
+// JSON name, with the length of a secret in place of its value, and the
+// Digest of a data field: one digest of a whole list, of its JSON, as the
+// audit entry of the request keeps it.
 func (s *PrivilegedStep) Record(
 	in any,
 ) map[string]string {
 	out := map[string]string{}
 	for _, f := range stepFields(reflect.ValueOf(in)) {
+		a := s.arg(f.name)
+		switch {
+		case a != nil && a.Data && !a.Secret && f.list:
+			out[f.name] = Digest(f.values)
+
+			continue
+		case a != nil && a.Data && !a.Secret:
+			out[f.name] = Digest(f.values[0])
+
+			continue
+		}
 		values := make([]string, len(f.values))
 		for i, value := range f.values {
-			switch a := s.arg(f.name); {
-			case a != nil && a.Secret:
+			if a != nil && a.Secret {
 				value = fmt.Sprintf("(secret, %d bytes)", len(value))
-			case a != nil && a.Data:
-				sum := sha256.Sum256([]byte(value))
-				value = fmt.Sprintf("(%d bytes, sha256 %x)", len(value), sum)
 			}
 			values[i] = value
 		}

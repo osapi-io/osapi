@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behaviors/command"
 )
 
 // TestPrivileged runs agent privileged disable and enable as root on the
@@ -101,6 +102,38 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 			s.NotEmpty(r["OSAPI_REQUESTED_BY"])
 			s.NotEmpty(r["OSAPI_PEER_UID"])
 			s.NotEmpty(r["OSAPI_DURATION_MS"])
+		}
+	})
+	s.Run("a host whose enabled list does not name command refuses command exec", func() {
+		b := behavior.Lookup("command")
+		s.Require().NotNil(b)
+		cl := commandLine(b, b.Method("exec"), command.ExecInput{Command: "true"})
+
+		s.privileged("disable", "command")
+		defer s.privileged("enable", "command")
+		for _, r := range s.results(cl) {
+			s.Equal("failed", r["status"])
+			s.Contains(r["error"], "osapi agent privileged enable --name command")
+		}
+	})
+	s.Run("the journal record of command exec has the digest of the arguments", func() {
+		b := behavior.Lookup("command")
+		s.Require().NotNil(b)
+		const marker = "osapi-1910-marker"
+		cl := commandLine(b, b.Method("exec"),
+			command.ExecInput{Command: "echo", Args: []string{marker}})
+		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		s.Require().NoError(exitError(code, stderr))
+		var body struct {
+			JobID string `json:"job_id"`
+		}
+		s.Require().NoError(parseJSON(stdout, &body))
+		records := brokerRecords(s, body.JobID)
+		s.Require().NotEmpty(records)
+		for _, r := range records {
+			for _, v := range r {
+				s.NotContains(v, marker)
+			}
 		}
 	})
 	s.Run("enabling a behavior with a group adds the group to the agent's unit", func() {

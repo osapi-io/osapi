@@ -63,8 +63,9 @@ The behaviors need no section of their own in `osapi.yaml`. Enable `docker` and
 broker runs their writes. They are root equivalent: a container runtime gives
 root on the host.
 
-**exec is off by default.** The agent refuses each exec until you set
-`agent.command.enabled: true`, the same setting as command execution. The other
+**exec is off by default.** A host refuses each exec, and each create with a
+command or a bind mount, until its enabled list names `command`, as for command
+execution: `sudo osapi agent privileged enable --name command`. The other
 methods do not need it.
 
 ## Permissions

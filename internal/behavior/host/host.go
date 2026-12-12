@@ -45,10 +45,11 @@ import (
 )
 
 // ErrCommandDisabled is the refusal of a command that a caller supplies, such
-// as command exec or docker exec, on an agent where agent.command.enabled is
-// false: Host.CommandEnabled.
+// as command exec or docker exec, on a host where the enabled list of the
+// root broker does not name command: Host.CommandEnabled.
 var ErrCommandDisabled = errors.New(
-	"command execution is disabled on this agent: set agent.command.enabled to true to allow it",
+	"command execution is not enabled on this host: run " +
+		"osapi agent privileged enable --name command as root to allow it",
 )
 
 // Host is one agent's host, as a provider builder sees it.
@@ -58,10 +59,12 @@ type Host struct {
 	Platform behavior.PlatformName
 	// Container is true when the agent runs in a container.
 	Container bool
-	// CommandEnabled is agent.command.enabled: whether the agent runs a
-	// command that a caller supplies. A method that runs one, such as
-	// docker exec, refuses when it is false.
-	CommandEnabled bool
+	// CommandEnabled reports whether the enabled list of the root broker
+	// names command, the one opt-in of a command that a caller supplies. The
+	// agent reads the list at each call, so an enable has an effect at the
+	// next job. A method that runs such a command, such as docker exec,
+	// refuses when it is false: RunsCommands.
+	CommandEnabled func() bool
 	// Hostname is the agent's hostname now, so that a rename reaches the
 	// next job without a restart. A provider reads it for each job, with
 	// Name.
@@ -180,6 +183,12 @@ func Escalate[Out any](
 	}
 
 	return out, nil
+}
+
+// RunsCommands reports whether the host runs a command that a caller
+// supplies: CommandEnabled, and false when the host has none.
+func (h Host) RunsCommands() bool {
+	return h.CommandEnabled != nil && h.CommandEnabled()
 }
 
 // Sources are the sources a gohai collector reads this host through: its

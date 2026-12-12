@@ -18,7 +18,7 @@ var auditListCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client audit list\n  osapi client audit list --limit 10 --offset 20\n  osapi client audit list --writes --user ops@example.com\n  osapi client audit list --operation hostname --status 403\n  osapi client audit list --json",
-	Long:    "The list shows recent API activity: the user, the HTTP method, the path,\nthe response status and the duration. The filters narrow it: --writes\nfor the requests that change something, --user, --operation for text of\nthe operation ID or the path, and --status.",
+	Long:    "The list shows recent API activity: the user, the HTTP method, the path,\nthe response status and the duration. The filters narrow it: --writes\nfor the requests that change something, --user, --operation for text of\nthe operation ID or the path, and --status. The arguments of command exec\nand the command line of command shell are only their length and their\nSHA-256.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		limit, _ := cmd.Flags().GetInt("limit")
 		offset, _ := cmd.Flags().GetInt("offset")
@@ -40,7 +40,7 @@ var auditExportCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client audit export\n  osapi client audit export --json\n  osapi client audit export --limit 100",
-	Long:    "The command reads each page, and prints each page as it reads it. With\n--json, each page is one JSON document. To save them, send the JSON to\na file: osapi client audit export --json > audit.json",
+	Long:    "The command reads each page, and prints each page as it reads it. With\n--json, each page is one JSON document. The arguments of command exec\nand the command line of command shell are only their length and their\nSHA-256. To save the pages, send the JSON to a file:\nosapi client audit export --json > audit.json",
 	Run: func(cmd *cobra.Command, _ []string) {
 		after, _ := cmd.Flags().GetString("after")
 		limit, _ := cmd.Flags().GetInt("limit")
@@ -58,7 +58,7 @@ var auditGetCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client audit get --id 550e8400-e29b-41d4-a716-446655440000\n  osapi client audit get --id 550e8400-e29b-41d4-a716-446655440000 --json",
-	Long:    "Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found.",
+	Long:    "Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		id, _ := cmd.Flags().GetString("id")
 

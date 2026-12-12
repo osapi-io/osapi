@@ -1801,6 +1801,55 @@ func TestValidationPublicTestSuite(
 
 // TestFileMode covers the mode a provider can actually apply. An unparsable one
 // used to become 0644 further down, granting more than was asked for.
+func (s *ValidationPublicTestSuite) TestJSONMax() {
+	tests := []struct {
+		name         string
+		field        any
+		tag          string
+		validateFunc func(errMsg string, ok bool)
+	}{
+		{
+			name:  "a value whose JSON fits passes",
+			field: []string{"-la", "/tmp"},
+			tag:   "jsonmax=16",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "each < is 6 bytes of JSON, so 3 of them are over 16",
+			field: "<<<",
+			tag:   "jsonmax=16",
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Contains(errMsg, "its JSON is over 16 bytes")
+			},
+		},
+		{
+			name:  "a limit that is not a number refuses the value",
+			field: "a",
+			tag:   "jsonmax=lots",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name:  "a value that has no JSON is refused",
+			field: map[string]any{"f": func() {}},
+			tag:   "jsonmax=16",
+			validateFunc: func(_ string, ok bool) {
+				s.False(ok)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			tt.validateFunc(validation.Var(context.Background(), tt.field, tt.tag))
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestFileMode() {
 	tests := []struct {
 		name         string

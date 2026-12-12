@@ -856,7 +856,6 @@ func sealScenarios() []scenario {
 						"SEALED",
 						"--json",
 					},
-					skipIf: &check{path: "", op: "contains", want: "command execution is disabled"},
 					checks: []check{
 						{path: "results[0].exit_code", op: "==", want: "0"},
 						{path: "results[0].stdout", op: "==", want: value},

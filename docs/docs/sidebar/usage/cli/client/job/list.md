@@ -4,7 +4,8 @@ List jobs.
 
 Retrieve jobs, optionally filtered by status. A token with a target scope gets
 only the jobs whose target is in its scope, and the counts include only those
-jobs.
+jobs. The arguments of command exec and the command line of command shell are
+only their length and their SHA-256.
 
 ```bash
 osapi client job list [flags]
