@@ -140,7 +140,8 @@ func newController(
 	if o.meterProvider != nil {
 		apiOpts = append(apiOpts, api.WithMeterProvider(o.meterProvider))
 	}
-	tlsOpts, err := tlsOptions(cfg)
+	p := Pending(cfg, log)
+	tlsOpts, err := tlsOptions(ctx, p, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -157,6 +158,10 @@ func newController(
 		auditLog = auditStore
 		apiOpts = append(apiOpts, api.WithAuditStore(auditStore))
 	}
+
+	// The certificates that the controller made at its first start, before
+	// it had its audit log.
+	p.Send(ctx, auditLog)
 
 	// A custom role that gives a privileged write is in the audit log.
 	recordPrivilegedRoles(ctx, log, auditLog, cfg.Controller.API.Security.Roles)
@@ -343,13 +348,15 @@ func background(
 // controller.api.tls.enabled is on: the certificate that it names, or the
 // self-signed one in controller.pki.key_dir.
 func tlsOptions(
+	ctx context.Context,
+	p audit.Pending,
 	cfg config.Config,
 ) ([]api.Option, error) {
 	if !cfg.Controller.API.TLS.Enabled {
 		return nil, nil
 	}
 	tlsConfig, err := api.TLSConfig(
-		cfg.Controller.API.TLS, cfg.Controller.PKI.KeyDir,
+		ctx, p, cfg.Controller.API.TLS, cfg.Controller.PKI.KeyDir,
 		cfg.Controller.API.URL, cfg.Controller.UI.URL,
 	)
 	if err != nil {
@@ -357,4 +364,16 @@ func tlsOptions(
 	}
 
 	return []api.Option{api.WithTLS(tlsConfig)}, nil
+}
+
+// Pending is the audit entries of the controller of cfg that wait for its
+// audit log, such as of the certificates that it makes at its first start:
+// in controller.pki.key_dir, by the user controller. The metrics server of
+// the controller makes its certificate through it too, and New sends the
+// entries.
+func Pending(
+	cfg config.Config,
+	log *slog.Logger,
+) audit.Pending {
+	return audit.Pending{Dir: cfg.Controller.PKI.KeyDir, User: "controller", Log: log}
 }

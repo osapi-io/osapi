@@ -21,9 +21,10 @@
 package metrics
 
 import (
+	"context"
 	"fmt"
-	"log/slog"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 )
 
@@ -34,13 +35,15 @@ import (
 // serves the self-signed certificate name in keyDir, which it makes.
 // keyDirKey is the config key of keyDir, such as nats.server.key_dir: the
 // error names it when the certificate cannot be made there
-// (osapi-io/osapi#1551).
+// (osapi-io/osapi#1551). p keeps the audit entry of the certificate until
+// the process has its audit log, and the server logs to the log of p.
 func FromConfig(
+	ctx context.Context,
 	cfg config.MetricsServer,
 	keyDir string,
 	keyDirKey string,
 	name string,
-	log *slog.Logger,
+	p audit.Pending,
 ) (*Server, error) {
 	if !cfg.Enabled {
 		return nil, nil
@@ -49,7 +52,19 @@ func FromConfig(
 	// does not fall back to plain HTTP.
 	// Nothing pins a metrics certificate, so a renamed host makes a new one
 	// for its new name (osapi-io/osapi#1493).
-	t, err := cfg.TLS.WithCurrentSelfSigned(keyDir, name)
+	var t config.ServerTLS
+	write := func(context.Context) (err error) {
+		t, err = cfg.TLS.WithCurrentSelfSigned(keyDir, name)
+		return err
+	}
+	var err error
+	if cfg.TLS.NeedsSelfSigned(keyDir, name, true) {
+		certFile, _ := config.SelfSignedFiles(keyDir, name)
+		err = p.Make(ctx, "metrics.cert.create", certFile, "cert.create", name,
+			"file="+certFile, write)
+	} else {
+		err = write(ctx)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("metrics server: tls: %w: set %s to a directory that this user "+
 			"can write, or give the metrics server a tls.cert_file", err, keyDirKey)
@@ -58,7 +73,7 @@ func FromConfig(
 	if err != nil {
 		return nil, fmt.Errorf("metrics server: tls: %w", err)
 	}
-	s, err := New(cfg.Host, cfg.Port, log)
+	s, err := New(cfg.Host, cfg.Port, p.Log)
 	if err != nil {
 		return nil, err
 	}

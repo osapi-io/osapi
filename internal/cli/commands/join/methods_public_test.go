@@ -29,6 +29,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/url"
@@ -129,7 +130,12 @@ func (s *MethodsPublicTestSuite) deps() join.Deps {
 	cfg.Controller.API.URL = "https://osapi.example.com:8080/"
 	cfg.Controller.API.TLS.Enabled = true
 	cfg.Controller.PKI.KeyDir = s.T().TempDir()
-	_, err := api.TLSConfig(cfg.Controller.API.TLS, cfg.Controller.PKI.KeyDir)
+	_, err := api.TLSConfig(
+		context.Background(),
+		audit.Pending{Log: slog.New(slog.DiscardHandler)},
+		cfg.Controller.API.TLS,
+		cfg.Controller.PKI.KeyDir,
+	)
 	s.Require().NoError(err)
 	cfg.NATS.Enrollment.Bucket = "enrollment"
 

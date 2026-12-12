@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
@@ -78,12 +79,15 @@ func Components(
 	log := d.Logger.With("component", "agent")
 	// The metrics server is made before the NATS connection, so that
 	// nats-client records the calls of the agent on it.
+	// An agent host keeps no audit log: the certificate of its metrics has
+	// its span only.
 	ms, err := metrics.FromConfig(
+		ctx,
 		d.Config.Agent.Metrics,
 		d.Config.Agent.PKI.KeyDir,
 		"agent.pki.key_dir",
 		"agent-metrics",
-		log,
+		audit.Pending{Log: log},
 	)
 	if err != nil {
 		return command.Running{}, err

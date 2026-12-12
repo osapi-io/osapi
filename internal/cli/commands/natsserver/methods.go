@@ -88,7 +88,8 @@ func Components(
 	// The metrics server is made before the NATS connection, so that
 	// nats-client records the calls of the bus on it.
 	ms, err := metrics.FromConfig(
-		n.Server.Metrics, n.Server.KeyDir, "nats.server.key_dir", "nats-metrics", log,
+		ctx, n.Server.Metrics, n.Server.KeyDir, "nats.server.key_dir", "nats-metrics",
+		server.Pending(n.Server, log),
 	)
 	if err != nil {
 		return command.Running{}, err

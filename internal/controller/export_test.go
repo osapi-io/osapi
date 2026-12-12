@@ -271,11 +271,11 @@ func ExportTraceReader(
 	return traceReader(log, cfg)
 }
 
-// ExportTLSOptions calls tlsOptions.
+// ExportTLSOptions calls tlsOptions, with the journal of cfg.
 func ExportTLSOptions(
 	cfg config.Config,
 ) ([]api.Option, error) {
-	return tlsOptions(cfg)
+	return tlsOptions(context.Background(), Pending(cfg, slog.New(slog.DiscardHandler)), cfg)
 }
 
 // SetSeedTemplates swaps the template seeder, and returns a func that puts it
