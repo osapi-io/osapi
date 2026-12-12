@@ -68,6 +68,7 @@ export function GenericRowsResult({
     hostname: string;
     status?: RowStatus;
     error?: string;
+    changed: boolean;
     rows: Row[];
   }[] = [];
   for (const row of rows) {
@@ -77,10 +78,13 @@ export function GenericRowsResult({
         hostname: row.hostname,
         status: row.status,
         error: row.error,
+        changed: false,
         rows: [],
       };
       hosts.push(host);
     }
+    // A write that answers only changed has no row: its host keeps changed.
+    host.changed ||= row.changed === true;
     if (shown.some((c) => hasValue(row[c.name]))) host.rows.push(row);
   }
   const total = hosts.reduce((n, h) => n + h.rows.length, 0);
@@ -112,10 +116,10 @@ export function GenericRowsResult({
             : host.status === RowStatus.failed || host.error
               ? RowStatus.failed
               : RowStatus.ok;
-        const changed = host.rows.some((r) => r.changed === true);
         return (
           <div
             key={host.hostname}
+            data-host={host.hostname}
             className="border-b border-border/50 last:border-0"
           >
             <HostGroupHeader
@@ -125,7 +129,7 @@ export function GenericRowsResult({
                 status !== RowStatus.ok
                   ? status
                   : def.http_method !== "GET"
-                    ? changed
+                    ? host.changed
                       ? "changed"
                       : "unchanged"
                     : countOf(def, host.rows)
@@ -136,11 +140,14 @@ export function GenericRowsResult({
               status !== RowStatus.pending && (
                 <HostError>{host.error}</HostError>
               )}
-            {host.error && status === RowStatus.pending && (
-              <Text variant="muted" as="p" className="px-4 pb-2">
-                {host.error}
-              </Text>
-            )}
+            {/* A skipped host says why, as the CLI does under Details. */}
+            {host.error &&
+              (status === RowStatus.skipped ||
+                status === RowStatus.pending) && (
+                <Text variant="muted" as="p" className="px-4 pb-2">
+                  {host.error}
+                </Text>
+              )}
             {visible.map((r) => (
               <div
                 key={JSON.stringify(r)}
