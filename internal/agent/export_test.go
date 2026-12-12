@@ -426,10 +426,24 @@ func SetPreflightHost(
 	currentUser, readEnabled = current, enabled
 }
 
+// SetFileLabel overrides how preflight reads the SELinux label of a file.
+func SetFileLabel(
+	fn func(string) (string, error),
+) {
+	fileLabel = fn
+}
+
+// SelinuxLabel is the reader of the SELinux label of a file.
+var SelinuxLabel = selinuxLabel
+
+// Xattr is the reader of an extended attribute of a file.
+var Xattr = xattr
+
 // ResetPreflight restores what preflight reads from the host.
 func ResetPreflight() {
 	lookupGroupID = user.LookupGroupId
 	currentUser = user.Current
+	fileLabel = selinuxLabel
 	readEnabled = func() ([]string, error) {
 		return privileged.ReadEnabled(privileged.EnabledPath)
 	}

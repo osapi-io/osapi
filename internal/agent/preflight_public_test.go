@@ -24,9 +24,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +37,7 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/agent"
 	agentmocks "github.com/osapi-io/osapi/internal/agent/mocks"
@@ -105,12 +108,16 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 		enabled    []string
 		enabledErr error
 		pingErr    error
-		setup      func()
-		wantOK     bool
-		wantPass   []string
-		wantFatal  map[string]string
-		wantWarn   map[string]string
-		wantNone   []string
+		// cache is a file of the cache of zypper, and label how preflight
+		// reads its SELinux label.
+		cache     bool
+		label     func(string) (string, error)
+		setup     func()
+		wantOK    bool
+		wantPass  []string
+		wantFatal map[string]string
+		wantWarn  map[string]string
+		wantNone  []string
 	}{
 		{
 			name:     "when the agent user has no path to root, each check passes",
@@ -119,8 +126,50 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			wantOK:   true,
 			wantPass: []string{
 				"groups", "CapPrm", "CapEff", "CapAmb", "CapBnd",
-				"NoNewPrivs", "broker",
+				"NoNewPrivs", "broker", "zypp",
 			},
+		},
+		{
+			name:     "when a file of the cache of zypper has no label, it warns",
+			username: "osapi",
+			status:   clean,
+			cache:    true,
+			label: func(string) (string, error) {
+				return "system_u:object_r:unlabeled_t:s0", nil
+			},
+			wantOK: true,
+			wantWarn: map[string]string{
+				"zypp": "remove /var/tmp/zypp.tmp and run zypper clean --all",
+			},
+		},
+		{
+			name:     "when SELinux keeps the agent from the label of a file of the cache, it warns",
+			username: "osapi",
+			status:   clean,
+			cache:    true,
+			label:    func(string) (string, error) { return "", fs.ErrPermission },
+			wantOK:   true,
+			wantWarn: map[string]string{"zypp": "SELinux keeps the agent from"},
+		},
+		{
+			name:     "when each file of the cache of zypper has its label, it passes",
+			username: "osapi",
+			status:   clean,
+			cache:    true,
+			label: func(string) (string, error) {
+				return "system_u:object_r:rpm_var_cache_t:s0", nil
+			},
+			wantOK:   true,
+			wantPass: []string{"zypp"},
+		},
+		{
+			name:     "when the host has no SELinux, the cache of zypper passes",
+			username: "osapi",
+			status:   clean,
+			cache:    true,
+			label:    func(string) (string, error) { return "", errors.New("no data") },
+			wantOK:   true,
+			wantPass: []string{"zypp"},
 		},
 		{
 			name:     "when the user is not the agent user, each finding is a warning",
@@ -240,6 +289,14 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			if tc.setup != nil {
 				tc.setup()
 			}
+			if tc.cache {
+				s.Require().NoError(s.appFs.MkdirAll("/var/cache/zypp/raw/repo-oss", 0o755))
+				s.Require().NoError(s.appFs.WriteFile(
+					"/var/cache/zypp/raw/repo-oss/repomd.xml", []byte("x"), 0o644))
+			}
+			if tc.label != nil {
+				agent.SetFileLabel(tc.label)
+			}
 			broker := agentmocks.NewMockBroker(s.mockCtrl)
 			broker.EXPECT().Ping(gomock.Any()).Return(tc.pingErr)
 
@@ -278,6 +335,66 @@ func (s *PreflightPublicTestSuite) TestRunPreflight() {
 			for _, n := range tc.wantNone {
 				s.NotContains(byName, n)
 			}
+		})
+	}
+}
+
+func (s *PreflightPublicTestSuite) TestXattr() {
+	tests := []struct {
+		name         string
+		set          bool
+		validateFunc func(string, error)
+	}{
+		{
+			name: "when the file has the attribute, it is its value",
+			set:  true,
+			validateFunc: func(got string, err error) {
+				s.Require().NoError(err)
+				s.Equal("a value", got)
+			},
+		},
+		{
+			name: "when the file does not have it",
+			validateFunc: func(_ string, err error) {
+				s.Error(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join(s.T().TempDir(), "f")
+			s.Require().NoError(os.WriteFile(path, nil, 0o600))
+			if tc.set {
+				s.Require().NoError(unix.Lsetxattr(path, "user.osapi", []byte("a value\x00"), 0))
+			}
+
+			tc.validateFunc(agent.Xattr(path, "user.osapi"))
+		})
+	}
+}
+
+func (s *PreflightPublicTestSuite) TestSelinuxLabel() {
+	tests := []struct {
+		name string
+	}{
+		{name: "when the host has SELinux, a file has its label, and else none"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join(s.T().TempDir(), "f")
+			s.Require().NoError(os.WriteFile(path, nil, 0o600))
+
+			got, err := agent.SelinuxLabel(path)
+
+			if _, statErr := os.Stat("/sys/fs/selinux/enforce"); statErr == nil {
+				s.Require().NoError(err)
+				s.Contains(got, ":object_r:")
+
+				return
+			}
+			s.Error(err)
 		})
 	}
 }
