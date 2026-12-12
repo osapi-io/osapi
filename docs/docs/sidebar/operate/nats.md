@@ -95,16 +95,61 @@ Do these steps on the host of NATS and the controller.
    fingerprint of the certificate, and an agent refuses a server with a
    different certificate.
 
-1. As an option, encrypt the store on the disk:
+1. As an option, encrypt the store on the disk. Do this before the first start
+   of NATS, because NATS makes the key only for a store that has no stream.
+   Before the install, write `/etc/osapi/nats.yaml` with a key file in the
+   directory that the install makes for it. The install keeps a config that the
+   host has, so also give it the settings that the install writes:
 
-   ```bash
-   osapi pki key create --name jetstream -f /etc/osapi/osapi.yaml
+   ```yaml
+   nats:
+     server:
+       store_dir: /var/lib/osapi/nats
+       key_dir: /var/lib/osapi/nats/pki
+       url: tls://ops.example.com:4222
+       jetstream:
+         key_file: /var/lib/osapi/nats/pki/jetstream/jetstream.key
    ```
 
-   It writes the key to `nats.server.jetstream.key_file`. The server encrypts
-   the store with AES-256-GCM. Keep a copy of the key apart from the backup of
-   `nats.server.store_dir`: without it, the server cannot read the store and
-   does not start. osapi does not rotate this key.
+   At its first start, NATS makes a random key in the file, with mode 0640, and
+   encrypts the store with AES-256-GCM. The directory gives the key the group
+   `osapi-admin`, so `osapi pki key get --name jetstream` shows its ID with no
+   root. The audit log has the key as `key.create`, with the actor `system` and
+   the user `nats`, and never the key. When the file does not exist and the
+   store has streams, the server does not start: a new key cannot read the
+   streams, so osapi does not replace a lost key. Keep a copy of the key apart
+   from the backup of `nats.server.store_dir`: without it, the server cannot
+   read the store and does not start. osapi does not rotate this key.
+
+   To encrypt a store that already has streams, write the key yourself. At its
+   next start, NATS encrypts each stream and bucket of the plain store with the
+   key:
+
+   1. Stop NATS:
+
+      ```bash
+      sudo systemctl stop osapi-nats
+      ```
+
+   1. Write a random key of 32 bytes, as hex, with the owner `osapi-nats`, the
+      group `osapi-admin` and the mode 0640:
+
+      ```bash
+      key=/var/lib/osapi/nats/pki/jetstream/jetstream.key
+      openssl rand -hex 32 | sudo tee "$key" > /dev/null
+      sudo chown osapi-nats:osapi-admin "$key"
+      sudo chmod 0640 "$key"
+      ```
+
+   1. Set `nats.server.jetstream.key_file` to that file in
+      `/etc/osapi/nats.yaml`, and start NATS:
+
+      ```bash
+      sudo systemctl start osapi-nats
+      ```
+
+   Keep a copy of the key before you start NATS. After the start, the store is
+   encrypted, and a lost key makes it unreadable.
 
    A store that an osapi before osapi-io/osapi#1528 encrypted uses
    ChaCha20-Poly1305, and the server does not open it with AES-256-GCM. Stop

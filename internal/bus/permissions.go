@@ -46,7 +46,8 @@ const (
 	// answers, its registration, its facts and its state.
 	RoleAgent Role = "agent"
 	// RoleSetup makes and updates each stream and bucket: osapi nats setup,
-	// and the embedded server, which also writes its own registration.
+	// and the embedded server, which also writes its own registration and
+	// the audit entry of the JetStream key that it makes.
 	RoleSetup Role = "setup"
 	// RoleJoin is the bootstrap user of a join over NATS: it can send the
 	// join request and get its reply, and nothing else. The join string
@@ -135,6 +136,9 @@ func RolePermissions(
 			p.admin(s)
 		}
 		p.kv(n.registry)
+		// The embedded server writes the audit entry of the JetStream key
+		// that it makes at its first start.
+		p.add("", n.auditSubject, ".>")
 	default:
 		return Permissions{}, fmt.Errorf("%w: %q", ErrRole, role)
 	}

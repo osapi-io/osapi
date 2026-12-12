@@ -24,9 +24,14 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -35,11 +40,16 @@ import (
 	"github.com/avfs/avfs/vfs/osfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	natsembedded "github.com/osapi-io/nats-server/pkg/server"
+	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsauth"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
@@ -96,6 +106,13 @@ func New(
 	}
 	// The server's own connection trusts its own certificate.
 	selfTLS := config.SelfClient(opts.TLSConfig)
+	madeKey, err := selfMadeJetStreamKey(ctx, sc)
+	if err != nil {
+		return nil, fmt.Errorf("NATS server: %w", err)
+	}
+	if madeKey {
+		log.Info("made the JetStream key", slog.String("path", sc.JetStream.KeyFile))
+	}
 	opts.JetStreamKey, err = bus.JetStreamKey(sc.JetStream)
 	if err != nil {
 		return nil, err
@@ -133,6 +150,14 @@ func New(
 		s.Stop()
 
 		return nil, fmt.Errorf("set up JetStream: %w", err)
+	}
+	// The audit stream did not exist when the server made the key: the
+	// store had no stream.
+	if madeKey && cfg.Audit.Stream != "" {
+		recordKey(ctx, log, audit.NewStreamStore(log, nc,
+			job.ApplyNamespaceToInfraName(sc.Namespace, cfg.Audit.Stream),
+			job.ApplyNamespaceToSubjects(sc.Namespace, cfg.Audit.Subject),
+		), sc.JetStream.KeyFile)
 	}
 
 	log.Info(
@@ -255,3 +280,68 @@ var (
 	natsauthOperator       = natsauth.Operator
 	natsauthUpdateOperator = natsauth.UpdateOperator
 )
+
+// tracerName is the tracer of the spans of the server.
+const tracerName = "osapi-nats-server"
+
+// selfMadeJetStreamKey makes a random key in nats.server.jetstream.key_file
+// at the first start of the server, with mode 0640, when the file does not
+// exist, and reports whether it made one. The install's directory of the key
+// gives it the admin group. It makes a key only for a store with no stream:
+// a new key cannot read the streams of a store, so a lost key is an error,
+// and never replaced in silence. Its span names the file, never the key.
+func selfMadeJetStreamKey(
+	ctx context.Context,
+	sc config.NATSServer,
+) (made bool, err error) {
+	file := sc.JetStream.KeyFile
+	if file == "" {
+		return false, nil
+	}
+	// bus.JetStreamKey reads a file that is there, or says why it cannot.
+	if _, err := hostFS.Stat(file); !errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	// nats-server keeps each stream in jetstream/<account>/streams/<stream>
+	// of its store.
+	streams, err := hostFS.Glob(filepath.Join(sc.StoreDir, "jetstream", "*", "streams", "*"))
+	if err != nil {
+		return false, fmt.Errorf("read the store %s: %w", sc.StoreDir, err)
+	}
+	if len(streams) > 0 {
+		return false, fmt.Errorf("the JetStream key file %s does not exist, and the store in %s "+
+			"has streams: NATS makes a key only for a store with no stream, so that a lost key "+
+			"is not replaced; put the key of the store in the file", file, sc.StoreDir)
+	}
+	ctx, span := opspan.Root(ctx, tracerName, "nats.jetstream_key.create",
+		attribute.String("osapi.path", file))
+	defer func() { _ = opspan.End(span, err) }()
+	raw := make([]byte, 32)
+	// It returns no error: since Go 1.24, rand.Read stops the process instead.
+	_, _ = rand.Read(raw)
+	key := []byte(hex.EncodeToString(raw) + "\n")
+	if err := atomicfile.Write(ctx, hostFS, file, key, 0o640); err != nil {
+		return false, fmt.Errorf("make the JetStream key: %w", err)
+	}
+
+	return true, nil
+}
+
+// recordKey writes to w the audit entry of the JetStream key that the
+// server made in file: its name and its file, never the key. The key is
+// made, so an entry that is not written is a warning in the log.
+func recordKey(
+	ctx context.Context,
+	log *slog.Logger,
+	w audit.Writer,
+	file string,
+) {
+	e := audit.Change(ctx, audit.ActorSystem, "nats", "key.create", "jetstream",
+		http.StatusOK, "file="+file)
+	if err := w.Write(ctx, e); err != nil {
+		log.Warn("the JetStream key that NATS made is not in the audit log",
+			slog.String("path", file),
+			slog.String("error", err.Error()),
+		)
+	}
+}

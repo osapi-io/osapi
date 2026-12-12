@@ -64,6 +64,14 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.audits = nil
 }
 
+// jetStreamKey writes the key of the JetStream store, as NATS makes it at
+// its first start.
+func (s *MethodsPublicTestSuite) jetStreamKey() {
+	s.Require().NoError(s.fs.MkdirAll("/nats", 0o750))
+	s.Require().
+		NoError(s.fs.WriteFile("/nats/js.key", []byte(strings.Repeat("ab", 32)+"\n"), 0o640))
+}
+
 // deps is a host with each kind of key in the config: the controller's
 // and the agent's in their key directories, a JetStream key file, a vault
 // with a key file, one with a key in a variable, one with neither, and a
@@ -172,7 +180,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 	s.Run("each key that osapi made, with its fingerprint or its ID, never the key", func() {
 		d := s.deps()
-		for _, n := range []string{"controller", "agent", "jetstream", "vault:default"} {
+		s.jetStreamKey()
+		for _, n := range []string{"controller", "agent", "vault:default"} {
 			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
 			s.Require().NoError(err)
 		}
@@ -244,7 +253,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 	s.Run("a file that this user cannot read is a row with no access, not an error", func() {
 		d := s.deps()
-		for _, n := range []string{"controller", "agent", "jetstream", "vault:default"} {
+		s.jetStreamKey()
+		for _, n := range []string{"controller", "agent", "vault:default"} {
 			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
 			s.Require().NoError(err)
 		}
@@ -317,8 +327,13 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		},
 		{
 			name:    "a key that is not on this host names create",
+			in:      "controller",
+			wantErr: "controller is not on this host: controller; make it with osapi pki key create --name controller: not made",
+		},
+		{
+			name:    "a JetStream key that is not on this host names the first start of NATS",
 			in:      "jetstream",
-			wantErr: "jetstream is not on this host: nats; make it with osapi pki key create --name jetstream: not made",
+			wantErr: "jetstream is not on this host: nats; NATS makes it at its first start: not made",
 		},
 		{
 			name:    "a name that no key has",
@@ -357,17 +372,19 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		check   func(pkikey.Key)
 	}{
 		{
-			name: "the JetStream key, audited by its ID",
-			in:   "jetstream",
+			name: "a vault key, audited by its ID",
+			in:   "vault:default",
 			check: func(k pkikey.Key) {
 				s.Equal(pkikey.StateOK, k.State)
-				st, err := s.fs.Stat("/nats/js.key")
-				s.Require().NoError(err)
-				s.Equal("-rw-r-----", st.Mode().Perm().String())
 				s.Require().Len(s.audits, 1)
 				s.Equal("key.create", s.audits[0].Action)
 				s.Equal("key_id="+k.KeyID, s.audits[0].RequestSummary)
 			},
+		},
+		{
+			name:    "the JetStream key is refused: NATS makes it",
+			in:      "jetstream",
+			wantErr: "jetstream: osapi pki key create does not make this key: NATS makes it at its first start",
 		},
 		{
 			name: "the two keys of the agent, by the name of either",
@@ -396,19 +413,6 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			check: func(k pkikey.Key) { s.Equal(1, k.Keys) },
 		},
 		{
-			name: "a key that is there is refused, with what to do instead",
-			in:   "jetstream",
-			setup: func(d *pkikey.Deps) {
-				_, err := pkikey.Create(
-					context.Background(),
-					*d,
-					pkikey.CreateInput{Name: "jetstream"},
-				)
-				s.Require().NoError(err)
-			},
-			wantErr: "jetstream: the key exists: a new key makes each stream and bucket",
-		},
-		{
 			name: "the agent's keys that are there name rotate",
 			in:   "agent",
 			setup: func(*pkikey.Deps) {
@@ -428,33 +432,12 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		},
 		{
 			name: "a key that cannot be read is not replaced",
-			in:   "jetstream",
+			in:   "vault:default",
 			setup: func(*pkikey.Deps) {
-				s.Require().NoError(s.fs.MkdirAll("/nats", 0o700))
-				s.Require().NoError(s.fs.WriteFile("/nats/js.key", []byte("\n"), 0o600))
+				s.Require().NoError(s.fs.MkdirAll("/v", 0o700))
+				s.Require().NoError(s.fs.WriteFile("/v/default.key", []byte("\n"), 0o600))
 			},
-			wantErr: "jetstream is unreadable: /nats/js.key is empty: osapi does not replace a key that it cannot read",
-		},
-		{
-			name:    "a JetStream store with no key_file",
-			in:      "jetstream",
-			setup:   func(d *pkikey.Deps) { d.Config.NATS.Server.JetStream.KeyFile = "" },
-			wantErr: "nats.server.jetstream.key_file is not set",
-		},
-		{
-			name: "random bytes that cannot be read",
-			in:   "jetstream",
-			setup: func(*pkikey.Deps) {
-				s.T().
-					Cleanup(pkikey.SetRandRead(func([]byte) (int, error) { return 0, errors.New("no entropy") }))
-			},
-			wantErr: "make the key: no entropy",
-		},
-		{
-			name:    "a JetStream key file that cannot be written",
-			in:      "jetstream",
-			setup:   func(d *pkikey.Deps) { d.FS = failing(s.fs, avfs.FnRename) },
-			wantErr: "write /nats/js.key: ",
+			wantErr: "osapi does not replace a key that it cannot read",
 		},
 		{
 			name:    "a vault with no key_file",

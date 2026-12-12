@@ -548,6 +548,21 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			// NATS makes the JetStream key in it at its first start, and
+			// pki key list reads it as the admin.
+			name: "when it installs NATS, the admin group reads the directory of the JetStream key",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Component{install.NATS},
+				Binary:     bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi-nats:osapi-admin 2750",
+					deployed["/var/lib/osapi/nats/pki/jetstream#owner"])
+			},
+		},
+		{
 			name: "when the binary is new, it restarts each running component",
 			host: host{
 				files: natsReady, ping: "0 2147483647",

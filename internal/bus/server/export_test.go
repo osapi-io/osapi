@@ -91,3 +91,7 @@ func ExportWait(
 ) {
 	(&Server{log: log}).wait(ctx, done, what)
 }
+
+// ExportRecordKey exposes recordKey for testing: the write of its entry
+// fails only when the audit stream does.
+var ExportRecordKey = recordKey
