@@ -599,18 +599,18 @@ func (sc scaffold) behaviorTestFile() *jen.File {
 
 	f.Type().Id(suite).Struct(jen.Qual(suitePath, "Suite"))
 	f.Line()
-	suiteMethod(f, suite, "TestBehavior",
+	suiteMethod(f, suite, "TestBehavior", oneRow("the behavior is registered and valid",
 		s("Same", def.Clone(), jen.Qual(behaviorPath, "Lookup").Call(jen.Lit(sc.name))),
 		s("Empty", jen.Qual(behaviorPath, "ValidateBehavior").Call(def.Clone())),
-	)
+	)...)
 	f.Line()
 	comments(f,
 		"TestExamples runs every example and refusal on a fake host with each",
 		"platform's provider, through the methods, and checks what each changes.",
 	)
-	suiteMethod(f, suite, "TestExamples",
+	suiteMethod(f, suite, "TestExamples", oneRow("each example holds on each platform",
 		jen.Qual(behaviortestPath, "Run").Call(s("T"), def.Clone()),
-	)
+	)...)
 	suiteRunner(f, suite)
 
 	return f
@@ -627,6 +627,27 @@ func table(
 	}
 
 	return jen.Id("tests").Op(":=").Index().Struct(fields...).Add(multi("{", "}", rows...))
+}
+
+// oneRow is a table test of one validateFunc row: its name, and the
+// checks that run as its subtest.
+func oneRow(
+	name string,
+	body ...jen.Code,
+) []jen.Code {
+	return []jen.Code{
+		table(
+			[]jen.Code{jen.Id("name").String(), jen.Id("validateFunc").Func().Params()},
+			[]jen.Code{
+				field("name", jen.Lit(name)),
+				field("validateFunc", jen.Func().Params().Block(body...)),
+			},
+		),
+		jen.Line(),
+		jen.For(jen.List(jen.Id("_"), jen.Id("tc")).Op(":=").Range().Id("tests")).Block(
+			s("Run", jen.Id("tc").Dot("name"), jen.Id("tc").Dot("validateFunc")),
+		),
+	}
 }
 
 // eachCase runs body as a subtest for each case of the table.

@@ -35,8 +35,22 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(command.Behavior, behavior.Lookup("command"))
-	s.Empty(behavior.ValidateBehavior(command.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(command.Behavior, behavior.Lookup("command"))
+				s.Empty(behavior.ValidateBehavior(command.Behavior))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestPermissions: exec is command:execute and admin only, and shell is
@@ -74,7 +88,21 @@ func (s *BehaviorPublicTestSuite) TestPermissions() {
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), command.Behavior)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each example holds on each platform",
+			validateFunc: func() {
+				behaviortest.Run(s.T(), command.Behavior)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestBehaviorPublicTestSuite(t *testing.T) {
