@@ -40,6 +40,7 @@ const (
 	RuleValue   = "value"
 	RuleSetting = "setting"
 	RuleBucket  = "bucket"
+	RuleURLs    = "urls"
 	RuleVault   = "vault"
 	// RuleReference is the rule of a reference, secret://<vault>/<key>, in
 	// a secret field of the config.
@@ -75,6 +76,11 @@ var Checks = guide.Checks{
 		Rule:     RuleBucket,
 		Requires: "Each NATS bucket has its own name. A shared bucket mixes the keys of two roles.",
 		Fix:      "Give one of the two keys that the message names a different bucket.",
+	},
+	{
+		Rule:     RuleURLs,
+		Requires: "Each list of NATS URLs, controller.nats.urls, agent.nats.urls and controller.join.urls, has one scheme. tls:// goes with tls.enabled: true of its connection. A URL has no user and no password.",
+		Fix:      "Give each URL of the list the scheme of the others, set tls.enabled to agree with it, and give a user or a password in auth.",
 	},
 	{
 		Rule:     RuleVault,

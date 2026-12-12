@@ -83,12 +83,13 @@ func (s *TypesPublicTestSuite) TestJoinUsers() {
 	}
 }
 
-func (s *TypesPublicTestSuite) TestJoinURL() {
+func (s *TypesPublicTestSuite) TestJoinURLs() {
 	var c config.Config
+	s.Empty(c.JoinURLs())
 	c.NATS.Server.URL = "tls://hub:4222"
-	s.Equal("tls://hub:4222", c.JoinURL())
-	c.Controller.Join.URL = "nats://edge:4222"
-	s.Equal("nats://edge:4222", c.JoinURL())
+	s.Equal([]string{"tls://hub:4222"}, c.JoinURLs())
+	c.Controller.Join.URLs = []string{"nats://edge-1:4222", "nats://edge-2:4222"}
+	s.Equal([]string{"nats://edge-1:4222", "nats://edge-2:4222"}, c.JoinURLs())
 }
 
 func TestTypesPublicTestSuite(

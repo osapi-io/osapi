@@ -406,7 +406,7 @@ func (s *EnrollmentPublicTestSuite) TestRevocationConnect() {
 	})
 	s.Run("a server that is not there is an error", func() {
 		var cfg config.Config
-		cfg.Controller.NATS = config.NATSConnection{Host: "127.0.0.1", Port: 1}
+		cfg.Controller.NATS = config.NATSConnection{URLs: []string{"nats://127.0.0.1:1"}}
 		cfg.Controller.Join.Revocation.SystemCredsFile = filepath.Join(
 			s.T().TempDir(),
 			"system.creds",

@@ -34,9 +34,9 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[Input, Output]("setup").
 		Short("Create osapi's streams and buckets on a NATS server").
-		Long("It connects as the controller does, with `controller.nats`: its host,\n"+
-			"port, namespace and auth. Run it one time before you start the controller\n"+
-			"and the agents with that server.\n\n"+
+		Long("It connects as the controller does, with `controller.nats`: its URLs,\n"+
+			"namespace and auth. Run it one time before you start the controller and\n"+
+			"the agents with that server.\n\n"+
 			"Run it again after you change the settings of a stream or a bucket. Each\n"+
 			"stream and bucket is created or updated to match the config, so running it\n"+
 			"again changes nothing. `osapi nats start` does the same for the\n"+

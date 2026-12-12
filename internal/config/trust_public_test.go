@@ -21,6 +21,7 @@
 package config_test
 
 import (
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -45,11 +46,11 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 		c.NATS.Server.KeyDir = "/var/osapi/pki"
 		c.Controller.Client.URL = "https://localhost:8080"
 		c.Controller.NATS = config.NATSConnection{
-			Host: "localhost",
+			URLs: []string{"tls://localhost:4222"},
 			TLS:  config.ClientTLS{Enabled: true},
 		}
 		c.Agent.NATS = config.NATSConnection{
-			Host: "127.0.0.1",
+			URLs: []string{"tls://127.0.0.1:4222"},
 			TLS:  config.ClientTLS{Enabled: true},
 		}
 
@@ -63,10 +64,10 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 		c.NATS.Server.KeyDir = "/etc/osapi/pki"
 		c.NATS.Server.Auth = config.NATSServerAuth{Type: "operator"}
 		c.Controller.NATS = config.NATSConnection{
-			Host: "localhost",
+			URLs: []string{"tls://localhost:4222"},
 			Auth: config.NATSAuth{Type: "none"},
 		}
-		c.Agent.NATS = config.NATSConnection{Host: "127.0.0.1"}
+		c.Agent.NATS = config.NATSConnection{URLs: []string{"tls://127.0.0.1:4222"}}
 
 		return c
 	}
@@ -99,8 +100,8 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 			config: local,
 			change: func(c *config.Config) {
 				c.Controller.Client.URL = "https://controller.example.com:8080"
-				c.Controller.NATS.Host = "nats.example.com"
-				c.Agent.NATS.Host = "::1"
+				c.Controller.NATS.URLs = []string{"tls://nats.example.com:4222"}
+				c.Agent.NATS.URLs = []string{"tls://[::1]:4222"}
 			},
 			validateFunc: cas("", "", "/var/osapi/pki/tls/nats.crt"),
 		},
@@ -174,7 +175,7 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 			config: operator,
 			change: func(c *config.Config) {
 				c.Controller.NATS.Auth = config.NATSAuth{Type: "user_pass", Username: "ctl"}
-				c.Agent.NATS.Host = "nats.example.com"
+				c.Agent.NATS.URLs = []string{"tls://nats.example.com:4222"}
 				c.Controller.Join.Callout.IssuerKeyFile = "/etc/osapi/issuer.nk"
 			},
 			validateFunc: func(got config.Config) {
@@ -277,6 +278,55 @@ func (s *TrustPublicTestSuite) TestNATSControllerNextKey() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, config.NATSControllerNextKey(tc.keyDir))
+		})
+	}
+}
+
+func (s *TrustPublicTestSuite) TestSplitNATSJoin() {
+	tests := []struct {
+		name         string
+		join         string
+		validateFunc func(scheme string, servers []string, q url.Values, ok bool)
+	}{
+		{
+			name: "when the string names servers, with an IPv6 address after the first, it has each",
+			join: "tls://nats-1.example.com:4222,[2001:db8::2]:4222?token=t&ns=osapi",
+			validateFunc: func(scheme string, servers []string, q url.Values, ok bool) {
+				s.Require().True(ok)
+				s.Equal("tls", scheme)
+				s.Equal([]string{"nats-1.example.com:4222", "[2001:db8::2]:4222"}, servers)
+				s.Equal("t", q.Get("token"))
+				s.True(
+					config.IsNATSJoin("tls://nats-1.example.com:4222,[2001:db8::2]:4222?token=t"),
+				)
+			},
+		},
+		{
+			name: "when the scheme is not nats or tls, it is not a join for NATS",
+			join: "https://osapi.example.com:8080?token=t",
+			validateFunc: func(_ string, _ []string, _ url.Values, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name: "when the string has no server, it is not a join for NATS",
+			join: "nats://?token=t",
+			validateFunc: func(_ string, _ []string, _ url.Values, ok bool) {
+				s.False(ok)
+			},
+		},
+		{
+			name: "when the query does not parse, it is not a join for NATS",
+			join: "nats://hub:4222?token=%zz",
+			validateFunc: func(_ string, _ []string, _ url.Values, ok bool) {
+				s.False(ok)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(config.SplitNATSJoin(tc.join))
 		})
 	}
 }

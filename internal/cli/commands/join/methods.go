@@ -32,6 +32,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -75,7 +76,7 @@ func store(
 
 // errNoNATSURL is the error of a NATS join with no address of NATS.
 var errNoNATSURL = errors.New(
-	"a join over NATS needs controller.join.url or nats.server.url: the address that an agent joins at",
+	"a join over NATS needs controller.join.urls or nats.server.url: the addresses that an agent joins at",
 )
 
 // errNATSFingerprint is a tls:// server whose certificate create could not read.
@@ -101,12 +102,7 @@ var natsFingerprint = func(
 	// of the command.
 	nc, err := bus.Dial(ctx, slog.New(slog.DiscardHandler), opts)
 	if err != nil {
-		return "", fmt.Errorf(
-			"%w at tls://%s: %w",
-			errNATSFingerprint,
-			net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port)),
-			err,
-		)
+		return "", fmt.Errorf("%w at %s: %w", errNATSFingerprint, strings.Join(opts.URLs, ","), err)
 	}
 	bus.Close(nc)
 
@@ -114,28 +110,40 @@ var natsFingerprint = func(
 }
 
 // natsJoin is what makes the join string of a token for a join over NATS:
-// nats|tls://host:port?token=&user=&pass=&fp=&ns=. It checks the settings,
-// and reads the server's certificate, before a token is made.
+// nats|tls://host:port,host:port?token=&user=&pass=&fp=&ns=, with each server
+// of controller.join.urls in the authority. It checks the settings, and
+// reads the server's certificate, before a token is made.
 func natsJoin(
 	ctx context.Context,
 	d Deps,
 	expires time.Time,
 ) (func(token string) string, error) {
-	raw := d.Config.JoinURL()
-	u, err := url.Parse(raw)
-	if raw == "" || err != nil || u.Host == "" {
+	raws := d.Config.JoinURLs()
+	if len(raws) == 0 {
 		return nil, errNoNATSURL
 	}
-	q := url.Values{}
-	// The probe of the certificate and the agent dial the port of the URL,
+	// The probe of the certificate and the agent dial the port of each URL,
 	// or the port of NATS when the URL has none, as nats.go does. The join
-	// string names it: the agent refuses a string with no port.
-	port := nats.DefaultPort
-	if p := u.Port(); p != "" {
-		// url.Parse refuses a port that is not digits.
-		port, _ = strconv.Atoi(p)
+	// string names it: the agent refuses a string with no port. The
+	// validation of the config gives the URLs one scheme.
+	var scheme string
+	hostPorts := make([]string, 0, len(raws))
+	urls := make([]string, 0, len(raws))
+	for _, raw := range raws {
+		u, err := url.Parse(raw)
+		if err != nil || u.Hostname() == "" {
+			return nil, errNoNATSURL
+		}
+		port := u.Port()
+		if port == "" {
+			port = strconv.Itoa(nats.DefaultPort)
+		}
+		scheme = u.Scheme
+		hostPorts = append(hostPorts, net.JoinHostPort(u.Hostname(), port))
+		urls = append(urls, scheme+"://"+hostPorts[len(hostPorts)-1])
 	}
-	opts := &natsclient.Options{Host: u.Hostname(), Port: port, Name: "osapi-join-token"}
+	q := url.Values{}
+	opts := &natsclient.Options{URLs: urls, Name: "osapi-join-token"}
 	if d.Config.Controller.Join.SigningKeyFile != "" {
 		creds, err := bootstrapCreds(d, expires)
 		if err != nil {
@@ -161,7 +169,7 @@ func natsJoin(
 	// The string carries the namespace also when it is empty: an agent
 	// takes its own config's only when the string has none (#1563).
 	q.Set("ns", d.Config.Controller.NATS.Namespace)
-	if u.Scheme == "tls" {
+	if scheme == "tls" {
 		fp, err := natsFingerprint(ctx, opts)
 		if err != nil {
 			return nil, err
@@ -172,12 +180,7 @@ func natsJoin(
 	return func(token string) string {
 		q.Set("token", token)
 
-		return fmt.Sprintf(
-			"%s://%s?%s",
-			u.Scheme,
-			net.JoinHostPort(opts.Host, strconv.Itoa(opts.Port)),
-			q.Encode(),
-		)
+		return fmt.Sprintf("%s://%s?%s", scheme, strings.Join(hostPorts, ","), q.Encode())
 	}, nil
 }
 

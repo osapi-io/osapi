@@ -79,7 +79,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 							SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
 						},
 					},
-					NATS: config.NATSConnection{Port: 4222},
+					NATS: config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 				},
 				NATS: config.NATS{
 					Stream:   config.NATSStream{Name: "JOBS", Subjects: "jobs.>"},
@@ -87,7 +87,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 					Registry: config.NATSRegistry{Bucket: "agent-registry"},
 				},
 				Agent: config.AgentConfig{
-					NATS:    config.NATSConnection{Port: 4222},
+					NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 					MaxJobs: 10,
 					Conditions: config.AgentConditions{
 						MemoryPressureThreshold: 90,
@@ -167,7 +167,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 							}, // 32 characters
 						},
 					},
-					NATS: config.NATSConnection{Port: 4222},
+					NATS: config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 				},
 				NATS: config.NATS{
 					Stream:   config.NATSStream{Name: "JOBS", Subjects: "jobs.>"},
@@ -175,7 +175,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 					Registry: config.NATSRegistry{Bucket: "agent-registry"},
 				},
 				Agent: config.AgentConfig{
-					NATS:    config.NATSConnection{Port: 4222},
+					NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 					MaxJobs: 10,
 					Conditions: config.AgentConditions{
 						MemoryPressureThreshold: 90,
@@ -281,6 +281,57 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			validateFunc: func(err error) {
 				s.Require().Error(err)
 				s.Contains(strings.ToLower(err.Error()), "username")
+			},
+		},
+		{
+			name: "when a list of NATS URLs has one scheme and agrees with tls passes",
+			config: closedSet(func(c *config.Config) {
+				c.Controller.NATS.TLS.Enabled = true
+				c.Controller.NATS.URLs = []string{
+					"tls://nats-1.example.com:4222", "tls://nats-2.example.com:4222",
+				}
+			}),
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when a list of NATS URLs mixes schemes fails",
+			config: closedSet(func(c *config.Config) {
+				c.Controller.Join.URLs = []string{
+					"tls://nats-1.example.com:4222", "nats://nats-2.example.com:4222",
+				}
+			}),
+			validateFunc: func(err error) {
+				s.ErrorContains(
+					err,
+					"controller.join.urls: nats://nats-2.example.com:4222 has the scheme nats",
+				)
+				s.Equal(config.RuleURLs, config.RuleOf(err))
+			},
+		},
+		{
+			name: "when a tls:// URL has tls.enabled off fails",
+			config: closedSet(func(c *config.Config) {
+				c.Agent.NATS.URLs = []string{"tls://nats-1.example.com:4222"}
+			}),
+			validateFunc: func(err error) {
+				s.ErrorContains(
+					err,
+					"agent.nats.urls: tls://nats-1.example.com:4222 and tls.enabled: false do not agree",
+				)
+			},
+		},
+		{
+			name: "when a NATS URL has a user fails",
+			config: closedSet(func(c *config.Config) {
+				c.Controller.NATS.URLs = []string{"nats://alice:secret@nats-1.example.com:4222"}
+			}),
+			validateFunc: func(err error) {
+				s.ErrorContains(
+					err,
+					"controller.nats.urls: the URL of nats-1.example.com:4222 has a user",
+				)
 			},
 		},
 		{
@@ -594,7 +645,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 						SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
 					},
 				},
-				NATS: config.NATSConnection{Port: 4222},
+				NATS: config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 			},
 			NATS: config.NATS{
 				Stream:   config.NATSStream{Name: "JOBS", Subjects: "jobs.>"},
@@ -602,7 +653,7 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 				Registry: config.NATSRegistry{Bucket: "agent-registry"},
 			},
 			Agent: config.AgentConfig{
-				NATS:    config.NATSConnection{Port: 4222},
+				NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 				MaxJobs: 10,
 				Conditions: config.AgentConditions{
 					MemoryPressureThreshold: 90,
@@ -721,11 +772,11 @@ func (s *ConfigPublicTestSuite) validConfig(
 					SigningKeys: []config.SigningKey{{ID: "test", Key: testSigningKey}},
 				},
 			},
-			NATS: config.NATSConnection{Port: 4222},
+			NATS: config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 		},
 		NATS: nats,
 		Agent: config.AgentConfig{
-			NATS:    config.NATSConnection{Port: 4222},
+			NATS:    config.NATSConnection{URLs: []string{"nats://localhost:4222"}},
 			MaxJobs: 10,
 			Conditions: config.AgentConditions{
 				MemoryPressureThreshold: 90,

@@ -26,8 +26,7 @@ type Input struct{}
 // Output is the server that setup prepared.
 type Output struct {
 	_         struct{} `title:"NATS"`
-	Host      string   `json:"host"`
-	Port      int      `json:"port"`
+	URLs      []string `json:"urls"`
 	Namespace string   `json:"namespace"`
 	Auth      string   `json:"auth"`
 }

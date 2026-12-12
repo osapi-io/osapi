@@ -96,6 +96,14 @@ func NATSConfigBody(
 	return string(natsConfig(url).body)
 }
 
+// AgentConfigBody is the body of the config of an agent, for a test.
+func AgentConfigBody(
+	join string,
+	labels map[string]string,
+) string {
+	return string(agentConfig(join, labels).body)
+}
+
 // SetPolicyText sets the SELinux module of osapi and the AppArmor
 // profile of the agent, and returns a function
 // that puts it back.

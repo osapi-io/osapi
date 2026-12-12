@@ -74,7 +74,8 @@ func yamlValue(
 ) string {
 	data, _ := yaml.Marshal(plain(reflect.ValueOf(v)))
 	out := strings.TrimSuffix(string(data), "\n")
-	if !strings.Contains(out, "\n") {
+	// A list of one item is one line too, and goes in a block.
+	if !strings.Contains(out, "\n") && !strings.HasPrefix(out, "- ") {
 		return " " + out
 	}
 	lines := strings.Split(out, "\n")

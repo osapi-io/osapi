@@ -279,7 +279,9 @@ func controllerConfig(
 		controller["ui"] = map[string]any{"url": url}
 		// The join string of each agent carries where it reaches NATS:
 		// the host of the URL, on the port of NATS.
-		join["url"] = natsURL(url)
+		if u := natsURL(url); u != "" {
+			join["urls"] = []string{u}
+		}
 	}
 	if creds {
 		path := func(name string) string { return filepath.Join(controllerAuth, name) }

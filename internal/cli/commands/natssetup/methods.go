@@ -24,6 +24,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -51,11 +52,11 @@ func Setup(
 		n.Namespace,
 		d.Config.NATS,
 	); err != nil {
-		return Output{}, fmt.Errorf("set up JetStream on %s:%d: %w", n.Host, n.Port, err)
+		return Output{}, fmt.Errorf("set up JetStream on %s: %w", strings.Join(n.URLs, ","), err)
 	}
 
-	audit.RecordLocal(ctx, d.Audit, "nats.setup", fmt.Sprintf("%s:%d", n.Host, n.Port),
+	audit.RecordLocal(ctx, d.Audit, "nats.setup", strings.Join(n.URLs, ","),
 		"namespace="+n.Namespace)
 
-	return Output{Host: n.Host, Port: n.Port, Namespace: n.Namespace, Auth: n.Auth.Type}, nil
+	return Output{URLs: n.URLs, Namespace: n.Namespace, Auth: n.Auth.Type}, nil
 }

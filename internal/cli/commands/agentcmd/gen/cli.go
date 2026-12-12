@@ -41,7 +41,7 @@ var agentRescueCmd = &cobra.Command{
 }
 
 func init() {
-	config.BindFlags(agentStartCmd.Flags(), "agent.nats.host", "agent.nats.port", "agent.nats.client_name", "agent.hostname", "agent.max_jobs", "agent.consumer.max_deliver", "agent.consumer.ack_wait", "agent.consumer.max_ack_pending", "agent.consumer.replay_policy", "agent.consumer.back_off", "agent.consumer.inactive_threshold")
+	config.BindFlags(agentStartCmd.Flags(), "agent.nats.urls", "agent.nats.client_name", "agent.hostname", "agent.max_jobs", "agent.consumer.max_deliver", "agent.consumer.ack_wait", "agent.consumer.max_ack_pending", "agent.consumer.replay_policy", "agent.consumer.back_off", "agent.consumer.inactive_threshold")
 	agentRescueCmd.Flags().String("job", "", "The job whose pending change to roll back")
 	agentRescueCmd.Flags().Bool("all", false, "Roll back each pending change, as the boot does")
 	agentRescueCmd.Flags().Bool("wait", false, "Wait until the rescue time of the job, then roll it back, as the rescue unit does")

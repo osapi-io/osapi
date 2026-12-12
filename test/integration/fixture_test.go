@@ -172,8 +172,8 @@ func newFixture(
 		fmt.Sprintf("OSAPI_NATS_SERVER_URL=tls://localhost:%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_PORT=%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
-		fmt.Sprintf("OSAPI_AGENT_NATS_PORT=%d", natsPort),
+		fmt.Sprintf("OSAPI_CONTROLLER_NATS_URLS=tls://localhost:%d", natsPort),
+		fmt.Sprintf("OSAPI_AGENT_NATS_URLS=tls://localhost:%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", filepath.Join(dir, "pki", "controller")),
 		// The key directory of the fixture's host agent; startAgent gives
 		// each other agent its own, which the last value in the environment

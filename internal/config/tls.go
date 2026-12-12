@@ -22,6 +22,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -70,14 +71,15 @@ func (c ClientTLS) Config() (*tls.Config, error) {
 	return out, nil
 }
 
-// Dial is the TLS config of a connection to host that has no scheme to
+// Dial is the TLS config of a connection to hosts that have no scheme to
 // decide, such as one to NATS: nil when c is not enabled, else Config. With a
 // ca_file, it reads the file again at each handshake, and checks the server's
-// chain against it and host or server_name: a connection that reconnects
-// trusts a certificate that the file gained since it connected, such as the
-// next one of a rotation of the NATS server's certificate.
+// chain against it and the name of the server: server_name, or the host that
+// the connection dialed. A connection that reconnects trusts a certificate
+// that the file gained since it connected, such as the next one of a rotation
+// of the NATS server's certificate.
 func (c ClientTLS) Dial(
-	host string,
+	hosts ...string,
 ) (*tls.Config, error) {
 	if !c.Enabled {
 		return nil, nil
@@ -86,27 +88,36 @@ func (c ClientTLS) Dial(
 	if err != nil || c.CAFile == "" || c.InsecureSkipVerify {
 		return out, err
 	}
-	name := c.ServerName
-	if name == "" {
-		name = host
-	}
-	file := c.CAFile
+	file, serverName := c.CAFile, c.ServerName
 	// The check is VerifyConnection's, against the file as it is now, in
 	// place of the one of crypto/tls, against the file as it was.
 	out.InsecureSkipVerify = true
 	out.VerifyConnection = func(cs tls.ConnectionState) error {
-		return verifyChain(cs, file, name)
+		// server_name, or the name of the host that the connection dialed.
+		// An address has no name in the handshake, so the leaf names one of
+		// the hosts.
+		names := hosts
+		if name := cmp.Or(serverName, cs.ServerName); name != "" {
+			names = []string{name}
+		}
+
+		return verifyChain(cs, file, names)
 	}
 
 	return out, nil
 }
 
+// errNoName is a server whose name verifyChain has nothing to check
+// against.
+var errNoName = errors.New("no name to check the certificate against")
+
 // verifyChain checks the server's chain in cs against the system's roots and
-// the certificates in file, and that its leaf is name's.
+// the certificates in file, and that its leaf is the certificate of one of
+// names.
 func verifyChain(
 	cs tls.ConnectionState,
 	file string,
-	name string,
+	names []string,
 ) error {
 	if len(cs.PeerCertificates) == 0 {
 		return errors.New("the server showed no certificate")
@@ -123,9 +134,18 @@ func verifyChain(
 	for _, c := range cs.PeerCertificates[1:] {
 		intermediates.AddCert(c)
 	}
-	_, err = cs.PeerCertificates[0].Verify(x509.VerifyOptions{
-		DNSName: name, Roots: pool, Intermediates: intermediates,
-	})
+	leaf := cs.PeerCertificates[0]
+	if _, err := leaf.Verify(
+		x509.VerifyOptions{Roots: pool, Intermediates: intermediates},
+	); err != nil {
+		return err
+	}
+	err = errNoName
+	for _, name := range names {
+		if err = leaf.VerifyHostname(name); err == nil {
+			return nil
+		}
+	}
 
 	return err
 }
