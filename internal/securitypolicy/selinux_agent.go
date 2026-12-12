@@ -75,6 +75,7 @@ var pathLabels = map[string][]string{
 	"/run/docker.sock":                 {"container_var_run_t"},
 	"/run/log/journal":                 {"syslogd_var_run_t"},
 	"/run/mount":                       {"mount_var_run_t"},
+	"/run/netns":                       {"ifconfig_var_run_t"},
 	"/run/systemd":                     {"init_var_run_t"},
 	"/run/systemd/resolve":             {"systemd_resolved_var_run_t"},
 	"/run/systemd/userdb":              {"systemd_userdbd_runtime_t"},

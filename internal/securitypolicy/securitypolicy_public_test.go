@@ -274,6 +274,14 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			},
 		},
 		{
+			name:     "a program that a need runs adds its own needs",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{Access: securitypolicy.Run, Target: "dpkg", From: "program apt"},
+				{Access: securitypolicy.Read, Target: "/etc/dpkg", From: "program dpkg"},
+			},
+		},
+		{
 			name:     "a behavior reads the files that it writes, but not a path under a pattern",
 			platform: "debian",
 			want: []securitypolicy.Rule{
@@ -355,7 +363,7 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			got := securitypolicy.Model(
 				[]*behavior.Behavior{probe("updates"), probe(
 					"a",
-					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "zypper"),
+					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "zypper", "apt"),
 					behavior.Writes(
 						"/etc/systemd/system/osapi-*.service",
 						"/etc/chrony.conf",
