@@ -180,18 +180,18 @@ examples make.
 
 ## Method update
 
-|             |                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name        | update                                                                                                                                                                          |
-| Verb        | write                                                                                                                                                                           |
-| Description | Set a kernel parameter, manage it, and apply it                                                                                                                                 |
-| Detail      | The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false. |
-| HTTP        | PUT                                                                                                                                                                             |
-| Route       | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125;                                                                                                                           |
-| Permission  | sysctl:write                                                                                                                                                                    |
-| Command     | [osapi client node sysctl update](../../../../usage/cli/client/node/sysctl/update.md)                                                                                           |
-| Input type  | UpdateInput                                                                                                                                                                     |
-| Output type | MutationResult                                                                                                                                                                  |
+|             |                                                                                                                                                                                                                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name        | update                                                                                                                                                                                                                                                                              |
+| Verb        | write                                                                                                                                                                                                                                                                               |
+| Description | Set a kernel parameter, manage it, and apply it                                                                                                                                                                                                                                     |
+| Detail      | The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false. A parameter that the kernel does not have, and that osapi does not manage, is not found: create it. |
+| HTTP        | PUT                                                                                                                                                                                                                                                                                 |
+| Route       | /api/node/&#123;hostname&#125;/sysctl/&#123;key&#125;                                                                                                                                                                                                                               |
+| Permission  | sysctl:write                                                                                                                                                                                                                                                                        |
+| Command     | [osapi client node sysctl update](../../../../usage/cli/client/node/sysctl/update.md)                                                                                                                                                                                               |
+| Input type  | UpdateInput                                                                                                                                                                                                                                                                         |
+| Output type | MutationResult                                                                                                                                                                                                                                                                      |
 
 ### Input (2)
 

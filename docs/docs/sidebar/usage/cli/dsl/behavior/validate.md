@@ -185,6 +185,11 @@ checks these. Each failure ends with its fix:
 - `idempotent`: A second call with the same input reports changed: false. Fix:
   Compare the host with the input before the provider acts, and change nothing
   when they agree.
+- `absent`: An update that has a key, with the key changed to name an item that
+  the host does not have, returns behavior.ErrNotFound and changes no file and
+  no record. Fix: Read the item before the update changes it, and return an
+  error that wraps behavior.ErrNotFound when the host does not have it. A create
+  makes an item; an update does not.
 - `errors`: The provider does not panic when a file, command or store call
   fails, or when the host has no store. Fix: Check each error, and return it. Do
   not use the zero value of a call that failed. A builder that needs a store

@@ -148,7 +148,8 @@ Set a kernel parameter, manage it, and apply it.
 
 The same as create, addressed by the parameter: osapi manages the parameter from
 then on whether it did before or not. Setting the value it already has reports
-changed: false.
+changed: false. A parameter that the kernel does not have, and that osapi does
+not manage, is not found: create it.
 
 It sends `PUT /api/node/{hostname}/sysctl/{key}`, and needs the permission
 `sysctl:write`.

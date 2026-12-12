@@ -4,7 +4,8 @@ Set a kernel parameter, manage it, and apply it.
 
 The same as create, addressed by the parameter: osapi manages the parameter from
 then on whether it did before or not. Setting the value it already has reports
-changed: false.
+changed: false. A parameter that the kernel does not have, and that osapi does
+not manage, is not found: create it.
 
 ```bash
 osapi client node sysctl update [flags]
@@ -108,10 +109,10 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                          | On the host                                                                                                 |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Lower swappiness                 | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `vm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10` |
-| A parameter osapi did not manage | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `vm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10` |
+| Example                          | On the host                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Lower swappiness                 | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `vm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10`               |
+| A parameter osapi did not manage | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `# Before: 60\nvm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10` |
 
 The command fails in these cases:
 

@@ -883,7 +883,9 @@ Use: Beside the validator of a new custom rule, in internal/validation.
 
 The item that the request names is not on the host: a service, a package, a key,
 or an object of a deploy. On one host the API answers 404, on any method; on a
-broadcast the row of the host is failed with the message.
+broadcast the row of the host is failed with the message. The tests run each
+update that has a Key again, with the key changed to name an item that the fake
+host does not have: it must return ErrNotFound and change nothing.
 
 Use: Wrap it with what was missing: fmt.Errorf("service %q: %w", name,
 behavior.ErrNotFound). An update, a delete or an action on an item that osapi

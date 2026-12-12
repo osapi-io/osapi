@@ -76,17 +76,19 @@ The behaviors that sysctl calls, and each call that its examples make.
 
 ## Lower swappiness (update)
 
-| CALL                  | SENDS                                                                       | GETS                                                     |
-| --------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- |
-| sysctl update         | key=vm.swappiness value=10                                                  | changed=true key=vm.swappiness                           |
-| └─ managedfile update | content="vm.swappiness = 10\n" metadata=&#123;"key":"vm.swappiness","value… | changed=true path=/etc/sysctl.d/osapi-vm.swappiness.conf |
+| CALL                  | SENDS                                                                       | GETS                                                                                  |
+| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| sysctl update         | key=vm.swappiness value=10                                                  | changed=true key=vm.swappiness                                                        |
+| └─ managedfile status | path=/etc/sysctl.d/osapi-vm.swappiness.conf                                 | deployed=true record=&#123;"metadata":&#123;"key":"vm.swappiness","value":"60"&#125;… |
+| └─ managedfile update | content="vm.swappiness = 10\n" metadata=&#123;"key":"vm.swappiness","value… | changed=true path=/etc/sysctl.d/osapi-vm.swappiness.conf                              |
 
 ## A parameter osapi did not manage (update)
 
-| CALL                  | SENDS                                                                       | GETS                                                     |
-| --------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- |
-| sysctl update         | key=vm.swappiness value=10                                                  | changed=true key=vm.swappiness                           |
-| └─ managedfile update | content="vm.swappiness = 10\n" metadata=&#123;"key":"vm.swappiness","value… | changed=true path=/etc/sysctl.d/osapi-vm.swappiness.conf |
+| CALL                  | SENDS                                                                                  | GETS                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| sysctl update         | key=vm.swappiness value=10                                                             | changed=true key=vm.swappiness                                              |
+| └─ managedfile status | path=/etc/sysctl.d/osapi-vm.swappiness.conf                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-vm… |
+| └─ managedfile update | content=&lt;2 lines&gt; metadata=&#123;"key":"vm.swappiness","value":"10"&#125; path=… | changed=true path=/etc/sysctl.d/osapi-vm.swappiness.conf                    |
 
 ## Remove a parameter (delete)
 
