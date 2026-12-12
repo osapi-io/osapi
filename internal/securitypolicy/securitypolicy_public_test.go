@@ -49,6 +49,7 @@ func probe(
 // agent are the files of an agent, as the install gives them.
 var agent = securitypolicy.Agent{
 	Config: "/etc/osapi/agent.yaml", State: "/var/lib/osapi/agent", Socket: "/run/osapi/root.sock",
+	Enabled: "/etc/osapi/privileged/enabled", Rescue: "/var/lib/osapi/privileged/rescue",
 }
 
 func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
@@ -173,7 +174,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 				"profile osapi-agent flags=(complain,attach_disconnected) {\n",
 				"  /etc/osapi/agent.yaml{,/**} r,\n",
 				"  /var/lib/osapi/agent{,/**} rwk,\n",
-				"  /run/osapi/root.sock rw,\n",
+				"  /run/osapi/root.sock{,/**} rw,\n",
 				"  network inet stream,\n",
 				"  network netlink raw,\n",
 			},
@@ -212,17 +213,19 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 }
 
 func (s *SecurityPolicyPublicTestSuite) TestModel() {
-	specs := []collectors.Spec{{
-		Name: "os",
-		Reads: []collectors.Reads{
-			{
-				Platform: "debian",
-				Files:    []string{"/etc/debian_version", "/etc/shadow"},
-				Commands: []string{"lsb_release -a"},
+	specs := []collectors.Spec{
+		{
+			Name: "os",
+			Reads: []collectors.Reads{
+				{
+					Platform: "debian",
+					Files:    []string{"/etc/debian_version", "/etc/shadow"},
+					Commands: []string{"lsb_release -a"},
+				},
+				{Platform: "rhel", Files: []string{"/etc/redhat-release"}},
 			},
-			{Platform: "rhel", Files: []string{"/etc/redhat-release"}},
 		},
-	}}
+	}
 	tests := []struct {
 		name     string
 		platform behavior.PlatformName
@@ -240,6 +243,96 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			wantNot: []string{"/etc/shadow", "/etc/redhat-release"},
 		},
 		{
+			name:     "a program that the agent runs adds what it needs",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{Access: securitypolicy.Network, Target: "unix", From: "program chronyc"},
+				{
+					Access: securitypolicy.Read,
+					Target: "/etc/ssh/sshd_config.d",
+					From:   "program sshd",
+				},
+				{Access: securitypolicy.Watch, Target: "/etc/sysconfig", From: "program zypper"},
+				{
+					Access: securitypolicy.Bus,
+					Target: "org.freedesktop.systemd1",
+					From:   "program systemctl",
+				},
+				{
+					Access: securitypolicy.Connect,
+					Target: "/run/dbus/system_bus_socket",
+					From:   "program systemctl",
+				},
+			},
+		},
+		{
+			name:     "a behavior reads the files that it writes, but not a path under a pattern",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{
+					Access: securitypolicy.Read, Target: "/etc/systemd/system",
+					From: "behavior a, which reads what it writes",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/etc/chrony.conf",
+					From: "behavior a, which reads what it writes",
+				},
+			},
+			wantNot: []string{"/home", "/home/*/.ssh", "/home/*/.ssh/authorized_keys", "*", "."},
+		},
+		{
+			name:     "the agent listens for its metrics, and runs a program in its own group",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{
+					Access: securitypolicy.Listen,
+					Target: "tcp",
+					From:   "the metrics server of the agent",
+				},
+				{
+					Access: securitypolicy.Process, Target: "setpgid",
+					From: "the process group of each program that the agent runs",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/sys/fs/cgroup",
+					From: "the CPU limit of the unit, which the Go runtime reads",
+				},
+			},
+		},
+		{
+			name:     "the code of a behavior reads as the agent",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{
+					Access: securitypolicy.Read,
+					Target: "/var/lib/apt/lists",
+					From:   "behavior updates",
+				},
+			},
+		},
+		{
+			name:     "the agent reads the files of the broker, its name service and its certificates",
+			platform: "debian",
+			want: []securitypolicy.Rule{
+				{
+					Access: securitypolicy.Read, Target: "/etc/osapi/privileged/enabled",
+					From: "the behaviors that the root broker runs",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/var/lib/osapi/privileged/rescue",
+					From: "the rescues of the root broker",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/etc/nsswitch.conf",
+					From: "the name service of the agent and of the programs that it runs",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/etc/ssl/certs",
+					From: "the certificates that TLS trusts",
+				},
+			},
+		},
+		{
 			name:     "a SUSE host reads as the RHEL family",
 			platform: "suse",
 			want: []securitypolicy.Rule{
@@ -252,7 +345,16 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			got := securitypolicy.Model(
-				[]*behavior.Behavior{probe("a", behavior.Runs("chronyc", "tracking"))},
+				[]*behavior.Behavior{probe("updates"), probe(
+					"a",
+					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "zypper"),
+					behavior.Writes(
+						"/etc/systemd/system/osapi-*.service",
+						"/etc/chrony.conf",
+						"/home/*/.ssh/authorized_keys",
+						"*",
+					),
+				)},
 				specs, agent, tc.platform,
 			)
 			for _, w := range tc.want {
@@ -338,6 +440,77 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			wantErr: "mount has no SELinux rule in securitypolicy",
 		},
 		{
+			name:   "SELinux: a read is a read of each path below it that has its own label",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/proc/sys"),
+			want: "(optional osapi_agent_read_sysctl_crypto_t_file (allow osapi_agent_t sysctl_crypto_t " +
+				"(file (getattr open read map ioctl))))",
+		},
+		{
+			name:   "SELinux: a read of /proc reads the /proc of each process",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Read, "/proc"),
+			want: "(optional osapi_agent_read_domain_dir (allow osapi_agent_t domain " +
+				"(dir (getattr open read search))))",
+		},
+		{
+			name:   "SELinux: a connection to a socket of the domain that serves it",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Connect, "/run/systemd/userdb/io.systemd.Multiplexer"),
+			want: "(optional osapi_agent_connect_systemd_userdbd_t (allow osapi_agent_t systemd_userdbd_t " +
+				"(unix_stream_socket (connectto))))",
+		},
+		{
+			name:    "SELinux: a socket that no domain serves",
+			render:  securitypolicy.SELinuxAgent,
+			rules:   rule(securitypolicy.Connect, "/run/other.sock"),
+			wantErr: "socket /run/other.sock has no SELinux peer in securitypolicy: add it to socketPeers",
+		},
+		{
+			name:   "SELinux: a port that the agent listens on",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Listen, "tcp"),
+			want: "(optional osapi_agent_listen_tcp (allow osapi_agent_t unreserved_port_t " +
+				"(tcp_socket (name_bind))))",
+		},
+		{
+			name:    "SELinux: a family that the agent listens on with no rule",
+			render:  securitypolicy.SELinuxAgent,
+			rules:   rule(securitypolicy.Listen, "udp"),
+			wantErr: "listen udp has no SELinux rule in securitypolicy",
+		},
+		{
+			name:   "SELinux: a call on the bus, its reply, and what the service checks",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Bus, "org.freedesktop.systemd1"),
+			want: "(optional osapi_agent_bus_org_freedesktop_systemd1 (allow osapi_agent_t " +
+				"systemd_unit_file_type (service (status))))",
+		},
+		{
+			name:   "SELinux: the size of each filesystem",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Statfs, "/"),
+			want:   "(optional osapi_agent_statfs (allow osapi_agent_t filesystem_type (filesystem (getattr))))",
+		},
+		{
+			name:   "SELinux: a change to the process of the agent",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Process, "setpgid"),
+			want:   "(allow osapi_agent_t self (process (setpgid)))",
+		},
+		{
+			name:   "SELinux: a watch of a directory, in its own block",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Watch, "/etc/sysconfig"),
+			want:   "(optional osapi_agent_watch_etc_t (allow osapi_agent_t etc_t (dir (watch))))",
+		},
+		{
+			name:    "SELinux: a watch of a path with no label",
+			render:  securitypolicy.SELinuxAgent,
+			rules:   rule(securitypolicy.Watch, "/srv"),
+			wantErr: "/srv has no SELinux label in securitypolicy: add it to pathLabels",
+		},
+		{
 			name:   "AppArmor: a program that the caller names",
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Run, securitypolicy.AnyProgram),
@@ -353,6 +526,41 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			name:   "AppArmor: proc",
 			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Read, "/proc/meminfo"),
 			want: "@{PROC}/meminfo{,/**} r,",
+		},
+		{
+			name:   "AppArmor: all of proc",
+			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Read, "/proc"),
+			want: "@{PROC}{,**} r,",
+		},
+		{
+			name:   "AppArmor: a call on the bus",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Bus, "org.freedesktop.systemd1"),
+			want: "dbus send bus=system interface=org.freedesktop.systemd1.Manager " +
+				"member={GetUnit,GetUnitFileState,ListUnitFiles,ListUnitFilesByPatterns," +
+				"ListUnits,ListUnitsByPatterns,ListUnitsFiltered,LoadUnit} " +
+				"peer=(name=org.freedesktop.systemd1),",
+		},
+		{
+			name:   "AppArmor: a port that the agent listens on",
+			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Listen, "tcp"),
+			want: "network inet6 stream,",
+		},
+		{
+			name:   "AppArmor: the size of a filesystem and the process group need no rule",
+			render: securitypolicy.AppArmorAgent,
+			rules: []securitypolicy.Rule{
+				{Access: securitypolicy.Statfs, Target: "/"},
+				{Access: securitypolicy.Process, Target: "setpgid"},
+				{Access: securitypolicy.Read, Target: "/proc/meminfo"},
+			},
+			want: "@{PROC}/meminfo{,/**} r,",
+		},
+		{
+			name:   "AppArmor: a watch of a directory is a read of it",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Watch, "/etc/sysconfig"),
+			want:   "/etc/sysconfig{,/**} r,",
 		},
 		{
 			name:   "AppArmor: a network family with no rule",

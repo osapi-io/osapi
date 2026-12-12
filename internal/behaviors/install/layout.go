@@ -70,9 +70,11 @@ const (
 // AgentFiles are the files of the agent that its SELinux domain and its AppArmor
 // profile let it read and write.
 var AgentFiles = securitypolicy.Agent{
-	Config: AgentConfig,
-	State:  AgentDir,
-	Socket: privileged.Socket,
+	Config:  AgentConfig,
+	State:   AgentDir,
+	Socket:  privileged.Socket,
+	Enabled: privileged.EnabledPath,
+	Rescue:  rescue.RescueDir,
 }
 
 // Admin is the group of the admin, which reads the keys of each component.
