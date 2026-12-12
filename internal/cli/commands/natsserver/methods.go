@@ -37,7 +37,10 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
-// Start sets the namespace of the job subjects, then makes the components.
+// Start starts the tracer, sets the namespace of the job subjects, then
+// makes the components. The tracer stops after them, or when they cannot
+// start, so that the spans of a start that failed, such as of a key that
+// it made, are sent.
 func Start(
 	ctx context.Context,
 	d Deps,
@@ -57,9 +60,20 @@ func Start(
 		slog.String("nats.kv.bucket", n.KV.Bucket),
 	)
 
+	stop, err := d.Tracer(ctx, "osapi-nats")
+	if err != nil {
+		return command.Running{}, fmt.Errorf("start the tracer: %w", err)
+	}
 	job.Init(n.Server.Namespace)
 
-	return Components(ctx, d)
+	r, err := Components(ctx, d)
+	if err != nil {
+		_ = stop(ctx)
+
+		return command.Running{}, err
+	}
+
+	return command.Then(r, func(ctx context.Context) { _ = stop(ctx) }), nil
 }
 
 // Components makes the NATS server, and its metrics server when the config
