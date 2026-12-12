@@ -25,11 +25,10 @@
 package ntp
 
 import (
-	"regexp"
-
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
@@ -47,7 +46,7 @@ const serverName = `[A-Za-z0-9][A-Za-z0-9.:-]{0,252}`
 var ntpReadBack = behavior.NoReadBack("ntp get answers the sources that chrony resolved, " +
 	"as addresses, and not the names of the servers that the write set")
 
-var serverRE = regexp.MustCompile(serverPattern)
+var serverRE = pattern.New(serverPattern)
 
 // The chronyc output of a host that is synchronized to time.cloudflare.com.
 const (

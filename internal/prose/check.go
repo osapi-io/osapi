@@ -25,10 +25,11 @@ import (
 	"go/scanner"
 	"go/token"
 	"path"
-	"regexp"
 	"strings"
 
 	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // emDash is the character that the rule forbids. The escape keeps it out
@@ -36,7 +37,7 @@ import (
 const emDash = "\u2014"
 
 // must is the word must in capital letters, as a word: not MUSTARD.
-var must = regexp.MustCompile(`\bMUST\b`)
+var must = pattern.New(`\bMUST\b`)
 
 // finding is a line of prose that breaks the rule.
 type finding struct {

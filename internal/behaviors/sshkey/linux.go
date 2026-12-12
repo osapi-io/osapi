@@ -25,12 +25,12 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // The modes that sshd's StrictModes accepts.
@@ -57,7 +57,7 @@ func newLinux(
 }
 
 // homeUser is the name of a user whose keys the step keys reads.
-var homeUser = regexp.MustCompile(`^` + userPattern + `$`)
+var homeUser = pattern.New(`^` + userPattern + `$`)
 
 // Keys is the keys of the user. Root reads the file of a user in /home, in
 // the privileged step keys, so a file that only the user can read has its

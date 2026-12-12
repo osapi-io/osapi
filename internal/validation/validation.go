@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"path"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +39,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -54,7 +54,7 @@ const MinSigningKeyLen = 32
 // interfaceNamePattern is a Linux interface name: up to 15 characters, such
 // as eth0, br-lan or eth0.100. A name never starts with a dot or a dash, so it
 // never leaves a directory in a file name.
-var interfaceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`)
+var interfaceNamePattern = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,14}$`)
 
 // interfaceName reports whether v is an interface name that osapi can manage.
 // The network behaviors write one netplan file for each interface:
@@ -71,17 +71,17 @@ func interfaceName(
 // PackageVersionPattern is a Debian package version, such as 8.5.0-2ubuntu10
 // or 1:2.3: a digit first, then letters, digits and . + ~ : -. It becomes
 // part of an apt-get argument, so the provider checks it again.
-var PackageVersionPattern = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~:-]*$`)
+var PackageVersionPattern = pattern.New(`^[0-9][A-Za-z0-9.+~:-]*$`)
 
 // itemIndex is the index of a list item, such as [0], or the key of a map
 // item, such as [target], in a field's name.
-var itemIndex = regexp.MustCompile(`\[[^]]*\]`)
+var itemIndex = pattern.New(`\[[^]]*\]`)
 
 // TimezonePattern is an IANA timezone name, such as UTC or
 // America/Argentina/Buenos_Aires: segments of letters, digits, _, + and -
 // joined by /, never starting with - and with no dot. It becomes an
 // argument of timedatectl, so the provider checks it again.
-var TimezonePattern = regexp.MustCompile(`^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$`)
+var TimezonePattern = pattern.New(`^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$`)
 
 // accountNamePattern matches a POSIX system account name: it must start with
 // a lowercase letter or underscore, followed by lowercase letters, digits,
@@ -90,13 +90,13 @@ var TimezonePattern = regexp.MustCompile(`^[A-Za-z0-9_+][A-Za-z0-9_+-]*(/[A-Za-z
 // without --allow-bad-names, and it rejects a leading hyphen, so the name
 // cannot be mistaken for an option when passed as a command-line argument
 // to useradd, usermod, userdel, groupadd, groupmod, groupdel, or gpasswd.
-var accountNamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`)
+var accountNamePattern = pattern.New(`^[a-z_][a-z0-9_-]*\$?$`)
 
 // CalendarPattern matches a calendar of systemd's OnCalendar=, such as
 // *-*-* 02:00:00, Mon..Fri 08:00 or daily: at most 255 of the characters
 // that a calendar has, on one line. A first "-" is refused, so that
 // systemd-analyze does not read the calendar as an option.
-var CalendarPattern = regexp.MustCompile(`^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$`)
+var CalendarPattern = pattern.New(`^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$`)
 
 // accountNameMaxLength is the longest account name accepted, matching the
 // historical utmp/wtmp field width Debian tools enforce by default.
@@ -108,55 +108,55 @@ const accountNameMaxLength = 32
 // reject is rejected on the request path instead of becoming a job. Slashes
 // and dots are rejected, so the name cannot escape the directory it is
 // written into.
-var resourceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var resourceNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
 
 // dirModePattern is the mode of a directory: three or four octal digits,
 // with no setuid or sticky bit, so the first of four is 0 or 2.
-var dirModePattern = regexp.MustCompile(`^[02]?[0-7]{3}$`)
+var dirModePattern = pattern.New(`^[02]?[0-7]{3}$`)
 
 // envNamePattern is the name of an environment variable.
-var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var envNamePattern = pattern.New(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // natsNamePattern matches a name NATS accepts for a KV or Object Store
 // bucket: letters, digits, underscores, and hyphens. It is the rule nats.go
 // enforces when a bucket is made, so a bad name in the config fails when
 // the config loads, not at the first call that uses the bucket. A namespace
 // is held to it too, because it becomes the prefix of each bucket name.
-var natsNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var natsNamePattern = pattern.New(`^[a-zA-Z0-9_-]+$`)
 
 // containerIDPattern matches a container name or ID as the container runtime
 // accepts it. The first character must be a letter or digit so the value
 // cannot be mistaken for a command-line option.
-var containerIDPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+var containerIDPattern = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 
 // imageRefPattern matches an image reference as docker takes it, such as
 // alpine:3.20 or ghcr.io/org/app@sha256:..., starting with a letter or
 // digit so the value cannot be mistaken for an option of the docker CLI.
-var imageRefPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$`)
+var imageRefPattern = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$`)
 
 // dnsNamePattern matches a hostname as RFC 1123 has it: letters, digits,
 // dots and dashes, starting with a letter or digit.
-var dnsNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]*$`)
+var dnsNamePattern = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9.-]*$`)
 
 // portMappingPattern matches a published port, host:container, such as
 // 8080:80.
-var portMappingPattern = regexp.MustCompile(`^[0-9]{1,5}:[0-9]{1,5}$`)
+var portMappingPattern = pattern.New(`^[0-9]{1,5}:[0-9]{1,5}$`)
 
 // volumeMappingPattern matches a bind mount, host:container, each an
 // absolute path, such as /srv/data:/data.
-var volumeMappingPattern = regexp.MustCompile(`^/[^:]*:/[^:]*$`)
+var volumeMappingPattern = pattern.New(`^/[^:]*:/[^:]*$`)
 
 // serviceNamePattern matches a service name as the service provider takes
 // it, which it checks again before systemctl runs.
-var serviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_@.-]+$`)
+var serviceNamePattern = pattern.New(`^[a-zA-Z0-9_@.-]+$`)
 
 // unitNamePattern matches a systemd unit name: letters, digits and :_.@-,
 // with its type, such as nginx.service or user@1000.service.
-var unitNamePattern = regexp.MustCompile(`^[a-zA-Z0-9:_.@-]+$`)
+var unitNamePattern = pattern.New(`^[a-zA-Z0-9:_.@-]+$`)
 
 // dnsLabelPattern matches one label of a hostname: 1 to 63 letters, digits
 // and dashes, that does not start or end with a dash.
-var dnsLabelPattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+var dnsLabelPattern = pattern.New(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
 // dnsName reports whether v is a hostname as RFC 1123 has it: labels that
 // dnsLabelPattern matches, separated by dots. dnsNamePattern is what a
@@ -233,12 +233,12 @@ func unitName(
 
 // sshFingerprintPattern matches an SSH key fingerprint as the user provider
 // computes it: SHA256: and the base64 of the digest.
-var sshFingerprintPattern = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]+=*$`)
+var sshFingerprintPattern = pattern.New(`^SHA256:[A-Za-z0-9+/]+=*$`)
 
 // PackageNamePattern matches a package name as apt and dpkg take it, with an
 // architecture (:amd64) or a version (=1.2-1). The first character is a
 // letter or digit, so the package manager cannot read the name as an option.
-var PackageNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.+_:~=-]*$`)
+var PackageNamePattern = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9.+_:~=-]*$`)
 
 func init() {
 	// valid_target is registered here, so a struct that has it validates

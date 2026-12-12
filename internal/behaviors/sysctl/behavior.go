@@ -30,12 +30,12 @@
 package sysctl
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
@@ -45,7 +45,7 @@ import (
 // sysctl does not read the key as an option, such as -p.
 const keyPattern = `^[a-zA-Z0-9][a-zA-Z0-9._-]*$`
 
-var keyRE = regexp.MustCompile(keyPattern)
+var keyRE = pattern.New(keyPattern)
 
 // Behavior is the sysctl definition. Everything else, the routes, the agent's
 // dispatch, the CLI commands, the spec and the docs, is built from it.

@@ -34,6 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 )
@@ -49,6 +50,13 @@ func TestRootTestSuite(
 	t *testing.T,
 ) {
 	suite.Run(t, new(RootTestSuite))
+}
+
+// TestPatterns: each expression that a package of osapi keeps in a
+// pattern.New variable compiles. cmd links each package, so its variables are
+// set.
+func (s *RootTestSuite) TestPatterns() {
+	s.NoError(pattern.Errors())
 }
 
 func (s *RootTestSuite) SetupSubTest() {

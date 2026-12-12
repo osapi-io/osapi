@@ -25,13 +25,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // usageTemplate is cobra's default usage template with the headings, command
@@ -176,7 +176,7 @@ const helpTemplate = `{{with .Short}}{{. | sentence}}
 {{end}}{{if or .Runnable .HasSubCommands}}{{.UsageString}}{{end}}`
 
 // mdLink is a markdown link, [text](target).
-var mdLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
+var mdLink = pattern.New(`\[([^\]]+)\]\([^)]+\)`)
 
 // helpWidth is the width that Plain wraps a paragraph to.
 const helpWidth = 78

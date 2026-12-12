@@ -23,7 +23,6 @@ package command
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -31,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -316,7 +316,7 @@ func exampleArgs(
 }
 
 // safeArg is an argument a shell reads as it is written.
-var safeArg = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+var safeArg = pattern.New(`^[A-Za-z0-9_@%+=:,./-]+$`)
 
 // commandLine joins args as a command line a reader can paste into a shell.
 // An argument that is not plain is quoted the shell's way, so $(...) or a

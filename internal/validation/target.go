@@ -22,7 +22,6 @@ package validation
 
 import (
 	"context"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +33,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -121,7 +121,7 @@ func targetsOf(
 }
 
 // labelSegmentRe matches a NATS subject-safe segment of a label key or value.
-var labelSegmentRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+var labelSegmentRe = pattern.New(`^[a-zA-Z0-9_-]+$`)
 
 // The cache of the agent list. cacheMu guards each of these and the lister,
 // and is never held over a read of the registry: a read in progress does not

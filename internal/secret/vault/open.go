@@ -25,14 +25,15 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"regexp"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // ErrNotFound is the error of a key that a vault does not have.
 var ErrNotFound = errors.New("secret not found")
 
 // keyPattern is a key that each type can store: letters, digits, - and _.
-var keyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+var keyPattern = pattern.New(`^[A-Za-z0-9_-]{1,128}$`)
 
 // CheckKey is an error when key is not a name that a vault takes: 1 to 128
 // letters, digits, - or _, such as registry-token.

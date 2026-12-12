@@ -24,10 +24,10 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -91,10 +91,10 @@ func RootGroup(
 }
 
 // capRE is the form of a capability name, such as CAP_KILL.
-var capRE = regexp.MustCompile(`^CAP_[A-Z_]+$`)
+var capRE = pattern.New(`^CAP_[A-Z_]+$`)
 
 // groupRE is the form of a group name that the drop-in can hold.
-var groupRE = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+var groupRE = pattern.New(`^[a-z_][a-z0-9_-]{0,31}$`)
 
 // Relaxes declares the settings of the agent's sandbox that the behavior's
 // drop-in turns off, such as ProtectKernelTunables for sysctl.

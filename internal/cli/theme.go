@@ -25,12 +25,13 @@ import (
 	"io"
 	"math/rand/v2"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
+
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // The web UI copies these colors as tokens in ui/src/index.css, and the
@@ -541,7 +542,7 @@ func Sub(
 
 // flagName matches the flag names at the start of a pflag usage line:
 // "  -j, --json" or "      --osapi-file string".
-var flagName = regexp.MustCompile(`(?m)^(\s+)((?:-\w, )?--[\w-]+)( [a-zA-Z]+)?`)
+var flagName = pattern.New(`(?m)^(\s+)((?:-\w, )?--[\w-]+)( [a-zA-Z]+)?`)
 
 // Flags bolds the flag names in a pflag usage block and mutes their types.
 func Flags(

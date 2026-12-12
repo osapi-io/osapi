@@ -25,7 +25,6 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -34,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
@@ -41,7 +41,7 @@ import (
 
 // name is a group, a method, a sub-path or an action: lowercase letters and
 // digits, starting with a letter.
-var name = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
+var name = pattern.New(`^[a-z][a-z0-9]*$`)
 
 // The rules Validate checks, by the name a Problem reports.
 const (

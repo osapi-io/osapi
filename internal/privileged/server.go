@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +40,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rootpath"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 )
@@ -450,7 +450,7 @@ func (s *Server) run(
 var unitCount atomic.Int64
 
 // unitChars are the characters of a behavior name that a unit name keeps.
-var unitChars = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
+var unitChars = pattern.New(`[^a-zA-Z0-9_.-]`)
 
 // UnitName is the name of the next transient unit of this broker for the
 // behavior: osapi-privileged-<behavior>-<pid>-<n>. The process ID keeps

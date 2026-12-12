@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -35,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // The files that osapi writes the servers to. On the Debian family,
@@ -284,7 +284,7 @@ func parseOffset(
 }
 
 // refIDRegexp matches the parenthesized hostname in a Reference ID line.
-var refIDRegexp = regexp.MustCompile(`\(([^)]+)\)`)
+var refIDRegexp = pattern.New(`\(([^)]+)\)`)
 
 // parseReferenceID extracts the hostname from parens in the Reference ID line.
 // Input: "A29FC801 (time.cloudflare.com)" → "time.cloudflare.com"

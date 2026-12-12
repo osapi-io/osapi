@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -35,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // ProcDir is where the kernel shows its parameters, one file each, the dots
@@ -52,7 +52,7 @@ const DefaultDir = "/etc/sysctl.d"
 // the conf file path. The first character must be a letter or digit so
 // the key cannot be mistaken for a `sysctl` command-line option (e.g.
 // -p) when passed as an argument.
-var validKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+var validKey = pattern.New(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 // Compile-time check.
 var _ Provider = (*Linux)(nil)

@@ -25,12 +25,12 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
+	"github.com/osapi-io/osapi/internal/pattern"
 )
 
 // Name is the name of the behavior, which its privileged steps name.
@@ -66,8 +66,8 @@ const BeforePrefix = "# Before: "
 // confKey and confValue are stepKey and stepValue, for the check of a conf
 // file.
 var (
-	confKey   = regexp.MustCompile(`\A` + stepKey + `\z`)
-	confValue = regexp.MustCompile(`\A` + stepValue + `\z`)
+	confKey   = pattern.New(`\A` + stepKey + `\z`)
+	confValue = pattern.New(`\A` + stepValue + `\z`)
 )
 
 // ApplyInput is the input of the apply step.
