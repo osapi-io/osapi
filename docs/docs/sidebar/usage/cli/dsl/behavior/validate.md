@@ -217,6 +217,12 @@ checks these. Each failure ends with its fix:
   behavior.Runs("program"), or behavior.Root("program", args...) with the exact
   arguments for a program run as root. A read never runs a program as root: read
   through gohai, as the agent, or through a read step.
+- `exec`: A behavior runs each program through h.Exec: its package imports
+  neither os/exec nor internal/exec, and calls neither syscall.Exec,
+  syscall.ForkExec, unix.Exec nor os.StartProcess. The test of
+  internal/behaviors/all checks it. Fix: Do the work in Go as the agent, such as
+  the ICMP socket in place of ping. Else run the program through h.Exec and
+  declare it, or declare a call or a privileged step with its Needs.
 - `gohai`: A read runs each command through gohai: it reads the facts of the
   host with a gohai collector and h.Sources(), not with h.Exec. Fix: Read the
   fact with the gohai collector that has it, such as

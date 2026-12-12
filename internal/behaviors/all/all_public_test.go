@@ -22,10 +22,16 @@ package all_test
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -213,6 +219,110 @@ func (s *AllPublicTestSuite) TestEveryCommandIsAttached() {
 				)
 			})
 		}
+	}
+}
+
+// execImports are the packages that run a program around h.Exec, and
+// execCalls the functions that do, by the path of their package.
+var (
+	execImports = []string{"os/exec", "github.com/osapi-io/osapi/internal/exec"}
+	execCalls   = map[string][]string{
+		"syscall":               {"Exec", "ForkExec"},
+		"golang.org/x/sys/unix": {"Exec"},
+		"os":                    {"StartProcess"},
+	}
+)
+
+// programsAroundExec is each Go file under dir, not a test, a mock, a
+// generated file or test data, that imports a package of execImports or
+// calls a function of execCalls, with what it does.
+func (s *AllPublicTestSuite) programsAroundExec(
+	dir string,
+) []string {
+	var problems []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && (d.Name() == "testdata" && p != dir || d.Name() == "mocks" ||
+			d.Name() == "gen"):
+			return filepath.SkipDir
+		case d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go"):
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), p, nil, 0)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		names := map[string]string{}
+		for _, imp := range f.Imports {
+			ip, _ := strconv.Unquote(imp.Path.Value)
+			name := path.Base(ip)
+			if imp.Name != nil {
+				name = imp.Name.Name
+			}
+			names[name] = ip
+			if slices.Contains(execImports, ip) {
+				problems = append(problems, rel+" imports "+ip)
+			}
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if x, ok := sel.X.(*ast.Ident); ok &&
+				slices.Contains(execCalls[names[x.Name]], sel.Sel.Name) {
+				problems = append(problems, rel+" calls "+x.Name+"."+sel.Sel.Name)
+			}
+
+			return true
+		})
+
+		return nil
+	})
+	s.Require().NoError(err)
+
+	return problems
+}
+
+// TestEachProgramRunsThroughHExec fails a behavior that runs a program
+// around h.Exec. The fake host sees only the programs of h.Exec, so the
+// runs check of behaviortest cannot find one that goes around it.
+func (s *AllPublicTestSuite) TestEachProgramRunsThroughHExec() {
+	tests := []struct {
+		name string
+		dir  string
+		want []string
+	}{
+		{name: "when each behavior runs its programs through h.Exec", dir: ".."},
+		{
+			name: "when a package runs a program around h.Exec",
+			dir:  "testdata/exec",
+			want: []string{
+				"runner/runner.go imports os/exec",
+				"runner/runner.go imports github.com/osapi-io/osapi/internal/exec",
+				"runner/runner.go calls syscall.Exec",
+				"runner/runner.go calls syscall.ForkExec",
+				"runner/runner.go calls unix.Exec",
+				"runner/runner.go calls os.StartProcess",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var want []string
+			for _, w := range tc.want {
+				want = append(want, behavior.TestFailure(behavior.TestExec, filepath.FromSlash(w)))
+			}
+			var got []string
+			for _, p := range s.programsAroundExec(tc.dir) {
+				got = append(got, behavior.TestFailure(behavior.TestExec, p))
+			}
+			s.Equal(want, got)
+		})
 	}
 }
 

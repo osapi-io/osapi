@@ -226,6 +226,7 @@ const (
 	TestAbsent     = "absent"
 	TestStoreRead  = "store-read"
 	TestReads      = "reads"
+	TestExec       = "exec"
 )
 
 // TestChecks are what the tests of every behavior check, when go test runs
@@ -301,6 +302,11 @@ var TestChecks = guide.Checks{
 		Rule:     TestRuns,
 		Requires: "Each program that the provider runs is declared.",
 		Fix:      "Add behavior.Runs(\"program\"), or behavior.Root(\"program\", args...) with the exact arguments for a program run as root. A read never runs a program as root: read through gohai, as the agent, or through a read step.",
+	},
+	{
+		Rule:     TestExec,
+		Requires: "A behavior runs each program through h.Exec: its package imports neither os/exec nor internal/exec, and calls neither syscall.Exec, syscall.ForkExec, unix.Exec nor os.StartProcess. The test of internal/behaviors/all checks it.",
+		Fix:      "Do the work in Go as the agent, such as the ICMP socket in place of ping. Else run the program through h.Exec and declare it, or declare a call or a privileged step with its Needs.",
 	},
 	{
 		Rule:     TestGohai,
