@@ -165,12 +165,26 @@ func (c *Client) CreateJob(
 	}, nil
 }
 
+// jobKeys is each key of the jobs bucket. It lists them one read at a time.
+// NATS lets each list have up to 32 MiB in flight, and two or more lists of
+// a large bucket at the same time pass the 64 MiB that the one connection of
+// the controller can hold. Then NATS drops the connection, and each request
+// in flight fails with it.
+func (c *Client) jobKeys(
+	ctx context.Context,
+) ([]string, error) {
+	c.keysMu.Lock()
+	defer c.keysMu.Unlock()
+
+	return c.natsClient.KVKeys(ctx, c.jobsBucket)
+}
+
 // GetQueueSummary returns job queue statistics derived from KV key names
 // only, with no entry reads.
 func (c *Client) queueSummary(
 	ctx context.Context,
 ) (*job.QueueStats, error) {
-	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket)
+	keys, err := c.jobKeys(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error fetching keys: %w", err)
 	}
@@ -319,7 +333,7 @@ func (c *Client) listJobs(
 		slog.Int("offset", offset),
 	)
 
-	allKeys, err := c.natsClient.KVKeys(ctx, c.jobsBucket)
+	allKeys, err := c.jobKeys(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error fetching jobs: %w", err)
 	}
