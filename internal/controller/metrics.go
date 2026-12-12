@@ -244,6 +244,7 @@ func newMetricsProvider(
 				Processing: stats.StatusCounts[types.JobStatusProcessing],
 				Completed:  stats.StatusCounts[types.JobStatusCompleted],
 				Failed:     stats.StatusCounts[types.JobStatusFailed],
+				NotFound:   stats.StatusCounts[types.JobStatusNotFound],
 				DLQ:        stats.DLQCount,
 			}, nil
 		},

@@ -200,14 +200,15 @@ A `string`, one of `off`, `on`, `only`.
 
 ### JobStats
 
-| Field        | Type  | Description                              |
-| ------------ | ----- | ---------------------------------------- |
-| `Completed`  | `int` | Number of completed jobs.                |
-| `DLQ`        | `int` | Number of jobs in the dead letter queue. |
-| `Failed`     | `int` | Number of failed jobs.                   |
-| `Processing` | `int` | Number of jobs currently processing.     |
-| `Submitted`  | `int` | Number of jobs that no agent has taken.  |
-| `Total`      | `int` | Total number of jobs.                    |
+| Field        | Type  | Description                                                   |
+| ------------ | ----- | ------------------------------------------------------------- |
+| `Completed`  | `int` | Number of completed jobs.                                     |
+| `DLQ`        | `int` | Number of jobs in the dead letter queue.                      |
+| `Failed`     | `int` | Number of failed jobs.                                        |
+| `NotFound`   | `int` | Number of reads that found no item: an answer, not a failure. |
+| `Processing` | `int` | Number of jobs currently processing.                          |
+| `Submitted`  | `int` | Number of jobs that no agent has taken.                       |
+| `Total`      | `int` | Total number of jobs.                                         |
 
 ### KVBucketInfo
 

@@ -105,7 +105,9 @@ type JobMetrics struct {
 	Processing int
 	Completed  int
 	Failed     int
-	DLQ        int
+	// NotFound is the reads that found no item: an answer, not a failure.
+	NotFound int
+	DLQ      int
 }
 
 // AgentMetrics holds agent fleet statistics.

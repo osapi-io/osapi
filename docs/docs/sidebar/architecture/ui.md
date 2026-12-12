@@ -76,7 +76,9 @@ shows that the permission is missing.
 
 An overview of the fleet health:
 
-- cards with summary numbers
+- cards with summary numbers. The card Failed jobs counts only the failed jobs.
+  Its detail counts the `not_found` jobs apart, because a read that found no
+  item is an answer, and that count links to `/admin/jobs?status=not_found`.
 - the health of the controller and the NATS server, with hostnames and resource
   use
 - the counts of JetStream streams and consumers
