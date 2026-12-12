@@ -136,13 +136,14 @@ func (s *Server) handle(
 	peer uint32,
 ) Response {
 	if peer != s.AgentUID {
-		return refuse("the peer is the user ID %d, not the agent", peer)
+		return refuse("only the agent, as osapi, sends a request to the broker",
+			"the peer is the user ID %d, not the agent", peer)
 	}
 	received := time.Now()
 	br := bufio.NewReader(r)
 	req, err := s.readRequest(br)
 	if err != nil {
-		return refuse("%v", err)
+		return refuse(fromAgent, "%v", err)
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -251,11 +252,11 @@ func (s *Server) request(
 	entry *Entry,
 ) Response {
 	if req.Hash != behavior.DeclarationsHash() {
-		return refuse("the declarations of the agent are not those of the broker; " +
-			"restart the agent")
+		return refuse("restart the agent",
+			"the declarations of the agent are not those of the broker")
 	}
 	if err := checkOrigin(req); err != nil {
-		return refuse("%v", err)
+		return refuse(fromAgent, "%v", err)
 	}
 	if req.Requester == "" && req.Owner == "" && req.Call == nil && req.Step == "" &&
 		req.Args == nil && req.Stdin == "" && req.Input == nil {
@@ -266,17 +267,18 @@ func (s *Server) request(
 	}
 	b := behavior.Lookup(req.Requester)
 	if b == nil {
-		return refuse("no behavior %s", req.Requester)
+		return refuse("osapi dsl behavior list names each behavior; "+fromAgent,
+			"no behavior %s", req.Requester)
 	}
 	enabled, err := ReadEnabled(s.Enabled)
 	if err != nil {
-		return refuse("%v", err)
+		return refuse("write the list again with osapi agent privileged enable", "%v", err)
 	}
 	// The enabled list itself names the requester: a behavior that it
 	// requires is not enabled with it.
 	if !slices.Contains(enabled, b.Name) {
-		return refuse("the behavior %s is not enabled; enable it with osapi agent "+
-			"privileged enable --name %s", b.Name, b.Name)
+		return refuse("enable it with osapi agent privileged enable --name "+b.Name,
+			"the behavior %s is not enabled", b.Name)
 	}
 	switch {
 	case req.Call != nil && req.Step == "" && req.Input == nil:
@@ -284,8 +286,8 @@ func (s *Server) request(
 	case req.Call == nil && req.Step != "" && req.Args == nil && req.Stdin == "":
 		return s.step(ctx, b, req, entry)
 	default:
-		return refuse("a request names one call with its arguments, or one step with " +
-			"its input")
+		return refuse(fromAgent,
+			"a request names one call with its arguments, or one step with its input")
 	}
 }
 
@@ -299,22 +301,26 @@ func (s *Server) call(
 ) Response {
 	calls := b.GrantedCalls(s.Platform)
 	if *req.Call < 0 || *req.Call >= len(calls) || calls[*req.Call].Owner != req.Owner {
-		return refuse("the behavior %s grants no call %d of %s", b.Name, *req.Call,
-			req.Owner)
+		return refuse(fmt.Sprintf("declare the call with behavior.Root in %s, or grant it "+
+			"to %s with behavior.UsesCalls", req.Owner, b.Name),
+			"the behavior %s grants no call %d of %s", b.Name, *req.Call, req.Owner)
 	}
 	g := calls[*req.Call]
 	c := g.Call
 	entry.What = strings.Join(append([]string{c.Program}, req.Args...), " ")
 	entry.Input = fmt.Sprintf("stdin: %d bytes", len(req.Stdin))
 	if !c.Matches(req.Args) {
-		return refuse("the arguments do not match the call %s", c)
+		return refuse("declare a call with behavior.Root whose shape matches the arguments",
+			"the arguments do not match the call %s", c)
 	}
 	if req.Stdin != "" && !c.ReadsStdin {
-		return refuse("the call %s reads no standard input", c.Program)
+		return refuse("declare it with .Stdin() on its behavior.Root",
+			"the call %s reads no standard input", c.Program)
 	}
 	path, ok := rootpath.Path(c.Program)
 	if !ok {
-		return refuse("osapi has no path for %s", c.Program)
+		return refuse("add the path of the program to internal/rootpath",
+			"osapi has no path for %s", c.Program)
 	}
 
 	return s.run(ctx, b.Name, behavior.RuntimeOf(c.Runtime),
@@ -339,17 +345,20 @@ func (s *Server) step(
 		}
 	}
 	if g == nil {
-		return refuse("the behavior %s grants no privileged step %s of %s", b.Name,
-			req.Step, req.Owner)
+		return refuse(fmt.Sprintf("declare the step with behavior.Privileged in %s, or "+
+			"grant it to %s with behavior.UsesSteps", req.Owner, b.Name),
+			"the behavior %s grants no privileged step %s of %s", b.Name, req.Step, req.Owner)
 	}
 	in, err := g.Step.Decode(bytes.NewReader(req.Input))
 	if err != nil {
-		return refuse("%v", err)
+		return refuse("send the input type that behavior.Privileged declares for the step",
+			"%v", err)
 	}
 	record, _ := json.Marshal(g.Step.Record(in))
 	entry.Input = string(record)
 	if err := g.Step.Check(in); err != nil {
-		return refuse("%v", err)
+		return refuse("the method sends only an input that the Arg and Data of the step "+
+			"take; declare each field with .Arg or .Data on its behavior.Privileged", "%v", err)
 	}
 	resp := s.run(ctx, b.Name, behavior.RuntimeOf(g.Step.Runtime),
 		g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...),
@@ -471,11 +480,19 @@ func UnitArgv(
 }
 
 // refuse is the response that refuses a request for the reason.
+// fromAgent is the fix of a refusal of a request that the agent of this
+// build does not send.
+const fromAgent = "the agent of this build sends each request; restart the agent after an upgrade"
+
+// refuse is the response that refuses a request: what is wrong, then fix,
+// the declaration or the command that makes the request pass. It holds no
+// secret and no value of the input.
 func refuse(
+	fix string,
 	format string,
 	args ...any,
 ) Response {
-	return Response{Error: "refused: " + fmt.Sprintf(format, args...)}
+	return Response{Error: "refused: " + fmt.Sprintf(format, args...) + "; " + fix}
 }
 
 // SELinuxRefuses reports whether SELinux keeps systemd from mounting over
