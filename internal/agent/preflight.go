@@ -22,7 +22,9 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	osexec "os/exec"
@@ -33,6 +35,7 @@ import (
 	"strings"
 
 	"github.com/avfs/avfs"
+	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -65,7 +68,31 @@ var (
 	currentUser = user.Current
 	// readEnabled reads the enabled list of the broker.
 	readEnabled = func() ([]string, error) { return privileged.ReadEnabled(privileged.EnabledPath) }
+	// fileLabel is the SELinux label of a file.
+	fileLabel = selinuxLabel
 )
+
+// selinuxLabel is the SELinux label of path, from its attribute
+// security.selinux. A host with no SELinux gives an error.
+func selinuxLabel(
+	path string,
+) (string, error) {
+	return xattr(path, "security.selinux")
+}
+
+// xattr is the extended attribute name of path, with no NUL at its end.
+func xattr(
+	path string,
+	name string,
+) (string, error) {
+	buf := make([]byte, 256)
+	n, err := unix.Lgetxattr(path, name, buf)
+	if err != nil {
+		return "", err
+	}
+
+	return strings.TrimRight(string(buf[:n]), "\x00"), nil
+}
 
 // RunPreflight checks that the agent has no path to root but the root
 // broker. A group that gives root and a capability each fail the start.
@@ -82,7 +109,7 @@ func RunPreflight(
 	platform string,
 ) ([]PreflightResult, bool) {
 	results := append(groupChecks(platform), capabilityChecks(appFs)...)
-	results = append(results, brokerCheck(ctx, broker))
+	results = append(results, brokerCheck(ctx, broker), zyppCheck(appFs))
 	asAgent := false
 	if u, err := currentUser(); err == nil {
 		asAgent = u.Username == behavior.AgentUser
@@ -184,6 +211,45 @@ func brokerCheck(
 		r.Passed = false
 		r.Error = err.Error() + "; each write that needs root fails"
 	}
+
+	return r
+}
+
+// zyppCache is the cache of libzypp, the package library of zypper.
+const zyppCache = "/var/cache/zypp"
+
+// zyppCheck warns when SELinux keeps the agent from a file of the cache of
+// zypper: a file with the type unlabeled_t, which no rule of the policy of
+// the agent may allow. The openSUSE image ships /var/tmp/zypp.tmp, the
+// directory that libzypp downloads into, with no label. A move keeps the
+// label, so each file that a zypper as root moves into the cache from it
+// is unlabeled_t, and SELinux denies zypper as the agent each read of it.
+// The agent sees its own /var/tmp, so it checks the cache.
+func zyppCheck(
+	appFs avfs.VFS,
+) PreflightResult {
+	r := PreflightResult{Name: "zypp", Passed: true}
+	_ = appFs.WalkDir(zyppCache, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		label, err := fileLabel(p)
+		switch {
+		case err == nil && strings.Contains(label, ":unlabeled_t:"),
+			errors.Is(err, fs.ErrPermission):
+			r.Passed = false
+			r.Error = fmt.Sprintf("SELinux keeps the agent from %s, a file of the cache of "+
+				"zypper with no label; as root, remove /var/tmp/zypp.tmp and run "+
+				"zypper clean --all, then zypper refresh", p)
+
+			return filepath.SkipAll
+		case err != nil:
+			// No SELinux, or no attribute of it.
+			return filepath.SkipAll
+		}
+
+		return nil
+	})
 
 	return r
 }
