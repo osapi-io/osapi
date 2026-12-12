@@ -70,8 +70,11 @@ var relaxes = []Relax{
 
 // rootGroups are the groups whose members can get root, or each secret of
 // the host, without the broker. Groups refuses them: the agent is in none.
+// incus and incus-admin reach the daemon of Incus, and microk8s that of
+// MicroK8s, which each run a container as root, as lxd does.
 var rootGroups = []string{
 	"docker", "disk", "shadow", "root", "lxd", "libvirt", "sudo", "wheel", "admin",
+	"incus", "incus-admin", "microk8s",
 }
 
 // RootGroups are the groups that give root, which the agent is in none
