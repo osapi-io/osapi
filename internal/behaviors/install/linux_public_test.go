@@ -498,10 +498,16 @@ const (
 var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds", controllerKey: "pub"}
 
 func (s *LinuxPublicTestSuite) SetupTest() {
-	s.T().Cleanup(install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
+	install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
 		return []byte("cred"), nil
-	}))
-	s.T().Cleanup(install.SetExecutable(func() (string, error) { return bin, nil }))
+	})
+	install.SetExecutable(func() (string, error) { return bin, nil })
+}
+
+// SetupSubTest gives each row the read and the binary of SetupTest, which
+// the reset of the row before put back to the real ones.
+func (s *LinuxPublicTestSuite) SetupSubTest() {
+	s.SetupTest()
 }
 
 func (s *LinuxPublicTestSuite) TestInstall() {
@@ -1575,17 +1581,17 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
-			defer install.SetWaitFor(0)()
+			install.SetWaitFor(0)
 			if tc.policy != nil {
-				defer install.SetPolicyText(tc.policy)()
+				install.SetPolicyText(tc.policy)
 			}
 			if tc.specsErr != nil {
-				defer install.SetSpecs(
+				install.SetSpecs(
 					func() ([]collectors.Spec, error) { return nil, tc.specsErr },
-				)()
+				)
 			}
 			if tc.readFile != nil {
-				defer install.SetReadFile(tc.readFile)()
+				install.SetReadFile(tc.readFile)
 			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
@@ -2085,13 +2091,13 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
 			if tc.policy != nil {
-				defer install.SetPolicyText(tc.policy)()
+				install.SetPolicyText(tc.policy)
 			}
 			if tc.readFile != nil {
-				defer install.SetReadFile(tc.readFile)()
+				install.SetReadFile(tc.readFile)
 			}
 			if tc.executable != nil {
-				defer install.SetExecutable(tc.executable)()
+				install.SetExecutable(tc.executable)
 			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
@@ -2303,7 +2309,7 @@ func (s *LinuxPublicTestSuite) TestWait() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer install.SetWaitFor(tc.waitFor)()
+			install.SetWaitFor(tc.waitFor)
 			ctx, cancel := context.WithCancel(context.Background())
 			if tc.cancel {
 				go func() {
@@ -2344,4 +2350,17 @@ func (s *LinuxPublicTestSuite) TestPartValid() {
 			s.Equal(tc.want, tc.component.Valid())
 		})
 	}
+}
+
+func (s *LinuxPublicTestSuite) TearDownSubTest() {
+	install.ResetExecutable()
+	install.ResetPolicyText()
+	install.ResetReadFile()
+	install.ResetSpecs()
+	install.ResetWaitFor()
+}
+
+func (s *LinuxPublicTestSuite) TearDownTest() {
+	install.ResetExecutable()
+	install.ResetReadFile()
 }

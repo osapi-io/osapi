@@ -23,10 +23,18 @@ package password
 // HashPassword is update's controller step, for its test.
 var HashPassword = hashPassword
 
-// SetHashFn swaps the hash of the step, and returns how to put it back.
-func SetHashFn(fn func(string) (string, error)) func() {
-	old := hashFn
+// SetHashFn swaps the hash of the step.
+func SetHashFn(fn func(string) (string, error)) {
 	hashFn = fn
-
-	return func() { hashFn = old }
 }
+
+// ResetHashFn puts back what SetHashFn replaced.
+func ResetHashFn() {
+	hashFn = origHashFn
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origHashFn = hashFn
+)

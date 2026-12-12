@@ -28,28 +28,37 @@ import (
 )
 
 // SetNATSRoots sets the roots that create checks a chain against when the
-// controller has no ca_file, in place of the system's, and returns a func
-// that puts them back.
+// controller has no ca_file, in place of the system's.
 func SetNATSRoots(
 	roots *x509.CertPool,
-) func() {
-	old := natsRoots
+) {
 	natsRoots = roots
+}
 
-	return func() { natsRoots = old }
+// ResetNATSRoots puts back what SetNATSRoots replaced.
+func ResetNATSRoots() {
+	natsRoots = origNatsRoots
 }
 
 // NATSChain is how create reads the certificate of the NATS server, which
 // SetNATSChain does not change.
 var NATSChain = natsChain
 
-// SetNATSChain swaps how create reads the certificate of the NATS server,
-// and returns a func that puts it back.
+// SetNATSChain swaps how create reads the certificate of the NATS server.
 func SetNATSChain(
 	fn func(ctx context.Context, opts *natsclient.Options) ([]*x509.Certificate, error),
-) func() {
-	old := natsChain
+) {
 	natsChain = fn
-
-	return func() { natsChain = old }
 }
+
+// ResetNATSChain puts back what SetNATSChain replaced.
+func ResetNATSChain() {
+	natsChain = origNatsChain
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origNatsRoots = natsRoots
+	origNatsChain = natsChain
+)

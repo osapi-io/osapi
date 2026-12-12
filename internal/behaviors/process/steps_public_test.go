@@ -79,11 +79,11 @@ func (s *StepsPublicTestSuite) TestSignal() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var got syscall.Signal
-			defer process.SetSend(func(_ int, sig syscall.Signal) error {
+			process.SetSend(func(_ int, sig syscall.Signal) error {
 				got = sig
 
 				return nil
-			})()
+			})
 			_, err := process.Behavior.PrivilegedStep("signal").Run(context.Background(),
 				host.Host{}, tc.in)
 			if tc.wantErr != "" {
@@ -96,4 +96,8 @@ func (s *StepsPublicTestSuite) TestSignal() {
 			s.Equal(tc.wantSig, got)
 		})
 	}
+}
+
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	process.ResetSend()
 }

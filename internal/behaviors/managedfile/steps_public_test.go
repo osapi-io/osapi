@@ -234,7 +234,7 @@ func (s *StepsPublicTestSuite) TestWriteStep() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.users != nil {
-				defer managedfile.SetCollectUsers(tc.users)()
+				managedfile.SetCollectUsers(tc.users)
 			}
 			base := accounts()
 			if tc.onDisk != "" {
@@ -317,4 +317,8 @@ func (s *StepsPublicTestSuite) TestThrough() {
 			s.True(changed)
 		})
 	}
+}
+
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	managedfile.ResetCollectUsers()
 }

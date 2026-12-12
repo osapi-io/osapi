@@ -74,8 +74,7 @@ var probe = behavior.Register(behavior.Define("privtest", "Privileged steps",
 type PrivilegedPublicTestSuite struct {
 	suite.Suite
 
-	log     *bytes.Buffer
-	restore func()
+	log *bytes.Buffer
 	// cleanup is what a row of TestRecord set up.
 	cleanup func()
 }
@@ -86,12 +85,12 @@ func TestPrivilegedPublicTestSuite(t *testing.T) {
 
 func (s *PrivilegedPublicTestSuite) SetupTest() {
 	s.log = &bytes.Buffer{}
-	s.restore = privileged.SetJournal(filepath.Join(s.T().TempDir(), "none"),
+	privileged.SetJournal(filepath.Join(s.T().TempDir(), "none"),
 		func() (io.WriteCloser, error) { return nil, errors.New("no syslog") }, s.log)
 }
 
 func (s *PrivilegedPublicTestSuite) TearDownTest() {
-	s.restore()
+	privileged.ResetJournal()
 }
 
 func (s *PrivilegedPublicTestSuite) SetupSubTest() {
@@ -271,7 +270,7 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 				conn, err := net.ListenUnixgram("unixgram",
 					&net.UnixAddr{Name: sock, Net: "unixgram"})
 				s.Require().NoError(err)
-				restore := privileged.SetJournal(sock, nil, s.log)
+				privileged.SetJournal(sock, nil, s.log)
 
 				return func() string {
 						buf := make([]byte, 4096)
@@ -280,7 +279,7 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 
 						return string(buf[:n])
 					}, func() {
-						restore()
+						privileged.ResetJournal()
 						_ = conn.Close()
 						_ = os.RemoveAll(dir)
 					}
@@ -305,14 +304,14 @@ func (s *PrivilegedPublicTestSuite) TestRecord() {
 			entry: tracedFailed,
 			setup: func() (func() string, func()) {
 				w := &closer{}
-				restore := privileged.SetJournal(filepath.Join(s.T().TempDir(), "none"),
+				privileged.SetJournal(filepath.Join(s.T().TempDir(), "none"),
 					func() (io.WriteCloser, error) { return w, nil }, s.log)
 
 				return func() string {
 					s.True(w.closed)
 
 					return w.String()
-				}, restore
+				}, privileged.ResetJournal
 			},
 			want: []string{
 				`osapi privileged privtest note: error: line break input={"text":"a b"} ` +

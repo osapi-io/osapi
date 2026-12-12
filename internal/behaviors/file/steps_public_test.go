@@ -160,7 +160,7 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.writes != nil {
-				defer file.SetWrites(tt.writes)()
+				file.SetWrites(tt.writes)
 			}
 			fs := memfs.New()
 			s.Require().NoError(fs.MkdirAll("/etc/osapi", 0o755))
@@ -194,4 +194,8 @@ func (s *StepsPublicTestSuite) TestSumStep() {
 			s.Equal(tt.want, got)
 		})
 	}
+}
+
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	file.ResetWrites()
 }

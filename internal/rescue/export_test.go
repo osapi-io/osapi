@@ -23,15 +23,17 @@ package rescue
 import "time"
 
 // SetAbortTiming sets how often the unit looks for an abort and how long
-// Abort waits, and gives what puts them back.
+// Abort waits.
 func SetAbortTiming(
 	poll time.Duration,
 	wait time.Duration,
-) func() {
-	oldPoll, oldWait := abortPoll, abortWait
+) {
 	abortPoll, abortWait = poll, wait
+}
 
-	return func() { abortPoll, abortWait = oldPoll, oldWait }
+// ResetAbortTiming puts back what SetAbortTiming replaced.
+func ResetAbortTiming() {
+	abortPoll, abortWait = origAbortPoll, origAbortWait
 }
 
 // SetStepHook sets a function that runs before the read of a snapshot opens
@@ -85,3 +87,10 @@ func (s *Store) SetDial(
 ) {
 	s.dial = fn
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origAbortPoll = abortPoll
+	origAbortWait = abortWait
+)

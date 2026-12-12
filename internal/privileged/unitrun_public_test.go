@@ -243,7 +243,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			if tt.tickAfterRun {
 				after = tick
 			}
-			defer privileged.SetWatch(ticks, after)()
+			privileged.SetWatch(ticks, after)
 			stopped := make(chan struct{})
 			var stops []string
 			stop := func(unit string) error {
@@ -300,4 +300,8 @@ func (s *UnitRunPublicTestSuite) TestWatchTicks() {
 	case <-time.After(5 * time.Second):
 		s.Fail("no tick")
 	}
+}
+
+func (s *UnitRunPublicTestSuite) TearDownSubTest() {
+	privileged.ResetWatch()
 }

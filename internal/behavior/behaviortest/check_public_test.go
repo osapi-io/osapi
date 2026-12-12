@@ -1375,7 +1375,7 @@ func (s *CheckPublicTestSuite) TestDirectCalls() {
 			s.Require().NoError(os.WriteFile(filepath.Join(dir, "user.go"), []byte(tc.src), 0o644))
 			s.Require().NoError(os.WriteFile(filepath.Join(dir, "user_test.go"),
 				[]byte("package user\n\nfunc {"), 0o644))
-			defer behaviortest.SetSourceDir(dir)()
+			behaviortest.SetSourceDir(dir)
 
 			r := &recorder{}
 			behaviortest.Run(r, b)
@@ -1400,10 +1400,14 @@ func (s *CheckPublicTestSuite) TestDirectCalls() {
 	}
 
 	s.Run("a behavior that requires nothing is not read", func() {
-		defer behaviortest.SetSourceDir("/nonexistent")()
+		behaviortest.SetSourceDir("/nonexistent")
 
 		r := &recorder{}
 		behaviortest.Run(r, behavior.Define("alone", "Alone", behavior.Node))
 		s.Empty(r.errs)
 	})
+}
+
+func (s *CheckPublicTestSuite) TearDownSubTest() {
+	behaviortest.ResetSourceDir()
 }

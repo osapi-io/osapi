@@ -639,6 +639,9 @@ a name, which an exception uses:
 - `suite`: a second suite in a test file.
 - `entry`: a `Test` function, or `TestMain`, on more than one line. Write a test
   entry point on one line, as `go test` shows it.
+- `setter`: a `Set` function of an `export_test.go` that gives back a func that
+  puts the value back. Write `SetX(v)` with a matching `ResetX()`, as Test
+  helpers says.
 
 A test file states an exception with `//testshape:allow <rule> <reason>`. In the
 doc or the body of a function, the exception covers that function. Put an
@@ -835,8 +838,8 @@ root.
   uses the code, put the code in that file.
 - Use `export_test.go` to give the `_test` package access to an unexported
   variable or function. Do not write an internal test or a stub by hand for it.
-- The setter form is `SetXFn(fn)`, with a matching `ResetXFn()`. The setter
-  replaces the dependency. The reset puts the original back.
+- The setter form is `SetX(v)`, with a matching `ResetX()`. The setter replaces
+  the dependency. The reset puts the original back.
 - To reset replaced variables between table-driven sub-tests, use
   `suite.TearDownSubTest()`. Do not use `defer` in the loop.
 - Platform stubs: osapi runs on Linux only. A file with `//go:build !linux`

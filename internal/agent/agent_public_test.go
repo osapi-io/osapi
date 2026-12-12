@@ -264,6 +264,7 @@ func (s *AgentPublicTestSuite) TearDownSubTest() {
 			Hostname:  "test-agent",
 		}, nil
 	})
+	agent.ResetConsumerFirstWait()
 }
 
 func (s *AgentPublicTestSuite) buildAgent() *agent.Agent {
@@ -417,7 +418,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			name: "when the consumers are slow to create, the heartbeat starts after the wait",
 			setupFunc: func() *agent.Agent {
 				s.calls = nil
-				s.T().Cleanup(agent.SetConsumerFirstWait(20 * time.Millisecond))
+				agent.SetConsumerFirstWait(20 * time.Millisecond)
 				m := s.newRegistryMocks()
 				m.kv.EXPECT().
 					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).

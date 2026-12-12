@@ -160,7 +160,7 @@ func (s *StepsPublicTestSuite) TestMakeStep() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.collect != nil {
-				defer directory.SetCollectUsers(tc.collect)()
+				directory.SetCollectUsers(tc.collect)
 			}
 			vfs := tc.vfs()
 			h := s.hostOf(vfs)
@@ -417,7 +417,7 @@ func (s *StepsPublicTestSuite) TestRemoveStep() {
 				tc.prep(vfs)
 			}
 			if tc.mountOf != nil {
-				defer directory.SetMountOf(tc.mountOf)()
+				directory.SetMountOf(tc.mountOf)
 			}
 
 			out, err := directory.RemoveStep(context.Background(), h, tc.in)
@@ -512,4 +512,9 @@ func (s *StepsPublicTestSuite) TestStatStep() {
 
 func TestStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StepsPublicTestSuite))
+}
+
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	directory.ResetCollectUsers()
+	directory.ResetMountOf()
 }

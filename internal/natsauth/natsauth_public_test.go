@@ -274,9 +274,9 @@ func (s *NatsAuthPublicTestSuite) TestNKey() {
 	_, err = natsserver.ProcessConfigFile(filepath.Join(s.dir, "nats-server.conf"))
 	s.NoError(err, "a NATS server reads the block")
 
-	defer natsauth.SetCreateUser(
+	natsauth.SetCreateUser(
 		func() (nkeys.KeyPair, error) { return nil, errors.New("no entropy") },
-	)()
+	)
 	_, err = natsauth.NKey(context.Background(), osfs.New(), s.T().TempDir(), "osapi", s.cfg)
 	s.ErrorContains(err, "make the nkey of setup: no entropy")
 }
@@ -295,7 +295,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "a password with no random bytes",
 			run: func() error {
-				defer natsauth.SetFns(func([]byte) (int, error) { return 0, boom }, nil, nil)()
+				natsauth.SetFns(func([]byte) (int, error) { return 0, boom }, nil, nil)
 				_, err := natsauth.Password(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -312,11 +312,11 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "keys that cannot be made",
 			run: func() error {
-				defer natsauth.SetFns(
+				natsauth.SetFns(
 					nil,
 					func(int) ([]nkeys.KeyPair, error) { return nil, boom },
 					nil,
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -325,13 +325,13 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "credentials that cannot be minted",
 			run: func() error {
-				defer natsauth.SetFns(
+				natsauth.SetFns(
 					nil,
 					nil,
 					func(*natsjwt.Signer, string, bus.Permissions, time.Time) ([]byte, error) {
 						return nil, boom
 					},
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -340,10 +340,10 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an operator key that cannot be made",
 			run: func() error {
-				defer natsauth.SetKeyMakers(
+				natsauth.SetKeyMakers(
 					func() (nkeys.KeyPair, error) { return nil, boom },
 					nkeys.CreateAccount,
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -352,10 +352,10 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an account key that cannot be made",
 			run: func() error {
-				defer natsauth.SetKeyMakers(
+				natsauth.SetKeyMakers(
 					nkeys.CreateOperator,
 					func() (nkeys.KeyPair, error) { return nil, boom },
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -365,7 +365,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 			name: "an operator signing key that cannot be made",
 			run: func() error {
 				calls := 0
-				defer natsauth.SetKeyMakers(
+				natsauth.SetKeyMakers(
 					func() (nkeys.KeyPair, error) {
 						if calls++; calls > 1 {
 							return nil, boom
@@ -374,7 +374,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 						return nkeys.CreateOperator()
 					},
 					nkeys.CreateAccount,
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -384,7 +384,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 			name: "the signing key of the credential of a controller key that cannot be made",
 			run: func() error {
 				calls := 0
-				defer natsauth.SetKeyMakers(
+				natsauth.SetKeyMakers(
 					nkeys.CreateOperator,
 					func() (nkeys.KeyPair, error) {
 						// newKeys makes five account keys first.
@@ -394,7 +394,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 
 						return nkeys.CreateAccount()
 					},
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -404,7 +404,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 			name: "system credentials that cannot be minted",
 			run: func() error {
 				mint := natsauth.RealNewCreds()
-				defer natsauth.SetFns(
+				natsauth.SetFns(
 					nil,
 					nil,
 					func(sg *natsjwt.Signer, name string, p bus.Permissions, t time.Time) ([]byte, error) {
@@ -414,7 +414,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 
 						return mint(sg, name, p, t)
 					},
-				)()
+				)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -423,7 +423,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "password permissions that cannot be read",
 			run: func() error {
-				defer natsauth.SetPermissionsOf(noPermissions)()
+				natsauth.SetPermissionsOf(noPermissions)
 				_, err := natsauth.Password(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -432,7 +432,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "operator permissions that cannot be read",
 			run: func() error {
-				defer natsauth.SetPermissionsOf(noPermissions)()
+				natsauth.SetPermissionsOf(noPermissions)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -441,7 +441,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "nkey permissions that cannot be read",
 			run: func() error {
-				defer natsauth.SetPermissionsOf(noPermissions)()
+				natsauth.SetPermissionsOf(noPermissions)
 				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -450,7 +450,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "a system account key with no public key",
 			run: func() error {
-				defer natsauth.SetFns(nil, keysWith(1, wiped), nil)()
+				natsauth.SetFns(nil, keysWith(1, wiped), nil)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -459,7 +459,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an operator key with no public key",
 			run: func() error {
-				defer natsauth.SetFns(nil, keysWith(0, wiped), nil)()
+				natsauth.SetFns(nil, keysWith(0, wiped), nil)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -468,7 +468,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an operator key that cannot sign",
 			run: func() error {
-				defer natsauth.SetFns(nil, keysWith(0, publicOnly), nil)()
+				natsauth.SetFns(nil, keysWith(0, publicOnly), nil)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -477,7 +477,7 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an agent signing key with no seed",
 			run: func() error {
-				defer natsauth.SetFns(nil, keysWith(3, publicOnly), nil)()
+				natsauth.SetFns(nil, keysWith(3, publicOnly), nil)
 				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -486,12 +486,12 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an nkey with no seed",
 			run: func() error {
-				defer natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
+				natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
 					kp, err := nkeys.CreateUser()
 					s.Require().NoError(err)
 
 					return publicOnly(kp), nil
-				})()
+				})
 				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -500,12 +500,12 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 		{
 			name: "an nkey with no public key",
 			run: func() error {
-				defer natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
+				natsauth.SetCreateUser(func() (nkeys.KeyPair, error) {
 					kp, err := nkeys.CreateUser()
 					s.Require().NoError(err)
 
 					return wiped(kp), nil
-				})()
+				})
 				_, err := natsauth.NKey(ctx, osfs.New(), s.dir, "osapi", s.cfg)
 				return err
 			},
@@ -628,4 +628,15 @@ func (s *NatsAuthPublicTestSuite) TestBlockedFiles() {
 			s.Error(tt.run(dir))
 		})
 	}
+}
+
+func (s *NatsAuthPublicTestSuite) TearDownSubTest() {
+	natsauth.ResetCreateUser()
+	natsauth.ResetFns()
+	natsauth.ResetKeyMakers()
+	natsauth.ResetPermissionsOf()
+}
+
+func (s *NatsAuthPublicTestSuite) TearDownTest() {
+	natsauth.ResetCreateUser()
 }

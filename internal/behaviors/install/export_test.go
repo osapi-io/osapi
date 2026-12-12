@@ -61,37 +61,40 @@ func NewLinux(
 	}
 }
 
-// SetWaitFor sets how long the install waits for NATS, and returns a
-// function that puts it back.
+// SetWaitFor sets how long the install waits for NATS.
 func SetWaitFor(
 	d time.Duration,
-) func() {
-	old := waitFor
+) {
 	waitFor = d
-
-	return func() { waitFor = old }
 }
 
-// SetExecutable sets the path of the binary that runs, and returns a
-// function that puts it back.
+// ResetWaitFor puts back what SetWaitFor replaced.
+func ResetWaitFor() {
+	waitFor = origWaitFor
+}
+
+// SetExecutable sets the path of the binary that runs.
 func SetExecutable(
 	fn func() (string, error),
-) func() {
-	old := executable
+) {
 	executable = fn
-
-	return func() { executable = old }
 }
 
-// SetReadFile sets the reader of the credentials of NATS, and returns a
-// function that puts it back.
+// ResetExecutable puts back what SetExecutable replaced.
+func ResetExecutable() {
+	executable = origExecutable
+}
+
+// SetReadFile sets the reader of the credentials of NATS.
 func SetReadFile(
 	fn func(ctx context.Context, dir string, name string) ([]byte, error),
-) func() {
-	old := readFile
+) {
 	readFile = fn
+}
 
-	return func() { readFile = old }
+// ResetReadFile puts back what SetReadFile replaced.
+func ResetReadFile() {
+	readFile = origReadFile
 }
 
 // ControllerConfigBody is the body of the config of the controller, with
@@ -123,29 +126,42 @@ func AgentConfigBody(
 	return string(agentConfig(join, labels, in.tracing()).body)
 }
 
-// SetPolicyText sets the SELinux module of osapi and the AppArmor
-// profile of the agent, and returns a function
-// that puts it back.
+// SetPolicyText sets the SELinux module of osapi and the AppArmor profile
+// of the agent.
 func SetPolicyText(
 	fn func() (string, error),
-) func() {
-	old, oldProfile := policyText, profileText
+) {
 	policyText, profileText = fn, fn
+}
 
-	return func() { policyText, profileText = old, oldProfile }
+// ResetPolicyText puts back what SetPolicyText replaced.
+func ResetPolicyText() {
+	policyText, profileText = origPolicyText, origProfileText
 }
 
 // StageDir is where the install puts the new SELinux module while semodule
 // loads it, for a test.
 var StageDir = stageDir
 
-// SetSpecs sets the collectors of the binary, and returns a function that
-// puts them back.
+// SetSpecs sets the collectors of the binary.
 func SetSpecs(
 	fn func() ([]collectors.Spec, error),
-) func() {
-	old := specsOf
+) {
 	specsOf = fn
-
-	return func() { specsOf = old }
 }
+
+// ResetSpecs puts back what SetSpecs replaced.
+func ResetSpecs() {
+	specsOf = origSpecsOf
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origWaitFor     = waitFor
+	origReadFile    = readFile
+	origPolicyText  = policyText
+	origProfileText = profileText
+	origSpecsOf     = specsOf
+	origExecutable  = executable
+)

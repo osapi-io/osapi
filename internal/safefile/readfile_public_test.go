@@ -63,7 +63,7 @@ func (s *ReadFilePublicTestSuite) TestOpenDir() {
 	errBoom := errors.New("boom")
 	// asRoot makes the user of the test root to the walk, so a link in a
 	// directory of the test that no other user can write is root's.
-	asRoot := func() func() { return safefile.SetRootUID(uint32(os.Getuid())) }
+	asRoot := func() { safefile.SetRootUID(uint32(os.Getuid())) }
 	// link is a link in dir, which only its owner can write, to target.
 	link := func(dir string, target string) string {
 		s.Require().NoError(os.Chmod(dir, 0o755))
@@ -73,7 +73,7 @@ func (s *ReadFilePublicTestSuite) TestOpenDir() {
 	}
 	tests := []struct {
 		name    string
-		set     func() func()
+		set     func()
 		setup   func(dir string) string
 		wantErr string
 	}{
@@ -121,8 +121,8 @@ func (s *ReadFilePublicTestSuite) TestOpenDir() {
 		},
 		{
 			name: "when the directory of a link cannot be read it is an error",
-			set: func() func() {
-				return safefile.SetFstat(func(int, *unix.Stat_t) error { return errBoom })
+			set: func() {
+				safefile.SetFstat(func(int, *unix.Stat_t) error { return errBoom })
 			},
 			setup: func(dir string) string {
 				s.Require().NoError(os.Mkdir(filepath.Join(dir, "target"), 0o700))
@@ -133,8 +133,8 @@ func (s *ReadFilePublicTestSuite) TestOpenDir() {
 		},
 		{
 			name: "when / cannot be opened it is an error",
-			set: func() func() {
-				return safefile.SetOpenRoot(func() (int, error) { return -1, errBoom })
+			set: func() {
+				safefile.SetOpenRoot(func() (int, error) { return -1, errBoom })
 			},
 			setup:   func(dir string) string { return dir },
 			wantErr: "open /",
@@ -164,7 +164,7 @@ func (s *ReadFilePublicTestSuite) TestOpenDir() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.set != nil {
-				defer tc.set()()
+				tc.set()
 			}
 			dir := tc.setup(base(s.T()))
 
@@ -350,7 +350,7 @@ func (s *ReadFilePublicTestSuite) TestReadFile() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.read != nil {
-				defer safefile.SetReadAll(tc.read)()
+				safefile.SetReadAll(tc.read)
 			}
 			dir := tc.setup(base(s.T()))
 
@@ -370,7 +370,7 @@ func (s *ReadFilePublicTestSuite) TestReadFile() {
 func (s *ReadFilePublicTestSuite) TestWriteFile() {
 	tests := []struct {
 		name         string
-		set          func() func()
+		set          func()
 		setup        func(dir string) string
 		validateFunc func(dir string, err error)
 	}{
@@ -436,8 +436,8 @@ func (s *ReadFilePublicTestSuite) TestWriteFile() {
 		},
 		{
 			name: "when the mode cannot be set it is an error",
-			set: func() func() {
-				return safefile.SetWrites(
+			set: func() {
+				safefile.SetWrites(
 					func(*os.File, os.FileMode) error { return errors.New("boom") }, nil)
 			},
 			setup: func(dir string) string { return dir },
@@ -449,8 +449,8 @@ func (s *ReadFilePublicTestSuite) TestWriteFile() {
 		},
 		{
 			name: "when the data cannot be written it is an error",
-			set: func() func() {
-				return safefile.SetWrites(nil,
+			set: func() {
+				safefile.SetWrites(nil,
 					func(*os.File, []byte) (int, error) { return 0, errors.New("boom") })
 			},
 			setup: func(dir string) string { return dir },
@@ -477,7 +477,7 @@ func (s *ReadFilePublicTestSuite) TestWriteFile() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.set != nil {
-				defer tc.set()()
+				tc.set()
 			}
 			dir := tc.setup(base(s.T()))
 
@@ -486,4 +486,12 @@ func (s *ReadFilePublicTestSuite) TestWriteFile() {
 			tc.validateFunc(dir, err)
 		})
 	}
+}
+
+func (s *ReadFilePublicTestSuite) TearDownSubTest() {
+	safefile.ResetFstat()
+	safefile.ResetOpenRoot()
+	safefile.ResetReadAll()
+	safefile.ResetRootUID()
+	safefile.ResetWrites()
 }

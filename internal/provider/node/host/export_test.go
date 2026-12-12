@@ -26,13 +26,20 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 )
 
-// SetCollectPlatform replaces what runs the platform collector, and returns
-// what puts it back.
+// SetCollectPlatform replaces what runs the platform collector.
 func SetCollectPlatform(
 	fn func(ctx context.Context, src source.Sources) (any, error),
-) func() {
-	old := collectPlatform
+) {
 	collectPlatform = fn
-
-	return func() { collectPlatform = old }
 }
+
+// ResetCollectPlatform puts back what SetCollectPlatform replaced.
+func ResetCollectPlatform() {
+	collectPlatform = origCollectPlatform
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCollectPlatform = collectPlatform
+)

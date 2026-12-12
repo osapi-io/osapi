@@ -23,14 +23,22 @@ package user
 // HashCreate is create's controller step, for its test.
 var HashCreate = hashCreate
 
-// SetHashFn swaps the hash of the steps, and returns how to put it back.
-func SetHashFn(fn func(string) (string, error)) func() {
-	old := hashFn
+// SetHashFn swaps the hash of the steps.
+func SetHashFn(fn func(string) (string, error)) {
 	hashFn = fn
+}
 
-	return func() { hashFn = old }
+// ResetHashFn puts back what SetHashFn replaced.
+func ResetHashFn() {
+	hashFn = origHashFn
 }
 
 // NewLinux is newLinux, for the tests of what the provider does when a
 // command fails.
 var NewLinux = newLinux
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origHashFn = hashFn
+)

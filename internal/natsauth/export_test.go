@@ -31,14 +31,12 @@ import (
 )
 
 // SetFns swaps how a create reads random bytes, makes keys and mints
-// credentials; a nil keeps the real one. It returns a func that puts them
-// back.
+// credentials; a nil keeps the real one.
 func SetFns(
 	random func([]byte) (int, error),
 	keys func(int) ([]nkeys.KeyPair, error),
 	creds func(*natsjwt.Signer, string, bus.Permissions, time.Time) ([]byte, error),
-) func() {
-	oldR, oldK, oldC := randomRead, newKeys, newCreds
+) {
 	if random != nil {
 		randomRead = random
 	}
@@ -48,31 +46,36 @@ func SetFns(
 	if creds != nil {
 		newCreds = creds
 	}
-
-	return func() { randomRead, newKeys, newCreds = oldR, oldK, oldC }
 }
 
-// SetKeyMakers swaps how the operator key and the account keys are made,
-// and returns a func that puts them back.
+// ResetFns puts back what SetFns replaced.
+func ResetFns() {
+	randomRead, newKeys, newCreds = origRandomRead, origNewKeys, origNewCreds
+}
+
+// SetKeyMakers swaps how the operator key and the account keys are made.
 func SetKeyMakers(
 	op func() (nkeys.KeyPair, error),
 	acct func() (nkeys.KeyPair, error),
-) func() {
-	oldO, oldA := createOperator, createAccount
+) {
 	createOperator, createAccount = op, acct
-
-	return func() { createOperator, createAccount = oldO, oldA }
 }
 
-// SetCreateUser swaps how the nkey of a user is made, and returns a func
-// that puts it back.
+// ResetKeyMakers puts back what SetKeyMakers replaced.
+func ResetKeyMakers() {
+	createOperator, createAccount = origCreateOperator, origCreateAccount
+}
+
+// SetCreateUser swaps how the nkey of a user is made.
 func SetCreateUser(
 	fn func() (nkeys.KeyPair, error),
-) func() {
-	old := createUser
+) {
 	createUser = fn
+}
 
-	return func() { createUser = old }
+// ResetCreateUser puts back what SetCreateUser replaced.
+func ResetCreateUser() {
+	createUser = origCreateUser
 }
 
 // ExportSystemAccount is the system account that a resolver file names.
@@ -93,13 +96,26 @@ func RealNewCreds() func(*natsjwt.Signer, string, bus.Permissions, time.Time) ([
 	return newCreds
 }
 
-// SetPermissionsOf swaps how a create reads the permissions of a role, and
-// returns a func that puts it back.
+// SetPermissionsOf swaps how a create reads the permissions of a role.
 func SetPermissionsOf(
 	fn func(bus.Role, string, config.NATS) (bus.Permissions, error),
-) func() {
-	old := permissionsOf
+) {
 	permissionsOf = fn
-
-	return func() { permissionsOf = old }
 }
+
+// ResetPermissionsOf puts back what SetPermissionsOf replaced.
+func ResetPermissionsOf() {
+	permissionsOf = origPermissionsOf
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origRandomRead     = randomRead
+	origNewKeys        = newKeys
+	origNewCreds       = newCreds
+	origCreateOperator = createOperator
+	origCreateAccount  = createAccount
+	origCreateUser     = createUser
+	origPermissionsOf  = permissionsOf
+)

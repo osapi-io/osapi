@@ -54,7 +54,6 @@ type ClientPublicTestSuite struct {
 	argv     [][]string
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
-	restore  func()
 	entries  []privileged.Entry
 }
 
@@ -72,7 +71,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	s.enabled = filepath.Join(dir, "enabled")
 	s.Require().NoError(os.WriteFile(s.enabled,
 		privileged.FormatEnabled([]string{"privuses", "privtest"}), 0o644))
-	s.restore = privileged.SetStat(rootStat)
+	privileged.SetStat(rootStat)
 	s.out, s.argv, s.entries = privileged.Output{}, nil, nil
 	s.recorder = tracetest.NewSpanRecorder()
 	s.previous = otel.GetTracerProvider()
@@ -105,9 +104,9 @@ func (s *ClientPublicTestSuite) SetupTest() {
 
 func (s *ClientPublicTestSuite) TearDownTest() {
 	_ = s.ln.Close()
-	s.restore()
 	otel.SetTracerProvider(s.previous)
 	_ = os.RemoveAll(s.dir)
+	privileged.ResetStat()
 }
 
 func (s *ClientPublicTestSuite) SetupSubTest() {

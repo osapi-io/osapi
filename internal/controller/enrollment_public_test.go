@@ -56,10 +56,13 @@ type EnrollmentPublicTestSuite struct {
 
 func (s *EnrollmentPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
+	controller.ResetRevocationConnect()
 }
 
 func (s *EnrollmentPublicTestSuite) TearDownTest() {
 	controller.ResetReconcilerFns()
+	controller.ResetCalloutConnect()
+	controller.ResetRevocationConnect()
 }
 
 // revocationDeps records the deps that the controller gives the revocation
@@ -158,12 +161,11 @@ func (s *EnrollmentPublicTestSuite) TestJoinGivesNoUser() {
 // TestCalloutConnectFails: a callout that cannot connect stops its own
 // background task, and the controller starts.
 func (s *EnrollmentPublicTestSuite) TestCalloutConnectFails() {
-	restore := controller.SetCalloutConnect(
+	controller.SetCalloutConnect(
 		func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
 			return nil, errors.New("no route")
 		},
 	)
-	defer restore()
 	cfg := startServer(s.T())
 	acct, _ := nkeys.CreateAccount()
 	seed, _ := acct.Seed()
@@ -298,7 +300,7 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 					return bus.Dial(ctx, log, opts)
 				}
 			}
-			defer controller.SetRevocationConnect(connect)()
+			controller.SetRevocationConnect(connect)
 			r := &cfg.Controller.Join.Revocation
 			r.AccountJWTFile = filepath.Join(s.T().TempDir(), "account.jwt")
 			s.Require().NoError(os.WriteFile(r.AccountJWTFile, []byte("eyJ"), 0o600))
@@ -355,13 +357,13 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 // TestNoAccountJWT: a setup from before the revocation, with no account
 // JWT, starts with the revocation off.
 func (s *EnrollmentPublicTestSuite) TestNoAccountJWT() {
-	defer controller.SetRevocationConnect(
+	controller.SetRevocationConnect(
 		func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error) {
 			s.Fail("a controller with no account JWT connects no revoker")
 
 			return nil, errors.New("not called")
 		},
-	)()
+	)
 	cfg := startServer(s.T())
 	cfg.Controller.Join.Revocation.AccountJWTFile = filepath.Join(s.T().TempDir(), "account.jwt")
 	ctx, cancel := context.WithCancel(context.Background())

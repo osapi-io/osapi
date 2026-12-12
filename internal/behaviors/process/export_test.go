@@ -25,15 +25,17 @@ import (
 	"syscall"
 )
 
-// SetSend replaces the function that sends a signal, and returns a
-// function that puts it back. The examples signal no real process.
+// SetSend replaces the function that sends a signal. The examples signal no
+// real process.
 func SetSend(
 	fn func(pid int, sig syscall.Signal) error,
-) func() {
-	old := send
+) {
 	send = fn
+}
 
-	return func() { send = old }
+// ResetSend puts back what SetSend replaced.
+func ResetSend() {
+	send = origSend
 }
 
 // SendSignal is the function that sends a signal on this platform.
@@ -51,3 +53,9 @@ func ExportGet(
 ) (Entry, error) {
 	return (&gohai{}).Get(ctx, pid)
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origSend = send
+)

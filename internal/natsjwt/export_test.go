@@ -22,15 +22,16 @@ package natsjwt
 
 import "github.com/nats-io/nkeys"
 
-// SetCreateUser swaps how a user nkey is made, and returns a func that puts
-// it back.
+// SetCreateUser swaps how a user nkey is made.
 func SetCreateUser(
 	fn func() (nkeys.KeyPair, error),
-) func() {
-	old := createUser
+) {
 	createUser = fn
+}
 
-	return func() { createUser = old }
+// ResetCreateUser puts back what SetCreateUser replaced.
+func ResetCreateUser() {
+	createUser = origCreateUser
 }
 
 // BrokenSigner is a signer whose key has no seed, so it cannot sign.
@@ -46,3 +47,9 @@ func BrokenSigner(
 
 	return &Signer{key: public, account: account}
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCreateUser = createUser
+)

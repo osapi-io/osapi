@@ -47,6 +47,7 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	s.ctrl.Finish()
+	password.ResetHashFn()
 }
 
 func (s *MethodsPublicTestSuite) TestUpdate() {
@@ -116,7 +117,7 @@ func (s *MethodsPublicTestSuite) TestHashPassword() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.hashErr != nil {
-				defer password.SetHashFn(func(string) (string, error) { return "", tc.hashErr })()
+				password.SetHashFn(func(string) (string, error) { return "", tc.hashErr })
 			}
 
 			got, err := password.HashPassword(context.Background(), tc.in)

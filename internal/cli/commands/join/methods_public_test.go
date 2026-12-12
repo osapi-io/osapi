@@ -288,7 +288,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						// The probe has no credentials.
 						s.Equal(&natsclient.Options{
@@ -298,7 +298,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 						return []*x509.Certificate{leaf}, nil
 					},
-				)()
+				)
 				got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
 				s.Require().NoError(err)
 				u, _ := url.Parse(got.Join)
@@ -315,11 +315,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.NATS.Server.URL = "tls://hub:4222"
 				d.Config.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: caFile}
 				// The server sends its chain, with the CA.
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return []*x509.Certificate{issued, ca}, nil
 					},
-				)()
+				)
 				got, err := join.Create(
 					context.Background(),
 					d,
@@ -340,17 +340,17 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				inter, issued := underRoot(s.T(), root, rootKey, "hub.example.ts.net")
 				roots := x509.NewCertPool()
 				roots.AddCert(root)
-				defer join.SetNATSRoots(roots)()
+				join.SetNATSRoots(roots)
 				d := s.deps()
 				d.Config.NATS.Server.URL = "tls://192.0.2.1:4222"
 				d.Config.Controller.NATS.TLS = config.ClientTLS{
 					Enabled: true, ServerName: "hub.example.ts.net",
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return []*x509.Certificate{issued, inter}, nil
 					},
-				)()
+				)
 				got, err := join.Create(
 					context.Background(),
 					d,
@@ -377,11 +377,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.Controller.NATS.TLS = config.ClientTLS{
 					Enabled: true, CAFile: caFile, ServerName: "nats.example.com",
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return []*x509.Certificate{issued}, nil
 					},
-				)()
+				)
 				got, err := join.Create(
 					context.Background(),
 					d,
@@ -402,11 +402,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.Controller.NATS.TLS = config.ClientTLS{
 					Enabled: true, CAFile: pemFile(s.T(), leaf),
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return []*x509.Certificate{leaf}, nil
 					},
-				)()
+				)
 				got, err := join.Create(
 					context.Background(),
 					d,
@@ -425,11 +425,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d := s.deps()
 				d.Config.NATS.Server.URL = "tls://hub:4222"
 				chain := []*x509.Certificate{}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return chain, nil
 					},
-				)()
+				)
 				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
 				_, err := join.Create(context.Background(), d, in)
 				s.ErrorContains(err, "read the certificate of the NATS server")
@@ -452,11 +452,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					"tls://nats-1.example.com:4222",
 					"tls://nats-2.example.com:4222",
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return []*x509.Certificate{leaf}, nil
 					},
-				)()
+				)
 				_, err := join.Create(
 					context.Background(),
 					d,
@@ -471,13 +471,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.SetupTest()
 				d := s.deps()
 				d.Config.NATS.Server.URL = "tls://[2001:db8::1]"
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Equal([]string{"tls://[2001:db8::1]:4222"}, opts.URLs)
 
 						return []*x509.Certificate{leaf}, nil
 					},
-				)()
+				)
 				got, err := join.Create(
 					context.Background(),
 					d,
@@ -568,13 +568,13 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Zero(opts.Auth)
 
 						return []*x509.Certificate{leaf}, nil
 					},
-				)()
+				)
 				d := natsDeps("tls://hub:4222")
 				d.Config.NATS.Server.Auth.Users = nil
 				d.Config.Controller.Join.Callout = config.JoinCallout{
@@ -609,11 +609,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSChain(
+				join.SetNATSChain(
 					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
 						return nil, errors.New("refused")
 					},
-				)()
+				)
 				before, err := join.List(ctx, s.deps(), join.ListInput{})
 				s.Require().NoError(err)
 				_, err = join.Create(ctx, natsDeps("tls://hub:4222"), in)
@@ -921,6 +921,11 @@ func (s *MethodsPublicTestSuite) TestList() {
 	s.kv.err = errors.New("kv down")
 	_, err = join.List(ctx, d, join.ListInput{})
 	s.ErrorContains(err, "list the join tokens")
+}
+
+func (s *MethodsPublicTestSuite) TearDownSubTest() {
+	join.ResetNATSChain()
+	join.ResetNATSRoots()
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

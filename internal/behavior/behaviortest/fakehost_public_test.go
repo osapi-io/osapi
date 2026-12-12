@@ -201,7 +201,7 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.declared != nil {
-				defer behaviortest.SetPrivilegedCollectors(tc.declared)()
+				behaviortest.SetPrivilegedCollectors(tc.declared)
 			}
 			b := behavior.Define("probe", "Reaches the fake host", behavior.Node,
 				behavior.Platform("debian", func(h host.Host) (probe, error) {
@@ -394,4 +394,8 @@ func (s *FakeHostPublicTestSuite) TestEscalate() {
 			}
 		})
 	}
+}
+
+func (s *FakeHostPublicTestSuite) TearDownSubTest() {
+	behaviortest.ResetPrivilegedCollectors()
 }

@@ -213,13 +213,13 @@ func (s *SelfSignedPublicTestSuite) TestNewSelfSigned() {
 	boom := errors.New("boom")
 	for _, tc := range []struct {
 		name    string
-		set     func() func()
+		set     func()
 		wantErr string
 	}{
 		{
 			name: "when the key cannot be made, it is the error",
-			set: func() func() {
-				return config.SetSelfSignedFns(
+			set: func() {
+				config.SetSelfSignedFns(
 					func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error) { return nil, boom },
 					nil, nil)
 			},
@@ -227,8 +227,8 @@ func (s *SelfSignedPublicTestSuite) TestNewSelfSigned() {
 		},
 		{
 			name: "when the certificate cannot be made, it is the error",
-			set: func() func() {
-				return config.SetSelfSignedFns(nil,
+			set: func() {
+				config.SetSelfSignedFns(nil,
 					func(io.Reader, *x509.Certificate, *x509.Certificate, any, any) ([]byte, error) {
 						return nil, boom
 					}, nil)
@@ -237,15 +237,15 @@ func (s *SelfSignedPublicTestSuite) TestNewSelfSigned() {
 		},
 		{
 			name: "when the key cannot be encoded, it is the error",
-			set: func() func() {
-				return config.SetSelfSignedFns(nil, nil,
+			set: func() {
+				config.SetSelfSignedFns(nil, nil,
 					func(any) ([]byte, error) { return nil, boom })
 			},
 			wantErr: "encode the key of " + name + ": boom",
 		},
 	} {
 		s.Run(tc.name, func() {
-			defer tc.set()()
+			tc.set()
 
 			_, _, err := config.NewSelfSigned()
 			s.EqualError(err, tc.wantErr)
@@ -317,10 +317,10 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		s.ErrorContains(err, "make the key directory")
 	})
 	s.Run("a key that cannot be made is the error", func() {
-		defer config.SetSelfSignedFns(
+		config.SetSelfSignedFns(
 			func(elliptic.Curve, io.Reader) (*ecdsa.PrivateKey, error) {
 				return nil, errors.New("no entropy")
-			}, nil, nil)()
+			}, nil, nil)
 		_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
 		s.ErrorContains(err, "make the key of")
 	})
@@ -340,4 +340,8 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		_, err := config.ServerTLS{Enabled: true}.WithSelfSigned(s.T().TempDir(), "api")
 		s.ErrorContains(err, "api.crt: disk full")
 	})
+}
+
+func (s *SelfSignedPublicTestSuite) TearDownSubTest() {
+	config.ResetSelfSignedFns()
 }

@@ -139,7 +139,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		i func(avfs.VFS, string) (*identity.Identity, error),
 		r func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error),
 	) {
-		s.T().Cleanup(agent.SetJoinNATSFns(i, r))
+		agent.SetJoinNATSFns(i, r)
 	}
 	// pinned answers a join that has no NATS user, after it checks that
 	// the request goes to subject.
@@ -176,7 +176,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		for _, c := range certs {
 			roots.AddCert(c)
 		}
-		s.T().Cleanup(agent.SetJoinRoots(roots))
+		agent.SetJoinRoots(roots)
 	}
 	// callout answers a join of a server that has auth callout.
 	callout := func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
@@ -795,9 +795,9 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		{
 			name: "when the user nkey cannot be made it is an error",
 			setup: func() {
-				s.T().Cleanup(agent.SetNewNATSUser(func() ([]byte, string, error) {
+				agent.SetNewNATSUser(func() ([]byte, string, error) {
 					return nil, "", errors.New("no entropy")
-				}))
+				})
 				use(id, s.reply(admitted, "osapi.join.request"))
 			},
 			validateFunc: func(_ config.Config, err error) {
@@ -1057,4 +1057,10 @@ func underRoot(
 	leaf, _ := x509.ParseCertificate(der)
 
 	return inter, leaf
+}
+
+func (s *NATSJoinPublicTestSuite) TearDownSubTest() {
+	agent.ResetJoinNATSFns()
+	agent.ResetJoinRoots()
+	agent.ResetNewNATSUser()
 }

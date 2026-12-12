@@ -40,6 +40,10 @@ func TestClientPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ClientPublicTestSuite))
 }
 
+func (s *ClientPublicTestSuite) TearDownSubTest() {
+	cluster.ResetWait()
+}
+
 func (s *ClientPublicTestSuite) TestWait() {
 	errDown := errors.New("connection refused")
 	refused := &client.APIError{StatusCode: 403, Message: "forbidden"}
@@ -91,7 +95,7 @@ func (s *ClientPublicTestSuite) TestWait() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer cluster.SetWait(3, time.Millisecond)()
+			cluster.SetWait(3, time.Millisecond)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			calls := 0

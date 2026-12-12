@@ -111,7 +111,7 @@ func (s *ReaderPublicTestSuite) TestHashCreate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.hashFn != nil {
-				defer user.SetHashFn(tc.hashFn)()
+				user.SetHashFn(tc.hashFn)
 			}
 			got, err := user.HashCreate(context.Background(), tc.in)
 			if tc.wantErr != "" {
@@ -131,4 +131,8 @@ func (s *ReaderPublicTestSuite) TestHashCreate() {
 
 func TestReaderPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ReaderPublicTestSuite))
+}
+
+func (s *ReaderPublicTestSuite) TearDownSubTest() {
+	user.ResetHashFn()
 }

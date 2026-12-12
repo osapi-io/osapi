@@ -362,7 +362,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 					return nil, nil
 				}
 			}
-			defer agent.SetJoinNATSFns(id, req)()
+			agent.SetJoinNATSFns(id, req)
 
 			fp, err := agent.RotateKey(context.Background(), slog.Default(), fs, cfg)
 			if tt.wantErr != "" {
@@ -474,4 +474,8 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 			tt.validateFunc(agent.ExportNATSDialOptions(tt.conn))
 		})
 	}
+}
+
+func (s *RotatePublicTestSuite) TearDownSubTest() {
+	agent.ResetJoinNATSFns()
 }
