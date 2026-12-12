@@ -6148,7 +6148,7 @@ paths:
             hostname: web-01
       x-osapi-method: get
     put:
-      description: 'Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, and copies the credentials that the controller uses. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of a component only when the host does not have it. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. An update that restarts the agent of the host can end its job with no result.'
+      description: 'Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, and copies the credentials that the controller uses. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of a component only when the host does not have it. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. With object and sha256, it first copies a new binary from the object store to binary: the agent writes the object in its state directory, and the step checks its SHA-256 as root and copies the bytes that it checked. When the agent of the host runs the update, the step restarts the agent five seconds later, so the agent writes the result of its job first.'
       operationId: PutNodeInstall
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6209,7 +6209,7 @@ paths:
         - Install_API_install_operations
       x-osapi-area: software
       x-osapi-examples:
-        - doc: Install the agent again, on a host that has its config
+        - doc: Upgrade the agent to a binary from the object store, on a host that has its config
           input:
             binary: /usr/local/bin/osapi
             components:
@@ -6217,6 +6217,8 @@ paths:
             hostname: web-01
             labels:
               group: web
+            object: osapi-1.1.0
+            sha256: 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9
       x-osapi-method: update
   /api/node/{hostname}/interface:
     get:
@@ -15363,6 +15365,13 @@ components:
           type: object
           x-oapi-codegen-extra-tags:
             validate: omitempty
+        object:
+          description: The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
+          maxLength: 255
+          minLength: 1
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=255
         privileged:
           description: The behaviors of the enabled list of the root broker; the list stays as it is when empty
           items:
@@ -15377,6 +15386,12 @@ components:
           type: boolean
           x-oapi-codegen-extra-tags:
             validate: omitempty
+        sha256:
+          description: The SHA-256 of the object, which the install checks as root before the copy; give it with object
+          pattern: ^[0-9a-f]{64}$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required_with=Object,omitempty,sha256_hex
         tracing:
           description: The OTLP endpoint, host:port, that each component sends its traces to, in its new config
           maxLength: 255

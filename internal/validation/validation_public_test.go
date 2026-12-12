@@ -163,6 +163,8 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 		Other      string   `json:"other"             validate:"required_without=Nope"`
 		Alt        string   `                         validate:"omitempty,excluded_with=Plain"`
 		Plain      string
+		Blob       string `json:"blob"`
+		Digest     string `json:"digest"            validate:"required_with=Blob"`
 	}
 	type update struct {
 		Body *body `json:"body"`
@@ -229,6 +231,17 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 				s.False(ok)
 				s.Equal(
 					"body.object_name: give body.object_name or content, not both (rule excluded_with)",
+					errMsg,
+				)
+			},
+		},
+		{
+			name:  "when a field that another needs is given alone, the message names the other",
+			input: update{Body: &body{Content: "b", Other: "c", Blob: "x"}},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Equal(
+					"body.digest: is required when blob is given (rule required_with)",
 					errMsg,
 				)
 			},

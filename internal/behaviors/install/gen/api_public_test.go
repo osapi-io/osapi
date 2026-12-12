@@ -317,11 +317,11 @@ func (s *APIPublicTestSuite) TestGetRBACHTTP() {
 func (s *APIPublicTestSuite) TestUpdate() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"Install the agent again, on a host that has its config\" is sent, the host's result is returned",
+			Name: "when the example \"Upgrade the agent to a binary from the object store, on a host that has its config\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -331,18 +331,20 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
-				servertest.Completed("server1", `{"changed":true,"steps":[{"behavior":"group","method":"create","item":"osapi","changed":false},{"behavior":"user","method":"create","item":"osapi","changed":false},{"behavior":"group","method":"create","item":"osapi-admin","changed":false},{"behavior":"directory","method":"update","item":"/var/lib/osapi","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent/pki","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/privileged","changed":true},{"behavior":"directory","method":"update","item":"/etc/osapi/privileged","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/privileged/enabled","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/osapi.yaml","changed":true},{"behavior":"service","method":"create","item":"privileged.socket","changed":true},{"behavior":"service","method":"create","item":"privileged@","changed":true},{"behavior":"service","method":"create","item":"rescue-boot","changed":true},{"behavior":"service","method":"create","item":"rescue@","changed":true},{"behavior":"service","method":"create","item":"netplan-check@","changed":true},{"behavior":"service","method":"create","item":"agent","changed":true},{"behavior":"service","method":"enable","item":"rescue-boot","changed":false},{"behavior":"service","method":"enable","item":"privileged.socket","changed":false},{"behavior":"service","method":"start","item":"privileged.socket","changed":false},{"behavior":"service","method":"enable","item":"agent","changed":false},{"behavior":"service","method":"start","item":"agent","changed":false},{"behavior":"service","method":"restart","item":"agent","changed":true},{"behavior":"file","method":"update","item":"/var/lib/osapi/osapi.sha256","changed":true}],"restarted":["osapi-agent"]}`),
+				servertest.Completed("server1", `{"changed":true,"steps":[{"behavior":"file","method":"update","item":"/usr/local/bin/osapi","changed":true},{"behavior":"group","method":"create","item":"osapi","changed":false},{"behavior":"user","method":"create","item":"osapi","changed":false},{"behavior":"group","method":"create","item":"osapi-admin","changed":false},{"behavior":"directory","method":"update","item":"/var/lib/osapi","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent/pki","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/privileged","changed":true},{"behavior":"directory","method":"update","item":"/etc/osapi/privileged","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/privileged/enabled","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/osapi.yaml","changed":true},{"behavior":"service","method":"create","item":"privileged.socket","changed":true},{"behavior":"service","method":"create","item":"privileged@","changed":true},{"behavior":"service","method":"create","item":"rescue-boot","changed":true},{"behavior":"service","method":"create","item":"rescue@","changed":true},{"behavior":"service","method":"create","item":"netplan-check@","changed":true},{"behavior":"service","method":"create","item":"agent","changed":true},{"behavior":"service","method":"enable","item":"rescue-boot","changed":false},{"behavior":"service","method":"enable","item":"privileged.socket","changed":false},{"behavior":"service","method":"start","item":"privileged.socket","changed":false},{"behavior":"service","method":"enable","item":"agent","changed":false},{"behavior":"service","method":"start","item":"agent","changed":false},{"behavior":"service","method":"restart","item":"agent","changed":true},{"behavior":"file","method":"update","item":"/var/lib/osapi/osapi.sha256","changed":true}],"restarted":["osapi-agent"]}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","restarted":["osapi-agent"],"status":"ok","steps":[{"behavior":"group","changed":false,"item":"osapi","method":"create"},{"behavior":"user","changed":false,"item":"osapi","method":"create"},{"behavior":"group","changed":false,"item":"osapi-admin","method":"create"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent/pki","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/privileged","method":"update"},{"behavior":"directory","changed":true,"item":"/etc/osapi/privileged","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/privileged/enabled","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/osapi.yaml","method":"update"},{"behavior":"service","changed":true,"item":"privileged.socket","method":"create"},{"behavior":"service","changed":true,"item":"privileged@","method":"create"},{"behavior":"service","changed":true,"item":"rescue-boot","method":"create"},{"behavior":"service","changed":true,"item":"rescue@","method":"create"},{"behavior":"service","changed":true,"item":"netplan-check@","method":"create"},{"behavior":"service","changed":true,"item":"agent","method":"create"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"start"},{"behavior":"service","changed":false,"item":"agent","method":"enable"},{"behavior":"service","changed":false,"item":"agent","method":"start"},{"behavior":"service","changed":true,"item":"agent","method":"restart"},{"behavior":"file","changed":true,"item":"/var/lib/osapi/osapi.sha256","method":"update"}]}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","restarted":["osapi-agent"],"status":"ok","steps":[{"behavior":"file","changed":true,"item":"/usr/local/bin/osapi","method":"update"},{"behavior":"group","changed":false,"item":"osapi","method":"create"},{"behavior":"user","changed":false,"item":"osapi","method":"create"},{"behavior":"group","changed":false,"item":"osapi-admin","method":"create"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent/pki","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/privileged","method":"update"},{"behavior":"directory","changed":true,"item":"/etc/osapi/privileged","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/privileged/enabled","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/osapi.yaml","method":"update"},{"behavior":"service","changed":true,"item":"privileged.socket","method":"create"},{"behavior":"service","changed":true,"item":"privileged@","method":"create"},{"behavior":"service","changed":true,"item":"rescue-boot","method":"create"},{"behavior":"service","changed":true,"item":"rescue@","method":"create"},{"behavior":"service","changed":true,"item":"netplan-check@","method":"create"},{"behavior":"service","changed":true,"item":"agent","method":"create"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"start"},{"behavior":"service","changed":false,"item":"agent","method":"enable"},{"behavior":"service","changed":false,"item":"agent","method":"start"},{"behavior":"service","changed":true,"item":"agent","method":"restart"},{"behavior":"file","changed":true,"item":"/var/lib/osapi/osapi.sha256","method":"update"}]}]}`,
 		},
 		{
-			Name: "when the example \"Install the agent again, on a host that has its config\" is broadcast, every host's result is returned",
+			Name: "when the example \"Upgrade the agent to a binary from the object store, on a host that has its config\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -352,20 +354,22 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
-				servertest.Completed("server1", `{"changed":true,"steps":[{"behavior":"group","method":"create","item":"osapi","changed":false},{"behavior":"user","method":"create","item":"osapi","changed":false},{"behavior":"group","method":"create","item":"osapi-admin","changed":false},{"behavior":"directory","method":"update","item":"/var/lib/osapi","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent/pki","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/privileged","changed":true},{"behavior":"directory","method":"update","item":"/etc/osapi/privileged","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/privileged/enabled","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/osapi.yaml","changed":true},{"behavior":"service","method":"create","item":"privileged.socket","changed":true},{"behavior":"service","method":"create","item":"privileged@","changed":true},{"behavior":"service","method":"create","item":"rescue-boot","changed":true},{"behavior":"service","method":"create","item":"rescue@","changed":true},{"behavior":"service","method":"create","item":"netplan-check@","changed":true},{"behavior":"service","method":"create","item":"agent","changed":true},{"behavior":"service","method":"enable","item":"rescue-boot","changed":false},{"behavior":"service","method":"enable","item":"privileged.socket","changed":false},{"behavior":"service","method":"start","item":"privileged.socket","changed":false},{"behavior":"service","method":"enable","item":"agent","changed":false},{"behavior":"service","method":"start","item":"agent","changed":false},{"behavior":"service","method":"restart","item":"agent","changed":true},{"behavior":"file","method":"update","item":"/var/lib/osapi/osapi.sha256","changed":true}],"restarted":["osapi-agent"]}`),
+				servertest.Completed("server1", `{"changed":true,"steps":[{"behavior":"file","method":"update","item":"/usr/local/bin/osapi","changed":true},{"behavior":"group","method":"create","item":"osapi","changed":false},{"behavior":"user","method":"create","item":"osapi","changed":false},{"behavior":"group","method":"create","item":"osapi-admin","changed":false},{"behavior":"directory","method":"update","item":"/var/lib/osapi","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/agent/pki","changed":true},{"behavior":"directory","method":"update","item":"/var/lib/osapi/privileged","changed":true},{"behavior":"directory","method":"update","item":"/etc/osapi/privileged","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/privileged/enabled","changed":true},{"behavior":"file","method":"update","item":"/etc/osapi/osapi.yaml","changed":true},{"behavior":"service","method":"create","item":"privileged.socket","changed":true},{"behavior":"service","method":"create","item":"privileged@","changed":true},{"behavior":"service","method":"create","item":"rescue-boot","changed":true},{"behavior":"service","method":"create","item":"rescue@","changed":true},{"behavior":"service","method":"create","item":"netplan-check@","changed":true},{"behavior":"service","method":"create","item":"agent","changed":true},{"behavior":"service","method":"enable","item":"rescue-boot","changed":false},{"behavior":"service","method":"enable","item":"privileged.socket","changed":false},{"behavior":"service","method":"start","item":"privileged.socket","changed":false},{"behavior":"service","method":"enable","item":"agent","changed":false},{"behavior":"service","method":"start","item":"agent","changed":false},{"behavior":"service","method":"restart","item":"agent","changed":true},{"behavior":"file","method":"update","item":"/var/lib/osapi/osapi.sha256","changed":true}],"restarted":["osapi-agent"]}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","restarted":["osapi-agent"],"status":"ok","steps":[{"behavior":"group","changed":false,"item":"osapi","method":"create"},{"behavior":"user","changed":false,"item":"osapi","method":"create"},{"behavior":"group","changed":false,"item":"osapi-admin","method":"create"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent/pki","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/privileged","method":"update"},{"behavior":"directory","changed":true,"item":"/etc/osapi/privileged","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/privileged/enabled","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/osapi.yaml","method":"update"},{"behavior":"service","changed":true,"item":"privileged.socket","method":"create"},{"behavior":"service","changed":true,"item":"privileged@","method":"create"},{"behavior":"service","changed":true,"item":"rescue-boot","method":"create"},{"behavior":"service","changed":true,"item":"rescue@","method":"create"},{"behavior":"service","changed":true,"item":"netplan-check@","method":"create"},{"behavior":"service","changed":true,"item":"agent","method":"create"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"start"},{"behavior":"service","changed":false,"item":"agent","method":"enable"},{"behavior":"service","changed":false,"item":"agent","method":"start"},{"behavior":"service","changed":true,"item":"agent","method":"restart"},{"behavior":"file","changed":true,"item":"/var/lib/osapi/osapi.sha256","method":"update"}]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","restarted":["osapi-agent"],"status":"ok","steps":[{"behavior":"file","changed":true,"item":"/usr/local/bin/osapi","method":"update"},{"behavior":"group","changed":false,"item":"osapi","method":"create"},{"behavior":"user","changed":false,"item":"osapi","method":"create"},{"behavior":"group","changed":false,"item":"osapi-admin","method":"create"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/agent/pki","method":"update"},{"behavior":"directory","changed":true,"item":"/var/lib/osapi/privileged","method":"update"},{"behavior":"directory","changed":true,"item":"/etc/osapi/privileged","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/privileged/enabled","method":"update"},{"behavior":"file","changed":true,"item":"/etc/osapi/osapi.yaml","method":"update"},{"behavior":"service","changed":true,"item":"privileged.socket","method":"create"},{"behavior":"service","changed":true,"item":"privileged@","method":"create"},{"behavior":"service","changed":true,"item":"rescue-boot","method":"create"},{"behavior":"service","changed":true,"item":"rescue@","method":"create"},{"behavior":"service","changed":true,"item":"netplan-check@","method":"create"},{"behavior":"service","changed":true,"item":"agent","method":"create"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"enable"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"start"},{"behavior":"service","changed":false,"item":"agent","method":"enable"},{"behavior":"service","changed":false,"item":"agent","method":"start"},{"behavior":"service","changed":true,"item":"agent","method":"restart"},{"behavior":"file","changed":true,"item":"/var/lib/osapi/osapi.sha256","method":"update"}]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -375,6 +379,8 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 				servertest.Skipped("server1"),
 			),
@@ -386,7 +392,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -396,6 +402,8 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 				servertest.Failed("server1", "boom"),
 			),
@@ -407,7 +415,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -417,6 +425,8 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 				servertest.TimedOut("server1"),
 			),
@@ -428,7 +438,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -438,6 +448,8 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -447,7 +459,7 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/_all/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -457,6 +469,8 @@ func (s *APIPublicTestSuite) TestUpdate() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
@@ -473,7 +487,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/nowhere/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -483,7 +497,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node//install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -493,7 +507,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":null,"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":null,"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -503,7 +517,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -678,6 +692,36 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent an object name over 255 characters, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","object":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an object with no SHA-256, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","object":"osapi-1.1.0"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a SHA-256 in capitals, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","object":"osapi-1.1.0","sha256":"282721CE79A6517F6C85B31C7B3BBDBAAB1122E21C2FB82F562333838D6756C9"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -689,7 +733,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -699,7 +743,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -709,7 +753,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -719,7 +763,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -729,7 +773,7 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"}}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
@@ -739,6 +783,8 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 					Binary:     "/usr/local/bin/osapi",
 					Components: []install.Part{install.Part("agent")},
 					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 				},
 				servertest.Skipped("server1"),
 			),

@@ -22,7 +22,9 @@ package install
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
@@ -41,12 +43,44 @@ func newLinux(
 	return served{h: h}, nil
 }
 
-// Install runs the chain of in in the step install.
+// Install runs the chain of in in the step install. With an object, it
+// first writes the object at Staged, for the step to check and copy as
+// root, and removes it after the step. On a host with a root broker, the
+// agent runs the install, so the step restarts the agent later.
 func (p served) Install(
 	ctx context.Context,
 	in UpdateInput,
 ) (Result, error) {
-	return host.Escalate[Result](ctx, p.h, name, stepInstall, stepInputOf(in))
+	if in.Object != "" {
+		if err := p.stage(ctx, in.Object); err != nil {
+			return Result{}, err
+		}
+		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
+	}
+	si := stepInputOf(in)
+	si.Later = p.h.Root != nil
+
+	return host.Escalate[Result](ctx, p.h, name, stepInstall, si)
+}
+
+// stage writes the object at Staged, as the agent. The binary does not go
+// in the input of the step, which holds a few KiB.
+func (p served) stage(
+	ctx context.Context,
+	object string,
+) error {
+	if p.h.Objects == nil {
+		return fmt.Errorf("the object %s: this host has no object store", object)
+	}
+	content, _, err := p.h.Objects.Object(ctx, object)
+	if err != nil {
+		return err
+	}
+	if err := p.h.FS.MkdirAll(AgentDir, 0o711); err != nil {
+		return err
+	}
+
+	return atomicfile.Write(ctx, p.h.FS, Staged, content, 0o600)
 }
 
 // Plan runs the plan of in in the read step plan.
