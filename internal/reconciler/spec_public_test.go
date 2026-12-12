@@ -54,6 +54,7 @@ var notDSL = map[string]bool{
 	"Scaffold":             true,
 	"Validate":             true,
 	"Principal:Definition": true,
+	"Provided:Definition":  true,
 }
 
 // TestSpec: each exported function of the package is a term of Spec, or

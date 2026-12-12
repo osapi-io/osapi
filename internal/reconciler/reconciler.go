@@ -188,3 +188,14 @@ func Provide[D any](
 
 	return nil
 }
+
+// Provided is the deps that Provide gave def, or nil when it gave none.
+// The controller's test reads it, so that each reconciler gets what the
+// controller gives it.
+func (d *Definition) Provided() any {
+	if d.deps == nil {
+		return nil
+	}
+
+	return d.deps()
+}
