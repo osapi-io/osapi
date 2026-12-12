@@ -75,14 +75,15 @@ agent with the reason.
 The join string is used one time. After the join, the agent keeps what it needs
 in `agent.pki.key_dir`:
 
-| File                      | What it is                                                           |
-| ------------------------- | -------------------------------------------------------------------- |
-| `agent.key`, `agent.pub`  | The signing key of the agent. The controller admitted it.            |
-| `agent.ekey`              | The encryption key. Secrets sealed for this host open with it.       |
-| `enrolled-controller.pub` | The controller's key. The agent checks each job with it.             |
-| `nats.creds`              | Its NATS user, in operator mode. It renews it before it expires.     |
-| `nats-join.json`          | Its NATS server and user, for static users.                          |
-| `nats-join-ca.pem`        | The certificate that the server showed, when no public CA issued it. |
+| File                      | What it is                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `agent.key`, `agent.pub`  | The signing key of the agent. The controller admitted it.                                              |
+| `agent.ekey`              | The encryption key. Secrets sealed for this host open with it.                                         |
+| `enrolled-controller.pub` | The controller's key. The agent checks each job with it.                                               |
+| `nats.creds`              | Its NATS user, in operator mode. It renews it before it expires.                                       |
+| `nats-join.json`          | Its NATS server and user, for static users.                                                            |
+| `nats-join-ca.pem`        | The certificate that the server showed, when no public CA issued it.                                   |
+| `nats-cert-serial`        | The serial of the last record of the NATS certificate that the agent took. It refuses an older record. |
 
 After the join, the agent checks the NATS server's certificate in one of two
 ways:

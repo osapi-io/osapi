@@ -247,6 +247,7 @@ func startEnrollment(
 	certs := certrotation.New(certrotation.Config{
 		KV:       conn.NATS,
 		Bucket:   bus.StateKV(namespace, cfg.NATS.State).Bucket,
+		Serials:  bus.ReconcileKV(namespace, cfg.NATS.Reconcile).Bucket,
 		Keys:     keys,
 		Source:   natsCertSource(cfg),
 		Admitted: watcher,

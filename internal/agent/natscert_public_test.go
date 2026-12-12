@@ -44,6 +44,10 @@ func certPEM(
 // natsCAFile is the CA file of the agent's join in the tests' key directory.
 var natsCAFile = filepath.Join(keyDir, "nats-join-ca.pem")
 
+// natsSerialFile is the file of the serial of the last record that the agent
+// took.
+var natsSerialFile = filepath.Join(keyDir, "nats-cert-serial")
+
 func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 	current, next := certPEM("current"), certPEM("next")
 	signed := func(rec pki.CertRecord, priv ed25519.PrivateKey) pki.CertRecord {
@@ -59,6 +63,8 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 		wantFile []byte
 		// wantMode is the mode of the file that the agent wrote.
 		wantMode string
+		// wantSerial is the serial that the agent keeps, when it is set.
+		wantSerial string
 	}{
 		{
 			name:   "a rotation that started: the agent trusts both certificates, and reports next",
@@ -72,9 +78,10 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					),
 					true, nil)
 			},
-			want:     pki.CertFingerprint(next),
-			wantFile: append(append([]byte{}, current...), next...),
-			wantMode: "-rw-r-----",
+			want:       pki.CertFingerprint(next),
+			wantFile:   append(append([]byte{}, current...), next...),
+			wantMode:   "-rw-r-----",
+			wantSerial: "1",
 		},
 		{
 			name:   "the switch: the agent trusts the new certificate alone",
@@ -89,7 +96,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			wantMode: "-rw-r-----",
 		},
 		{
-			name:   "a certificate that the record does not name is replaced",
+			name:   "a record that names no certificate that the agent trusts changes nothing",
 			caFile: natsCAFile,
 			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
 				s.Require().NoError(avfs.WriteFile(s.appFs, natsCAFile, certPEM("old"), 0o644))
@@ -99,8 +106,84 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 						priv,
 					), true, nil)
 			},
+			wantFile: certPEM("old"),
+		},
+		{
+			name:   "a rotation that started again: the new next certificate replaces the old one",
+			caFile: natsCAFile,
+			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsCAFile,
+					append(append([]byte{}, current...), certPEM("old next")...), 0o640))
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(
+						pki.CertRecord{Serial: 2, Name: "nats", Current: current, Next: next},
+						priv,
+					),
+					true, nil)
+			},
+			want:     pki.CertFingerprint(next),
+			wantFile: append(append([]byte{}, current...), next...),
+		},
+		{
+			name:   "a record of an earlier rotation, written again, changes nothing",
+			caFile: natsCAFile,
+			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				// The agent took serial 4, the start of a rotation to next.
+				s.Require().
+					NoError(avfs.WriteFile(s.appFs, natsCAFile, append(current, next...), 0o640))
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsSerialFile, []byte("4"), 0o600))
+				// The done record of the rotation before it.
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(pki.CertRecord{Serial: 2, Name: "nats", Current: current}, priv),
+					true, nil)
+			},
+			wantFile:   append(append([]byte{}, current...), next...),
+			wantSerial: "4",
+		},
+		{
+			name:   "a serial file that does not parse takes no record",
+			caFile: natsCAFile,
+			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsCAFile, current, 0o640))
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsSerialFile, []byte("x"), 0o600))
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(
+						pki.CertRecord{Serial: 1, Name: "nats", Current: current, Next: next},
+						priv,
+					),
+					true, nil)
+			},
+			wantFile:   current,
+			wantSerial: "x",
+		},
+		{
+			name:   "a serial file that does not read takes no record",
+			caFile: natsCAFile,
+			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsCAFile, current, 0o640))
+				s.Require().NoError(s.appFs.MkdirAll(natsSerialFile, 0o700))
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(
+						pki.CertRecord{Serial: 1, Name: "nats", Current: current, Next: next},
+						priv,
+					),
+					true, nil)
+			},
 			wantFile: current,
-			wantMode: "-rw-r-----",
+		},
+		{
+			name:   "an agent that trusts the server's own certificate does not report an earlier record",
+			caFile: "/nats/tls/nats.crt",
+			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsSerialFile, []byte("4"), 0o600))
+				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
+					signed(
+						pki.CertRecord{Serial: 3, Name: "nats", Current: current, Next: next},
+						priv,
+					),
+					true, nil)
+			},
+			wantSerial: "4",
 		},
 		{
 			name:   "certificates that it trusts already change nothing",
@@ -176,12 +259,15 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					),
 					true, nil)
 			},
-			want: pki.CertFingerprint(next),
+			want:       pki.CertFingerprint(next),
+			wantSerial: "1",
 		},
 		{
 			name:   "an agent that trusts the server's own certificate reports nothing after the switch",
 			caFile: "/nats/tls/nats.crt",
 			setup: func(_ *agent.Agent, priv ed25519.PrivateKey) {
+				// It took the record before.
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsSerialFile, []byte("2"), 0o600))
 				s.mockJobClient.EXPECT().NATSCert(gomock.Any()).Return(
 					signed(pki.CertRecord{Serial: 2, Name: "nats", Current: next}, priv), true, nil)
 			},
@@ -212,6 +298,11 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 				data, err := avfs.ReadFile(s.appFs, natsCAFile)
 				s.Require().NoError(err)
 				s.Equal(tc.wantFile, data)
+			}
+			if tc.wantSerial != "" {
+				data, err := avfs.ReadFile(s.appFs, natsSerialFile)
+				s.Require().NoError(err)
+				s.Equal(tc.wantSerial, string(data))
 			}
 			if tc.wantMode != "" {
 				info, err := s.appFs.Stat(natsCAFile)

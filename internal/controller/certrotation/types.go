@@ -81,6 +81,9 @@ type Config struct {
 	// KV and Bucket are the state bucket, which holds the record.
 	KV     KV
 	Bucket string
+	// Serials is the reconcile bucket, which holds the highest serial of
+	// the record that a controller wrote. No agent can write it.
+	Serials string
 	// Keys are the controller's keys, which sign the record and check it.
 	Keys *pki.Manager
 	// Source is the NATS server's certificate.
