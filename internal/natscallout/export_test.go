@@ -20,13 +20,20 @@
 
 package natscallout
 
-// SetMaxInFlight sets how many requests Serve answers at once, and returns
-// a func that puts it back.
+// SetMaxInFlight sets how many requests Serve answers at once.
 func SetMaxInFlight(
 	n int,
-) func() {
-	old := maxInFlight
+) {
 	maxInFlight = n
-
-	return func() { maxInFlight = old }
 }
+
+// ResetMaxInFlight puts back what SetMaxInFlight replaced.
+func ResetMaxInFlight() {
+	maxInFlight = origMaxInFlight
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origMaxInFlight = maxInFlight
+)

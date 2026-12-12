@@ -287,15 +287,16 @@ func ExportTLSOptions(
 	return tlsOptions(context.Background(), Pending(cfg, slog.New(slog.DiscardHandler)), cfg)
 }
 
-// SetSeedTemplates swaps the template seeder, and returns a func that puts it
-// back.
+// SetSeedTemplates swaps the template seeder.
 func SetSeedTemplates(
 	fn func(context.Context, *slog.Logger, templates.TemplateStore, string) error,
-) func() {
-	old := seedTemplates
+) {
 	seedTemplates = fn
+}
 
-	return func() { seedTemplates = old }
+// ResetSeedTemplates puts back what SetSeedTemplates replaced.
+func ResetSeedTemplates() {
+	seedTemplates = origSeedTemplates
 }
 
 // ExportJoinAgentUser calls joinAgentUser.
@@ -330,11 +331,13 @@ func ExportCalloutConnect(
 // SetCalloutConnect swaps the connection of the auth callout.
 func SetCalloutConnect(
 	fn func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error),
-) func() {
-	was := calloutConnect
+) {
 	calloutConnect = fn
+}
 
-	return func() { calloutConnect = was }
+// ResetCalloutConnect puts back what SetCalloutConnect replaced.
+func ResetCalloutConnect() {
+	calloutConnect = origCalloutConnect
 }
 
 // ExportRevocationConnect calls revocationConnect.
@@ -352,11 +355,13 @@ func ExportRevocationConnect(
 // SetRevocationConnect swaps the connection of the NATS user revocation.
 func SetRevocationConnect(
 	fn func(context.Context, *slog.Logger, config.Config) (*natsclient.Client, error),
-) func() {
-	was := revocationConnect
+) {
 	revocationConnect = fn
+}
 
-	return func() { revocationConnect = was }
+// ResetRevocationConnect puts back what SetRevocationConnect replaced.
+func ResetRevocationConnect() {
+	revocationConnect = origRevocationConnect
 }
 
 // ExportRecordPrivilegedRoles exposes recordPrivilegedRoles for testing.
@@ -392,3 +397,11 @@ func ExportServedNATSCert(
 ) func(context.Context) ([]byte, error) {
 	return servedNATSCert(cfg)
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origSeedTemplates     = seedTemplates
+	origCalloutConnect    = calloutConnect
+	origRevocationConnect = revocationConnect
+)

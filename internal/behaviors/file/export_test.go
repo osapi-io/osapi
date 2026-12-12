@@ -45,13 +45,20 @@ func NewLinux(
 	return l
 }
 
-// SetWrites sets the paths that file writes and that its sum step reads,
-// and returns a function that puts them back.
+// SetWrites sets the paths that file writes and that its sum step reads.
 func SetWrites(
 	paths []string,
-) func() {
-	old := writes
+) {
 	writes = paths
-
-	return func() { writes = old }
 }
+
+// ResetWrites puts back what SetWrites replaced.
+func ResetWrites() {
+	writes = origWrites
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origWrites = writes
+)

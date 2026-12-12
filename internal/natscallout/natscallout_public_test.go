@@ -476,7 +476,7 @@ func (s *CalloutPublicTestSuite) TestServe() {
 		},
 		{
 			name:  "when ctx ends a request that waits for a slot has no answer",
-			setup: func() { s.T().Cleanup(natscallout.SetMaxInFlight(1)) },
+			setup: func() { natscallout.SetMaxInFlight(1) },
 			service: func(*lockedBuffer) natscallout.Service {
 				return natscallout.Service{
 					Issuer:  s.issuer,
@@ -612,4 +612,8 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			tt.validateFunc(handlers, cancel, done, logs)
 		})
 	}
+}
+
+func (s *CalloutPublicTestSuite) TearDownSubTest() {
+	natscallout.ResetMaxInFlight()
 }

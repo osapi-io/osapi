@@ -42,8 +42,12 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	defer install.SetExecutable(func() (string, error) { return "/usr/local/bin/osapi", nil })()
+	install.SetExecutable(func() (string, error) { return "/usr/local/bin/osapi", nil })
 	behaviortest.Run(s.T(), install.Behavior)
+}
+
+func (s *BehaviorPublicTestSuite) TearDownTest() {
+	install.ResetExecutable()
 }
 
 func TestBehaviorPublicTestSuite(t *testing.T) {

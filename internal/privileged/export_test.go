@@ -33,17 +33,18 @@ import (
 )
 
 // SetJournal sets the socket of the journal, the opener of the system log
-// and the writer of the last resort, and returns a function that puts them
-// back.
+// and the writer of the last resort.
 func SetJournal(
 	socket string,
 	open func() (io.WriteCloser, error),
 	w io.Writer,
-) func() {
-	oldSocket, oldOpen, oldW := journalSocket, newSyslog, stderr
+) {
 	journalSocket, newSyslog, stderr = socket, open, w
+}
 
-	return func() { journalSocket, newSyslog, stderr = oldSocket, oldOpen, oldW }
+// ResetJournal puts back what SetJournal replaced.
+func ResetJournal() {
+	journalSocket, newSyslog, stderr = origJournalSocket, origNewSyslog, origStderr
 }
 
 // SetGetIdentityFn sets the read of the identity of this host that
@@ -63,15 +64,16 @@ func ResetGetIdentityFn() {
 // default.
 var DefaultSyslog = newSyslog
 
-// SetStat sets the stat of ReadEnabled, and returns a function that puts
-// it back.
+// SetStat sets the stat of ReadEnabled.
 func SetStat(
 	fn func(string) (fs.FileInfo, error),
-) func() {
-	old := stat
+) {
 	stat = fn
+}
 
-	return func() { stat = old }
+// ResetStat puts back what SetStat replaced.
+func ResetStat() {
+	stat = origStat
 }
 
 // MaxRead is the most bytes of a file that a step reads.
@@ -112,29 +114,32 @@ var NlinkOf = nlinkOf
 var WatchTicks, AfterRun = watchTicks, afterRun
 
 // SetWatch gives UnitRun the ticks of its watch, and runs after when run
-// returned and UnitRun marked the end. It returns a function that puts
-// both back.
+// returned and UnitRun marked the end.
 func SetWatch(
 	ticks <-chan time.Time,
 	after func(),
-) func() {
-	oldTicks, oldAfter := watchTicks, afterRun
+) {
 	watchTicks = func() (<-chan time.Time, func()) { return ticks, func() {} }
 	afterRun = after
-
-	return func() { watchTicks, afterRun = oldTicks, oldAfter }
 }
 
-// SetSELinux points the check of SELinux at the host host and reads
-// labels with get, and gives what puts them back.
+// ResetWatch puts back what SetWatch replaced.
+func ResetWatch() {
+	watchTicks, afterRun = origWatchTicks, origAfterRun
+}
+
+// SetSELinux points the check of SELinux at the host host and reads labels
+// with get.
 func SetSELinux(
 	host avfs.VFS,
 	get func(path string, attr string, dest []byte) (int, error),
-) func() {
-	oldHost, oldGet := hostFS, getxattr
+) {
 	hostFS, getxattr = host, get
+}
 
-	return func() { hostFS, getxattr = oldHost, oldGet }
+// ResetSELinux puts back what SetSELinux replaced.
+func ResetSELinux() {
+	hostFS, getxattr = origHostFS, origGetxattr
 }
 
 // BrokerSpans is brokerSpans, for the tests of its times.
@@ -215,3 +220,16 @@ func NewBusProperty(
 ) busProperty {
 	return busProperty{Name: name, Value: dbus.MakeVariant(value)}
 }
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origJournalSocket = journalSocket
+	origNewSyslog     = newSyslog
+	origStderr        = stderr
+	origStat          = stat
+	origWatchTicks    = watchTicks
+	origAfterRun      = afterRun
+	origHostFS        = hostFS
+	origGetxattr      = getxattr
+)

@@ -35,16 +35,10 @@ import (
 
 type HostPublicTestSuite struct {
 	suite.Suite
-
-	// restore puts back what a row replaced.
-	restore func()
 }
 
 func (s *HostPublicTestSuite) TearDownSubTest() {
-	if s.restore != nil {
-		s.restore()
-		s.restore = nil
-	}
+	host.ResetCollectPlatform()
 }
 
 func TestHostPublicTestSuite(t *testing.T) {
@@ -141,7 +135,7 @@ func (s *HostPublicTestSuite) TestGetOSInfo() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			if tt.collect != nil {
-				s.restore = host.SetCollectPlatform(tt.collect)
+				host.SetCollectPlatform(tt.collect)
 			}
 			g := &host.Gohai{Sources: gohaitest.Linux(s.T(), tt.files, nil)}
 			tt.validateFunc(g.GetOSInfo(context.Background()))

@@ -29,26 +29,28 @@ import (
 // Fingerprint is fingerprint, for its test.
 var Fingerprint = fingerprint
 
-// SetCollectSSH replaces gohai's ssh collector, and returns a func that puts
-// it back.
+// SetCollectSSH replaces gohai's ssh collector.
 func SetCollectSSH(
 	fn func(context.Context, source.Sources) (any, error),
-) func() {
-	old := collectSSH
+) {
 	collectSSH = fn
-
-	return func() { collectSSH = old }
 }
 
-// SetCollectUsers replaces gohai's users collector, and returns a func
-// that puts it back.
+// ResetCollectSSH puts back what SetCollectSSH replaced.
+func ResetCollectSSH() {
+	collectSSH = origCollectSSH
+}
+
+// SetCollectUsers replaces gohai's users collector.
 func SetCollectUsers(
 	fn func(context.Context, source.Sources) (any, error),
-) func() {
-	old := collectUsers
+) {
 	collectUsers = fn
+}
 
-	return func() { collectUsers = old }
+// ResetCollectUsers puts back what SetCollectUsers replaced.
+func ResetCollectUsers() {
+	collectUsers = origCollectUsers
 }
 
 // KeysOf is keysOf, for its test.
@@ -56,3 +58,10 @@ var KeysOf = keysOf
 
 // NewLinux is newLinux, for the tests of its errors.
 var NewLinux = newLinux
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origCollectSSH   = collectSSH
+	origCollectUsers = collectUsers
+)

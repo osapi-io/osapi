@@ -52,7 +52,7 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 			validateFunc: func() {
 				// An example signals no real process: the step's checks of the kernel
 				// have their own tests.
-				defer process.SetSend(func(int, syscall.Signal) error { return nil })()
+				process.SetSend(func(int, syscall.Signal) error { return nil })
 				behaviortest.Run(s.T(), process.Behavior)
 			},
 		},
@@ -65,4 +65,8 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 
 func TestBehaviorPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(BehaviorPublicTestSuite))
+}
+
+func (s *BehaviorPublicTestSuite) TearDownSubTest() {
+	process.ResetSend()
 }

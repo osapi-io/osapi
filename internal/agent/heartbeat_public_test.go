@@ -765,7 +765,7 @@ func (s *HeartbeatPublicTestSuite) TestNoteRename() {
 				loadProvider:    loadMocks.NewDefaultMockProvider(ctrl),
 				processProvider: processMocks.NewDefaultMockProvider(ctrl),
 			})
-			s.T().Cleanup(agent.SetRenameWait(tt.wait))
+			agent.SetRenameWait(tt.wait)
 			if tt.before != nil {
 				tt.before(a)
 			}
@@ -847,4 +847,8 @@ func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
 			tt.validateFunc(writes)
 		})
 	}
+}
+
+func (s *HeartbeatPublicTestSuite) TearDownSubTest() {
+	agent.ResetRenameWait()
 }

@@ -452,6 +452,32 @@ func TestMain(
 				"point on one line, as go test shows it" + end,
 		},
 		{
+			name: "a setter of export_test.go that gives back a func that puts the value back fails",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/export_test.go": `package p
+
+func SetGet(f func()) func() { return func() {} }
+
+func SetPut(f func()) {}
+
+func ResetPut() {}
+
+func SetParse(f func()) func() error { return nil }
+
+func SetDo(f func()) (func(), bool) { return nil, false }
+
+func (c *Client) SetFill() func() { return nil }
+
+func Swap(f func()) func() { return nil }
+`,
+				"p/q_test.go": bare + "func SetHelper() func() { return nil }\n",
+			},
+			wantCode: 1,
+			wantOut: "p/export_test.go:3: SetGet gives back a func that puts the value back: " +
+				"return nothing, add ResetGet, and call it from TearDownSubTest or TearDownTest" + end,
+		},
+		{
 			name: "a second suite in a file fails",
 			files: map[string]string{
 				"p/p.go":      prod,

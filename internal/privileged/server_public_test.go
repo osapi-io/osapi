@@ -108,7 +108,6 @@ type ServerPublicTestSuite struct {
 	runs    []ran
 	entries []privileged.Entry
 	stops   []string
-	restore func()
 }
 
 func TestServerPublicTestSuite(t *testing.T) {
@@ -120,11 +119,11 @@ func (s *ServerPublicTestSuite) SetupTest() {
 	s.Require().NoError(os.Chmod(s.dir, 0o755))
 	s.enabled = filepath.Join(s.dir, "enabled")
 	s.runs, s.entries, s.stops = nil, nil, nil
-	s.restore = privileged.SetStat(rootStat)
+	privileged.SetStat(rootStat)
 }
 
 func (s *ServerPublicTestSuite) TearDownTest() {
-	s.restore()
+	privileged.ResetStat()
 }
 
 func (s *ServerPublicTestSuite) SetupSubTest() {
@@ -133,6 +132,7 @@ func (s *ServerPublicTestSuite) SetupSubTest() {
 
 func (s *ServerPublicTestSuite) TearDownSubTest() {
 	s.TearDownTest()
+	privileged.ResetSELinux()
 }
 
 // answers is what the Run and the Stop funcs of the server of a test give.
@@ -882,7 +882,7 @@ func (s *ServerPublicTestSuite) TestSELinuxRefuses() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer privileged.SetSELinux(host(tt.enforce), tt.get)()
+			privileged.SetSELinux(host(tt.enforce), tt.get)
 
 			s.Equal(tt.want, privileged.SELinuxRefuses("/etc/shadow"))
 		})

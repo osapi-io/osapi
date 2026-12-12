@@ -262,10 +262,10 @@ func (s *StepsPublicTestSuite) TestKeys() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			if tc.collect != nil {
-				defer sshkey.SetCollectSSH(tc.collect)()
+				sshkey.SetCollectSSH(tc.collect)
 			}
 			if tc.users != nil {
-				defer sshkey.SetCollectUsers(tc.users)()
+				sshkey.SetCollectUsers(tc.users)
 			}
 			out, err := sshkey.Behavior.PrivilegedStep("keys").Run(context.Background(),
 				s.stepHost(tc.setup), sshkey.KeysInput{User: tc.user})
@@ -278,4 +278,9 @@ func (s *StepsPublicTestSuite) TestKeys() {
 			s.Equal(tc.wantKeys, out.(sshkey.KeysResult).Keys)
 		})
 	}
+}
+
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	sshkey.ResetCollectSSH()
+	sshkey.ResetCollectUsers()
 }

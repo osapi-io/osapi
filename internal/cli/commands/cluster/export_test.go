@@ -25,28 +25,38 @@ import (
 	"time"
 )
 
-// SetWait sets how many times, and how often, a command asks again, and
-// returns a function that puts them back.
+// SetWait sets how many times, and how often, a command asks again.
 func SetWait(
 	tries int,
 	every time.Duration,
-) func() {
-	oldTries, oldEvery := waitTries, waitEvery
+) {
 	waitTries, waitEvery = tries, every
-
-	return func() { waitTries, waitEvery = oldTries, oldEvery }
 }
 
-// SetLookupHost sets how a name of a host resolves, and returns a function
-// that puts it back.
+// ResetWait puts back what SetWait replaced.
+func ResetWait() {
+	waitTries, waitEvery = origWaitTries, origWaitEvery
+}
+
+// SetLookupHost sets how a name of a host resolves.
 func SetLookupHost(
 	fn func(ctx context.Context, host string) ([]string, error),
-) func() {
-	old := lookupHost
+) {
 	lookupHost = fn
-
-	return func() { lookupHost = old }
 }
+
+// ResetLookupHost puts back what SetLookupHost replaced.
+func ResetLookupHost() {
+	lookupHost = origLookupHost
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origWaitTries  = waitTries
+	origWaitEvery  = waitEvery
+	origLookupHost = lookupHost
+)
 
 // Wait, Answered and ErrPin are wait, answered and errPin, for a test.
 var (

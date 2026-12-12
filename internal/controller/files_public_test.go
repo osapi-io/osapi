@@ -79,11 +79,11 @@ func (s *FilesPublicTestSuite) TestOpenFileBuckets() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			nc := mocks.NewMockFileBuckets(ctrl)
-			defer controller.SetSeedTemplates(func(
+			controller.SetSeedTemplates(func(
 				context.Context, *slog.Logger, templates.TemplateStore, string,
 			) error {
 				return tc.seedErr
-			})()
+			})
 			nc.EXPECT().ObjectStoreCreateOrUpdate(gomock.Any(), gomock.Any()).Return(tc.objErr)
 			nc.EXPECT().KVStatus(gomock.Any(), "ns-file-state").Return(nil, tc.kvErr)
 
@@ -130,4 +130,8 @@ func (s *FilesPublicTestSuite) TestFileDeps() {
 	keys, _ := d.States.Keys(ctx)
 	s.Equal([]string{"k"}, keys)
 	_, _ = d.States.Get(ctx, "k")
+}
+
+func (s *FilesPublicTestSuite) TearDownSubTest() {
+	controller.ResetSeedTemplates()
 }

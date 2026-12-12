@@ -748,7 +748,7 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			defer agent.SetConsumerRetryInterval(20 * time.Millisecond)()
+			agent.SetConsumerRetryInterval(20 * time.Millisecond)
 			ctx, cancel := context.WithCancel(context.Background())
 
 			// Each case has its own mocks: the AnyTimes of one case would
@@ -845,4 +845,8 @@ func (s *ConsumerPublicTestSuite) TestConsumersCondition() {
 
 func TestConsumerPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ConsumerPublicTestSuite))
+}
+
+func (s *ConsumerPublicTestSuite) TearDownSubTest() {
+	agent.ResetConsumerRetryInterval()
 }

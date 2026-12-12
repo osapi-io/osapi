@@ -25,61 +25,79 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// SetReadAll overrides the read of ReadFile for testing, and returns a
-// function that puts it back.
+// SetReadAll overrides the read of ReadFile for testing.
 func SetReadAll(
 	r func(f *os.File) ([]byte, error),
-) func() {
+) {
 	readAll = r
-
-	return func() { readAll = defaultReadAll }
 }
 
-// SetOpenRoot sets the open of /, and returns a func that puts it back.
+// ResetReadAll puts back what SetReadAll replaced.
+func ResetReadAll() {
+	readAll = defaultReadAll
+}
+
+// SetOpenRoot sets the open of /.
 func SetOpenRoot(
 	f func() (int, error),
-) func() {
-	old := openRoot
+) {
 	openRoot = f
-
-	return func() { openRoot = old }
 }
 
-// SetFstat sets the read of an open directory, and returns a func that
-// puts it back.
+// ResetOpenRoot puts back what SetOpenRoot replaced.
+func ResetOpenRoot() {
+	openRoot = origOpenRoot
+}
+
+// SetFstat sets the read of an open directory.
 func SetFstat(
 	f func(fd int, st *unix.Stat_t) error,
-) func() {
-	old := fstat
+) {
 	fstat = f
-
-	return func() { fstat = old }
 }
 
-// SetRootUID sets the user whose links the walk follows, and returns a
-// func that puts it back.
+// ResetFstat puts back what SetFstat replaced.
+func ResetFstat() {
+	fstat = origFstat
+}
+
+// SetRootUID sets the user whose links the walk follows.
 func SetRootUID(
 	uid uint32,
-) func() {
-	old := rootUID
+) {
 	rootUID = uid
+}
 
-	return func() { rootUID = old }
+// ResetRootUID puts back what SetRootUID replaced.
+func ResetRootUID() {
+	rootUID = origRootUID
 }
 
 // SetWrites sets the chmod and the write of WriteFile; a nil func keeps the
-// real one. It returns a func that puts them back.
+// real one.
 func SetWrites(
 	c func(*os.File, os.FileMode) error,
 	w func(*os.File, []byte) (int, error),
-) func() {
-	oldC, oldW := chmod, writeData
+) {
 	if c != nil {
 		chmod = c
 	}
 	if w != nil {
 		writeData = w
 	}
-
-	return func() { chmod, writeData = oldC, oldW }
 }
+
+// ResetWrites puts back what SetWrites replaced.
+func ResetWrites() {
+	chmod, writeData = origChmod, origWriteData
+}
+
+// The values that the setters replace, as the package has them, which
+// each reset puts back.
+var (
+	origOpenRoot  = openRoot
+	origFstat     = fstat
+	origRootUID   = rootUID
+	origChmod     = chmod
+	origWriteData = writeData
+)

@@ -51,6 +51,7 @@ func (s *EnabledPublicTestSuite) TearDownSubTest() {
 			_ = unix.Close(fd)
 		}
 	}
+	privileged.ResetStat()
 }
 
 func TestEnabledPublicTestSuite(t *testing.T) {
@@ -157,7 +158,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			dir := s.T().TempDir()
 			s.Require().NoError(os.Chmod(dir, 0o755))
 			p := tc.setup(dir)
-			defer privileged.SetStat(tc.stat)()
+			privileged.SetStat(tc.stat)
 			got, err := privileged.ReadEnabled(p)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)

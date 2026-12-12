@@ -148,17 +148,19 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 	s.recorder = tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.api = newControllerAPI()
-	s.T().Cleanup(cluster.SetWait(3, time.Millisecond))
-	s.T().Cleanup(cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
+	cluster.SetWait(3, time.Millisecond)
+	cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
 		if host == "node-7.example.com" {
 			return []string{"192.0.2.12"}, nil
 		}
 
 		return nil, errors.New("no such host")
-	}))
+	})
 }
 
 func (s *MethodsPublicTestSuite) TearDownTest() {
+	cluster.ResetWait()
+	cluster.ResetLookupHost()
 	otel.SetTracerProvider(s.previous)
 	s.api.tls.Close()
 	s.api.plain.Close()
