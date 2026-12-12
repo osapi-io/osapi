@@ -11360,6 +11360,10 @@ components:
           description: The text of the field when it has no value, from its none tag.
           example: none
           type: string
+        prefix:
+          description: The text in front of each value of the field, from its prefix tag.
+          example: ':'
+          type: string
         render:
           description: The render tag of the field, such as bytes.
           example: bytes

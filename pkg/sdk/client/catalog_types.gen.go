@@ -84,6 +84,9 @@ type CatalogColumn struct {
 	// The text of the field when it has no value, from its none tag.
 	None string `json:"none,omitempty"`
 
+	// The text in front of each value of the field, from its prefix tag.
+	Prefix string `json:"prefix,omitempty"`
+
 	// The render tag of the field, such as bytes.
 	Render string `json:"render,omitempty"`
 }

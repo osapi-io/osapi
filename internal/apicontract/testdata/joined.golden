@@ -266,6 +266,7 @@ schema CatalogColumn.kind! = ColumnKind
 schema CatalogColumn.label! = string
 schema CatalogColumn.name! = string
 schema CatalogColumn.none = string
+schema CatalogColumn.prefix = string
 schema CatalogColumn.render = string
 schema CatalogControllerMethod.doc! = string
 schema CatalogControllerMethod.group! = string

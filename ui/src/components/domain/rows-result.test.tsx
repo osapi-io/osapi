@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { render } from "@testing-library/react";
 import { GenericRowsResult } from "@/components/domain/rows-result";
 import type { CatalogMethod } from "@/lib/catalog";
@@ -123,7 +130,7 @@ describe("GenericRowsResult", () => {
 // example of each method of a behavior: ui/gen writes them, and
 // go-generate-check fails when they are stale.
 
-interface CLIRows {
+interface CLIMethod {
   behavior: string;
   name: string;
   kind: CatalogMethod["kind"];
@@ -166,16 +173,19 @@ const pairsOf = (row: Element) => {
 };
 
 describe("GenericRowsResult and the CLI", () => {
-  // The CLI prints a time in UTC there, so the UI does here, and only here.
+  // The CLI prints a time in UTC there, and an age from its now, so the UI
+  // does here, and only here.
   const tz = process.env.TZ;
   beforeAll(() => {
     process.env.TZ = "UTC";
+    setSystemTime(new Date(cliRows.now));
   });
   afterAll(() => {
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
+    setSystemTime();
   });
-  for (const m of cliRows as unknown as CLIRows[]) {
+  for (const m of cliRows.methods as unknown as CLIMethod[]) {
     const def: CatalogMethod = {
       ...ping,
       name: m.name,

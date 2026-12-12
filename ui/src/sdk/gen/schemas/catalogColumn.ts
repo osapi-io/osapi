@@ -20,6 +20,8 @@ export interface CatalogColumn {
   name: string;
   /** The text of the field when it has no value, from its none tag. */
   none?: string;
+  /** The text in front of each value of the field, from its prefix tag. */
+  prefix?: string;
   /** The render tag of the field, such as bytes. */
   render?: string;
 }
