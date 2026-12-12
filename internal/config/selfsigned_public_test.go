@@ -292,7 +292,7 @@ func (s *SelfSignedPublicTestSuite) TestWithSelfSigned() {
 		s.Len(c.IPAddresses, 3, "127.0.0.1, ::1 and 192.0.2.5")
 		info, err := os.Stat(got.KeyFile)
 		s.Require().NoError(err)
-		s.Equal(config.NATSKeyMode, info.Mode().Perm())
+		s.Equal(os.FileMode(0o600), info.Mode().Perm())
 
 		// A second start serves the same certificate.
 		again, err := config.ServerTLS{Enabled: true}.WithSelfSigned(dir, "nats")

@@ -258,7 +258,6 @@ func (s *InitsysPublicTestSuite) TestNATSSandbox() {
 func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 	tests := []struct {
 		name         string
-		natsTLS      string
 		validateFunc func(got []string)
 	}{
 		{
@@ -266,7 +265,7 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 			// mode of the unit at each start, which would undo the group
 			// osapi-admin of the keys of the controller: the install makes
 			// the directory, and the unit may only write it.
-			name: "when NATS is on another host, the controller has no group and writes only its state",
+			name: "the controller has no group of NATS and writes only its state",
 			validateFunc: func(got []string) {
 				s.Equal(
 					[]string{
@@ -279,22 +278,14 @@ func (s *InitsysPublicTestSuite) TestControllerSandbox() {
 				s.Contains(got, "ReadWritePaths=/var/lib/osapi/controller")
 				s.NotContains(strings.Join(got, "\n"), "StateDirectory")
 				s.NotContains(strings.Join(got, "\n"), "SupplementaryGroups=")
-			},
-		},
-		{
-			name:    "when NATS is on this host, the controller joins its group and writes its certificate",
-			natsTLS: "/var/lib/osapi/nats/pki/tls",
-			validateFunc: func(got []string) {
-				s.Contains(got, "SupplementaryGroups=osapi-nats")
-				s.Contains(got,
-					"ReadWritePaths=/var/lib/osapi/controller /var/lib/osapi/nats/pki/tls")
+				s.NotContains(strings.Join(got, "\n"), "/var/lib/osapi/nats")
 				s.Contains(got, "CapabilityBoundingSet=")
 			},
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(initsys.ControllerSandbox(tc.natsTLS))
+			tc.validateFunc(initsys.ControllerSandbox())
 		})
 	}
 }

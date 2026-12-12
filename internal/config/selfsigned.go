@@ -77,10 +77,9 @@ func writeAtomic(
 }
 
 // NATSKeyMode is the mode of the key of the NATS server's self-signed
-// certificate. The controller writes the next key in a rotation, so the
-// key has the group of NATS, which the set-group-ID bit of NATSTLSDir
-// gives, and NATS reads a key that the controller wrote through it.
-const NATSKeyMode os.FileMode = 0o640
+// certificate. NATS makes and switches its own certificate, so only NATS
+// reads its key.
+const NATSKeyMode os.FileMode = 0o600
 
 // keyMode is the mode of the key of the self-signed certificate name.
 func keyMode(

@@ -198,7 +198,7 @@ Do these steps on the host of NATS and the controller.
    The service of NATS runs `osapi nats start` as the user `osapi-nats`, with no
    capability, and reads `/etc/osapi/nats.yaml`. Its store and its keys are in
    `/var/lib/osapi/nats`, and its certificate is in
-   `/var/lib/osapi/nats/pki/tls`, which the controller can write to rotate it.
+   `/var/lib/osapi/nats/pki/tls`, which only NATS writes.
    [Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)
    has the files and their modes. `sudo osapi uninstall --purge` removes the
    services, the configs and the state.
