@@ -43,6 +43,20 @@ func (m *MockNATSClient) EXPECT() *MockNATSClientMockRecorder {
 	return m.recorder
 }
 
+// Connection mocks base method.
+func (m *MockNATSClient) Connection() client.Connection {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Connection")
+	ret0, _ := ret[0].(client.Connection)
+	return ret0
+}
+
+// Connection indicates an expected call of Connection.
+func (mr *MockNATSClientMockRecorder) Connection() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Connection", reflect.TypeOf((*MockNATSClient)(nil).Connection))
+}
+
 // KVDelete mocks base method.
 func (m *MockNATSClient) KVDelete(ctx context.Context, bucket, key string) error {
 	m.ctrl.T.Helper()

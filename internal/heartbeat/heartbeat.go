@@ -29,8 +29,11 @@ import (
 	"log/slog"
 	"time"
 
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
+
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
 
@@ -55,11 +58,13 @@ type Heartbeat struct {
 	crypto          *cryptoreport.Report
 }
 
-// RegistryStore writes and removes a registration in a KV bucket. A
+// RegistryStore writes and removes a registration in a KV bucket, and gives
+// the state of its connection, which the registration reports. A
 // *natsclient.Client is one.
 type RegistryStore interface {
 	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
 	KVDelete(ctx context.Context, bucket string, key string) error
+	Connection() natsclient.Connection
 }
 
 // Options describe the component that a Heartbeat registers.
@@ -169,6 +174,7 @@ func (h *Heartbeat) writeRegistration(
 		Version:       h.version,
 		SubComponents: h.subComponents,
 		Crypto:        h.crypto,
+		NATS:          natsconn.From(h.kv.Connection()),
 	}
 
 	if pm, err := h.processProvider.GetMetrics(); err == nil {

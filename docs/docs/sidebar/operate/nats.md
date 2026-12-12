@@ -389,6 +389,16 @@ osapi nats permissions get --role agent     # the subjects that an agent may use
 After the controller starts, `osapi client health status` shows NATS and each
 stream.
 
+Each process reports the NATS server that it is on, in its heartbeat. The NATS
+column of `osapi client health status` and of `osapi client agent list` shows
+the name of the server and the address that its URL resolved to.
+`osapi client agent get` and the NATS section of `health status` show each
+field: the URLs that the process was given, the URL, the name and the ID of the
+server, its address and version, the other members that it announced, and the
+time of the last reconnect. The name is `nats.server.name`, or the host name of
+the NATS server. After NATS moves, the name and the address show where each
+agent reconnected.
+
 The credentials of `operator create` have the subjects of the version that made
 them, and so has the template of the agents' signing key in `resolver.conf`.
 After an upgrade that adds a subject, such as `join.rotate` for the rotation of

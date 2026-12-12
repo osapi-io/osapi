@@ -37,6 +37,7 @@ func scenarios() []scenario {
 
 	out = append(out, agentServiceScenarios()...)
 	out = append(out, cryptoScenarios()...)
+	out = append(out, natsConnScenarios()...)
 
 	out = append(out, pkiScenarios()...)
 

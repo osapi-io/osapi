@@ -13,6 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	client "github.com/osapi-io/nats-client/pkg/client"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -38,6 +39,20 @@ func NewMockRegistryStore(ctrl *gomock.Controller) *MockRegistryStore {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockRegistryStore) EXPECT() *MockRegistryStoreMockRecorder {
 	return m.recorder
+}
+
+// Connection mocks base method.
+func (m *MockRegistryStore) Connection() client.Connection {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Connection")
+	ret0, _ := ret[0].(client.Connection)
+	return ret0
+}
+
+// Connection indicates an expected call of Connection.
+func (mr *MockRegistryStoreMockRecorder) Connection() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Connection", reflect.TypeOf((*MockRegistryStore)(nil).Connection))
 }
 
 // KVDelete mocks base method.

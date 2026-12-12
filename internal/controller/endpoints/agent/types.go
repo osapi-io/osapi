@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -83,6 +84,7 @@ type Info struct {
 	NATSCertNext      string                     `json:"nats_cert_next,omitempty"      doc:"The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it."                                                                                                                                                 label:"NATS certificate next"                              table:"-"`
 	FIPS              string                     `json:"fips,omitempty"                doc:"The FIPS 140-3 mode of the agent's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason."                                                                     label:"FIPS"`
 	Crypto            *cryptoreport.Report       `json:"crypto,omitempty"              doc:"The crypto of the agent's process: the Go Cryptographic Module, its FIPS 140-3 mode, each TLS listener, and each algorithm with whether it is approved."                                                                                                                                                           table:"-"`
+	NATS              *natsconn.Connection       `json:"nats,omitempty"                doc:"The NATS server that the agent is on, from its heartbeat."                                                                                                                                                                                              label:"NATS"`
 	RegisteredAt      time.Time                  `json:"registered_at,omitzero"        doc:"When the agent last refreshed its heartbeat."                                                                                                                                                                                  render:"age"             label:"Last seen"                                          table:"-"`
 	Uptime            string                     `json:"uptime,omitempty"              doc:"The system uptime."                                                                                                                                                                                                                                                                                                table:"-"`
 	Memory            *MemoryResponse            `json:"memory,omitempty"                                                                                                                                                                                                                                                                                                                                      table:"-"`

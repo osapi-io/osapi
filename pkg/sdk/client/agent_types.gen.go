@@ -111,6 +111,9 @@ type AgentInfo struct {
 	// behavior fails until its program is installed.
 	MissingPrograms []string `json:"missing_programs,omitempty"`
 
+	// NATS is the property nats.
+	NATS NATSConnection `json:"nats,omitzero"`
+
 	// The fingerprint of the NATS server's next certificate, which the agent
 	// trusts during a rotation of it.
 	NATSCertNext string `json:"nats_cert_next,omitempty"`

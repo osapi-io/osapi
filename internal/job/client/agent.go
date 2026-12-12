@@ -424,6 +424,7 @@ func agentInfoFromRegistration(
 		Fingerprint:       reg.Fingerprint,
 		Certificates:      reg.Certificates,
 		Crypto:            reg.Crypto,
+		NATS:              reg.NATS,
 	}
 }
 

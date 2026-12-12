@@ -6,6 +6,7 @@
  */
 import type { ConditionType } from './conditionType';
 import type { CryptoReport } from './cryptoReport';
+import type { NATSConnection } from './nATSConnection';
 
 export interface ComponentEntry {
   /** Listen address of a sub-component, such as :8080. */
@@ -25,6 +26,7 @@ export interface ComponentEntry {
   hostname?: string;
   /** Process RSS memory in bytes. */
   mem_bytes?: number;
+  nats?: NATSConnection;
   /** Component status. */
   status?: string;
   /** Component type (agent, controller, nats), or the name of a sub-component, such as api. */

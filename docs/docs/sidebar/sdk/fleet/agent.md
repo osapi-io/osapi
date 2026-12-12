@@ -265,6 +265,7 @@ A `string`, one of `inet`, `inet6`, `dual`.
 | `MachineID`         | `string`                     | The permanent machine identifier.                                                                                                                                                                                             |
 | `Memory`            | `MemoryResponse`             | Memory usage information.                                                                                                                                                                                                     |
 | `MissingPrograms`   | `[]string`                   | The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed.                                                                                                     |
+| `NATS`              | `NATSConnection`             |                                                                                                                                                                                                                               |
 | `NATSCertNext`      | `string`                     | The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.                                                                                                                        |
 | `OSInfo`            | `OSInfoResponse`             | Operating system information.                                                                                                                                                                                                 |
 | `PackageMgr`        | `string`                     | Package manager.                                                                                                                                                                                                              |
@@ -407,6 +408,19 @@ Memory usage information.
 | `Free`  | `int` | Free memory in bytes.  |
 | `Total` | `int` | Total memory in bytes. |
 | `Used`  | `int` | Used memory in bytes.  |
+
+### NATSConnection
+
+| Field           | Type        | Description                                                                                        |
+| --------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `Addr`          | `string`    | The IP address and the port of that server.                                                        |
+| `Configured`    | `[]string`  | Each URL of NATS that the process was given.                                                       |
+| `Known`         | `[]string`  | The URLs of the other servers that the server announced, such as the other members of its cluster. |
+| `ReconnectedAt` | `time.Time` | When the process last connected again to NATS. Absent before the first.                            |
+| `ServerID`      | `string`    | The ID of that server.                                                                             |
+| `ServerName`    | `string`    | The name of the NATS server that the process is on.                                                |
+| `URL`           | `string`    | The URL of the NATS server that the process is on.                                                 |
+| `Version`       | `string`    | The version of that server.                                                                        |
 
 ### NetworkInterfaceResponse
 

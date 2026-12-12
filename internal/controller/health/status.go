@@ -31,6 +31,7 @@ import (
 	"time"
 
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -202,7 +203,7 @@ func (h *Health) populateMetrics(
 	var (
 		mu               sync.Mutex
 		wg               sync.WaitGroup
-		natsInfo         *NATSMetrics
+		natsInfo         *natsconn.Connection
 		streams          []StreamMetrics
 		kvBuckets        []KVMetrics
 		objectStores     []ObjectStoreMetrics
@@ -321,9 +322,7 @@ func (h *Health) populateMetrics(
 
 	wg.Wait()
 
-	if natsInfo != nil {
-		resp.NATS = &api.NATSInfo{URL: natsInfo.URL, Version: natsInfo.Version}
-	}
+	resp.NATS = natsInfo
 
 	if streams != nil {
 		resp.Streams = make([]api.StreamInfo, 0, len(streams))
@@ -398,6 +397,7 @@ func (h *Health) populateMetrics(
 				MemBytes:   e.MemBytes,
 				Version:    e.Version,
 				Crypto:     e.Crypto,
+				NATS:       e.NATS,
 			}
 			if e.Crypto != nil {
 				entry.FIPS = e.Crypto.Verdict()

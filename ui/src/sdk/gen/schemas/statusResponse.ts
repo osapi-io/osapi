@@ -9,7 +9,7 @@ import type { Check } from './check';
 import type { ComponentEntry } from './componentEntry';
 import type { JobStats } from './jobStats';
 import type { KVBucketInfo } from './kVBucketInfo';
-import type { NATSInfo } from './nATSInfo';
+import type { NATSConnection } from './nATSConnection';
 import type { ObjectStoreInfo } from './objectStoreInfo';
 import type { StreamInfo } from './streamInfo';
 
@@ -22,7 +22,7 @@ export interface StatusResponse {
   jobs?: JobStats;
   /** KV bucket statistics. */
   kv_buckets?: KVBucketInfo[];
-  nats?: NATSInfo;
+  nats?: NATSConnection;
   /** Object Store statistics. */
   object_stores?: ObjectStoreInfo[];
   /** All registered components with health details, each with its sub-components. */

@@ -27,6 +27,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
@@ -346,6 +347,9 @@ type ComponentRegistration struct {
 	// Crypto is the crypto of the component's process, which it reports at
 	// its start.
 	Crypto *cryptoreport.Report `json:"crypto,omitempty"`
+	// NATS is the NATS server that the process is on, a report that the
+	// heartbeat reads again at each write. It is not signed.
+	NATS *natsconn.Connection `json:"nats,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.
@@ -404,6 +408,9 @@ type AgentRegistration struct {
 	// Crypto is the crypto of the agent's process, which it reports at its
 	// start.
 	Crypto *cryptoreport.Report `json:"crypto,omitempty"`
+	// NATS is the NATS server that the process is on, a report that the
+	// heartbeat reads again at each write. It is not signed.
+	NATS *natsconn.Connection `json:"nats,omitempty"`
 	// Signature is the agent's Ed25519 signature over the routing fields of
 	// this registration, as RegistrationSigningBytes encodes them. Empty before
 	// the agent loads its keys, and then unverifiable rather than trusted.
@@ -479,6 +486,9 @@ type AgentInfo struct {
 	Certificates []pki.Cert `json:"certificates,omitempty"`
 	// Crypto is the crypto of the agent's process.
 	Crypto *cryptoreport.Report `json:"crypto,omitempty"`
+	// NATS is the NATS server that the process is on, a report that the
+	// heartbeat reads again at each write. It is not signed.
+	NATS *natsconn.Connection `json:"nats,omitempty"`
 	// Timeline contains the chronological sequence of state transition events.
 	Timeline []TimelineEvent `json:"timeline,omitempty"`
 	// Verified reports whether this registration's signature checked out

@@ -93,6 +93,8 @@ components:
           example: 134217728
           format: int64
           type: integer
+        nats:
+          $ref: '#/components/schemas/NATSConnection'
         status:
           description: Component status.
           example: Ready
@@ -325,19 +327,37 @@ components:
         - bytes
         - max_bytes
       type: object
-    NATSInfo:
+    NATSConnection:
       properties:
+        addr:
+          description: The IP address and the port of that server.
+          type: string
+        configured:
+          description: Each URL of NATS that the process was given.
+          items:
+            type: string
+          type: array
+        known:
+          description: The URLs of the other servers that the server announced, such as the other members of its cluster.
+          items:
+            type: string
+          type: array
+        reconnected_at:
+          description: When the process last connected again to NATS. Absent before the first.
+          format: date-time
+          type: string
+        server_id:
+          description: The ID of that server.
+          type: string
+        server_name:
+          description: The name of the NATS server that the process is on.
+          type: string
         url:
-          description: Connected NATS server URL.
-          example: nats://localhost:4222
+          description: The URL of the NATS server that the process is on.
           type: string
         version:
-          description: NATS server version.
-          example: 2.10.0
+          description: The version of that server.
           type: string
-      required:
-        - url
-        - version
       type: object
     ObjectStoreInfo:
       properties:
@@ -385,7 +405,7 @@ components:
             $ref: '#/components/schemas/KVBucketInfo'
           type: array
         nats:
-          $ref: '#/components/schemas/NATSInfo'
+          $ref: '#/components/schemas/NATSConnection'
         object_stores:
           description: Object Store statistics.
           items:

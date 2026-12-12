@@ -29,6 +29,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
@@ -190,6 +191,7 @@ func (a *Agent) writeRegistration(
 		MissingPrograms: a.missingPrograms,
 		Certificates:    certs,
 		Crypto:          &report,
+		NATS:            natsconn.From(a.natsClient.Connection()),
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
 	reg.NATSCertNext = a.natsCertNext
