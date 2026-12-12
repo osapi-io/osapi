@@ -34,10 +34,13 @@ const Profile = "osapi-agent"
 // can be, as an AppArmor alternation.
 const binDirs = "/{,usr/,usr/local/}{,s}bin/"
 
-// apparmorNetwork are the network rules of each family of Network.
+// apparmorNetwork are the network rules of each family of Network and of
+// Listen. An ICMP socket that pings with no root is a datagram socket.
 var apparmorNetwork = map[string][]string{
 	"tcp":     {"network inet stream,", "network inet6 stream,"},
 	"udp":     {"network inet dgram,", "network inet6 dgram,"},
+	"icmp":    {"network inet dgram,", "network inet6 dgram,"},
+	"unix":    {"network unix dgram,", "network unix stream,"},
 	"netlink": {"network netlink raw,"},
 }
 
@@ -54,6 +57,34 @@ func apparmorPath(
 	}
 
 	return p
+}
+
+// readProperties is the read of the properties of an object of a service of
+// D-Bus, which each status of a service does.
+const readProperties = "interface=org.freedesktop.DBus.Properties member={Get,GetAll}"
+
+// busMethods are the methods of each service of D-Bus that the agent calls,
+// past its properties: the status reads of systemctl and the Describe of
+// networkctl. A call that is not here is a record in complain mode.
+var busMethods = map[string][]string{
+	"org.freedesktop.network1": {"interface=org.freedesktop.network1.Manager member=Describe"},
+	"org.freedesktop.systemd1": {
+		"interface=org.freedesktop.systemd1.Manager " +
+			"member={GetUnit,GetUnitFileState,ListUnitFiles,ListUnitFilesByPatterns," +
+			"ListUnits,ListUnitsByPatterns,ListUnitsFiltered,LoadUnit}",
+	},
+}
+
+// tree is p and each path below it in a profile. @{PROC} ends with a slash,
+// so /proc is @{PROC}{,**}: @{PROC}{,/**} would need two slashes.
+func tree(
+	p string,
+) string {
+	if p = apparmorPath(p); p == "@{PROC}" {
+		return p + "{,**}"
+	}
+
+	return p + "{,/**}"
 }
 
 // apparmorAgent are the rules of the profile of the agent for rules, and
@@ -81,23 +112,37 @@ func apparmorAgent(
 		}
 		var add []string
 		switch r.Access {
-		case Read:
-			add = []string{apparmorPath(r.Target) + "{,/**} r,"}
+		case Read, Watch:
+			add = []string{tree(r.Target) + " r,"}
 		case Write:
-			add = []string{apparmorPath(r.Target) + "{,/**} rwk,"}
+			add = []string{tree(r.Target) + " rwk,"}
 		case Run:
 			add = []string{binDirs + r.Target + " ix,"}
 		case Connect:
-			add = []string{r.Target + " rw,"}
-		case Network:
+			add = []string{tree(r.Target) + " rw,"}
+		case Network, Listen:
 			n, ok := apparmorNetwork[r.Target]
 			if !ok {
 				return nil, nil, fmt.Errorf(
-					"network %s has no AppArmor rule in securitypolicy",
+					"%s %s has no AppArmor rule in securitypolicy",
+					r.Access,
 					r.Target,
 				)
 			}
 			add = n
+		case Bus:
+			// dbus-strict lets a client say hello to the bus. A reply to a
+			// call that the profile allows needs no rule.
+			add = []string{"include <abstractions/dbus-strict>"}
+			for _, m := range append([]string{readProperties}, busMethods[r.Target]...) {
+				add = append(add, fmt.Sprintf(
+					"dbus send bus=system %s peer=(name=%s),", m, r.Target,
+				))
+			}
+		case Statfs, Process:
+			// AppArmor does not mediate the size of a filesystem or the
+			// process group of a process. A process can drop a capability
+			// with no rule.
 		default:
 			return nil, nil, fmt.Errorf("%s has no AppArmor rule in securitypolicy", r.Access)
 		}

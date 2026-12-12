@@ -44,9 +44,25 @@ const (
 	Run Access = "run"
 	// Connect is a connection to a Unix socket, by its path.
 	Connect Access = "connect"
-	// Network is a socket of a family: tcp, udp or netlink.
+	// Network is a socket of a family: tcp, udp, icmp, unix or netlink.
 	Network Access = "network"
+	// Listen is a socket of a family that the agent listens on: tcp.
+	Listen Access = "listen"
+	// Statfs is the size of each mounted filesystem, as df and zypper read
+	// it at its mount point. Its target is /.
+	Statfs Access = "statfs"
+	// Process is a change that the agent makes to its own process: setpgid
+	// or setcap.
+	Process Access = "process"
+	// Bus is a call to a service on the system bus of D-Bus, by its name.
+	Bus Access = "bus"
+	// Watch is an inotify watch of a directory.
+	Watch Access = "watch"
 )
+
+// busSocket is the socket of the system bus of D-Bus. Each Bus rule
+// connects to it.
+const busSocket = "/run/dbus/system_bus_socket"
 
 // AnyProgram is the target of Run for a behavior that runs a program that
 // its caller names, such as command exec.
@@ -61,12 +77,16 @@ type Rule struct {
 }
 
 // Agent are the files of the agent that the install makes: its config, its
-// state and the socket of the broker. The install gives them, so that this
-// package does not hold a second copy of its paths.
+// state and the socket of the broker, and the files of the broker that the
+// agent reads: the list of the behaviors that the broker runs, and the
+// records of its rescues. The install gives them, so that this package does
+// not hold a second copy of its paths. An empty path is no rule.
 type Agent struct {
-	Config string
-	State  string
-	Socket string
+	Config  string
+	State   string
+	Socket  string
+	Enabled string
+	Rescue  string
 }
 
 // The platforms of each policy: SELinux enforces by default on the RHEL
@@ -80,6 +100,110 @@ var (
 // the agent never lets it read. Only root can read them, and the agent
 // does not run as root.
 var secretPaths = []string{"/etc/shadow", "/etc/gshadow"}
+
+// programNeeds is what a program that the agent runs does past its run:
+// the files that it reads, the sockets that it connects to, and the services
+// of D-Bus that it calls. Each Run of the model adds the needs of its
+// program.
+var programNeeds = map[string][]Rule{
+	// chronyc asks chronyd on a Unix socket.
+	"chronyc": {{Access: Network, Target: "unix"}},
+	"df":      {{Access: Statfs, Target: "/"}},
+	// getent asks systemd for the users and the groups that it makes.
+	"getent":      {{Access: Connect, Target: "/run/systemd/userdb"}},
+	"hostnamectl": {{Access: Bus, Target: "org.freedesktop.hostname1"}},
+	"dpkg-query":  {{Access: Read, Target: "/var/lib/dpkg"}},
+	// ip drops its capabilities, and reads the names of its tables.
+	"ip": {
+		{Access: Process, Target: "setcap"},
+		{Access: Read, Target: "/etc/iproute2"},
+		{Access: Read, Target: "/usr/share/iproute2"},
+	},
+	"journalctl": {
+		{Access: Read, Target: "/run/log/journal"},
+		{Access: Read, Target: "/var/log/journal"},
+		{Access: Statfs, Target: "/"},
+	},
+	"loginctl": {{Access: Bus, Target: "org.freedesktop.login1"}},
+	"lscpu": {
+		{Access: Read, Target: "/sys/devices/system/cpu"},
+		{Access: Read, Target: "/sys/kernel/cpu_byteorder"},
+	},
+	// lsblk reads the devices from sysfs and the udev database, and the
+	// mounts from libmount.
+	"lsblk": {
+		{Access: Read, Target: "/run/mount"},
+		{Access: Read, Target: "/run/udev"},
+		{Access: Read, Target: "/sys/dev"},
+		{Access: Read, Target: "/sys/devices"},
+	},
+	// netplan is Python: it reads its modules and the path of Python. Its
+	// status asks systemd-networkd, on D-Bus and through networkctl.
+	"netplan": {
+		{Access: Bus, Target: "org.freedesktop.network1"},
+		{Access: Read, Target: "/run/systemd/netif"},
+		{Access: Read, Target: "/usr/local/lib"},
+		{Access: Read, Target: "/usr/share/netplan"},
+		{Access: Run, Target: "networkctl"},
+	},
+	"resolvectl": {{Access: Bus, Target: "org.freedesktop.resolve1"}},
+	// sshd -T reads its config, for AuthorizedKeysFile.
+	"sshd": {
+		{Access: Read, Target: "/etc/ssh/sshd_config"},
+		{Access: Read, Target: "/etc/ssh/sshd_config.d"},
+	},
+	"rpm": {
+		{Access: Read, Target: "/usr/lib/sysimage/rpm"},
+		{Access: Read, Target: "/var/lib/rpm"},
+	},
+	"systemctl": {{Access: Bus, Target: "org.freedesktop.systemd1"}},
+	// systemd-detect-virt compares the namespaces of the agent and of PID 1.
+	"systemd-detect-virt": {
+		{Access: Read, Target: "/proc/1/ns"},
+		{Access: Read, Target: "/proc/self/ns"},
+		{Access: Read, Target: "/sys/devices/virtual/dmi"},
+	},
+	"timedatectl": {{Access: Bus, Target: "org.freedesktop.timedate1"}},
+	// zypper reads its cache and the database of rpm, the free space of
+	// each filesystem, and asks NetworkManager whether the host is online.
+	// gpg checks a key in a directory of /tmp.
+	"zypper": {
+		{Access: Bus, Target: "org.freedesktop.NetworkManager"},
+		{Access: Network, Target: "unix"},
+		{Access: Read, Target: "/usr/lib/sysimage/rpm"},
+		{Access: Read, Target: "/var/cache/zypp"},
+		{Access: Read, Target: "/var/lib/rpm"},
+		{Access: Statfs, Target: "/"},
+		{Access: Watch, Target: "/etc/sysconfig"},
+		{Access: Write, Target: "/tmp"},
+	},
+}
+
+// nameService are the files that the C library and Go read to resolve a name
+// or a user, in the agent and in each program that it runs.
+var nameService = []string{"/etc/host.conf", "/etc/hosts", "/etc/nsswitch.conf"}
+
+// trustedCerts are the directories of the certificates that Go trusts for
+// TLS, on the Debian family and on the RHEL family.
+var trustedCerts = []string{"/etc/pki/tls/certs", "/etc/ssl/certs"}
+
+// behaviorNeeds is what the code of a behavior reads as the agent, past the
+// files that it writes.
+var behaviorNeeds = map[string][]Rule{
+	// The sum of the binary that a caller names, at the path where the
+	// install puts it.
+	"install": {{Access: Read, Target: "/usr/local/bin/osapi"}},
+	// The other files that set a parameter, which sysctl --system reads.
+	"sysctl": {
+		{Access: Read, Target: "/etc/sysctl.conf"},
+		{Access: Read, Target: "/lib/sysctl.d"},
+		{Access: Read, Target: "/run/sysctl.d"},
+		{Access: Read, Target: "/usr/lib/sysctl.d"},
+		{Access: Read, Target: "/usr/local/lib/sysctl.d"},
+	},
+	// The time of the last update of the index of apt.
+	"updates": {{Access: Read, Target: "/var/lib/apt/lists"}},
+}
 
 // collectorPlatform is the platform of the Reads of a collector for a host
 // of platform. gohai lists the reads of the Debian and the RHEL families
@@ -96,7 +220,8 @@ func collectorPlatform(
 
 // Model is what the agent does on a host of platform, from the declarations:
 // the reads and commands of each collector, the programs that each behavior
-// runs as the agent, and the files of the agent. Each rule is there once,
+// runs as the agent and what each program needs, the files that each
+// behavior writes, and the files of the agent. Each rule is there once,
 // sorted by access and target.
 func Model(
 	behaviors []*behavior.Behavior,
@@ -106,7 +231,7 @@ func Model(
 ) []Rule {
 	var rules []Rule
 	add := func(a Access, target, from string) {
-		if slices.Contains(secretPaths, target) {
+		if target == "" || slices.Contains(secretPaths, target) {
 			return
 		}
 		if slices.ContainsFunc(
@@ -123,6 +248,18 @@ func Model(
 	add(Network, "tcp", "the NATS server")
 	add(Network, "udp", "the name of the NATS server")
 	add(Network, "netlink", "the interfaces of the host")
+	add(Network, "icmp", "the ping of the connectivity behavior")
+	add(Listen, "tcp", "the metrics server of the agent")
+	add(Read, "/sys/fs/cgroup", "the CPU limit of the unit, which the Go runtime reads")
+	add(Read, agent.Enabled, "the behaviors that the root broker runs")
+	add(Read, agent.Rescue, "the rescues of the root broker")
+	for _, f := range nameService {
+		add(Read, f, "the name service of the agent and of the programs that it runs")
+	}
+	for _, d := range trustedCerts {
+		add(Read, d, "the certificates that TLS trusts")
+	}
+	add(Process, "setpgid", "the process group of each program that the agent runs")
 	for _, s := range specs {
 		for _, r := range s.Reads {
 			if r.Platform != collectorPlatform(platform) {
@@ -141,12 +278,49 @@ func Model(
 		for _, p := range runs {
 			add(Run, path.Base(p), "behavior "+b.Name)
 		}
+		for _, w := range b.Writes {
+			if r, ok := written(w); ok {
+				add(Read, r, "behavior "+b.Name+", which reads what it writes")
+			}
+		}
+		for _, n := range behaviorNeeds[b.Name] {
+			add(n.Access, n.Target, "behavior "+b.Name)
+		}
+	}
+	for _, r := range slices.Clone(rules) {
+		if r.Access != Run {
+			continue
+		}
+		for _, n := range programNeeds[r.Target] {
+			add(n.Access, n.Target, "program "+r.Target)
+			if n.Access == Bus {
+				add(Connect, busSocket, "program "+r.Target)
+			}
+		}
 	}
 	slices.SortFunc(rules, func(a, b Rule) int {
 		return cmp.Or(cmp.Compare(a.Access, b.Access), cmp.Compare(a.Target, b.Target))
 	})
 
 	return rules
+}
+
+// written is the path that the agent reads for a path that a behavior
+// writes: the file itself, or its directory when only its name is a pattern.
+// A pattern above the name, such as /home/*/.ssh, names directories that the
+// agent does not read, and "*" is any path.
+func written(
+	pattern string,
+) (string, bool) {
+	dir, name := path.Split(pattern)
+	switch {
+	case strings.ContainsAny(dir, "*?["):
+		return "", false
+	case strings.ContainsAny(name, "*?["):
+		return path.Clean(dir), dir != ""
+	}
+
+	return pattern, true
 }
 
 // models is the union of the model of each platform of platforms.
