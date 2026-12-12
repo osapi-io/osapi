@@ -15,6 +15,7 @@ import { Traces } from "./pages/traces";
 import { Jobs } from "./pages/jobs";
 import { Admission } from "./pages/admission";
 import { Secrets } from "./pages/secrets";
+import { Reconcilers } from "./pages/reconcilers";
 import { SignIn } from "./pages/sign-in";
 
 // The pages of the behaviors and the plans load their code on the first
@@ -73,6 +74,7 @@ function AuthenticatedPages() {
             <Route path="/admin/roles" element={<Roles />} />
             <Route path="/admin/admission" element={<Admission />} />
             <Route path="/admin/secrets" element={<Secrets />} />
+            <Route path="/admin/reconcilers" element={<Reconcilers />} />
           </Routes>
         </Suspense>
       </PageLayout>

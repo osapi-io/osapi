@@ -68,9 +68,9 @@ so each role sees it.
 ## Pages
 
 The routes are in `ui/src/App.tsx`. The navbar has Dashboard, Behaviors and
-Plans. The Admin menu has Audit Log, Admission, Jobs, Secrets, Roles and Traces.
-A page that needs a permission that the session does not have shows that the
-permission is missing.
+Plans. The Admin menu has Audit Log, Admission, Jobs, Secrets, Reconcilers,
+Roles and Traces. A page that needs a permission that the session does not have
+shows that the permission is missing.
 
 ### Dashboard (`/`)
 
@@ -199,6 +199,28 @@ The page needs `secret:read`. The form and the delete button need
 `secret:write`. [Secrets](../operate/secure/secrets.md) tells how osapi keeps a
 secret, and [Configuration](../operate/controller.md#secrets-vault) tells how to
 add a vault.
+
+### Reconcilers (`/admin/reconcilers`)
+
+The reconcilers of the controller, with the columns of
+[`osapi client reconciler list`](../usage/cli/client/reconciler/list.md) and the
+last error of each reconciler. The page reads the list again every 10 seconds.
+It has no list of names, so a reconciler that a release adds shows with no
+change to the UI.
+
+- A click on a row opens its detail under the row, as
+  [`osapi client reconciler get`](../usage/cli/client/reconciler/get.md) prints
+  it: the result of each key, with the controller that ran it, the outcome, the
+  error, the retries and the time. A reconciler in mode `each` also has a table
+  of its controllers.
+- Pause or Resume, and Run, are on each row. Run on a row puts each key in the
+  queue. Run on a result puts that key in the queue. A run shows `queued` until
+  the next read. A paused reconciler keeps the keys in its queue until you
+  resume it.
+
+The page needs `reconciler:read`. Pause, Resume and Run need `reconciler:write`,
+which only the admin role has. A role without it sees the page with no button.
+[Reconcilers](../development/reconcilers.md) tells what a reconciler is.
 
 ### Roles (`/admin/roles`)
 
