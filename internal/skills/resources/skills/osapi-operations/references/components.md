@@ -69,12 +69,14 @@ and the key of the jump host are those of `ssh` when the file gives none. The
 key of the jump host must also be in `~/.ssh/known_hosts`.
 
 The host of the controller also has NATS: the install of the controller reads
-the files that NATS makes on its host. The command copies osapi of this build to
-a host that does not have it: this binary, or for a host of another OS or CPU
-the path that `binaries` of the file gives, such as
-`binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads the
-binary of the release of this build. The `checksums.txt` of the same release
-finds a damaged download. It does not prove who made the release.
+the files that NATS makes on its host. NATS listens on each interface of that
+host on port 4222, so that the agents of the other hosts join it: open the port
+to them. The command copies osapi of this build to a host that does not have it:
+this binary, or for a host of another OS or CPU the path that `binaries` of the
+file gives, such as `binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no
+path, it downloads the binary of the release of this build. The `checksums.txt`
+of the same release finds a damaged download. It does not prove who made the
+release.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

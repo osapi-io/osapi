@@ -88,9 +88,6 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 	}
 }
 
-// TestDefaults checks that the install makes the directories that each
-// component reads by default: a command of the admin, as root, finds each
-// with no config.
 func (s *LayoutPublicTestSuite) TestNATSConfig() {
 	tests := []struct {
 		name         string
@@ -105,9 +102,22 @@ func (s *LayoutPublicTestSuite) TestNATSConfig() {
 			},
 		},
 		{
+			name: "when a URL is given, NATS listens on each interface, so another host joins it",
+			url:  "https://ops.example.com",
+			validateFunc: func(got string) {
+				s.Contains(got, "host: 0.0.0.0\n")
+			},
+		},
+		{
 			name: "when no URL is given, NATS has none",
 			validateFunc: func(got string) {
 				s.NotContains(got, "url:")
+			},
+		},
+		{
+			name: "when no URL is given, NATS listens on loopback only, its default",
+			validateFunc: func(got string) {
+				s.NotContains(got, "host:")
 			},
 		},
 		{
@@ -179,6 +189,9 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 	}
 }
 
+// TestDefaults checks that the install makes the directories that each
+// component reads by default: a command of the admin, as root, finds each
+// with no config.
 func (s *LayoutPublicTestSuite) TestDefaults() {
 	tests := []struct {
 		name string
