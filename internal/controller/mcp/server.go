@@ -91,8 +91,8 @@ func (s *Server) serve(
 	return nil
 }
 
-// serverFor is the server of one request: the tools whose permission the
-// token of the request has. The list does not protect a route: the API
+// serverFor is the server of one request: the tools and the resources
+// whose permission the token of the request has. The list does not protect a route: the API
 // request of a call checks the token again, with its permission and its
 // target scope.
 func (s *Server) serverFor(
@@ -104,6 +104,7 @@ func (s *Server) serverFor(
 		&mcp.ServerOptions{Logger: s.logger},
 	)
 	srv.AddReceivingMiddleware(s.refusals(c))
+	s.addResources(srv, c)
 	for _, t := range s.tools {
 		if authtoken.HasPermission(c.perms, t.Permission) {
 			srv.AddTool(t.Tool, s.call(t))
