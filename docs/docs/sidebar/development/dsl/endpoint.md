@@ -695,7 +695,8 @@ Use: For a filter, a page or an option, such as status, limit or force.
 ### `in:"form"`
 
 Makes the field a part of a multipart/form-data body. A \[]byte field is the
-file, a string of format binary.
+file, a string of format binary. Each other field is a value of the form, read
+as its type.
 
 Use: For an upload of a file, such as POST /api/file.
 
