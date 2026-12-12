@@ -82,7 +82,7 @@ func (s *VaultsPublicTestSuite) vaultProblems(
 	c.Controller.Secrets.Vaults = specs
 
 	var out []config.Problem
-	for _, p := range config.Problems(&c) {
+	for _, p := range config.Problems(context.Background(), &c) {
 		if p.Rule == config.RuleVault || strings.HasPrefix(p.Key, "controller.secrets") {
 			p.Fix = ""
 			out = append(out, p)

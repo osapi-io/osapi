@@ -12,6 +12,7 @@ run:
 
 linters:
   enable:
+    - contextcheck
     - errcheck
     - errname
     - forbidigo
@@ -20,6 +21,7 @@ linters:
     - prealloc
     - predeclared
     - revive
+    - spancheck
     - staticcheck
     - unused
 
@@ -117,10 +119,12 @@ linters:
 
   exclusions:
     rules:
-      # A test can panic.
+      # A test makes its own ctx and its own spans, and it can panic.
       - path: _test\.go
         linters:
+          - contextcheck
           - forbidigo
+          - spancheck
     paths:
       # Go shipped inside a JS package. Not ours, and not tracked in git.
       - node_modules

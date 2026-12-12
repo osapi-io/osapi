@@ -41,9 +41,10 @@ func (t *authTransport) RoundTrip(
 ) (*http.Response, error) {
 	// A RoundTripper must not change the caller's request, so the headers go
 	// on a copy.
-	req = req.Clone(req.Context())
+	ctx := req.Context()
+	req = req.Clone(ctx)
 	req.Header.Set("Authorization", t.authHeader)
-	otel.GetTextMapPropagator().Inject(req.Context(), propagation.HeaderCarrier(req.Header))
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
 	start := time.Now()
 	resp, err := t.base.RoundTrip(req)

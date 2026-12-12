@@ -22,6 +22,7 @@
 package config
 
 import (
+	"context"
 	"reflect"
 
 	"github.com/go-playground/validator/v10"
@@ -52,7 +53,10 @@ func Validate(
 	}
 
 	if err := v.Struct(c); err != nil {
-		return broke(RuleValue, joined(valueProblems(err, RuleValue, reflect.TypeOf(*c), "")))
+		return broke(
+			RuleValue,
+			joined(valueProblems(context.Background(), err, RuleValue, reflect.TypeOf(*c), "")),
+		)
 	}
 
 	if err := broke(RuleURLs, c.natsURLs()); err != nil {

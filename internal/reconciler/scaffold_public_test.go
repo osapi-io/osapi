@@ -21,6 +21,7 @@
 package reconciler_test
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -142,6 +143,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			root := s.checkout(allGo)
 
 			files, err := reconciler.Scaffold(
+				context.Background(),
 				root,
 				"stale",
 				"Deletes each machine that is offline for too long.",
@@ -256,7 +258,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 		s.Run(tc.name, func() {
 			root := tc.setup()
 
-			_, err := reconciler.Scaffold(root, tc.rname, tc.does)
+			_, err := reconciler.Scaffold(context.Background(), root, tc.rname, tc.does)
 
 			s.ErrorContains(err, tc.wantErr)
 		})

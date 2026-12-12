@@ -157,7 +157,7 @@ func (s *Server) handle(
 		Behavior:    req.Requester,
 		JobID:       req.JobID,
 		RequestedBy: req.RequestedBy,
-		TraceID:     traceID(req.Traceparent),
+		TraceID:     traceID(ctx, req.Traceparent),
 		PeerUID:     strconv.FormatUint(uint64(peer), 10),
 	}
 	resp := s.request(ctx, req, &entry)
@@ -255,7 +255,7 @@ func (s *Server) request(
 		return refuse("restart the agent",
 			"the declarations of the agent are not those of the broker")
 	}
-	if err := checkOrigin(req); err != nil {
+	if err := checkOrigin(ctx, req); err != nil {
 		return refuse(fromAgent, "%v", err)
 	}
 	if req.Requester == "" && req.Owner == "" && req.Call == nil && req.Step == "" &&

@@ -247,11 +247,11 @@ func fields(
 // Create writes a new endpoint group in the checkout, and is its files and
 // the steps after it.
 func Create(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	files, err := endpoint.Scaffold(d.Dir, in.Name, in.Description)
+	files, err := endpoint.Scaffold(ctx, d.Dir, in.Name, in.Description)
 	if err != nil {
 		return CreateOutput{}, err
 	}

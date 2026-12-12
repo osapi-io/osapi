@@ -29,6 +29,10 @@ import (
 
 	"github.com/nats-io/nats.go"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
@@ -165,10 +169,32 @@ func (s *StorePublicTestSuite) TestRenew() {
 	log := &joinLog{}
 	s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 	defer s.watcher.SetAudit(nil)
+	recorder := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	// The message span is not sampled, so the provider samples each span.
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(
+		sdktrace.WithSampler(sdktrace.AlwaysSample()),
+		sdktrace.WithSpanProcessor(recorder),
+	))
+	defer otel.SetTracerProvider(previous)
 	for _, tt := range tests {
 		reply := s.renew(tt.data, tt.mint)
 		s.Equal(tt.wantJWT, reply.NATS.JWT, tt.name)
 		s.Contains(reply.Error, tt.wantErr, tt.name)
+	}
+
+	// The reply of each renewal fails, as renew makes Respond fail, and the
+	// span of each renewal has the error of the reply.
+	var renewals []sdktrace.ReadOnlySpan
+	for _, span := range recorder.Ended() {
+		if span.Name() == "join.renew" {
+			renewals = append(renewals, span)
+		}
+	}
+	s.Len(renewals, len(tests))
+	for _, span := range renewals {
+		s.Equal(codes.Error, span.Status().Code)
+		s.Equal("no reply subject", span.Status().Description)
 	}
 
 	// Each renewal that names a machine is audited, as the machine, with its

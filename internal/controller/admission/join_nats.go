@@ -142,10 +142,11 @@ func (w *Watcher) respondJoin(
 	// The receive span of nats-client is its parent, when the connection
 	// traces; else it is the root of the join's trace.
 	ctx, span := opspan.Root(ctx, tracerName, "join.receive")
-	defer span.End()
+	var err error
+	defer func() { _ = opspan.End(span, err) }()
 	req, reply := w.joinReply(ctx, msg.Data, agent)
 	data, _ := json.Marshal(reply)
-	if err := w.nc.Respond(ctx, msg, data); err != nil {
+	if err = w.nc.Respond(ctx, msg, data); err != nil {
 		w.logger.Warn("failed to reply to a join", slog.String("error", err.Error()))
 	}
 	w.auditJoin(ctx, msg.Subject, req, reply, start)

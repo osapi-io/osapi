@@ -248,7 +248,7 @@ func MethodGet(
 // Create writes a new behavior's layout in the checkout, and is its files
 // and the steps after it.
 func Create(
-	_ context.Context,
+	ctx context.Context,
 	_ Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
@@ -257,7 +257,7 @@ func Create(
 		root = "."
 	}
 	files, err := behavior.Scaffold(
-		root, in.Name, in.Package, in.Description, in.Requires)
+		ctx, root, in.Name, in.Package, in.Description, in.Requires)
 	if err != nil {
 		return CreateOutput{}, err
 	}

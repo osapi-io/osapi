@@ -252,11 +252,11 @@ func MethodGet(
 // Create writes a new local group in the checkout, and is its files and the
 // steps after it.
 func Create(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	files, err := command.Scaffold(d.Dir, in.Name, in.Description, in.Under)
+	files, err := command.Scaffold(ctx, d.Dir, in.Name, in.Description, in.Under)
 	if err != nil {
 		return CreateOutput{}, err
 	}

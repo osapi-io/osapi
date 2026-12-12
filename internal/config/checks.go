@@ -183,6 +183,7 @@ func withFixes(
 // breaks. t is the type that was checked. Thus the key is what osapi config
 // get --key takes. An error that is not from the validator is one problem.
 func valueProblems(
+	ctx context.Context,
 	err error,
 	rule string,
 	t reflect.Type,
@@ -201,7 +202,7 @@ func valueProblems(
 			tag += "=" + fe.Param()
 		}
 		msg := fmt.Sprintf("breaks its rule %q", tag)
-		if hint := validation.Hint(context.Background(), fe); hint != "" {
+		if hint := validation.Hint(ctx, fe); hint != "" {
 			msg += ": " + hint
 		}
 		problems = append(problems, Problem{

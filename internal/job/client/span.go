@@ -46,6 +46,7 @@ func startPublishSpan(
 	target string,
 	req *job.Request,
 ) (context.Context, trace.Span) {
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer(tracerName).Start(ctx, "job.publish",
 		trace.WithSpanKind(trace.SpanKindProducer),
 		trace.WithAttributes(
@@ -64,6 +65,7 @@ func startCollectSpan(
 	ctx context.Context,
 	jobID string,
 ) (context.Context, trace.Span) {
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer(tracerName).Start(ctx, "job.collect",
 		trace.WithAttributes(attribute.String("job.id", jobID)),
 	)

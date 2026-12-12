@@ -74,11 +74,12 @@ var acronyms = map[string]bool{
 // page in dir that no command has, except the pages in Keep. It is the count
 // of the pages it wrote.
 func Write(
+	ctx context.Context,
 	root *cobra.Command,
 	dir string,
 ) (int, error) {
 	written := map[string]bool{}
-	if err := writeTree(root, nil, dir, written); err != nil {
+	if err := writeTree(ctx, root, nil, dir, written); err != nil {
 		return 0, err
 	}
 
@@ -94,6 +95,7 @@ func documented(
 }
 
 func writeTree(
+	ctx context.Context,
 	c *cobra.Command,
 	path []string,
 	dir string,
@@ -107,13 +109,14 @@ func writeTree(
 	}
 
 	file := pageFile(path, len(subs) > 0)
-	if err := writePage(filepath.Join(dir, file), Page(c, path, subs)); err != nil {
+	if err := writePage(ctx, filepath.Join(dir, file), Page(c, path, subs)); err != nil {
 		return err
 	}
 	written[file] = true
 
 	for _, sub := range subs {
 		if err := writeTree(
+			ctx,
 			sub,
 			append(append([]string{}, path...), sub.Name()),
 			dir,
@@ -143,6 +146,7 @@ func pageFile(
 }
 
 func writePage(
+	ctx context.Context,
 	file string,
 	content string,
 ) error {
@@ -150,7 +154,7 @@ func writePage(
 		return fmt.Errorf("make directory for %s: %w", file, err)
 	}
 	if err := atomicfile.Write(
-		context.Background(),
+		ctx,
 		hostFS,
 		file,
 		[]byte(content),

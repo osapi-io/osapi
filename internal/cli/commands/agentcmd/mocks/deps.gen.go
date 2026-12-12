@@ -45,17 +45,17 @@ func (m *MockAgent) EXPECT() *MockAgentMockRecorder {
 }
 
 // IsReady mocks base method.
-func (m *MockAgent) IsReady() error {
+func (m *MockAgent) IsReady(ctx context.Context) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "IsReady")
+	ret := m.ctrl.Call(m, "IsReady", ctx)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // IsReady indicates an expected call of IsReady.
-func (mr *MockAgentMockRecorder) IsReady() *gomock.Call {
+func (mr *MockAgentMockRecorder) IsReady(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsReady", reflect.TypeOf((*MockAgent)(nil).IsReady))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsReady", reflect.TypeOf((*MockAgent)(nil).IsReady), ctx)
 }
 
 // LastHeartbeatTime mocks base method.

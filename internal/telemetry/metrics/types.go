@@ -38,7 +38,7 @@ type Server struct {
 	logger        *slog.Logger
 	registry      *prometheus.Registry
 	meterProvider *sdkmetric.MeterProvider
-	readinessFunc func() error
+	readinessFunc func(context.Context) error
 	// tls, when set, makes Start serve HTTPS.
 	tls *tls.Config
 

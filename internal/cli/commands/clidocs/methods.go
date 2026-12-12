@@ -78,7 +78,7 @@ func Generate(
 // WriteCLI writes the page of each command of the binary into the
 // directory, and removes each page there that no command has.
 func WriteCLI(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in CLIInput,
 ) (CLIOutput, error) {
@@ -86,7 +86,7 @@ func WriteCLI(
 	if dir == "" {
 		dir = cliDir
 	}
-	n, err := reference.Write(d.Root, dir)
+	n, err := reference.Write(ctx, d.Root, dir)
 	if err != nil {
 		return CLIOutput{}, fmt.Errorf("write the CLI reference into %s: %w", dir, err)
 	}
@@ -98,7 +98,7 @@ func WriteCLI(
 // generated page there that no DSL has. A page that a person wrote, with no
 // guide.Generated line, stays.
 func WriteDSL(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in DSLInput,
 ) (DSLOutput, error) {
@@ -114,7 +114,7 @@ func WriteDSL(
 		name := l.Slug + ".md"
 		page := l.Spec.Markdown(l.Title, l.Intro, l.Position)
 		if err := atomicfile.Write(
-			context.Background(),
+			ctx,
 			hostFS,
 			filepath.Join(dir, name),
 			[]byte(page),
@@ -160,7 +160,7 @@ const categoryFile = "_category_.json"
 // directory is generated too: one that no command writes now is removed,
 // then each folder that is empty.
 func WriteReference(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in ReferenceInput,
 ) (ReferenceOutput, error) {
@@ -183,7 +183,7 @@ func WriteReference(
 			return ReferenceOutput{}, err
 		}
 		if err := atomicfile.Write(
-			context.Background(),
+			ctx,
 			hostFS,
 			path,
 			[]byte(text),
@@ -229,7 +229,7 @@ func WriteReference(
 		}
 	}
 
-	if err := writeTables(root, d.Tables); err != nil {
+	if err := writeTables(ctx, root, d.Tables); err != nil {
 		return ReferenceOutput{}, err
 	}
 
@@ -249,6 +249,7 @@ var tableDirs = []string{
 // writeTables writes each generated table of the pages in tableDirs again,
 // and keeps the rest of each page as it is.
 func writeTables(
+	ctx context.Context,
 	root string,
 	tables func(string, string) (string, error),
 ) error {
@@ -278,7 +279,7 @@ func writeTables(
 					return nil
 				}
 
-				return atomicfile.Write(context.Background(), hostFS, path, []byte(text), 0o644)
+				return atomicfile.Write(ctx, hostFS, path, []byte(text), 0o644)
 			},
 		)
 		if err != nil {
