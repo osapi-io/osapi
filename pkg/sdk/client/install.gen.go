@@ -85,12 +85,20 @@ type InstallUpdateInput struct {
 	// The labels of the host, in the new config of the agent.
 	Labels map[string]string `json:"labels,omitempty"`
 
+	// The object of the new osapi binary, from osapi client file upload, which the
+	// install copies to binary first.
+	Object string `json:"object,omitempty"`
+
 	// The behaviors of the enabled list of the root broker; the list stays as it
 	// is when empty.
 	Privileged []string `json:"privileged,omitempty"`
 
 	// Restart each component, also when nothing of it changed.
 	Restart bool `json:"restart,omitempty"`
+
+	// The SHA-256 of the object, which the install checks as root before the copy;
+	// give it with object.
+	SHA256 string `json:"sha256,omitempty"`
 
 	// The OTLP endpoint, host:port, that each component sends its traces to, in
 	// its new config.
@@ -132,8 +140,11 @@ type InstallUpdateInput struct {
 // changed, and each one with restart. It runs the chain as root, in the
 // privileged step install of the root broker, which is root equivalent: a host
 // runs it only when its admin ran sudo osapi agent privileged enable --name
-// install. An update that restarts the agent of the host can end its job with
-// no result.
+// install. With object and sha256, it first copies a new binary from the
+// object store to binary: the agent writes the object in its state directory,
+// and the step checks its SHA-256 as root and copies the bytes that it
+// checked. When the agent of the host runs the update, the step restarts the
+// agent five seconds later, so the agent writes the result of its job first.
 //
 // It sends PUT /api/node/{hostname}/install, and needs the permission
 // install:write.

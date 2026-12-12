@@ -22,6 +22,8 @@ package install_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -72,6 +74,15 @@ const (
 
 var errBoom = errors.New("boom")
 
+// sumOf is the SHA-256 of content, in hex.
+func sumOf(
+	content string,
+) string {
+	sum := sha256.Sum256([]byte(content))
+
+	return hex.EncodeToString(sum[:])
+}
+
 // accounts are the users and the groups of the fake host that a row does
 // not name as missing.
 var accounts = []string{"root", "osapi", "osapi-nats", "osapi-controller", "osapi-admin"}
@@ -117,9 +128,14 @@ type host struct {
 	// no profile of the agent, "loaded" is enabled with it, and "badlist"
 	// is enabled with a list of profiles that gohai cannot read.
 	apparmor string
+	// later is true when the agent of the host runs the install.
+	later bool
 	// guard runs the install through the guard of a step, as the step
 	// install does.
 	guard bool
+	// fs, when set, is the filesystem of the host, which a row reads after
+	// the install.
+	fs avfs.VFS
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -205,7 +221,10 @@ func (s *LinuxPublicTestSuite) provider(
 		return nil
 	}
 
-	fs := memfs.New()
+	fs := h.fs
+	if fs == nil {
+		fs = memfs.New()
+	}
 	// created are the groups that the install made, which a directory can
 	// then have.
 	created := map[string]bool{}
@@ -378,6 +397,10 @@ func (s *LinuxPublicTestSuite) provider(
 		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
 			return "", call("apparmor_parser"+args[0], args[1])
 		})
+	exec.EXPECT().RunCmd(gomock.Any(), "systemd-run", gomock.Any()).AnyTimes().
+		DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+			return "", call("systemd-run", strings.Join(args, " "))
+		})
 	if h.apparmor != "" {
 		s.Require().NoError(fs.MkdirAll("/sys/module/apparmor/parameters", 0o755))
 		s.Require().
@@ -413,15 +436,14 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.WriteFile("/var/lib/selinux/minimum/active/modules", nil, 0o644))
 	}
 
-	var vfs avfs.VFS = fs
 	if h.guard {
-		vfs = privileged.Guard(fs, []string{"*"})
+		fs = privileged.Guard(fs, []string{"*"})
 	}
 
 	return install.NewLinux(install.Providers{
 		Groups: groups, Users: users, Dirs: dirs, Files: files, Units: units, Sysctls: sysctls,
-		Exec: exec,
-	}, vfs, time.Now), got
+		Exec: exec, Later: h.later,
+	}, fs, time.Now), got
 }
 
 // dirOf is the directory of path.
@@ -490,6 +512,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	traced := map[string]string{}
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
+	upgraded, kept := memfs.New(), memfs.New()
+	// big is a binary over the 1 MiB that the guard of a step reads.
+	big := strings.Repeat("a", 1<<20+1)
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -712,6 +737,55 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the agent runs the install, a timer of systemd restarts the agent later",
+			host: host{files: withConfig, ping: "0 10000", later: true},
+			in:   install.UpdateInput{Components: agent, Binary: bin, Restart: true},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+				s.has(got, "systemd-run:--on-active=5s --collect "+
+					"--description=osapi restart of the agent after its install "+
+					"/usr/bin/systemctl restart osapi-agent.service")
+				s.NotContains([]string(*got), "unit.restart:agent")
+			},
+		},
+		{
+			name: "when the staged binary has the SHA-256, it is the new binary",
+			host: host{
+				files: map[string]string{
+					install.Staged:      "osapi 1.1.0",
+					install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000",
+				fs:   upgraded,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(install.Step{
+					Behavior: "file", Method: "update", Item: bin, Changed: true,
+				}, r.Steps[0])
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+				data, err := upgraded.ReadFile(bin)
+				s.Require().NoError(err)
+				s.Equal("osapi 1.1.0", string(data))
+			},
+		},
+		{
+			name: "when the binary is the staged one already, it does not change it",
+			host: host{
+				files: map[string]string{install.Staged: "osapi", install.AgentConfig: agentYAML},
+				ping:  "0 10000",
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi")},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(install.Step{
+					Behavior: "file", Method: "update", Item: bin, Changed: false,
+				}, r.Steps[0])
+			},
+		},
+		{
 			// The guard of a step reads at most 1 MiB of a file; a binary
 			// is larger, so the install streams it.
 			name: "when the step reads a binary over the read limit of its guard, it reads it whole",
@@ -725,6 +799,66 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{"osapi-agent"}, r.Restarted)
+			},
+		},
+		{
+			name: "when the staged binary is over the read limit of the guard, the step copies it",
+			host: host{
+				files: map[string]string{install.Staged: big, install.AgentConfig: agentYAML},
+				ping:  "0 10000", guard: true,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf(big)},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.True(r.Steps[0].Changed)
+			},
+		},
+		{
+			name: "when the later restart of the agent fails, it is the error",
+			host: host{
+				files: withConfig, ping: "0 10000", later: true,
+				fail: map[string]error{"systemd-run": errBoom},
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, Restart: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "restart the agent later")
+			},
+		},
+		{
+			name: "when the staged binary has another SHA-256, it is the error and the binary stays",
+			host: host{
+				files: map[string]string{install.Staged: "other", install.AgentConfig: agentYAML},
+				ping:  "0 10000", fs: kept,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi 1.1.0")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.EqualError(err, "the binary of the upgrade has the SHA-256 "+sumOf("other")+
+					", not "+sumOf("osapi 1.1.0"))
+				data, rerr := kept.ReadFile(bin)
+				s.Require().NoError(rerr)
+				s.Equal("osapi", string(data))
+			},
+		},
+		{
+			name: "when the agent staged no binary, it is the error",
+			host: host{files: withConfig, ping: "0 10000"},
+			in:   install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("osapi")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the binary of the upgrade")
+			},
+		},
+		{
+			name: "when the binary cannot be written, it is the error",
+			host: host{
+				files: map[string]string{install.Staged: "osapi", install.AgentConfig: agentYAML},
+				ping:  "0 10000",
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: "/usr/local/bin", SHA256: sumOf("osapi"),
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "copy the binary of the upgrade")
 			},
 		},
 		{

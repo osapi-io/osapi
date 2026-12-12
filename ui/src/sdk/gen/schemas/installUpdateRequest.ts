@@ -26,6 +26,12 @@ export interface InstallUpdateRequest {
   /** The labels of the host, in the new config of the agent */
   labels?: InstallUpdateRequestLabels;
   /**
+     * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
+     * @minLength 1
+     * @maxLength 255
+     */
+  object?: string;
+  /**
      * The behaviors of the enabled list of the root broker; the list stays as it is when empty
      * @items.minLength 1
      * @items.maxLength 64
@@ -33,6 +39,11 @@ export interface InstallUpdateRequest {
   privileged?: string[];
   /** Restart each component, also when nothing of it changed */
   restart?: boolean;
+  /**
+     * The SHA-256 of the object, which the install checks as root before the copy; give it with object
+     * @pattern ^[0-9a-f]{64}$
+     */
+  sha256?: string;
   /**
      * The OTLP endpoint, host:port, that each component sends its traces to, in its new config
      * @maxLength 255

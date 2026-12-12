@@ -66,6 +66,8 @@ type UpdateInput struct {
 	TracingCAFile     string            `json:"tracing_ca_file,omitempty"     validate:"omitempty,startswith=/,max=4096,no_linebreak" doc:"A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of each component"`
 	Restart           bool              `json:"restart,omitempty"             validate:"omitempty"                                    doc:"Restart each component, also when nothing of it changed"`
 	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                           doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	Object            string            `json:"object,omitempty"              validate:"omitempty,min=1,max=255"                      doc:"The object of the new osapi binary, from osapi client file upload, which the install copies to binary first"`
+	SHA256            string            `json:"sha256,omitempty"              validate:"required_with=Object,omitempty,sha256_hex"    doc:"The SHA-256 of the object, which the install checks as root before the copy; give it with object"`
 }
 
 // GetInput names the components whose install to read. The plan reads the

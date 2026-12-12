@@ -25,11 +25,14 @@
 package install
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The host of the examples: the binary, a kernel whose range of ping holds
@@ -63,6 +66,13 @@ var installHost = append(slices.Clone(exampleHost),
 		"root:x:0:0:root:/root:/bin/sh\nosapi:x:999:999::/nonexistent:/usr/sbin/nologin\n"),
 )
 
+// sumPattern is a SHA-256 in hex, as sha256sum prints it, and as the step
+// install takes it.
+const sumPattern = `^[0-9a-f]{64}$`
+
+// newSum is the SHA-256 of the binary of the example of an upgrade.
+const newSum = "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"
+
 // Behavior is the install definition.
 var Behavior = behavior.Register(behavior.Define(
 	"install", "The install of osapi on a host",
@@ -74,6 +84,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Software),
 	behavior.CLI,
+	behavior.Validator("sha256_hex", regexp.MustCompile(sumPattern).MatchString,
+		func(t rule.Target) { t.Pattern(sumPattern) },
+		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
@@ -165,14 +178,20 @@ var Behavior = behavior.Register(behavior.Define(
 			"service whose unit or config changed, each one when the binary changed, and "+
 			"each one with restart. It runs the chain as root, in the privileged step "+
 			"install of the root broker, which is root equivalent: a host runs it only "+
-			"when its admin ran sudo osapi agent privileged enable --name install. An update "+
-			"that restarts the agent of the host can end its job with no result.").
-		Example("Install the agent again, on a host that has its config",
+			"when its admin ran sudo osapi agent privileged enable --name install. With object "+
+			"and sha256, it first copies a new binary from the object store to binary: the agent "+
+			"writes the object in its state directory, and the step checks its SHA-256 as root "+
+			"and copies the bytes that it checked. When the agent of the host runs the update, "+
+			"the step restarts the agent five seconds later, so the agent writes the result of "+
+			"its job first.").
+		Example("Upgrade the agent to a binary from the object store, on a host that has its "+
+			"config",
 			UpdateInput{
-				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
-				Labels: map[string]string{"group": "web"},
+				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+				SHA256: newSum, Labels: map[string]string{"group": "web"},
 			},
 			Result{Changed: true, Restarted: []string{"osapi-agent"}, Steps: []Step{
+				{Behavior: "file", Method: "update", Item: "/usr/local/bin/osapi", Changed: true},
 				{Behavior: "group", Method: "create", Item: "osapi", Changed: false},
 				{Behavior: "user", Method: "create", Item: "osapi", Changed: false},
 				{Behavior: "group", Method: "create", Item: Admin, Changed: false},
@@ -212,8 +231,10 @@ var Behavior = behavior.Register(behavior.Define(
 				{Behavior: "service", Method: "restart", Item: "agent", Changed: true},
 				{Behavior: "file", Method: "update", Item: BinarySum, Changed: true},
 			}},
-			append(installHost, behavior.Wrote(BinarySum,
-				"agent 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"))...).
+			append(installHost,
+				behavior.Stored("osapi-1.1.0", "osapi 1.1.0", types.ContentRaw),
+				behavior.Wrote("/usr/local/bin/osapi", "osapi 1.1.0"),
+				behavior.Wrote(BinarySum, "agent "+newSum+"\n"))...).
 		Fails("No component", UpdateInput{Binary: "/usr/local/bin/osapi"}, "components").
 		Fails("An empty list of components", UpdateInput{
 			Components: []Part{}, Binary: "/usr/local/bin/osapi",
@@ -269,7 +290,18 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An empty behavior name", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Privileged: []string{""},
-		}, "min"),
+		}, "min").
+		Fails("An object name over 255 characters", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Object: strings.Repeat("a", 256), SHA256: newSum,
+		}, "max").
+		Fails("An object with no SHA-256", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+		}, "required_with").
+		Fails("A SHA-256 in capitals", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
+			SHA256: strings.ToUpper(newSum),
+		}, "sha256_hex"),
 	behavior.Write("delete", Delete).AdminOnly().
 		Disrupts("it removes osapi from the host that runs the test").
 		ReadsNothing(noReadBack).

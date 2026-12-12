@@ -88,6 +88,8 @@ func steps() []behavior.Option {
 			Arg("tracing_tls", "true|false").
 			Data("tracing_server_name", 255).
 			Data("tracing_ca_file", 4096).
+			Arg("sha256", "([0-9a-f]{64})?").
+			Arg("later", "true|false").
 			Writes("*").
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
@@ -148,7 +150,9 @@ func needs(
 }
 
 // UpdateStepInput is UpdateInput as the step install takes it: each label
-// as key=value. A field of a step is a string, a list of strings or a bool.
+// as key=value, and the SHA-256 of the binary at Staged with no object,
+// which the agent wrote there. A field of a step is a string, a list of
+// strings or a bool.
 type UpdateStepInput struct {
 	Components []string `json:"components"`
 	Binary     string   `json:"binary"`
@@ -162,6 +166,11 @@ type UpdateStepInput struct {
 	TracingTLS        bool   `json:"tracing_tls,omitempty"`
 	TracingServerName string `json:"tracing_server_name,omitempty"`
 	TracingCAFile     string `json:"tracing_ca_file,omitempty"`
+	SHA256            string `json:"sha256,omitempty"`
+	// Later restarts the agent after the step, when the agent of the host
+	// runs the install, so that the agent writes the result of its job
+	// first.
+	Later bool `json:"later,omitempty"`
 }
 
 // PlanStepInput is GetInput as the step plan takes it.
@@ -208,7 +217,7 @@ func stepInputOf(
 ) UpdateStepInput {
 	out := UpdateStepInput{
 		Components: names(in.Components), Binary: in.Binary, Join: in.Join.Reveal(),
-		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL,
+		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 	}
@@ -223,7 +232,7 @@ func stepInputOf(
 func (in UpdateStepInput) update() UpdateInput {
 	out := UpdateInput{
 		Components: components(in.Components), Binary: in.Binary, Join: secret.Value(in.Join),
-		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL,
+		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 	}
@@ -248,6 +257,7 @@ func installStep(
 	if err != nil {
 		return Result{}, err
 	}
+	l.later = in.Later
 
 	return l.Install(ctx, in.update())
 }

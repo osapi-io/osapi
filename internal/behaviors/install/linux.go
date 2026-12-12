@@ -38,6 +38,7 @@ import (
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/directory"
@@ -115,6 +116,9 @@ type linux struct {
 	exec    host.Exec
 	fs      avfs.VFS
 	now     func() time.Time
+	// later is true when the agent of the host runs the install: the
+	// install restarts the agent after agentDelay, not at once.
+	later bool
 }
 
 // chainOf is the chain of the install on h, whose required providers h
@@ -177,6 +181,11 @@ func (l *linux) Install(
 			return r.result, err
 		}
 	}
+	if in.SHA256 != "" {
+		if err := r.upgrade(ctx, in); err != nil {
+			return r.result, err
+		}
+	}
 	sum, err := l.binarySum(in.Binary)
 	if err != nil {
 		return r.result, err
@@ -209,12 +218,19 @@ func (l *linux) Install(
 		}
 	}
 	for _, name := range r.restarts(in, newBinary) {
-		res, err := behavior.Call(ctx, service.Behavior, service.Restart, l.units,
-			service.RestartInput{Name: name})
+		changed := true
+		if name == agentUnit && l.later {
+			err = l.restartLater(ctx)
+		} else {
+			var res service.Result
+			res, err = behavior.Call(ctx, service.Behavior, service.Restart, l.units,
+				service.RestartInput{Name: name})
+			changed = err == nil && res.Changed
+		}
 		if err != nil {
 			return r.result, err
 		}
-		r.step("service", "restart", name, res.Changed)
+		r.step("service", "restart", name, changed)
 		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
 	}
 	if _, err := r.file(ctx, fileItem{
@@ -345,6 +361,27 @@ func sumsBody(
 	return []byte(b.String())
 }
 
+// agentDelay is how long the agent has to write the result of its job
+// before the install restarts it.
+const agentDelay = "5s"
+
+// restartLater restarts the agent after agentDelay, in a transient timer of
+// systemd: a restart at once stops the agent that waits for the result of
+// the step.
+func (l *linux) restartLater(
+	ctx context.Context,
+) error {
+	if _, err := l.exec.RunCmd(ctx, "systemd-run", []string{
+		"--on-active=" + agentDelay, "--collect",
+		"--description=osapi restart of the agent after its install",
+		"/usr/bin/systemctl", "restart", "osapi-" + agentUnit + ".service",
+	}); err != nil {
+		return fmt.Errorf("restart the agent later: %w", err)
+	}
+
+	return nil
+}
+
 // streamer is the guard of a step, which opens a file to read with no
 // limit on its size: a binary has more bytes than a step reads.
 type streamer interface {
@@ -381,9 +418,43 @@ func (l *linux) binarySum(
 	if err != nil {
 		return "", fmt.Errorf("read the binary: %w", err)
 	}
+
+	return sumOf(data), nil
+}
+
+// sumOf is the SHA-256 of data, in hex.
+func sumOf(
+	data []byte,
+) string {
 	sum := sha256.Sum256(data)
 
-	return hex.EncodeToString(sum[:]), nil
+	return hex.EncodeToString(sum[:])
+}
+
+// upgrade copies the binary at Staged to in.Binary when its SHA-256 is
+// in.SHA256. It reads the file one time and checks and copies the same
+// bytes, so the agent that wrote it cannot change it after the check.
+func (r *run) upgrade(
+	ctx context.Context,
+	in UpdateInput,
+) error {
+	data, err := r.l.readBinary(Staged)
+	if err != nil {
+		return fmt.Errorf("read the binary of the upgrade: %w", err)
+	}
+	if got := sumOf(data); got != in.SHA256 {
+		return fmt.Errorf("the binary of the upgrade has the SHA-256 %s, not %s", got, in.SHA256)
+	}
+	cur, err := r.l.binarySum(in.Binary)
+	changed := err != nil || cur != in.SHA256
+	if changed {
+		if err := atomicfile.Write(ctx, r.l.fs, in.Binary, data, 0o755); err != nil {
+			return fmt.Errorf("copy the binary of the upgrade: %w", err)
+		}
+	}
+	r.step("file", "update", in.Binary, changed)
+
+	return nil
 }
 
 // nats makes the user, the directories, the config and the unit of NATS,

@@ -59,6 +59,9 @@ const (
 	AgentDir = StateDir + "/agent"
 	// AgentKeyDir is agent.pki.key_dir.
 	AgentKeyDir = AgentDir + "/pki"
+	// Staged is the binary of an upgrade, which the agent writes from the
+	// object store for the install to check and copy as root.
+	Staged = AgentDir + "/osapi.upgrade"
 	// BinarySum is the SHA-256 of the binary that the units run. A new sum
 	// is a new binary, so each component starts again.
 	BinarySum = StateDir + "/osapi.sha256"
