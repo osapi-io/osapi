@@ -44,7 +44,7 @@ type ListOutput struct {
 type RotateOutput struct {
 	_        struct{} `title:"Rotated"`
 	Cert     CertInfo `                json:"cert"`
-	NextCert string   `                json:"next_cert,omitempty" doc:"The fingerprint of the NATS server's next certificate, which it switches to when each agent trusts it."`
+	NextCert string   `                json:"next_cert,omitempty" doc:"The fingerprint of the NATS server's next certificate during a rotation, which it switches to when each agent trusts it; empty until NATS offers it."`
 	Next     string   `                json:"next"`
 }
 

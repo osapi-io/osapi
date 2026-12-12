@@ -12780,6 +12780,13 @@ components:
           description: The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress.
           example: SHA256:a83f61c2
           type: string
+        refused:
+          description: Why NATS refused the last rotation, such as a cert_file of the operator.
+          type: string
+        requested_at:
+          description: When a person or a token asked for the rotation. NATS then makes the next certificate and offers it.
+          format: date-time
+          type: string
         started_at:
           description: When the rotation started.
           format: date-time

@@ -35,7 +35,8 @@ import (
 // Deps is what the cert commands use: the file system, the certificates of
 // each component on this host, the time now, the record of a change in the
 // audit log, or nil, and, for a rotation of the NATS server's certificate,
-// the config and a connection to NATS as the controller makes it.
+// the config, a connection to NATS as the controller makes it, and the
+// certificate that NATS serves, read with a handshake.
 type Deps struct {
 	FS     avfs.VFS
 	Certs  func() []pki.CertSource
@@ -43,4 +44,5 @@ type Deps struct {
 	Audit  func(ctx context.Context, e audit.Entry) error
 	Config config.Config
 	Dial   func(ctx context.Context) (certrotation.KV, func(), error)
+	Served func(ctx context.Context) ([]byte, error)
 }
