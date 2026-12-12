@@ -641,9 +641,10 @@ address of `fd00::/8`. Use an address from `192.0.2.0/24`, `198.51.100.0/24`,
 `203.0.113.0/24` or `2001:db8::/32`. A file that tests a private range on
 purpose goes in `example_address_allow` in the justfile.
 
-`just prose-check` fails an em dash, and the word "must" in capital letters, in
-a page or in a Go comment. Each Markdown file is a page, a generated page too.
-Change the source of a generated page, and generate it again.
+`just prose-check` (`internal/prose`) fails an em dash, and the word "must" in
+capital letters, in a page or in a Go comment. Each Markdown file is a page, a
+generated page too. Change the source of a generated page, and generate it
+again. The check does not read a Go string or a fenced code block.
 
 ### Test layers
 

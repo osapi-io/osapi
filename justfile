@@ -272,30 +272,16 @@ md-link-check:
 # Fail on an em dash, or on the word MUST, in a page or in a Go comment
 #
 # A page is a Markdown file, generated pages included: the fix of a generated
-# page is in its source. Code style in CONTRIBUTING.md forbids the em dash, and
-# the specs constitution forbids MUST in a page. They came back with no check:
-# 62 em dashes in Go comments (osapi-io/osapi#1754, osapi-io/osapi#1925). The
-# Docusaurus Lint workflow runs this check too.
+# page is in its source. internal/prose reads the comments of a Go file with
+# the Go scanner, // and /* */, and not its strings. It does not read the
+# fenced code blocks of a page. Code style in CONTRIBUTING.md forbids the em
+# dash, and the specs constitution forbids MUST in a page. They came back with
+# no check: 62 em dashes in Go comments (osapi-io/osapi#1754,
+# osapi-io/osapi#1925). The Docusaurus Lint workflow runs this check too.
 prose-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    words='(—|(^|[^A-Za-z0-9_])MUST([^A-Za-z0-9_]|$))'
-    fail=0
-    scan() {
-        local rc=0
-        git grep -nIE "$1" -- "${@:2}" || rc=$?
-        case "$rc" in
-            0) fail=1 ;;
-            1) ;;
-            *) exit "$rc" ;;
-        esac
-    }
-    scan "$words" '*.md' '*.mdx'
-    scan "//.*$words" '*.go'
-    if [ "$fail" = 1 ]; then
-        echo "write the sentence with no em dash and no MUST" >&2
-        exit 1
-    fi
+    git ls-files -- '*.go' '*.md' '*.mdx' | go run ./internal/prose
 
 # Fail when anything under pkg/ reaches internal/
 #
