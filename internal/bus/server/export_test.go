@@ -106,3 +106,15 @@ func SetFollowInterval(
 func ResetFollowInterval() {
 	followInterval = 10 * time.Second
 }
+
+// SetNewSelfSigned replaces how the server makes a next certificate.
+func SetNewSelfSigned(
+	fn func() ([]byte, []byte, error),
+) {
+	newSelfSigned = fn
+}
+
+// ResetNewSelfSigned puts back how the server makes a next certificate.
+func ResetNewSelfSigned() {
+	newSelfSigned = config.NewSelfSigned
+}

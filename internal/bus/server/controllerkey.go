@@ -43,17 +43,18 @@ const controllerKeyMode = 0o644
 
 // keyFollower is the follower of the controller's key of the server, with
 // its files in nats.server.key_dir and the record in the state bucket. It
-// writes the audit entry of each change of a key file to w. It is false
-// when the config names no state bucket.
+// writes the audit entry of each change of a key file to w. It gives the
+// keys that it keeps too, and is false when the config names no state
+// bucket.
 func keyFollower(
 	log *slog.Logger,
 	sc config.NATSServer,
 	cfg config.NATS,
 	nc jobclient.NATSClient,
 	w audit.Writer,
-) (controllerkey.Follower, bool) {
+) (controllerkey.Follower, *pki.Manager, bool) {
 	if cfg.State.Bucket == "" {
-		return controllerkey.Follower{}, false
+		return controllerkey.Follower{}, nil, false
 	}
 	// The record needs only the state bucket of the client.
 	record, _ := jobclient.New(log, nc, &jobclient.Options{
@@ -61,23 +62,26 @@ func keyFollower(
 		StateBucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
 	})
 
+	keys := pki.New(hostFS, sc.KeyDir, "nats")
+
 	return controllerkey.Follower{
 		Log:         log,
 		FS:          hostFS,
-		Keys:        pki.New(hostFS, sc.KeyDir, "nats"),
+		Keys:        keys,
 		Record:      record,
 		CurrentFile: config.NATSControllerKey(sc.KeyDir),
 		NextFile:    config.NATSControllerNextKey(sc.KeyDir),
 		Mode:        controllerKeyMode,
 		Pending:     Pending(sc, log),
 		Audit:       w,
-	}, true
+	}, keys, true
 }
 
-// followControllerKey follows the rotation of the controller's key until
-// ctx ends, one time at once and then at each followInterval. Before each
-// pass it reads controller.pub again while it has no key, because the
-// install copies the key after the controller starts.
+// followControllerKey follows the rotation of the controller's key, and
+// then the rotation of the server's certificate, until ctx ends, one time
+// at once and then at each followInterval. Before each pass it reads
+// controller.pub again while it has no key, because the install copies the
+// key after the controller starts.
 func (s *Server) followControllerKey(
 	ctx context.Context,
 ) {
@@ -92,6 +96,7 @@ func (s *Server) followControllerKey(
 				slog.String("error", err.Error()))
 		}
 		s.follower.Follow(ctx)
+		s.certs.Follow(ctx)
 		select {
 		case <-ctx.Done():
 			return

@@ -380,6 +380,61 @@ func (s *ServerPublicTestSuite) TestNew() {
 			},
 		},
 		{
+			// A switch renames the key, then the certificate. The start
+			// finishes one that stopped between the two: a new certificate
+			// in place of the pair that does not load would cut each agent
+			// off.
+			name: "when a switch stopped between its renames, the start finishes it",
+			before: func(dir string) {
+				tls := config.NATSTLSDir(dir)
+				s.Require().NoError(os.MkdirAll(tls, 0o700))
+				old, _, err := config.NewSelfSigned()
+				s.Require().NoError(err)
+				next, nextKey, err := config.NewSelfSigned()
+				s.Require().NoError(err)
+				certBefore = strings.TrimSpace(string(next))
+				s.Require().NoError(os.WriteFile(filepath.Join(tls, "nats.crt"), old, 0o644))
+				s.Require().NoError(os.WriteFile(filepath.Join(tls, "nats.key"), nextKey, 0o600))
+				s.Require().NoError(
+					os.WriteFile(filepath.Join(tls, "nats.next.crt"), next, 0o644))
+			},
+			cfg: func(dir string) config.NATS {
+				c := serverNATS(s.T())
+				c.Server.TLS = config.ServerTLS{Enabled: true}
+				c.Server.KeyDir = dir
+				return c
+			},
+			validateFunc: func(r newResult) {
+				started(r)
+				tls := config.NATSTLSDir(r.dir)
+				s.Equal(certBefore, fileText(s.T(), filepath.Join(tls, "nats.crt")))
+				s.NoFileExists(filepath.Join(tls, "nats.next.crt"))
+			},
+		},
+		{
+			name: "when a stopped switch does not finish, the start returns the error",
+			before: func(dir string) {
+				tls := config.NATSTLSDir(dir)
+				next, nextKey, err := config.NewSelfSigned()
+				s.Require().NoError(err)
+				// A directory with a file in it is where nats.crt goes.
+				s.Require().NoError(os.MkdirAll(filepath.Join(tls, "nats.crt", "x"), 0o700))
+				s.Require().NoError(os.WriteFile(filepath.Join(tls, "nats.key"), nextKey, 0o600))
+				s.Require().NoError(
+					os.WriteFile(filepath.Join(tls, "nats.next.crt"), next, 0o644))
+			},
+			cfg: func(dir string) config.NATS {
+				c := serverNATS(s.T())
+				c.Server.TLS = config.ServerTLS{Enabled: true}
+				c.Server.KeyDir = dir
+				return c
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "finish the switch to the next certificate")
+				s.Nil(r.srv)
+			},
+		},
+		{
 			name: "when TLS is on and key_dir cannot hold a certificate returns the error",
 			cfg: func(dir string) config.NATS {
 				c := serverNATS(s.T())
