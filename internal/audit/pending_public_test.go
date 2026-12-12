@@ -23,6 +23,7 @@ package audit_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"os"
@@ -105,7 +106,10 @@ func (s *PendingPublicTestSuite) TestMake() {
 		writeErr error
 		// noDir is Pending with no directory, of a process with no audit
 		// log.
-		noDir        bool
+		noDir bool
+		// breakFile makes the pending file a directory during the write,
+		// so the mark after it cannot read it.
+		breakFile    bool
 		validateFunc func(err error, store string, writes int)
 	}{
 		{
@@ -142,7 +146,7 @@ func (s *PendingPublicTestSuite) TestMake() {
 			},
 		},
 		{
-			name: "when the write fails, its entry is kept once over two starts",
+			name: "when the write fails, its entry goes, over two starts",
 			setup: func(store string) string {
 				return filepath.Join(store, "made")
 			},
@@ -151,8 +155,45 @@ func (s *PendingPublicTestSuite) TestMake() {
 				s.EqualError(err, "disk full")
 				s.Equal(2, writes)
 				s.Equal(codes.Error, s.span("test.create").Status().Code)
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when the write fails after one that succeeded, the entry stays",
+			setup: func(store string) string {
+				path := filepath.Join(store, "made")
+				s.pending(store, "made", true)
+				return path
+			},
+			writeErr: errors.New("disk full"),
+			validateFunc: func(err error, store string, _ int) {
+				s.EqualError(err, "disk full")
 				pending := fileText(s.T(), pendingIn(store).File())
-				s.Equal(1, strings.Count(pending, `"action":"key.create"`))
+				s.Equal(1, strings.Count(pending, `"written":true`))
+			},
+		},
+		{
+			name: "when the write fails beside another entry, only its entry goes",
+			setup: func(store string) string {
+				s.pending(store, "other", true)
+				return filepath.Join(store, "made")
+			},
+			writeErr: errors.New("disk full"),
+			validateFunc: func(_ error, store string, _ int) {
+				pending := fileText(s.T(), pendingIn(store).File())
+				s.Contains(pending, filepath.Join(store, "other"))
+				s.NotContains(pending, filepath.Join(store, "made\""))
+			},
+		},
+		{
+			name: "when the entry cannot be marked after the write, the write stands",
+			setup: func(store string) string {
+				return filepath.Join(store, "made")
+			},
+			breakFile: true,
+			validateFunc: func(err error, _ string, writes int) {
+				s.Require().NoError(err)
+				s.Equal(1, writes)
 			},
 		},
 		{
@@ -202,6 +243,10 @@ func (s *PendingPublicTestSuite) TestMake() {
 			writes := 0
 			write := func(context.Context) error {
 				writes++
+				if tc.breakFile {
+					s.Require().NoError(os.Remove(pendingIn(store).File()))
+					s.Require().NoError(os.Mkdir(pendingIn(store).File(), 0o700))
+				}
 				return tc.writeErr
 			}
 			j := pendingIn(store)
@@ -219,6 +264,139 @@ func (s *PendingPublicTestSuite) TestMake() {
 			}
 
 			tc.validateFunc(err, store, writes)
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestRewrite() {
+	const certA, certB = "-----BEGIN CERTIFICATE-----\nA\n", "-----BEGIN CERTIFICATE-----\nB\n"
+
+	tests := []struct {
+		name string
+		// steps writes the file with each content, and sends after the
+		// write when send is true, to an audit log that is down when down
+		// is true.
+		steps []struct {
+			content string
+			send    bool
+			down    bool
+		}
+		validateFunc func(entries []audit.Entry, store string)
+	}{
+		{
+			name: "when a process writes the file two times and sends after each, each write has one entry",
+			steps: []struct {
+				content string
+				send    bool
+				down    bool
+			}{{certA, true, false}, {certB, true, false}},
+			validateFunc: func(entries []audit.Entry, store string) {
+				s.Require().Len(entries, 2)
+				for _, e := range entries {
+					s.Equal("cert.create", e.Action)
+					s.NotContains(e.RequestSummary, "BEGIN")
+				}
+				s.NoFileExists(pendingIn(store).File())
+				for _, sp := range s.spans.Ended() {
+					for _, kv := range sp.Attributes() {
+						s.NotContains(kv.Value.String(), "BEGIN")
+					}
+				}
+			},
+		},
+		{
+			name: "when two writes wait for a start, the start sends the entry of each",
+			steps: []struct {
+				content string
+				send    bool
+				down    bool
+			}{{certA, false, false}, {certB, false, false}},
+			validateFunc: func(entries []audit.Entry, store string) {
+				s.Require().Len(entries, 2)
+				s.Equal("file=next "+audit.Fingerprint([]byte(certA)), entries[0].RequestSummary)
+				s.Equal("file=next "+audit.Fingerprint([]byte(certB)), entries[1].RequestSummary)
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when the log is down at the first write and up at the second, each entry is logged",
+			steps: []struct {
+				content string
+				send    bool
+				down    bool
+			}{{certA, true, true}, {certB, true, false}},
+			validateFunc: func(entries []audit.Entry, store string) {
+				s.Require().Len(entries, 2)
+				s.Equal("file=next "+audit.Fingerprint([]byte(certA)), entries[0].RequestSummary)
+				s.Equal("file=next "+audit.Fingerprint([]byte(certB)), entries[1].RequestSummary)
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when the same write runs two times, it keeps one entry",
+			steps: []struct {
+				content string
+				send    bool
+				down    bool
+			}{{certA, false, false}, {certA, false, false}},
+			validateFunc: func(entries []audit.Entry, _ string) {
+				s.Len(entries, 1)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			store := s.T().TempDir()
+			path := filepath.Join(store, "nats.next.crt")
+			var entries []audit.Entry
+			w := mocks.NewMockWriter(gomock.NewController(s.T()))
+			w.EXPECT().Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
+					return nil
+				}).AnyTimes()
+			j := pendingIn(store)
+			for _, step := range tc.steps {
+				fp := audit.Fingerprint([]byte(step.content))
+				s.Require().NoError(j.Rewrite(context.Background(), "test.next", path, fp,
+					"cert.create", "nats", "file=next "+fp,
+					func(context.Context) error {
+						return os.WriteFile(path, []byte(step.content), 0o600)
+					}))
+				if step.send && step.down {
+					down := mocks.NewMockWriter(gomock.NewController(s.T()))
+					down.EXPECT().
+						Write(gomock.Any(), gomock.Any()).
+						Return(errors.New("stream down"))
+					j.Send(context.Background(), down)
+				} else if step.send {
+					j.Send(context.Background(), w)
+				}
+			}
+			j.Send(context.Background(), w)
+
+			tc.validateFunc(entries, store)
+		})
+	}
+}
+
+func (s *PendingPublicTestSuite) TestFingerprint() {
+	tests := []struct {
+		name string
+		data []byte
+		want string
+	}{
+		{
+			name: "when the content is set, its SHA256 in hex",
+			data: []byte("abc"),
+			want: "SHA256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, audit.Fingerprint(tc.data))
 		})
 	}
 }
@@ -286,9 +464,53 @@ func (s *PendingPublicTestSuite) TestSend() {
 			},
 		},
 		{
-			name: "when the write did not make its file, its entry is dropped",
+			name: "when a write stopped before its mark and its file is there, its entry is sent",
 			setup: func(store string) {
-				s.pending(store, "made", false)
+				path := filepath.Join(store, "stopped")
+				s.Require().NoError(os.WriteFile(path, nil, 0o600))
+				s.unmarked(store, path, "")
+			},
+			writer: func(w *mocks.MockWriter) audit.Writer {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
+				return w
+			},
+			validateFunc: func(store string, _ string) {
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when a write stopped before its mark and its file has its content, its entry is sent",
+			setup: func(store string) {
+				path := filepath.Join(store, "stopped")
+				s.Require().NoError(os.WriteFile(path, []byte("B"), 0o600))
+				s.unmarked(store, path, audit.Fingerprint([]byte("B")))
+			},
+			writer: func(w *mocks.MockWriter) audit.Writer {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
+				return w
+			},
+			validateFunc: func(store string, _ string) {
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when a write stopped before its mark and its file is not there, its entry is dropped",
+			setup: func(store string) {
+				s.unmarked(store, filepath.Join(store, "stopped"), "")
+			},
+			writer: func(w *mocks.MockWriter) audit.Writer {
+				return w
+			},
+			validateFunc: func(store string, _ string) {
+				s.NoFileExists(pendingIn(store).File())
+			},
+		},
+		{
+			name: "when a write stopped before its mark and its file has another content, its entry is dropped",
+			setup: func(store string) {
+				path := filepath.Join(store, "stopped")
+				s.Require().NoError(os.WriteFile(path, []byte("A"), 0o600))
+				s.unmarked(store, path, audit.Fingerprint([]byte("B")))
 			},
 			writer: func(w *mocks.MockWriter) audit.Writer {
 				return w
@@ -377,22 +599,40 @@ func (s *PendingPublicTestSuite) TestSend() {
 	}
 }
 
-// pending keeps in store the entry of a write of the file name
-// in store, and makes the file when made is true.
+// unmarked keeps in store the entry of a write of path with fingerprint
+// that is not marked, as a stop between the write and its mark leaves it.
+func (s *PendingPublicTestSuite) unmarked(
+	store string,
+	path string,
+	fingerprint string,
+) {
+	data, err := json.Marshal([]map[string]any{{
+		"path":        path,
+		"fingerprint": fingerprint,
+		"entry":       audit.Entry{Action: "key.create"},
+	}})
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(pendingIn(store).File(), data, 0o600))
+}
+
+// pending keeps in store the entry of a write of the file name in store:
+// a write that makes the file when made is true, and that fails when it is
+// false.
 func (s *PendingPublicTestSuite) pending(
 	store string,
 	name string,
 	made bool,
 ) {
 	path := filepath.Join(store, name)
-	s.Require().NoError(pendingIn(store).Make(context.Background(),
+	err := pendingIn(store).Make(context.Background(),
 		"test.create", path, "key.create", "jetstream", "file="+path,
 		func(context.Context) error {
 			if !made {
-				return nil
+				return errors.New("disk full")
 			}
 			return os.WriteFile(path, nil, 0o600)
-		}))
+		})
+	s.Equal(made, err == nil)
 }
 
 func TestPendingPublicTestSuite(t *testing.T) {

@@ -22,6 +22,8 @@ package audit
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,11 +56,25 @@ type Pending struct {
 	Log  *slog.Logger
 }
 
-// pendingEntry is the audit entry of a write, and the file that the write
-// makes.
+// pendingEntry is the audit entry of a write, the file that the write
+// makes, and, for a write of a file that a process writes again, the
+// fingerprint of the file after the write. Written is true when the write
+// succeeded: Send sends only such an entry.
 type pendingEntry struct {
-	Path  string `json:"path"`
-	Entry Entry  `json:"entry"`
+	Path        string `json:"path"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Entry       Entry  `json:"entry"`
+	Written     bool   `json:"written,omitempty"`
+}
+
+// Fingerprint is the fingerprint of the content data of a file, as a
+// pending entry names it: SHA256 and its hex.
+func Fingerprint(
+	data []byte,
+) string {
+	sum := sha256.Sum256(data)
+
+	return "SHA256:" + hex.EncodeToString(sum[:])
 }
 
 // File is the pending file of p.
@@ -69,10 +85,11 @@ func (p Pending) File() string {
 // Make runs write, a write that makes path, such as a certificate at a
 // first start, in the root span name, which names path and never a key or a
 // credential. Before the
-// write, it keeps the audit entry of action on target in the pending file:
-// a stop between the two loses no entry, and Send sends an entry only when
-// its file is there. An entry of path from a start that failed is not kept
-// two times.
+// write, it keeps the audit entry of action on target in the pending file,
+// and after the write it marks the entry written, or drops it when the
+// write failed: Send sends an entry that is marked. A stop between the
+// write and its mark leaves the entry in the file, not marked, and Send
+// checks its file.
 func (p Pending) Make(
 	ctx context.Context,
 	name string,
@@ -81,15 +98,44 @@ func (p Pending) Make(
 	target string,
 	summary string,
 	write func(ctx context.Context) error,
+) error {
+	return p.Rewrite(ctx, name, path, "", action, target, summary, write)
+}
+
+// Rewrite is Make for a file that a process writes again after its first
+// start, such as a certificate that rotates: fingerprint is the fingerprint
+// of the file after the write. The key of the entry is the file and the
+// fingerprint, so each write of the file keeps its own entry, also when a
+// later write changes the file before Send. A running process sends the
+// entry with Send right after the write, and the next start sends an entry
+// that did not go.
+func (p Pending) Rewrite(
+	ctx context.Context,
+	name string,
+	path string,
+	fingerprint string,
+	action string,
+	target string,
+	summary string,
+	write func(ctx context.Context) error,
 ) (err error) {
 	ctx, span := opspan.Root(ctx, tracerName, name, attribute.String("osapi.path", path))
 	defer func() { _ = opspan.End(span, err) }()
 	if p.Dir != "" {
-		if err := p.keep(ctx, path, action, target, summary); err != nil {
+		if err := p.keep(ctx, path, fingerprint, action, target, summary); err != nil {
 			return err
 		}
 	}
-	if err := write(ctx); err != nil {
+	err = write(ctx)
+	if p.Dir != "" {
+		// An entry that is not marked waits in the file, and the log says
+		// so: the write is done or failed in any case.
+		if merr := p.mark(ctx, path, fingerprint, err == nil); merr != nil {
+			p.Log.Warn("the audit entry of a write is not marked",
+				slog.String("path", path), slog.String("error", merr.Error()))
+		}
+	}
+	if err != nil {
 		return err
 	}
 	p.Log.Info("made", slog.String("action", action), slog.String("path", path))
@@ -97,11 +143,43 @@ func (p Pending) Make(
 	return nil
 }
 
-// keep adds the audit entry of action on target, for the write of path, to
-// the pending file, when the file has none for path.
+// mark marks the entry of the write of path with fingerprint written when
+// ok, or drops it when the write failed and no earlier write marked it.
+// The pending file goes when it has no entry left.
+func (p Pending) mark(
+	ctx context.Context,
+	path string,
+	fingerprint string,
+	ok bool,
+) error {
+	entries, err := p.read()
+	if err != nil {
+		return err
+	}
+	kept := entries[:0]
+	for _, e := range entries {
+		if e.Path == path && e.Fingerprint == fingerprint {
+			if !ok && !e.Written {
+				continue
+			}
+			e.Written = e.Written || ok
+		}
+		kept = append(kept, e)
+	}
+	if len(kept) == 0 {
+		return hostFS.Remove(p.File())
+	}
+
+	return p.write(ctx, kept)
+}
+
+// keep adds the audit entry of action on target, for the write of path
+// with fingerprint, to the pending file, when the file has none for path
+// and fingerprint.
 func (p Pending) keep(
 	ctx context.Context,
 	path string,
+	fingerprint string,
 	action string,
 	target string,
 	summary string,
@@ -110,11 +188,14 @@ func (p Pending) keep(
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(entries, func(e pendingEntry) bool { return e.Path == path }) {
+	if slices.ContainsFunc(entries, func(e pendingEntry) bool {
+		return e.Path == path && e.Fingerprint == fingerprint
+	}) {
 		return nil
 	}
 	entries = append(entries, pendingEntry{
-		Path: path,
+		Path:        path,
+		Fingerprint: fingerprint,
 		Entry: Change(ctx, ActorSystem, p.User, action, target,
 			http.StatusOK, summary),
 	})
@@ -152,6 +233,21 @@ func (p Pending) read() ([]pendingEntry, error) {
 	return entries, nil
 }
 
+// holds is whether the file of e holds the content of its write: the file
+// is there, with the fingerprint of e when e names one.
+func holds(
+	e pendingEntry,
+) bool {
+	if e.Fingerprint == "" {
+		_, err := hostFS.Stat(e.Path)
+
+		return err == nil
+	}
+	data, err := avfs.ReadFile(hostFS, e.Path)
+
+	return err == nil && Fingerprint(data) == e.Fingerprint
+}
+
 // write writes entries to the pending file.
 func (p Pending) write(
 	ctx context.Context,
@@ -163,10 +259,13 @@ func (p Pending) write(
 	return atomicfile.Write(ctx, hostFS, p.File(), b, 0o600)
 }
 
-// Send writes to w each pending entry whose file is there, then removes the
-// pending file. An entry whose write did not make its file is dropped. When
-// w is nil, the process keeps no audit log, and the entries are dropped.
-// When an entry is not written, the file keeps it and the entries after it,
+// Send writes to w each pending entry that is marked written, then removes
+// the pending file. An entry that is not marked is of a stop between its
+// write and its mark: Send writes it when its file holds the content of
+// the write, and drops it when not. Send runs when no write of the process
+// is in progress: at its start, and after its own write. When w is nil,
+// the process keeps no audit log, and the entries are dropped. When an
+// entry is not written to w, the file keeps it and the entries after it,
 // for the next start, and the log has a warning: an entry that is written
 // is not written again.
 func (p Pending) Send(
@@ -190,7 +289,7 @@ func (p Pending) Send(
 		ctx, span := opspan.Root(ctx, tracerName, "audit.pending",
 			attribute.Int("osapi.audit.count", len(entries)))
 		for i, e := range entries {
-			if _, err := hostFS.Stat(e.Path); err != nil {
+			if !e.Written && !holds(e) {
 				continue
 			}
 			if err := w.Write(ctx, e.Entry); err != nil {
