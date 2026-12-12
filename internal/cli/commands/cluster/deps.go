@@ -1,0 +1,61 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"context"
+
+	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/sshexec"
+)
+
+// Deps is what osapi cluster apply uses. The CLI gives it with
+// command.Provide in cmd/commands.go; a test gives fakes.
+type Deps struct {
+	// FS reads the cluster file, the private key and this binary.
+	FS avfs.VFS
+	// Home is the home directory of the user, for a path that starts with ~/.
+	Home string
+	// Dial connects to address as user, with key, a PEM, over SSH. The key
+	// of the host must be in ~/.ssh/known_hosts.
+	Dial func(ctx context.Context, address string, user string, key []byte) (Shell, error)
+	// Binary is the path of this binary.
+	Binary func() (string, error)
+	// Version is the version of this binary, its commit and its platform,
+	// such as linux/amd64.
+	Version string
+	Commit  string
+	// Platform is the OS and the CPU of this binary, such as linux/amd64.
+	Platform string
+	// Tracer starts the tracer of the service name, and returns what stops
+	// it.
+	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
+}
+
+// Shell is one connection to a host over SSH. *sshexec.Client is one.
+type Shell interface {
+	// Run runs cmd, with stdin when it is not nil, and gives its output
+	// and its exit code.
+	Run(ctx context.Context, cmd string, stdin []byte) (sshexec.Result, error)
+	// Close ends the connection.
+	Close() error
+}

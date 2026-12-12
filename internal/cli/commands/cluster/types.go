@@ -1,0 +1,116 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import "slices"
+
+// ApplyInput is the cluster file of osapi cluster apply.
+type ApplyInput struct {
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; and hosts, each with its address, its roles and its labels."`
+}
+
+// ApplyOutput is where a person reaches the controller, its first admin
+// token, and what the command did on each host.
+type ApplyOutput struct {
+	_     struct{}     `title:"Cluster"`
+	URL   string       `                json:"url"   label:"URL"`
+	Token string       `                json:"token" label:"Admin token"`
+	Hosts []HostResult `                json:"hosts"`
+}
+
+// HostResult is what osapi cluster apply did on one host of the file.
+type HostResult struct {
+	Address string    `json:"address"`
+	Roles   []Role    `json:"roles"`
+	State   HostState `json:"state"   render:"status"`
+}
+
+// HostState is what the command did on a host.
+type HostState string
+
+// The states of a host.
+const (
+	// HostInstalled is a host that got osapi from this run.
+	HostInstalled HostState = "installed"
+	// HostSkipped is a host that has the config of an agent: a second run
+	// does not install it again. Its agent joined, or waits for its
+	// admission.
+	HostSkipped HostState = "skipped"
+)
+
+// File is a cluster file: the hosts of osapi, and how to reach them.
+type File struct {
+	// URL is where a person reaches the controller: its API and its UI.
+	URL string `yaml:"url" validate:"required,http_url"`
+	// SSH is how the command reaches each host.
+	SSH SSH `yaml:"ssh"`
+	// Hosts are the hosts of the cluster.
+	Hosts []Host `yaml:"hosts" validate:"required,min=1,dive"`
+}
+
+// SSH is the user and the private key of the connection to each host.
+type SSH struct {
+	User string `yaml:"user" validate:"required"`
+	Key  string `yaml:"key"  validate:"required"`
+}
+
+// Host is one host of a cluster file: its address, a host or host:port,
+// the components that it runs, and its labels.
+type Host struct {
+	Address string            `yaml:"address" validate:"required"`
+	Roles   []Role            `yaml:"roles"   validate:"required,min=1,dive,enum"`
+	Labels  map[string]string `yaml:"labels"`
+}
+
+// Role is a component that a host runs.
+type Role string
+
+// The roles of a host.
+const (
+	RoleNATS       Role = "nats"
+	RoleController Role = "controller"
+	RoleAgent      Role = "agent"
+)
+
+// Values are the roles of a host.
+func (Role) Values() []Role {
+	return []Role{RoleNATS, RoleController, RoleAgent}
+}
+
+// Valid reports whether r is a role of a host.
+func (r Role) Valid() bool {
+	return slices.Contains(r.Values(), r)
+}
+
+// build is the version of a binary of osapi, as osapi version --json
+// gives it.
+type build struct {
+	Version  string `json:"version"`
+	Commit   string `json:"commit"`
+	Platform string `json:"platform"`
+}
+
+// host is the host of the controller, which makes the join token of each
+// other host.
+type host struct {
+	address string
+	sh      Shell
+}

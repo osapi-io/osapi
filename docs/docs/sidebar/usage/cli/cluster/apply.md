@@ -1,0 +1,76 @@
+# Apply
+
+Install osapi on each host of a cluster file that has no agent.
+
+Run this on your computer. It reads the cluster file, checks it, and connects to
+each host over SSH as the user of the file, with its key. The key of each host
+must be in ~/.ssh/known_hosts, and the user needs sudo with no password. It
+copies this binary to a host that does not have this build. On the host of the
+controller it runs osapi install --url, and makes an admin token. On each other
+host it runs osapi install --agent with a join token of one use, which goes on
+the standard input of the session, never in a file or an argument. A host that
+has the config of an agent is skipped, so a second run installs only a new host.
+It prints the URL and the admin token.
+
+```bash
+osapi cluster apply [flags]
+```
+
+## Examples
+
+```bash
+osapi cluster apply --file osapi-cluster.yaml
+```
+
+## Result
+
+The command prints:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m          https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
+  192.0.2.10  nats, controller, agent  installed
+  192.0.2.11  agent                    installed
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "installed"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "installed"
+    }
+  ]
+}
+```
+
+## Flags
+
+| Flag     | Description                                                                                                                                                         | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; and hosts, each with its address, its roles and its labels (required) |         |
+
+## Global flags
+
+| Flag               | Description                                                                      | Default                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------- |
+| `-d, --debug`      | Enable or disable debug mode                                                     |                         |
+| `-j, --json`       | Enable JSON output                                                               |                         |
+| `-f, --osapi-file` | Path to config file; without one at the default path, osapi runs on the defaults | `/etc/osapi/osapi.yaml` |
+
+[Output](../output.md) tells how the result is printed, and what `--json` gives.
