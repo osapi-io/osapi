@@ -302,6 +302,9 @@ func columns(
 			inner = inner.Elem()
 		}
 		switch {
+		// A time with no render tag prints as a time, as the CLI prints it.
+		case inner == reflect.TypeFor[time.Time]() && col.Render == "":
+			col.Render = clicommand.RenderTime
 		// A time is one value, as the CLI prints it, not an object.
 		case inner.Kind() == reflect.Struct && inner != reflect.TypeFor[time.Time]():
 			col.Kind, col.Columns = "object", columns(inner)
