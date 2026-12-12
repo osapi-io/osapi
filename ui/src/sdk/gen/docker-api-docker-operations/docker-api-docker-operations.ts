@@ -385,7 +385,7 @@ export const getPostNodeDockerExecUrl = (hostname: string,
 }
 
 /**
- * Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. An agent with agent.command.enabled false refuses it, as it refuses a command.
+ * Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. An agent with agent.command.enabled false refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].
  * @summary Run a command in a container
  */
 export const postNodeDockerExec = async (hostname: string,
