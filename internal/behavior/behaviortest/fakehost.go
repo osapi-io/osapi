@@ -133,6 +133,9 @@ type fakeHost struct {
 	setup      bool
 	// inStep is set while a privileged step runs, as root.
 	inStep bool
+	// readFailed is set when the call that failAt fails is a read of a
+	// store: the file-state bucket or the object store.
+	readFailed bool
 
 	// read is the read under test that must read through gohai: set while
 	// a read with no NotAFact runs.
@@ -579,6 +582,8 @@ func (s fileState) KVGet(
 	h := s.h
 	h.checkState()
 	if err := h.next(); err != nil {
+		h.readFailed = true
+
 		return nil, err
 	}
 	h.gets++
@@ -651,6 +656,8 @@ func (o objects) Object(
 	name string,
 ) ([]byte, types.ContentType, error) {
 	if err := o.h.next(); err != nil {
+		o.h.readFailed = true
+
 		return nil, "", err
 	}
 	g, ok := o.h.objects[name]

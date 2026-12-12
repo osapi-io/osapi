@@ -85,6 +85,9 @@ func (p probe) run(
 			e.Created().IsZero()), nil
 	default:
 		_, err := kv.KVGet(ctx, "file-state", "missing")
+		if err != nil && !errors.Is(err, jetstream.ErrKeyNotFound) {
+			return "", err
+		}
 
 		return fmt.Sprintf("missing=%t", errors.Is(err, jetstream.ErrKeyNotFound)), nil
 	}
