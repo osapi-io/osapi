@@ -78,6 +78,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A service that systemd has not loaded\" is run",
+			args: []string{"node", "service", "get", "--target", "server1", "--name", "app"},
+			want: commandtest.Request{
+				Method: "GET",
+				Path:   "/api/node/server1/service/app",
+				Body:   "",
+			},
+		},
+		{
 			name: "when the example \"A socket unit, by its name with .socket\" is run",
 			args: []string{"node", "service", "get", "--target", "server1", "--name", "ssh.socket"},
 			want: commandtest.Request{

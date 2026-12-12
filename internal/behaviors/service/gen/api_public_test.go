@@ -459,6 +459,40 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantBody: `{"job_id":"job-1","results":[{"behavior":"service","description":"Example app","enabled":false,"hostname":"server1","kind":"service","managed":true,"name":"app","state":"dead","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A service that systemd has not loaded\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/service/app",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"service.get",
+				service.GetInput{Name: "app"},
+				servertest.Completed("server1", `{"name":"app","kind":"service","state":"dead","enabled":false,"description":"Example app","managed":true,"behavior":"service"}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"service","description":"Example app","enabled":false,"hostname":"server1","kind":"service","managed":true,"name":"app","state":"dead","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A service that systemd has not loaded\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/_all/service/app",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"_all",
+				"service.get",
+				service.GetInput{Name: "app"},
+				servertest.Completed("server1", `{"name":"app","kind":"service","state":"dead","enabled":false,"description":"Example app","managed":true,"behavior":"service"}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"service","description":"Example app","enabled":false,"hostname":"server1","kind":"service","managed":true,"name":"app","state":"dead","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the example \"A socket unit, by its name with .socket\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,

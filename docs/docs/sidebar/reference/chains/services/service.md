@@ -60,6 +60,13 @@ The behaviors that service calls, and each call that its examples make.
 | service get           | name=osapi-app                             | behavior=service description="Example app" enabled=false kind=service…                |
 | └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
 
+## A service that systemd has not loaded (get)
+
+| CALL                  | SENDS                                      | GETS                                                                                  |
+| --------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| service get           | name=app                                   | behavior=service description="Example app" enabled=false kind=service…                |
+| └─ managedfile status | path=/etc/systemd/system/osapi-app.service | deployed=true record=&#123;"metadata":&#123;"object":"app.service"&#125;,"mode":"064… |
+
 ## A socket unit, by its name with .socket (get)
 
 | CALL                  | SENDS                                     | GETS                                                                        |

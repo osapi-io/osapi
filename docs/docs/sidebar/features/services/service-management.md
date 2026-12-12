@@ -20,10 +20,11 @@ these calls.
 gohai reads the services with `systemctl list-units` and
 `systemctl list-unit-files` on each Linux host. Each service has its name, its
 state (such as `running`, `exited` or `dead`), whether it starts at boot and its
-description. Get reads one service from the same list, by its name with
-`.service` or without it. A service that systemd has not loaded, such as one
-that is stopped and disabled, is not in the list and is not found
-(osapi-io/gohai#321).
+description. A service that systemd has not loaded, such as one that is stopped
+and disabled, is in the list with the state `dead`. gohai reads its description
+with `systemctl show`. Get reads one service from the same list, by its name
+with `.service` or without it. A service that the host does not have is not
+found.
 
 ### The services that osapi deploys
 
