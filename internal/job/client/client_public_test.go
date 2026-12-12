@@ -132,6 +132,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	successResp := `{"status":"completed","hostname":"server1"}`
 	failedResp := `{"status":"failed","error":"provider error"}`
 	skippedResp := `{"status":"skipped","error":"unsupported"}`
+	notFoundResp := `{"status":"not_found","error":"host example.com: not found","error_code":"not_found"}`
 
 	tests := []struct {
 		name      string
@@ -212,6 +213,20 @@ func (s *ClientPublicTestSuite) TestQuery() {
 				)
 			},
 			expectedErr: "job failed: provider error",
+		},
+		{
+			name: "when a read finds no item it is the error not found, as for one host",
+			setupMocks: func() {
+				setupPublishAndWaitMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					notFoundResp,
+					nil,
+				)
+			},
+			expectedErr: "job failed: host example.com: not found",
 		},
 		{
 			name: "when job skipped",
@@ -355,6 +370,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 				s.Error(err)
 				s.Contains(err.Error(), tt.expectedErr)
 				if strings.HasPrefix(tt.expectedErr, "job failed") {
+					s.Equal(
+						strings.HasSuffix(tt.expectedErr, "not found"),
+						errors.Is(err, job.ErrNotFound),
+					)
 					s.NotEmpty(jobID, "a job that ran keeps its ID")
 				} else {
 					s.Empty(jobID)

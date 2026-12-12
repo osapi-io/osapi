@@ -180,13 +180,7 @@ func (c *Client) queueSummary(
 	// count for nothing.
 	jobIDs, jobStatuses := computeStatusFromKeyNames(keys)
 
-	statusCounts := map[types.JobStatus]int{
-		types.JobStatusSubmitted:      0,
-		types.JobStatusProcessing:     0,
-		types.JobStatusCompleted:      0,
-		types.JobStatusFailed:         0,
-		types.JobStatusPartialFailure: 0,
-	}
+	statusCounts := zeroCounts()
 
 	for _, id := range jobIDs {
 		status := types.JobStatusSubmitted
@@ -337,13 +331,7 @@ func (c *Client) listJobs(
 	}
 
 	// Compute status counts from key-name-derived statuses (free: no extra reads)
-	statusCounts := map[types.JobStatus]int{
-		types.JobStatusSubmitted:      0,
-		types.JobStatusProcessing:     0,
-		types.JobStatusCompleted:      0,
-		types.JobStatusFailed:         0,
-		types.JobStatusPartialFailure: 0,
-	}
+	statusCounts := zeroCounts()
 	for _, id := range orderedJobIDs {
 		// Jobs with no status events are "submitted" but not in jobStatuses
 		info, exists := jobStatuses[id]
@@ -589,8 +577,11 @@ func (c *Client) computeStatusFromEvents(
 					latestError = errMsg
 				}
 			}
-		case types.AgentJobStatusFailed:
+		case types.AgentJobStatusFailed, types.AgentJobStatusNotFound:
 			timelineEvent.Message = fmt.Sprintf("Job failed on %s", hostname)
+			if eventType == types.AgentJobStatusNotFound {
+				timelineEvent.Message = fmt.Sprintf("Not found on %s", hostname)
+			}
 			if data, ok := event["data"].(map[string]interface{}); ok {
 				if errMsg, ok := data["error"].(string); ok {
 					timelineEvent.Error = errMsg
@@ -627,7 +618,8 @@ func (c *Client) computeStatusFromEvents(
 
 			// Track last end time for duration calculation
 			if eventType == types.AgentJobStatusCompleted ||
-				eventType == types.AgentJobStatusFailed {
+				eventType == types.AgentJobStatusFailed ||
+				eventType == types.AgentJobStatusNotFound {
 				agentEndTimes[hostname] = t
 				result.Hostname = hostname
 			}
@@ -671,47 +663,10 @@ func (c *Client) computeStatusFromEvents(
 		result.AgentStates[hostname] = agentState
 	}
 
-	// Compute overall status based on agent states
-	completed := 0
-	failed := 0
-	skippedCount := 0
-	processing := 0
-	acknowledged := 0
-
-	for _, state := range agentStates {
-		switch state {
-		case types.AgentJobStatusCompleted:
-			completed++
-		case types.AgentJobStatusFailed, types.AgentJobStatusRefused:
-			failed++
-		case types.AgentJobStatusSkipped:
-			skippedCount++
-		case types.AgentJobStatusStarted:
-			processing++
-		case types.AgentJobStatusAcknowledged:
-			acknowledged++
-		}
-	}
-
-	totalAgents := len(agentStates)
-
-	// Determine overall status
-	if totalAgents == 0 {
-		result.Status = types.JobStatusSubmitted
-	} else if processing > 0 || acknowledged > 0 {
-		result.Status = types.JobStatusProcessing
-	} else if completed+failed+skippedCount == totalAgents {
-		if failed > 0 && completed > 0 {
-			result.Status = types.JobStatusPartialFailure
-		} else if failed > 0 {
-			result.Status = types.JobStatusFailed
-			result.Error = latestError
-		} else if skippedCount > 0 && completed == 0 {
-			result.Status = types.JobStatusSkipped
-			result.Error = latestError
-		} else {
-			result.Status = types.JobStatusCompleted
-		}
+	result.Status = jobStatusOf(agentStates)
+	switch result.Status {
+	case types.JobStatusFailed, types.JobStatusSkipped, types.JobStatusNotFound:
+		result.Error = latestError
 	}
 
 	return result
@@ -840,8 +795,8 @@ func (c *Client) deleteJob(
 
 // computeStatusFromKeyNames derives job statuses from KV key names only, with
 // no kv.Get() calls. It returns ordered job IDs (newest-first from "jobs.*" keys)
-// and a map of per-job status computed using the same multi-agent logic as
-// computeStatusFromEvents but parsed entirely from key names.
+// and a map of per-job status, by jobStatusOf as computeStatusFromEvents
+// gives it, but parsed entirely from key names.
 //
 // Key format: status.<jobID>.<event>.<hostname>.<timestamp>
 func computeStatusFromKeyNames(
@@ -893,52 +848,72 @@ func computeStatusFromKeyNames(
 	jobStatuses := make(map[string]lightJobInfo, len(agentStates))
 
 	for jobID, agents := range agentStates {
-		completed := 0
-		failed := 0
-		skipped := 0
-		processing := 0
-		acknowledged := 0
-
-		for hostname, state := range agents {
-			if hostname == "_api" {
-				continue
-			}
-			switch state {
-			case types.AgentJobStatusCompleted, types.AgentJobStatusRetried:
-				completed++
-			case types.AgentJobStatusFailed, types.AgentJobStatusRefused:
-				failed++
-			case types.AgentJobStatusSkipped:
-				skipped++
-			case types.AgentJobStatusStarted:
-				processing++
-			case types.AgentJobStatusAcknowledged:
-				acknowledged++
-			}
-		}
-
-		totalAgents := completed + failed + skipped + processing + acknowledged
-
-		var status types.JobStatus
-		switch {
-		case totalAgents == 0:
-			status = types.JobStatusSubmitted
-		case processing > 0 || acknowledged > 0:
-			status = types.JobStatusProcessing
-		case failed > 0 && completed > 0:
-			status = types.JobStatusPartialFailure
-		case failed > 0:
-			status = types.JobStatusFailed
-		case skipped > 0 && completed == 0:
-			status = types.JobStatusSkipped
-		default:
-			status = types.JobStatusCompleted
-		}
-
-		jobStatuses[jobID] = lightJobInfo{Status: status}
+		jobStatuses[jobID] = lightJobInfo{Status: jobStatusOf(agents)}
 	}
 
 	return orderedJobIDs, jobStatuses
+}
+
+// zeroCounts is a count of 0 for each status of a job, so that a count with
+// no job is in the answer.
+func zeroCounts() map[types.JobStatus]int {
+	counts := map[types.JobStatus]int{}
+	for _, s := range types.JobStatus("").Values() {
+		counts[s] = 0
+	}
+
+	return counts
+}
+
+// jobStatusOf is the status of a job from the status of each of its hosts,
+// by hostname. The host _api, whose events are the controller's, does not
+// count. The first rule that matches gives the status:
+//
+//   - no host has an event: submitted
+//   - one or more acknowledged or started: processing
+//   - one or more failed or refused, and one or more completed:
+//     partial_failure
+//   - one or more pending: processing, as the confirm or the rescue can
+//     still change its result
+//   - one or more failed or refused: failed
+//   - one or more completed, and the rest skipped or not_found: completed
+//   - one or more not_found, and the rest skipped: not_found
+//   - each skipped: skipped
+func jobStatusOf(
+	hosts map[string]types.AgentJobStatus,
+) types.JobStatus {
+	n := map[types.AgentJobStatus]int{}
+	total := 0
+	for host, s := range hosts {
+		if host == "_api" {
+			continue
+		}
+		n[s]++
+		total++
+	}
+	completed := n[types.AgentJobStatusCompleted] + n[types.AgentJobStatusRetried]
+	failed := n[types.AgentJobStatusFailed] + n[types.AgentJobStatusRefused]
+
+	switch {
+	case total == 0:
+		return types.JobStatusSubmitted
+	case n[types.AgentJobStatusAcknowledged]+n[types.AgentJobStatusStarted] > 0:
+		return types.JobStatusProcessing
+	case failed > 0 && completed > 0:
+		return types.JobStatusPartialFailure
+	case n[types.AgentJobStatusPending] > 0:
+		return types.JobStatusProcessing
+	case failed > 0:
+		return types.JobStatusFailed
+	case completed > 0:
+		return types.JobStatusCompleted
+	case n[types.AgentJobStatusNotFound] > 0:
+		return types.JobStatusNotFound
+	case n[types.AgentJobStatusSkipped] > 0:
+		return types.JobStatusSkipped
+	default:
+		return types.JobStatusSubmitted
+	}
 }
 
 // getJobResponses is the final response of each host of a job, by the

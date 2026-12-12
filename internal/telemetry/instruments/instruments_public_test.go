@@ -62,7 +62,7 @@ func (s *InstrumentsPublicTestSuite) TestTable() {
 	s.True(strings.HasPrefix(table, "| Metric | Type | Labels | Component | Description |\n"))
 	s.Contains(
 		table,
-		"| `osapi_jobs_processed_total` | counter | status | agent | Total jobs processed. |",
+		"| `osapi_jobs_processed_total` | counter | status | agent | Total jobs processed, by the status of the response: completed, failed, skipped, not_found or pending. |",
 	)
 	s.Contains(table, "| `osapi_component_up` | gauge |  | all |", "no labels is an empty cell")
 	s.Equal(len(instruments.All())+2, strings.Count(table, "\n")+1, "a row for each instrument")

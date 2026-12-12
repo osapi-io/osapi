@@ -157,6 +157,37 @@ func (s *StorePublicTestSuite) TestPutJob() {
 			},
 		},
 		{
+			name: "a read that found no item is a finished job, which it removes",
+			setupMocks: func() {
+				gomock.InOrder(
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(0), errFull).
+						Times(2),
+					s.nc.EXPECT().KVKeys(gomock.Any(), "jobs").Return([]string{
+						"jobs.running",
+						"status.running.started.web-01.0",
+						"jobs.nf",
+						"status.nf.not_found.web-01.1",
+						"jobs.pending",
+						"jobs.new",
+					}, nil),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.status.nf.>").
+						Return(nil),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.responses.nf.>").
+						Return(nil),
+					s.purger.EXPECT().
+						StreamPurgeSubject(gomock.Any(), "KV_jobs", "$KV.jobs.jobs.nf").
+						Return(nil),
+					s.nc.EXPECT().
+						KVPut(gomock.Any(), "jobs", jobKey, gomock.Any()).
+						Return(uint64(3), nil),
+				)
+			},
+		},
+		{
 			name: "a finished job with a status event in the timeout stays, so a host that has not acknowledged it can read it",
 			setupMocks: func() {
 				now := strconv.FormatInt(time.Now().UnixNano(), 10)

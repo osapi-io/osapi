@@ -6,7 +6,7 @@
  */
 
 /**
- * The status of a job, which the controller computes from what each agent did: submitted, processing, completed, failed, partial_failure (completed on some agents and failed on others) or skipped (each agent skipped it).
+ * The status of a job, which the controller computes from what each agent did. It is submitted, processing, completed, failed, partial_failure, skipped or not_found. partial_failure completed on some agents and failed on others. skipped is a job that each agent skipped. not_found is a read that found no item: an answer, not a failure.
  */
 export type JobStatus = typeof JobStatus[keyof typeof JobStatus];
 
@@ -18,4 +18,5 @@ export const JobStatus = {
   failed: 'failed',
   partial_failure: 'partial_failure',
   skipped: 'skipped',
+  not_found: 'not_found',
 } as const;

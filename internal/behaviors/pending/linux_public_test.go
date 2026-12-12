@@ -28,8 +28,10 @@ import (
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/pending"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 type LinuxPublicTestSuite struct {
@@ -56,6 +58,33 @@ func (s *LinuxPublicTestSuite) TestNow() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *LinuxPublicTestSuite) TestGet() {
+	tests := []struct {
+		name         string
+		job          string
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the job has no pending change, the read finds none",
+			job:  "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
+				s.ErrorIs(err, rescue.ErrNotPending)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := pending.ExportNewLinux(host.Host{FS: memfs.New()})
+			s.Require().NoError(err)
+			_, err = p.Get(context.Background(), tc.job)
+
+			tc.validateFunc(err)
+		})
 	}
 }
 

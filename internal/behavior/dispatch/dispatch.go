@@ -44,9 +44,11 @@ import (
 )
 
 // RowStatusDoc is the description of types.RowStatus in the spec.
-const RowStatusDoc = "What happened on the host: ok, the operation ran and succeeded; " +
-	"failed, it ran and did not succeed; skipped, the host's OS family does not support it; " +
-	"timeout, the host did not answer, so nobody knows whether it ran."
+const RowStatusDoc = "What happened on the host. ok: it ran and succeeded. failed: it ran " +
+	"and did not succeed. skipped: the OS family of the host does not support it. " +
+	"not_found: a read found no item, which is not a failure. timeout: the host did not " +
+	"answer, so nobody knows if it ran. pending: a change that can cut the host off ran, " +
+	"and waits for the confirm of the controller."
 
 // ErrInvalid is an input that the route's validate tags cannot see as
 // wrong: a template that reads a var that its behavior does not have, or an
@@ -207,12 +209,12 @@ func Run[Out any](
 	return out, nil
 }
 
-// rows turns one host's response into result rows. A failed, skipped or
-// timed-out host is one row with its error. A slice output is one row per
-// element; anything else is one row. A host whose slice is empty is still one
-// row, with only its name and status, so a host that answered is never missing
-// from the results. Every row carries the host's name and status, and a
-// write's row carries changed.
+// rows turns one host's response into result rows. A failed, skipped,
+// not_found or timed-out host is one row with its error. A slice output is
+// one row per element; anything else is one row. A host whose slice is empty
+// is still one row, with only its name and status, so a host that answered
+// is never missing from the results. Every row carries the host's name and
+// status, and a write's row carries changed.
 func rows(
 	m *behavior.Method,
 	host string,
@@ -296,6 +298,8 @@ func failureStatus(
 		return types.RowStatusFailed
 	case types.AgentJobStatusSkipped:
 		return types.RowStatusSkipped
+	case types.AgentJobStatusNotFound:
+		return types.RowStatusNotFound
 	case types.AgentJobStatusTimeout:
 		return types.RowStatusTimeout
 	default:

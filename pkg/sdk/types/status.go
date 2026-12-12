@@ -32,11 +32,11 @@ const (
 	JobStatusSubmitted JobStatus = "submitted"
 	// JobStatusProcessing is a job that an agent acknowledged or started.
 	JobStatusProcessing JobStatus = "processing"
-	// JobStatusCompleted is a job that each agent completed, or completed
-	// or skipped.
+	// JobStatusCompleted is a job that one or more agents completed, and each
+	// other agent skipped or did not find the item that it reads.
 	JobStatusCompleted JobStatus = "completed"
-	// JobStatusFailed is a job that failed on each agent that did not skip
-	// it.
+	// JobStatusFailed is a job that failed on one or more agents and
+	// completed on none.
 	JobStatusFailed JobStatus = "failed"
 	// JobStatusPartialFailure is a job that completed on some agents and
 	// failed on others.
@@ -44,6 +44,10 @@ const (
 	// JobStatusSkipped is a job that each agent skipped, because the
 	// operation is not supported on its OS family.
 	JobStatusSkipped JobStatus = "skipped"
+	// JobStatusNotFound is a read that found no item on one or more agents,
+	// and that each other agent skipped. It is an answer, not a failure: the
+	// hosts do not have the item.
+	JobStatusNotFound JobStatus = "not_found"
 )
 
 // Values are the statuses of a job, in the order of their life.
@@ -55,6 +59,7 @@ func (JobStatus) Values() []JobStatus {
 		JobStatusFailed,
 		JobStatusPartialFailure,
 		JobStatusSkipped,
+		JobStatusNotFound,
 	}
 }
 
@@ -89,6 +94,11 @@ const (
 	// AgentJobStatusSkipped is an agent that skipped the operation, because
 	// it is not supported on the OS family of the host.
 	AgentJobStatusSkipped AgentJobStatus = "skipped"
+	// AgentJobStatusNotFound is an agent on which a read found no item: the
+	// host does not have what the read names. It is an answer, not a
+	// failure. A write or an action on an item that is not there is failed,
+	// with the cause not_found.
+	AgentJobStatusNotFound AgentJobStatus = "not_found"
 	// AgentJobStatusRetried is the event of the controller that sent the
 	// job again as a new job.
 	AgentJobStatusRetried AgentJobStatus = "retried"
@@ -114,6 +124,7 @@ func (AgentJobStatus) Values() []AgentJobStatus {
 		AgentJobStatusCompleted,
 		AgentJobStatusFailed,
 		AgentJobStatusSkipped,
+		AgentJobStatusNotFound,
 		AgentJobStatusRetried,
 		AgentJobStatusTimeout,
 		AgentJobStatusRefused,

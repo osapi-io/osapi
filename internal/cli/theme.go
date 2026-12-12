@@ -110,6 +110,7 @@ var StatusTones = map[string]string{
 	"admitted":        ToneOK,
 	"done":            ToneOK,
 	"skipped":         ToneWarn,
+	"not_found":       ToneWarn,
 	"disabled":        ToneWarn,
 	"draining":        ToneWarn,
 	"drained":         ToneWarn,
@@ -177,6 +178,7 @@ var CountTones = map[string]string{
 	"pending":   ToneWarn,
 	"partial":   ToneWarn,
 	"skipped":   ToneWarn,
+	"not_found": ToneWarn,
 }
 
 // treeLines are the tree lines at the start of cell, such as "│  └─ ", or ""

@@ -42,7 +42,10 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
@@ -62,6 +65,7 @@ import (
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
 	"github.com/osapi-io/osapi/internal/secret/seal"
+	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -238,6 +242,14 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	recorder := tracetest.NewSpanRecorder()
 	var publish trace.Span
 	headers := nats.Header{}
+	// notFound and failedWrite record the spans and the metrics of the rows
+	// of a read and of a write that find no item.
+	type observed struct {
+		spans   *tracetest.SpanRecorder
+		metrics *sdkmetric.ManualReader
+	}
+	notFound := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
+	failedWrite := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 
 	tests := []struct {
 		name       string
@@ -823,6 +835,78 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				// The response was persisted despite the failed-event write
 				// error (which is only logged), so the job is still terminal.
 				s.NoError(err)
+			},
+		},
+		{
+			name: "when a read finds no item it is not_found, with no error status and its metric",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("nf-read"))
+			},
+			setupMocks: func() {
+				s.traceAndCount(notFound.spans, notFound.metrics)
+				s.registerProbe()
+				agent.SetAgentProcessorOnce(s.testAgent, "behavior",
+					fmt.Errorf(`interface "eth9": %w`, provider.ErrNotFound))
+				s.expectNotAnswered("nf-read")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.nf-read").
+					Return(signedJob(`{"id":"nf-read","operation":{"type":"behavior.probe.get","data":{}}}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "nf-read", gomock.Any(), gomock.Any(), types.AgentJobStatusNotFound, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusNotFound, gomock.Any(), gomock.Any()).
+					Return(errors.New("the event was not written"))
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				process := endedSpan(notFound.spans, "job.process")
+				s.Require().NotNil(process)
+				s.Equal("not_found", attrs(process.Attributes())["job.status"])
+				s.Equal(codes.Unset, process.Status().Code)
+				s.Equal(map[string]int64{"not_found": 1}, processedByStatus(notFound.metrics))
+			},
+		},
+		{
+			name: "when a write finds no item it fails, with the error status and its metric",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.modify.host.test-agent", []byte("nf-write"))
+			},
+			setupMocks: func() {
+				s.traceAndCount(failedWrite.spans, failedWrite.metrics)
+				s.registerProbe()
+				agent.SetAgentProcessorOnce(s.testAgent, "behavior",
+					fmt.Errorf(`interface "eth9": %w`, provider.ErrNotFound))
+				s.expectNotAnswered("nf-write")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.nf-write").
+					Return(signedJob(`{"id":"nf-write","operation":{"type":"behavior.probe.delete","data":{}}}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "nf-write", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any()).
+					Return(nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				process := endedSpan(failedWrite.spans, "job.process")
+				s.Require().NotNil(process)
+				s.Equal("failed", attrs(process.Attributes())["job.status"])
+				s.Equal(codes.Error, process.Status().Code)
+				s.Equal(map[string]int64{"failed": 1}, processedByStatus(failedWrite.metrics))
 			},
 		},
 		{
@@ -1976,6 +2060,58 @@ func (s *HandlerPublicTestSuite) TestClassifyProviderError() {
 
 // TestOpenJob: a running agent opens a job sealed to its keys, also after
 // a rotation moved the keys on disk.
+func (s *HandlerPublicTestSuite) TestReadJob() {
+	tests := []struct {
+		name         string
+		req          job.Request
+		validateFunc func(read bool)
+	}{
+		{
+			name: "when the method of the behavior reads, it is a read",
+			req:  job.Request{Category: job.CategoryBehavior, Operation: "probe.get"},
+			validateFunc: func(read bool) {
+				s.True(read)
+			},
+		},
+		{
+			name: "when the method of the behavior writes, it is not",
+			req:  job.Request{Category: job.CategoryBehavior, Operation: "probe.delete"},
+			validateFunc: func(read bool) {
+				s.False(read)
+			},
+		},
+		{
+			name: "when the behavior has no such method, it is not",
+			req:  job.Request{Category: job.CategoryBehavior, Operation: "probe.list"},
+			validateFunc: func(read bool) {
+				s.False(read)
+			},
+		},
+		{
+			name: "when the binary has no such behavior, it is not",
+			req:  job.Request{Category: job.CategoryBehavior, Operation: "nosuch.get"},
+			validateFunc: func(read bool) {
+				s.False(read)
+			},
+		},
+		{
+			name: "when the job is not a behavior, it is not",
+			req:  job.Request{Category: "node", Operation: "probe.get"},
+			validateFunc: func(read bool) {
+				s.False(read)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.registerProbe()
+
+			tc.validateFunc(agent.ExportReadJob(tc.req))
+		})
+	}
+}
+
 func (s *HandlerPublicTestSuite) TestOpenJob() {
 	// sealedTo is a job sealed to the public encryption key pub.
 	sealedTo := func(pub string) job.Request {
@@ -2082,4 +2218,80 @@ func (s *HandlerPublicTestSuite) TestOpenJob() {
 			tt.validateFunc(err, before, m)
 		})
 	}
+}
+
+// traceAndCount records the spans of the row in spans, and the metrics of
+// the agent in metrics.
+func (s *HandlerPublicTestSuite) traceAndCount(
+	spans *tracetest.SpanRecorder,
+	metrics *sdkmetric.ManualReader,
+) {
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+	s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
+	s.testAgent.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(metrics)))
+}
+
+// endedSpan is the span named name that recorder ended, or nil.
+func endedSpan(
+	recorder *tracetest.SpanRecorder,
+	name string,
+) sdktrace.ReadOnlySpan {
+	for _, sp := range recorder.Ended() {
+		if sp.Name() == name {
+			return sp
+		}
+	}
+
+	return nil
+}
+
+// processedByStatus is the count of osapi_jobs_processed_total by its label
+// status.
+func processedByStatus(
+	reader *sdkmetric.ManualReader,
+) map[string]int64 {
+	var rm metricdata.ResourceMetrics
+	_ = reader.Collect(context.Background(), &rm)
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if m.Name != instruments.JobsProcessed.Name || !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				status, _ := dp.Attributes.Value("status")
+				out[status.AsString()] += dp.Value
+			}
+		}
+	}
+
+	return out
+}
+
+// probeIO is the input and the output of the probe behavior.
+type probeIO struct {
+	Changed bool `json:"changed"`
+}
+
+// probe is a method of the probe behavior. The rows that use it replace the
+// processor, so it does not run.
+func probe(
+	context.Context,
+	any,
+	probeIO,
+) (probeIO, error) {
+	return probeIO{}, nil
+}
+
+// registerProbe registers the probe behavior, with a read and a write, for
+// the row, as the agent finds the verb of a job in the registry. Other
+// tests of the package empty the registry.
+func (s *HandlerPublicTestSuite) registerProbe() {
+	behavior.Register(behavior.Define("probe", "Finds nothing", behavior.Node,
+		behavior.Read("get", probe),
+		behavior.Write("delete", probe),
+	))
+	s.T().Cleanup(behavior.Reset)
 }

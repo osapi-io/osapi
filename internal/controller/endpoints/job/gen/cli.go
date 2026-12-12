@@ -102,7 +102,7 @@ var jobRetryCmd = &cobra.Command{
 }
 
 func init() {
-	jobListCmd.Flags().String("status", "", "Filter jobs by status (submitted, processing, completed, failed, partial_failure, skipped)")
+	jobListCmd.Flags().String("status", "", "Filter jobs by status (submitted, processing, completed, failed, partial_failure, skipped, not_found)")
 	jobListCmd.Flags().Int("limit", 10, "Maximum number of jobs per page (1-100)")
 	jobListCmd.Flags().Int("offset", 0, "Number of jobs to skip for pagination")
 	jobDeadlettersCmd.Flags().Int("limit", 20, "The most dead letters to list, the newest first (1-100)")

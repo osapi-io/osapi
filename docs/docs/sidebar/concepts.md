@@ -69,8 +69,9 @@ Refer to [Job system](features/platform/job-system.md).
 | `_all`      | each host                 |
 | `group:web` | each host with that label |
 
-Each host answers for itself: `ok`, `failed` or `skipped`. A host gives
-`skipped` when the behavior does not run on its platform.
+Each host answers for itself: `ok`, `failed`, `skipped` or `not_found`. A host
+gives `skipped` when the behavior does not run on its platform. A host gives
+`not_found` when a read finds no item there. Neither is a failure.
 
 ## Controller and agent
 
