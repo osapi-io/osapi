@@ -242,34 +242,50 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 	}
 }
 
-// TestSigningBytesIndependentOfMapOrder is the property both sides depend on:
-// the same labels must produce the same bytes however the map is walked.
-func (s *RegistrationPublicTestSuite) TestSigningBytesIndependentOfMapOrder() {
-	a := s.base()
-	b := s.base()
-	b.Labels = map[string]string{"env": "prod", "group": "web"}
+func (s *RegistrationPublicTestSuite) TestRegistrationSigningBytes() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			// Both sides depend on it.
+			name: "the same labels give the same bytes, however the map is walked",
+			validateFunc: func() {
+				a := s.base()
+				b := s.base()
+				b.Labels = map[string]string{"env": "prod", "group": "web"}
 
-	s.Equal(
-		string(job.RegistrationSigningBytes(&a)),
-		string(job.RegistrationSigningBytes(&b)),
-	)
-}
+				s.Equal(
+					string(job.RegistrationSigningBytes(&a)),
+					string(job.RegistrationSigningBytes(&b)),
+				)
+			},
+		},
+		{
+			// The signature is beside the signed bytes, not in them, so that a
+			// side can verify it.
+			name: "the signature is not in the signed bytes",
+			validateFunc: func() {
+				reg := s.base()
+				before := string(job.RegistrationSigningBytes(&reg))
 
-// TestSigningBytesExcludeSignature proves the signature is carried beside the
-// signed bytes rather than inside them, which is what makes verification
-// possible at all.
-func (s *RegistrationPublicTestSuite) TestSigningBytesExcludeSignature() {
-	reg := s.base()
-	before := string(job.RegistrationSigningBytes(&reg))
+				reg.Signature = []byte("anything at all")
 
-	reg.Signature = []byte("anything at all")
+				s.Equal(before, string(job.RegistrationSigningBytes(&reg)))
+			},
+		},
+		{
+			name: "when there is no registration, there are no bytes, and it does not verify",
+			validateFunc: func() {
+				s.Nil(job.RegistrationSigningBytes(nil))
+				s.False(job.VerifyRegistration(nil, s.pub))
+			},
+		},
+	}
 
-	s.Equal(before, string(job.RegistrationSigningBytes(&reg)))
-}
-
-func (s *RegistrationPublicTestSuite) TestSigningBytesNilRegistration() {
-	s.Nil(job.RegistrationSigningBytes(nil))
-	s.False(job.VerifyRegistration(nil, s.pub))
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestRegistrationPublicTestSuite(t *testing.T) {

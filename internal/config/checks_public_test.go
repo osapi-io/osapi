@@ -177,8 +177,28 @@ func (s *ChecksPublicTestSuite) TestValueProblems() {
 }
 
 func (s *ChecksPublicTestSuite) TestProblemString() {
-	s.Equal("a.b breaks it", config.Problem{Key: "a.b", Message: "breaks it"}.String())
-	s.Equal("no key", config.Problem{Message: "no key"}.String())
+	tests := []struct {
+		name    string
+		problem config.Problem
+		want    string
+	}{
+		{
+			name:    "when the problem has a key, it is the key and the message",
+			problem: config.Problem{Key: "a.b", Message: "breaks it"},
+			want:    "a.b breaks it",
+		},
+		{
+			name:    "when the problem has no key, it is the message",
+			problem: config.Problem{Message: "no key"},
+			want:    "no key",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.problem.String())
+		})
+	}
 }
 
 func TestChecksPublicTestSuite(t *testing.T) {

@@ -49,8 +49,22 @@ func (s *AuthTokenPublicTestSuite) SetupTest() {
 }
 
 func (s *AuthTokenPublicTestSuite) TestNew() {
-	t := authtoken.New()
-	s.NotNil(t)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it makes a token",
+			validateFunc: func() {
+				t := authtoken.New()
+				s.NotNil(t)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *AuthTokenPublicTestSuite) TestGenerate() {

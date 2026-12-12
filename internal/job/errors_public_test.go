@@ -145,6 +145,15 @@ func (s *ErrorsPublicTestSuite) TestResponseError() {
 				s.Require().NotErrorIs(err, job.ErrNotFound)
 			},
 		},
+		{
+			name: "when there is no response, there is no error, and a nil error has no cause",
+			validateFunc: func(err error) {
+				s.Nil(err)
+
+				var e *job.ResponseError
+				s.False(errors.Is(e, job.ErrNotFound))
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -152,14 +161,6 @@ func (s *ErrorsPublicTestSuite) TestResponseError() {
 			tt.validateFunc(job.NewResponseError(tt.resp))
 		})
 	}
-}
-
-// TestResponseErrorNil covers the one call that has nothing to describe.
-func (s *ErrorsPublicTestSuite) TestResponseErrorNil() {
-	s.Nil(job.NewResponseError(nil))
-
-	var e *job.ResponseError
-	s.False(errors.Is(e, job.ErrNotFound))
 }
 
 // In order for `go test` to run this suite, we need to create

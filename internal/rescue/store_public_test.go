@@ -2346,11 +2346,23 @@ func (s *StorePublicTestSuite) TestDestroyCheckpoint() {
 }
 
 func (s *StorePublicTestSuite) TestNames() {
-	s.Run("when names are asked for, they are the unit and the command", func() {
-		s.Equal("osapi-rescue@"+job+".service", rescue.Unit(job))
-		s.Equal(start, s.store().Now())
-		s.NotNil(rescue.New(s.fs, s.run))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when names are asked for, they are the unit and the command",
+			validateFunc: func() {
+				s.Equal("osapi-rescue@"+job+".service", rescue.Unit(job))
+				s.Equal(start, s.store().Now())
+				s.NotNil(rescue.New(s.fs, s.run))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestSpans() {
@@ -2562,25 +2574,39 @@ func (s *StorePublicTestSuite) TestFailures() {
 }
 
 func (s *StorePublicTestSuite) TestRolledBack() {
-	s.Run("when the store has other states, only the rescues are listed", func() {
-		s.failFS()
-		s.begunChange(change())
-		rolled, err := s.store().RolledBack()
-		s.Require().NoError(err)
-		s.Empty(rolled)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the store has other states, only the rescues are listed",
+			validateFunc: func() {
+				s.failFS()
+				s.begunChange(change())
+				rolled, err := s.store().RolledBack()
+				s.Require().NoError(err)
+				s.Empty(rolled)
+			},
+		},
+		{
+			name: "when a rescue has no change, it is still listed, and forgotten after",
+			validateFunc: func() {
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rolled-back", 0o700))
+				st := s.store()
+				rolled, err := st.RolledBack()
+				s.Require().NoError(err)
+				s.Require().Len(rolled, 1)
+				s.Equal(job, rolled[0].Change.JobID)
+				s.Require().NoError(st.Forget(job))
+				rolled, _ = st.RolledBack()
+				s.Empty(rolled)
+			},
+		},
+	}
 
-	s.Run("when a rescue has no change, it is still listed, and forgotten after", func() {
-		s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rolled-back", 0o700))
-		st := s.store()
-		rolled, err := st.RolledBack()
-		s.Require().NoError(err)
-		s.Require().Len(rolled, 1)
-		s.Equal(job, rolled[0].Change.JobID)
-		s.Require().NoError(st.Forget(job))
-		rolled, _ = st.RolledBack()
-		s.Empty(rolled)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 const (
@@ -2700,74 +2726,106 @@ func (s *StorePublicTestSuite) TestFollowers() {
 // TestHeld holds the changes that keep their files: a pending change, and a
 // confirm or a rescue that did not finish.
 func (s *StorePublicTestSuite) TestHeld() {
-	s.Run("when the store cannot be read, no change is held", func() {
-		s.failFS()
-		st := s.store()
-		s.fail = on(avfs.FnReadDir, dir)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the store cannot be read, no change is held",
+			validateFunc: func() {
+				s.failFS()
+				st := s.store()
+				s.fail = on(avfs.FnReadDir, dir)
 
-		_, err := st.Held()
+				_, err := st.Held()
 
-		s.ErrorContains(err, "read "+dir)
-	})
+				s.ErrorContains(err, "read "+dir)
+			},
+		},
+		{
+			name: "when the store has rescues and marks, only the changes are held",
+			validateFunc: func() {
+				st := s.begun()
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+other+".rolled-back", 0o700))
+				s.Require().NoError(s.fs.WriteFile(dir+"/"+other+".reported", nil, 0o600))
 
-	s.Run("when the store has rescues and marks, only the changes are held", func() {
-		st := s.begun()
-		s.Require().NoError(s.fs.MkdirAll(dir+"/"+other+".rolled-back", 0o700))
-		s.Require().NoError(s.fs.WriteFile(dir+"/"+other+".reported", nil, 0o600))
+				changes, err := st.Held()
 
-		changes, err := st.Held()
+				s.Require().NoError(err)
+				s.Require().Len(changes, 1)
+				s.Equal(job, changes[0].JobID)
+			},
+		},
+		{
+			name: "when there is no store, no change is held",
+			validateFunc: func() {
+				changes, err := s.store().Held()
 
-		s.Require().NoError(err)
-		s.Require().Len(changes, 1)
-		s.Equal(job, changes[0].JobID)
-	})
+				s.NoError(err)
+				s.Empty(changes)
+			},
+		},
+	}
 
-	s.Run("when there is no store, no change is held", func() {
-		changes, err := s.store().Held()
-
-		s.NoError(err)
-		s.Empty(changes)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRealFS holds the open without a link on the file system of the host.
 func (s *StorePublicTestSuite) TestRealFS() {
-	s.Run("when the host has the snapshot, it is read without following a link", func() {
-		root := s.T().TempDir()
-		vfs := osfs.NewWithNoIdm()
-		st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).OnPlatform("debian")
-		data, _ := json.Marshal(change())
-		s.Require().NoError(vfs.MkdirAll(root+"/"+job, 0o700))
-		s.Require().NoError(vfs.WriteFile(root+"/"+job+"/change.json", data, 0o600))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the host has the snapshot, it is read without following a link",
+			validateFunc: func() {
+				root := s.T().TempDir()
+				vfs := osfs.NewWithNoIdm()
+				st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).
+					OnPlatform("debian")
+				data, _ := json.Marshal(change())
+				s.Require().NoError(vfs.MkdirAll(root+"/"+job, 0o700))
+				s.Require().NoError(vfs.WriteFile(root+"/"+job+"/change.json", data, 0o600))
 
-		c, err := st.Get(job)
-		s.Require().NoError(err)
-		s.Equal(job, c.JobID)
+				c, err := st.Get(job)
+				s.Require().NoError(err)
+				s.Equal(job, c.JobID)
 
-		s.Require().NoError(vfs.Remove(root + "/" + job + "/change.json"))
-		s.Require().NoError(vfs.Symlink(root+"/"+job+"/other", root+"/"+job+"/change.json"))
-		_, err = st.Get(job)
-		s.ErrorContains(err, "read the change")
-	})
-	s.Run("when the rescue has a checkpoint, it is read from the directory of root", func() {
-		root := s.T().TempDir()
-		vfs := osfs.NewWithNoIdm()
-		st := rescue.NewAt(vfs, s.run, root+"/pending", func() time.Time { return start }).
-			OnPlatform("rhel")
-		st.SetRescueRoot(root + "/rescue")
-		cps := mocks.NewMockCheckpoints(s.ctrl)
-		st.SetDial(func() (rescue.Checkpoints, func() error, error) {
-			return cps, func() error { return nil }, nil
-		})
-		s.Require().NoError(vfs.MkdirAll(root+"/rescue/"+job, 0o700))
-		s.Require().NoError(vfs.WriteFile(root+"/rescue/"+job+"/checkpoint",
-			[]byte(`"`+nmCheckpoint+`"`), 0o644))
-		cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(nil)
+				s.Require().NoError(vfs.Remove(root + "/" + job + "/change.json"))
+				s.Require().NoError(vfs.Symlink(root+"/"+job+"/other", root+"/"+job+"/change.json"))
+				_, err = st.Get(job)
+				s.ErrorContains(err, "read the change")
+			},
+		},
+		{
+			name: "when the rescue has a checkpoint, it is read from the directory of root",
+			validateFunc: func() {
+				root := s.T().TempDir()
+				vfs := osfs.NewWithNoIdm()
+				st := rescue.NewAt(vfs, s.run, root+"/pending", func() time.Time { return start }).
+					OnPlatform("rhel")
+				st.SetRescueRoot(root + "/rescue")
+				cps := mocks.NewMockCheckpoints(s.ctrl)
+				st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+					return cps, func() error { return nil }, nil
+				})
+				s.Require().NoError(vfs.MkdirAll(root+"/rescue/"+job, 0o700))
+				s.Require().NoError(vfs.WriteFile(root+"/rescue/"+job+"/checkpoint",
+					[]byte(`"`+nmCheckpoint+`"`), 0o644))
+				cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(nil)
 
-		destroyed, err := st.DestroyCheckpoint(context.Background(), job)
-		s.Require().NoError(err)
-		s.True(destroyed)
-	})
+				destroyed, err := st.DestroyCheckpoint(context.Background(), job)
+				s.Require().NoError(err)
+				s.True(destroyed)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestWalk holds the read of the snapshot on the file system of the host: it
@@ -2982,41 +3040,69 @@ func (s *StorePublicTestSuite) TestWalk() {
 // TestOwnerOK holds who owns what root may read: root, or the owner of the
 // pending root, which is the agent.
 func (s *StorePublicTestSuite) TestOwnerOK() {
-	s.True(rescue.OwnerOK(0, 1001), "root")
-	s.True(rescue.OwnerOK(1001, 1001), "the agent")
-	s.False(rescue.OwnerOK(1002, 1001), "another user")
+	tests := []struct {
+		name  string
+		owner uint32
+		want  bool
+	}{
+		{name: "when root owns it, it is ok", owner: 0, want: true},
+		{name: "when the agent owns it, it is ok", owner: 1001, want: true},
+		{name: "when another user owns it, it is not ok", owner: 1002},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, rescue.OwnerOK(tc.owner, 1001))
+		})
+	}
 }
 
 // TestReadRegular holds what the rescue reads from the snapshot to files
 // that it opens itself.
 func (s *StorePublicTestSuite) TestReadRegular() {
-	s.Run("when the opened file cannot be read, the change is refused", func() {
-		s.failFS()
-		st := s.begunChange(change())
-		s.fail = on(avfs.FnFileStat, "change.json")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the opened file cannot be read, the change is refused",
+			validateFunc: func() {
+				s.failFS()
+				st := s.begunChange(change())
+				s.fail = on(avfs.FnFileStat, "change.json")
 
-		_, err := st.Get(job)
+				_, err := st.Get(job)
 
-		s.ErrorContains(err, "read the change")
-	})
+				s.ErrorContains(err, "read the change")
+			},
+		},
+		{
+			name: "when a mode is wider than 0600, the file comes back at 0600",
+			validateFunc: func() {
+				c := change()
+				c.Files = []rescue.File{{Path: dnsYML, Existed: true}}
+				s.arm().Return("", nil)
+				st := s.store()
+				s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o666))
+				s.Require().NoError(st.Begin(context.Background(), c))
+				s.Require().NoError(st.KeepBefore("netconfig", job))
+				s.disarm()
+				s.run.EXPECT().
+					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
+					Return("", nil)
 
-	s.Run("when a mode is wider than 0600, the file comes back at 0600", func() {
-		c := change()
-		c.Files = []rescue.File{{Path: dnsYML, Existed: true}}
-		s.arm().Return("", nil)
-		st := s.store()
-		s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o666))
-		s.Require().NoError(st.Begin(context.Background(), c))
-		s.Require().NoError(st.KeepBefore("netconfig", job))
-		s.disarm()
-		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
+				_, err := st.Rescue(context.Background(), job, "test")
 
-		_, err := st.Rescue(context.Background(), job, "test")
+				s.Require().NoError(err)
+				info, _ := s.fs.Stat(dnsYML)
+				s.Equal("-rw-------", info.Mode().Perm().String())
+			},
+		},
+	}
 
-		s.Require().NoError(err)
-		info, _ := s.fs.Stat(dnsYML)
-		s.Equal("-rw-------", info.Mode().Perm().String())
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestKeepBefore() {
@@ -3631,5 +3717,19 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 
 // TestCheckUnit holds the name of the check unit of a job.
 func (s *StorePublicTestSuite) TestCheckUnit() {
-	s.Equal("osapi-netplan-check@"+job+".service", rescue.CheckUnit(job))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the check unit of netplan, with the job as its instance",
+			validateFunc: func() {
+				s.Equal("osapi-netplan-check@"+job+".service", rescue.CheckUnit(job))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

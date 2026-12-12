@@ -61,9 +61,24 @@ func (s *ScopePublicTestSuite) TestInScope() {
 }
 
 func (s *ScopePublicTestSuite) TestSubject() {
-	s.Empty(authtoken.SubjectFrom(context.Background()), "a request with no token")
-	s.Equal("ops@example.com",
-		authtoken.SubjectFrom(authtoken.WithSubject(context.Background(), "ops@example.com")))
+	tests := []struct {
+		name string
+		ctx  context.Context
+		want string
+	}{
+		{name: "when the request has no token, it is empty", ctx: context.Background()},
+		{
+			name: "when the request has a subject, it is the subject",
+			ctx:  authtoken.WithSubject(context.Background(), "ops@example.com"),
+			want: "ops@example.com",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, authtoken.SubjectFrom(tc.ctx))
+		})
+	}
 }
 
 func (s *ScopePublicTestSuite) TestSees() {

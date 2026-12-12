@@ -759,11 +759,22 @@ func fixtureServer(
 }
 
 func (s *TLSPublicTestSuite) TestAddress() {
-	m := config.MetricsServer{Host: "0.0.0.0", Port: 9091}
-	s.Equal("http://0.0.0.0:9091", m.Address())
+	tests := []struct {
+		name string
+		tls  bool
+		want string
+	}{
+		{name: "when TLS is off, it is http", want: "http://0.0.0.0:9091"},
+		{name: "when TLS is on, it is https", tls: true, want: "https://0.0.0.0:9091"},
+	}
 
-	m.TLS.Enabled = true
-	s.Equal("https://0.0.0.0:9091", m.Address())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := config.MetricsServer{Host: "0.0.0.0", Port: 9091}
+			m.TLS.Enabled = tc.tls
+			s.Equal(tc.want, m.Address())
+		})
+	}
 }
 
 func TestTLSPublicTestSuite(t *testing.T) {

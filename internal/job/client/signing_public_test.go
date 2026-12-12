@@ -241,15 +241,29 @@ func (s *SigningPublicTestSuite) TestUnwrapSignedEnvelope() {
 }
 
 func (s *SigningPublicTestSuite) TestRoundTrip() {
-	signer, pubKey := newSigner(gomock.NewController(s.T()))
-	originalPayload := []byte(`{"id":"round-trip-test","status":"unprocessed"}`)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a payload that is wrapped and signed unwraps to the same payload",
+			validateFunc: func() {
+				signer, pubKey := newSigner(gomock.NewController(s.T()))
+				originalPayload := []byte(`{"id":"round-trip-test","status":"unprocessed"}`)
 
-	wrapped, err := client.ExportWrapInSignedEnvelope(signer, "", originalPayload)
-	s.NoError(err)
+				wrapped, err := client.ExportWrapInSignedEnvelope(signer, "", originalPayload)
+				s.NoError(err)
 
-	unwrapped, err := client.ExportUnwrapSignedEnvelope(wrapped, pubKey)
-	s.NoError(err)
-	s.Equal(originalPayload, unwrapped)
+				unwrapped, err := client.ExportUnwrapSignedEnvelope(wrapped, pubKey)
+				s.NoError(err)
+				s.Equal(originalPayload, unwrapped)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSigningPublicTestSuite(t *testing.T) {

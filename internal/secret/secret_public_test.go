@@ -89,15 +89,41 @@ func (s *SecretPublicTestSuite) TestValue() {
 }
 
 func (s *SecretPublicTestSuite) TestDecode() {
-	var in struct {
+	type in struct {
 		Password secret.Value            `json:"password"`
 		Env      map[string]secret.Value `json:"env"`
 	}
-	s.Require().NoError(json.Unmarshal(
-		[]byte(`{"password":"hunter2","env":{"TOKEN":"secret://default/token"}}`), &in))
-	s.Equal("hunter2", in.Password.Reveal())
-	s.True(in.Env["TOKEN"].IsReference())
-	s.Error(json.Unmarshal([]byte(`{"password":1}`), &in), "a secret is a string")
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a value and a reference decode from their strings",
+			validateFunc: func() {
+				var got in
+				s.Require().NoError(json.Unmarshal(
+					[]byte(
+						`{"password":"hunter2","env":{"TOKEN":"secret://default/token"}}`,
+					),
+					&got,
+				))
+				s.Equal("hunter2", got.Password.Reveal())
+				s.True(got.Env["TOKEN"].IsReference())
+			},
+		},
+		{
+			name: "when the secret is not a string, it is an error",
+			validateFunc: func() {
+				var got in
+				s.Error(json.Unmarshal([]byte(`{"password":1}`), &got))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 type inner struct {
@@ -440,9 +466,34 @@ func (s *SecretPublicTestSuite) TestPlainFunc() {
 	})
 	data, err := json.Marshal(out)
 	s.Require().NoError(err)
-	s.Contains(string(data), `"password":"sealed(hunter2)"`)
-	s.Contains(string(data), `"plain":"p"`, "a field that is not a secret stays")
-	s.NotContains(string(data), `"key"`, "an empty secret stays empty")
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a secret is what the func makes of it",
+			validateFunc: func() {
+				s.Contains(string(data), `"password":"sealed(hunter2)"`)
+			},
+		},
+		{
+			name: "a field that is not a secret stays",
+			validateFunc: func() {
+				s.Contains(string(data), `"plain":"p"`)
+			},
+		},
+		{
+			name: "an empty secret stays empty",
+			validateFunc: func() {
+				s.NotContains(string(data), `"key"`)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *SecretPublicTestSuite) TestParse() {
@@ -568,16 +619,50 @@ func (s *SecretPublicTestSuite) TestFields() {
 }
 
 func (s *SecretPublicTestSuite) TestDescribe() {
-	s.Equal(secret.Takes, secret.Describe(""))
-	s.Equal("The password. "+secret.Takes, secret.Describe("The password."))
-	s.Equal("The password. "+secret.Takes, secret.Describe("The password"))
+	tests := []struct {
+		name string
+		doc  string
+		want string
+	}{
+		{name: "when there is no doc, it is what a secret takes", want: secret.Takes},
+		{
+			name: "when the doc ends with a period, what a secret takes follows it",
+			doc:  "The password.",
+			want: "The password. " + secret.Takes,
+		},
+		{
+			name: "when the doc has no period, it gets one",
+			doc:  "The password",
+			want: "The password. " + secret.Takes,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, secret.Describe(tc.doc))
+		})
+	}
 }
 
 func (s *SecretPublicTestSuite) TestUnresolved() {
-	s.EqualError(
-		secret.Unresolved("secret://default/registry-token"),
-		`secret://default/registry-token: the vault "default" does not exist`,
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it says that the vault does not exist",
+			validateFunc: func() {
+				s.EqualError(
+					secret.Unresolved("secret://default/registry-token"),
+					`secret://default/registry-token: the vault "default" does not exist`,
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSecretPublicTestSuite(t *testing.T) {
