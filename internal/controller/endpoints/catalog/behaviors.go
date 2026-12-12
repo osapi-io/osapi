@@ -267,8 +267,9 @@ func kind(
 }
 
 // columns is the fields of the rows of out, the element of a list or out,
-// as the CLI's output reads them: clicommand.Columns, with its labels and
-// render tags. A struct field, or a list of structs, has its own columns.
+// as the CLI's output reads them: clicommand.Columns, with its labels,
+// render tags and none texts, and the decimals of a float. A struct field,
+// or a list of structs, has its own columns.
 func columns(
 	t reflect.Type,
 ) []Column {
@@ -291,6 +292,7 @@ func columns(
 			Label:  c.Label,
 			Doc:    docs[c.JSON],
 			Render: c.Render,
+			None:   c.None,
 			Kind:   "value",
 		}
 		inner := c.Type
@@ -304,6 +306,8 @@ func columns(
 			col.Kind, col.Columns = "list", columns(inner)
 		case inner.Kind() == reflect.Slice:
 			col.Kind = "values"
+		case inner.Kind() == reflect.Float32 || inner.Kind() == reflect.Float64:
+			col.Decimals = clicommand.Decimals
 		}
 		out = append(out, col)
 	}

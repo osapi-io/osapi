@@ -112,6 +112,10 @@ const TableBlocks = "blocks"
 // an object does, with each list in it as a table or blocks.
 const TableSections = "sections"
 
+// Decimals is how many decimals a float of the output prints with, such as
+// 0.00 and 0.32, so the values of a column line up.
+const Decimals = 2
+
 // Column is one field of an output type: a column of a table, or a pair of
 // a key-value block.
 type Column struct {
@@ -341,7 +345,7 @@ func (c Column) format(
 	case isList(c.Type) && isItems(v):
 		return c.names(p, v.([]any))
 	case isNumber && isFloat(c.Type):
-		return strconv.FormatFloat(n, 'f', 2, 64)
+		return strconv.FormatFloat(n, 'f', Decimals, 64)
 	case strings.HasPrefix(c.Render, RenderShort) && isString:
 		// n counts the columns of a terminal, so a cut never splits a
 		// character, and a wide one, such as 日, counts two.
@@ -483,8 +487,7 @@ func count(
 }
 
 // isFloat reports whether t is a float32 or a float64, or a pointer to one:
-// its value prints with two decimals, such as 0.00 and 0.32, so the values of
-// a column line up.
+// its value prints with Decimals.
 func isFloat(
 	t reflect.Type,
 ) bool {

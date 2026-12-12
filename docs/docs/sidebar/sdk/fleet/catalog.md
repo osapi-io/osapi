@@ -77,14 +77,16 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### CatalogColumn
 
-| Field     | Type              | Description                                        |
-| --------- | ----------------- | -------------------------------------------------- |
-| `Columns` | `[]CatalogColumn` | The columns of an object, or of a list of objects. |
-| `Doc`     | `string`          | What the field is.                                 |
-| `Kind`    | `ColumnKind`      | ColumnKind is what a field of an answer holds.     |
-| `Label`   | `string`          | The label of the field.                            |
-| `Name`    | `string`          | The json name of the field.                        |
-| `Render`  | `string`          | The render tag of the field, such as bytes.        |
+| Field      | Type              | Description                                                    |
+| ---------- | ----------------- | -------------------------------------------------------------- |
+| `Columns`  | `[]CatalogColumn` | The columns of an object, or of a list of objects.             |
+| `Decimals` | `int`             | The decimals that a number of the field prints with.           |
+| `Doc`      | `string`          | What the field is.                                             |
+| `Kind`     | `ColumnKind`      | ColumnKind is what a field of an answer holds.                 |
+| `Label`    | `string`          | The label of the field.                                        |
+| `Name`     | `string`          | The json name of the field.                                    |
+| `None`     | `string`          | The text of the field when it has no value, from its none tag. |
+| `Render`   | `string`          | The render tag of the field, such as bytes.                    |
 
 ### CatalogControllerMethod
 
