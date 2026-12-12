@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/gohai/cmd"
@@ -151,8 +152,12 @@ func reads(
 			continue
 		}
 		var what []string
-		if len(r.Files) > 0 {
-			what = append(what, "Exists for "+strings.Join(r.Files, ", "))
+		// A file in the home of each user, ~/, is not a path of the host.
+		files := slices.DeleteFunc(slices.Clone(r.Files), func(f string) bool {
+			return strings.HasPrefix(f, "~/")
+		})
+		if len(files) > 0 {
+			what = append(what, "Exists for "+strings.Join(files, ", "))
 		}
 		if len(r.Commands) > 0 {
 			what = append(what, "Prints for "+strings.Join(r.Commands, "; "))

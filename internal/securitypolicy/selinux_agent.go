@@ -99,6 +99,7 @@ var pathLabels = map[string][]string{
 	"/var/lib/dbus":                    {"system_dbusd_var_lib_t"},
 	"/var/lib/dhcp":                    {"dhcpc_state_t"},
 	"/var/lib/rpm":                     {"rpm_var_lib_t"},
+	"/var/lib/selinux":                 {"semanage_store_t"},
 	"/var/log":                         {"var_log_t"},
 	"/var/run":                         {"var_run_t"},
 	"/var/run/docker.sock":             {"container_var_run_t"},
@@ -117,6 +118,56 @@ var programLabels = map[string][]string{
 	"sshd":     {"sshd_exec_t"},
 	"tc":       {"ifconfig_exec_t"},
 	"virsh":    {"virsh_exec_t"},
+}
+
+// homeLabels are the types of the homes of the users that a collector reads
+// in, such as the authorized keys that the ssh collector reads: a home under
+// /home, and the homes of the service users that the lab records, such as
+// /var/spool/lpd of lp.
+var homeLabels = []string{
+	"mail_spool_t",
+	"named_cache_t",
+	"print_spool_t",
+	"public_content_t",
+	"sssd_var_run_t",
+	"user_home_dir_t",
+}
+
+// homePathLabels are the types of a path in a home, by its first directory.
+// ssh_home_t is also the type of the private keys in ~/.ssh: only the modes
+// of the files keep them closed to the agent.
+var homePathLabels = map[string][]string{
+	".ssh": {"ssh_home_t"},
+}
+
+// homeRules are the rules of a read of rest in the home of each user: the
+// search of each home, and the read of the type of rest.
+func homeRules(
+	rest string,
+) ([]string, error) {
+	types, ok := homePathLabels[strings.Split(rest, "/")[0]]
+	if !ok {
+		return nil, fmt.Errorf(
+			"~/%s has no SELinux label in securitypolicy: add it to homePathLabels",
+			rest,
+		)
+	}
+	var out []string
+	for _, t := range homeLabels {
+		out = append(out, fmt.Sprintf(
+			"(optional osapi_agent_home_%s (allow osapi_agent_t %s (dir (search))))", t, t,
+		))
+	}
+	for _, t := range types {
+		for _, p := range agentPerms[Read] {
+			out = append(out, fmt.Sprintf(
+				"(optional osapi_agent_home_%s_%s (allow osapi_agent_t %s (%s)))",
+				t, strings.Fields(p)[0], t, p,
+			))
+		}
+	}
+
+	return out, nil
 }
 
 // socketPeers are the domains that serve the sockets that the agent connects
@@ -364,6 +415,16 @@ func selinuxAgent(
 				types = []string{"bin_t"}
 			}
 		case Read, Write, Connect:
+			if rest, ok := strings.CutPrefix(r.Target, "~/"); ok && r.Access == Read {
+				home, err := homeRules(rest)
+				if err != nil {
+					return nil, nil, err
+				}
+				blocks = appendNew(blocks, home...)
+				wrote = append(wrote, r)
+
+				continue
+			}
 			types, err = labelOf(r.Target)
 			if err != nil {
 				return nil, nil, err
