@@ -131,6 +131,47 @@ func (h *fakeHost) run(
 	return sshexec.Result{}, nil
 }
 
+// deps are the deps of a run on hosts, with the cluster file file, or
+// clusterFile for "".
+func (s *MethodsPublicTestSuite) deps(
+	hosts map[string]*fakeHost,
+	file string,
+) cluster.Deps {
+	ctrl := gomock.NewController(s.T())
+	fs := memfs.New()
+	s.Require().NoError(fs.MkdirAll("/home/alice/.ssh", 0o700))
+	s.Require().NoError(fs.WriteFile("/home/alice/.ssh/id_ed25519", []byte("key"), 0o600))
+	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+	s.Require().NoError(fs.WriteFile("/usr/local/bin/osapi", []byte("osapi binary"), 0o755))
+	if file == "" {
+		file = clusterFile
+	}
+	s.Require().NoError(fs.WriteFile("/home/alice/cluster.yaml", []byte(file), 0o600))
+
+	return cluster.Deps{
+		FS:   fs,
+		Home: "/home/alice",
+		Dial: func(_ context.Context, address string, user string, key []byte) (cluster.Shell, error) {
+			s.Equal("alice", user)
+			s.Equal("key", string(key))
+			h := hosts[address]
+			h.stdin = map[string]string{}
+			sh := mocks.NewMockShell(ctrl)
+			sh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.run).AnyTimes()
+			sh.EXPECT().Close().Return(nil).AnyTimes()
+
+			return sh, nil
+		},
+		Binary:   func() (string, error) { return "/usr/local/bin/osapi", nil },
+		Version:  "v1.0.0",
+		Commit:   "abc",
+		Platform: "linux/amd64",
+		Tracer: func(context.Context, string) (func(context.Context) error, error) {
+			return func(context.Context) error { return nil }, nil
+		},
+	}
+}
+
 func (s *MethodsPublicTestSuite) TestApply() {
 	errBoom := errors.New("boom")
 	tests := []struct {
@@ -394,42 +435,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			for addr, h := range tc.hosts {
 				hosts[addr] = h
 			}
-			ctrl := gomock.NewController(s.T())
-			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll("/home/alice/.ssh", 0o700))
-			s.Require().NoError(fs.WriteFile("/home/alice/.ssh/id_ed25519", []byte("key"), 0o600))
-			s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
-			s.Require().NoError(fs.WriteFile("/usr/local/bin/osapi", []byte("osapi binary"), 0o755))
-			file := clusterFile
-			if tc.file != "" {
-				file = tc.file
-			}
-			s.Require().NoError(fs.WriteFile("/home/alice/cluster.yaml", []byte(file), 0o600))
-			d := cluster.Deps{
-				FS:   fs,
-				Home: "/home/alice",
-				Dial: func(_ context.Context, address string, user string, key []byte) (cluster.Shell, error) {
-					s.Equal("alice", user)
-					s.Equal("key", string(key))
-					h := hosts[address]
-					h.stdin = map[string]string{}
-					sh := mocks.NewMockShell(ctrl)
-					sh.EXPECT().
-						Run(gomock.Any(), gomock.Any(), gomock.Any()).
-						DoAndReturn(h.run).
-						AnyTimes()
-					sh.EXPECT().Close().Return(nil).AnyTimes()
-
-					return sh, nil
-				},
-				Binary:   func() (string, error) { return "/usr/local/bin/osapi", nil },
-				Version:  "v1.0.0",
-				Commit:   "abc",
-				Platform: "linux/amd64",
-				Tracer: func(context.Context, string) (func(context.Context) error, error) {
-					return func(context.Context) error { return nil }, nil
-				},
-			}
+			d := s.deps(hosts, tc.file)
 			if tc.edit != nil {
 				tc.edit(&d)
 			}
@@ -439,6 +445,139 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				cluster.ApplyInput{File: "/home/alice/cluster.yaml"},
 			)
 			tc.validateFunc(out, hosts, err)
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestReset() {
+	errBoom := errors.New("boom")
+	tests := []struct {
+		name         string
+		hosts        map[string]*fakeHost
+		file         string
+		edit         func(d *cluster.Deps)
+		validateFunc func(out cluster.ResetOutput, dialed []string, hosts map[string]*fakeHost, err error)
+	}{
+		{
+			name: "when each host has osapi, it removes the agents, then the host of the controller",
+			validateFunc: func(out cluster.ResetOutput, dialed []string, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"192.0.2.11", "192.0.2.10"}, dialed)
+				s.Equal(cluster.HostRemoved, out.Hosts[0].State)
+				s.Equal("192.0.2.10", out.Hosts[1].Address)
+				for _, h := range hosts {
+					s.Contains(h.got, "sudo -n /usr/local/bin/osapi uninstall --purge")
+				}
+				ended := s.recorder.Ended()
+				names := make([]string, 0, len(ended))
+				for _, sp := range ended {
+					names = append(names, sp.Name())
+				}
+				s.Contains(names, "cluster.reset")
+				s.Contains(names, "cluster.ssh")
+			},
+		},
+		{
+			name: "when a host has no osapi, it is skipped",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"test -x": {Code: 1},
+			}}},
+			validateFunc: func(out cluster.ResetOutput, _ []string, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
+				s.NotContains(
+					hosts["192.0.2.11"].got,
+					"sudo -n /usr/local/bin/osapi uninstall --purge",
+				)
+			},
+		},
+		{
+			name: "when the user needs a password for sudo, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"sudo -n true": {Code: 1},
+			}}},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "needs sudo with no password")
+			},
+		},
+		{
+			name: "when the uninstall fails, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
+				"uninstall": {Code: 1, Stderr: []byte("run it as root")},
+			}}},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "exited 1: run it as root")
+			},
+		},
+		{
+			name:  "when the check of the binary fails, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {fail: map[string]error{"test -x": errBoom}}},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when a host does not connect, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Dial = func(context.Context, string, string, []byte) (cluster.Shell, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the private key cannot be read, it is the error",
+			file: strings.Replace(clusterFile, "~/.ssh/id_ed25519", "/no/such/key", 1),
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the private key")
+			},
+		},
+		{
+			name: "when the cluster file is not valid, it is the error",
+			file: "url: https://ops.example.com\n",
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "/home/alice/cluster.yaml: ")
+			},
+		},
+		{
+			name: "when the tracer does not start, it is the error",
+			edit: func(d *cluster.Deps) {
+				d.Tracer = func(context.Context, string) (func(context.Context) error, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.recorder.Reset()
+			hosts := map[string]*fakeHost{"192.0.2.10": {}, "192.0.2.11": {}}
+			for addr, h := range tc.hosts {
+				hosts[addr] = h
+			}
+			var dialed []string
+			d := s.deps(hosts, tc.file)
+			dial := d.Dial
+			d.Dial = func(ctx context.Context, address string, user string, key []byte) (cluster.Shell, error) {
+				dialed = append(dialed, address)
+
+				return dial(ctx, address, user, key)
+			}
+			if tc.edit != nil {
+				tc.edit(&d)
+			}
+			out, err := cluster.Reset(
+				s.T().Context(),
+				d,
+				cluster.ResetInput{File: "/home/alice/cluster.yaml"},
+			)
+			tc.validateFunc(out, dialed, hosts, err)
 		})
 	}
 }

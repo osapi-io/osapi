@@ -29,3 +29,17 @@ Install osapi on the hosts of a cluster file over SSH.
 | FLAG   | TYPE   | VALIDATE | HELP                                                                                                                                                      |
 | ------ | ------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | --file | string | required | The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; and hosts, each with its address, its roles and its labels. |
+
+## [osapi cluster reset](../../usage/cli/cluster/reset.md)
+
+|             |                                               |
+| ----------- | --------------------------------------------- |
+| Method      | reset                                         |
+| Description | Remove osapi from each host of a cluster file |
+| Refuses     | no cluster file                               |
+
+### Flags (1)
+
+| FLAG   | TYPE   | VALIDATE | HELP                                     |
+| ------ | ------ | -------- | ---------------------------------------- |
+| --file | string | required | The cluster file of osapi cluster apply. |
