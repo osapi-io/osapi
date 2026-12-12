@@ -640,19 +640,66 @@ func newVaults(
 }
 
 func (s *ServerPublicTestSuite) TestRefusal() {
-	s.Equal("secret://v/k: gone", server.ExportRefusal(errors.New("secret://v/k: gone")))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the message of the error",
+			validateFunc: func() {
+				s.Equal(
+					"secret://v/k: gone",
+					server.ExportRefusal(errors.New("secret://v/k: gone")),
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ServerPublicTestSuite) TestDeps() {
 	srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, deps{result: "x"})
 
-	s.Equal("x", server.Deps[deps](srv).result)
-	_ = wiring.Take()
-	s.Empty(server.Deps[string](srv))
-	s.EqualError(wiring.Take(), "endpoint: no string given to the server")
-	server.Deps[deps](server.New(slog.Default(), authtoken.Keys{signingKey}, nil))
-	s.EqualError(wiring.Take(), "endpoint: no server_test.deps given to the server")
-	s.Equal(struct{}{}, server.Deps[struct{}](srv), "an empty struct needs no wiring")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the server has the deps, it is them",
+			validateFunc: func() {
+				s.Equal("x", server.Deps[deps](srv).result)
+			},
+		},
+		{
+			name: "when the server has no deps of the type, it is a wiring error",
+			validateFunc: func() {
+				_ = wiring.Take()
+				s.Empty(server.Deps[string](srv))
+				s.EqualError(wiring.Take(), "endpoint: no string given to the server")
+			},
+		},
+		{
+			name: "when the server has no deps, it is a wiring error",
+			validateFunc: func() {
+				_ = wiring.Take()
+				server.Deps[deps](server.New(slog.Default(), authtoken.Keys{signingKey}, nil))
+				s.EqualError(wiring.Take(), "endpoint: no server_test.deps given to the server")
+			},
+		},
+		{
+			name: "when the deps are an empty struct, they need no wiring",
+			validateFunc: func() {
+				s.Equal(struct{}{}, server.Deps[struct{}](srv), "an empty struct needs no wiring")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ServerPublicTestSuite) TestHandler() {

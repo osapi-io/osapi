@@ -771,11 +771,28 @@ func (s *JoinTokenPublicTestSuite) TestRevoke() {
 }
 
 func (s *JoinTokenPublicTestSuite) TestID() {
-	id, ok := jointoken.ID("osapi_jt_t1.c2VjcmV0")
-	s.True(ok)
-	s.Equal("t1", id)
-	_, ok = jointoken.ID("not-a-token")
-	s.False(ok)
+	tests := []struct {
+		name   string
+		token  string
+		wantID string
+		wantOK bool
+	}{
+		{
+			name:   "when the token has an ID, it is the ID",
+			token:  "osapi_jt_t1.c2VjcmV0",
+			wantID: "t1",
+			wantOK: true,
+		},
+		{name: "when the text is not a token, it has no ID", token: "not-a-token"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			id, ok := jointoken.ID(tc.token)
+			s.Equal(tc.wantOK, ok)
+			s.Equal(tc.wantID, id)
+		})
+	}
 }
 
 func TestJoinTokenPublicTestSuite(t *testing.T) {

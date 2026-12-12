@@ -269,286 +269,434 @@ func (s *StorePublicTestSuite) TestList() {
 }
 
 func (s *StorePublicTestSuite) TestGet() {
-	s.Run("when the machine has a record returns it", func() {
-		s.put(
-			admission.AcceptedKVPrefix+"m-ok",
-			admission.AcceptedAgent{MachineID: "m-ok", Hostname: "web-01"},
-		)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the machine has a record returns it",
+			validateFunc: func() {
+				s.put(
+					admission.AcceptedKVPrefix+"m-ok",
+					admission.AcceptedAgent{MachineID: "m-ok", Hostname: "web-01"},
+				)
 
-		got, err := s.watcher.Get(context.Background(), "m-ok")
+				got, err := s.watcher.Get(context.Background(), "m-ok")
 
-		s.Require().NoError(err)
-		s.Equal(types.AdmissionAdmitted, got.State)
-	})
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionAdmitted, got.State)
+			},
+		},
+		{
+			name: "when the machine has no record returns ErrNotFound",
+			validateFunc: func() {
+				_, err := s.watcher.Get(context.Background(), "m-none")
 
-	s.Run("when the machine has no record returns ErrNotFound", func() {
-		_, err := s.watcher.Get(context.Background(), "m-none")
+				s.ErrorIs(err, admission.ErrNotFound)
+			},
+		},
+		{
+			name: "when a record cannot be read returns the error, not ErrNotFound",
+			validateFunc: func() {
+				s.kv.failGet = admission.AcceptedKVPrefix
 
-		s.ErrorIs(err, admission.ErrNotFound)
-	})
+				_, err := s.watcher.Get(context.Background(), "m-ok")
 
-	s.Run("when a record cannot be read returns the error, not ErrNotFound", func() {
-		s.kv.failGet = admission.AcceptedKVPrefix
+				s.ErrorContains(err, "kv: down")
+				s.NotErrorIs(err, admission.ErrNotFound)
+			},
+		},
+		{
+			name: "when a record does not decode returns the error",
+			validateFunc: func() {
+				s.kv.data[admission.AcceptedKVPrefix+"m-bad"] = []byte("{")
 
-		_, err := s.watcher.Get(context.Background(), "m-ok")
+				_, err := s.watcher.Get(context.Background(), "m-bad")
 
-		s.ErrorContains(err, "kv: down")
-		s.NotErrorIs(err, admission.ErrNotFound)
-	})
+				s.ErrorContains(err, "the admission record does not decode: accepted.m-bad")
+			},
+		},
+	}
 
-	s.Run("when a record does not decode returns the error", func() {
-		s.kv.data[admission.AcceptedKVPrefix+"m-bad"] = []byte("{")
-
-		_, err := s.watcher.Get(context.Background(), "m-bad")
-
-		s.ErrorContains(err, "the admission record does not decode: accepted.m-bad")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestAdmit() {
-	s.Run(
-		"when the fingerprint matches the key admits the machine and clears earlier decisions",
-		func() {
-			s.pending("m-1", "web-01")
-			s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
-			s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the fingerprint matches the key admits the machine and clears earlier decisions",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
+				s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
 
-			s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
 
-			got, err := s.watcher.Get(context.Background(), "m-1")
-			s.Require().NoError(err)
-			s.Equal(types.AdmissionAdmitted, got.State)
-			s.Equal(s.fp, got.Fingerprint)
-			s.NotContains(s.kv.data, "rejected.m-1")
-			s.NotContains(s.kv.data, "revoked.m-1")
-			s.NotContains(s.kv.data, admission.KVPrefix()+"m-1")
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionAdmitted, got.State)
+				s.Equal(s.fp, got.Fingerprint)
+				s.NotContains(s.kv.data, "rejected.m-1")
+				s.NotContains(s.kv.data, "revoked.m-1")
+				s.NotContains(s.kv.data, admission.KVPrefix()+"m-1")
+			},
 		},
-	)
+		{
+			name: "when an earlier decision cannot be cleared, the machine is still admitted",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
+				s.kv.failDelete = "rejected."
 
-	s.Run("when an earlier decision cannot be cleared, the machine is still admitted", func() {
-		s.pending("m-1", "web-01")
-		s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
-		s.kv.failDelete = "rejected."
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
 
-		s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+				s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+				s.Contains(s.kv.data, "rejected.m-1")
+			},
+		},
+		{
+			name: "when the fingerprint differs admits nothing",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
 
-		s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-		s.Contains(s.kv.data, "rejected.m-1")
-	})
+				err := s.watcher.Admit(context.Background(), "m-1", "SHA256:self-reported")
 
-	s.Run("when the fingerprint differs admits nothing", func() {
-		s.pending("m-1", "web-01")
+				s.ErrorIs(err, admission.ErrFingerprintMismatch,
+					"the request's own fingerprint is not proof; the key's is")
+				s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the fingerprint is empty admits nothing",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
 
-		err := s.watcher.Admit(context.Background(), "m-1", "SHA256:self-reported")
+				s.ErrorIs(
+					s.watcher.Admit(context.Background(), "m-1", ""),
+					admission.ErrFingerprintMismatch,
+				)
+			},
+		},
+		{
+			name: "when the machine has no request returns ErrNoPendingAgent",
+			validateFunc: func() {
+				s.ErrorIs(
+					s.watcher.Admit(context.Background(), "m-1", s.fp),
+					admission.ErrNoPendingAgent,
+				)
+			},
+		},
+		{
+			name: "when the request cannot be read returns the error, not ErrNoPendingAgent",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.kv.failGet = admission.KVPrefix()
 
-		s.ErrorIs(err, admission.ErrFingerprintMismatch,
-			"the request's own fingerprint is not proof; the key's is")
-		s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-	})
+				err := s.watcher.Admit(context.Background(), "m-1", s.fp)
 
-	s.Run("when the fingerprint is empty admits nothing", func() {
-		s.pending("m-1", "web-01")
+				s.ErrorContains(err, "kv: down")
+				s.NotErrorIs(err, admission.ErrNoPendingAgent)
+			},
+		},
+		{
+			name: "when publishing the answer fails returns the error",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				nc := admissionMocks.NewMockNATSSubscriber(s.ctrl)
+				nc.EXPECT().
+					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errors.New("nats down"))
+				pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
+				pkiProvider.EXPECT().
+					PublicKey().
+					Return(make(ed25519.PublicKey, ed25519.PublicKeySize))
+				w := admission.NewWatcher(
+					slog.Default(),
+					nc,
+					s.kv,
+					"enrollment",
+					pkiProvider,
+					false,
+					"osapi",
+				)
 
-		s.ErrorIs(
-			s.watcher.Admit(context.Background(), "m-1", ""),
-			admission.ErrFingerprintMismatch,
-		)
-	})
+				s.ErrorContains(w.Admit(context.Background(), "m-1", s.fp), "nats down")
+			},
+		},
+		{
+			name: "when the request has no encryption key it has no fingerprint to admit",
+			validateFunc: func() {
+				s.put(admission.KVPrefix()+"m-old", admission.PendingAgent{
+					MachineID: "m-old",
+					Hostname:  "web-09",
+					PublicKey: s.key,
+				})
 
-	s.Run("when the machine has no request returns ErrNoPendingAgent", func() {
-		s.ErrorIs(s.watcher.Admit(context.Background(), "m-1", s.fp), admission.ErrNoPendingAgent)
-	})
+				got, err := s.watcher.Get(context.Background(), "m-old")
+				s.Require().NoError(err)
+				s.Empty(got.Fingerprint)
 
-	s.Run("when the request cannot be read returns the error, not ErrNoPendingAgent", func() {
-		s.pending("m-1", "web-01")
-		s.kv.failGet = admission.KVPrefix()
+				err = s.watcher.Admit(context.Background(), "m-old", pki.FingerprintOf(s.key))
+				s.ErrorIs(err, admission.ErrFingerprintMismatch)
+			},
+		},
+	}
 
-		err := s.watcher.Admit(context.Background(), "m-1", s.fp)
-
-		s.ErrorContains(err, "kv: down")
-		s.NotErrorIs(err, admission.ErrNoPendingAgent)
-	})
-
-	s.Run("when publishing the answer fails returns the error", func() {
-		s.pending("m-1", "web-01")
-		nc := admissionMocks.NewMockNATSSubscriber(s.ctrl)
-		nc.EXPECT().
-			PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(errors.New("nats down"))
-		pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
-		pkiProvider.EXPECT().PublicKey().Return(make(ed25519.PublicKey, ed25519.PublicKeySize))
-		w := admission.NewWatcher(
-			slog.Default(),
-			nc,
-			s.kv,
-			"enrollment",
-			pkiProvider,
-			false,
-			"osapi",
-		)
-
-		s.ErrorContains(w.Admit(context.Background(), "m-1", s.fp), "nats down")
-	})
-
-	s.Run("when the request has no encryption key it has no fingerprint to admit", func() {
-		s.put(admission.KVPrefix()+"m-old", admission.PendingAgent{
-			MachineID: "m-old",
-			Hostname:  "web-09",
-			PublicKey: s.key,
-		})
-
-		got, err := s.watcher.Get(context.Background(), "m-old")
-		s.Require().NoError(err)
-		s.Empty(got.Fingerprint)
-
-		err = s.watcher.Admit(context.Background(), "m-old", pki.FingerprintOf(s.key))
-		s.ErrorIs(err, admission.ErrFingerprintMismatch)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestReject() {
-	s.Run("when the machine has a request rejects it and keeps a record", func() {
-		s.pending("m-1", "web-01")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the machine has a request rejects it and keeps a record",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
 
-		s.Require().NoError(s.watcher.Reject(context.Background(), "m-1", "unknown host"))
+				s.Require().NoError(s.watcher.Reject(context.Background(), "m-1", "unknown host"))
 
-		got, err := s.watcher.Get(context.Background(), "m-1")
-		s.Require().NoError(err)
-		s.Equal(types.AdmissionRejected, got.State)
-		s.Equal("unknown host", got.Reason)
-		s.Equal(s.fp, got.Fingerprint)
-		s.Equal(s.at, got.DecidedAt)
-	})
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionRejected, got.State)
+				s.Equal("unknown host", got.Reason)
+				s.Equal(s.fp, got.Fingerprint)
+				s.Equal(s.at, got.DecidedAt)
+			},
+		},
+		{
+			name: "when the machine has no request returns ErrNoPendingAgent",
+			validateFunc: func() {
+				s.ErrorIs(
+					s.watcher.Reject(context.Background(), "m-1", "x"),
+					admission.ErrNoPendingAgent,
+				)
+			},
+		},
+		{
+			name: "when the request cannot be read returns the error, not ErrNoPendingAgent",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.kv.failGet = admission.KVPrefix()
 
-	s.Run("when the machine has no request returns ErrNoPendingAgent", func() {
-		s.ErrorIs(s.watcher.Reject(context.Background(), "m-1", "x"), admission.ErrNoPendingAgent)
-	})
+				err := s.watcher.Reject(context.Background(), "m-1", "x")
 
-	s.Run("when the request cannot be read returns the error, not ErrNoPendingAgent", func() {
-		s.pending("m-1", "web-01")
-		s.kv.failGet = admission.KVPrefix()
+				s.ErrorContains(err, "kv: down")
+				s.NotErrorIs(err, admission.ErrNoPendingAgent)
+			},
+		},
+		{
+			name: "when publishing the answer fails keeps no record",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				nc := admissionMocks.NewMockNATSSubscriber(s.ctrl)
+				nc.EXPECT().
+					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(errors.New("nats down"))
+				w := admission.NewWatcher(
+					slog.Default(),
+					nc,
+					s.kv,
+					"enrollment",
+					nil,
+					false,
+					"osapi",
+				)
 
-		err := s.watcher.Reject(context.Background(), "m-1", "x")
+				s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "nats down")
+				s.NotContains(s.kv.data, "rejected.m-1")
+			},
+		},
+		{
+			name: "when the record does not marshal returns the error",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				calls := 0
+				admission.SetMarshalFn(func(v any) ([]byte, error) {
+					calls++
+					if calls > 1 {
+						return nil, errors.New("bad json")
+					}
+					return json.Marshal(v)
+				})
 
-		s.ErrorContains(err, "kv: down")
-		s.NotErrorIs(err, admission.ErrNoPendingAgent)
-	})
+				s.ErrorContains(
+					s.watcher.Reject(context.Background(), "m-1", "x"),
+					"marshal rejected record m-1: bad json",
+				)
+			},
+		},
+	}
 
-	s.Run("when publishing the answer fails keeps no record", func() {
-		s.pending("m-1", "web-01")
-		nc := admissionMocks.NewMockNATSSubscriber(s.ctrl)
-		nc.EXPECT().
-			PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(errors.New("nats down"))
-		w := admission.NewWatcher(slog.Default(), nc, s.kv, "enrollment", nil, false, "osapi")
-
-		s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "nats down")
-		s.NotContains(s.kv.data, "rejected.m-1")
-	})
-
-	s.Run("when the record does not marshal returns the error", func() {
-		s.pending("m-1", "web-01")
-		calls := 0
-		admission.SetMarshalFn(func(v any) ([]byte, error) {
-			calls++
-			if calls > 1 {
-				return nil, errors.New("bad json")
-			}
-			return json.Marshal(v)
-		})
-
-		s.ErrorContains(
-			s.watcher.Reject(context.Background(), "m-1", "x"),
-			"marshal rejected record m-1: bad json",
-		)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestRevoke() {
-	s.Run("when the machine is admitted removes its key and keeps a record", func() {
-		s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
-			MachineID: "m-1", Hostname: "web-01", Fingerprint: s.fp, AcceptedAt: s.at,
-		})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the machine is admitted removes its key and keeps a record",
+			validateFunc: func() {
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", Fingerprint: s.fp, AcceptedAt: s.at,
+				})
 
-		s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
 
-		got, err := s.watcher.Get(context.Background(), "m-1")
-		s.Require().NoError(err)
-		s.Equal(types.AdmissionRevoked, got.State)
-		s.Equal(s.fp, got.Fingerprint)
-		s.Equal(s.at, got.AdmittedAt)
-		_, err = s.watcher.LookupAgentKey(context.Background(), "m-1")
-		s.ErrorIs(err, admission.ErrAgentKeyNotFound, "nothing it signs verifies")
-	})
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionRevoked, got.State)
+				s.Equal(s.fp, got.Fingerprint)
+				s.Equal(s.at, got.AdmittedAt)
+				_, err = s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.ErrorIs(err, admission.ErrAgentKeyNotFound, "nothing it signs verifies")
+			},
+		},
+		{
+			name: "when the machine is not admitted returns ErrNoAcceptedAgent",
+			validateFunc: func() {
+				s.ErrorIs(
+					s.watcher.Revoke(context.Background(), "m-1"),
+					admission.ErrNoAcceptedAgent,
+				)
+			},
+		},
+		{
+			name: "when the record cannot be read returns the error, not ErrNoAcceptedAgent",
+			validateFunc: func() {
+				s.kv.failGet = admission.AcceptedKVPrefix
 
-	s.Run("when the machine is not admitted returns ErrNoAcceptedAgent", func() {
-		s.ErrorIs(s.watcher.Revoke(context.Background(), "m-1"), admission.ErrNoAcceptedAgent)
-	})
+				err := s.watcher.Revoke(context.Background(), "m-1")
 
-	s.Run("when the record cannot be read returns the error, not ErrNoAcceptedAgent", func() {
-		s.kv.failGet = admission.AcceptedKVPrefix
+				s.ErrorContains(err, "kv: down")
+				s.NotErrorIs(err, admission.ErrNoAcceptedAgent)
+			},
+		},
+	}
 
-		err := s.watcher.Revoke(context.Background(), "m-1")
-
-		s.ErrorContains(err, "kv: down")
-		s.NotErrorIs(err, admission.ErrNoAcceptedAgent)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *StorePublicTestSuite) TestWriteFailures() {
-	s.Run("when the key cannot be removed revoke returns the error", func() {
-		kv := &fakeKV{
-			ctrl:       s.ctrl,
-			data:       map[string][]byte{},
-			failDelete: admission.AcceptedKVPrefix,
-		}
-		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
-		kv.data[admission.AcceptedKVPrefix+"m-1"] = data
-		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the key cannot be removed revoke returns the error",
+			validateFunc: func() {
+				kv := &fakeKV{
+					ctrl:       s.ctrl,
+					data:       map[string][]byte{},
+					failDelete: admission.AcceptedKVPrefix,
+				}
+				data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				kv.data[admission.AcceptedKVPrefix+"m-1"] = data
+				w := admission.NewWatcher(
+					slog.Default(),
+					s.nc,
+					kv,
+					"enrollment",
+					nil,
+					false,
+					"osapi",
+				)
 
-		s.ErrorContains(w.Revoke(context.Background(), "m-1"), "kv: down")
-	})
+				s.ErrorContains(w.Revoke(context.Background(), "m-1"), "kv: down")
+			},
+		},
+		{
+			name: "when the revoked record cannot be stored revoke returns the error",
+			validateFunc: func() {
+				kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failPut: "revoked."}
+				data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				kv.data[admission.AcceptedKVPrefix+"m-1"] = data
+				w := admission.NewWatcher(
+					slog.Default(),
+					s.nc,
+					kv,
+					"enrollment",
+					nil,
+					false,
+					"osapi",
+				)
 
-	s.Run("when the revoked record cannot be stored revoke returns the error", func() {
-		kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failPut: "revoked."}
-		data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
-		kv.data[admission.AcceptedKVPrefix+"m-1"] = data
-		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
+				s.ErrorContains(
+					w.Revoke(context.Background(), "m-1"),
+					"store revoked record m-1: kv: full",
+				)
+			},
+		},
+		{
+			name: "when the record cannot be stored reject returns the error",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				kv := &fakeKV{ctrl: s.ctrl, data: s.kv.data, failDelete: admission.KVPrefix()}
+				w := admission.NewWatcher(
+					slog.Default(),
+					s.nc,
+					kv,
+					"enrollment",
+					nil,
+					false,
+					"osapi",
+				)
 
-		s.ErrorContains(
-			w.Revoke(context.Background(), "m-1"),
-			"store revoked record m-1: kv: full",
-		)
-	})
+				s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "kv: down")
+			},
+		},
+	}
 
-	s.Run("when the record cannot be stored reject returns the error", func() {
-		s.pending("m-1", "web-01")
-		kv := &fakeKV{ctrl: s.ctrl, data: s.kv.data, failDelete: admission.KVPrefix()}
-		w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
-
-		s.ErrorContains(w.Reject(context.Background(), "m-1", "x"), "kv: down")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRemovalDuringLookup: a lookup that read the record before a removal,
 // and caches it after, must not keep the removed key verifying.
 func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
-	s.Run("a removal between the read and the cache wins", func() {
-		ctx := context.Background()
-		s.put("accepted.m-1", map[string]any{"machine_id": "m-1", "hostname": "web-01"})
-		removed := false
-		s.kv.beforeGet = func(key string) {
-			if key == "accepted.m-1" && !removed {
-				removed = true
-				// The revocation runs while this read is in flight.
-				s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-1"))
-			}
-		}
-		_, _ = s.watcher.LookupAgentKey(ctx, "m-1")
-		s.kv.beforeGet = nil
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a removal between the read and the cache wins",
+			validateFunc: func() {
+				ctx := context.Background()
+				s.put("accepted.m-1", map[string]any{"machine_id": "m-1", "hostname": "web-01"})
+				removed := false
+				s.kv.beforeGet = func(key string) {
+					if key == "accepted.m-1" && !removed {
+						removed = true
+						// The revocation runs while this read is in flight.
+						s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-1"))
+					}
+				}
+				_, _ = s.watcher.LookupAgentKey(ctx, "m-1")
+				s.kv.beforeGet = nil
 
-		_, err := s.watcher.LookupAgentKey(ctx, "m-1")
-		s.Error(err, "the removed key must not verify")
-	})
+				_, err := s.watcher.LookupAgentKey(ctx, "m-1")
+				s.Error(err, "the removed key must not verify")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
