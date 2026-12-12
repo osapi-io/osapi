@@ -22,6 +22,7 @@ package controller_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -38,12 +39,15 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -189,13 +193,49 @@ func natsOptions(
 	}
 }
 
+// unwrittenSwitch leaves the keys of cfg as a switch of the controller key
+// that stopped before its record: the next key is in place of the key, and
+// the record still has the rotation, signed with the old key. It returns
+// the fingerprint of the next key.
+func unwrittenSwitch(
+	t *testing.T,
+	cfg config.Config,
+) string {
+	ctx := context.Background()
+	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, "controller", pki.WithAdminRead())
+	require.NoError(t, keys.LoadOrGenerate(ctx))
+	next, err := keys.Next(ctx)
+	require.NoError(t, err)
+	rec := pki.ControllerKeyRecord{
+		Serial: 1, Current: keys.PublicKey(), Next: next.PublicKey(), StartedAt: time.Now(),
+	}
+	rec.Sign(keys.PrivateKey())
+	require.NoError(t, keys.Promote(ctx, next))
+
+	nc := natsclient.New(slog.Default(), natsOptions(cfg))
+	require.NoError(t, nc.Connect(ctx))
+	defer nc.Close()
+	kv := bus.StateKV(cfg.Controller.NATS.Namespace, cfg.NATS.State)
+	require.NoError(t, nc.KVCreateOrUpdate(ctx, kv))
+	data, err := json.Marshal(rec)
+	require.NoError(t, err)
+	_, err = nc.KVPut(ctx, kv.Bucket, pki.ControllerKeyStateKey, data)
+	require.NoError(t, err)
+
+	return next.Fingerprint()
+}
+
 func (s *ControllerPublicTestSuite) TestNew() {
+	// nextFP is the fingerprint of the key that a row switched to.
+	var nextFP string
 	tests := []struct {
 		name       string
 		cfg        func() config.Config
 		opts       []controller.Option
 		wantErr    string
 		wantVaults []string
+		// validateFunc checks the controller of cfg after it started.
+		validateFunc func(cfg config.Config)
 		// wantStaleAfter is the delete_after that the stale-machine
 		// reconciler gets, with the admission watcher; zero is none.
 		wantStaleAfter time.Duration
@@ -212,6 +252,37 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "the controller's routes are wired wrong: endpoint: no deps given",
+		},
+		{
+			// No reconciler runs, so only the load of the record at the start
+			// can write the record of the switch.
+			name: "when the controller key moved and its record was not written, writes the record at the start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				nextFP = unwrittenSwitch(s.T(), cfg)
+				controller.SetNewManagerFn(func(c reconciler.Config) (*reconciler.Manager, error) {
+					c.Definitions = []*reconciler.Definition{}
+
+					return reconciler.New(c)
+				})
+				return cfg
+			},
+			validateFunc: func(cfg config.Config) {
+				nc := natsclient.New(slog.Default(), natsOptions(cfg))
+				s.Require().NoError(nc.Connect(context.Background()))
+				defer nc.Close()
+				bucket := bus.StateKV(cfg.Controller.NATS.Namespace, cfg.NATS.State).Bucket
+				s.Eventually(func() bool {
+					entry, err := nc.KVGet(context.Background(), bucket, pki.ControllerKeyStateKey)
+					if err != nil {
+						return false
+					}
+					var rec pki.ControllerKeyRecord
+					_ = json.Unmarshal(entry.Value(), &rec)
+
+					return !rec.Rotating() && pki.FingerprintOf(rec.Current) == nextFP
+				}, 5*time.Second, 50*time.Millisecond)
+			},
 		},
 		{
 			name: "when PKI, stale cleanup, notifications and metrics are on starts each of them",
@@ -299,7 +370,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
 				controller.SetProvideFn(
-					func(hostname.Deps, revocation.Deps, stalemachine.Deps) error {
+					func(hostname.Deps, revocation.Deps, stalemachine.Deps, controllerkey.Deps) error {
 						return errors.New("the deps of the reconciler are wrong")
 					},
 				)
@@ -445,17 +516,20 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			// The deps that the controller gives the reconcilers. A row that
 			// sets its own provide replaces this one.
 			var stale stalemachine.Deps
+			var key controllerkey.Deps
 			controller.SetProvideFn(func(
 				host hostname.Deps,
 				revoke revocation.Deps,
 				st stalemachine.Deps,
+				k controllerkey.Deps,
 			) error {
-				stale = st
+				stale, key = st, k
 
-				return controller.ExportProvide(host, revoke, st)
+				return controller.ExportProvide(host, revoke, st, k)
 			})
 
-			c, err := controller.New(ctx, slog.Default(), tc.cfg(), tc.opts...)
+			cfg := tc.cfg()
+			c, err := controller.New(ctx, slog.Default(), cfg, tc.opts...)
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -464,12 +538,16 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			}
 			s.Require().NoError(err)
 			s.Require().NoError(c.Start())
+			if tc.validateFunc != nil {
+				tc.validateFunc(cfg)
+			}
 			s.NoError(c.CheckHealth(context.Background()))
 			s.Contains(c.SubComponents(), "controller.api")
 			s.Equal(tc.wantVaults, c.Vaults().Names())
 			s.Equal(tc.wantStaleAfter, stale.After)
 			s.Equal(tc.wantStaleAfter > 0, stale.Admission != nil)
 			s.NotNil(stale.Seen)
+			s.NotNil(key.Rotation)
 			c.Stop(context.Background())
 		})
 	}

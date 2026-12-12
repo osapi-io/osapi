@@ -34,6 +34,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -51,11 +52,13 @@ func provide(
 	host hostname.Deps,
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
+	key controllerkey.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
 		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
 		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
+		reconciler.Provide(controllerkey.Reconciler, func() controllerkey.Deps { return key }),
 	)
 }
 
@@ -88,7 +91,8 @@ func startReconcilers(
 	if after, err := time.ParseDuration(cfg.Controller.PKI.DeleteAfter); err == nil && after > 0 {
 		stale.Admission, stale.After = enrolled.watcher, after
 	}
-	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale); err != nil {
+	key := controllerkey.Deps{Rotation: enrolled.rotation}
+	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale, key); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()

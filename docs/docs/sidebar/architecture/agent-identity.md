@@ -432,19 +432,22 @@ agents. The state bucket holds a record of the rotation at the key
    key, as `controller_key_next`.
 1. The controller switches when each admitted agent that reported within
    `controller.pki.rotation_grace_period` (`24h`) has the next key, or when that
-   period ends. It moves the next key in place of its key and signs with it. It
-   then writes a record with the new key as the current key and the old key as
-   the previous key. The record also keeps each key that an earlier switch
-   replaced, as a retired key, with the time of the switch that made it the
-   previous key. The new key signs this record. The controller verifies a job
-   that it stored with its current key, its previous key or a retired key, so a
-   job from before a rotation still shows in `job list` and `job get`. A retired
-   key verifies no message from an agent. It verifies a stored job only for
-   `controller.pki.retired_key_lifetime` (`168h`) after it stopped signing.
-   After that, `job list` shows a job that it signed as unreadable, and the next
-   record drops the key. Thus a leaked old key cannot sign a job in the queue
-   that the controller accepts. Set the lifetime to the `ttl` of the jobs
-   bucket, or longer, to keep each job readable until NATS deletes it.
+   period ends. Its `controller-key` [reconciler](../development/reconcilers.md)
+   examines the rotation each 10 seconds, in each controller, because the key
+   files are on the host of the controller. The controller moves the next key in
+   place of its key and signs with it. It then writes a record with the new key
+   as the current key and the old key as the previous key. The record also keeps
+   each key that an earlier switch replaced, as a retired key, with the time of
+   the switch that made it the previous key. The new key signs this record. The
+   controller verifies a job that it stored with its current key, its previous
+   key or a retired key, so a job from before a rotation still shows in
+   `job list` and `job get`. A retired key verifies no message from an agent. It
+   verifies a stored job only for `controller.pki.retired_key_lifetime` (`168h`)
+   after it stopped signing. After that, `job list` shows a job that it signed
+   as unreadable, and the next record drops the key. Thus a leaked old key
+   cannot sign a job in the queue that the controller accepts. Set the lifetime
+   to the `ttl` of the jobs bucket, or longer, to keep each job readable until
+   NATS deletes it.
 1. At its next heartbeat, each agent reads the record. The key that signed it is
    the next key that the agent has. Thus the agent makes the next key its
    controller key, in `enrolled-controller.pub`, and keeps the old key as the

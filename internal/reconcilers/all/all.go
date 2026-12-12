@@ -24,6 +24,7 @@ package all
 
 import (
 	// Each import registers its reconciler.
+	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
