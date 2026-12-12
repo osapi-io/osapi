@@ -362,6 +362,17 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name: "when a reconcile outcome is a status word colors it by its tone",
+			validateFunc: func() {
+				withColor()
+
+				suite.Equal(cli.OKStyle.Render("done"), cli.RenderStatus("done"))
+				suite.Equal(cli.ErrStyle.Render("error"), cli.RenderStatus("error"))
+				suite.Equal(cli.ErrStyle.Render("ended"), cli.RenderStatus("ended"))
+				suite.Equal(cli.ValueStyle.Render("requeue"), cli.RenderStatus("requeue"))
+			},
+		},
+		{
 			name: "when a styled cell fits by visible width the table does not cut it",
 			validateFunc: func() {
 				withColor()

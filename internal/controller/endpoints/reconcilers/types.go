@@ -94,8 +94,8 @@ type KeyResult struct {
 	_          struct{}  `schema:"ReconcilerKeyResult"`
 	Key        string    `                             json:"key"                  doc:"The key."                                                                                      example:"agents.web-01"`
 	Controller string    `                             json:"controller,omitempty" doc:"The host of the controller that ran it."                                                       example:"controller-01"`
-	Outcome    string    `                             json:"outcome"              doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)." example:"done"`
-	Error      string    `                             json:"error,omitempty"      doc:"The error of the reconcile."                                                                                           none:"none"`
+	Outcome    string    `                             json:"outcome"              doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)." example:"done"          render:"status"`
+	Error      string    `                             json:"error,omitempty"      doc:"The error of the reconcile."                                                                                                           none:"none"`
 	Retries    int       `                             json:"retries"              doc:"The failures since the last success."                                                          example:"0"`
-	Time       time.Time `                             json:"time"                 doc:"When it ran."                                                                                                                      render:"age"`
+	Time       time.Time `                             json:"time"                 doc:"When it ran."                                                                                                          render:"age"`
 }

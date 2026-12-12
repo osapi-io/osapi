@@ -37,14 +37,14 @@ $ osapi client reconciler get --name hostname
 
 [1;38;2;255;0;255magents.web-01:[0m
   [38;2;176;143;0mController:[0m  controller-01
-  [38;2;176;143;0mOutcome:[0m     done
+  [38;2;176;143;0mOutcome:[0m     [38;2;103;234;147mdone[0m
   [38;2;176;143;0mError:[0m       none
   [38;2;176;143;0mRetries:[0m     0
   [38;2;176;143;0mTime:[0m        30s
 
 [1;38;2;255;209;0magents.web-02:[0m
   [38;2;176;143;0mController:[0m  controller-01
-  [38;2;176;143;0mOutcome:[0m     ended
+  [38;2;176;143;0mOutcome:[0m     [38;2;239;68;68mended[0m
   [38;2;176;143;0mError:[0m       the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held
   [38;2;176;143;0mRetries:[0m     0
   [38;2;176;143;0mTime:[0m        30s
@@ -106,14 +106,14 @@ $ osapi client reconciler get --name revocation
 
 [1;38;2;255;209;0mtick:[0m
   [38;2;58;143;20mController:[0m  controller-01
-  [38;2;58;143;20mOutcome:[0m     done
+  [38;2;58;143;20mOutcome:[0m     [38;2;103;234;147mdone[0m
   [38;2;58;143;20mError:[0m       none
   [38;2;58;143;20mRetries:[0m     0
   [38;2;58;143;20mTime:[0m        30s
 
 [1;38;2;69;174;23mtick:[0m
   [38;2;58;143;20mController:[0m  controller-02
-  [38;2;58;143;20mOutcome:[0m     error
+  [38;2;58;143;20mOutcome:[0m     [38;2;239;68;68merror[0m
   [38;2;58;143;20mError:[0m       read the account: file does not exist
   [38;2;58;143;20mRetries:[0m     3
   [38;2;58;143;20mTime:[0m        30s
