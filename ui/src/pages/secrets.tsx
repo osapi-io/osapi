@@ -32,8 +32,9 @@ import {
 
 /**
  * Secrets lists the keys of a vault, with the columns of osapi client
- * secret list, writes a value and deletes a key. No API answer has a
- * value, so the page has none to show.
+ * secret list, writes a value and deletes a key. It calls no method that
+ * answers a value, so it has none to show: only secret reveal, with
+ * secret:reveal, gives one.
  */
 export function Secrets() {
   const { canCall } = useAuth();
