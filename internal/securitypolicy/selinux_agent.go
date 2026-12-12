@@ -34,49 +34,71 @@ const agentType = "osapi_agent_t"
 // its longest entry, the path itself or a directory above it. self is the
 // domain of the process that reads its own /proc/self.
 var pathLabels = map[string][]string{
-	"/.dockerenv":                      {"root_t"},
-	"/.dockerinit":                     {"root_t"},
-	"/boot":                            {"boot_t"},
-	"/dev":                             {"device_t"},
-	"/etc":                             {"etc_t"},
-	"/etc/group":                       {"passwd_file_t"},
-	"/etc/hosts":                       {"net_conf_t"},
-	"/etc/localtime":                   {"locale_t"},
-	"/etc/machine-id":                  {"machineid_t", "etc_t"},
-	"/etc/passwd":                      {"passwd_file_t"},
-	"/etc/pki":                         {"cert_t"},
-	"/etc/resolv.conf":                 {"net_conf_t"},
-	"/etc/selinux":                     {"selinux_config_t"},
-	"/etc/ssh":                         {"sshd_key_t", "etc_t"},
-	"/etc/ssl":                         {"cert_t"},
-	"/etc/timezone":                    {"locale_t", "etc_t"},
-	"/opt":                             {"usr_t"},
-	"/proc":                            {"proc_t"},
-	"/proc/1":                          {"init_t"},
-	"/proc/mdstat":                     {"proc_mdstat_t"},
-	"/proc/self":                       {"self"},
-	"/proc/sys":                        {"sysctl_t"},
+	"/.dockerenv":         {"root_t"},
+	"/.dockerinit":        {"root_t"},
+	"/boot":               {"boot_t"},
+	"/dev":                {"device_t"},
+	"/etc":                {"etc_t"},
+	"/etc/group":          {"passwd_file_t"},
+	"/etc/hosts":          {"net_conf_t"},
+	"/etc/localtime":      {"locale_t"},
+	"/etc/machine-id":     {"machineid_t", "etc_t"},
+	"/etc/passwd":         {"passwd_file_t"},
+	"/etc/pki":            {"cert_t"},
+	"/etc/resolv.conf":    {"net_conf_t"},
+	"/etc/selinux":        {"selinux_config_t"},
+	"/etc/systemd/system": {"systemd_unit_file_t"},
+	"/etc/ssh":            {"sshd_key_t", "etc_t"},
+	"/etc/ssl":            {"cert_t"},
+	"/etc/timezone":       {"locale_t", "etc_t"},
+	"/lib":                {"lib_t"},
+	"/opt":                {"usr_t"},
+	// The /proc/<pid> of each process has the domain of the process.
+	"/proc":         {"proc_t", "domain"},
+	"/proc/1":       {"init_t"},
+	"/proc/1/ns":    {"nsfs_t"},
+	"/proc/irq":     {"sysctl_irq_t"},
+	"/proc/mdstat":  {"proc_mdstat_t"},
+	"/proc/net":     {"proc_net_t"},
+	"/proc/self":    {"self"},
+	"/proc/self/ns": {"nsfs_t"},
+	// sysctl_type is each type of /proc/sys, such as sysctl_vm_t.
+	"/proc/sys":                        {"sysctl_t", "sysctl_type"},
 	"/proc/sys/crypto":                 {"sysctl_crypto_t"},
+	"/proc/sys/fs/binfmt_misc":         {"binfmt_misc_fs_t"},
+	"/proc/sys/fs/protected_hardlinks": {"proc_security_t"},
+	"/proc/sys/fs/protected_symlinks":  {"proc_security_t"},
 	"/proc/sys/kernel":                 {"sysctl_kernel_t"},
 	"/proc/xen":                        {"proc_xen_t"},
 	"/run":                             {"var_run_t"},
+	"/run/dbus":                        {"system_dbusd_var_run_t"},
 	"/run/docker.sock":                 {"container_var_run_t"},
+	"/run/log/journal":                 {"syslogd_var_run_t"},
+	"/run/mount":                       {"mount_var_run_t"},
 	"/run/systemd":                     {"init_var_run_t"},
 	"/run/systemd/resolve":             {"systemd_resolved_var_run_t"},
+	"/run/systemd/userdb":              {"systemd_userdbd_runtime_t"},
+	"/run/udev":                        {"udev_var_run_t"},
 	"/run/user":                        {"user_tmp_t"},
 	"/sys":                             {"sysfs_t"},
+	"/sys/fs/cgroup":                   {"cgroup_t"},
 	"/sys/fs/selinux":                  {"security_t"},
+	"/tmp":                             {"tmp_t"},
 	"/usr":                             {"usr_t"},
 	"/usr/bin":                         {"bin_t"},
 	"/usr/lib/os-release":              {"etc_t", "usr_t"},
+	"/usr/lib/sysimage/rpm":            {"rpm_var_lib_t"},
 	"/usr/local/share/ca-certificates": {"cert_t", "usr_t"},
 	"/usr/sbin":                        {"bin_t"},
 	"/usr/share/ca-certificates":       {"cert_t", "usr_t"},
 	"/usr/share/pki":                   {"cert_t"},
 	"/var":                             {"var_t"},
+	"/var/cache/zypp":                  {"rpm_var_cache_t"},
 	"/var/lib":                         {"var_lib_t"},
 	"/var/lib/dbus":                    {"system_dbusd_var_lib_t"},
 	"/var/lib/dhcp":                    {"dhcpc_state_t"},
+	"/var/lib/rpm":                     {"rpm_var_lib_t"},
+	"/var/log":                         {"var_log_t"},
 	"/var/run":                         {"var_run_t"},
 	"/var/run/docker.sock":             {"container_var_run_t"},
 }
@@ -96,18 +118,61 @@ var programLabels = map[string][]string{
 	"virsh":    {"virsh_exec_t"},
 }
 
-// labelOf are the types of p, from its longest entry in pathLabels.
+// socketPeers are the domains that serve the sockets that the agent connects
+// to, by the path of the socket or of its directory.
+var socketPeers = map[string][]string{
+	// The root broker. systemd makes its socket with the domain of the
+	// broker, or with its own when it cannot find that domain.
+	"/run/osapi": {"init_t", "unconfined_service_t"},
+	"/run/dbus":  {"system_dbusd_t"},
+	// systemd serves the users that it makes from PID 1, which was kernel_t
+	// when it made the socket, and systemd-userdbd and systemd-homed serve
+	// the others.
+	"/run/systemd/userdb": {"init_t", "kernel_t", "systemd_homed_t", "systemd_userdbd_t"},
+}
+
+// labelOf are the types of p, from its longest entry in pathLabels, and the
+// types of each entry below p: a read or a write of p is one of each path
+// below it too.
 func labelOf(
 	p string,
 ) ([]string, error) {
+	var types []string
 	for q := p; q != "/" && q != "."; q = dirOf(q) {
 		if t, ok := pathLabels[q]; ok {
+			types = slices.Clone(t)
+
+			break
+		}
+	}
+	if types == nil {
+		return nil, fmt.Errorf(
+			"%s has no SELinux label in securitypolicy: add it to pathLabels",
+			p,
+		)
+	}
+	for q, t := range pathLabels {
+		if strings.HasPrefix(q, p+"/") {
+			types = appendNew(types, t...)
+		}
+	}
+
+	return types, nil
+}
+
+// peersOf are the domains that serve the socket p, from its longest entry
+// in socketPeers.
+func peersOf(
+	p string,
+) ([]string, error) {
+	for q := p; q != "/" && q != "."; q = dirOf(q) {
+		if t, ok := socketPeers[q]; ok {
 			return t, nil
 		}
 	}
 
 	return nil, fmt.Errorf(
-		"%s has no SELinux label in securitypolicy: add it to pathLabels",
+		"socket %s has no SELinux peer in securitypolicy: add it to socketPeers",
 		p,
 	)
 }
@@ -129,15 +194,22 @@ func dirOf(
 var agentPerms = map[Access][]string{
 	Read: {
 		"dir (getattr open read search)",
-		"file (getattr open read map)",
+		"file (getattr open read map ioctl)",
 		"lnk_file (getattr read)",
+		"sock_file (getattr)",
 	},
 	Write: {
 		"dir (getattr open read search write add_name remove_name create rmdir setattr)",
-		"file (getattr open read write append create unlink rename setattr lock map)",
+		"file (getattr open read write append create unlink rename link setattr lock map)",
 	},
-	Run:     {"file (getattr open read execute execute_no_trans map)"},
-	Connect: {"sock_file (getattr write)"},
+	Run: {"file (getattr open read execute execute_no_trans map)"},
+	// A client lists a directory of sockets, such as /run/systemd/userdb,
+	// and follows its links to find the socket that it connects to.
+	Connect: {
+		"dir (getattr open read search)",
+		"lnk_file (getattr read)",
+		"sock_file (getattr write)",
+	},
 }
 
 // networkRules are the rules of each family of Network.
@@ -149,8 +221,75 @@ var networkRules = map[string][]string{
 	"udp": {
 		"(allow osapi_agent_t self (udp_socket (create connect getattr setopt read write)))",
 	},
+	// An ICMP datagram socket, which pings with no root.
+	"icmp": {
+		"(allow osapi_agent_t self (icmp_socket (create bind connect getattr getopt setopt read write)))",
+		"(allow osapi_agent_t node_t (icmp_socket (node_bind)))",
+	},
+	"unix": {
+		"(allow osapi_agent_t self (unix_dgram_socket (create bind connect getattr ioctl read write)))",
+		"(allow osapi_agent_t self (unix_stream_socket (connectto)))",
+	},
 	"netlink": {
-		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr setopt read write nlmsg_read)))",
+		"(allow osapi_agent_t self (netlink_route_socket (create bind getattr getopt setopt read write nlmsg_read)))",
+	},
+}
+
+// listenRules are the rules of each family of Listen. The port of the
+// metrics server is a setting: a port that the policy gives to a service,
+// such as 8080, is not unreserved_port_t.
+var listenRules = map[string][]string{
+	"tcp": {
+		"(allow osapi_agent_t self (tcp_socket (create bind listen accept getattr getopt setopt read write shutdown)))",
+		"(allow osapi_agent_t node_t (tcp_socket (node_bind)))",
+		"(allow osapi_agent_t unreserved_port_t (tcp_socket (name_bind)))",
+	},
+}
+
+// blockNames start the names of the optional blocks of each access.
+var blockNames = map[Access]string{Network: "net", Listen: "listen", Bus: "bus"}
+
+// statfsRules let df and zypper read the size of each filesystem, at its
+// mount point. zypper also lists the mount point.
+var statfsRules = []string{
+	"(allow osapi_agent_t filesystem_type (filesystem (getattr)))",
+	"(allow osapi_agent_t filesystem_type (dir (getattr open read search)))",
+}
+
+// busRules are the rules of each service of D-Bus that the agent calls: the
+// call, the reply, and what the service checks of the caller.
+var busRules = map[string][]string{
+	"org.freedesktop.NetworkManager": {
+		"(allow osapi_agent_t NetworkManager_t (dbus (send_msg)))",
+		"(allow NetworkManager_t osapi_agent_t (dbus (send_msg)))",
+	},
+	"org.freedesktop.hostname1": {
+		"(allow osapi_agent_t systemd_hostnamed_t (dbus (send_msg)))",
+		"(allow systemd_hostnamed_t osapi_agent_t (dbus (send_msg)))",
+	},
+	"org.freedesktop.network1": {
+		"(allow osapi_agent_t systemd_networkd_t (dbus (send_msg)))",
+		"(allow systemd_networkd_t osapi_agent_t (dbus (send_msg)))",
+	},
+	"org.freedesktop.login1": {
+		"(allow osapi_agent_t systemd_logind_t (dbus (send_msg)))",
+		"(allow systemd_logind_t osapi_agent_t (dbus (send_msg)))",
+	},
+	"org.freedesktop.resolve1": {
+		"(allow osapi_agent_t systemd_resolved_t (dbus (send_msg)))",
+		"(allow systemd_resolved_t osapi_agent_t (dbus (send_msg)))",
+	},
+	// systemd checks the status of the manager and of each unit that a
+	// read names.
+	"org.freedesktop.systemd1": {
+		"(allow osapi_agent_t init_t (dbus (send_msg)))",
+		"(allow init_t osapi_agent_t (dbus (send_msg)))",
+		"(allow osapi_agent_t init_t (system (status)))",
+		"(allow osapi_agent_t systemd_unit_file_type (service (status)))",
+	},
+	"org.freedesktop.timedate1": {
+		"(allow osapi_agent_t systemd_timedated_t (dbus (send_msg)))",
+		"(allow systemd_timedated_t osapi_agent_t (dbus (send_msg)))",
 	},
 }
 
@@ -166,19 +305,54 @@ func selinuxAgent(
 		var types []string
 		var err error
 		switch r.Access {
-		case Network:
-			n, ok := networkRules[r.Target]
+		case Network, Listen, Bus:
+			n, ok := map[Access]map[string][]string{
+				Network: networkRules, Listen: listenRules, Bus: busRules,
+			}[r.Access][r.Target]
 			if !ok {
 				return nil, nil, fmt.Errorf(
-					"network %s has no SELinux rule in securitypolicy",
+					"%s %s has no SELinux rule in securitypolicy",
+					r.Access,
 					r.Target,
 				)
 			}
+			if r.Access == Bus {
+				n = append([]string{"(allow osapi_agent_t system_dbusd_t (dbus (send_msg)))"}, n...)
+			}
 			for _, l := range n {
-				blocks = appendNew(
-					blocks,
-					fmt.Sprintf("(optional osapi_agent_net_%s %s)", r.Target, l),
-				)
+				blocks = appendNew(blocks, fmt.Sprintf(
+					"(optional osapi_agent_%s_%s %s)",
+					blockNames[r.Access], strings.ReplaceAll(r.Target, ".", "_"), l,
+				))
+			}
+			wrote = append(wrote, r)
+
+			continue
+		case Statfs:
+			for _, l := range statfsRules {
+				blocks = appendNew(blocks, "(optional osapi_agent_statfs "+l+")")
+			}
+			wrote = append(wrote, r)
+
+			continue
+		case Process:
+			blocks = appendNew(blocks, fmt.Sprintf(
+				"(allow osapi_agent_t self (process (%s)))", r.Target,
+			))
+			wrote = append(wrote, r)
+
+			continue
+		case Watch:
+			// A host whose policy has no watch drops only this block.
+			types, err = labelOf(r.Target)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, t := range types {
+				blocks = appendNew(blocks, fmt.Sprintf(
+					"(optional osapi_agent_watch_%s (allow osapi_agent_t %s (dir (watch))))",
+					t, t,
+				))
 			}
 			wrote = append(wrote, r)
 
@@ -206,9 +380,19 @@ func selinuxAgent(
 			}
 		}
 		if r.Access == Connect {
+			peers, err := peersOf(r.Target)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, p := range peers {
+				blocks = appendNew(blocks, fmt.Sprintf(
+					"(optional osapi_agent_connect_%s (allow osapi_agent_t %s (unix_stream_socket (connectto))))",
+					p,
+					p,
+				))
+			}
 			blocks = appendNew(
 				blocks,
-				"(optional osapi_agent_connect_init_t (allow osapi_agent_t init_t (unix_stream_socket (connectto))))",
 				"(allow osapi_agent_t self (unix_stream_socket (create connect getattr read write shutdown)))",
 			)
 		}

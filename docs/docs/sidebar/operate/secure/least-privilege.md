@@ -295,17 +295,39 @@ of its family: SELinux on Fedora, RHEL and openSUSE, and AppArmor on Debian and
 Ubuntu.
 
 osapi writes the two policies from one list of rules. Each rule is a read or a
-write of a path, a program that the agent runs, a connection to the socket of
-the broker, or a socket of the network. The list comes from what the code
-declares:
+write of a path, a program that the agent runs, a connection to a socket, a
+socket of the network, a call on D-Bus, the size of each filesystem, a watch of
+a directory, or a change to the process of the agent. The list comes from what
+the code declares:
 
-| Declaration                                    | Rules             |
-| ---------------------------------------------- | ----------------- |
-| The files and the commands that gohai reads    | read, run         |
-| The programs that each behavior runs           | run               |
-| The config and the state of the agent          | read, write       |
-| The socket of the broker                       | connect           |
-| The NATS server and the interfaces of the host | tcp, udp, netlink |
+| Declaration                                                   | Rules                   |
+| ------------------------------------------------------------- | ----------------------- |
+| The files and the commands that gohai reads                   | read, run               |
+| The programs that each behavior runs                          | run                     |
+| What each of those programs needs, such as rpm its database   | each kind               |
+| The files that each behavior writes, which it reads again     | read                    |
+| What the code of a behavior reads, such as `/etc/sysctl.conf` | read                    |
+| The config and the state of the agent                         | read, write             |
+| The enabled list and the rescues of the broker                | read                    |
+| The name service and the certificates that TLS trusts         | read                    |
+| The socket of the broker                                      | connect                 |
+| The NATS server, the interfaces of the host and ping          | tcp, udp, netlink, icmp |
+| The metrics server of the agent                               | listen                  |
+| The CPU limit of its unit, which the Go runtime reads         | read                    |
+| The process group of each program that the agent runs         | process                 |
+
+The needs of a program and of the code of a behavior are in `programNeeds` and
+`behaviorNeeds` of `internal/securitypolicy`. For example, `df` reads the size
+of each filesystem, `systemctl` calls systemd on D-Bus, and `lsblk` reads
+`/sys/devices` and the database of udev. A read of a path is a read of each path
+below it, also when a path below it has a different SELinux type. Thus a read of
+`/proc` is a read of the `/proc` of each process.
+
+An SELinux type can cover files that the agent does not read. The agent reads
+the public keys of the host in `/etc/ssh`, and their type, `sshd_key_t`, is also
+the type of the private keys of the host. Thus on SELinux only the mode of a
+private key keeps it closed to the agent. The AppArmor profile names each public
+key.
 
 A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
