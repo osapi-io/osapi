@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -37,6 +38,8 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation/mocks"
@@ -61,6 +64,11 @@ type KeyRotationPublicTestSuite struct {
 	fs       avfs.VFS
 	keys     *pki.Manager
 	now      time.Time
+	// audit is the audit log of the rotation, which keeps each entry in
+	// entries and fails a write with auditErr.
+	audit    *auditmocks.MockWriter
+	entries  []audit.Entry
+	auditErr error
 }
 
 func (s *KeyRotationPublicTestSuite) SetupTest() {
@@ -75,13 +83,22 @@ func (s *KeyRotationPublicTestSuite) SetupTest() {
 	// The keys' manager reads the wall clock for a retired key's lifetime,
 	// so the suite's clock is now.
 	s.now = time.Now().UTC().Truncate(time.Second)
+	s.entries, s.auditErr = nil, nil
+	s.audit = auditmocks.NewMockWriter(s.ctrl)
+	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			s.entries = append(s.entries, e)
+
+			return s.auditErr
+		}).
+		AnyTimes()
 }
 
 // rotation is a Rotation over the suite's doubles and keys.
 func (s *KeyRotationPublicTestSuite) rotation() *keyrotation.Rotation {
 	return keyrotation.New(keyrotation.Config{
 		KV: s.kv, Bucket: bucket, Keys: s.keys, Admitted: s.admitted, Seen: s.seen,
-		Grace: time.Hour, Logger: slog.New(slog.DiscardHandler),
+		Grace: time.Hour, Audit: s.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return s.now },
 	})
 }
@@ -596,14 +613,16 @@ func (s *KeyRotationPublicTestSuite) TestStatus() {
 
 func (s *KeyRotationPublicTestSuite) TestStep() {
 	tests := []struct {
-		name         string
-		setup        func()
+		name  string
+		setup func()
+		// noAudit is a rotation with no audit log, as the one of the CLI.
+		noAudit      bool
 		wantSwitched bool
 		wantErr      string
 		validateFunc func(old ed25519.PublicKey)
 	}{
 		{
-			name: "it switches when each agent has the next key",
+			name: "it switches when each agent has the next key, and audits the switch with no key",
 			setup: func() {
 				next := s.next()
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
@@ -626,10 +645,59 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Equal(s.keys.PublicKey(), s.keys.ControllerPublicKey())
 				s.Equal(old, s.keys.PreviousControllerPublicKey())
+				s.Require().Len(s.entries, 1)
+				e := s.entries[0]
+				s.Equal(audit.ActorSystem, e.Actor)
+				s.Equal("controller", e.User)
+				s.Equal("key.rotate", e.Action)
+				s.Equal("controller", e.Target)
+				s.Equal(200, e.ResponseCode)
+				s.Equal("previous="+pki.FingerprintOf(old)+
+					" controller_key="+pki.FingerprintOf(s.keys.PublicKey()), e.RequestSummary)
+				data, _ := json.Marshal(e)
+				for _, k := range [][]byte{old, s.keys.PublicKey(), s.keys.PrivateKey()} {
+					s.NotContains(string(data), base64.StdEncoding.EncodeToString(k))
+				}
 				// The next key moved in place of the current one.
 				reloaded := pki.New(s.fs, "/ctl", "controller")
 				s.Require().NoError(reloaded.Load())
 				s.Equal(s.keys.PublicKey(), reloaded.PublicKey())
+			},
+		},
+		{
+			name: "it switches when the audit entry does not write: the switch is done",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.now = s.now.Add(2 * time.Hour)
+				s.auditErr = errors.New("audit stream full")
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					Return(uint64(3), nil)
+			},
+			wantSwitched: true,
+			validateFunc: func(old ed25519.PublicKey) {
+				s.NotEqual(old, s.keys.PublicKey())
+				s.Len(s.entries, 1)
+			},
+		},
+		{
+			name: "it switches with no audit log, as the rotation of the CLI",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.now = s.now.Add(2 * time.Hour)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					Return(uint64(3), nil)
+			},
+			noAudit:      true,
+			wantSwitched: true,
+			validateFunc: func(old ed25519.PublicKey) {
+				s.NotEqual(old, s.keys.PublicKey())
+				s.Empty(s.entries)
 			},
 		},
 		{
@@ -794,14 +862,25 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			s.SetupTest()
 			tc.setup()
 			old := s.keys.PublicKey()
-			switched, err := s.rotation().Step(context.Background())
+			r := s.rotation()
+			if tc.noAudit {
+				r = keyrotation.New(keyrotation.Config{
+					KV: s.kv, Bucket: bucket, Keys: s.keys, Admitted: s.admitted, Seen: s.seen,
+					Grace: time.Hour, Now: func() time.Time { return s.now },
+				})
+			}
+			switched, err := r.Step(context.Background())
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
+				s.Empty(s.entries)
 
 				return
 			}
 			s.Require().NoError(err)
 			s.Equal(tc.wantSwitched, switched)
+			if !switched {
+				s.Empty(s.entries)
+			}
 			tc.validateFunc(old)
 		})
 	}

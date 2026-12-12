@@ -35,6 +35,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -92,6 +93,10 @@ type Config struct {
 	// a record that the controller stored. Zero is
 	// DefaultRetiredKeyLifetime.
 	RetiredKeyLifetime time.Duration
+	// Audit is the audit log, which has an entry for each switch, or nil.
+	// The start of a rotation is a request, whose entry the API or the
+	// local command writes.
+	Audit audit.Writer
 	// Logger logs the start and the switch.
 	Logger *slog.Logger
 	// Now is the clock. Nil is time.Now.
