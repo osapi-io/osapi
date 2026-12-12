@@ -24,10 +24,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/avfs/avfs/vfs/osfs"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	_ "github.com/osapi-io/osapi/internal/behaviors/all"
@@ -52,19 +56,35 @@ func write(
 ) error {
 	specs, err := collectors.List()
 	if err != nil {
-		return err
+		return fmt.Errorf("list the collectors: %w", err)
 	}
 	module, err := securitypolicy.SELinux(behavior.All(), specs, install.AgentFiles)
 	if err != nil {
-		return err
+		return fmt.Errorf("make the SELinux module: %w", err)
 	}
 	profile, err := securitypolicy.AppArmor(behavior.All(), specs, install.AgentFiles)
 	if err != nil {
-		return err
+		return fmt.Errorf("make the AppArmor profile: %w", err)
 	}
-	if err := os.WriteFile(selinux, []byte(module), 0o644); err != nil {
-		return err
+	vfs := osfs.NewWithNoIdm()
+	if err := atomicfile.Write(
+		context.Background(),
+		vfs,
+		selinux,
+		[]byte(module),
+		0o644,
+	); err != nil {
+		return fmt.Errorf("write %s: %w", selinux, err)
+	}
+	if err := atomicfile.Write(
+		context.Background(),
+		vfs,
+		apparmor,
+		[]byte(profile),
+		0o644,
+	); err != nil {
+		return fmt.Errorf("write %s: %w", apparmor, err)
 	}
 
-	return os.WriteFile(apparmor, []byte(profile), 0o644)
+	return nil
 }
