@@ -21,4 +21,4 @@
 // Package mocks provides generated mock implementations for testing.
 package mocks
 
-//go:generate go tool go.uber.org/mock/mockgen -destination=natsrevoke.gen.go -package=mocks github.com/osapi-io/osapi/internal/natsrevoke KV,Conn,Connector
+//go:generate go tool go.uber.org/mock/mockgen -destination=natsrevoke.gen.go -package=mocks github.com/osapi-io/osapi/internal/natsrevoke KV,Conn

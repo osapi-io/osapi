@@ -36,6 +36,7 @@ import (
 	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/bus"
 )
@@ -134,9 +135,13 @@ func (s Service) Reply(
 	return []byte(out), nil
 }
 
-// Subscribe subscribes a handler to a subject: the Subscribe of a NATS
-// connection.
-type Subscribe func(subject string, handler nats.MsgHandler) (*nats.Subscription, error)
+// Subscribe subscribes a handler to a subject until ctx ends: the Subscribe
+// of a *natsclient.Client.
+type Subscribe func(
+	ctx context.Context,
+	subject string,
+	handler natsclient.MsgHandler,
+) (*nats.Subscription, error)
 
 // logger is the Logger, or the default logger when it is nil.
 func (s Service) logger() *slog.Logger {
@@ -156,7 +161,7 @@ func (s Service) Serve(
 	subscribe Subscribe,
 ) error {
 	slots := make(chan struct{}, maxInFlight)
-	sub, err := subscribe(Subject, func(msg *nats.Msg) {
+	sub, err := subscribe(ctx, Subject, func(msgCtx context.Context, msg *nats.Msg) {
 		select {
 		case slots <- struct{}{}:
 		case <-ctx.Done():
@@ -164,7 +169,7 @@ func (s Service) Serve(
 		}
 		go func() {
 			defer func() { <-slots }()
-			s.answer(ctx, msg)
+			s.answer(msgCtx, msg)
 		}()
 	})
 	if err != nil {

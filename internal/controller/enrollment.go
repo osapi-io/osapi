@@ -204,7 +204,7 @@ func startEnrollment(
 			}
 			defer bus.Close(c.NC)
 
-			return svc.Serve(ctx, c.NC.Subscribe)
+			return svc.Serve(ctx, c.Subscribe)
 		})
 	}
 	// In operator mode an agent renews the JWT of its NATS user; only an
@@ -390,7 +390,7 @@ func startRevocation(
 	revoker := natsrevoke.New(natsrevoke.Config{
 		KV:             conn.NATS,
 		Bucket:         bucket,
-		Conn:           natsrevoke.Requester{NC: system.NC},
+		Conn:           system,
 		Signer:         signer,
 		AccountJWTFile: r.AccountJWTFile,
 		TTL:            ttl,
