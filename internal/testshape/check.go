@@ -43,9 +43,17 @@ const directive = "//testshape:allow "
 const (
 	ruleMethod  = "method"
 	ruleMessage = "message"
+	ruleRunner  = "runner"
+	ruleTable   = "table"
+	ruleSuite   = "suite"
 	// ruleWarning is a finding that does not fail the check.
 	ruleWarning = "warning"
 )
+
+// rules are the rules that a directive can name.
+var rules = map[string]bool{
+	ruleMethod: true, ruleMessage: true, ruleRunner: true, ruleTable: true, ruleSuite: true,
+}
 
 // httpSuffixes are the suffixes of a test method that tests a function
 // through the HTTP stack, which CONTRIBUTING.md names.
@@ -318,10 +326,36 @@ func checkFile(
 		}
 	}
 	out := warnings
+	if !allowed.file[ruleSuite] {
+		if second := secondSuite(f); second != nil {
+			out = append(out, finding{
+				pos:  fset.Position(second.Pos()),
+				rule: ruleSuite,
+				text: fmt.Sprintf("%s is a second suite in the file: put it in a test file of "+
+					"its own, named for what it tests", second.Name),
+			})
+		}
+	}
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
 		if !ok || fd.Body == nil {
 			continue
+		}
+		if !allowed.covers(ruleRunner, fd) && notRunner(fd) {
+			out = append(out, finding{
+				pos:  fset.Position(fd.Name.Pos()),
+				rule: ruleRunner,
+				text: fmt.Sprintf("%s is not a suite runner: put its cases in a table of a "+
+					"method of a suite, and run the suite with suite.Run", fd.Name.Name),
+			})
+		}
+		if !allowed.covers(ruleTable, fd) && noTable(fd) {
+			out = append(out, finding{
+				pos:  fset.Position(fd.Name.Pos()),
+				rule: ruleTable,
+				text: fmt.Sprintf("%s has no table: put its cases in a table, with "+
+					"validateFunc rows", fd.Name.Name),
+			})
 		}
 		if !allowed.covers(ruleMethod, fd) {
 			if text := methodName(fd, funcs); text != "" {
@@ -390,7 +424,7 @@ func exceptions(
 				continue
 			}
 			rule, reason, _ := strings.Cut(strings.TrimSpace(rest), " ")
-			if (rule != ruleMethod && rule != ruleMessage) || strings.TrimSpace(reason) == "" {
+			if !rules[rule] || strings.TrimSpace(reason) == "" {
 				continue
 			}
 			if fd := enclosing(f, c.Pos()); fd != nil {
@@ -436,6 +470,117 @@ func enclosing(
 	}
 
 	return nil
+}
+
+// secondSuite is the second type of f that embeds suite.Suite, or nil.
+func secondSuite(
+	f *ast.File,
+) *ast.Ident {
+	n := 0
+	for _, d := range f.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, sp := range gd.Specs {
+			ts, ok := sp.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok || !embedsSuite(st) {
+				continue
+			}
+			if n++; n == 2 {
+				return ts.Name
+			}
+		}
+	}
+
+	return nil
+}
+
+// embedsSuite is whether st embeds suite.Suite.
+func embedsSuite(
+	st *ast.StructType,
+) bool {
+	for _, field := range st.Fields.List {
+		sel, ok := field.Type.(*ast.SelectorExpr)
+		if ok && len(field.Names) == 0 && sel.Sel.Name == "Suite" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// notRunner is whether fd is a test function, which go test runs, that
+// does more than run a suite: suite.Run, after t.Parallel() or not.
+// TestMain is not a test.
+func notRunner(
+	fd *ast.FuncDecl,
+) bool {
+	if fd.Recv != nil || !strings.HasPrefix(fd.Name.Name, "Test") || fd.Name.Name == "TestMain" {
+		return false
+	}
+	stmts := fd.Body.List
+	if len(stmts) == 2 && isCall(stmts[0], "Parallel") {
+		stmts = stmts[1:]
+	}
+
+	return len(stmts) != 1 || !isCall(stmts[0], "Run")
+}
+
+// isCall is whether st is a call of a method or a function named name.
+func isCall(
+	st ast.Stmt,
+	name string,
+) bool {
+	es, ok := st.(*ast.ExprStmt)
+	if !ok {
+		return false
+	}
+	call, ok := es.X.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+
+	return ok && sel.Sel.Name == name
+}
+
+// noTable is whether fd is a test method of a suite with no table: no
+// range, and no call that takes a slice of cases, as the runner of the
+// generated HTTP tests does. A method that ranges over a registry or a
+// tree has no input of its own, and passes.
+func noTable(
+	fd *ast.FuncDecl,
+) bool {
+	if fd.Recv == nil || !strings.HasPrefix(fd.Name.Name, "Test") ||
+		fd.Type.Params.NumFields() != 0 || !isSuite(fd.Recv.List[0].Type) {
+		return false
+	}
+	table := false
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.RangeStmt:
+			table = true
+		case *ast.CallExpr:
+			for _, a := range n.Args {
+				cl, ok := a.(*ast.CompositeLit)
+				if !ok {
+					continue
+				}
+				if at, ok := cl.Type.(*ast.ArrayType); ok && at.Len == nil && len(cl.Elts) > 0 {
+					table = true
+				}
+			}
+		}
+
+		return !table
+	})
+
+	return !table
 }
 
 // methodName is why a test method of a suite is a second method for one
@@ -687,14 +832,16 @@ func isAsserter(
 
 // known are the breaks of the rules that the repository had when the check
 // came, which their issues remove: the number of custom messages of each
-// file, and each second test method, as file and name.
+// file, and each second test method and each method with no table, as
+// "<rule> <file> <name>".
 type known struct {
 	messages map[string]int
 	methods  map[string]bool
 }
 
-// parseKnown reads the known list: a line is "message <file> <count>" or
-// "method <file> <name>", and a line that starts with # is a comment.
+// parseKnown reads the known list: a line is "message <file> <count>",
+// "method <file> <name>" or "table <file> <name>", and a line that starts
+// with # is a comment.
 func parseKnown(
 	text string,
 ) (known, error) {
@@ -715,8 +862,8 @@ func parseKnown(
 				return known{}, fmt.Errorf("known.txt:%d: the count is not a number above 0", i+1)
 			}
 			k.messages[fields[1]] = n
-		case ruleMethod:
-			k.methods[fields[1]+" "+fields[2]] = true
+		case ruleMethod, ruleTable:
+			k.methods[line] = true
 		default:
 			return known{}, fmt.Errorf("known.txt:%d: no rule %q", i+1, fields[0])
 		}
@@ -763,8 +910,8 @@ func run(
 			warnings = append(warnings, "warning: "+f.String())
 		case f.rule == ruleMessage && k.messages[f.pos.Filename] > 0:
 			counts[f.pos.Filename]++
-		case f.rule == ruleMethod && k.methods[f.pos.Filename+" "+methodOf(f)]:
-			seen[f.pos.Filename+" "+methodOf(f)] = true
+		case k.methods[f.rule+" "+f.pos.Filename+" "+methodOf(f)]:
+			seen[f.rule+" "+f.pos.Filename+" "+methodOf(f)] = true
 		default:
 			bad = append(bad, f.String())
 		}
@@ -788,12 +935,16 @@ func run(
 		}
 	}
 	for m := range k.methods {
-		if !seen[m] {
-			bad = append(bad, fmt.Sprintf(
-				"known.txt has the method %s, and it is not a second test method: remove the line",
-				m,
-			))
+		if seen[m] {
+			continue
 		}
+		rule, name, _ := strings.Cut(m, " ")
+		why := "it is not a second test method"
+		if rule == ruleTable {
+			why = "the method has a table, or is gone"
+		}
+		bad = append(bad, fmt.Sprintf("known.txt has the %s %s, and %s: remove the line",
+			rule, name, why))
 	}
 	for _, wn := range warnings {
 		fmt.Fprintln(w, wn)

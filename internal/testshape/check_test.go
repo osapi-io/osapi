@@ -56,8 +56,8 @@ func (p *Pair[K, V]) Swap() {}
 func (p (Client)) Odd() {}
 `
 
-// head is the start of a test file of package p.
-const head = `package p
+// bare is the start of a test file of package p.
+const bare = `package p
 
 import (
 	"testing"
@@ -70,6 +70,11 @@ import (
 type PSuite struct{ suite.Suite }
 
 `
+
+// head is bare, with an exception of the rules that most rows do not test:
+// their methods have no table, and a test function is not a suite runner.
+const head = "//testshape:allow table the rows test the other rules\n" +
+	"//testshape:allow runner the rows test the other rules\n" + bare
 
 // msg is the finding of a custom assertion message.
 const msg = "a custom assertion message: remove it, the name of the test or of its row tells what failed"
@@ -129,11 +134,11 @@ func (s *PSuite) TestPut2() {}
 `,
 			},
 			wantCode: 1,
-			wantOut: "p/p_test.go:14: TestGetWithALabel is a second test method for Get: " +
+			wantOut: "p/p_test.go:16: TestGetWithALabel is a second test method for Get: " +
 				"make each of its cases a row of the table of TestGet\n" +
-				"p/p_test.go:15: TestPut2 is a second test method for Put: " +
+				"p/p_test.go:17: TestPut2 is a second test method for Put: " +
 				"make each of its cases a row of the table of TestPut\n" +
-				"p/q_test.go:13: TestClientDoTwice is a second test method for ClientDo: " +
+				"p/q_test.go:15: TestClientDoTwice is a second test method for ClientDo: " +
 				"make each of its cases a row of the table of TestClientDo" + end,
 		},
 		{
@@ -164,14 +169,14 @@ func helper(t *PSuite) {
 `,
 			},
 			wantCode: 1,
-			wantOut: "p/p_test.go:14: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:15: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:16: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+			wantOut: "p/p_test.go:16: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:17: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
 				"p/p_test.go:18: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:19: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:20: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
 				"p/p_test.go:21: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:22: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:32: a custom assertion message: remove it, the name of the test or of its row tells what failed" + end,
+				"p/p_test.go:23: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:24: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:34: a custom assertion message: remove it, the name of the test or of its row tells what failed" + end,
 		},
 		{
 			name: "a message through a var, a field or an assertion of HTTP fails",
@@ -206,12 +211,12 @@ func (s *PSuite) TestGet() {
 `,
 			},
 			wantCode: 1,
-			wantOut: "p/p_test.go:24: " + msg + "\n" +
-				"p/p_test.go:26: " + msg + "\n" +
-				"p/p_test.go:30: " + msg + "\n" +
-				"p/p_test.go:31: " + msg + "\n" +
+			wantOut: "p/p_test.go:26: " + msg + "\n" +
+				"p/p_test.go:28: " + msg + "\n" +
 				"p/p_test.go:32: " + msg + "\n" +
-				"p/p_test.go:33: " + msg + end,
+				"p/p_test.go:33: " + msg + "\n" +
+				"p/p_test.go:34: " + msg + "\n" +
+				"p/p_test.go:35: " + msg + end,
 		},
 		{
 			name: "a field of another type with the name of an asserter field is not an asserter",
@@ -253,9 +258,9 @@ func (s *PSuite) TestGet() {
 `,
 			},
 			wantCode: 1,
-			wantOut: "p/p_test.go:14: " + msg + "\n" +
-				"p/p_test.go:19: " + msg + "\n" +
-				"p/p_test.go:20: " + msg + end,
+			wantOut: "p/p_test.go:16: " + msg + "\n" +
+				"p/p_test.go:21: " + msg + "\n" +
+				"p/p_test.go:22: " + msg + end,
 		},
 		{
 			name: "an exception with a rule and a reason covers its function or its file",
@@ -290,8 +295,8 @@ func (s *PSuite) TestGetFast() {}
 `,
 			},
 			wantCode: 1,
-			wantOut: "p/p_test.go:15: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
-				"p/p_test.go:19: TestGetFast is a second test method for Get: " +
+			wantOut: "p/p_test.go:17: a custom assertion message: remove it, the name of the test or of its row tells what failed\n" +
+				"p/p_test.go:21: TestGetFast is a second test method for Get: " +
 				"make each of its cases a row of the table of TestGet" + end,
 		},
 		{
@@ -354,9 +359,119 @@ func (s *PSuite) TestGetWithALabel() {}
 func (s *PSuite) TestPut() {}
 `,
 			},
-			wantOut: "warning: p/p_test.go:17: the exception covers the whole file: to cover one " +
+			wantOut: "warning: p/p_test.go:19: the exception covers the whole file: to cover one " +
 				"function, put it in the doc of the function, with no blank line; to cover the " +
 				"file, put it before the package clause\n",
+		},
+		{
+			name: "a test function that does more than run its suite fails, and t.Parallel() may come first",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": bare + `func TestPSuite(t *testing.T) {
+	t.Parallel()
+	suite.Run(t, new(PSuite))
+}
+
+func TestHelper(t *testing.T) {
+	t.Log("x")
+}
+
+func TestWait(t *testing.T) {
+	<-done
+}
+
+func TestBlank(t *testing.T) {
+	_ = t
+}
+
+func TestMain(m *testing.M) {}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:18: TestHelper is not a suite runner: put its cases in a table " +
+				"of a method of a suite, and run the suite with suite.Run\n" +
+				"p/p_test.go:22: TestWait is not a suite runner: put its cases in a table " +
+				"of a method of a suite, and run the suite with suite.Run\n" +
+				"p/p_test.go:26: TestBlank is not a suite runner: put its cases in a table " +
+				"of a method of a suite, and run the suite with suite.Run" + end,
+		},
+		{
+			name: "a test method with no table fails, and a range or a slice of cases is a table",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": bare + `func (s *PSuite) TestGet() {
+	s.Equal(1, 1)
+}
+
+func (s *PSuite) TestPut() {
+	for range 2 {
+	}
+}
+
+func (s *PSuite) TestParse() {
+	s.Cases([]int{1})
+}
+
+func (s *PSuite) TestClientDo() {
+	s.Cases([]int{})
+}
+
+func (s *PSuite) helper() {}
+
+func (h helper) TestBoxFill() {}
+`,
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:13: TestGet has no table: put its cases in a table, with " +
+				"validateFunc rows\n" +
+				"p/p_test.go:26: TestClientDo has no table: put its cases in a table, with " +
+				"validateFunc rows" + end,
+		},
+		{
+			name: "a second suite in a file fails",
+			files: map[string]string{
+				"p/p.go":      prod,
+				"p/p_test.go": bare + "type QSuite struct{ suite.Suite }\n",
+			},
+			wantCode: 1,
+			wantOut: "p/p_test.go:13: QSuite is a second suite in the file: put it in a test " +
+				"file of its own, named for what it tests" + end,
+		},
+		{
+			name: "an exception covers a test function, a method with no table and a second suite",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": "//testshape:allow suite the rows of two suites\n" + bare + `//testshape:allow runner a benchmark harness
+func TestHelper(t *testing.T) { t.Log("x") }
+
+func (s *PSuite) TestGet() {
+	//testshape:allow table one case
+	s.Equal(1, 1)
+}
+
+type QSuite struct{ suite.Suite }
+`,
+			},
+			wantOut: "",
+		},
+		{
+			name: "the known list holds a method with no table, and fails one that has a table now",
+			files: map[string]string{
+				"p/p.go": prod,
+				"p/p_test.go": bare + `func (s *PSuite) TestGet() {
+	s.Equal(1, 1)
+}
+
+func (s *PSuite) TestPut() {
+	for range 2 {
+	}
+}
+`,
+			},
+			list:     "table p/p_test.go TestGet\ntable p/p_test.go TestPut\n",
+			wantCode: 1,
+			wantOut: "known.txt has the table p/p_test.go TestPut, and the method has a table, " +
+				"or is gone: remove the line" + end,
 		},
 		{
 			name:     "a line of the known list with no three fields fails",
