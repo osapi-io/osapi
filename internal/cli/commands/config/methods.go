@@ -23,15 +23,30 @@ package config
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/spf13/viper"
 
 	"github.com/osapi-io/osapi/internal/cli/command"
 	osapiconfig "github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/guide"
 )
 
 // redacted stands in for a secret's value.
 const redacted = "********"
+
+// ruleKey is the rule of a key of the file that osapi does not have.
+const ruleKey = "key"
+
+// checks are the rules of the config, and the rule of a key that osapi does
+// not have, which only Validate checks. validate --help prints them.
+var checks = append(slices.Clone(osapiconfig.Checks), guide.Check{
+	Rule: ruleKey,
+	Requires: "Each key of the file is a key of osapi, as osapi config list shows them. " +
+		"A misspelled key, or a key that a release removed, does nothing.",
+	Fix: "Correct the name of the key, or remove it. osapi config list shows each key.",
+})
 
 // List is each setting with its value in effect and where it came from, read
 // the way each process reads them. A missing file is not an error: File says
@@ -78,6 +93,7 @@ func Validate(
 	file := d.File()
 	var c osapiconfig.Config
 	problems := osapiconfig.Check(viper.New(), file, &c)
+	problems = append(problems, unknown(file)...)
 	out := ValidateOutput{File: file, Valid: len(problems) == 0, Problems: problems}
 	if out.Problems == nil {
 		out.Problems = []osapiconfig.Problem{}
@@ -91,6 +107,46 @@ func Validate(
 	}
 
 	return out, command.Fail()
+}
+
+// unknown is a problem for each key of the file at path that osapi does not
+// have: a key that is not a key of osapi, a key under one of the type map,
+// such as a label, or a section of keys. A file that it cannot read has
+// none, because Check reports it.
+func unknown(
+	path string,
+) []osapiconfig.Problem {
+	f := viper.New()
+	f.SetConfigFile(path)
+	f.SetConfigType("yaml")
+	if f.ReadInConfig() != nil {
+		return nil
+	}
+	keys := osapiconfig.Keys()
+	has := func(name string) bool {
+		return slices.ContainsFunc(keys, func(k osapiconfig.Key) bool {
+			return k.Name == name ||
+				strings.HasPrefix(k.Name, name+".") ||
+				k.Type == "map" && strings.HasPrefix(name, k.Name+".")
+		})
+	}
+	var out []osapiconfig.Problem
+	for _, name := range f.AllKeys() {
+		if !has(name) {
+			out = append(out, osapiconfig.Problem{
+				Rule:    ruleKey,
+				Key:     name,
+				Message: "osapi has no key " + name,
+				Fix:     checks.Fix(ruleKey),
+			})
+		}
+	}
+	slices.SortFunc(
+		out,
+		func(a, b osapiconfig.Problem) int { return strings.Compare(a.Key, b.Key) },
+	)
+
+	return out
 }
 
 // read reads the config file and the environment without checking them, and
