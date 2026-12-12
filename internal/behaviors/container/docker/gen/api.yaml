@@ -54,7 +54,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
         command:
-          description: The command, in place of the image's own
+          description: The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON
           items:
             type: string
           type: array
@@ -213,7 +213,7 @@ components:
     DockerExecRequest:
       properties:
         command:
-          description: The command and its arguments
+          description: The command and its arguments. A record keeps only the length and the SHA-256 of its JSON
           items:
             type: string
           minItems: 1

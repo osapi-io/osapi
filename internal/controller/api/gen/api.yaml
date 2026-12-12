@@ -1095,7 +1095,7 @@ paths:
       x-osapi-program: true
   /api/audit:
     get:
-      description: Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Returns a paginated list of audit log entries, newest first. A token with a target scope gets only the entries of requests to a target in its scope, and the total includes only those entries. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetAuditLogs
       parameters:
         - description: Maximum number of entries to return.
@@ -1211,7 +1211,7 @@ paths:
       x-osapi-method: list
   /api/audit/{id}:
     get:
-      description: Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Returns a single audit log entry by ID. An entry of a request to a target outside the target scope of the token is not found. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetAuditLogByID
       parameters:
         - description: The audit entry ID.
@@ -1280,7 +1280,7 @@ paths:
       x-osapi-method: get
   /api/audit/export:
     get:
-      description: 'Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope. The arguments of command exec and the command line of command shell are only their length and their SHA-256.'
+      description: 'Returns a page of the audit log, newest first: at most limit entries, 1000 when the request names none. next is the after of the page that follows, and it is empty on the last page. A page holds only its own entries, so an export of a large log does not hold all of it. A token with a target scope gets only the entries of requests to a target in its scope. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.'
       operationId: GetAuditExport
       parameters:
         - description: 'The next of the page before: the page has the entries after it. Empty for the first page.'
@@ -1927,7 +1927,7 @@ paths:
       x-osapi-method: status
   /api/job:
     get:
-      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobs
       parameters:
         - description: Filter jobs by status.
@@ -2062,7 +2062,7 @@ paths:
             id: 550e8400-e29b-41d4-a716-446655440000
       x-osapi-method: delete
     get:
-      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobByID
       parameters:
         - description: UUID of the job to retrieve.
@@ -14362,7 +14362,7 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
         command:
-          description: The command, in place of the image's own
+          description: The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON
           items:
             type: string
           type: array
@@ -14521,7 +14521,7 @@ components:
     DockerExecRequest:
       properties:
         command:
-          description: The command and its arguments
+          description: The command and its arguments. A record keeps only the length and the SHA-256 of its JSON
           items:
             type: string
           minItems: 1

@@ -316,7 +316,7 @@ openapi: 3.0.0
 paths:
   /api/job:
     get:
-      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobs
       parameters:
         - description: Filter jobs by status.
@@ -451,7 +451,7 @@ paths:
             id: 550e8400-e29b-41d4-a716-446655440000
       x-osapi-method: delete
     get:
-      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec and the command line of command shell are only their length and their SHA-256.
+      description: Retrieve details of a specific job by its ID. A job whose target is outside the target scope of the token is not found. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobByID
       parameters:
         - description: UUID of the job to retrieve.

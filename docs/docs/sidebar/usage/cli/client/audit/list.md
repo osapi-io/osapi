@@ -5,8 +5,9 @@ List audit log entries.
 The list shows recent API activity: the user, the HTTP method, the path, the
 response status and the duration. The filters narrow it: --writes for the
 requests that change something, --user, --operation for text of the operation ID
-or the path, and --status. The arguments of command exec and the command line of
-command shell are only their length and their SHA-256.
+or the path, and --status. The arguments of command exec, the command line of
+command shell and the command of docker exec and docker create are only their
+length and their SHA-256.
 
 ```bash
 osapi client audit list [flags]

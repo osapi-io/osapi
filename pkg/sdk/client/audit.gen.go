@@ -47,8 +47,9 @@ type AuditListParams struct {
 //
 // Returns a paginated list of audit log entries, newest first. A token with a
 // target scope gets only the entries of requests to a target in its scope, and
-// the total includes only those entries. The arguments of command exec and the
-// command line of command shell are only their length and their SHA-256.
+// the total includes only those entries. The arguments of command exec, the
+// command line of command shell and the command of docker exec and docker
+// create are only their length and their SHA-256.
 //
 // It sends GET /api/audit, and needs the permission audit:read.
 func (s *AuditService) List(
@@ -98,8 +99,8 @@ type AuditExportParams struct {
 // it is empty on the last page. A page holds only its own entries, so an
 // export of a large log does not hold all of it. A token with a target scope
 // gets only the entries of requests to a target in its scope. The arguments of
-// command exec and the command line of command shell are only their length and
-// their SHA-256.
+// command exec, the command line of command shell and the command of docker
+// exec and docker create are only their length and their SHA-256.
 //
 // It sends GET /api/audit/export, and needs the permission audit:read.
 func (s *AuditService) Export(
@@ -120,8 +121,8 @@ func (s *AuditService) Export(
 //
 // Returns a single audit log entry by ID. An entry of a request to a target
 // outside the target scope of the token is not found. The arguments of command
-// exec and the command line of command shell are only their length and their
-// SHA-256.
+// exec, the command line of command shell and the command of docker exec and
+// docker create are only their length and their SHA-256.
 //
 // It sends GET /api/audit/{id}, and needs the permission audit:read.
 func (s *AuditService) Get(

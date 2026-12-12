@@ -4,8 +4,8 @@ Get a single audit log entry.
 
 Returns a single audit log entry by ID. An entry of a request to a target
 outside the target scope of the token is not found. The arguments of command
-exec and the command line of command shell are only their length and their
-SHA-256.
+exec, the command line of command shell and the command of docker exec and
+docker create are only their length and their SHA-256.
 
 ```bash
 osapi client audit get [flags]

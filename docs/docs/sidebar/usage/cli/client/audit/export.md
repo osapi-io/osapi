@@ -3,9 +3,10 @@
 Show each audit log entry, a page at a time.
 
 The command reads each page, and prints each page as it reads it. With --json,
-each page is one JSON document. The arguments of command exec and the command
-line of command shell are only their length and their SHA-256. To save the
-pages, send the JSON to a file: osapi client audit export --json &gt; audit.json
+each page is one JSON document. The arguments of command exec, the command line
+of command shell and the command of docker exec and docker create are only their
+length and their SHA-256. To save the pages, send the JSON to a file: osapi
+client audit export --json &gt; audit.json
 
 ```bash
 osapi client audit export [flags]

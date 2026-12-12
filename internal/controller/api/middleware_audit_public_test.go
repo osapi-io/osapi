@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/mocks"
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
+	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -132,6 +133,38 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			validateFunc: func(entry audit.Entry) {
 				s.NotContains(entry.RequestSummary, "marker")
 				s.Contains(entry.RequestSummary, `"cwd":"/tmp"`)
+			},
+		},
+		{
+			name:        "the command of docker exec is the length and the SHA-256 of its JSON",
+			route:       "/api/node/:hostname/docker/:name/exec",
+			path:        "/api/node/web-01/docker/web/exec",
+			method:      http.MethodPost,
+			body:        `{"command":["sh","-c","echo marker"],"working_dir":"/srv"}`,
+			contentType: "application/json",
+			subject:     "user@example.com",
+			roles:       []types.Role{types.RoleAdmin},
+			wantWrite:   true,
+			validateFunc: func(entry audit.Entry) {
+				s.NotContains(entry.RequestSummary, "marker")
+				s.Contains(entry.RequestSummary, `"working_dir":"/srv"`)
+				s.Contains(entry.RequestSummary, "sha256")
+			},
+		},
+		{
+			name:        "the command of docker create is the length and the SHA-256 of its JSON",
+			route:       "/api/node/:hostname/docker",
+			path:        "/api/node/web-01/docker",
+			method:      http.MethodPost,
+			body:        `{"name":"web","image":"alpine:3.20","command":["echo","marker"]}`,
+			contentType: "application/json",
+			subject:     "user@example.com",
+			roles:       []types.Role{types.RoleAdmin},
+			wantWrite:   true,
+			validateFunc: func(entry audit.Entry) {
+				s.NotContains(entry.RequestSummary, "marker")
+				s.Contains(entry.RequestSummary, `"image":"alpine:3.20"`)
+				s.Contains(entry.RequestSummary, "sha256")
 			},
 		},
 		{
