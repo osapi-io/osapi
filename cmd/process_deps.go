@@ -51,6 +51,7 @@ func natsDeps() natsserver.Deps {
 		ConfigFile: viper.ConfigFileUsed(),
 		Logger:     logger,
 		Version:    appVersion(),
+		Tracer:     startTracer,
 		NewServer: func(
 			ctx context.Context,
 			log *slog.Logger,

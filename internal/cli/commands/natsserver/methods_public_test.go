@@ -27,7 +27,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
@@ -40,43 +43,77 @@ type MethodsPublicTestSuite struct {
 	suite.Suite
 }
 
+// startResult is what a row of TestStart checks: the components and the
+// error of Start, the version of the heartbeat, the service of the tracer,
+// the spans that reached it, and whether it stopped.
+type startResult struct {
+	n       int
+	version string
+	err     error
+	service string
+	spans   *tracetest.SpanRecorder
+	stopped *bool
+	cleanup func()
+}
+
 func (s *MethodsPublicTestSuite) TestStart() {
 	tests := []struct {
 		name           string
 		metrics        bool
 		badMetricsCert bool
 		newErr         error
-		validateFunc   func(n int, version string, err error)
+		tracerErr      error
+		validateFunc   func(r startResult)
 	}{
 		{
 			name:           "when the metrics server is on and its certificate does not load, it is the error",
 			metrics:        true,
 			badMetricsCert: true,
-			validateFunc: func(_ int, _ string, err error) {
-				s.ErrorContains(err, "metrics server: tls")
+			validateFunc: func(r startResult) {
+				s.ErrorContains(r.err, "metrics server: tls")
 			},
 		},
 		{
 			name: "when the metrics server is off, the NATS server is the one component",
-			validateFunc: func(n int, version string, err error) {
-				s.Require().NoError(err)
-				s.Equal(1, n)
-				s.Equal("v1.2.3", version)
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal(1, r.n)
+				s.Equal("v1.2.3", r.version)
 			},
 		},
 		{
 			name:    "when the metrics server is on, it is a component too",
 			metrics: true,
-			validateFunc: func(n int, _ string, err error) {
-				s.Require().NoError(err)
-				s.Equal(2, n)
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal(2, r.n)
 			},
 		},
 		{
-			name:   "when the NATS server cannot start, it is the error",
+			name:   "when the NATS server cannot start, it is the error, and the tracer stops",
 			newErr: errors.New("port in use"),
-			validateFunc: func(_ int, _ string, err error) {
-				s.EqualError(err, "start the NATS server: port in use")
+			validateFunc: func(r startResult) {
+				s.EqualError(r.err, "start the NATS server: port in use")
+				s.True(*r.stopped)
+			},
+		},
+		{
+			name: "when it starts, a span of the server reaches the tracer of osapi-nats, which stops last",
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal("osapi-nats", r.service)
+				s.Require().Len(r.spans.Ended(), 1)
+				s.Equal("nats.server.test", r.spans.Ended()[0].Name())
+				s.False(*r.stopped)
+				r.cleanup()
+				s.True(*r.stopped)
+			},
+		},
+		{
+			name:      "when the tracer cannot start, it is the error",
+			tracerErr: errors.New("no exporter"),
+			validateFunc: func(r startResult) {
+				s.EqualError(r.err, "start the tracer: no exporter")
 			},
 		},
 	}
@@ -100,22 +137,43 @@ func (s *MethodsPublicTestSuite) TestStart() {
 					KeyFile:  "/no/such.key",
 				}
 			}
+			// The tracer is the global provider, as tracing.InitTracer sets it.
+			spans := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(previous)
+			var service string
+			var stopped bool
 			d := natsserver.Deps{
 				Config:  cfg,
 				Logger:  slog.New(slog.DiscardHandler),
 				Version: "v1.2.3",
+				Tracer: func(_ context.Context, name string) (func(context.Context) error, error) {
+					service = name
+					otel.SetTracerProvider(
+						sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)),
+					)
+
+					return func(context.Context) error { stopped = true; return nil }, tc.tracerErr
+				},
 				NewServer: func(
-					context.Context,
-					*slog.Logger,
-					config.NATS,
-					*sdkmetric.MeterProvider,
+					ctx context.Context,
+					_ *slog.Logger,
+					_ config.NATS,
+					_ *sdkmetric.MeterProvider,
 				) (natsserver.Server, error) {
+					_, span := otel.Tracer("test").Start(ctx, "nats.server.test")
+					span.End()
+
 					return srv, tc.newErr
 				},
 			}
 
 			r, err := natsserver.Start(context.Background(), d)
-			tc.validateFunc(len(r.Components), version, err)
+			tc.validateFunc(startResult{
+				n: len(r.Components), version: version, err: err, service: service,
+				spans: spans, stopped: &stopped,
+				cleanup: func() { r.Cleanup(context.Background()) },
+			})
 			if err == nil {
 				s.Require().NotNil(report)
 				s.Equal("NATS operator, account and user JWTs", report.Algorithms[0].Name)

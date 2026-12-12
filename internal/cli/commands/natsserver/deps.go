@@ -43,13 +43,16 @@ type Server interface {
 }
 
 // Deps is what start uses: the config, the log, the version of the binary,
-// and what makes the server.
+// what starts the tracer, and what makes the server.
 type Deps struct {
 	Config     config.Config
 	ConfigFile string
 	Logger     *slog.Logger
 	Version    string
-	NewServer  func(
+	// Tracer starts the tracer of the service name, and returns what
+	// stops it.
+	Tracer    func(ctx context.Context, name string) (func(context.Context) error, error)
+	NewServer func(
 		ctx context.Context,
 		log *slog.Logger,
 		cfg config.NATS,

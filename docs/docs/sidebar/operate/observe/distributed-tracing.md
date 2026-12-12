@@ -38,8 +38,8 @@ sequenceDiagram
    ```
 
 The CLI needs no tracing configuration for this, and no access to the tracing
-backend. Only the controller and the agents send spans. The Go SDK gives the
-same ID: `resp.TraceID()`.
+backend. Only the controller, the agents and the NATS server send spans. The Go
+SDK gives the same ID: `resp.TraceID()`.
 
 A person who develops osapi can also let the CLI send its own span. Give the CLI
 `telemetry.tracing` with an `exporter`. Then the trace starts at the command,
