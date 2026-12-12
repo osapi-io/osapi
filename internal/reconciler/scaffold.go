@@ -54,6 +54,7 @@ var scaffoldName = pattern.New(`^[a-z][a-z0-9]*$`)
 // Each file is rendered and checked before one is written, so a taken name
 // or a root that is not a checkout writes nothing.
 func Scaffold(
+	ctx context.Context,
 	root string,
 	name string,
 	does string,
@@ -102,7 +103,7 @@ func Scaffold(
 		if err := hostFS.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return written, err
 		}
-		if err := atomicfile.Write(context.Background(), hostFS, p, f.data, 0o644); err != nil {
+		if err := atomicfile.Write(ctx, hostFS, p, f.data, 0o644); err != nil {
 			return written, err
 		}
 		written = append(written, f.rel)

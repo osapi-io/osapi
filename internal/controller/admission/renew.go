@@ -58,13 +58,14 @@ func (w *Watcher) ServeRenew(
 		joinQueue,
 		bus.Answer(w.logger, nats.InboxPrefix, func(ctx context.Context, msg *nats.Msg) {
 			ctx, span := opspan.Root(ctx, tracerName, "join.renew")
-			defer span.End()
+			var err error
+			defer func() { _ = opspan.End(span, err) }()
 			reply := w.renewReply(ctx, msg.Data, mint)
 			if reply.Error != "" {
 				span.SetAttributes(attribute.String("osapi.renew.refused", reply.Error))
 			}
 			data, _ := json.Marshal(reply)
-			if err := w.nc.Respond(ctx, msg, data); err != nil {
+			if err = w.nc.Respond(ctx, msg, data); err != nil {
 				w.logger.Warn("failed to reply to a renewal", slog.String("error", err.Error()))
 			}
 		}),

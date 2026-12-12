@@ -86,13 +86,13 @@ func Get(
 // Validate checks the config file with each rule. An invalid config is its
 // output and command.Fail, so the command exits 1 after it prints.
 func Validate(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	_ ValidateInput,
 ) (ValidateOutput, error) {
 	file := d.File()
 	var c osapiconfig.Config
-	problems := osapiconfig.Check(viper.New(), file, &c)
+	problems := osapiconfig.Check(ctx, viper.New(), file, &c)
 	problems = append(problems, unknown(file)...)
 	out := ValidateOutput{File: file, Valid: len(problems) == 0, Problems: problems}
 	if out.Problems == nil {

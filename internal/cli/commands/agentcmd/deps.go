@@ -46,7 +46,7 @@ type Runner interface {
 // Agent is the node agent, which agent.Setup makes.
 type Agent interface {
 	command.Component
-	IsReady() error
+	IsReady(ctx context.Context) error
 	SetMeterProvider(mp *sdkmetric.MeterProvider)
 	SubComponents() map[string]job.SubComponentInfo
 	LastHeartbeatTime() time.Time

@@ -149,7 +149,7 @@ func (s *ReferencesPublicTestSuite) TestProblems() {
 			c := referenceConfig()
 			tc.setup(&c)
 
-			problems := config.Problems(&c)
+			problems := config.Problems(context.Background(), &c)
 			got := make([]config.Problem, 0, len(problems))
 			for _, p := range problems {
 				p.Fix = ""

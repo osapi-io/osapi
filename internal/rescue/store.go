@@ -553,7 +553,7 @@ func (s *Store) keepCheckpoint(
 	}
 	span.SetAttributes(attribute.String("osapi.pending.checkpoint", cp))
 
-	return s.writeRoot(p, cp)
+	return s.writeRoot(ctx, p, cp)
 }
 
 // rollbackCheckpoint rolls back the checkpoint that the rescue unit of job
@@ -1122,7 +1122,7 @@ func (s *Store) finish(
 	} else {
 		o.Errors = append(o.Errors, s.rollBack(ctx, root, c)...)
 	}
-	if err := s.writeRoot(filepath.Join(root, outcomeFile), o); err != nil {
+	if err := s.writeRoot(ctx, filepath.Join(root, outcomeFile), o); err != nil {
 		return o, err
 	}
 	kept := s.path(job, rolledBackName)
@@ -1288,12 +1288,13 @@ func (s *Store) prune() {
 // writeRoot writes a file of the rescue in a directory that root made, with
 // a temp file that it renames, and gives the agent read access.
 func (s *Store) writeRoot(
+	ctx context.Context,
 	name string,
 	v any,
 ) error {
 	// A Change and an Outcome always marshal.
 	data, _ := json.MarshalIndent(v, "", "  ")
-	if err := atomicfile.Write(context.Background(), s.fs, name, data, 0o644); err != nil {
+	if err := atomicfile.Write(ctx, s.fs, name, data, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 

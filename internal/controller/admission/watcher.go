@@ -195,9 +195,12 @@ func (w *Watcher) handleEnrollmentRequest(
 	msg *nats.Msg,
 ) {
 	ctx, span := opspan.Start(ctx, tracerName, "admission.enroll")
-	defer span.End()
+	// failed is why the request is not stored, for the span.
+	var failed error
+	defer func() { _ = opspan.End(span, failed) }()
 	var req pki.EnrollmentRequest
 	if err := unmarshalFn(msg.Data, &req); err != nil {
+		failed = err
 		w.logger.Warn(
 			"failed to unmarshal enrollment request",
 			slog.String("error", err.Error()),
@@ -210,6 +213,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	// agent older than the controller sends none, and there is no
 	// compatibility: it is upgraded and enrolls again.
 	if !pki.ValidEncryptionKey(req.EncryptionKey) {
+		failed = errors.New("the enrollment request has no valid encryption key")
 		w.logger.Warn(
 			"enrollment request has no valid encryption key; upgrade the agent",
 			slog.String("machine_id", req.MachineID),
@@ -225,6 +229,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	rekey := false
 	if err := w.refuseOtherKey(ctx, req.MachineID, req.PublicKey, req.EncryptionKey); err != nil {
 		if !errors.Is(err, ErrMachineAdmitted) {
+			failed = err
 			w.logger.Warn(
 				"failed to read the admitted key of an enrollment request",
 				slog.String("machine_id", req.MachineID),
@@ -256,6 +261,7 @@ func (w *Watcher) handleEnrollmentRequest(
 
 	data, err := marshalFn(pending)
 	if err != nil {
+		failed = err
 		w.logger.Warn(
 			"failed to marshal pending agent",
 			slog.String("machine_id", req.MachineID),
@@ -269,6 +275,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	// one with a different key, is an event and an audit entry.
 	first := w.newRequest(ctx, key, pending.Fingerprint)
 	if _, err := w.enrollmentKV.KVPut(ctx, w.enrollmentBucket, key, data); err != nil {
+		failed = err
 		w.logger.Warn(
 			"failed to store pending enrollment",
 			slog.String("machine_id", req.MachineID),

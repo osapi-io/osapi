@@ -85,12 +85,12 @@ func New(
 	_, _ = meter.Float64ObservableGauge(
 		instruments.ComponentUp.Name,
 		metric.WithDescription(instruments.ComponentUp.Doc),
-		metric.WithFloat64Callback(func(_ context.Context, o metric.Float64Observer) error {
+		metric.WithFloat64Callback(func(ctx context.Context, o metric.Float64Observer) error {
 			if srv.readinessFunc == nil {
 				o.Observe(0)
 				return nil
 			}
-			if srv.readinessFunc() != nil {
+			if srv.readinessFunc(ctx) != nil {
 				o.Observe(0)
 				return nil
 			}
@@ -122,7 +122,7 @@ func New(
 // whether this component is ready to serve traffic. If fn returns an error
 // the endpoint responds 503; if nil it responds 200.
 func (s *Server) SetReadinessFunc(
-	fn func() error,
+	fn func(context.Context) error,
 ) {
 	s.readinessFunc = fn
 }

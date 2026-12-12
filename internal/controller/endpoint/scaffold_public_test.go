@@ -20,6 +20,7 @@
 package endpoint_test
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -147,7 +148,12 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			})
 			root := s.checkout(allGo)
 
-			files, err := endpoint.Scaffold(root, "widget", "Widgets of the controller")
+			files, err := endpoint.Scaffold(
+				context.Background(),
+				root,
+				"widget",
+				"Widgets of the controller",
+			)
 			s.Require().NoError(err)
 
 			tc.validateFunc(root, files)
@@ -260,7 +266,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 		s.Run(tc.name, func() {
 			root := tc.setup()
 
-			_, err := endpoint.Scaffold(root, tc.gname, tc.doc)
+			_, err := endpoint.Scaffold(context.Background(), root, tc.gname, tc.doc)
 
 			s.ErrorContains(err, tc.wantErr)
 		})

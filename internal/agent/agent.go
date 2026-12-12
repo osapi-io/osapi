@@ -21,6 +21,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -92,7 +93,7 @@ func New(
 
 // IsReady returns nil when the agent is ready to process jobs,
 // or an error describing why it is not.
-func (a *Agent) IsReady() error {
+func (a *Agent) IsReady(_ context.Context) error {
 	a.lifecycleMu.Lock()
 	ctx := a.ctx
 	a.lifecycleMu.Unlock()

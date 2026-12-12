@@ -500,7 +500,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			wantErr: "resolve the agent's identity: machine-id not found",
 			stopFunc: func(a *agent.Agent) {
 				// The agent did not start: the identity failed.
-				err := a.IsReady()
+				err := a.IsReady(context.Background())
 				s.Error(err)
 
 				// No stopped event: the mock job client has no
@@ -548,7 +548,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			wantErr: "PKI enrollment:",
 			stopFunc: func(a *agent.Agent) {
 				// The agent did not start: the PKI enrollment failed.
-				err := a.IsReady()
+				err := a.IsReady(context.Background())
 				s.Error(err)
 			},
 		},
@@ -634,7 +634,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			wantErr: "a preflight check failed, so the agent cannot start",
 			stopFunc: func(a *agent.Agent) {
 				// Agent should not have started consumers, so IsReady fails.
-				err := a.IsReady()
+				err := a.IsReady(context.Background())
 				s.Error(err)
 			},
 		},
@@ -825,7 +825,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				read := make(chan struct{})
 				go func() {
 					defer close(read)
-					_ = a.IsReady()
+					_ = a.IsReady(context.Background())
 				}()
 				s.Require().NoError(a.Start())
 				<-read
@@ -847,7 +847,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			a := tt.setupFunc()
-			tt.validateFunc(a.IsReady())
+			tt.validateFunc(a.IsReady(context.Background()))
 		})
 	}
 }

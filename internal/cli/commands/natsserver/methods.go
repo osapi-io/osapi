@@ -115,6 +115,6 @@ func Components(
 
 // ready is the readiness of the NATS server: New returns it running, so it
 // is ready while the process runs.
-func ready() error {
+func ready(context.Context) error {
 	return nil
 }

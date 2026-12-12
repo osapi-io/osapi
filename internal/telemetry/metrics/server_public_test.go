@@ -396,7 +396,7 @@ func (s *ServerPublicTestSuite) TestComponentUpGauge() {
 
 	tests := []struct {
 		name          string
-		readinessFunc func() error
+		readinessFunc func(context.Context) error
 		validateFunc  func(string)
 	}{
 		{
@@ -410,7 +410,7 @@ func (s *ServerPublicTestSuite) TestComponentUpGauge() {
 		},
 		{
 			name:          "reports 1 when readiness func returns nil",
-			readinessFunc: func() error { return nil },
+			readinessFunc: func(context.Context) error { return nil },
 			validateFunc: func(body string) {
 				for _, want := range []string{"osapi_component_up", "} 1"} {
 					s.Contains(body, want)
@@ -419,7 +419,7 @@ func (s *ServerPublicTestSuite) TestComponentUpGauge() {
 		},
 		{
 			name:          "reports 0 when readiness func returns error",
-			readinessFunc: func() error { return errors.New("fail") },
+			readinessFunc: func(context.Context) error { return errors.New("fail") },
 			validateFunc: func(body string) {
 				for _, want := range []string{"osapi_component_up", "} 0"} {
 					s.Contains(body, want)

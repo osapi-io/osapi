@@ -79,11 +79,11 @@ func Get(
 
 // Create writes a new reconciler into the checkout of d.Dir.
 func Create(
-	_ context.Context,
+	ctx context.Context,
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	files, err := reconciler.Scaffold(d.Dir, in.Name, in.Description)
+	files, err := reconciler.Scaffold(ctx, d.Dir, in.Name, in.Description)
 	if err != nil {
 		return CreateOutput{}, err
 	}

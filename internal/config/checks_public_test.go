@@ -21,6 +21,7 @@
 package config_test
 
 import (
+	"context"
 	"errors"
 	"go/ast"
 	"go/parser"
@@ -165,7 +166,13 @@ func (s *ChecksPublicTestSuite) TestValueProblems() {
 	err := errors.New("not a validation error")
 	s.Equal(
 		[]config.Problem{{Rule: config.RuleValue, Message: "not a validation error"}},
-		config.ValueProblems(err, config.RuleValue, reflect.TypeFor[keyed](), ""),
+		config.ValueProblems(
+			context.Background(),
+			err,
+			config.RuleValue,
+			reflect.TypeFor[keyed](),
+			"",
+		),
 	)
 }
 

@@ -193,7 +193,7 @@ func ResolveReferences(
 		}
 		if f.validate != "" {
 			if err := v.Var(string(value), f.validate); err != nil {
-				return fmt.Errorf("%s: the value of %s %s", f.key, ref, broken(err))
+				return fmt.Errorf("%s: the value of %s %s", f.key, ref, broken(ctx, err))
 			}
 		}
 		f.value.SetString(string(value))
@@ -205,12 +205,13 @@ func ResolveReferences(
 // broken tells which rule err says that a value breaks, with no value.
 // Var gives ValidationErrors for a string, which is never an invalid value.
 func broken(
+	ctx context.Context,
 	err error,
 ) string {
 	var errs validator.ValidationErrors
 	_ = errors.As(err, &errs)
 	msg := fmt.Sprintf("breaks its rule %q", errs[0].Tag())
-	if hint := validation.Hint(context.Background(), errs[0]); hint != "" {
+	if hint := validation.Hint(ctx, errs[0]); hint != "" {
 		msg += ": " + hint
 	}
 

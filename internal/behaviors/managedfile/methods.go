@@ -63,7 +63,7 @@ func Update(
 	if err := absolute(in.Path); err != nil {
 		return Result{}, err
 	}
-	f, err := file(in)
+	f, err := file(ctx, in)
 	if err != nil {
 		return Result{}, err
 	}
@@ -159,6 +159,7 @@ func absolute(
 // file is in as a File: its mode parsed, and its owner and group checked,
 // since they reach chown.
 func file(
+	ctx context.Context,
 	in UpdateInput,
 ) (File, error) {
 	f := File{
@@ -181,7 +182,7 @@ func file(
 	}
 	for _, name := range []string{in.Owner, in.Group} {
 		// The rule of the account_name tag of UpdateInput: one rule.
-		if _, ok := validation.Var(context.Background(), name, "omitempty,account_name"); !ok {
+		if _, ok := validation.Var(ctx, name, "omitempty,account_name"); !ok {
 			return File{}, fmt.Errorf("invalid owner or group %q", name)
 		}
 	}

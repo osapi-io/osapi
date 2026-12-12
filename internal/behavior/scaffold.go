@@ -63,6 +63,7 @@ var scaffoldName = pattern.New(`^[a-z][a-z0-9]*$`)
 // definition, host.Require in the builder and a field of the provider. The
 // author then writes the behavior.Call of each, which the tests ask for.
 func Scaffold(
+	ctx context.Context,
 	root string,
 	name string,
 	goPackage string,
@@ -149,7 +150,7 @@ func Scaffold(
 		p := filepath.Join(root, f.rel)
 		err := hostFS.MkdirAll(filepath.Dir(p), 0o755)
 		if err == nil {
-			err = atomicfile.Write(context.Background(), hostFS, p, f.data, 0o644)
+			err = atomicfile.Write(ctx, hostFS, p, f.data, 0o644)
 		}
 		if err != nil {
 			_ = hostFS.RemoveAll(filepath.Join(root, dir))

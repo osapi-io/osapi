@@ -21,6 +21,7 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 
@@ -39,6 +40,7 @@ const vaultsKey = "controller.secrets.vaults"
 // its type does not take or whose values break their rules, and a spec that
 // the check of its type refuses.
 func vaultProblems(
+	ctx context.Context,
 	v *validator.Validate,
 	specs []vault.Spec,
 ) []Problem {
@@ -89,7 +91,7 @@ func vaultProblems(
 		}
 		if err := v.Struct(cfg); err != nil {
 			problems = append(problems, valueProblems(
-				err, RuleVault, t.Config, fmt.Sprintf("%s[%d].config", vaultsKey, i),
+				ctx, err, RuleVault, t.Config, fmt.Sprintf("%s[%d].config", vaultsKey, i),
 			)...)
 		}
 		if err := t.Check(spec); err != nil {

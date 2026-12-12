@@ -42,7 +42,7 @@ func (sick) CheckHealth(context.Context) error              { return errors.New(
 func (sick) SubComponents() map[string]job.SubComponentInfo { return nil }
 
 func (s *MethodsTestSuite) TestReadiness() {
-	s.EqualError(readiness(sick{})(), "no KV")
+	s.EqualError(readiness(sick{})(context.Background()), "no KV")
 }
 
 func TestMethodsTestSuite(
