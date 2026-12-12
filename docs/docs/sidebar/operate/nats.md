@@ -157,6 +157,18 @@ Do these steps on the host of NATS and the controller.
    again. The store holds the admissions, the vault, the jobs and the audit log,
    so each agent joins again and each vault value is written again.
 
+1. As an option, give the server a name in `nats.server.name`. Each client reads
+   it as the server that it is on. Empty is the host name. Without a name, NATS
+   names the server by its ID, which it makes again at each start. NATS refuses
+   a name with a space, and `osapi config validate` refuses it first. A new name
+   keeps the store:
+
+   ```yaml
+   nats:
+     server:
+       name: nats-1
+   ```
+
 1. Install NATS as a service, as root, with the controller and the agent of this
    host. NATS makes osapi's streams and buckets when it starts:
 

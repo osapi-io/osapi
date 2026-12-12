@@ -284,6 +284,24 @@ func (s *ConfigPublicTestSuite) TestValidate() {
 			},
 		},
 		{
+			name: "when the name of the NATS server has a space fails",
+			config: closedSet(func(c *config.Config) {
+				c.NATS.Server.Name = "my hub"
+			}),
+			validateFunc: func(err error) {
+				s.ErrorContains(err, `nats.server.name breaks its rule "excludes= "`)
+			},
+		},
+		{
+			name: "when the NATS server has a name with no space passes",
+			config: closedSet(func(c *config.Config) {
+				c.NATS.Server.Name = "hub.example.com"
+			}),
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
 			name: "when an nkey role is outside the set fails",
 			config: closedSet(
 				func(c *config.Config) { c.NATS.Server.Auth.NKeyRoles = map[string]string{"UABC": "bogus"} },
