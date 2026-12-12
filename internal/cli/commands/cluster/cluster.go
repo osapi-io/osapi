@@ -29,7 +29,7 @@ var Group = command.Register(command.Define(
 	"cluster", "Install osapi on the hosts of a cluster file over SSH",
 	command.Uses[Deps](),
 	command.Method[ApplyInput, ApplyOutput]("apply").
-		Short("Install osapi on each host of a cluster file that has no agent").
+		Short("Install or update osapi on each host of a cluster file").
 		Long("Run this on your computer. It reads the cluster file, checks it, and\n"+
 			"connects to each host over SSH as the user of the file, with its key\n"+
 			"and then the keys of the SSH agent at SSH_AUTH_SOCK. With no key in\n"+
@@ -48,9 +48,11 @@ var Group = command.Register(command.Define(
 			"runs osapi install --agent with a join token of one use, which goes on\n"+
 			"the standard input of the session, never in a file or an argument. Each\n"+
 			"install gets the labels and the privileged behaviors of its host, and\n"+
-			"the tracing of the file, with its TLS. A host that has the config of an\n"+
-			"agent is skipped, so a second run installs only a new host. It prints\n"+
-			"the URL and the admin token.").
+			"the tracing of the file, with its TLS. On a host that has the config of\n"+
+			"an agent, it runs the install again with no join token. Thus a second\n"+
+			"run gives each host the build of this run, and the install restarts\n"+
+			"each component whose binary changed.\n"+
+			"It prints the URL and the admin token.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
 		Fails("no cluster file", ApplyInput{}).

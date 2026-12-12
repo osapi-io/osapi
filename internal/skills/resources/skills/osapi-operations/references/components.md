@@ -30,8 +30,10 @@ the key directory of NATS. Install each other agent with a join string
 over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
 the file needs sudo with no password. It runs `osapi install --url` on the host
 of the controller, and `osapi install --agent` with a join token of one use on
-each other host. A host with the config of an agent is skipped, so a second run
-installs only a new host. It prints the URL and an admin token:
+each other host. On a host with the config of an agent, it runs the install
+again with no join token. Thus a second run gives each host the build of this
+run, and restarts each component whose binary changed. It prints the URL and an
+admin token:
 
 ```yaml
 url: https://ops.example.com

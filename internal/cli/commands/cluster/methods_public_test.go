@@ -352,7 +352,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when each host has the config of an agent, a second run installs nothing",
+			name: "when each host has the config of an agent, a second run installs it again " +
+				"with no join token",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true},
 				"192.0.2.11": {agent: true},
@@ -360,13 +361,42 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal("admin-token", out.Token)
-				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
-				s.Equal(cluster.HostSkipped, out.Hosts[1].State)
-				for _, h := range hosts {
-					for _, cmd := range h.got {
-						s.NotContains(cmd, " install ")
-					}
+				s.Equal(cluster.HostUpdated, out.Hosts[0].State)
+				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
+				ctrl, agent := hosts["192.0.2.10"], hosts["192.0.2.11"]
+				s.Contains(
+					ctrl.got,
+					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
+				)
+				s.Contains(
+					agent.got,
+					"sudo -n /usr/local/bin/osapi install --agent --labels group=web",
+				)
+				for _, cmd := range ctrl.got {
+					s.NotContains(cmd, "join token create")
 				}
+			},
+		},
+		{
+			name: "when a host with an agent has an older build, it gets this build and the install",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {
+					agent: true,
+					sum:   sha256Hex("an older build") + "  /usr/local/bin/osapi\n",
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				agent := hosts["192.0.2.11"]
+				s.Equal("osapi binary", agent.stdin[upload])
+				s.Equal(
+					[]string{
+						upload,
+						"sudo -n /usr/local/bin/osapi install --agent --labels group=web",
+					},
+					agent.got[len(agent.got)-2:],
+				)
 			},
 		},
 		{
