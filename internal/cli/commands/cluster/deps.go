@@ -35,9 +35,16 @@ type Deps struct {
 	FS avfs.VFS
 	// Home is the home directory of the user, for a path that starts with ~/.
 	Home string
-	// Dial connects to address as user, with key, a PEM, over SSH. The key
-	// of the host must be in ~/.ssh/known_hosts.
-	Dial func(ctx context.Context, address string, user string, key []byte) (Shell, error)
+	// Dial connects to address as user, with key, a PEM, over SSH, through
+	// each jump host of via. The key of the host, and of each jump host,
+	// must be in ~/.ssh/known_hosts.
+	Dial func(
+		ctx context.Context,
+		address string,
+		user string,
+		key []byte,
+		via ...sshexec.Hop,
+	) (Shell, error)
 	// Binary is the path of this binary.
 	Binary func() (string, error)
 	// Version is the version of this binary, its commit and its platform,

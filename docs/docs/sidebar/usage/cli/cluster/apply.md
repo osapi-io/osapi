@@ -3,17 +3,18 @@
 Install osapi on each host of a cluster file that has no agent.
 
 Run this on your computer. It reads the cluster file, checks it, and connects to
-each host over SSH as the user of the file, with its key. The key of each host
-must be in ~/.ssh/known_hosts, and the user needs sudo with no password. It
-copies osapi of this build to a host that does not have it: this binary, or for
-a host of another OS or CPU the path of binaries in the file, or else the binary
-of the release of this build. The checksums.txt of the same release finds a
-damaged download. It does not prove who made the release. On the host of the
-controller it runs osapi install --url, and makes an admin token. On each other
-host it runs osapi install --agent with a join token of one use, which goes on
-the standard input of the session, never in a file or an argument. A host that
-has the config of an agent is skipped, so a second run installs only a new host.
-It prints the URL and the admin token.
+each host over SSH as the user of the file, with its key. With ssh.jump, it goes
+through that jump host to each host, as ProxyJump of OpenSSH does. The key of
+each host, and of the jump host, must be in ~/.ssh/known_hosts, and the user
+needs sudo with no password. It copies osapi of this build to a host that does
+not have it: this binary, or for a host of another OS or CPU the path of
+binaries in the file, or else the binary of the release of this build. The
+checksums.txt of the same release finds a damaged download. It does not prove
+who made the release. On the host of the controller it runs osapi install --url,
+and makes an admin token. On each other host it runs osapi install --agent with
+a join token of one use, which goes on the standard input of the session, never
+in a file or an argument. A host that has the config of an agent is skipped, so
+a second run installs only a new host. It prints the URL and the admin token.
 
 ```bash
 osapi cluster apply [flags]
@@ -64,9 +65,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                  | Default |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user and the private key; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU (required) |         |
+| Flag     | Description                                                                                                                                                                                                                               | Default |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; hosts, each with its address, its roles and its labels; and binaries, a path for each platform of another OS or CPU (required) |         |
 
 ## Global flags
 

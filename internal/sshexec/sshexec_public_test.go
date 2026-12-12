@@ -32,6 +32,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -49,6 +50,8 @@ type SSHExecPublicTestSuite struct {
 	key        []byte
 	knownHosts string
 	listener   net.Listener
+	// ended gets one value for each connection to the server that ends.
+	ended chan struct{}
 	// rsaKey is the RSA key of the host.
 	rsaKey ssh.PublicKey
 }
@@ -95,7 +98,26 @@ func (s *SSHExecPublicTestSuite) SetupTest() {
 	cfg.AddHostKey(hostSigner)
 	cfg.AddHostKey(ecdsaSigner)
 	cfg.AddHostKey(rsaSigner)
-	go serve(s.listener, cfg)
+	s.ended = make(chan struct{}, 8)
+	go serve(s.listener, cfg, s.ended)
+}
+
+// SetupSubTest gives each row a server of its own, because a row can close
+// it.
+func (s *SSHExecPublicTestSuite) SetupSubTest() {
+	s.SetupTest()
+}
+
+func (s *SSHExecPublicTestSuite) TearDownSubTest() {
+	s.TearDownTest()
+}
+
+// localhost is the address of the server by a name that known_hosts does
+// not have.
+func (s *SSHExecPublicTestSuite) localhost() string {
+	_, port, _ := net.SplitHostPort(s.addr)
+
+	return net.JoinHostPort("localhost", port)
 }
 
 func (s *SSHExecPublicTestSuite) TearDownTest() {
@@ -104,10 +126,12 @@ func (s *SSHExecPublicTestSuite) TearDownTest() {
 
 // serve answers each connection of l: an exec of cat copies its standard
 // input to its output, fail writes to its standard error and exits 3, hang
-// ends after a second, and the server refuses refuse.
+// ends after a second, and the server refuses refuse. As a jump host, it
+// connects a direct-tcpip channel to its address.
 func serve(
 	l net.Listener,
 	cfg *ssh.ServerConfig,
+	ended chan<- struct{},
 ) {
 	for {
 		conn, err := l.Accept()
@@ -115,12 +139,21 @@ func serve(
 			return
 		}
 		go func() {
-			_, chans, reqs, err := ssh.NewServerConn(conn, cfg)
+			sc, chans, reqs, err := ssh.NewServerConn(conn, cfg)
 			if err != nil {
 				return
 			}
+			go func() {
+				_ = sc.Wait()
+				ended <- struct{}{}
+			}()
 			go ssh.DiscardRequests(reqs)
 			for ch := range chans {
+				if ch.ChannelType() == "direct-tcpip" {
+					go forward(ch)
+
+					continue
+				}
 				c, requests, err := ch.Accept()
 				if err != nil {
 					continue
@@ -154,12 +187,43 @@ func serve(
 	}
 }
 
+// forward connects ch, a direct-tcpip channel, to the address that it
+// names, and refuses it when nothing listens there.
+func forward(
+	ch ssh.NewChannel,
+) {
+	var to struct {
+		Host     string
+		Port     uint32
+		FromHost string
+		FromPort uint32
+	}
+	_ = ssh.Unmarshal(ch.ExtraData(), &to)
+	conn, err := net.Dial("tcp", net.JoinHostPort(to.Host, strconv.Itoa(int(to.Port))))
+	if err != nil {
+		_ = ch.Reject(ssh.ConnectionFailed, err.Error())
+
+		return
+	}
+	c, reqs, err := ch.Accept()
+	if err != nil {
+		_ = conn.Close()
+
+		return
+	}
+	go ssh.DiscardRequests(reqs)
+	go func() { _, _ = io.Copy(c, conn); _ = c.Close() }()
+	_, _ = io.Copy(conn, c)
+	_ = conn.Close()
+}
+
 func (s *SSHExecPublicTestSuite) TestDial() {
 	tests := []struct {
 		name         string
 		addr         func() string
 		key          func() []byte
 		knownHosts   func() string
+		via          func() []sshexec.Hop
 		validateFunc func(c *sshexec.Client, err error)
 	}{
 		{
@@ -227,6 +291,81 @@ func (s *SSHExecPublicTestSuite) TestDial() {
 				s.ErrorContains(err, "127.0.0.1:22")
 			},
 		},
+		{
+			name: "when the host is behind a jump host whose key is known, a command runs through it",
+			via:  func() []sshexec.Hop { return []sshexec.Hop{{Address: s.addr, User: "bob", Key: s.key}} },
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				res, err := c.Run(s.T().Context(), "cat", []byte("through the hub"))
+				s.Require().NoError(err)
+				s.Equal("through the hub", string(res.Stdout))
+				s.NoError(c.Close())
+			},
+		},
+		{
+			name: "when the host is behind a jump host, Close ends the connection to the jump host too",
+			via:  func() []sshexec.Hop { return []sshexec.Hop{{Address: s.addr, User: "bob", Key: s.key}} },
+			validateFunc: func(c *sshexec.Client, err error) {
+				s.Require().NoError(err)
+				s.Require().NoError(c.Close())
+				// The connection to the host, and the one to the jump host.
+				for range 2 {
+					select {
+					case <-s.ended:
+					case <-time.After(5 * time.Second):
+						s.Fail("a connection is open after Close")
+
+						return
+					}
+				}
+			},
+		},
+		{
+			name: "when the key of the jump host is not in known_hosts, it is refused",
+			via: func() []sshexec.Hop {
+				return []sshexec.Hop{{Address: s.localhost(), User: "bob", Key: s.key}}
+			},
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(
+					err,
+					"ssh to "+s.localhost()+": ssh: handshake failed: knownhosts: key is unknown",
+				)
+			},
+		},
+		{
+			name: "when the key of the host behind the jump host is not in known_hosts, it is refused",
+			addr: s.localhost,
+			via:  func() []sshexec.Hop { return []sshexec.Hop{{Address: s.addr, User: "bob", Key: s.key}} },
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(
+					err,
+					"ssh to "+s.localhost()+": ssh: handshake failed: knownhosts: key is unknown",
+				)
+			},
+		},
+		{
+			name: "when the jump host cannot reach the host, it is the error",
+			addr: func() string {
+				l, err := net.Listen("tcp", "127.0.0.1:0")
+				s.Require().NoError(err)
+				_ = l.Close()
+
+				return l.Addr().String()
+			},
+			via: func() []sshexec.Hop { return []sshexec.Hop{{Address: s.addr, User: "bob", Key: s.key}} },
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "through "+s.addr+": ssh: rejected: connect failed")
+			},
+		},
+		{
+			name: "when the private key of the jump host does not parse, it is the error",
+			via: func() []sshexec.Hop {
+				return []sshexec.Hop{{Address: s.addr, User: "bob", Key: []byte("not a key")}}
+			},
+			validateFunc: func(_ *sshexec.Client, err error) {
+				s.ErrorContains(err, "read the private key of "+s.addr)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -241,7 +380,13 @@ func (s *SSHExecPublicTestSuite) TestDial() {
 			if tc.knownHosts != nil {
 				known = tc.knownHosts()
 			}
-			tc.validateFunc(sshexec.Dial(s.T().Context(), addr, "alice", key, known, time.Second))
+			var via []sshexec.Hop
+			if tc.via != nil {
+				via = tc.via()
+			}
+			tc.validateFunc(
+				sshexec.Dial(s.T().Context(), addr, "alice", key, known, time.Second, via...),
+			)
 		})
 	}
 }

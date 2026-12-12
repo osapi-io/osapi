@@ -25,6 +25,18 @@ import "golang.org/x/crypto/ssh"
 // Client is a connection to one host over SSH.
 type Client struct {
 	c *ssh.Client
+	// hops are the connections to the jump hosts that c goes through, the
+	// first one first.
+	hops []*ssh.Client
+}
+
+// Hop is a jump host that a connection goes through, as ProxyJump of
+// OpenSSH: its address, a host or host:port, and the user and the private
+// key, a PEM, of the connection to it.
+type Hop struct {
+	Address string
+	User    string
+	Key     []byte
 }
 
 // Result is what a command gave: its standard output, its standard error

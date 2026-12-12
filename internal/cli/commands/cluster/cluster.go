@@ -32,8 +32,10 @@ var Group = command.Register(command.Define(
 		Short("Install osapi on each host of a cluster file that has no agent").
 		Long("Run this on your computer. It reads the cluster file, checks it, and\n"+
 			"connects to each host over SSH as the user of the file, with its key.\n"+
-			"The key of each host must be in ~/.ssh/known_hosts, and the user needs\n"+
-			"sudo with no password. It copies osapi of this build to a host that\n"+
+			"With ssh.jump, it goes through that jump host to each host, as\n"+
+			"ProxyJump of OpenSSH does. The key of each host, and of the jump host,\n"+
+			"must be in ~/.ssh/known_hosts, and the user needs sudo with no\n"+
+			"password. It copies osapi of this build to a host that\n"+
 			"does not have it: this binary, or for a host of another OS or CPU the\n"+
 			"path of binaries in the file, or else the binary of the release of this\n"+
 			"build. The checksums.txt of the same release finds a damaged download.\n"+
