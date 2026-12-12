@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { StatCard } from "@/components/ui/stat-card";
+import { FailedJobsCard } from "@/components/domain/failed-jobs-card";
 import { useAuth } from "@/hooks/use-auth";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
@@ -122,20 +123,7 @@ export function Dashboard() {
               />
             )}
             {health.jobs && (
-              <StatCard
-                label="Failed jobs"
-                to={
-                  canCall("GetJobs") ? "/admin/jobs?status=failed" : undefined
-                }
-                value={<Count n={health.jobs.failed} kind="failed" bare />}
-                detail={
-                  <>
-                    of {health.jobs.total}:{" "}
-                    <Count n={health.jobs.completed} kind="completed" />,{" "}
-                    <Count n={health.jobs.submitted} kind="submitted" />
-                  </>
-                }
-              />
+              <FailedJobsCard jobs={health.jobs} canList={canCall("GetJobs")} />
             )}
             {health.jobs && (
               <StatCard

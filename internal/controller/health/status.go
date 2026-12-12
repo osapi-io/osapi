@@ -369,6 +369,7 @@ func (h *Health) populateMetrics(
 			Processing: jobStats.Processing,
 			Completed:  jobStats.Completed,
 			Failed:     jobStats.Failed,
+			NotFound:   jobStats.NotFound,
 			DLQ:        jobStats.DLQ,
 		}
 	}
