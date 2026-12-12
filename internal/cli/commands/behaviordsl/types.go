@@ -133,7 +133,7 @@ type OpenAPIOutput struct {
 // for.
 type PrivilegesInput struct {
 	Name     string `json:"name"               validate:"required"  doc:"The behavior, from osapi dsl behavior list"`
-	Platform string `json:"platform,omitempty" validate:"omitempty" doc:"The platform, such as debian or suse. Empty is the platform of this host"`
+	Platform string `json:"platform,omitempty" validate:"omitempty" doc:"The platform, such as debian or suse. Empty is the platform of this host, or linux on a Mac"`
 }
 
 // PrivilegesOutput is what enabling a behavior grants on a platform: its

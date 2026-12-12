@@ -105,6 +105,15 @@ func (s *PlatformPublicTestSuite) TestProvider() {
 			want: testProvider{prefix: "web-01"},
 		},
 		{
+			name:     "when only linux is declared, darwin gets none",
+			declared: "linux",
+			platform: "darwin",
+			host:     host.Host{},
+			build: func(host.Host) (testProvider, error) {
+				return testProvider{}, nil
+			},
+		},
+		{
 			name:     "when the platform is declared, its builder gets the host",
 			platform: "debian",
 			host:     host.Host{Hostname: func() string { return "web-01" }},
@@ -322,6 +331,15 @@ func (s *PlatformPublicTestSuite) TestOn() {
 			serves:     "suse",
 			wantServes: false,
 			wantOnHost: true,
+		},
+		{
+			name:       "when only linux is declared and the host is darwin",
+			platforms:  []behavior.PlatformName{"linux"},
+			host:       "darwin",
+			wantRuns:   true,
+			serves:     "linux",
+			wantServes: true,
+			wantOnHost: false,
 		},
 		{
 			name:       "when On names a platform with no provider",
