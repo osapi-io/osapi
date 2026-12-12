@@ -53,7 +53,8 @@ type DockerCreateInput struct {
 	// Start the container once it is created.
 	AutoStart bool `json:"auto_start,omitempty"`
 
-	// The command, in place of the image's own.
+	// The command, in place of the image's own. A record keeps only the length and
+	// the SHA-256 of its JSON.
 	Command []string `json:"command,omitempty"`
 
 	// The hostname inside the container. Each label, between the dots, has 1 to 63
@@ -139,7 +140,8 @@ type DockerExecInput struct {
 	// The name of the path: the container's name or ID.
 	Name string `json:"-"`
 
-	// The command and its arguments.
+	// The command and its arguments. A record keeps only the length and the
+	// SHA-256 of its JSON.
 	Command []string `json:"command"`
 
 	// Environment variables for the command. A secret: a reference,

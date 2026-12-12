@@ -252,7 +252,7 @@ A `string`, one of `running`, `stopped`, `all`.
 | Field               | Type                | Description                                                                                                                                     |
 | ------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AutoStart`         | `bool`              | Start the container once it is created.                                                                                                         |
-| `Command`           | `[]string`          | The command, in place of the image's own.                                                                                                       |
+| `Command`           | `[]string`          | The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON.                                           |
 | `ContainerHostname` | `string`            | The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. |
 | `DNS`               | `[]string`          | The DNS servers of the container.                                                                                                               |
 | `Env`               | `map[string]string` | The environment variables of the container. A secret: a reference, secret://<vault>/<key>, or the value.                                        |
@@ -285,7 +285,7 @@ A `string`, one of `running`, `stopped`, `all`.
 | Field        | Type                | Description                                                                                         |
 | ------------ | ------------------- | --------------------------------------------------------------------------------------------------- |
 | `Name`       | `string`            | The name of the path. The container's name or ID.                                                   |
-| `Command`    | `[]string`          | The command and its arguments.                                                                      |
+| `Command`    | `[]string`          | The command and its arguments. A record keeps only the length and the SHA-256 of its JSON.          |
 | `Env`        | `map[string]string` | Environment variables for the command. A secret: a reference, secret://<vault>/<key>, or the value. |
 | `WorkingDir` | `string`            | The directory the command runs in.                                                                  |
 

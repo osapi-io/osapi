@@ -8,7 +8,7 @@ import type { DockerExecRequestEnv } from './dockerExecRequestEnv';
 
 export interface DockerExecRequest {
   /**
-     * The command and its arguments
+     * The command and its arguments. A record keeps only the length and the SHA-256 of its JSON
      * @minItems 1
      */
   command: string[];

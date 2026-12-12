@@ -37,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
+	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	jobgroup "github.com/osapi-io/osapi/internal/controller/endpoints/job"
@@ -326,6 +327,28 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Equal("(11 bytes, sha256 "+
 					"d08e644fd55ce07ba6e7b030e5cdd5181ec48150a490dd6af8231825beebcaae)",
 					data["command"])
+				body, err := json.Marshal(got)
+				s.Require().NoError(err)
+				s.NotContains(string(body), "marker")
+			},
+		},
+		{
+			name: "when the job ran docker exec, its answer holds no part of the command",
+			setup: func() {
+				qj := queued()
+				qj.Operation = map[string]any{
+					"type": "behavior.docker.exec",
+					"data": map[string]any{
+						"name": "web", "command": []any{"sh", "-c", "echo marker"},
+					},
+				}
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(got jobgroup.DetailResponse, err error) {
+				s.Require().NoError(err)
+				data, _ := got.Operation.Data.(map[string]any)
+				s.Equal("web", data["name"])
+				s.Contains(data["command"], "sha256")
 				body, err := json.Marshal(got)
 				s.Require().NoError(err)
 				s.NotContains(string(body), "marker")

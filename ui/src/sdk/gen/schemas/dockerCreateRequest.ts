@@ -9,7 +9,7 @@ import type { DockerCreateRequestEnv } from './dockerCreateRequestEnv';
 export interface DockerCreateRequest {
   /** Start the container once it is created */
   auto_start?: boolean;
-  /** The command, in place of the image's own */
+  /** The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON */
   command?: string[];
   /**
      * The hostname inside the container. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.

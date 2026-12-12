@@ -37,11 +37,11 @@ type GetInput struct {
 
 // CreateInput is create's input.
 type CreateInput struct {
-	Name      string                  `json:"name"                         validate:"required,container_id,max=255"        doc:"The container's name"                                                                  telemetry:"attr"`
+	Name      string                  `json:"name"                         validate:"required,container_id,max=255"        doc:"The container's name"                                                                                 telemetry:"attr"`
 	Image     string                  `json:"image"                        validate:"required,image_ref,max=512"           doc:"The image to run, such as alpine:3.20; docker pulls it when the host does not have it"`
 	HostName  string                  `json:"container_hostname,omitempty" validate:"omitempty,dns_name,max=253"           doc:"The hostname inside the container"`
 	DNS       []string                `json:"dns,omitempty"                validate:"omitempty,dive,ip"                    doc:"The DNS servers of the container"`
-	Command   []string                `json:"command,omitempty"            validate:"omitempty"                            doc:"The command, in place of the image's own"`
+	Command   []string                `json:"command,omitempty"            validate:"omitempty"                            doc:"The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON"                  audit:"digest"`
 	Env       map[string]secret.Value `json:"env,omitempty"                validate:"omitempty,dive,keys,env_name,endkeys" doc:"The environment variables of the container"`
 	Ports     []string                `json:"ports,omitempty"              validate:"omitempty,dive,port_mapping"          doc:"The published ports, each host:container, such as 8080:80"`
 	Volumes   []string                `json:"volumes,omitempty"            validate:"omitempty,dive,volume_mapping"        doc:"The bind mounts, each host:container, such as /srv/data:/data"`
@@ -67,7 +67,7 @@ type StopInput struct {
 // ExecInput is exec's input.
 type ExecInput struct {
 	Name       string                  `json:"name"                  validate:"required,container_id,max=255"        doc:"The container's name or ID"`
-	Command    []string                `json:"command"               validate:"required,min=1"                       doc:"The command and its arguments"`
+	Command    []string                `json:"command"               validate:"required,min=1"                       doc:"The command and its arguments. A record keeps only the length and the SHA-256 of its JSON" audit:"digest"`
 	Env        map[string]secret.Value `json:"env,omitempty"         validate:"omitempty,dive,keys,env_name,endkeys" doc:"Environment variables for the command"`
 	WorkingDir string                  `json:"working_dir,omitempty" validate:"omitempty,startswith=/"               doc:"The directory the command runs in"`
 }
