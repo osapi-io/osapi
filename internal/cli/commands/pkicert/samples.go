@@ -34,7 +34,7 @@ var (
 		Names:       []string{"localhost", "controller.example.com", "127.0.0.1"},
 		Expires:     time.Date(2031, 11, 25, 12, 0, 0, 0, time.UTC),
 		DaysLeft:    new(1825),
-		Fingerprint: "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
+		Fingerprint: "SHA256:6a0e2c4b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a2c",
 		Key:         "ECDSA P-256",
 		Signature:   "ECDSA-SHA256",
 		FIPS:        new(true),

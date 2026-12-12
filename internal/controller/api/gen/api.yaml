@@ -12694,7 +12694,7 @@ components:
           type: array
         current:
           description: The fingerprint of the key that the controller signs jobs with.
-          example: SHA256:1f53dea6
+          example: SHA256:9c1f2e3d
           type: string
         next:
           description: The fingerprint of the key that the controller switches to. Empty when no rotation is in progress.
