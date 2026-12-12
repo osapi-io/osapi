@@ -175,10 +175,19 @@ arguments no shape holds is a privileged step that builds the argument vector
 from its typed input. Each path that the root program reads as input is in
 Reads, and the agent does not write it. A read never runs a program as root;
 only a write, an action or a privileged step does. Each shape is safe when the
-agent's own checks are skipped.
+agent's own checks are skipped. The order of preference, for each operation that
+needs privilege: work in Go as the agent first, such as the ICMP socket of
+connectivity in place of ping; then a declared call; then a privileged step;
+then RootEquivalent(). A program that changes its SELinux domain when it starts,
+such as dnf or chronyc, needs its domain in transitions of
+internal/securitypolicy: without it, SELinux refuses the change under
+NoNewPrivileges. A confined program cannot use the files of the broker: SELinux
+denied ping its input and output files. Only a host with SELinux shows either
+fault.
 
 Use: For each program that needs root, once for each shape of its arguments,
-such as Root("netplan", "apply").
+such as Root("netplan", "apply"), when the work cannot be done in Go as the
+agent.
 
 ### `Lit(s), OneOf(values...), Class(set, n, m) and Arg(segments...)`
 
@@ -227,7 +236,11 @@ privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit, with the input
 as JSON on standard input, and writes one record of each request to the journal
 of the host, with a Secret field as its length. A file that a behavior writes
 through managedfile goes through the steps of managedfile.Steps, declared by the
-behavior with its own paths, and managedfile.Through.
+behavior with its own paths, and managedfile.Through. The order of preference:
+work in Go as the agent first, then a declared call of Root, then a privileged
+step, then RootEquivalent(). A program that the step runs and that changes its
+SELinux domain when it starts, such as dnf, needs its domain in transitions of
+internal/securitypolicy.
 
 Use: For work that no shape of Root makes safe, such as a write of a file in a
 directory that root owns, a signal, or a command line that the step builds from
