@@ -66,82 +66,151 @@ func (s *NatsJWTPublicTestSuite) TestMint() {
 	s.Require().NoError(err)
 	seed, pub, err := natsjwt.NewUser()
 	s.Require().NoError(err)
-	s.True(strings.HasPrefix(string(seed), "SU"))
 
-	expires := time.Now().Add(time.Hour).Truncate(time.Second)
-	token, err := signer.Mint(pub, "m-1", bus.Permissions{
-		Publish:   []string{"osapi.join.request"},
-		Subscribe: []string{"_INBOX.>"},
-		Responses: true,
-	}, expires)
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the claims expire, the token has the subject, the name, the permissions and the expiry",
+			validateFunc: func() {
+				expires := time.Now().Add(time.Hour).Truncate(time.Second)
+				token, err := signer.Mint(pub, "m-1", bus.Permissions{
+					Publish:   []string{"osapi.join.request"},
+					Subscribe: []string{"_INBOX.>"},
+					Responses: true,
+				}, expires)
+				s.Require().NoError(err)
 
-	uc, err := jwt.DecodeUserClaims(token)
-	s.Require().NoError(err)
-	s.Equal(pub, uc.Subject)
-	s.Equal("m-1", uc.Name)
-	s.Equal(s.account, uc.IssuerAccount)
-	s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
-	s.Equal(jwt.StringList{"_INBOX.>"}, uc.Sub.Allow)
-	s.NotNil(uc.Resp)
-	s.Equal(expires.Unix(), uc.Expires)
+				uc, err := jwt.DecodeUserClaims(token)
+				s.Require().NoError(err)
+				s.Equal(pub, uc.Subject)
+				s.Equal("m-1", uc.Name)
+				s.Equal(s.account, uc.IssuerAccount)
+				s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
+				s.Equal(jwt.StringList{"_INBOX.>"}, uc.Sub.Allow)
+				s.NotNil(uc.Resp)
+				s.Equal(expires.Unix(), uc.Expires)
+			},
+		},
+		{
+			name: "when the claims do not expire, the token has no expiry and no permission, and a scoped key may sign it",
+			validateFunc: func() {
+				forever, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(forever)
+				s.Require().NoError(err)
+				s.Zero(uc.Expires)
+				s.Nil(uc.Resp)
+				s.True(
+					uc.HasEmptyPermissions(),
+					"a user of a scoped key has no permission or limit",
+				)
+				scope := jwt.NewUserScope()
+				scope.Key = uc.Issuer
+				s.NoError(scope.ValidateScopedSigner(uc), "a scoped key may sign it")
+			},
+		},
+		{
+			name: "when the key is not the public key of a user, it is an error",
+			validateFunc: func() {
+				_, err := signer.Mint("not-a-key", "m-1", bus.Permissions{}, time.Time{})
+				s.ErrorContains(err, "is not a user public key")
+			},
+		},
+		{
+			name: "the creds have the token and the seed of the user",
+			validateFunc: func() {
+				token, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
+				s.Require().NoError(err)
+				s.True(strings.HasPrefix(string(seed), "SU"))
+				creds, err := natsjwt.Creds(token, seed)
+				s.Require().NoError(err)
+				s.Contains(string(creds), token)
+				s.Contains(string(creds), string(seed))
+			},
+		},
+	}
 
-	forever, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
-	s.Require().NoError(err)
-	uc, err = jwt.DecodeUserClaims(forever)
-	s.Require().NoError(err)
-	s.Zero(uc.Expires)
-	s.Nil(uc.Resp)
-	s.True(uc.HasEmptyPermissions(), "a user of a scoped key has no permission or limit")
-	scope := jwt.NewUserScope()
-	scope.Key = uc.Issuer
-	s.NoError(scope.ValidateScopedSigner(uc), "a scoped key may sign it")
-
-	_, err = signer.Mint("not-a-key", "m-1", bus.Permissions{}, time.Time{})
-	s.ErrorContains(err, "is not a user public key")
-
-	creds, err := natsjwt.Creds(token, seed)
-	s.Require().NoError(err)
-	s.Contains(string(creds), token)
-	s.Contains(string(creds), string(seed))
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NatsJWTPublicTestSuite) TestNewCreds() {
 	signer, err := natsjwt.Load(s.keyFile, s.account)
 	s.Require().NoError(err)
-	creds, err := signer.NewCreds(
-		"osapi-join",
-		bus.Permissions{Publish: []string{"a"}},
-		time.Time{},
-	)
-	s.Require().NoError(err)
-	userJWT, err := jwt.ParseDecoratedJWT(creds)
-	s.Require().NoError(err)
-	uc, err := jwt.DecodeUserClaims(userJWT)
-	s.Require().NoError(err)
-	s.Equal("osapi-join", uc.Name)
 
-	_, err = natsjwt.BrokenSigner(s.account).NewCreds("x", bus.Permissions{}, time.Time{})
-	s.Error(err, "a key with no seed cannot sign")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the creds have a token with the name",
+			validateFunc: func() {
+				creds, err := signer.NewCreds(
+					"osapi-join",
+					bus.Permissions{Publish: []string{"a"}},
+					time.Time{},
+				)
+				s.Require().NoError(err)
+				userJWT, err := jwt.ParseDecoratedJWT(creds)
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(userJWT)
+				s.Require().NoError(err)
+				s.Equal("osapi-join", uc.Name)
+			},
+		},
+		{
+			name: "when the key has no seed, it cannot sign",
+			validateFunc: func() {
+				_, err := natsjwt.BrokenSigner(s.account).
+					NewCreds("x", bus.Permissions{}, time.Time{})
+				s.Error(err, "a key with no seed cannot sign")
+			},
+		},
+		{
+			name: "when no user key can be made, it is the error",
+			validateFunc: func() {
+				natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
+					return nil, errors.New("no entropy")
+				})
+				_, err := signer.NewCreds("x", bus.Permissions{}, time.Time{})
+				s.ErrorContains(err, "no entropy")
+			},
+		},
+	}
 
-	natsjwt.SetCreateUser(func() (nkeys.KeyPair, error) {
-		return nil, errors.New("no entropy")
-	})
-	_, err = signer.NewCreds("x", bus.Permissions{}, time.Time{})
-	s.ErrorContains(err, "no entropy")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NatsJWTPublicTestSuite) TestNewSigner() {
-	kp, err := nkeys.CreateAccount()
-	s.Require().NoError(err)
-	signer := natsjwt.NewSigner(kp, s.account)
-	_, pub, err := natsjwt.NewUser()
-	s.Require().NoError(err)
-	token, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
-	s.Require().NoError(err)
-	uc, err := jwt.DecodeUserClaims(token)
-	s.Require().NoError(err)
-	s.Equal(s.account, uc.IssuerAccount)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a signer of a key signs for the account",
+			validateFunc: func() {
+				kp, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				signer := natsjwt.NewSigner(kp, s.account)
+				_, pub, err := natsjwt.NewUser()
+				s.Require().NoError(err)
+				token, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(token)
+				s.Require().NoError(err)
+				s.Equal(s.account, uc.IssuerAccount)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *NatsJWTPublicTestSuite) TestNewUser() {

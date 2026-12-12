@@ -41,8 +41,24 @@ type ResourcesPublicTestSuite struct {
 var frontmatter = regexp.MustCompile(`(?s)\A---\nname: ([a-z0-9-]+)\ndescription: .+?\n---\n`)
 
 func (s *ResourcesPublicTestSuite) TestSkillsHaveFrontmatter() {
-	s.checkFrontmatter(skills.Installed(), "skills")
-	s.checkFrontmatter(skills.Dev(), "dev-skills")
+	tests := []struct {
+		name string
+		fsys fs.FS
+		dir  string
+	}{
+		{
+			name: "each skill that a user installs has front matter",
+			fsys: skills.Installed(),
+			dir:  "skills",
+		},
+		{name: "each skill of a developer has front matter", fsys: skills.Dev(), dir: "dev-skills"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.checkFrontmatter(tc.fsys, tc.dir)
+		})
+	}
 }
 
 func (s *ResourcesPublicTestSuite) checkFrontmatter(

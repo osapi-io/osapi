@@ -648,9 +648,9 @@ doc or the body of a function, the exception covers that function. Put an
 exception for the whole file before the package clause. The check warns for one
 after it, because a blank line can cut the doc of a function off its function.
 `internal/testshape/known.txt` holds the breaks that the repository had when
-each rule came. osapi-io/osapi#2021, osapi-io/osapi#2022 and osapi-io/osapi#1941
-remove them. Remove or change the line of each break that you fix, because the
-check fails for a line that does not match.
+each rule came. osapi-io/osapi#2021 and osapi-io/osapi#2022 remove them. Remove
+or change the line of each break that you fix, because the check fails for a
+line that does not match.
 
 `just example-address-check` finds the address part of the example values rule.
 It fails an address of a private range in a file of the repository: an address

@@ -99,12 +99,27 @@ func (suite *ResponsePublicTestSuite) TestData() {
 }
 
 func (suite *ResponsePublicTestSuite) TestTraceID() {
-	suite.Run("when a response is made without a request has no trace ID", func() {
-		suite.Empty(client.NewResponse("data", nil).TraceID())
-	})
-	suite.Run("when the HTTP response is missing has no trace ID", func() {
-		suite.Empty(client.ExportNewResponse("data", nil, nil).TraceID())
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a response is made without a request has no trace ID",
+			validateFunc: func() {
+				suite.Empty(client.NewResponse("data", nil).TraceID())
+			},
+		},
+		{
+			name: "when the HTTP response is missing has no trace ID",
+			validateFunc: func() {
+				suite.Empty(client.ExportNewResponse("data", nil, nil).TraceID())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestResponsePublicTestSuite(t *testing.T) {

@@ -36,9 +36,21 @@ func TestCertTestSuite(t *testing.T) {
 }
 
 func (suite *CertTestSuite) TestKeyAlgorithm() {
-	suite.Run("a key of an algorithm that FIPS does not approve", func() {
-		got, ok := keyAlgorithm(&x509.Certificate{PublicKeyAlgorithm: x509.DSA})
-		suite.Equal("DSA", got)
-		suite.False(ok)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a key of an algorithm that FIPS does not approve",
+			validateFunc: func() {
+				got, ok := keyAlgorithm(&x509.Certificate{PublicKeyAlgorithm: x509.DSA})
+				suite.Equal("DSA", got)
+				suite.False(ok)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }

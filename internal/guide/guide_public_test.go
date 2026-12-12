@@ -64,17 +64,37 @@ func (s *GuidePublicTestSuite) TestSpecOf() {
 }
 
 func (s *GuidePublicTestSuite) TestSections() {
-	spec := guide.Spec{
-		Kinds: []guide.Kind{{Kind: "option", Title: "Options"}, {Kind: "tag", Title: "Tags"}},
-		Terms: []guide.Term{{Kind: "option", Name: "Node"}, {Kind: "option", Name: "API"}},
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each kind is a section with its terms, and a kind with no term is empty",
+			validateFunc: func() {
+				spec := guide.Spec{
+					Kinds: []guide.Kind{
+						{Kind: "option", Title: "Options"},
+						{Kind: "tag", Title: "Tags"},
+					},
+					Terms: []guide.Term{
+						{Kind: "option", Name: "Node"},
+						{Kind: "option", Name: "API"},
+					},
+				}
+
+				got := spec.Sections()
+				s.Require().Len(got, 2)
+				s.Equal("Options", got[0].Title)
+				s.Len(got[0].Terms, 2)
+				s.Equal("Tags", got[1].Title)
+				s.Empty(got[1].Terms)
+			},
+		},
 	}
 
-	got := spec.Sections()
-	s.Require().Len(got, 2)
-	s.Equal("Options", got[0].Title)
-	s.Len(got[0].Terms, 2)
-	s.Equal("Tags", got[1].Title)
-	s.Empty(got[1].Terms)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *GuidePublicTestSuite) TestChecks() {
@@ -178,20 +198,49 @@ func (s *GuidePublicTestSuite) TestMDX() {
 }
 
 func (s *GuidePublicTestSuite) TestMarkdown() {
-	spec := guide.Spec{
-		Kinds: []guide.Kind{{Kind: "a", Title: "Parts"}, {Kind: "b", Title: "Empty"}},
-		Terms: []guide.Term{
-			{Kind: "a", Name: `Key("field")`, Does: "Puts <it> in the path.", When: "On a get."},
-			{Kind: "a", Name: "json:\"`x`\"", Does: "Names it.", When: "Always."},
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the page has its front matter, a section for each kind with terms, and each term escaped",
+			validateFunc: func() {
+				spec := guide.Spec{
+					Kinds: []guide.Kind{{Kind: "a", Title: "Parts"}, {Kind: "b", Title: "Empty"}},
+					Terms: []guide.Term{
+						{
+							Kind: "a",
+							Name: `Key("field")`,
+							Does: "Puts <it> in the path.",
+							When: "On a get.",
+						},
+						{Kind: "a", Name: "json:\"`x`\"", Does: "Names it.", When: "Always."},
+					},
+				}
+				page := spec.Markdown("Behavior DSL", "The parts.", 2)
+				s.Contains(
+					page,
+					"---\ntitle: Behavior DSL\nsidebar_position: 2\n---\n\n"+guide.Generated+
+						"\n\n# Behavior DSL\n\nThe parts.\n",
+				)
+				s.Contains(page, "\n## Parts\n")
+				s.NotContains(page, "## Empty", "a kind with no term has no section")
+				s.Contains(
+					page,
+					"\n### `Key(\"field\")`\n\nPuts &lt;it&gt; in the path.\n\nUse: On a get.\n",
+				)
+				s.Contains(
+					page,
+					"### `` json:\"`x`\" ``",
+					"a name with a backtick gets a longer fence",
+				)
+			},
 		},
 	}
-	page := spec.Markdown("Behavior DSL", "The parts.", 2)
-	s.Contains(page, "---\ntitle: Behavior DSL\nsidebar_position: 2\n---\n\n"+guide.Generated+
-		"\n\n# Behavior DSL\n\nThe parts.\n")
-	s.Contains(page, "\n## Parts\n")
-	s.NotContains(page, "## Empty", "a kind with no term has no section")
-	s.Contains(page, "\n### `Key(\"field\")`\n\nPuts &lt;it&gt; in the path.\n\nUse: On a get.\n")
-	s.Contains(page, "### `` json:\"`x`\" ``", "a name with a backtick gets a longer fence")
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestGuidePublicTestSuite(t *testing.T) {

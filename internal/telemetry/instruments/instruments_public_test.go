@@ -37,7 +37,21 @@ func TestInstrumentsPublicTestSuite(t *testing.T) {
 }
 
 func (s *InstrumentsPublicTestSuite) TestExported() {
-	s.Equal("osapi_jobs_created_total", instruments.JobsCreated.Exported())
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the name that Prometheus shows",
+			validateFunc: func() {
+				s.Equal("osapi_jobs_created_total", instruments.JobsCreated.Exported())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *InstrumentsPublicTestSuite) TestAll() {
@@ -57,13 +71,40 @@ func (s *InstrumentsPublicTestSuite) TestAll() {
 }
 
 func (s *InstrumentsPublicTestSuite) TestTable() {
-	table := instruments.Table()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is a row for each instrument, under the heading",
+			validateFunc: func() {
+				table := instruments.Table()
 
-	s.True(strings.HasPrefix(table, "| Metric | Type | Labels | Component | Description |\n"))
-	s.Contains(
-		table,
-		"| `osapi_jobs_processed_total` | counter | status | agent | Total jobs processed, by the status of the response: completed, failed, skipped, not_found or pending. |",
-	)
-	s.Contains(table, "| `osapi_component_up` | gauge |  | all |", "no labels is an empty cell")
-	s.Equal(len(instruments.All())+2, strings.Count(table, "\n")+1, "a row for each instrument")
+				s.True(
+					strings.HasPrefix(
+						table,
+						"| Metric | Type | Labels | Component | Description |\n",
+					),
+				)
+				s.Contains(
+					table,
+					"| `osapi_jobs_processed_total` | counter | status | agent | Total jobs processed, by the status of the response: completed, failed, skipped, not_found or pending. |",
+				)
+				s.Contains(
+					table,
+					"| `osapi_component_up` | gauge |  | all |",
+					"no labels is an empty cell",
+				)
+				s.Equal(
+					len(instruments.All())+2,
+					strings.Count(table, "\n")+1,
+					"a row for each instrument",
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

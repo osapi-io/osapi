@@ -54,25 +54,76 @@ func withDelay(
 }
 
 func (s *MethodsPublicTestSuite) TestCreate() {
-	s.Run("when the rescue delay is out of range, it is invalid", func() {
-		_, err := route.Create(context.Background(), s.mock, route.CreateInput(withDelay("5s")))
-		s.ErrorIs(err, behavior.ErrInvalid)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := route.Create(
+					context.Background(),
+					s.mock,
+					route.CreateInput(withDelay("5s")),
+				)
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestUpdate() {
-	s.Run("when the rescue delay is out of range, it is invalid", func() {
-		_, err := route.Update(context.Background(), s.mock, route.UpdateInput(withDelay("11m")))
-		s.ErrorIs(err, behavior.ErrInvalid)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := route.Update(
+					context.Background(),
+					s.mock,
+					route.UpdateInput(withDelay("11m")),
+				)
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestDelete() {
-	s.Run("when the rescue delay is out of range, it is invalid", func() {
-		_, err := route.Delete(context.Background(), s.mock,
-			route.DeleteInput{Name: "osapi0", Destination: "203.0.113.0/24", RescueAfter: "soon"})
-		s.ErrorIs(err, behavior.ErrInvalid)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := route.Delete(
+					context.Background(),
+					s.mock,
+					route.DeleteInput{
+						Name:        "osapi0",
+						Destination: "203.0.113.0/24",
+						RescueAfter: "soon",
+					},
+				)
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) { suite.Run(t, new(MethodsPublicTestSuite)) }

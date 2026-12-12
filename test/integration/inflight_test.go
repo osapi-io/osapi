@@ -89,46 +89,80 @@ func (s *InFlightSuite) applied(
 }
 
 func (s *InFlightSuite) TestJobOutlivesNewLabels() {
-	skipWrite(s.T())
-	host := s.hostname()
-	defer func() {
-		_, stderr, code := runCLI("client", "agent", "config", "update", "--hostname", host)
-		s.T().Log(stderr)
-		s.Zero(code)
-		s.applied(host)
-	}()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the labels of an agent change while a job runs, the job ends with its result",
+			validateFunc: func() {
+				skipWrite(s.T())
+				host := s.hostname()
+				defer func() {
+					_, stderr, code := runCLI(
+						"client",
+						"agent",
+						"config",
+						"update",
+						"--hostname",
+						host,
+					)
+					s.T().Log(stderr)
+					s.Zero(code)
+					s.applied(host)
+				}()
 
-	// The job runs for 14 seconds; the agent applies the new labels at its
-	// next heartbeat, within 10, while the job runs.
-	type result struct {
-		out, stderr string
-		code        int
-	}
-	done := make(chan result, 1)
-	go func() {
-		out, stderr, code := runCLI("client", "node", "command", "exec", "--command", "sleep",
-			"--args", "14", "--timeout", "60", "--target", host, "--json")
-		done <- result{out, stderr, code}
-	}()
-	time.Sleep(time.Second)
-	_, stderr, code := runCLI("client", "agent", "config", "update", "--hostname", host,
-		"--labels", "inflight=1")
-	s.T().Log(stderr)
-	s.Require().Zero(code)
+				// The job runs for 14 seconds; the agent applies the new labels at its
+				// next heartbeat, within 10, while the job runs.
+				type result struct {
+					out, stderr string
+					code        int
+				}
+				done := make(chan result, 1)
+				go func() {
+					out, stderr, code := runCLI(
+						"client",
+						"node",
+						"command",
+						"exec",
+						"--command",
+						"sleep",
+						"--args",
+						"14",
+						"--timeout",
+						"60",
+						"--target",
+						host,
+						"--json",
+					)
+					done <- result{out, stderr, code}
+				}()
+				time.Sleep(time.Second)
+				_, stderr, code := runCLI("client", "agent", "config", "update", "--hostname", host,
+					"--labels", "inflight=1")
+				s.T().Log(stderr)
+				s.Require().Zero(code)
 
-	r := <-done
-	s.T().Logf("%s%s", r.stderr, r.out)
-	s.Require().Zero(r.code)
-	var body struct {
-		Results []map[string]any `json:"results"`
+				r := <-done
+				s.T().Logf("%s%s", r.stderr, r.out)
+				s.Require().Zero(r.code)
+				var body struct {
+					Results []map[string]any `json:"results"`
+				}
+				s.T().Log(r.out)
+				s.Require().NoError(parseJSON(r.out, &body))
+				s.Require().NotEmpty(body.Results)
+				s.T().Logf("the job sent its result: %v", body.Results[0])
+				s.Equal("ok", body.Results[0]["status"])
+				s.T().Log(r.out)
+				s.False(strings.Contains(r.out, "timeout"))
+			},
+		},
 	}
-	s.T().Log(r.out)
-	s.Require().NoError(parseJSON(r.out, &body))
-	s.Require().NotEmpty(body.Results)
-	s.T().Logf("the job sent its result: %v", body.Results[0])
-	s.Equal("ok", body.Results[0]["status"])
-	s.T().Log(r.out)
-	s.False(strings.Contains(r.out, "timeout"))
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestInFlightSuite(t *testing.T) {

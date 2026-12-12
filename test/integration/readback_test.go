@@ -350,14 +350,41 @@ func (s *ReadBackTestSuite) TestFillOut() {
 }
 
 func (s *ReadBackTestSuite) TestUsesOut() {
-	s.True(usesOut(command.Example{Checks: []command.ReadBack{{Flags: "--id {out.id}"}}}))
-	s.True(usesOut(command.Example{Checks: []command.ReadBack{
-		{Fields: []command.Field{{Path: "id", Want: "{out.id}"}}},
-	}}))
-	s.True(usesOut(command.Example{Checks: []command.ReadBack{
-		{Fields: []command.Field{{Path: "items.[id={out.id}].uses_left", Want: 1}}},
-	}}))
-	s.False(usesOut(command.Example{Checks: []command.ReadBack{{Flags: "--id x"}}}))
+	tests := []struct {
+		name    string
+		example command.Example
+		want    bool
+	}{
+		{
+			name:    "when a flag of a check has the output, it is true",
+			example: command.Example{Checks: []command.ReadBack{{Flags: "--id {out.id}"}}},
+			want:    true,
+		},
+		{
+			name: "when the value of a field has the output, it is true",
+			example: command.Example{Checks: []command.ReadBack{
+				{Fields: []command.Field{{Path: "id", Want: "{out.id}"}}},
+			}},
+			want: true,
+		},
+		{
+			name: "when the path of a field has the output, it is true",
+			example: command.Example{Checks: []command.ReadBack{
+				{Fields: []command.Field{{Path: "items.[id={out.id}].uses_left", Want: 1}}},
+			}},
+			want: true,
+		},
+		{
+			name:    "when no check has the output, it is false",
+			example: command.Example{Checks: []command.ReadBack{{Flags: "--id x"}}},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, usesOut(tc.example))
+		})
+	}
 }
 
 func TestReadBackTestSuite(t *testing.T) {

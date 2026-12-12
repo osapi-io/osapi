@@ -163,14 +163,26 @@ func (s *LinuxPublicTestSuite) applies() {
 }
 
 func (s *LinuxPublicTestSuite) TestNewLinux() {
-	s.Run("when managedfile has no provider, it is unsupported", func() {
-		p, err := netconfig.ExportNewLinux(host.Host{
-			Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-			FS:     s.fs,
-		})
-		s.ErrorIs(err, behavior.ErrUnsupported)
-		s.Nil(p)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when managedfile has no provider, it is unsupported",
+			validateFunc: func() {
+				p, err := netconfig.ExportNewLinux(host.Host{
+					Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+					FS:     s.fs,
+				})
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Nil(p)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *LinuxPublicTestSuite) TestGet() {

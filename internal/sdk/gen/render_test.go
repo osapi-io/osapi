@@ -135,34 +135,55 @@ func f() {}
 }
 
 func (s *RenderTestSuite) TestPagesKnowTheSharedTypes() {
-	s.write(typesDir+"/types.go", "package types\n\ntype ContentType string\n")
-	s.write(
-		pageDir+"/"+indexPage,
-		"# Client\n\n<!-- osapi:sdk-services -->\n<!-- /osapi:sdk-services -->\n",
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the pages know the types of the shared package",
+			validateFunc: func() {
+				s.write(typesDir+"/types.go", "package types\n\ntype ContentType string\n")
+				s.write(
+					pageDir+"/"+indexPage,
+					"# Client\n\n<!-- osapi:sdk-services -->\n<!-- /osapi:sdk-services -->\n",
+				)
 
-	s.Require().NoError(generate(s.root, true))
+				s.Require().NoError(generate(s.root, true))
 
-	s.True(shared["ContentType"])
+				s.True(shared["ContentType"])
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *RenderTestSuite) TestTypeCode() {
 	shared = map[string]bool{"Step": true}
 
-	s.Equal(
-		`types.Step`,
-		fmt.Sprintf(
-			"%#v",
-			jen.Null().Add(typeCode(&sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Step"})),
-		),
-	)
-	s.Equal(
-		`Mode`,
-		fmt.Sprintf(
-			"%#v",
-			jen.Null().Add(typeCode(&sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Mode"})),
-		),
-	)
+	tests := []struct {
+		name string
+		typ  string
+		want string
+	}{
+		{
+			name: "when the type is shared, it is of the types package",
+			typ:  "Step",
+			want: "types.Step",
+		},
+		{name: "when the type is not shared, it is of this package", typ: "Mode", want: "Mode"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, fmt.Sprintf(
+				"%#v",
+				jen.Null().Add(typeCode(&sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: tc.typ})),
+			))
+		})
+	}
 }
 
 func (s *RenderTestSuite) TestWriteEnum() {
@@ -210,34 +231,74 @@ func (s *RenderTestSuite) TestWriteEnum() {
 func (s *RenderTestSuite) TestNamedValue() {
 	named := &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "ContentType"}
 
-	shared = map[string]bool{"ContentType": true}
-	code, err := value(named, "raw")
-	s.Require().NoError(err)
-	s.Equal(`types.ContentType("raw")`, fmt.Sprintf("%#v", code))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the type is shared, the value is of the types package",
+			validateFunc: func() {
+				shared = map[string]bool{"ContentType": true}
+				code, err := value(named, "raw")
+				s.Require().NoError(err)
+				s.Equal(`types.ContentType("raw")`, fmt.Sprintf("%#v", code))
+			},
+		},
+		{
+			name: "when the type is not shared, the value is of the client package",
+			validateFunc: func() {
+				shared = map[string]bool{}
+				code, err := value(named, "raw")
+				s.Require().NoError(err)
+				s.Equal(`client.ContentType("raw")`, fmt.Sprintf("%#v", code))
+			},
+		},
+		{
+			name: "when the value is not a string, it has no literal",
+			validateFunc: func() {
+				_, err := value(named, 3)
+				s.ErrorContains(err, "has no literal")
+			},
+		},
+		{
+			name: "the zero JSON of a named type is empty",
+			validateFunc: func() {
+				s.Empty(zeroJSON(named))
+			},
+		},
+	}
 
-	shared = map[string]bool{}
-	code, err = value(named, "raw")
-	s.Require().NoError(err)
-	s.Equal(`client.ContentType("raw")`, fmt.Sprintf("%#v", code))
-
-	_, err = value(named, 3)
-	s.ErrorContains(err, "has no literal")
-
-	s.Equal("", zeroJSON(named))
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *RenderTestSuite) TestPathCode() {
-	mode := &sdkmodel.Param{
-		Name:    "mode",
-		ArgName: "mode",
-		Type:    &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Mode"},
-	}
-	m := &sdkmodel.Method{Path: "/api/x/{mode}", PathParams: []*sdkmodel.Param{mode}}
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a parameter of a named type is a string in the path",
+			validateFunc: func() {
+				mode := &sdkmodel.Param{
+					Name:    "mode",
+					ArgName: "mode",
+					Type:    &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Mode"},
+				}
+				m := &sdkmodel.Method{Path: "/api/x/{mode}", PathParams: []*sdkmodel.Param{mode}}
 
-	s.Equal(
-		`"/api/x/" + url.PathEscape(string(mode))`,
-		fmt.Sprintf("%#v", jen.Null().Add(pathCode(m))),
-	)
+				s.Equal(
+					`"/api/x/" + url.PathEscape(string(mode))`,
+					fmt.Sprintf("%#v", jen.Null().Add(pathCode(m))),
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *RenderTestSuite) TestSetQuery() {

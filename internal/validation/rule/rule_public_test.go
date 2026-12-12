@@ -399,8 +399,20 @@ func (s *RulePublicTestSuite) TestSentence() {
 }
 
 func (s *RulePublicTestSuite) TestHas() {
-	s.True(rule.Has("omitempty,min=1", "omitempty"))
-	s.False(rule.Has("omitempty,min=1", "min"))
+	tests := []struct {
+		name string
+		tag  string
+		want bool
+	}{
+		{name: "when the tag has the rule, it is true", tag: "omitempty", want: true},
+		{name: "when the tag has the rule only with a value, it is false", tag: "min"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, rule.Has("omitempty,min=1", tc.tag))
+		})
+	}
 }
 
 type retry struct {
@@ -492,15 +504,38 @@ func (s *RulePublicTestSuite) TestDeclare() {
 	var seen []string
 	rule.Declare(rule.Custom{Tag: "rule_test_before", Schema: rule.Pattern("^b$")})
 	rule.OnDeclare(func(c rule.Custom) { seen = append(seen, c.Tag) })
-	s.Contains(seen, "rule_test_before", "a rule declared before OnDeclare is replayed")
 
-	rule.Declare(rule.Custom{Tag: "rule_test_after", Schema: rule.None})
-	s.Contains(seen, "rule_test_after", "a rule declared after OnDeclare is passed on")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a rule is declared before OnDeclare, it is replayed",
+			validateFunc: func() {
+				s.Contains(seen, "rule_test_before")
+			},
+		},
+		{
+			name: "when a rule is declared after OnDeclare, it is passed on",
+			validateFunc: func() {
+				rule.Declare(rule.Custom{Tag: "rule_test_after", Schema: rule.None})
+				s.Contains(seen, "rule_test_after")
+			},
+		},
+		{
+			name: "a declared rule has its schema",
+			validateFunc: func() {
+				g := newGot()
+				_, err := rule.Apply("rule_test_before", reflect.TypeFor[string](), g)
+				s.NoError(err)
+				s.Equal("^b$", g.pattern)
+			},
+		},
+	}
 
-	g := newGot()
-	_, err := rule.Apply("rule_test_before", reflect.TypeFor[string](), g)
-	s.NoError(err)
-	s.Equal("^b$", g.pattern, "Declare registers the rule's schema")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *RulePublicTestSuite) TestValues() {
