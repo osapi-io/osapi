@@ -168,6 +168,14 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A join string on two lines", UpdateInput{
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi", Join: "a\nb",
 		}, "no_linebreak").
+		Fails("A tracing endpoint on two lines", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			Tracing: "collector.example.com:4317\nx",
+		}, "no_linebreak").
+		Fails("A tracing endpoint over 255 characters", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			Tracing: strings.Repeat("a", 256),
+		}, "max").
 		Fails("An empty behavior name", UpdateInput{
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
 			Privileged: []string{""},

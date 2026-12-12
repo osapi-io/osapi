@@ -149,10 +149,10 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when only the agent installs, it has the join string of the input",
+			name: "when only the agent installs, it has the join string, the labels and the tracing of the input",
 			in: installcmd.InstallInput{
 				Agent: true, Join: "nats://other:4222", Labels: map[string]string{"group": "web"},
-				Restart: true,
+				Tracing: "collector.example.com:4317", Restart: true,
 			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), gomock.Any()).
@@ -160,6 +160,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 						s.Equal([]install.Component{install.Agent}, in.Components)
 						s.Equal("nats://other:4222", in.Join.Reveal())
 						s.Equal(map[string]string{"group": "web"}, in.Labels)
+						s.Equal("collector.example.com:4317", in.Tracing)
 						s.True(in.Restart)
 
 						return install.Result{Changed: true}, nil

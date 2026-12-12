@@ -51,8 +51,9 @@ var Group = command.Register(command.Define(
 			"and sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
-			"and run it again. --dry-run prints each step that it would change, and\n"+
-			"changes nothing.").
+			"and run it again. --tracing is the OTLP endpoint, host:port, that the\n"+
+			"agent sends its traces to. --dry-run prints each step that it would\n"+
+			"change, and changes nothing.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
 		Example("--agent --join - --privileged sysctl,hostname").
@@ -75,6 +76,12 @@ var Group = command.Register(command.Define(
 		}).
 		Fails("a behavior name of more than 64 characters", InstallInput{
 			Agent: true, Privileged: []string{strings.Repeat("a", 65)},
+		}).
+		Fails("a --tracing of more than 255 characters", InstallInput{
+			Agent: true, Tracing: strings.Repeat("a", 256),
+		}).
+		Fails("a --tracing on two lines", InstallInput{
+			Agent: true, Tracing: "collector.example.com:4317\nx",
 		}).
 		NoAudit("installs the controller, which writes the audit log, before it runs, as root on its host").
 		Handle(Install),

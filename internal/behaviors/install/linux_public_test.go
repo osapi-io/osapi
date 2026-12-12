@@ -475,6 +475,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	agent := []install.Component{install.Agent}
 	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
+	traced := map[string]string{}
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -799,6 +800,23 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.has(got, "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when the agent is new and has a tracing endpoint, its config sends its traces there",
+			host: host{
+				ping: "0 10000", changed: map[string]bool{"file.deploy": true},
+				deployed: traced,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Join: "nats://hub:4222",
+				Tracing: "collector.example.com:4317",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(traced[install.AgentConfig], "telemetry:\n    tracing:\n"+
+					"        enabled: true\n        exporter: otlp\n"+
+					"        otlp_endpoint: collector.example.com:4317\n")
 			},
 		},
 		{
