@@ -47,7 +47,10 @@ func newLinux(
 		now = time.Now
 	}
 
-	return &linux{store: rescue.NewAt(h.FS, nil, rescue.Dir, now), now: now}, nil
+	return &linux{
+		store: rescue.NewAt(h.FS, nil, rescue.Dir, now).OnPlatform(string(h.Platform)),
+		now:   now,
+	}, nil
 }
 
 // List is each pending change, the first rescue first.
@@ -69,6 +72,15 @@ func (l *linux) Get(
 	}
 
 	return c, err
+}
+
+// Reapply is the command that the rescue of a change of behavior runs on
+// this host, with the tried config in stateDir.
+func (l *linux) Reapply(
+	behavior string,
+	stateDir string,
+) []string {
+	return l.store.Reapply(behavior, stateDir)
 }
 
 // Now is the time of the host.

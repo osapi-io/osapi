@@ -16,8 +16,9 @@ when a step fails, and the building blocks of this build.
 ### `A chain`
 
 The behaviors that a behavior calls, and the ones that they call: dns calls
-netplan, and netplan calls managedfile. The chain has the name of the behavior
-at its top. It is not declared on its own: Requires on each behavior makes it.
+netconfig, and netconfig calls managedfile. The chain has the name of the
+behavior at its top. It is not declared on its own: Requires on each behavior
+makes it.
 
 Use: osapi dsl chain list shows each chain; osapi dsl chain get --name
 &lt;behavior&gt; shows its tree.
@@ -90,7 +91,7 @@ Use: In each provider that calls another behavior.
 ### `A step undoes its own change`
 
 A building block that changes the host and then fails puts the host back before
-it returns the error: netplan gives its file back the content that it had, or
+it returns the error: netconfig gives its file back the content that it had, or
 removes a new file, when netplan generate refuses it. The caller does not undo
 the work of a block.
 
@@ -121,13 +122,13 @@ update, delete.
 Use: Require it, and call its methods with Call. osapi dsl behavior get --name
 managedfile shows its inputs.
 
-### `netplan`
+### `netconfig`
 
-The netplan files osapi writes, validated and applied. Methods: update, delete,
-get.
+The network config of an interface that osapi keeps, written and applied.
+Methods: update, delete, get.
 
 Use: Require it, and call its methods with Call. osapi dsl behavior get --name
-netplan shows its inputs.
+netconfig shows its inputs.
 
 ### `object`
 

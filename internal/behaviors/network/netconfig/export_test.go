@@ -18,46 +18,31 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan_test
+package netconfig
 
-import (
-	"testing"
+// ExportNewDebian exposes newDebian for testing.
+var ExportNewDebian = newDebian
 
-	"github.com/stretchr/testify/suite"
+// ExportNewFiles exposes newFiles for testing.
+var ExportNewFiles = newFiles
 
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
-)
+// ExportFiles is the netplan files of osapi, for testing.
+type ExportFiles = files
 
-type OthersPublicTestSuite struct {
-	suite.Suite
-}
+// ExportFile is one netplan file of osapi, for testing.
+type ExportFile = file
 
-func (s *OthersPublicTestSuite) TestOthers() {
-	tests := []struct {
-		name    string
-		matches []string
-		want    string
-	}{
-		{
-			name:    "when the definition matches other interfaces",
-			matches: []string{"enp0s1", "enp0s2", "enp0s3"},
-			want:    "enp0s1, enp0s3",
-		},
-		{
-			name:    "when the definition matches only the name",
-			matches: []string{"enp0s2"},
-			want:    "any interface it matches later",
-		},
-	}
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.Equal(tc.want, netplan.Interface{Matches: tc.matches}.Others("enp0s2"))
-		})
-	}
-}
+// ExportDefinition is a definition as netplan status reports it, for
+// testing.
+type ExportDefinition = definition
 
-func TestOthersPublicTestSuite(
-	t *testing.T,
-) {
-	suite.Run(t, new(OthersPublicTestSuite))
+// ExportSection exposes section for testing.
+var ExportSection = section
+
+// ExportOthers exposes the others of a definition for testing.
+func ExportOthers(
+	d ExportDefinition,
+	name string,
+) string {
+	return d.others(name)
 }

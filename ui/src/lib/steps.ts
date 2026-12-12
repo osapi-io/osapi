@@ -10,7 +10,7 @@ export interface StepRow {
 
 /**
  * The steps of a host as rows of a tree, each after the step that called
- * it, as osapi client job get prints them: dns update, then netplan update
+ * it, as osapi client job get prints them: dns update, then netconfig update
  * under it, then managedfile update under that.
  */
 export function stepRows(

@@ -30,7 +30,7 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"list", "No change waits", runList},
-	{"get", "A netplan change", runGet},
+	{"get", "A change of netconfig", runGet},
 }
 
 // runList runs the example list: no change waits.
@@ -47,7 +47,7 @@ func runList(
 	return show(resp.Data)
 }
 
-// runGet runs the example get: a netplan change.
+// runGet runs the example get: a change of netconfig.
 func runGet(
 	ctx context.Context,
 	c *client.Client,

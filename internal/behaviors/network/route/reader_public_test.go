@@ -101,7 +101,7 @@ func (s *ReaderPublicTestSuite) TestPartial() {
 
 					return "", nil
 				}).AnyTimes()
-			p, err := route.ExportNewReader(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+			p, err := route.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
 			s.Require().NoError(err)
 
 			got, err := route.List(context.Background(), p, route.ListInput{Name: "eth0"})

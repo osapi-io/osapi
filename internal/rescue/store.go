@@ -91,7 +91,7 @@ var (
 	ErrRolledBack = errors.New("the change was already rolled back")
 )
 
-// rescuer is how the rescue of a behavior applies the restored state: the
+// rescuer is how the rescue of a provider applies the restored state: the
 // directory of the config that the change tried, which the rescue copies
 // before it restores the files, and the command that it then runs with that
 // copy. The rescue takes both from here, not from the snapshot, so the
@@ -110,35 +110,62 @@ type rescuer struct {
 }
 
 // NetplanFiles is the pattern of the netplan files that osapi writes in
-// /etc/netplan. The netplan behavior declares its writes with it, and the
-// rescue puts back only the files that match it.
+// /etc/netplan. The provider of netconfig for the Debian family declares its
+// writes with it, and the rescue puts back only the files that match it.
 const NetplanFiles = "osapi-*.yaml"
 
-// rescuers is the rescue of each behavior. netplan apply --state deletes
-// each virtual interface that the tried config defines and the restored one
-// does not, as the revert of netplan try does: a plain netplan apply leaves
-// it. osapi itself never deletes an interface.
-var rescuers = map[string]rescuer{
-	"netplan": {
-		configDir: "/etc/netplan",
-		command: func(stateDir string) []string {
-			return []string{"netplan", "apply", "--state", stateDir}
-		},
-		extension: ".yaml",
-		files:     NetplanFiles,
-		check: func(root string) []string {
-			return []string{"netplan", "generate", "--root-dir", root}
+// rescuers is the rescue of each provider of a behavior, by the platform
+// that the provider is declared for, as behavior.Platform names it. netplan
+// apply --state deletes each virtual interface that the tried config defines
+// and the restored one does not, as the revert of netplan try does: a plain
+// netplan apply leaves it. osapi itself never deletes an interface.
+var rescuers = map[string]map[string]rescuer{
+	"netconfig": {
+		"debian": {
+			configDir: "/etc/netplan",
+			command: func(stateDir string) []string {
+				return []string{"netplan", "apply", "--state", stateDir}
+			},
+			extension: ".yaml",
+			files:     NetplanFiles,
+			check: func(root string) []string {
+				return []string{"netplan", "generate", "--root-dir", root}
+			},
 		},
 	},
 }
 
-// Reapply is the command that the rescue of a change of behavior runs, with
-// the copy of the tried config in stateDir, or nil when it runs none.
-func Reapply(
+// platformLinux is the platform of the provider of each Linux host whose own
+// platform a behavior does not declare, as behavior.PlatformLinux is.
+const platformLinux = "linux"
+
+// rescuer is the rescue of the provider of behavior on the platform of the
+// store: the one declared for that platform, or else the one for linux, as
+// the agent picks a provider. The platform comes from the host, not from
+// the snapshot, so a snapshot cannot pick the commands that root runs.
+func (s *Store) rescuer(
+	behavior string,
+) (rescuer, bool) {
+	byPlatform, ok := rescuers[behavior]
+	if !ok {
+		return rescuer{}, false
+	}
+	if r, ok := byPlatform[s.platform]; ok {
+		return r, true
+	}
+	r, ok := byPlatform[platformLinux]
+
+	return r, ok
+}
+
+// Reapply is the command that the rescue of a change of behavior runs on the
+// platform of the store, with the copy of the tried config in stateDir, or
+// nil when it runs none.
+func (s *Store) Reapply(
 	behavior string,
 	stateDir string,
 ) []string {
-	r, ok := rescuers[behavior]
+	r, ok := s.rescuer(behavior)
 	if !ok {
 		return nil
 	}
@@ -164,6 +191,9 @@ type Store struct {
 	// rootCheck replaces rootOnly in tests on a real filesystem, whose
 	// temporary directory a user owns.
 	rootCheck func(dir string) error
+	// platform is the platform of the host, as gohai's family.Detect names
+	// it, which picks the rescue of each behavior.
+	platform string
 }
 
 // New is the store in Dir.
@@ -182,6 +212,17 @@ func NewAt(
 	now func() time.Time,
 ) *Store {
 	return &Store{fs: vfs, run: run, dir: dir, rescueRoot: RescueDir, now: now}
+}
+
+// OnPlatform sets the platform of the host, as gohai's family.Detect names
+// it, such as debian, and returns the store. It picks the rescue of each
+// behavior: the one of the provider that the agent builds on that host.
+func (s *Store) OnPlatform(
+	platform string,
+) *Store {
+	s.platform = platform
+
+	return s
 }
 
 // Now is the time of the store's clock.
@@ -490,9 +531,9 @@ func (s *Store) RescueWhenDue(
 	if err != nil {
 		return false, err
 	}
-	r, ok := rescuers[c.Behavior]
+	r, ok := s.rescuer(c.Behavior)
 	if !ok {
-		return false, fmt.Errorf("behavior %q has no rescue", c.Behavior)
+		return false, fmt.Errorf("behavior %q has no rescue on %q", c.Behavior, s.platform)
 	}
 	if err := s.keepBefore(r, job); err != nil {
 		return false, err
@@ -854,9 +895,9 @@ func (s *Store) rollBack(
 	c Change,
 ) []string {
 	var errs []string
-	r, known := rescuers[c.Behavior]
+	r, known := s.rescuer(c.Behavior)
 	if !known {
-		return []string{fmt.Sprintf("behavior %q has no rescue", c.Behavior)}
+		return []string{fmt.Sprintf("behavior %q has no rescue on %q", c.Behavior, s.platform)}
 	}
 	stateDir := filepath.Join(root, stateName)
 	if err := s.keepTried(r, root); err != nil {
@@ -1333,8 +1374,8 @@ func (s *Store) Check(
 	if err := validJob(job); err != nil {
 		return err
 	}
-	if _, ok := rescuers[behavior]; !ok {
-		return fmt.Errorf("behavior %q has no check", behavior)
+	if r, ok := s.rescuer(behavior); !ok || r.check == nil {
+		return fmt.Errorf("behavior %q has no check on %q", behavior, s.platform)
 	}
 	p := s.path(job, checkSuffix)
 	if err := s.fs.MkdirAll(p, 0o700); err != nil {
@@ -1403,9 +1444,9 @@ func (s *Store) RunCheck(
 	if err := json.Unmarshal(data, &req); err != nil {
 		return fmt.Errorf("read the check request: %w", err)
 	}
-	r, ok := rescuers[req.Behavior]
-	if !ok {
-		return fmt.Errorf("behavior %q has no check", req.Behavior)
+	r, ok := s.rescuer(req.Behavior)
+	if !ok || r.check == nil {
+		return fmt.Errorf("behavior %q has no check on %q", req.Behavior, s.platform)
 	}
 	if err := s.confine(r, req.Path); err != nil {
 		return err

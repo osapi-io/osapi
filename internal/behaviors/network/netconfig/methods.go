@@ -18,25 +18,42 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig
 
-import "strings"
+import "context"
 
-// Others is the interfaces that the definition matches but name, or what
-// the match takes when it matches no other: the interfaces that a change of
-// the definition for name would change too.
-func (i Interface) Others(
-	name string,
-) string {
-	out := []string{}
-	for _, n := range i.Matches {
-		if n != name {
-			out = append(out, n)
-		}
+// Get is each part that osapi keeps of an interface.
+func Get(
+	ctx context.Context,
+	p Provider,
+	in GetInput,
+) (Entry, error) {
+	return p.Get(ctx, in.Name)
+}
+
+// Update writes one part of the config of an interface and applies it.
+func Update(
+	ctx context.Context,
+	p Provider,
+	in UpdateInput,
+) (Result, error) {
+	part, err := partOf(in)
+	if err != nil {
+		return Result{Name: in.Name}, err
 	}
-	if len(out) == 0 {
-		return "any interface it matches later"
-	}
+	changed, err := p.Set(ctx, in)
 
-	return strings.Join(out, ", ")
+	return Result{Name: in.Name, Part: part, Changed: changed}, err
+}
+
+// Delete removes one part of the config of an interface, and applies what
+// is left.
+func Delete(
+	ctx context.Context,
+	p Provider,
+	in DeleteInput,
+) (Result, error) {
+	changed, err := p.Remove(ctx, in.Name, in.Part)
+
+	return Result{Name: in.Name, Part: in.Part, Changed: changed}, err
 }

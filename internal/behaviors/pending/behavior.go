@@ -33,7 +33,7 @@ const job = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 
 // change is the snapshot of the examples, a netplan file that the change
 // wrote new.
-const change = `{"job_id":"` + job + `","hostname":"web-1","behavior":"netplan",` +
+const change = `{"job_id":"` + job + `","hostname":"web-1","behavior":"netconfig",` +
 	`"summary":"update /etc/netplan/osapi-dns.yaml","started":"2026-01-01T00:00:00Z",` +
 	`"rescue_at":"2026-01-01T00:01:30Z",` +
 	`"files":[{"path":"/etc/netplan/osapi-dns.yaml","existed":false}]}`
@@ -56,9 +56,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"controller confirms it. Its rescue rolls it back at rescue_at otherwise. A "+
 			"confirmed or a rolled-back change is not in the list: its job has the final result.").
 		Example("No change waits", ListInput{}, []Entry{}).
-		Example("A netplan change", ListInput{},
+		Example("A change of netconfig", ListInput{},
 			[]Entry{{
-				Job: job, Behavior: "netplan", Summary: "update /etc/netplan/osapi-dns.yaml",
+				Job: job, Behavior: "netconfig", Summary: "update /etc/netplan/osapi-dns.yaml",
 				RescueAt: "2026-01-01T00:01:30Z",
 			}},
 			behavior.Exists("/var/lib/osapi/agent/pending/"+job+"/change.json", change),
@@ -69,14 +69,13 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Reads the snapshot of the job's change. rescue lists what the rescue does "+
 			"when no confirm comes before rescue_at, in order: each file that it puts "+
 			"back or removes, then the command that applies the restored config.").
-		Example("A netplan change", GetInput{Job: job},
+		Example("A change of netconfig", GetInput{Job: job},
 			Detail{
-				Job: job, Behavior: "netplan", Summary: "update /etc/netplan/osapi-dns.yaml",
+				Job: job, Behavior: "netconfig", Summary: "update /etc/netplan/osapi-dns.yaml",
 				Started: "2026-01-01T00:00:00Z", RescueAt: "2026-01-01T00:01:30Z",
-				Rescue: []string{
-					"remove /etc/netplan/osapi-dns.yaml",
-					"run netplan apply --state with the tried config",
-				},
+				// The example host is of the RHEL family, where netconfig has no
+				// rescue command: the rescue only removes the file.
+				Rescue: []string{"remove /etc/netplan/osapi-dns.yaml"},
 			},
 			behavior.Exists("/var/lib/osapi/agent/pending/"+job+"/change.json", change),
 			behavior.NotLive("no write leaves a change pending on a live host: the controller confirms it"),

@@ -32,5 +32,8 @@ import (
 type Provider interface {
 	List(ctx context.Context) ([]rescue.Change, error)
 	Get(ctx context.Context, job string) (rescue.Change, error)
+	// Reapply is the command that the rescue of a change of behavior runs
+	// on this host, with the tried config in stateDir, or nil.
+	Reapply(behavior string, stateDir string) []string
 	Now() time.Time
 }

@@ -82,7 +82,7 @@ func rescueJobs(
 	d Deps,
 	in RescueInput,
 ) (RescueOutput, error) {
-	store := rescue.New(d.FS, d.Runner)
+	store := rescue.New(d.FS, d.Runner).OnPlatform(d.Platform)
 	if in.All {
 		jobs, err := store.RescueAll(ctx, bootReason)
 

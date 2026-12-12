@@ -101,7 +101,7 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"A netplan change\" is sent, the host's result is returned",
+			Name: "when the example \"A change of netconfig\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/pending",
@@ -111,13 +111,13 @@ func (s *APIPublicTestSuite) TestList() {
 				"server1",
 				"pending.list",
 				pending.ListInput{},
-				servertest.Completed("server1", `[{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netplan","summary":"update /etc/netplan/osapi-dns.yaml","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0}]`),
+				servertest.Completed("server1", `[{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netconfig","summary":"update /etc/netplan/osapi-dns.yaml","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0}]`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"behavior":"netplan","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"netconfig","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"}]}`,
 		},
 		{
-			Name: "when the example \"A netplan change\" is broadcast, every host's result is returned",
+			Name: "when the example \"A change of netconfig\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/pending",
@@ -127,12 +127,12 @@ func (s *APIPublicTestSuite) TestList() {
 				"_all",
 				"pending.list",
 				pending.ListInput{},
-				servertest.Completed("server1", `[{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netplan","summary":"update /etc/netplan/osapi-dns.yaml","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0}]`),
+				servertest.Completed("server1", `[{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netconfig","summary":"update /etc/netplan/osapi-dns.yaml","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0}]`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"behavior":"netplan","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"netconfig","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
@@ -283,7 +283,7 @@ func (s *APIPublicTestSuite) TestListRBACHTTP() {
 func (s *APIPublicTestSuite) TestGet() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"A netplan change\" is sent, the host's result is returned",
+			Name: "when the example \"A change of netconfig\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/server1/pending/9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35",
@@ -293,13 +293,13 @@ func (s *APIPublicTestSuite) TestGet() {
 				"server1",
 				"pending.get",
 				pending.GetInput{Job: "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"},
-				servertest.Completed("server1", `{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netplan","summary":"update /etc/netplan/osapi-dns.yaml","started":"2026-01-01T00:00:00Z","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"rescue":["remove /etc/netplan/osapi-dns.yaml","run netplan apply --state with the tried config"]}`),
+				servertest.Completed("server1", `{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netconfig","summary":"update /etc/netplan/osapi-dns.yaml","started":"2026-01-01T00:00:00Z","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"rescue":["remove /etc/netplan/osapi-dns.yaml"]}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"behavior":"netplan","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue":["remove /etc/netplan/osapi-dns.yaml","run netplan apply --state with the tried config"],"rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"started":"2026-01-01T00:00:00Z","status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"netconfig","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue":["remove /etc/netplan/osapi-dns.yaml"],"rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"started":"2026-01-01T00:00:00Z","status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"}]}`,
 		},
 		{
-			Name: "when the example \"A netplan change\" is broadcast, every host's result is returned",
+			Name: "when the example \"A change of netconfig\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
 				Path:   "/api/node/_all/pending/9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35",
@@ -309,12 +309,12 @@ func (s *APIPublicTestSuite) TestGet() {
 				"_all",
 				"pending.get",
 				pending.GetInput{Job: "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"},
-				servertest.Completed("server1", `{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netplan","summary":"update /etc/netplan/osapi-dns.yaml","started":"2026-01-01T00:00:00Z","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"rescue":["remove /etc/netplan/osapi-dns.yaml","run netplan apply --state with the tried config"]}`),
+				servertest.Completed("server1", `{"job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","behavior":"netconfig","summary":"update /etc/netplan/osapi-dns.yaml","started":"2026-01-01T00:00:00Z","rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"rescue":["remove /etc/netplan/osapi-dns.yaml"]}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"behavior":"netplan","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue":["remove /etc/netplan/osapi-dns.yaml","run netplan apply --state with the tried config"],"rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"started":"2026-01-01T00:00:00Z","status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"behavior":"netconfig","hostname":"server1","job":"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35","rescue":["remove /etc/netplan/osapi-dns.yaml"],"rescue_at":"2026-01-01T00:01:30Z","seconds_left":0,"started":"2026-01-01T00:00:00Z","status":"ok","summary":"update /etc/netplan/osapi-dns.yaml"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",

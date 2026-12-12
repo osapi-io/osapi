@@ -26,16 +26,15 @@ The command prints:
 $ osapi dsl chain get --name dns
 [1;38;2;0;213;255mChain:[0m
   [38;2;176;48;176mBehavior:[0m  dns
-  [38;2;176;48;176mChain:[0m     dns → netplan → managedfile
-  [38;2;176;48;176mCalls:[0m     netplan
+  [38;2;176;48;176mChain:[0m     dns → netconfig → managedfile
+  [38;2;176;48;176mCalls:[0m     netconfig
   [38;2;176;48;176mUsed by:[0m   none
 
 [1;38;2;255;0;255mSet the servers of an interface (update):[0m
-  [38;2;176;48;176mCALL                     [0m[38;2;176;48;176mSENDS                                                      [0m[38;2;176;48;176mGETS[0m
-  dns update               interface_name=osapi0 servers=[9.9.9.9]                    changed=true interface_name=osapi0
-  [38;2;138;138;138m└─ [0mnetplan get           name=osapi0                                                id=osapi0 name=osapi0 section=ethernets type=ethernet
-  [38;2;138;138;138m└─ [0mnetplan update        content=<9 lines> path=/etc/netplan/osapi-dns-osapi0.yaml  changed=true path=/etc/netplan/osapi-dns-osapi0.yaml
-  · └─ managedfile update  content=<9 lines> path=/etc/netplan/osapi-dns-osapi0.yaml  changed=true path=/etc/netplan/osapi-dns-osapi0.yaml
+  [38;2;176;48;176mCALL                     [0m[38;2;176;48;176mSENDS                                                                   [0m[38;2;176;48;176mGETS[0m
+  dns update               interface_name=osapi0 servers=[9.9.9.9]                                 changed=true interface_name=osapi0
+  [38;2;138;138;138m└─ [0mnetconfig update      dns={"servers":["9.9.9.9"]} metadata={"domain":"dns","interface":"osa…  changed=true name=osapi0 part=dns
+  · └─ managedfile update  content=<7 lines> metadata={"domain":"dns","interface":"osapi0"} mode…  changed=true path=/etc/netplan/osapi-dns-osapi0.yaml
 ```
 
 With `--json`, the command prints:
@@ -43,8 +42,8 @@ With `--json`, the command prints:
 ```json
 {
   "behavior": "dns",
-  "chain": "dns → netplan → managedfile",
-  "calls": ["netplan"],
+  "chain": "dns → netconfig → managedfile",
+  "calls": ["netconfig"],
   "used_by": [],
   "examples": [
     {
@@ -56,18 +55,13 @@ With `--json`, the command prints:
           "gets": "changed=true interface_name=osapi0"
         },
         {
-          "call": "└─ netplan get",
-          "sends": "name=osapi0",
-          "gets": "id=osapi0 name=osapi0 section=ethernets type=ethernet"
-        },
-        {
-          "call": "└─ netplan update",
-          "sends": "content=\u003c9 lines\u003e path=/etc/netplan/osapi-dns-osapi0.yaml",
-          "gets": "changed=true path=/etc/netplan/osapi-dns-osapi0.yaml"
+          "call": "└─ netconfig update",
+          "sends": "dns={\"servers\":[\"9.9.9.9\"]} metadata={\"domain\":\"dns\",\"interface\":\"osa…",
+          "gets": "changed=true name=osapi0 part=dns"
         },
         {
           "call": "· └─ managedfile update",
-          "sends": "content=\u003c9 lines\u003e path=/etc/netplan/osapi-dns-osapi0.yaml",
+          "sends": "content=\u003c7 lines\u003e metadata={\"domain\":\"dns\",\"interface\":\"osapi0\"} mode…",
           "gets": "changed=true path=/etc/netplan/osapi-dns-osapi0.yaml"
         }
       ]

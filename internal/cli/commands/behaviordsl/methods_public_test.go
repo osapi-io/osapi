@@ -370,8 +370,8 @@ func (s *MethodsPublicTestSuite) TestPrivilegesGet() {
 				for _, st := range got.Steps {
 					declares[st.Name] = st.Declare
 				}
-				s.Contains(declares, "netplan read")
-				s.Empty(declares["netplan read"])
+				s.Contains(declares, "netconfig read")
+				s.Empty(declares["netconfig read"])
 			},
 		},
 		{

@@ -18,18 +18,49 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig_test
 
-import "context"
+import (
+	"testing"
 
-// Provider writes, removes and reads netplan config.
-type Provider interface {
-	// Apply writes a file, validates it with netplan generate, rolling it
-	// back when that fails, and applies it. It changes nothing when the
-	// file already holds the content.
-	Apply(ctx context.Context, in UpdateInput) (bool, error)
-	// Remove removes a file and applies what is left.
-	Remove(ctx context.Context, path string) (bool, error)
-	// Interface is what netplan status reports for an interface.
-	Interface(ctx context.Context, name string) (Interface, error)
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+)
+
+type OthersPublicTestSuite struct {
+	suite.Suite
+}
+
+func (s *OthersPublicTestSuite) TestOthers() {
+	tests := []struct {
+		name    string
+		matches []string
+		want    string
+	}{
+		{
+			name:    "when the definition matches other interfaces",
+			matches: []string{"enp0s1", "enp0s2", "enp0s3"},
+			want:    "enp0s1, enp0s3",
+		},
+		{
+			name:    "when the definition matches only the name",
+			matches: []string{"enp0s2"},
+			want:    "any interface it matches later",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(
+				tc.want,
+				netconfig.ExportOthers(netconfig.ExportDefinition{Matches: tc.matches}, "enp0s2"),
+			)
+		})
+	}
+}
+
+func TestOthersPublicTestSuite(
+	t *testing.T,
+) {
+	suite.Run(t, new(OthersPublicTestSuite))
 }

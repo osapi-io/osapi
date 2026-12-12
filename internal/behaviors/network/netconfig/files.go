@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig
 
 import (
 	"context"
@@ -40,15 +40,16 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
-// debian writes netplan files through managedfile, which keeps each one's
-// record, and runs netplan.
 // applying holds one netplan change at a time on the host. dns, route and
 // interface each write their own file, through this behavior, from jobs that
 // can run at once, and netplan generate and apply read each file: two at
 // once would apply one's file half written, or roll back the other's.
 var applying sync.Mutex
 
-type debian struct {
+// files writes the netplan files of osapi through managedfile, which keeps
+// each one's record, and runs netplan. The provider of the Debian family
+// writes each part of an interface as one of these files.
+type files struct {
 	logger *slog.Logger
 	files  managedfile.Provider
 	exec   host.Exec
@@ -56,20 +57,20 @@ type debian struct {
 	src    source.Sources
 }
 
-// newDebian writes each file through the managedfile behavior that it
+// newFiles writes each file through the managedfile behavior that netconfig
 // requires, so it declines a host where managedfile has no provider, such as
 // an agent with no file state store.
-func newDebian(
+func newFiles(
 	h host.Host,
-) (Provider, error) {
-	files := host.Require[managedfile.Provider](h, managedfile.Behavior)
-	if files == nil {
+) (*files, error) {
+	mf := host.Require[managedfile.Provider](h, managedfile.Behavior)
+	if mf == nil {
 		return nil, behavior.ErrUnsupported
 	}
 
-	return &debian{
-		logger: h.Logger.With(slog.String("subsystem", "provider.netplan")),
-		files:  managedfile.Through(files, h, "netplan"),
+	return &files{
+		logger: h.Logger.With(slog.String("subsystem", "provider.netconfig")),
+		files:  managedfile.Through(mf, h, "netconfig"),
 		exec:   h.Exec,
 		h:      h,
 		src:    h.Sources(),
@@ -81,9 +82,9 @@ func newDebian(
 // reach a later apply: the content it had is put back, or a new file is
 // removed. A file that netplan accepts and does not apply stays, with its
 // record marked, so a retry with the same input applies it.
-func (d *debian) Apply(
+func (d *files) Apply(
 	ctx context.Context,
-	in UpdateInput,
+	in file,
 ) (bool, error) {
 	if err := own(in.Path); err != nil {
 		return false, err
@@ -156,7 +157,7 @@ func (d *debian) Apply(
 // Remove removes the file and, when it was there, applies what is left. When
 // netplan apply fails, the file is put back with its record marked, so a
 // retry removes it and applies again.
-func (d *debian) Remove(
+func (d *files) Remove(
 	ctx context.Context,
 	path string,
 ) (bool, error) {
@@ -230,7 +231,7 @@ func heldByPending(
 }
 
 // managed is whether osapi manages path, so a delete removes it.
-func (d *debian) managed(
+func (d *files) managed(
 	ctx context.Context,
 	path string,
 ) bool {
@@ -244,10 +245,10 @@ func (d *debian) managed(
 // on a copy, keeps a snapshot and starts the rescue unit, then writes the
 // file and applies it. A change that netplan apply refuses is rolled back at
 // once.
-func (d *debian) applyPending(
+func (d *files) applyPending(
 	ctx context.Context,
 	j *rescue.Job,
-	in UpdateInput,
+	in file,
 	existed bool,
 ) (bool, error) {
 	if err := j.Store.Check(ctx, j.ID, Behavior.Name, in.Path, []byte(in.Content)); err != nil {
@@ -273,7 +274,7 @@ func (d *debian) applyPending(
 
 // removePending removes the file as a pending change, as applyPending writes
 // one.
-func (d *debian) removePending(
+func (d *files) removePending(
 	ctx context.Context,
 	j *rescue.Job,
 	path string,
@@ -296,7 +297,7 @@ func (d *debian) removePending(
 
 // apply runs netplan apply for a pending change, and rolls the change back
 // at once when it fails.
-func (d *debian) apply(
+func (d *files) apply(
 	ctx context.Context,
 	j *rescue.Job,
 ) error {
@@ -312,7 +313,7 @@ func (d *debian) apply(
 }
 
 // abort rolls the change of j back after err, and says so in the error.
-func (d *debian) abort(
+func (d *files) abort(
 	ctx context.Context,
 	j *rescue.Job,
 	err error,
@@ -331,10 +332,10 @@ func (d *debian) abort(
 // it, under its own name, and an interface of no kind is an ethernet, the
 // section most interfaces are in. Whether the host has the interface is
 // gohai's to read: the callers check it.
-func (d *debian) Interface(
+func (d *files) Interface(
 	ctx context.Context,
 	name string,
-) (Interface, error) {
+) definition {
 	out, _ := d.exec.RunCmd(ctx, "netplan", []string{"status", "--format", "json"})
 	var status map[string]struct {
 		Type string `json:"type"`
@@ -352,9 +353,9 @@ func (d *debian) Interface(
 			t = d.kind(ctx, name)
 		}
 
-		return Interface{
-			Name: name, Type: t, Section: Section(t), ID: name, Matches: []string{name},
-		}, nil
+		return definition{
+			Name: name, Type: t, Section: section(t), ID: name, Matches: []string{name},
+		}
 	}
 	matches := []string{}
 	for other, o := range status {
@@ -364,13 +365,13 @@ func (d *debian) Interface(
 	}
 	sort.Strings(matches)
 
-	return Interface{
+	return definition{
 		Name:    name,
 		Type:    s.Type,
-		Section: Section(s.Type),
+		Section: section(s.Type),
 		ID:      id,
 		Matches: matches,
-	}, nil
+	}
 }
 
 // netplanType is the netplan type of each kind that gohai reads, where the two
@@ -390,7 +391,7 @@ var netplanType = map[string]string{
 // it, or "" when gohai cannot read the interfaces, does not know the
 // interface, or its kind has no section of its own. A read that fails is
 // logged at Debug, and the interface goes in ethernets.
-func (d *debian) kind(
+func (d *files) kind(
 	ctx context.Context,
 	name string,
 ) string {
@@ -419,8 +420,8 @@ func (d *debian) kind(
 	return netplanType[k]
 }
 
-// Section is the netplan section of an interface of type t.
-func Section(
+// section is the netplan section of an interface of type t.
+func section(
 	t string,
 ) string {
 	switch t {
@@ -442,15 +443,19 @@ func Section(
 }
 
 // own refuses a path that is not one of osapi's netplan files: a file
-// directly in Dir, named osapi-<something>.yaml. A caller's name cannot
+// directly in NetplanDir, named osapi-<something>.yaml. A caller's name cannot
 // reach another directory, or a file that another tool owns.
 func own(
 	path string,
 ) error {
 	name := filepath.Base(path)
-	if filepath.Clean(path) != path || filepath.Dir(path) != Dir ||
+	if filepath.Clean(path) != path || filepath.Dir(path) != NetplanDir ||
 		!strings.HasPrefix(name, "osapi-") || !strings.HasSuffix(name, ".yaml") {
-		return fmt.Errorf("path %q is not one of osapi's netplan files, %s/osapi-*.yaml", path, Dir)
+		return fmt.Errorf(
+			"path %q is not one of osapi's netplan files, %s/osapi-*.yaml",
+			path,
+			NetplanDir,
+		)
 	}
 
 	return nil

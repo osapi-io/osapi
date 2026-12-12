@@ -223,7 +223,7 @@ func (s *BehaviorSmokeSuite) noFailedSteps(
 }
 
 // failedSteps are the steps, at each depth, that have an error and that
-// allowed does not have, each as "web-01: netplan update: the error".
+// allowed does not have, each as "web-01: netconfig update: the error".
 func failedSteps(
 	host string,
 	steps []types.Step,

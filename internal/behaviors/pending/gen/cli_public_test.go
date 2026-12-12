@@ -33,7 +33,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A netplan change\" is run",
+			name: "when the example \"A change of netconfig\" is run",
 			args: []string{"node", "pending", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
@@ -42,7 +42,7 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"A netplan change\" is run",
+			name: "when the example \"A change of netconfig\" is run",
 			args: []string{"node", "pending", "get", "--target", "server1", "--job", "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"},
 			want: commandtest.Request{
 				Method: "GET",

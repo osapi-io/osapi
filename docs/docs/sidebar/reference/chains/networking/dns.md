@@ -11,46 +11,43 @@ The behaviors that dns calls, and each call that its examples make.
 
 ## Chain
 
-|          |                                                        |
-| -------- | ------------------------------------------------------ |
-| Behavior | [dns](../../behaviors/networking/dns/dns.md)           |
-| Chain    | dns → netplan → managedfile                            |
-| Calls    | [netplan](../../behaviors/internal/netplan/netplan.md) |
-| Used by  | none                                                   |
+|          |                                                              |
+| -------- | ------------------------------------------------------------ |
+| Behavior | [dns](../../behaviors/networking/dns/dns.md)                 |
+| Chain    | dns → netconfig → managedfile                                |
+| Calls    | [netconfig](../../behaviors/internal/netconfig/netconfig.md) |
+| Used by  | none                                                         |
 
 ## Set the servers of an interface (update)
 
-| CALL                    | SENDS                                                                                  | GETS                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| dns update              | interface_name=osapi0 servers=\[9.9.9.9]                                               | changed=true interface_name=osapi0                                      |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets type=ethernet |
-| └─ netplan update       | content=&lt;7 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; path… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
-| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mode… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
+| CALL                    | SENDS                                                                                  | GETS                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| dns update              | interface_name=osapi0 servers=\[9.9.9.9]                                               | changed=true interface_name=osapi0                   |
+| └─ netconfig update     | dns=&#123;"servers":\["9.9.9.9"]&#125; metadata=&#123;"domain":"dns","interface":"osa… | changed=true name=osapi0 part=dns                    |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mode… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
 
 ## Set the search domains, and keep the servers (update)
 
-| CALL                    | SENDS                                                                                  | GETS                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| dns update              | interface_name=osapi0 override_dhcp=true search_domains=\[corp.example]                | changed=true interface_name=osapi0                                      |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets type=ethernet |
-| └─ netplan update       | content=&lt;14 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; pat… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
-| · └─ managedfile update | content=&lt;14 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mod… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
+| CALL                    | SENDS                                                                                  | GETS                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| dns update              | interface_name=osapi0 override_dhcp=true search_domains=\[corp.example]                | changed=true interface_name=osapi0                   |
+| └─ netconfig update     | dns=&#123;"override_dhcp":true,"search_domains":\["corp.example"],"servers"…           | changed=true name=osapi0 part=dns                    |
+| · └─ managedfile update | content=&lt;14 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mod… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
 
 ## An interface with no resolvers yet, with DHCP's dropped (update)
 
-| CALL                    | SENDS                                                                                  | GETS                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| dns update              | interface_name=osapi0 override_dhcp=true servers=\[9.9.9.9]                            | changed=true interface_name=osapi0                                      |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets type=ethernet |
-| └─ netplan update       | content=&lt;11 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; pat… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
-| · └─ managedfile update | content=&lt;11 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mod… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml                    |
+| CALL                    | SENDS                                                                                  | GETS                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| dns update              | interface_name=osapi0 override_dhcp=true servers=\[9.9.9.9]                            | changed=true interface_name=osapi0                   |
+| └─ netconfig update     | dns=&#123;"override_dhcp":true,"servers":\["9.9.9.9"]&#125; metadata=&#123;"domain":"… | changed=true name=osapi0 part=dns                    |
+| · └─ managedfile update | content=&lt;11 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mod… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
 
 ## An interface osapi set (delete)
 
 | CALL                    | SENDS                                   | GETS                                                 |
 | ----------------------- | --------------------------------------- | ---------------------------------------------------- |
 | dns delete              | interface_name=osapi0                   | changed=true interface_name=osapi0                   |
-| └─ netplan delete       | path=/etc/netplan/osapi-dns-osapi0.yaml | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
+| └─ netconfig delete     | name=osapi0 part=dns                    | changed=true name=osapi0 part=dns                    |
 | · └─ managedfile delete | path=/etc/netplan/osapi-dns-osapi0.yaml | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
 
 ## An interface osapi set nothing on (delete)
@@ -58,5 +55,5 @@ The behaviors that dns calls, and each call that its examples make.
 | CALL                    | SENDS                                   | GETS                                                  |
 | ----------------------- | --------------------------------------- | ----------------------------------------------------- |
 | dns delete              | interface_name=osapi0                   | changed=false interface_name=osapi0                   |
-| └─ netplan delete       | path=/etc/netplan/osapi-dns-osapi0.yaml | changed=false path=/etc/netplan/osapi-dns-osapi0.yaml |
+| └─ netconfig delete     | name=osapi0 part=dns                    | changed=false name=osapi0 part=dns                    |
 | · └─ managedfile delete | path=/etc/netplan/osapi-dns-osapi0.yaml | changed=false path=/etc/netplan/osapi-dns-osapi0.yaml |

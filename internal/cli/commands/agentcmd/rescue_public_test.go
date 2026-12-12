@@ -70,7 +70,7 @@ func (s *RescuePublicTestSuite) pending(
 	s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
 	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 		Return("", nil).AnyTimes()
-	data, _ := json.Marshal(rescue.Change{JobID: rescueJob, Behavior: "netplan", RescueAt: due})
+	data, _ := json.Marshal(rescue.Change{JobID: rescueJob, Behavior: "netconfig", RescueAt: due})
 	s.Require().NoError(s.fs.WriteFile(rescue.Dir+"/"+rescueJob+"/change.json", data, 0o600))
 	if stops {
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).Return("", nil)
@@ -243,7 +243,7 @@ func (s *RescuePublicTestSuite) TestRescue() {
 				s.Require().NoError(s.fs.WriteFile(
 					rescue.Dir+"/"+rescueJob+".check/request.json",
 					[]byte(
-						`{"behavior":"netplan","path":"/etc/netplan/osapi-x.yaml","content":"eA=="}`,
+						`{"behavior":"netconfig","path":"/etc/netplan/osapi-x.yaml","content":"eA=="}`,
 					),
 					0o600,
 				))
@@ -296,8 +296,13 @@ func (s *RescuePublicTestSuite) TestRescue() {
 				AnyTimes()
 
 			got, err := agentcmd.Rescue(ctx, agentcmd.Deps{
-				FS: s.fs, Runner: s.run, Audit: w.Write, Notify: notify, Tracer: tracer,
-				Logger: slog.New(slog.DiscardHandler),
+				FS:       s.fs,
+				Runner:   s.run,
+				Platform: "debian",
+				Audit:    w.Write,
+				Notify:   notify,
+				Tracer:   tracer,
+				Logger:   slog.New(slog.DiscardHandler),
 			}, tc.in)
 
 			tc.validateFunc(got, err)

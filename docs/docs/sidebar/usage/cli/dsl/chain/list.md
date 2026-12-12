@@ -24,10 +24,10 @@ The command prints:
 ```ansi
 $ osapi dsl chain list
 [1;38;2;0;213;255mBehaviors in a chain (3):[0m
-  [38;2;10;143;176mBEHAVIOR     [0m[38;2;10;143;176mINTERNAL  [0m[38;2;10;143;176mCHAIN                        [0m[38;2;10;143;176mCALLS        [0m[38;2;10;143;176mUSED BY[0m
-  dns                    dns → netplan → managedfile  netplan      none
-  netplan      yes       netplan → managedfile        managedfile  route, dns, interface
-  managedfile  yes       managedfile                  none         certificate, file, netplan
+  [38;2;10;143;176mBEHAVIOR     [0m[38;2;10;143;176mINTERNAL  [0m[38;2;10;143;176mCHAIN                          [0m[38;2;10;143;176mCALLS        [0m[38;2;10;143;176mUSED BY[0m
+  dns                    dns → netconfig → managedfile  netconfig    none
+  netconfig    yes       netconfig → managedfile        managedfile  dns, interface, route
+  managedfile  yes       managedfile                    none         certificate, file, netconfig
 ```
 
 With `--json`, the command prints:
@@ -37,23 +37,23 @@ With `--json`, the command prints:
   "items": [
     {
       "behavior": "dns",
-      "chain": "dns → netplan → managedfile",
-      "calls": ["netplan"],
+      "chain": "dns → netconfig → managedfile",
+      "calls": ["netconfig"],
       "used_by": []
     },
     {
-      "behavior": "netplan",
+      "behavior": "netconfig",
       "internal": true,
-      "chain": "netplan → managedfile",
+      "chain": "netconfig → managedfile",
       "calls": ["managedfile"],
-      "used_by": ["route", "dns", "interface"]
+      "used_by": ["dns", "interface", "route"]
     },
     {
       "behavior": "managedfile",
       "internal": true,
       "chain": "managedfile",
       "calls": [],
-      "used_by": ["certificate", "file", "netplan"]
+      "used_by": ["certificate", "file", "netconfig"]
     }
   ]
 }

@@ -18,7 +18,7 @@ osapi client node pending list [flags]
 # No change waits
 osapi client node pending list --target web-01
 
-# A netplan change
+# A change of netconfig
 osapi client node pending list --target web-01
 ```
 
@@ -53,13 +53,13 @@ With `--json`, the API's response:
 }
 ```
 
-A netplan change, on one host:
+A change of netconfig, on one host:
 
 ```ansi
 $ osapi client node pending list --target web-01
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mJOB                                   [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mSUMMARY                             [0m[38;2;10;143;176mRESCUE AT             [0m[38;2;10;143;176mSECONDS LEFT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netplan   update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mJOB                                   [0m[38;2;10;143;176mBEHAVIOR   [0m[38;2;10;143;176mSUMMARY                             [0m[38;2;10;143;176mRESCUE AT             [0m[38;2;10;143;176mSECONDS LEFT[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -69,9 +69,9 @@ On each host, where one cannot run it:
 ```ansi
 $ osapi client node pending list --target _all
 [1;38;2;0;213;255mResults:[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mJOB                                   [0m[38;2;10;143;176mBEHAVIOR  [0m[38;2;10;143;176mSUMMARY                             [0m[38;2;10;143;176mRESCUE AT             [0m[38;2;10;143;176mSECONDS LEFT[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netplan   update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netplan   update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mJOB                                   [0m[38;2;10;143;176mBEHAVIOR   [0m[38;2;10;143;176mSUMMARY                             [0m[38;2;10;143;176mRESCUE AT             [0m[38;2;10;143;176mSECONDS LEFT[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:01:30Z  0
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -86,7 +86,7 @@ With `--json`, the API's response:
   "job_id": "550e8400-e29b-41d4-a716-446655440000",
   "results": [
     {
-      "behavior": "netplan",
+      "behavior": "netconfig",
       "hostname": "web-01",
       "job": "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35",
       "rescue_at": "2026-01-01T00:01:30Z",

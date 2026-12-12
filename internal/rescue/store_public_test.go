@@ -80,13 +80,13 @@ func (s *StorePublicTestSuite) TearDownSubTest() {
 }
 
 func (s *StorePublicTestSuite) store() *rescue.Store {
-	return rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start })
+	return rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start }).OnPlatform("debian")
 }
 
 // change is a change that updates dnsYML, which existed, and writes newYML.
 func change() rescue.Change {
 	return rescue.Change{
-		JobID: job, Hostname: "web-1", Behavior: "netplan", Summary: "update",
+		JobID: job, Hostname: "web-1", Behavior: "netconfig", Summary: "update",
 		Started: start, RescueAt: start.Add(90 * time.Second),
 		Files: []rescue.File{
 			{Path: dnsYML, Existed: true},
@@ -113,7 +113,7 @@ func (s *StorePublicTestSuite) begun() *rescue.Store {
 	s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 	s.Require().
 		NoError(st.Begin(context.Background(), change()))
-	s.Require().NoError(st.KeepBefore("netplan", job))
+	s.Require().NoError(st.KeepBefore("netconfig", job))
 	s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
 	s.Require().NoError(s.fs.WriteFile(newYML, []byte("added"), 0o600))
 
@@ -1080,7 +1080,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 	}{
 		{
 			name:     "when a file is outside the config directory, it is refused and not written",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: restoreConfinementSecret, Existed: true}},
 			want:     "refuse " + restoreConfinementSecret + ": not a file directly in /etc/netplan",
 			validate: func() {
@@ -1090,7 +1090,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when a file is outside the config directory, it is not removed",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: restoreConfinementSecret}},
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
@@ -1105,7 +1105,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the file is a file of the host that osapi does not write, that existed, it is refused and keeps its content",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: true}},
 			setup: func() {
 				s.Require().
@@ -1120,7 +1120,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the file is a file of the host that osapi does not write, that did not exist, it is refused and keeps its content",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/50-cloud-init.yaml", Existed: false}},
 			setup: func() {
 				s.Require().
@@ -1135,7 +1135,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the file is a name that is not YAML, that existed, it is refused and keeps its content",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: true}},
 			setup: func() {
 				s.Require().
@@ -1150,7 +1150,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the file is a name that is not YAML, that did not exist, it is refused and keeps its content",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/osapi-dns.conf", Existed: false}},
 			setup: func() {
 				s.Require().
@@ -1165,7 +1165,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when a path climbs out with dot dot, it is refused",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/../sudoers.d/x", Existed: true}},
 			want:     "not a file directly in /etc/netplan",
 			validate: func() {
@@ -1175,25 +1175,25 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when a path is in a subdirectory, it is refused",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/sub/a.yaml", Existed: true}},
 			want:     "not a file directly in /etc/netplan",
 		},
 		{
 			name:     "when a path is the config directory, it is refused",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan"}},
 			want:     "not a file directly in /etc/netplan",
 		},
 		{
 			name:     "when a path has a double slash, it is refused",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan//a.yaml", Existed: true}},
 			want:     "not a file directly in /etc/netplan",
 		},
 		{
 			name:     "when the file is a link, it is refused and its target is not removed",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml"}},
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
@@ -1210,7 +1210,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the file is a link, its target is not written",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: "/etc/netplan/osapi-link.yaml", Existed: true}},
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll("/etc/sudoers.d", 0o755))
@@ -1227,7 +1227,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the config directory is a link, it is refused",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: dnsYML, Existed: true}},
 			setup: func() {
 				s.Require().NoError(s.fs.RemoveAll("/etc/netplan"))
@@ -1238,7 +1238,7 @@ func (s *StorePublicTestSuite) TestRescue() {
 		},
 		{
 			name:     "when the copy from before the change is a link, it is refused and the file keeps its content",
-			behavior: "netplan",
+			behavior: "netconfig",
 			files:    []rescue.File{{Path: dnsYML, Existed: true}},
 			setup: func() {
 				kept := RescueDir + "/" + job + "/before/osapi-dns.yaml"
@@ -1275,8 +1275,8 @@ func (s *StorePublicTestSuite) TestRescue() {
 			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o600))
 			s.Require().
 				NoError(st.Begin(context.Background(), c))
-			if tc.behavior == "netplan" {
-				s.Require().NoError(st.KeepBefore("netplan", job))
+			if tc.behavior == "netconfig" {
+				s.Require().NoError(st.KeepBefore("netconfig", job))
 			}
 			s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("new"), 0o644))
 			if tc.setup != nil {
@@ -1429,7 +1429,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 
 				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
 					return start.Add(time.Hour)
-				}), context.Background()
+				}).OnPlatform("debian"), context.Background()
 			},
 			wantReady: true,
 			validateFunc: func(rolled bool, err error) {
@@ -1453,7 +1453,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 
 				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
 					return start.Add(time.Hour)
-				}), context.Background()
+				}).OnPlatform("debian"), context.Background()
 			},
 			wantReady: true,
 			validateFunc: func(rolled bool, err error) {
@@ -1483,7 +1483,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 		{
 			name: "when the rescue time is ahead, it waits for it",
 			setup: func() (*rescue.Store, context.Context) {
-				st := rescue.NewAt(s.fs, s.run, dir, time.Now)
+				st := rescue.NewAt(s.fs, s.run, dir, time.Now).OnPlatform("debian")
 				c := change()
 				c.Started = time.Now()
 				c.RescueAt = c.Started.Add(20 * time.Millisecond)
@@ -1561,7 +1561,7 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 
 				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
 					return start.Add(time.Hour)
-				}), context.Background()
+				}).OnPlatform("debian"), context.Background()
 			},
 			wantReady: true,
 			validateFunc: func(_ bool, err error) {
@@ -1739,6 +1739,7 @@ func (s *StorePublicTestSuite) TestAbort() {
 					Return("", tc.applyErr)
 				go func() {
 					_, _ = rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start }).
+						OnPlatform("debian").
 						RescueWhenDue(context.Background(), job, func() {})
 				}()
 			}
@@ -1873,11 +1874,42 @@ func (s *StorePublicTestSuite) TestGet() {
 	}
 }
 
+func (s *StorePublicTestSuite) TestReapply() {
+	tests := []struct {
+		name     string
+		platform string
+		behavior string
+		want     []string
+	}{
+		{
+			name:     "when the host is of the Debian family, netconfig runs netplan apply with the state",
+			platform: "debian",
+			behavior: "netconfig",
+			want:     []string{"netplan", "apply", "--state", "/s"},
+		},
+		{
+			name:     "when the behavior has no rescue, it runs nothing",
+			platform: "debian",
+			behavior: "other",
+		},
+		{
+			name:     "when the family has no provider with a rescue, it runs nothing",
+			platform: "fedora",
+			behavior: "netconfig",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			st := rescue.New(s.fs, s.run).OnPlatform(tc.platform)
+			s.Equal(tc.want, st.Reapply(tc.behavior, "/s"))
+		})
+	}
+}
+
 func (s *StorePublicTestSuite) TestNames() {
 	s.Run("when names are asked for, they are the unit and the command", func() {
 		s.Equal("osapi-rescue@"+job+".service", rescue.Unit(job))
-		s.Equal([]string{"netplan", "apply", "--state", "/s"}, rescue.Reapply("netplan", "/s"))
-		s.Nil(rescue.Reapply("other", "/s"))
 		s.Equal(start, s.store().Now())
 		s.NotNil(rescue.New(s.fs, s.run))
 	})
@@ -1920,7 +1952,7 @@ func (s *StorePublicTestSuite) TestSpans() {
 				names[span.Name()] = attrs
 			}
 			s.Equal(map[string]string{
-				"osapi.job.id": job, "osapi.pending.behavior": "netplan",
+				"osapi.job.id": job, "osapi.pending.behavior": "netconfig",
 				"osapi.pending.rescue_at": "2026-01-01T00:01:30Z",
 			}, names["pending.begin"])
 			s.Equal(map[string]string{"osapi.job.id": job}, names["pending.extend"])
@@ -1997,7 +2029,7 @@ func (s *StorePublicTestSuite) begunChange(
 ) *rescue.Store {
 	st := s.store()
 	s.Require().NoError(st.Begin(context.Background(), c))
-	s.Require().NoError(st.KeepBefore("netplan", job))
+	s.Require().NoError(st.KeepBefore("netconfig", job))
 
 	return st
 }
@@ -2234,7 +2266,7 @@ func (s *StorePublicTestSuite) TestRealFS() {
 	s.Run("when the host has the snapshot, it is read without following a link", func() {
 		root := s.T().TempDir()
 		vfs := osfs.NewWithNoIdm()
-		st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start })
+		st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).OnPlatform("debian")
 		data, _ := json.Marshal(change())
 		s.Require().NoError(vfs.MkdirAll(root+"/"+job, 0o700))
 		s.Require().NoError(vfs.WriteFile(root+"/"+job+"/change.json", data, 0o600))
@@ -2394,7 +2426,8 @@ func (s *StorePublicTestSuite) TestWalk() {
 		s.Run(tc.name, func() {
 			root := s.T().TempDir() + "/pending"
 			vfs := osfs.NewWithNoIdm()
-			st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start })
+			st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).
+				OnPlatform("debian")
 			data, _ := json.Marshal(change())
 			s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 			s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
@@ -2428,7 +2461,7 @@ func (s *StorePublicTestSuite) TestWalk() {
 		defer rescue.SetAbortTiming(5*time.Millisecond, time.Minute)()
 		root := s.T().TempDir() + "/pending"
 		st := rescue.NewAt(osfs.NewWithNoIdm(), s.run, root,
-			func() time.Time { return start })
+			func() time.Time { return start }).OnPlatform("debian")
 		st.SetRescueRoot(s.T().TempDir() + "/rescue")
 		st.SetRootCheck(func(string) error { return nil })
 		data, _ := json.Marshal(change())
@@ -2486,7 +2519,7 @@ func (s *StorePublicTestSuite) TestReadRegular() {
 		st := s.store()
 		s.Require().NoError(s.fs.WriteFile(dnsYML, []byte("old"), 0o666))
 		s.Require().NoError(st.Begin(context.Background(), c))
-		s.Require().NoError(st.KeepBefore("netplan", job))
+		s.Require().NoError(st.KeepBefore("netconfig", job))
 		s.disarm()
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).Return("", nil)
 
@@ -2675,7 +2708,7 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 		s.Run(tc.name, func() {
 			s.failFSOnly()
 			tc.setup()
-			tc.validateFunc(s.store().KeepBefore("netplan", job))
+			tc.validateFunc(s.store().KeepBefore("netconfig", job))
 		})
 	}
 }
@@ -2806,14 +2839,14 @@ func (s *StorePublicTestSuite) TestCheck() {
 					return "refused key", tc.genErr
 				}).AnyTimes()
 
-			err := st.Check(context.Background(), job, "netplan", tc.path, tc.content)
+			err := st.Check(context.Background(), job, "netconfig", tc.path, tc.content)
 
 			tc.validateFunc(err)
 		})
 	}
 
 	s.Run("when the job is not an ID, the agent refuses it", func() {
-		s.ErrorContains(s.store().Check(context.Background(), "../x", "netplan", dnsYML, nil),
+		s.ErrorContains(s.store().Check(context.Background(), "../x", "netconfig", dnsYML, nil),
 			"not a job ID")
 		s.ErrorContains(s.store().RunCheck(context.Background(), "../x"), "not a job ID")
 	})
@@ -2827,7 +2860,7 @@ func (s *StorePublicTestSuite) TestCheck() {
 		s.failFS()
 		s.fail = on(avfs.FnMkdirAll, ".check")
 
-		s.ErrorContains(s.store().Check(context.Background(), job, "netplan", dnsYML, nil),
+		s.ErrorContains(s.store().Check(context.Background(), job, "netconfig", dnsYML, nil),
 			"make the check of "+job)
 	})
 
@@ -2835,7 +2868,7 @@ func (s *StorePublicTestSuite) TestCheck() {
 		s.failFS()
 		s.fail = on(avfs.FnOpenFile, "request.json")
 
-		s.ErrorContains(s.store().Check(context.Background(), job, "netplan", dnsYML, nil),
+		s.ErrorContains(s.store().Check(context.Background(), job, "netconfig", dnsYML, nil),
 			"request.json")
 	})
 }
@@ -2847,7 +2880,7 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 	request := func(content string) {
 		s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".check", 0o700))
 		s.Require().NoError(s.fs.WriteFile(dir+"/"+job+".check/request.json",
-			[]byte(`{"behavior":"netplan","path":"`+newYML+`","content":"`+content+`"}`), 0o600))
+			[]byte(`{"behavior":"netconfig","path":"`+newYML+`","content":"`+content+`"}`), 0o600))
 	}
 
 	outputs := []struct {
@@ -3087,7 +3120,7 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 			st := s.store()
 			s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".check", 0o700))
 			s.Require().NoError(s.fs.WriteFile(dir+"/"+job+".check/request.json",
-				[]byte(`{"behavior":"netplan","path":"`+newYML+`","content":"eA=="}`), 0o600))
+				[]byte(`{"behavior":"netconfig","path":"`+newYML+`","content":"eA=="}`), 0o600))
 			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 				Return("refused", errors.New("exit status 1")).AnyTimes()
 			s.fail = on(step.fn, step.on)

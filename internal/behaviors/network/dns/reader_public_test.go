@@ -65,7 +65,7 @@ func (s *ReaderPublicTestSuite) TestGet() {
 		behaviortest.ReadsThroughRunCmd(exec)
 		exec.EXPECT().RunCmd(gomock.Any(), "resolvectl", gomock.Any()).
 			Return("", errors.New("resolved does not answer")).AnyTimes()
-		p, err := dns.ExportNewReader(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+		p, err := dns.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
 		s.Require().NoError(err)
 
 		return p

@@ -88,6 +88,32 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	}
 }
 
+func (s *LinuxPublicTestSuite) TestReapply() {
+	tests := []struct {
+		name     string
+		platform behavior.PlatformName
+		want     []string
+	}{
+		{
+			name:     "when the host is of the Debian family, netconfig runs netplan apply",
+			platform: behavior.PlatformDebian,
+			want:     []string{"netplan", "apply", "--state", "/s"},
+		},
+		{
+			name:     "when the family has no rescue of netconfig, it runs nothing",
+			platform: "fedora",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p, err := pending.ExportNewLinux(host.Host{FS: memfs.New(), Platform: tc.platform})
+			s.Require().NoError(err)
+			s.Equal(tc.want, p.Reapply("netconfig", "/s"))
+		})
+	}
+}
+
 func TestLinuxPublicTestSuite(
 	t *testing.T,
 ) {

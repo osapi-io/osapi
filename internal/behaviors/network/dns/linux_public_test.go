@@ -31,23 +31,26 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
-	netplanmocks "github.com/osapi-io/osapi/internal/behaviors/netplan/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
 )
 
-// DebianPublicTestSuite covers what no example can: a container, where the
-// runtime owns resolv.conf, and a netplan read that fails.
-type DebianPublicTestSuite struct {
+// LinuxPublicTestSuite covers what no example can: a container, where the
+// runtime owns resolv.conf, a write of netconfig that fails, and a family
+// that netconfig does not write.
+type LinuxPublicTestSuite struct {
 	suite.Suite
 }
 
-func (s *DebianPublicTestSuite) build(
+func (s *LinuxPublicTestSuite) build(
 	h host.Host,
-	np netplan.Provider,
+	nc netconfig.Provider,
 ) dns.Provider {
-	h.Required = map[string]any{netplan.Behavior.Name: np}
-	p, err := dns.ExportNewDebian(h)
+	if nc != nil {
+		h.Required = map[string]any{netconfig.Behavior.Name: nc}
+	}
+	p, err := dns.ExportNewLinux(h)
 	s.Require().NoError(err)
 
 	return p
@@ -55,22 +58,19 @@ func (s *DebianPublicTestSuite) build(
 
 // container is a provider on a container, where the runtime owns
 // resolv.conf.
-func (s *DebianPublicTestSuite) container() dns.Provider {
+func (s *LinuxPublicTestSuite) container() dns.Provider {
 	return s.build(
 		host.Host{Container: true},
-		netplanmocks.NewMockProvider(gomock.NewController(s.T())),
+		netconfigmocks.NewMockProvider(gomock.NewController(s.T())),
 	)
 }
 
-// reader is the provider of a platform where osapi only reads DNS.
-func (s *DebianPublicTestSuite) reader() dns.Provider {
-	p, err := dns.ExportNewReader(host.Host{Platform: "fedora"})
-	s.Require().NoError(err)
-
-	return p
+// unwritten is the provider of a family that netconfig does not write.
+func (s *LinuxPublicTestSuite) unwritten() dns.Provider {
+	return s.build(host.Host{Platform: "fedora"}, nil)
 }
 
-func (s *DebianPublicTestSuite) TestSet() {
+func (s *LinuxPublicTestSuite) TestSet() {
 	tests := []struct {
 		name      string
 		provider  func() dns.Provider
@@ -81,32 +81,38 @@ func (s *DebianPublicTestSuite) TestSet() {
 		{
 			name:      "when the host is a container, it is unsupported",
 			provider:  s.container,
-			in:        dns.UpdateInput{InterfaceName: "eth0", Servers: []string{"9.9.9.9"}},
+			in:        dns.UpdateInput{InterfaceName: "eth0", Servers: []string{"192.0.2.53"}},
 			wantErrIs: behavior.ErrUnsupported,
 		},
 		{
-			name: "when netplan cannot be read, it fails",
+			name: "when netconfig cannot write the part, it fails",
 			provider: func() dns.Provider {
-				np := netplanmocks.NewMockProvider(gomock.NewController(s.T()))
-				np.EXPECT().
-					Interface(gomock.Any(), "eth0").
-					Return(netplan.Interface{}, errors.New("boom"))
+				nc := netconfigmocks.NewMockProvider(gomock.NewController(s.T()))
+				nc.EXPECT().
+					Set(gomock.Any(), netconfig.UpdateInput{
+						Name: "eth0",
+						DNS: &netconfig.DNS{
+							Servers: []string{"192.0.2.53"}, SearchDomains: []string{"a.example"},
+						},
+						Metadata: map[string]string{"domain": "dns", "interface": "eth0"},
+					}).
+					Return(false, errors.New("boom"))
 				fs := memfs.New()
 				s.Require().NoError(fs.MkdirAll("/sys/class/net/eth0", 0o755))
 				s.Require().NoError(fs.WriteFile("/sys/class/net/eth0/ifindex", []byte("2"), 0o644))
 
-				return s.build(host.Host{Platform: behavior.PlatformDebian, FS: fs}, np)
+				return s.build(host.Host{Platform: behavior.PlatformDebian, FS: fs}, nc)
 			},
 			in: dns.UpdateInput{
 				InterfaceName: "eth0",
-				Servers:       []string{"9.9.9.9"},
+				Servers:       []string{"192.0.2.53"},
 				SearchDomains: []string{"a.example"},
 			},
 			wantErr: "boom",
 		},
 		{
-			name:      "when the platform only reads DNS, it is unsupported",
-			provider:  s.reader,
+			name:      "when netconfig does not write the family, it is unsupported",
+			provider:  s.unwritten,
 			wantErrIs: behavior.ErrUnsupported,
 		},
 	}
@@ -124,13 +130,16 @@ func (s *DebianPublicTestSuite) TestSet() {
 	}
 }
 
-func (s *DebianPublicTestSuite) TestRemove() {
+func (s *LinuxPublicTestSuite) TestRemove() {
 	tests := []struct {
 		name     string
 		provider func() dns.Provider
 	}{
 		{name: "when the host is a container, it is unsupported", provider: s.container},
-		{name: "when the platform only reads DNS, it is unsupported", provider: s.reader},
+		{
+			name:     "when netconfig does not write the family, it is unsupported",
+			provider: s.unwritten,
+		},
 	}
 
 	for _, tc := range tests {
@@ -141,8 +150,4 @@ func (s *DebianPublicTestSuite) TestRemove() {
 	}
 }
 
-func TestDebianPublicTestSuite(
-	t *testing.T,
-) {
-	suite.Run(t, new(DebianPublicTestSuite))
-}
+func TestLinuxPublicTestSuite(t *testing.T) { suite.Run(t, new(LinuxPublicTestSuite)) }

@@ -97,7 +97,6 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		for _, field := range []string{
 			"file update content",
 			"managedfile update content",
-			"netplan update content",
 			"service create content",
 			"service update content",
 		} {

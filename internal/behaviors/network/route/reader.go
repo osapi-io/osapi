@@ -28,19 +28,11 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the routes through gohai, with ip route. It does not write
-// them: a platform with no writer reports skipped.
+// reader reads the routes through gohai, with ip route.
 type reader struct {
 	src source.Sources
-}
-
-func newReader(
-	h host.Host,
-) (Provider, error) {
-	return &reader{src: h.Sources()}, nil
 }
 
 // Routes is the routes of one interface. An interface the host does not
@@ -67,24 +59,6 @@ func (r *reader) Routes(
 	}
 
 	return out, nil
-}
-
-// Set is unsupported where no writer is declared.
-func (r *reader) Set(
-	context.Context,
-	Route,
-	bool,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Remove is unsupported where no writer is declared.
-func (r *reader) Remove(
-	context.Context,
-	string,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }
 
 // read is gohai's network facts, and the error of a read in part. A read
