@@ -76,13 +76,16 @@ reads its certificate files again when they change, at its next handshake, so a
 new certificate takes effect with no restart, also one of the operator's.
 
 Each joined agent pins the NATS server's certificate, so `rotate --name nats`
-rotates it with an overlap. It makes `nats.next.crt` beside the current one, and
-writes a record to the state bucket that the controller's key signs. Each agent
-adds the next certificate to the ones it trusts at its next heartbeat;
-`osapi client agent get` shows it as `nats_cert_next`. When each admitted agent
-trusts it, or `controller.pki.rotation_grace_period` ends, the controller
-renames it into place. Run it on the controller's host: the controller's key
-signs the record.
+rotates it with an overlap. The controller writes a request to the state bucket
+that the controller's key signs. NATS makes `nats.next.crt` itself, and offers
+it with a signature of the key that it serves; the controller writes it to the
+record. Each agent adds the next certificate to the ones it trusts at its next
+heartbeat; `osapi client agent get` shows it as `nats_cert_next`. When each
+admitted agent trusts it, or `controller.pki.rotation_grace_period` ends, the
+controller writes the switch, and NATS renames the next files into place. Run it
+on the controller's host: the controller's key signs the record. `requested_at`
+shows a request that NATS has not answered yet, and `refused` the reason when
+NATS refuses one, such as for a `cert_file` of its own.
 
 From any machine with a client config, the API starts the same rotation and
 shows its progress, with each agent that the switch waits for:

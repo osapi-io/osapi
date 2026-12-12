@@ -90,12 +90,14 @@ type CertRotateInput struct{}
 
 // CertRotation is the NATS server's certificate and its rotation.
 type CertRotation struct {
-	_         struct{}            `schema:"PKINATSCertRotation" title:"NATS certificate"`
-	Current   string              `                                                      json:"current"             doc:"The fingerprint of the certificate that the NATS server serves."                                                                                              example:"SHA256:4b7d20e1"`
-	Next      string              `                                                      json:"next,omitempty"      doc:"The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress."                                                       example:"SHA256:a83f61c2"`
-	StartedAt time.Time           `                                                      json:"started_at,omitzero" doc:"When the rotation started."`
-	SwitchBy  time.Time           `                                                      json:"switch_by,omitzero"  doc:"When the server switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent trusts the next certificate."                           label:"Switch by"`
-	Agents    []CertRotationAgent `                                                      json:"agents,omitempty"    doc:"The admitted agents that the switch waits for: each one that reported within the grace period."`
+	_           struct{}            `schema:"PKINATSCertRotation" title:"NATS certificate"`
+	Current     string              `                                                      json:"current"               doc:"The fingerprint of the certificate that the NATS server serves."                                                                                              example:"SHA256:4b7d20e1"`
+	Next        string              `                                                      json:"next,omitempty"        doc:"The fingerprint of the certificate that the server switches to. Empty when no rotation is in progress."                                                       example:"SHA256:a83f61c2"`
+	StartedAt   time.Time           `                                                      json:"started_at,omitzero"   doc:"When the rotation started."`
+	SwitchBy    time.Time           `                                                      json:"switch_by,omitzero"    doc:"When the server switches at the latest: the start and controller.pki.rotation_grace_period. It switches before, once each agent trusts the next certificate."                           label:"Switch by"`
+	Agents      []CertRotationAgent `                                                      json:"agents,omitempty"      doc:"The admitted agents that the switch waits for: each one that reported within the grace period."`
+	RequestedAt time.Time           `                                                      json:"requested_at,omitzero" doc:"When a person or a token asked for the rotation. NATS then makes the next certificate and offers it."                                                                                   label:"Requested"`
+	Refused     string              `                                                      json:"refused,omitempty"     doc:"Why NATS refused the last rotation, such as a cert_file of the operator."`
 }
 
 // CertRotationAgent is one agent that the switch of a certificate's

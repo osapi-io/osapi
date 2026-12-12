@@ -120,11 +120,11 @@ func Rotate(
 	return RotateOutput{Cert: info, Next: next}, nil
 }
 
-// rotateNATS starts the rotation of the NATS server's certificate, on the
-// controller's host: it makes the next certificate beside the current one,
-// and writes the record that gives both to the agents, over NATS as the
-// controller connects. The running controller switches to it when each
-// agent trusts it.
+// rotateNATS asks for the rotation of the NATS server's certificate, on the
+// controller's host: it writes the record of the request, signed with the
+// controller's key, over NATS as the controller connects. NATS makes the
+// next certificate and offers it, and the running controller gives it to
+// the agents, and has NATS switch to it when each agent trusts it.
 func rotateNATS(
 	ctx context.Context,
 	d Deps,
@@ -151,17 +151,17 @@ func rotateNATS(
 		Serials: bus.ReconcileKV(ns, d.Config.NATS.Reconcile).Bucket,
 		Keys:    keys,
 		Source:  src,
+		Served:  d.Served,
 	}).Start(ctx)
 	if err != nil {
 		return RotateOutput{}, err
 	}
-	audit.RecordLocal(ctx, d.Audit, "cert.rotate", src.Name,
-		"fingerprint="+info.Fingerprint+" next="+status.Next)
+	audit.RecordLocal(ctx, d.Audit, "cert.rotate", src.Name, "fingerprint="+status.Current)
 
 	return RotateOutput{
 		Cert:     info,
 		NextCert: status.Next,
-		Next:     "each agent trusts the next certificate at its next heartbeat, and the controller switches to it when each agent does, within controller.pki.rotation_grace_period; pki cert get shows the agents that it waits for",
+		Next:     "NATS makes the next certificate and offers it, each agent trusts it at its next heartbeat, and NATS switches to it when each agent does, within controller.pki.rotation_grace_period; osapi client pki nats get shows the agents that it waits for",
 	}, nil
 }
 

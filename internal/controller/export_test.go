@@ -382,3 +382,10 @@ func ExportRegisterJobStoreMetrics(
 ) {
 	registerJobStoreMetrics(meter, nc, jobsBucket)
 }
+
+// ExportServedNATSCert is servedNATSCert.
+func ExportServedNATSCert(
+	cfg config.Config,
+) func(context.Context) ([]byte, error) {
+	return servedNATSCert(cfg)
+}

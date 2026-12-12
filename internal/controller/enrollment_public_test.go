@@ -373,6 +373,29 @@ func (s *EnrollmentPublicTestSuite) TestNoAccountJWT() {
 	s.Nil(revoke.Revoker)
 }
 
+func (s *EnrollmentPublicTestSuite) TestServedNATSCert() {
+	tests := []struct {
+		name         string
+		validateFunc func([]byte, error)
+	}{
+		{
+			name: "it reads the certificate with the controller's connection, which has no TLS here",
+			validateFunc: func(cert []byte, err error) {
+				s.ErrorIs(err, bus.ErrNoTLS)
+				s.Nil(cert)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			cfg := startServer(s.T())
+
+			tc.validateFunc(controller.ExportServedNATSCert(cfg)(context.Background()))
+		})
+	}
+}
+
 func (s *EnrollmentPublicTestSuite) TestRevocationConnect() {
 	s.Run("TLS that does not load is an error", func() {
 		var cfg config.Config

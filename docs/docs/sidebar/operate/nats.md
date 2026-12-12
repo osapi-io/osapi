@@ -66,14 +66,33 @@ Do these steps on the host of NATS and the controller.
    `osapi pki cert rotate --name nats`, on the controller's host, rotates it
    with an overlap and no restart:
 
-   - It makes the next certificate, `nats.next.crt`, beside the current one, and
-     writes a record to the state bucket that the controller's key signs.
+   - The controller reads the certificate that NATS serves with a handshake, and
+     writes a request to the state bucket, at `pki.cert.nats`. The controller's
+     key signs it.
+   - NATS reads the record every 10 seconds. For a request that a controller key
+     that it trusts signed, it makes the next certificate, `nats.next.crt`, in
+     its `tls` directory, and writes an offer at `pki.cert.nats.offer`. The key
+     of the certificate that it serves signs the offer. The key of NATS never
+     leaves the NATS process.
+   - The `nats-cert` reconciler of the controller takes the offer only when the
+     key of the current certificate signed it, NATS serves that certificate, and
+     the serial is the one of the request. It writes the next certificate to the
+     record.
    - At its next heartbeat, each agent adds the next certificate to the ones
      that it trusts, and `osapi client agent get` shows it as `nats_cert_next`.
    - When each admitted agent trusts it, or
-     `controller.pki.rotation_grace_period` ends, the controller renames it into
-     place. Its `nats-cert` reconciler looks every 10 seconds. NATS serves it at
-     its next handshake, and the agents' connections stay up.
+     `controller.pki.rotation_grace_period` ends, the controller writes the
+     switch, with the reason `trusted` or `grace`. NATS renames the next files
+     into place, the key first, and serves the new certificate at its next
+     handshake. The agents' connections stay up. The reconciler looks every 10
+     seconds, and when NATS serves the new certificate, it writes the record of
+     the switch.
+   - NATS takes a request or a switch only when it agrees with its own files,
+     and each reader keeps the serial of the last record that it took. Thus a
+     record of an earlier rotation that someone writes again changes nothing.
+   - NATS refuses a rotation of a `cert_file` of its own.
+     `osapi client pki nats get` shows the reason, and `requested_at` while NATS
+     has not answered.
    - An agent that was away for the whole overlap trusts the new certificate
      from the record at its next heartbeat, if it still has a connection.
      Otherwise, it joins again.

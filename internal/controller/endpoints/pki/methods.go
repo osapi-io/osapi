@@ -194,6 +194,7 @@ func certRotationOf(
 ) CertRotation {
 	out := CertRotation{
 		Current: s.Current, Next: s.Next, StartedAt: s.StartedAt, SwitchBy: s.SwitchBy,
+		RequestedAt: s.RequestedAt, Refused: s.Refused,
 	}
 	for _, a := range s.Agents {
 		out.Agents = append(out.Agents, CertRotationAgent{
