@@ -22,17 +22,30 @@ package join
 
 import (
 	"context"
+	"crypto/x509"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 )
 
-// SetNATSFingerprint swaps how create reads the certificate of the NATS
-// server, and returns a func that puts it back.
-func SetNATSFingerprint(
-	fn func(ctx context.Context, opts *natsclient.Options) (string, error),
+// SetNATSRoots sets the roots that create checks a chain against when the
+// controller has no ca_file, in place of the system's, and returns a func
+// that puts them back.
+func SetNATSRoots(
+	roots *x509.CertPool,
 ) func() {
-	old := natsFingerprint
-	natsFingerprint = fn
+	old := natsRoots
+	natsRoots = roots
 
-	return func() { natsFingerprint = old }
+	return func() { natsRoots = old }
+}
+
+// SetNATSChain swaps how create reads the certificate of the NATS server,
+// and returns a func that puts it back.
+func SetNATSChain(
+	fn func(ctx context.Context, opts *natsclient.Options) ([]*x509.Certificate, error),
+) func() {
+	old := natsChain
+	natsChain = fn
+
+	return func() { natsChain = old }
 }

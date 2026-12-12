@@ -86,7 +86,12 @@ type natsJoinString struct {
 	user        string
 	password    string
 	fingerprint string
-	namespace   string
+	// ca and serverName are the controller's trust of the servers: the
+	// certificates of its ca_file and its server_name, when a CA issued the
+	// servers' certificates. With them, the string pins no leaf.
+	ca         []*x509.Certificate
+	serverName string
+	namespace  string
 	// hasNamespace is whether the string has ns, also an empty one: a
 	// controller with no namespace gives ns=.
 	hasNamespace bool
@@ -149,9 +154,10 @@ func joinTrust(
 }
 
 // parseNATSJoin parses s: nats|tls://<host>:<port>,<host>:<port>?token=<t>
-// &user=<u>&pass=<p>&fp=SHA256:<hex>&ns=<ns>. The servers are in the
-// authority, with a comma between them, and each has its port. A tls://
-// string needs fp, which the agent pins.
+// &user=<u>&pass=<p>&fp=SHA256:<hex>&ca=<der>&sn=<name>&ns=<ns>. The servers
+// are in the authority, with a comma between them, and each has its port. A
+// tls:// string pins a leaf with fp, or trusts a CA: ca, or else the system's
+// roots, and sn, or else the host that the agent dials.
 func parseNATSJoin(
 	s string,
 ) (natsJoinString, error) {
@@ -161,6 +167,7 @@ func parseNATSJoin(
 		scheme: scheme,
 		token:  q.Get("token"), user: q.Get("user"), password: q.Get("pass"),
 		fingerprint: q.Get("fp"), namespace: q.Get("ns"), hasNamespace: q.Has("ns"),
+		serverName: q.Get("sn"),
 	}
 	valid := true
 	for _, hostPort := range servers {
@@ -172,8 +179,11 @@ func parseNATSJoin(
 	}
 	creds, credsErr := base64.RawURLEncoding.DecodeString(q.Get("creds"))
 	j.creds = creds
-	if !valid || credsErr != nil || j.token == "" ||
-		(j.scheme == "tls" && j.fingerprint == "") {
+	der, caErr := base64.RawURLEncoding.DecodeString(q.Get("ca"))
+	if caErr == nil {
+		j.ca, caErr = x509.ParseCertificates(der)
+	}
+	if !valid || credsErr != nil || caErr != nil || j.token == "" {
 		return natsJoinString{}, errNATSJoinString
 	}
 
@@ -338,7 +348,8 @@ func joinNow(
 		// the token itself, or one with no auth, which ignores it.
 		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.TokenAuth, Token: j.token}
 	}
-	if j.scheme == "tls" {
+	switch {
+	case j.scheme == "tls" && j.fingerprint != "":
 		c := tlspolicy.Client()
 		// The fingerprint of the join string, which VerifyConnection checks,
 		// takes the place of the roots.
@@ -348,6 +359,20 @@ func joinNow(
 
 			return verifyPin(j.fingerprint, cs.PeerCertificates)
 		}
+		opts.TLS = c
+	case j.scheme == "tls":
+		// The controller's trust: its CA, or else the system's roots, and
+		// its server_name, or else the host of each server that nats.go
+		// dials.
+		c := tlspolicy.Client()
+		c.RootCAs = joinRoots
+		if len(j.ca) > 0 {
+			c.RootCAs = x509.NewCertPool()
+			for _, ca := range j.ca {
+				c.RootCAs.AddCert(ca)
+			}
+		}
+		c.ServerName = j.serverName
 		opts.TLS = c
 	}
 	subject := pki.JoinRequestSuffix
@@ -450,6 +475,12 @@ func keepJoin(
 		}
 	}
 	s.CA, s.ServerName = joinTrust(seen)
+	if j.fingerprint == "" {
+		s.CA, s.ServerName = "", j.serverName
+		for _, ca := range j.ca {
+			s.CA += string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}))
+		}
+	}
 	out, _ := json.Marshal(s)
 	if err := write(filepath.Join(keyDir, NATSJoinFile), out, 0o600); err != nil {
 		return savedJoin{}, err
