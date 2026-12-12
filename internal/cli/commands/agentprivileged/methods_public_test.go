@@ -92,11 +92,24 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	otel.SetTracerProvider(s.provider)
 }
 
-// span is the one span that the tracer exported, by name.
+// commandSpans are the root spans of the commands that the tracer
+// exported: not the spans of their writes, such as file.write.
+func (s *MethodsPublicTestSuite) commandSpans() []sdktrace.ReadOnlySpan {
+	var out []sdktrace.ReadOnlySpan
+	for _, sp := range s.spans.Ended() {
+		if !sp.Parent().IsValid() {
+			out = append(out, sp)
+		}
+	}
+
+	return out
+}
+
+// span is the one root span that the tracer exported, by name.
 func (s *MethodsPublicTestSuite) span(
 	name string,
 ) sdktrace.ReadOnlySpan {
-	ended := s.spans.Ended()
+	ended := s.commandSpans()
 	s.Require().Len(ended, 1)
 	s.Equal(name, ended[0].Name())
 
@@ -149,8 +162,9 @@ func (s *MethodsPublicTestSuite) writer() *auditmocks.MockWriter {
 	return w
 }
 
-// noWrite is a file system that cannot write.
-type noWrite struct {
+// noRename is a file system that stops a write before its rename, as a
+// process that stops part way.
+type noRename struct {
 	avfs.VFS
 }
 
@@ -161,7 +175,7 @@ type noMkdir struct {
 
 func (noMkdir) MkdirAll(string, fs.FileMode) error { return errors.New("read-only") }
 
-func (noWrite) WriteFile(string, []byte, fs.FileMode) error { return errors.New("read-only") }
+func (noRename) Rename(string, string) error { return errors.New("stopped") }
 
 // row is a row of the tests of Enable, Disable and List.
 type row struct {
@@ -284,13 +298,19 @@ func (s *MethodsPublicTestSuite) TestEnable() {
 			},
 		},
 		{
-			name:  "when the list cannot be written",
-			names: []string{"hostname"},
+			name:  "when the write stops part way, the list keeps what it had",
+			names: []string{"sysctl"},
 			setup: func(d *agentprivileged.Deps) {
-				d.FS = noWrite{s.fs}
+				s.Require().NoError(s.fs.MkdirAll("/etc/osapi/privileged", 0o755))
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, enabled, []byte("hostname\n"), 0o644))
+				d.FS = noRename{s.fs}
 			},
 			validateFunc: func(_ agentprivileged.ListOutput, err error) {
-				s.ErrorContains(err, "write "+enabled+": read-only")
+				s.ErrorContains(err, "write "+enabled+": ")
+				data, readErr := avfs.ReadFile(s.fs, enabled)
+				s.Require().NoError(readErr)
+				s.Equal("hostname\n", string(data))
 				s.Empty(s.audits)
 				s.Len(s.records, 1)
 			},
@@ -348,7 +368,7 @@ func (s *MethodsPublicTestSuite) TestDisable() {
 				s.Equal("agent.privileged.disable", s.audits[1].Action)
 				s.Equal("sysctl", s.audits[1].Target)
 				s.Equal("alice", s.records[1].RequestedBy)
-				ended := s.spans.Ended()
+				ended := s.commandSpans()
 				s.Require().Len(ended, 2)
 				s.Equal("agent.privileged.disable", ended[1].Name())
 			},
