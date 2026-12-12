@@ -52,7 +52,10 @@ var Group = command.Register(command.Define(
 			"an agent, it runs the install again with no join token. Thus a second\n"+
 			"run gives each host the build of this run and the labels of the file,\n"+
 			"and the install restarts each component whose binary or config\n"+
-			"changed.\n"+
+			"changed. A host of the controller with external runs osapi itself,\n"+
+			"such as a Mac under launchd: apply installs nothing there, needs no\n"+
+			"agent and no sudo there, and makes the tokens with the binary and the\n"+
+			"config of external.\n"+
 			"It prints the URL and the admin token.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
@@ -70,9 +73,9 @@ var Group = command.Register(command.Define(
 			"osapi uninstall --purge: the agents first, and the host of the\n"+
 			"controller last. Each host is then new to osapi: its units, its\n"+
 			"configs and /var/lib/osapi are gone, but not its users and its groups.\n"+
-			"It needs no controller. A host with no osapi is skipped. To join an\n"+
-			"agent of the host to a different controller again, delete its\n"+
-			"admission there.").
+			"It needs no controller. A host with no osapi, or with external, is\n"+
+			"skipped. To join an agent of the host to a different controller\n"+
+			"again, delete its admission there.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleReset).
 		Fails("no cluster file", ResetInput{}).

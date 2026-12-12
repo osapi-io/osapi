@@ -72,6 +72,17 @@ hosts:
   - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
 `
 
+// externalFile has a host of the controller that runs osapi itself, and
+// one agent.
+const externalFile = `url: https://ops.example.com
+ssh: {user: alice, key: ~/.ssh/id_ed25519}
+hosts:
+  - address: hub.example.com
+    roles: [nats, controller]
+    external: {binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml}
+  - {address: 192.0.2.11, roles: [agent]}
+`
+
 // release are the files of the release v1.0.0, by URL: its checksums and
 // its binaries. The binary of a release has the version 1.0.0, with no v.
 var release = map[string]string{
@@ -397,6 +408,29 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					},
 					agent.got[len(agent.got)-2:],
 				)
+			},
+		},
+		{
+			name: "when the host of the controller runs osapi itself, apply installs nothing " +
+				"there and makes the tokens with its binary and its config",
+			file: externalFile,
+			hosts: map[string]*fakeHost{
+				"hub.example.com": {},
+				"192.0.2.11":      {},
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("admin-token", out.Token)
+				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
+				s.Equal(cluster.HostInstalled, out.Hosts[1].State)
+				s.Equal([]string{
+					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller token generate " +
+						"--roles admin --subject osapi-cluster-apply --json",
+					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller join token create " +
+						"--uses 1 --expires 10m --json",
+				}, hosts["hub.example.com"].got)
+				install := "sudo -n /usr/local/bin/osapi install --agent --join -"
+				s.Equal("tls://nats.example.com:4222?token=t", hosts["192.0.2.11"].stdin[install])
 			},
 		},
 		{
@@ -900,6 +934,19 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				}
 				s.Contains(names, "cluster.reset")
 				s.Contains(names, "cluster.ssh")
+			},
+		},
+		{
+			name: "when the host of the controller runs osapi itself, reset does not connect to it",
+			file: externalFile,
+			validateFunc: func(out cluster.ResetOutput, dialed []string, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"192.0.2.11"}, dialed)
+				s.Equal(cluster.HostRemoved, out.Hosts[0].State)
+				s.Equal(cluster.HostResult{
+					Address: "hub.example.com", State: cluster.HostSkipped,
+					Roles: []cluster.Role{cluster.RoleNATS, cluster.RoleController},
+				}, out.Hosts[1])
 			},
 		},
 		{
