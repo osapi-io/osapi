@@ -21,6 +21,7 @@
 package behavior_test
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"go/ast"
@@ -565,6 +566,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			root := tc.setup()
 
 			files, err := behavior.Scaffold(
+				context.Background(),
 				root, tc.bname, tc.goPackage, tc.doc, tc.requires)
 
 			if tc.wantErr != "" {
@@ -649,7 +651,14 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 			})
 			root := s.checkout(allGo)
 
-			files, err := behavior.Scaffold(root, tc.bname, "", tc.doc, tc.requires)
+			files, err := behavior.Scaffold(
+				context.Background(),
+				root,
+				tc.bname,
+				"",
+				tc.doc,
+				tc.requires,
+			)
 			s.Require().NoError(err)
 
 			tc.validateFunc(root, files)

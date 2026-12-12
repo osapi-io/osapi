@@ -37,6 +37,7 @@ import (
 // requester that is long or has a control character, or a traceparent
 // that is not W3C Trace Context.
 func checkOrigin(
+	ctx context.Context,
 	req Request,
 ) error {
 	if req.JobID != "" {
@@ -52,7 +53,7 @@ func checkOrigin(
 			return errors.New("the requester has a control character")
 		}
 	}
-	if req.Traceparent != "" && traceID(req.Traceparent) == "" {
+	if req.Traceparent != "" && traceID(ctx, req.Traceparent) == "" {
 		return errors.New("the traceparent is not W3C Trace Context")
 	}
 
@@ -60,14 +61,16 @@ func checkOrigin(
 }
 
 // traceID is the trace ID of the W3C traceparent tp, or "" when tp is not
-// a valid one.
+// a valid one. It reads tp from ctx with no span, so the span of the caller
+// is not the answer for a tp that is not valid.
 func traceID(
+	ctx context.Context,
 	tp string,
 ) string {
 	if tp == "" {
 		return ""
 	}
-	ctx := propagation.TraceContext{}.Extract(context.Background(),
+	ctx = propagation.TraceContext{}.Extract(trace.ContextWithSpanContext(ctx, trace.SpanContext{}),
 		propagation.MapCarrier{"traceparent": tp})
 	sc := trace.SpanContextFromContext(ctx)
 	if !sc.IsValid() {

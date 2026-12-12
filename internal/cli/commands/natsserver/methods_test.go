@@ -21,6 +21,7 @@
 package natsserver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -31,7 +32,7 @@ type MethodsTestSuite struct {
 }
 
 func (s *MethodsTestSuite) TestReady() {
-	s.NoError(ready())
+	s.NoError(ready(context.Background()))
 }
 
 func TestMethodsTestSuite(

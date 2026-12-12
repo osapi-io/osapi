@@ -47,6 +47,7 @@ func Start(
 		return ctx, trace.SpanFromContext(ctx)
 	}
 
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer(tracer).Start(ctx, name, trace.WithAttributes(attrs...))
 }
 
@@ -58,6 +59,7 @@ func Root(
 	name string,
 	attrs ...attribute.KeyValue,
 ) (context.Context, trace.Span) {
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer(tracer).Start(ctx, name, trace.WithAttributes(attrs...))
 }
 

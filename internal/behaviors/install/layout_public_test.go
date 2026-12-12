@@ -21,6 +21,7 @@
 package install_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -246,7 +247,7 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 			var c config.Config
 			_, err := config.Read(viper.New(), path, &c)
 			s.Require().NoError(err)
-			s.Empty(config.Problems(&c))
+			s.Empty(config.Problems(context.Background(), &c))
 		})
 	}
 }

@@ -20,6 +20,7 @@
 package command_test
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -154,6 +155,7 @@ func (s *ScaffoldPublicTestSuite) TestGolden() {
 			root := s.checkout(allGo)
 
 			files, err := command.Scaffold(
+				context.Background(),
 				root,
 				"widget",
 				"Widgets of this host",
@@ -286,7 +288,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 			if under == "" {
 				under = command.ParentDSL
 			}
-			_, err := command.Scaffold(root, tc.gname, tc.doc, under)
+			_, err := command.Scaffold(context.Background(), root, tc.gname, tc.doc, under)
 
 			s.ErrorContains(err, tc.wantErr)
 		})

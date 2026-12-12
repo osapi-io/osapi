@@ -51,7 +51,7 @@ func (s *Server) handleReady(
 		})
 	}
 
-	if err := s.readinessFunc(); err != nil {
+	if err := s.readinessFunc(c.Request().Context()); err != nil {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{
 			statusKey: "not_ready",
 			"error":   err.Error(),

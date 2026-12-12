@@ -21,6 +21,7 @@
 package config_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -429,7 +430,7 @@ func (s *LoadPublicTestSuite) TestCheck() {
 			}
 
 			var c config.Config
-			got := config.Check(viper.New(), path, &c)
+			got := config.Check(context.Background(), viper.New(), path, &c)
 
 			s.Require().Len(got, len(tc.want))
 			for i, want := range tc.want {

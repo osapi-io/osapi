@@ -38,6 +38,7 @@ func startSpan(
 	name string,
 	_ []string,
 ) (context.Context, trace.Span) {
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer("osapi-exec").Start(ctx, "exec "+name,
 		trace.WithAttributes(
 			attribute.String("process.executable.name", name),

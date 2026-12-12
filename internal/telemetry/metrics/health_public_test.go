@@ -114,7 +114,7 @@ func (s *HealthPublicTestSuite) TestHandleHealth() {
 func (s *HealthPublicTestSuite) TestHandleReady() {
 	tests := []struct {
 		name           string
-		readinessFunc  func() error
+		readinessFunc  func(context.Context) error
 		wantStatusCode int
 		validateFunc   func([]byte, error)
 	}{
@@ -129,7 +129,7 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 		},
 		{
 			name:           "returns 503 when readiness func returns error",
-			readinessFunc:  func() error { return errors.New("dependency unavailable") },
+			readinessFunc:  func(context.Context) error { return errors.New("dependency unavailable") },
 			wantStatusCode: http.StatusServiceUnavailable,
 			validateFunc: func(body []byte, err error) {
 				s.Require().NoError(err)
@@ -138,7 +138,7 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 		},
 		{
 			name:           "returns 200 when readiness func returns nil",
-			readinessFunc:  func() error { return nil },
+			readinessFunc:  func(context.Context) error { return nil },
 			wantStatusCode: http.StatusOK,
 			validateFunc: func(body []byte, err error) {
 				s.Require().NoError(err)
@@ -147,7 +147,7 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 		},
 		{
 			name:           "returns Content-Type application/json",
-			readinessFunc:  func() error { return nil },
+			readinessFunc:  func(context.Context) error { return nil },
 			wantStatusCode: http.StatusOK,
 			validateFunc: func(body []byte, err error) {
 				s.Require().NoError(err)

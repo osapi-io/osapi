@@ -63,6 +63,7 @@ func (c *Client) startSpan(
 		attrs = append(attrs, attribute.String("osapi.privileged.step", req.Step))
 	}
 
+	//nolint:spancheck // it returns the span, and its caller ends it
 	return otel.Tracer("osapi-privileged").Start(ctx, name, trace.WithAttributes(attrs...))
 }
 

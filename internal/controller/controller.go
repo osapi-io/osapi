@@ -216,8 +216,10 @@ func newController(
 	reporter := health.New(log, checker, time.Now(), o.version, metricsProvider)
 	stopMetrics := reporter.StartMetricsRefresh(ctx)
 
-	srv := api.New(cfg, log, apiOpts...)
-	srv.RegisterHandlers(handlers(handlerDeps{
+	// The audit writer of the server outlives ctx: it drains its queue at
+	// shutdown. Each handler runs with the ctx of its request.
+	srv := api.New(cfg, log, apiOpts...)       //nolint:contextcheck // not the work of ctx
+	srv.RegisterHandlers(handlers(handlerDeps{ //nolint:contextcheck // per request
 		log:             log,
 		cfg:             cfg,
 		jobs:            conn.Jobs,

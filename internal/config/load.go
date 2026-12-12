@@ -21,6 +21,7 @@
 package config
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -58,7 +59,7 @@ func Load(
 	if err := read(v, path, c); err != nil {
 		return err
 	}
-	problems := Problems(c)
+	problems := Problems(context.Background(), c)
 	if len(problems) == 0 {
 		return nil
 	}
@@ -71,6 +72,7 @@ func Load(
 // osapi config validate runs. A file that cannot be read or parsed is one
 // problem, because nothing after it can be checked.
 func Check(
+	ctx context.Context,
 	v *viper.Viper,
 	path string,
 	c *Config,
@@ -79,7 +81,7 @@ func Check(
 		return withFixes([]Problem{{Rule: RuleOf(err), Message: err.Error()}})
 	}
 
-	return Problems(c)
+	return Problems(ctx, c)
 }
 
 // DefaultFile is the config file that osapi reads when -f and
@@ -108,6 +110,7 @@ func read(
 // Problems are the rules that c, as read, breaks: each value against its
 // validate tag, each behavior setting against its tag, and the buckets.
 func Problems(
+	ctx context.Context,
 	c *Config,
 ) []Problem {
 	var problems []Problem
@@ -117,7 +120,7 @@ func Problems(
 	} else if err := v.Struct(*c); err != nil {
 		// A reference passes the rule of its key when it is resolved.
 		refs := referenceKeys(c)
-		for _, p := range valueProblems(err, RuleValue, reflect.TypeOf(*c), "") {
+		for _, p := range valueProblems(ctx, err, RuleValue, reflect.TypeOf(*c), "") {
 			if !refs[p.Key] {
 				problems = append(problems, p)
 			}
@@ -129,10 +132,10 @@ func Problems(
 		}
 		if err := v.Struct(o.CurrentSettings()); err != nil {
 			problems = append(problems,
-				valueProblems(err, RuleSetting, o.SettingsType(), o.SettingsKey())...)
+				valueProblems(ctx, err, RuleSetting, o.SettingsType(), o.SettingsKey())...)
 		}
 	}
-	problems = append(problems, vaultProblems(v, c.Controller.Secrets.Vaults)...)
+	problems = append(problems, vaultProblems(ctx, v, c.Controller.Secrets.Vaults)...)
 	problems = append(problems, referenceProblems(c)...)
 	if err := c.NATS.sharedBucket(); err != nil {
 		problems = append(problems, Problem{Rule: RuleBucket, Message: err.Error()})

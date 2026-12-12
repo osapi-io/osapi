@@ -111,6 +111,6 @@ func Components(
 // readiness is the readiness of the metrics server: the health of c.
 func readiness(
 	c Controller,
-) func() error {
-	return func() error { return c.CheckHealth(context.Background()) }
+) func(context.Context) error {
+	return c.CheckHealth
 }

@@ -150,7 +150,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			a.EXPECT().SubComponents().Return(nil).AnyTimes()
 			a.EXPECT().SetLogLevel(gomock.Any()).
 				Do(func(*slog.LevelVar) { leveled = true }).AnyTimes()
-			a.EXPECT().IsReady().Return(nil).AnyTimes()
+			a.EXPECT().IsReady(gomock.Any()).Return(nil).AnyTimes()
 			a.EXPECT().LastHeartbeatTime().Return(time.Time{}).AnyTimes()
 			a.EXPECT().SetMeterProvider(gomock.Any()).
 				Do(func(*sdkmetric.MeterProvider) { metered = true }).AnyTimes()

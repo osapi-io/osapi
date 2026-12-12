@@ -315,7 +315,7 @@ func (p Pending) Send(
 				return
 			}
 		}
-		span.End()
+		_ = opspan.End(span, nil)
 	}
 	_ = hostFS.Remove(p.File())
 }
