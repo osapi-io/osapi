@@ -18,16 +18,24 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package keyrotation
+// Package controllerkey is the controller-key reconciler. It switches the
+// controller to its next key when a rotation is ready.
+package controllerkey
 
-import "time"
+import (
+	"time"
 
-// SetInterval sets how often Run steps, and returns the one before.
-func SetInterval(
-	d time.Duration,
-) time.Duration {
-	old := interval
-	interval = d
+	"github.com/osapi-io/osapi/internal/reconciler"
+)
 
-	return old
-}
+// Reconciler is the controller-key reconciler's definition. osapi dsl
+// reconciler spec get lists every option. It runs in each controller: the
+// keys are files on the host of a controller, and in its memory.
+var Reconciler = reconciler.Register(reconciler.Define(
+	"controller-key",
+	"Switches the controller to its next key when each agent that the rotation waits for has it, or the grace period ended.",
+	Reconcile,
+	reconciler.Kind("ControllerKey"),
+	reconciler.Every(10*time.Second),
+	reconciler.Each(),
+))

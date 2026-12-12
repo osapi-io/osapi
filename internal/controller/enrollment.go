@@ -236,7 +236,10 @@ func startEnrollment(
 		RetiredKeyLifetime: retiredLifetime,
 		Logger:             log,
 	})
-	background(ctx, log, "controller key rotation", rotation.Run)
+	// The switch of a previous start keeps verifying the records that its
+	// old key signed. The controller-key reconciler switches the key when a
+	// rotation is ready.
+	background(ctx, log, "load of the controller key record", rotation.Load)
 
 	// The NATS server's self-signed certificate rotates with no new join of
 	// the agents, when it is on this host: the grace period is the overlap,

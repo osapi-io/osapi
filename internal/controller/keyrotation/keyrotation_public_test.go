@@ -1009,46 +1009,6 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 	}
 }
 
-func (s *KeyRotationPublicTestSuite) TestRun() {
-	old := keyrotation.SetInterval(time.Millisecond)
-	defer keyrotation.SetInterval(old)
-
-	tests := []struct {
-		name  string
-		setup func(cancel context.CancelFunc)
-	}{
-		{
-			name: "it loads, steps until ctx ends, and logs what fails",
-			setup: func(cancel context.CancelFunc) {
-				first := s.kv.EXPECT().
-					KVGet(gomock.Any(), bucket, key).
-					Return(nil, errors.New("load"))
-				second := s.kv.EXPECT().
-					KVGet(gomock.Any(), bucket, key).
-					Return(nil, errors.New("step")).
-					After(first)
-				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).After(second).
-					DoAndReturn(func(context.Context, string, string) (jetstream.KeyValueEntry, error) {
-						cancel()
-
-						return nil, jetstream.ErrKeyNotFound
-					}).
-					AnyTimes()
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			s.SetupTest()
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			tc.setup(cancel)
-			s.NoError(s.rotation().Run(ctx))
-		})
-	}
-}
-
 func TestKeyRotationPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeyRotationPublicTestSuite))
 }

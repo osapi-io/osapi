@@ -539,6 +539,25 @@ func keyRotationScenarios() []scenario {
 					check{path: "next", op: "empty"},
 				),
 				{
+					// The controller-key reconciler switched the key. It runs in
+					// each controller, because the keys are on its host.
+					name: "the controller-key reconciler runs in each controller",
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"controller-key",
+						"--json",
+					},
+					checks: []check{
+						{path: "kind", op: "==", want: "ControllerKey"},
+						{path: "mode", op: "==", want: "each"},
+						{path: "results[key=tick].outcome", op: "==", want: "done"},
+					},
+					wait: 30 * time.Second,
+				},
+				{
 					name:   "each agent trusts the new key",
 					wait:   30 * time.Second,
 					pause:  time.Second,

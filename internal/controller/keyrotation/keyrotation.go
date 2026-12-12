@@ -37,9 +37,6 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// interval is how often Run looks whether the agents have the next key.
-var interval = 10 * time.Second
-
 // Rotation rotates the controller's key.
 type Rotation struct {
 	cfg Config
@@ -420,32 +417,6 @@ func (r *Rotation) writeSwitch(
 		slog.String("previous", pki.FingerprintOf(done.Previous)))
 
 	return nil
-}
-
-// Run switches the key when Step says so, every interval, until ctx is
-// done. An error of one step is logged, and the next step tries again.
-func (r *Rotation) Run(
-	ctx context.Context,
-) error {
-	if err := r.Load(ctx); err != nil {
-		r.cfg.Logger.Warn(
-			"failed to load the controller key record",
-			slog.String("error", err.Error()),
-		)
-	}
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			if _, err := r.Step(ctx); err != nil {
-				r.cfg.Logger.Warn("the rotation of the controller key did not step",
-					slog.String("error", err.Error()))
-			}
-		}
-	}
 }
 
 // retire is the retired keys of the record that a switch from rec writes:

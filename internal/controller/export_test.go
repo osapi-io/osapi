@@ -44,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -220,7 +221,7 @@ func ResetHostnameFn() {
 // SetProvideFn replaces how the controller gives each reconciler its
 // deps.
 func SetProvideFn(
-	fn func(hostname.Deps, revocation.Deps, stalemachine.Deps) error,
+	fn func(hostname.Deps, revocation.Deps, stalemachine.Deps, controllerkey.Deps) error,
 ) {
 	provideFn = fn
 }
@@ -230,8 +231,9 @@ func ExportProvide(
 	host hostname.Deps,
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
+	key controllerkey.Deps,
 ) error {
-	return provide(host, revoke, stale)
+	return provide(host, revoke, stale, key)
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler
