@@ -26,12 +26,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 )
 
 // chronyConf is the config of chrony that osapi adds the confdir line to.
@@ -121,4 +123,26 @@ func readsConfDir(
 	}
 
 	return false
+}
+
+// sourceLine is a line of the file of the servers, as content writes it.
+var sourceLine = regexp.MustCompile(`\Aserver ` + serverName + ` iburst\n\z`)
+
+// ErrNotSources is the error of a file of the servers with a line that is
+// not a server line.
+var ErrNotSources = errors.New("each line of the file of the servers is server <name> iburst")
+
+// checkSources refuses a file of the servers with a line that content does
+// not write. It runs as root, before the write step writes the file, so the
+// file holds only server lines.
+func checkSources(
+	in managedfile.WriteInput,
+) error {
+	for line := range strings.Lines(string(in.Content)) {
+		if !sourceLine.MatchString(line) {
+			return fmt.Errorf("%s: %q: %w", in.Path, strings.TrimSuffix(line, "\n"), ErrNotSources)
+		}
+	}
+
+	return nil
 }
