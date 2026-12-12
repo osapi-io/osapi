@@ -945,11 +945,35 @@ func (s *ScenarioTestSuite) TestExpand() {
 
 		return "", false
 	}
-	got, err := expand("--key-dir={dir:token} --id {id}", map[string]string{"id": "7"}, fn)
-	s.NoError(err)
-	s.Equal("--key-dir=/tmp/token --id 7", got)
-	_, err = expand("{missing}", nil, fn)
-	s.Error(err)
+
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a placeholder is a builtin, or a captured value",
+			validateFunc: func() {
+				got, err := expand(
+					"--key-dir={dir:token} --id {id}",
+					map[string]string{"id": "7"},
+					fn,
+				)
+				s.NoError(err)
+				s.Equal("--key-dir=/tmp/token --id 7", got)
+			},
+		},
+		{
+			name: "when a placeholder is neither, it is an error",
+			validateFunc: func() {
+				_, err := expand("{missing}", nil, fn)
+				s.Error(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestScenarioTestSuite(t *testing.T) {

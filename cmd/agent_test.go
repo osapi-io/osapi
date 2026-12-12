@@ -52,9 +52,28 @@ type AgentTestSuite struct {
 }
 
 func (s *AgentTestSuite) TestAgentKeyDirIsItsOwn() {
-	s.Equal("/var/lib/osapi/agent/pki", agentcmd.Defaults.PKI.KeyDir)
-	s.NotEqual(controllercmd.Defaults.PKI.KeyDir, agentcmd.Defaults.PKI.KeyDir)
-	s.NotEqual(natsserver.Defaults.Server.KeyDir, agentcmd.Defaults.PKI.KeyDir)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the key directory of the agent is its own, not that of the controller or of NATS",
+			validateFunc: func() {
+				s.Equal("/var/lib/osapi/agent/pki", agentcmd.Defaults.PKI.KeyDir)
+				s.NotEqual(controllercmd.Defaults.PKI.KeyDir, agentcmd.Defaults.PKI.KeyDir)
+				s.NotEqual(natsserver.Defaults.Server.KeyDir, agentcmd.Defaults.PKI.KeyDir)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// SetupSubTest keeps what a row of TestAgentPrivileged changes.
+func (s *AgentTestSuite) SetupSubTest() {
+	s.args, s.stdin = os.Args, os.Stdin
 }
 
 // TearDownSubTest puts back what a row of TestAgentPrivileged changed.
@@ -148,7 +167,6 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.args, s.stdin = os.Args, os.Stdin
 			if f := tc.setup(); f != nil {
 				os.Stdin = f
 			}

@@ -119,5 +119,19 @@ func (s *ControllerKeyTakePublicTestSuite) TestSign() {
 }
 
 func (s *ControllerKeyTakePublicTestSuite) TestControllerKeyInbox() {
-	s.Equal("_INBOX_ck_UABC", pki.ControllerKeyInbox("UABC"))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the inbox of a user is its key under _INBOX_ck_",
+			validateFunc: func() {
+				s.Equal("_INBOX_ck_UABC", pki.ControllerKeyInbox("UABC"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

@@ -54,7 +54,21 @@ func TestRootTestSuite(t *testing.T) {
 // pattern.New variable compiles. cmd links each package, so its variables are
 // set.
 func (s *RootTestSuite) TestPatterns() {
-	s.NoError(pattern.Errors())
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each pattern of each package compiles",
+			validateFunc: func() {
+				s.NoError(pattern.Errors())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *RootTestSuite) SetupSubTest() {

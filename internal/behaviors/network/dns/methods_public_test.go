@@ -45,26 +45,50 @@ func (s *MethodsPublicTestSuite) SetupSubTest() {
 }
 
 func (s *MethodsPublicTestSuite) TestUpdate() {
-	s.Run("when the rescue delay is out of range, it is invalid", func() {
-		_, err := dns.Update(
-			context.Background(),
-			s.mock,
-			dns.UpdateInput{
-				InterfaceName: "eth0",
-				Servers:       []string{"192.0.2.53"},
-				RescueAfter:   "5s",
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := dns.Update(
+					context.Background(),
+					s.mock,
+					dns.UpdateInput{
+						InterfaceName: "eth0",
+						Servers:       []string{"192.0.2.53"},
+						RescueAfter:   "5s",
+					},
+				)
+				s.ErrorIs(err, behavior.ErrInvalid)
 			},
-		)
-		s.ErrorIs(err, behavior.ErrInvalid)
-	})
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestDelete() {
-	s.Run("when the rescue delay is out of range, it is invalid", func() {
-		_, err := dns.Delete(context.Background(), s.mock,
-			dns.DeleteInput{InterfaceName: "eth0", RescueAfter: "11m"})
-		s.ErrorIs(err, behavior.ErrInvalid)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the rescue delay is out of range, it is invalid",
+			validateFunc: func() {
+				_, err := dns.Delete(context.Background(), s.mock,
+					dns.DeleteInput{InterfaceName: "eth0", RescueAfter: "11m"})
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) { suite.Run(t, new(MethodsPublicTestSuite)) }

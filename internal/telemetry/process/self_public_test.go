@@ -63,45 +63,61 @@ func (suite *ProcessPublicTestSuite) writeHost(
 }
 
 func (suite *ProcessPublicTestSuite) TestGetMetrics() {
-	suite.Run("the real process", func() {
-		got, err := process.New().GetMetrics()
-		suite.Require().NoError(err)
-		suite.Greater(got.Goroutines, 0)
-		suite.Positive(got.RSSBytes)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the real process",
+			validateFunc: func() {
+				got, err := process.New().GetMetrics()
+				suite.Require().NoError(err)
+				suite.Greater(got.Goroutines, 0)
+				suite.Positive(got.RSSBytes)
+			},
+		},
+		{
+			name: "the CPU share between two samples",
+			validateFunc: func() {
+				fs := memfs.New()
+				suite.writeHost(fs, 200) // 2 s of CPU, 9 s after start
+				now := time.Unix(1700000010, 0)
+				p := process.ExportNewProvider(7, source.Sources{
+					FS: fs, Family: "debian", Now: func() time.Time { return now },
+				}, func() time.Time { return now })
 
-	suite.Run("the CPU share between two samples", func() {
-		fs := memfs.New()
-		suite.writeHost(fs, 200) // 2 s of CPU, 9 s after start
-		now := time.Unix(1700000010, 0)
-		p := process.ExportNewProvider(7, source.Sources{
-			FS: fs, Family: "debian", Now: func() time.Time { return now },
-		}, func() time.Time { return now })
+				first, err := p.GetMetrics()
+				suite.Require().NoError(err)
+				suite.InDelta(
+					2.0/9*100,
+					first.CPUPercent,
+					0.001,
+					"the first sample is the average since start",
+				)
+				suite.Equal(int64(2048*1024), first.RSSBytes)
 
-		first, err := p.GetMetrics()
-		suite.Require().NoError(err)
-		suite.InDelta(
-			2.0/9*100,
-			first.CPUPercent,
-			0.001,
-			"the first sample is the average since start",
-		)
-		suite.Equal(int64(2048*1024), first.RSSBytes)
+				suite.writeHost(fs, 300) // 1 s more CPU in the next 4 s
+				now = now.Add(4 * time.Second)
+				second, err := p.GetMetrics()
+				suite.Require().NoError(err)
+				suite.InDelta(25.0, second.CPUPercent, 0.001)
+			},
+		},
+		{
+			name: "no such process",
+			validateFunc: func() {
+				p := process.ExportNewProvider(7, source.Sources{
+					FS: memfs.New(), Family: "debian", Now: time.Now,
+				}, time.Now)
+				_, err := p.GetMetrics()
+				suite.ErrorContains(err, "get process")
+			},
+		},
+	}
 
-		suite.writeHost(fs, 300) // 1 s more CPU in the next 4 s
-		now = now.Add(4 * time.Second)
-		second, err := p.GetMetrics()
-		suite.Require().NoError(err)
-		suite.InDelta(25.0, second.CPUPercent, 0.001)
-	})
-
-	suite.Run("no such process", func() {
-		p := process.ExportNewProvider(7, source.Sources{
-			FS: memfs.New(), Family: "debian", Now: time.Now,
-		}, time.Now)
-		_, err := p.GetMetrics()
-		suite.ErrorContains(err, "get process")
-	})
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // In order for `go test` to run this suite, we need to create

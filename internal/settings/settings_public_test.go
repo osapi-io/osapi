@@ -37,20 +37,43 @@ func (s *SettingsPublicTestSuite) TestOwn() {
 	settings.Own("zzb", "zz b start", 2)
 	settings.Own("zza", "zz a start", 1)
 
-	got, ok := settings.Of("zza")
-	s.Require().True(ok)
-	s.Equal(settings.Owner{Prefix: "zza", By: "zz a start", Defaults: 1}, got)
-	_, ok = settings.Of("zznone")
-	s.False(ok)
-	_, ok = settings.Of("zzb")
-	s.True(ok)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a prefix is owned, it is its owner, with its defaults",
+			validateFunc: func() {
+				got, ok := settings.Of("zza")
+				s.Require().True(ok)
+				s.Equal(settings.Owner{Prefix: "zza", By: "zz a start", Defaults: 1}, got)
+				_, ok = settings.Of("zzb")
+				s.True(ok)
+			},
+		},
+		{
+			name: "when a prefix is not owned, it is not found",
+			validateFunc: func() {
+				_, ok := settings.Of("zznone")
+				s.False(ok)
+			},
+		},
+		{
+			name: "when a prefix is owned two times, it is a wiring error, and the first owner stays",
+			validateFunc: func() {
+				//nolint:errcheck // it clears the errors of an earlier test
+				_ = wiring.Take()
+				settings.Own("zza", "zz again", 3)
+				s.EqualError(wiring.Take(), `settings: zz a start and zz again both own "zza"`)
+				got, _ := settings.Of("zza")
+				s.Equal("zz a start", got.By)
+			},
+		},
+	}
 
-	//nolint:errcheck // it clears the errors of an earlier test
-	_ = wiring.Take()
-	settings.Own("zza", "zz again", 3)
-	s.EqualError(wiring.Take(), `settings: zz a start and zz again both own "zza"`)
-	got, _ = settings.Of("zza")
-	s.Equal("zz a start", got.By, "the first owner stays")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestSettingsPublicTestSuite(t *testing.T) {

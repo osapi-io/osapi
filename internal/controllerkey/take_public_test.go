@@ -641,16 +641,28 @@ func failingTo(
 }
 
 func (s *TakePublicTestSuite) TestNow() {
-	s.Run("when the taker has no clock, it takes the time now", func() {
-		user, token := s.credential(s.scoped, s.pub(s.account), pki.ControllerKeyUser,
-			nil, time.Now().Add(10*time.Minute))
-		key, _, err := ed25519.GenerateKey(rand.Reader)
-		s.Require().NoError(err)
-		t := s.taker()
-		t.Now = nil
-		data := s.request(user, token, key)
-		reply, answer := t.Reply(context.Background(), data, s.inbox)
-		s.True(answer)
-		s.Empty(reply.Error)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the taker has no clock, it takes the time now",
+			validateFunc: func() {
+				user, token := s.credential(s.scoped, s.pub(s.account), pki.ControllerKeyUser,
+					nil, time.Now().Add(10*time.Minute))
+				key, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
+				t := s.taker()
+				t.Now = nil
+				data := s.request(user, token, key)
+				reply, answer := t.Reply(context.Background(), data, s.inbox)
+				s.True(answer)
+				s.Empty(reply.Error)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }

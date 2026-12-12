@@ -291,14 +291,28 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 // TestWatchTicks: outside a test, the watch ticks every 100 ms until it
 // stops, and the hook after the run does nothing.
 func (s *UnitRunPublicTestSuite) TestWatchTicks() {
-	ticks, stop := privileged.WatchTicks()
-	defer stop()
-	privileged.AfterRun()
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "outside a test, the watch ticks until it stops, and the hook after the run does nothing",
+			validateFunc: func() {
+				ticks, stop := privileged.WatchTicks()
+				defer stop()
+				privileged.AfterRun()
 
-	select {
-	case <-ticks:
-	case <-time.After(5 * time.Second):
-		s.Fail("no tick")
+				select {
+				case <-ticks:
+				case <-time.After(5 * time.Second):
+					s.Fail("no tick")
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
 }
 

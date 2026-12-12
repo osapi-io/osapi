@@ -37,16 +37,30 @@ type SDKTypesPublicTestSuite struct {
 // TestAppend adds a section of each closed set of the SDK after the spec's
 // own, and leaves the spec it was given as it was.
 func (s *SDKTypesPublicTestSuite) TestAppend() {
-	in := guide.Spec{
-		Kinds: []guide.Kind{{Kind: "option", Title: "Options"}},
-		Terms: []guide.Term{{Kind: "option", Name: "Doc(text)"}},
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a section of each closed set of the SDK comes after the sections of the spec, and the spec stays as it was",
+			validateFunc: func() {
+				in := guide.Spec{
+					Kinds: []guide.Kind{{Kind: "option", Title: "Options"}},
+					Terms: []guide.Term{{Kind: "option", Name: "Doc(text)"}},
+				}
+
+				out := sdktypes.Append(in)
+
+				s.Len(in.Kinds, 1, "the spec it was given is unchanged")
+				s.Equal(sdktypes.Kind, out.Kinds[1].Kind)
+				s.Len(out.Of(sdktypes.Kind), len(types.All()))
+			},
+		},
 	}
 
-	out := sdktypes.Append(in)
-
-	s.Len(in.Kinds, 1, "the spec it was given is unchanged")
-	s.Equal(sdktypes.Kind, out.Kinds[1].Kind)
-	s.Len(out.Of(sdktypes.Kind), len(types.All()))
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestTerms names each type as a caller writes it, with its values, and

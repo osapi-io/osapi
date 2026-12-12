@@ -505,23 +505,10 @@ type QSuite struct{ suite.Suite }
 			wantOut: "",
 		},
 		{
-			name: "the known list holds a method with no table, and fails one that has a table now",
-			files: map[string]string{
-				"p/p.go": prod,
-				"p/p_test.go": bare + `func (s *PSuite) TestGet() {
-	s.Equal(1, 1)
-}
-
-func (s *PSuite) TestPut() {
-	for range 2 {
-	}
-}
-`,
-			},
-			list:     "table p/p_test.go TestGet\ntable p/p_test.go TestPut\n",
+			name:     "the known list holds no method with no table",
+			list:     "table p/p_test.go TestGet\n",
 			wantCode: 1,
-			wantOut: "known.txt has the table p/p_test.go TestPut, and the method has a table, " +
-				"or is gone: remove the line" + end,
+			wantOut:  "testshape: known.txt:1: no rule \"table\"\n",
 		},
 		{
 			name:     "a line of the known list with no three fields fails",

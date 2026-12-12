@@ -1071,24 +1071,47 @@ func (suite *BusPublicTestSuite) TestBuildSecretsKVConfig() {
 }
 
 func (suite *BusPublicTestSuite) TestConnectionOptions() {
-	conn := config.NATSConnection{
-		URLs: []string{"nats://nats.lab:4222"},
-		Auth: config.NATSAuth{Type: "none"},
+	tests := []struct {
+		name         string
+		tls          config.ClientTLS
+		validateFunc func(got *natsclient.Options, err error)
+	}{
+		{
+			name: "when TLS is off, it is plain text, with the host and the name",
+			validateFunc: func(got *natsclient.Options, err error) {
+				suite.Require().NoError(err)
+				suite.Equal([]string{"nats://nats.lab:4222"}, got.URLs)
+				suite.Equal("osapi-agent", got.Name)
+				suite.Nil(got.TLS)
+			},
+		},
+		{
+			name: "when TLS is on, it has the server name",
+			tls:  config.ClientTLS{Enabled: true, ServerName: "hub.lab"},
+			validateFunc: func(got *natsclient.Options, err error) {
+				suite.Require().NoError(err)
+				suite.Equal("hub.lab", got.TLS.ServerName)
+			},
+		},
+		{
+			name: "when the CA does not load, it is an error",
+			tls:  config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"},
+			validateFunc: func(_ *natsclient.Options, err error) {
+				suite.ErrorContains(err, "nats tls: ")
+			},
+		},
 	}
-	got, err := bus.ConnectionOptions(conn, "osapi-agent")
-	suite.Require().NoError(err)
-	suite.Equal([]string{"nats://nats.lab:4222"}, got.URLs)
-	suite.Equal("osapi-agent", got.Name)
-	suite.Nil(got.TLS, "plain text when TLS is off")
 
-	conn.TLS = config.ClientTLS{Enabled: true, ServerName: "hub.lab"}
-	got, err = bus.ConnectionOptions(conn, "osapi-agent")
-	suite.Require().NoError(err)
-	suite.Equal("hub.lab", got.TLS.ServerName)
-
-	conn.TLS = config.ClientTLS{Enabled: true, CAFile: "/no/such/ca.crt"}
-	_, err = bus.ConnectionOptions(conn, "osapi-agent")
-	suite.ErrorContains(err, "nats tls: ")
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			conn := config.NATSConnection{
+				URLs: []string{"nats://nats.lab:4222"},
+				Auth: config.NATSAuth{Type: "none"},
+				TLS:  tc.tls,
+			}
+			tc.validateFunc(bus.ConnectionOptions(conn, "osapi-agent"))
+		})
+	}
 }
 
 // writeCert writes a self-signed certificate for localhost and its key, and

@@ -965,20 +965,44 @@ func (s *PendingPublicTestSuite) TestReport() {
 }
 
 func (s *PendingPublicTestSuite) TestFinishConfirm() {
-	s.Run("when no confirm began, another caller finished it and nothing is written", func() {
-		s.NoError(agent.ExportFinishConfirm(context.Background(), s.agent, pendingJobID))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when no confirm began, another caller finished it and nothing is written",
+			validateFunc: func() {
+				s.NoError(agent.ExportFinishConfirm(context.Background(), s.agent, pendingJobID))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *PendingPublicTestSuite) TestReporter() {
-	s.Run("when the agent runs, the reporter runs until the agent stops", func() {
-		agent.SetPendingReportInterval(time.Millisecond)
-		ctx, cancel := context.WithCancel(context.Background())
-		wait := agent.ExportStartPendingReporter(ctx, s.agent)
-		time.Sleep(5 * time.Millisecond)
-		cancel()
-		wait()
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the agent runs, the reporter runs until the agent stops",
+			validateFunc: func() {
+				agent.SetPendingReportInterval(time.Millisecond)
+				ctx, cancel := context.WithCancel(context.Background())
+				wait := agent.ExportStartPendingReporter(ctx, s.agent)
+				time.Sleep(5 * time.Millisecond)
+				cancel()
+				wait()
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *PendingPublicTestSuite) TestNoStore() {
@@ -999,10 +1023,22 @@ func (s *PendingPublicTestSuite) TestNoStore() {
 }
 
 func (s *PendingPublicTestSuite) TestDelay() {
-	s.Run("when no delay is set, a change waits the default", func() {
-		s.agent.SetPending(s.store, 0, s.state, "file-state")
-		s.Equal(rescue.DefaultDelay, agent.ExportPendingJob(s.agent, pendingJobID).Delay)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when no delay is set, a change waits the default",
+			validateFunc: func() {
+				s.agent.SetPending(s.store, 0, s.state, "file-state")
+				s.Equal(rescue.DefaultDelay, agent.ExportPendingJob(s.agent, pendingJobID).Delay)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestPendingPublicTestSuite(t *testing.T) {
