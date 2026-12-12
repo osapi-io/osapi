@@ -16,6 +16,14 @@ A host missing from `agent list` has not sent a heartbeat within
 An agent reports three conditions, high load, memory pressure and disk pressure,
 with the numbers that tripped them. The thresholds are under `agent.conditions`.
 
+Each process reports the NATS server that it is on, in its heartbeat: `.nats` of
+`agent get --json`, `.registry[].nats` of `health status --json` for each
+component, and `.nats` of `health status --json` for the controller that
+answered. `server_name` is the name of the server, `addr` the address that its
+URL resolved to, `configured` the URLs that the process was given, and `known`
+the other members of a cluster. After a move of NATS, they show the server that
+each agent reconnected to.
+
 A drained agent takes no new jobs: `client agent undrain` returns it.
 
 A job whose hosts all report `timeout` reached no agent in

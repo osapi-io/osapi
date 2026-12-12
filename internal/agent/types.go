@@ -61,6 +61,9 @@ type NATSClient interface {
 	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
 	KVDelete(ctx context.Context, bucket string, key string) error
 	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
+	// Connection is the state of the connection, which the registration
+	// reports.
+	Connection() natsclient.Connection
 }
 
 // Agent implements job processing with clean lifecycle management.

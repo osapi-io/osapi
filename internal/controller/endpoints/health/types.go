@@ -22,6 +22,7 @@ package health
 
 import (
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -52,19 +53,19 @@ type ReadyResponse struct {
 // StatusResponse is the health of each component, with the metrics of the
 // system.
 type StatusResponse struct {
-	_            struct{}          `title:"Controller"`
-	Status       string            `                   json:"status"                  doc:"Overall health status."                                                                                                                              example:"ok"    render:"status"`
-	Version      string            `                   json:"version"                 doc:"Application version."                                                                                                                                example:"0.1.0"`
-	Uptime       string            `                   json:"uptime"                  doc:"Time since server started."                                                                                                                          example:"2h30m"`
-	Checks       []Check           `                   json:"checks"                  doc:"What the controller that answered checked for this answer: its connection to NATS and to the KV store, and whether the job store is near its limit."`
-	Registry     []ComponentEntry  `                   json:"registry,omitempty"      doc:"All registered components with health details, each with its sub-components."                                                                                                        label:"Components"`
-	Jobs         *JobStats         `                   json:"jobs,omitempty"`
-	Streams      []StreamInfo      `                   json:"streams,omitempty"       doc:"JetStream stream statistics."`
-	KVBuckets    []KVBucketInfo    `                   json:"kv_buckets,omitempty"    doc:"KV bucket statistics."                                                                                                                                                               label:"KV buckets"`
-	ObjectStores []ObjectStoreInfo `                   json:"object_stores,omitempty" doc:"Object Store statistics."`
-	Consumers    int               `                   json:"consumers"               doc:"Total number of JetStream consumers: the sum of the consumers of each stream."                                                                                       render:"-"`
-	NATS         *NATSInfo         `                   json:"nats,omitempty"                                                                                                                                                                                    render:"-"`
-	Agents       *AgentStats       `                   json:"agents,omitempty"                                                                                                                                                                                  render:"-"`
+	_            struct{}             `title:"Controller"`
+	Status       string               `                   json:"status"                  doc:"Overall health status."                                                                                                                              example:"ok"    render:"status"`
+	Version      string               `                   json:"version"                 doc:"Application version."                                                                                                                                example:"0.1.0"`
+	Uptime       string               `                   json:"uptime"                  doc:"Time since server started."                                                                                                                          example:"2h30m"`
+	Checks       []Check              `                   json:"checks"                  doc:"What the controller that answered checked for this answer: its connection to NATS and to the KV store, and whether the job store is near its limit."`
+	Registry     []ComponentEntry     `                   json:"registry,omitempty"      doc:"All registered components with health details, each with its sub-components."                                                                                                        label:"Components"`
+	Jobs         *JobStats            `                   json:"jobs,omitempty"`
+	Streams      []StreamInfo         `                   json:"streams,omitempty"       doc:"JetStream stream statistics."`
+	KVBuckets    []KVBucketInfo       `                   json:"kv_buckets,omitempty"    doc:"KV bucket statistics."                                                                                                                                                               label:"KV buckets"`
+	ObjectStores []ObjectStoreInfo    `                   json:"object_stores,omitempty" doc:"Object Store statistics."`
+	Consumers    int                  `                   json:"consumers"               doc:"Total number of JetStream consumers: the sum of the consumers of each stream."                                                                                       render:"-"`
+	NATS         *natsconn.Connection `                   json:"nats,omitempty"          doc:"The NATS server that the controller that answered is on, as it reads it at the request."                                                                                             label:"NATS"`
+	Agents       *AgentStats          `                   json:"agents,omitempty"                                                                                                                                                                                  render:"-"`
 }
 
 // Check is one check that the controller made for its answer, such as its
@@ -73,12 +74,6 @@ type Check struct {
 	Name   string `json:"name"            doc:"What was checked, such as nats."             example:"nats"`
 	Status string `json:"status"          doc:"ok, or error."                               example:"ok"   render:"status"`
 	Error  string `json:"error,omitempty" doc:"Why the check failed. Absent when it is ok."`
-}
-
-// NATSInfo is the NATS server the controller is connected to.
-type NATSInfo struct {
-	URL     string `json:"url"     doc:"Connected NATS server URL." example:"nats://localhost:4222"`
-	Version string `json:"version" doc:"NATS server version."       example:"2.10.0"`
 }
 
 // StreamInfo is one JetStream stream.
@@ -141,6 +136,7 @@ type ComponentEntry struct {
 	Version    string                `json:"version,omitempty"     doc:"Build version of the component's binary."                                                                                                                                               example:"v0.2.1-0.20261119003517-f6bc5af55ceb"`
 	FIPS       string                `json:"fips,omitempty"        doc:"The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason." example:"off"                                                           label:"FIPS"`
 	Crypto     *cryptoreport.Report  `json:"crypto,omitempty"      doc:"The crypto of the component's process: the Go Cryptographic Module, its FIPS 140-3 mode, each TLS listener, and each algorithm with whether it is approved."                                                                                                                  table:"-"`
+	NATS       *natsconn.Connection  `json:"nats,omitempty"        doc:"The NATS server that the component's process is on, from its heartbeat."                                                                                                                                                                                        label:"NATS"`
 	Address    string                `json:"address,omitempty"     doc:"Listen address of a sub-component, such as :8080."`
 	URL        string                `json:"url,omitempty"         doc:"Where a person opens a sub-component, from its url config key."`
 	Components []ComponentEntry      `json:"components,omitempty"  doc:"The sub-components of the component, such as its api and its metrics server, sorted by name."`

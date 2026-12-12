@@ -42,6 +42,7 @@ import (
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -124,6 +125,8 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 		kv:        agentMocks.NewMockNATSClient(ctrl),
 	}
 	enroll(s.appFs, m.jobClient)
+	m.kv.EXPECT().Connection().
+		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).AnyTimes()
 	m.jobClient.EXPECT().
 		CheckDrainFlag(gomock.Any(), gomock.Any()).
 		Return(false, nil).
@@ -219,6 +222,10 @@ func (s *AgentPublicTestSuite) SetupTest() {
 	}
 	enroll(s.appFs, s.mockJobClient)
 	s.mockKV = agentMocks.NewMockNATSClient(s.mockCtrl)
+	s.mockKV.EXPECT().
+		Connection().
+		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
+		AnyTimes()
 	s.testAgent = newTestAgent(newTestAgentParams{
 		appConfig:       config.Config{},
 		jobClient:       s.mockJobClient,

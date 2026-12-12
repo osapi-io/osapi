@@ -29,6 +29,7 @@ import (
 
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -46,19 +47,13 @@ type Checker interface {
 
 // MetricsProvider retrieves system metrics for the status endpoint.
 type MetricsProvider interface {
-	GetNATSInfo(ctx context.Context) (*NATSMetrics, error)
+	GetNATSInfo(ctx context.Context) (*natsconn.Connection, error)
 	GetStreamInfo(ctx context.Context) ([]StreamMetrics, error)
 	GetKVInfo(ctx context.Context) ([]KVMetrics, error)
 	GetObjectStoreInfo(ctx context.Context) ([]ObjectStoreMetrics, error)
 	GetJobStats(ctx context.Context) (*JobMetrics, error)
 	GetAgentStats(ctx context.Context) (*AgentMetrics, error)
 	GetComponentRegistry(ctx context.Context) ([]ComponentEntry, error)
-}
-
-// NATSMetrics holds NATS connection information.
-type NATSMetrics struct {
-	URL     string
-	Version string
 }
 
 // StreamMetrics holds JetStream stream statistics.
@@ -138,11 +133,13 @@ type ComponentEntry struct {
 	SubComponents map[string]SubComponentInfo
 	// Crypto is the crypto of the component's process.
 	Crypto *cryptoreport.Report
+	// NATS is the NATS server that the component's process is on.
+	NATS *natsconn.Connection
 }
 
 // ClosureMetricsProvider implements MetricsProvider using function closures.
 type ClosureMetricsProvider struct {
-	NATSInfoFn          func(ctx context.Context) (*NATSMetrics, error)
+	NATSInfoFn          func(ctx context.Context) (*natsconn.Connection, error)
 	StreamInfoFn        func(ctx context.Context) ([]StreamMetrics, error)
 	KVInfoFn            func(ctx context.Context) ([]KVMetrics, error)
 	ObjectStoreInfoFn   func(ctx context.Context) ([]ObjectStoreMetrics, error)

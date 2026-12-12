@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/instruments"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -174,16 +175,13 @@ func newMetricsProvider(
 	host string,
 ) *health.ClosureMetricsProvider {
 	return &health.ClosureMetricsProvider{
-		NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
+		NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
 			conn := nc.Connection()
 			if conn.URL == "" {
 				return nil, fmt.Errorf("NATS client unavailable")
 			}
 
-			return &health.NATSMetrics{
-				URL:     conn.URL,
-				Version: conn.Version,
-			}, nil
+			return natsconn.From(conn), nil
 		},
 		StreamInfoFn: func(fnCtx context.Context) ([]health.StreamMetrics, error) {
 			info, err := nc.StreamInfo(fnCtx, streamName)
@@ -339,6 +337,7 @@ func newMetricsProvider(
 						Age:      cli.FormatAge(time.Since(reg.StartedAt)),
 						Version:  reg.AgentVersion,
 						Crypto:   reg.Crypto,
+						NATS:     reg.NATS,
 					}
 					for _, c := range reg.Conditions {
 						if c.Status {
@@ -364,6 +363,7 @@ func newMetricsProvider(
 						Age:      cli.FormatAge(time.Since(reg.StartedAt)),
 						Version:  reg.Version,
 						Crypto:   reg.Crypto,
+						NATS:     reg.NATS,
 					}
 					for _, c := range reg.Conditions {
 						if c.Status {

@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/health"
 	healthmocks "github.com/osapi-io/osapi/internal/controller/health/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -205,8 +206,11 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{
@@ -296,8 +300,11 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{}, nil
@@ -325,6 +332,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 							CPUPercent: 2.1,
 							MemBytes:   134217728,
 							Crypto:     &cryptoreport.Report{Mode: types.FIPSOn},
+							NATS:       &natsconn.Connection{ServerName: "nats-1"},
 						},
 						{
 							Type:       "agent",
@@ -361,6 +369,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Empty(first.Conditions)
 				s.Equal("on · approved", first.FIPS)
 				s.Equal(types.FIPSOn, first.Crypto.Mode)
+				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, first.NATS)
 
 				second := r.Registry[1]
 				s.Empty(second.FIPS, "a component that reports no crypto has no verdict")
@@ -377,8 +386,11 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{}, nil
@@ -455,8 +467,11 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{}, nil
@@ -491,8 +506,11 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{}, nil
@@ -525,7 +543,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
 					return nil, fmt.Errorf("nats info unavailable")
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
@@ -567,7 +585,7 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				KVCheck:   func(context.Context) error { return nil },
 			},
 			metrics: &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
 					return nil, fmt.Errorf("nats info unavailable")
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
@@ -760,8 +778,11 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 			}
 			var reads int
 			metrics := &health.ClosureMetricsProvider{
-				NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
-					return &health.NATSMetrics{URL: "nats://localhost:4222", Version: "2.10.0"}, nil
+				NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
+					return &natsconn.Connection{
+						URL:     "nats://localhost:4222",
+						Version: "2.10.0",
+					}, nil
 				},
 				StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 					return []health.StreamMetrics{{Name: "JOBS", Consumers: 5}}, nil

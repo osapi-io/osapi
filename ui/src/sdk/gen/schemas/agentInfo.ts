@@ -10,6 +10,7 @@ import type { AgentState } from './agentState';
 import type { CryptoReport } from './cryptoReport';
 import type { LoadAverageResponse } from './loadAverageResponse';
 import type { MemoryResponse } from './memoryResponse';
+import type { NATSConnection } from './nATSConnection';
 import type { NetworkInterfaceResponse } from './networkInterfaceResponse';
 import type { NodeCondition } from './nodeCondition';
 import type { OSInfoResponse } from './oSInfoResponse';
@@ -57,6 +58,7 @@ export interface AgentInfo {
   memory?: MemoryResponse;
   /** The programs that the agent's behaviors declare and that the host lacks. A behavior fails until its program is installed. */
   missing_programs?: string[];
+  nats?: NATSConnection;
   /** The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it. */
   nats_cert_next?: string;
   os_info?: OSInfoResponse;

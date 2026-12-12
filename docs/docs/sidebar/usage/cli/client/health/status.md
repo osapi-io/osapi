@@ -34,10 +34,10 @@ $ osapi client health status
   [1mkv[0m    [38;2;103;234;147mok[0m
 
 [1;38;2;255;209;0mComponents (3):[0m
-  [38;2;176;143;0mTYPE        [0m[38;2;176;143;0mHOSTNAME  [0m[38;2;176;143;0mSTATUS  [0m[38;2;176;143;0mCONDITIONS  [0m[38;2;176;143;0mAGE    [0m[38;2;176;143;0mCPU %  [0m[38;2;176;143;0mMEM      [0m[38;2;176;143;0mVERSION  [0m[38;2;176;143;0mFIPS  [0m[38;2;176;143;0mADDRESS       [0m[38;2;176;143;0mURL[0m
-  [1mcontroller[0m  [1mosapi-01[0m  [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h3m[0m  1.20   50.0 MB  v1.4.0   off   0.0.0.0:8080
-  [1mnats[0m        [1mosapi-01[0m  [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h3m[0m                  2.11.4   off                 nats://localhost:4222
-  [1magent[0m       [1mweb-01[0m    [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h2m[0m  0.40   30.0 MB  v1.4.0
+  [38;2;176;143;0mTYPE        [0m[38;2;176;143;0mHOSTNAME  [0m[38;2;176;143;0mSTATUS  [0m[38;2;176;143;0mCONDITIONS  [0m[38;2;176;143;0mAGE    [0m[38;2;176;143;0mCPU %  [0m[38;2;176;143;0mMEM      [0m[38;2;176;143;0mVERSION  [0m[38;2;176;143;0mFIPS  [0m[38;2;176;143;0mNATS                      [0m[38;2;176;143;0mADDRESS       [0m[38;2;176;143;0mURL[0m
+  [1mcontroller[0m  [1mosapi-01[0m  [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h3m[0m  1.20   50.0 MB  v1.4.0   off   osapi-01 127.0.0.1:4222   0.0.0.0:8080
+  [1mnats[0m        [1mosapi-01[0m  [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h3m[0m                  2.11.4   off                                           nats://localhost:4222
+  [1magent[0m       [1mweb-01[0m    [38;2;103;234;147mok[0m      [38;2;138;138;138m-[0m           [38;2;138;138;138m51h2m[0m  0.40   30.0 MB  v1.4.0         osapi-01 192.0.2.10:4222
 
 [1;38;2;69;174;23mJobs:[0m
   [38;2;58;143;20mTotal:[0m       128
@@ -60,6 +60,14 @@ $ osapi client health status
 [1;38;2;255;0;255mObject stores (1):[0m
   [38;2;176;48;176mNAME          [0m[38;2;176;48;176mSIZE[0m
   [1mfile-objects[0m  1.0 MB
+
+[1;38;2;255;209;0mNATS:[0m
+  [38;2;176;143;0mConfigured:[0m  tls://localhost:4222
+  [38;2;176;143;0mURL:[0m         tls://localhost:4222
+  [38;2;176;143;0mServer:[0m      osapi-01
+  [38;2;176;143;0mServer ID:[0m   NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267
+  [38;2;176;143;0mAddr:[0m        127.0.0.1:4222
+  [38;2;176;143;0mVersion:[0m     2.15.3
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -91,6 +99,14 @@ With `--json`, the API's response:
       "mem_bytes": 52428800,
       "version": "v1.4.0",
       "fips": "off",
+      "nats": {
+        "configured": ["tls://localhost:4222"],
+        "url": "tls://localhost:4222",
+        "server_name": "osapi-01",
+        "server_id": "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
+        "addr": "127.0.0.1:4222",
+        "version": "2.15.3"
+      },
       "address": "0.0.0.0:8080"
     },
     {
@@ -109,7 +125,11 @@ With `--json`, the API's response:
       "age": "51h2m",
       "cpu_percent": 0.4,
       "mem_bytes": 31457280,
-      "version": "v1.4.0"
+      "version": "v1.4.0",
+      "nats": {
+        "server_name": "osapi-01",
+        "addr": "192.0.2.10:4222"
+      }
     }
   ],
   "jobs": {
@@ -149,7 +169,15 @@ With `--json`, the API's response:
       "size": 1048576
     }
   ],
-  "consumers": 2
+  "consumers": 2,
+  "nats": {
+    "configured": ["tls://localhost:4222"],
+    "url": "tls://localhost:4222",
+    "server_name": "osapi-01",
+    "server_id": "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
+    "addr": "127.0.0.1:4222",
+    "version": "2.15.3"
+  }
 }
 ```
 

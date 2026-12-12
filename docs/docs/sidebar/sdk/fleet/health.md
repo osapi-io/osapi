@@ -133,6 +133,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Fips`       | `string`           | The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. |
 | `Hostname`   | `string`           | Component hostname.                                                                                                                                                                    |
 | `MemBytes`   | `int64`            | Process RSS memory in bytes.                                                                                                                                                           |
+| `NATS`       | `NATSConnection`   |                                                                                                                                                                                        |
 | `Status`     | `string`           | Component status.                                                                                                                                                                      |
 | `Type`       | `string`           | Component type (agent, controller, nats), or the name of a sub-component, such as api.                                                                                                 |
 | `URL`        | `string`           | Where a person opens a sub-component, from its url config key.                                                                                                                         |
@@ -219,12 +220,18 @@ A `string`, one of `off`, `on`, `only`.
 | `MaxBytes` | `int`    | The bucket's limit in bytes. -1 or 0 is no limit. |
 | `Name`     | `string` | KV bucket name.                                   |
 
-### NATSInfo
+### NATSConnection
 
-| Field     | Type     | Description                |
-| --------- | -------- | -------------------------- |
-| `URL`     | `string` | Connected NATS server URL. |
-| `Version` | `string` | NATS server version.       |
+| Field           | Type        | Description                                                                                        |
+| --------------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `Addr`          | `string`    | The IP address and the port of that server.                                                        |
+| `Configured`    | `[]string`  | Each URL of NATS that the process was given.                                                       |
+| `Known`         | `[]string`  | The URLs of the other servers that the server announced, such as the other members of its cluster. |
+| `ReconnectedAt` | `time.Time` | When the process last connected again to NATS. Absent before the first.                            |
+| `ServerID`      | `string`    | The ID of that server.                                                                             |
+| `ServerName`    | `string`    | The name of the NATS server that the process is on.                                                |
+| `URL`           | `string`    | The URL of the NATS server that the process is on.                                                 |
+| `Version`       | `string`    | The version of that server.                                                                        |
 
 ### ObjectStoreInfo
 
@@ -249,7 +256,7 @@ A `string`, one of `off`, `on`, `only`.
 | `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                       |
 | `Jobs`         | `JobStats`          |                                                                                                                                                     |
 | `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                               |
-| `NATS`         | `NATSInfo`          |                                                                                                                                                     |
+| `NATS`         | `NATSConnection`    |                                                                                                                                                     |
 | `ObjectStores` | `[]ObjectStoreInfo` | Object Store statistics.                                                                                                                            |
 | `Registry`     | `[]ComponentEntry`  | All registered components with health details, each with its sub-components.                                                                        |
 | `Status`       | `string`            | Overall health status.                                                                                                                              |

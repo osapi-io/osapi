@@ -20,6 +20,8 @@
 
 package health
 
+import "github.com/osapi-io/osapi/internal/natsconn"
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
@@ -45,6 +47,7 @@ var (
 				Version:    "v1.4.0",
 				Address:    "0.0.0.0:8080",
 				FIPS:       "off",
+				NATS:       &sampleNATS,
 			},
 			{
 				Type:     "nats",
@@ -63,6 +66,10 @@ var (
 				CPUPercent: 0.4,
 				MemBytes:   31457280,
 				Version:    "v1.4.0",
+				NATS: &natsconn.Connection{
+					ServerName: "osapi-01",
+					Addr:       "192.0.2.10:4222",
+				},
 			},
 		},
 		Jobs: &JobStats{
@@ -80,5 +87,17 @@ var (
 		},
 		ObjectStores: []ObjectStoreInfo{{Name: "file-objects", Size: 1048576}},
 		Consumers:    2,
+		NATS:         &sampleNATS,
+	}
+
+	// sampleNATS is the NATS server of the controller: the embedded server
+	// on its own host.
+	sampleNATS = natsconn.Connection{
+		Configured: []string{"tls://localhost:4222"},
+		URL:        "tls://localhost:4222",
+		ServerName: "osapi-01",
+		ServerID:   "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
+		Addr:       "127.0.0.1:4222",
+		Version:    "2.15.3",
 	}
 )

@@ -32,6 +32,7 @@ import (
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -42,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	diskProv "github.com/osapi-io/osapi/internal/provider/node/disk"
 	diskMocks "github.com/osapi-io/osapi/internal/provider/node/disk/mocks"
@@ -81,6 +83,10 @@ func (s *HeartbeatPublicTestSuite) SetupTest() {
 	// The last-seen write is checked in TestWriteSeen; the rest allow it.
 	s.mockJobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	s.mockKV = agentMocks.NewMockNATSClient(s.mockCtrl)
+	s.mockKV.EXPECT().
+		Connection().
+		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
+		AnyTimes()
 	// The agent reads its previous registration and facts once, for
 	// the timeline; there is none.
 	s.mockKV.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
@@ -412,11 +418,15 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			// The registration has the certificate of the agent's metrics
 			// server, which this agent has not made, and the crypto of the
 			// agent's process, with no use for that certificate.
-			name:   "when the registration is written it has the certificates and the crypto",
+			name:   "when the registration is written it has the certificates, the crypto and the NATS server",
 			setup:  func() { agent.SetAppFs(s.testAgent, memfs.New()) },
 			writes: 1,
 			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
 				s.Require().Len(regs, 1)
+				s.Equal(
+					&natsconn.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"},
+					regs[0].NATS,
+				)
 				s.Require().Len(regs[0].Certificates, 1)
 				s.Equal("agent-metrics", regs[0].Certificates[0].Name)
 				s.Equal(pki.CertNotMade, regs[0].Certificates[0].State)
@@ -532,6 +542,10 @@ func heartbeatAgent(
 	hostname string,
 ) (*agent.Agent, *agentMocks.MockNATSClient) {
 	mockKV := agentMocks.NewMockNATSClient(ctrl)
+	mockKV.EXPECT().
+		Connection().
+		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
+		AnyTimes()
 	// The agent reads its previous registration and facts once, for the
 	// timeline; there is none.
 	mockKV.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).

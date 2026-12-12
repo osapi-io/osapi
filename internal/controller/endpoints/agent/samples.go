@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -59,6 +60,14 @@ var (
 		PrimaryInterface: "eth0",
 		FIPS:             "off",
 		Crypto:           &sampleCrypto,
+		NATS: &natsconn.Connection{
+			Configured: []string{"tls://nats.example.com:4222"},
+			URL:        "tls://nats.example.com:4222",
+			ServerName: "nats-1",
+			ServerID:   "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
+			Addr:       "192.0.2.11:4222",
+			Version:    "2.15.3",
+		},
 	}
 	sampleDB01 = Info{
 		Hostname:     "db-01",
