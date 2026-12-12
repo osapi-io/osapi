@@ -64,6 +64,13 @@ jobs:
           go-version-file: go.mod
       - name: Install just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      # A Fedora VM and an openSUSE VM with SELinux enforcing need KVM on the
+      # runner (osapi-io/osapi#2252). The output of this step is the
+      # measurement: without /dev/kvm, CI has no SELinux host, and the lab
+      # stays the only one.
+      - name: KVM
+        if: matrix.client == 'cli'
+        run: ls -l /dev/kvm || echo "the runner has no /dev/kvm"
       - name: Fetch justfiles
         run: just fetch
       - name: Deps
