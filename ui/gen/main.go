@@ -69,12 +69,14 @@ type cell struct {
 	Name   string     `json:"name,omitempty"   doc:"The name of the service"`
 	Since  *time.Time `json:"since,omitempty"  doc:"When it started"             render:"age"`
 	Uptime int        `json:"uptime,omitempty" doc:"How long it ran, in seconds" render:"age"`
-	Port   int        `json:"port,omitempty"   doc:"The port that it listens on"              prefix:":"`
-	Note   string     `json:"note,omitempty"   doc:"What it is for"                                      none:"none"`
+	Port   int        `json:"port,omitempty"   doc:"The port that it listens on"               prefix:":"`
+	Note   string     `json:"note,omitempty"   doc:"What it is for"                                       none:"none"`
+	Seen   time.Time  `json:"seen"             doc:"When it was last seen"       render:"time"            none:"never"`
 }
 
-// cells has an age from a time and from a number of seconds, a prefix, and
-// a row that has only the text of a none tag.
+// cells has an age from a time and from a number of seconds, a prefix, a
+// time, and a row that has only the text of a none tag, where the zero time
+// is no value.
 var cells = behavior.Define(
 	"cells",
 	"The cells that no behavior of the API has yet",
@@ -83,7 +85,14 @@ var cells = behavior.Define(
 	behavior.Read("list", func(context.Context, struct{}, struct{}) ([]cell, error) {
 		return nil, nil
 	}).Example("A service, and a row with only its none text", struct{}{}, []cell{
-		{Name: "web", Since: new(now.Add(-76 * time.Hour)), Uptime: 4500, Port: 8080, Note: "api"},
+		{
+			Name:   "web",
+			Since:  new(now.Add(-76 * time.Hour)),
+			Uptime: 4500,
+			Port:   8080,
+			Note:   "api",
+			Seen:   now.Add(-30 * time.Second),
+		},
 		{},
 	}),
 )

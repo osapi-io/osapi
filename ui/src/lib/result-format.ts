@@ -12,6 +12,17 @@ import {
   type CatalogMethod,
 } from "@/lib/catalog";
 
+// The zero time of Go, as JSON writes a time.Time that has no value.
+const zeroTime = Date.parse("0001-01-01T00:00:00Z");
+
+/**
+ * Whether a cell has a value, as the CLI reads it: not absent, null, an
+ * empty string or list, or the zero time.
+ */
+export function cellHasValue(v: unknown): boolean {
+  return hasValue(v) && !(typeof v === "string" && Date.parse(v) === zeroTime);
+}
+
 /**
  * A value as the CLI's output shows it, by its column's render tag: bytes
  * as a size, an age from a time or a number of seconds, a time in the one
@@ -20,7 +31,7 @@ import {
  * is in front. No value is the column's none text, or nothing.
  */
 export function formatCell(c: CatalogColumn, v: unknown): string {
-  if (!hasValue(v)) return c.none ?? "";
+  if (!cellHasValue(v)) return c.none ?? "";
   return (c.prefix ?? "") + formatValue(c, v);
 }
 
@@ -55,7 +66,7 @@ export function objectText(c: CatalogColumn, v: object): string {
       .join(", ");
   }
   return cols
-    .filter((sub) => hasValue(o[sub.name]) || sub.none)
+    .filter((sub) => cellHasValue(o[sub.name]) || sub.none)
     .map((sub) => `${sub.label.toLowerCase()} ${formatCell(sub, o[sub.name])}`)
     .join(", ");
 }
@@ -81,7 +92,9 @@ export function countOf(
 /** The text of every value of a row, for the search. */
 export function rowText(cols: readonly CatalogColumn[], r: object): string[] {
   const o = r as Record<string, unknown>;
-  return cols.map((c) => (hasValue(o[c.name]) ? formatCell(c, o[c.name]) : ""));
+  return cols.map((c) =>
+    cellHasValue(o[c.name]) ? formatCell(c, o[c.name]) : "",
+  );
 }
 
 export function formatSize(bytes: number) {

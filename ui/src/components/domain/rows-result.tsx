@@ -1,15 +1,16 @@
 import { KeyValue } from "@/components/ui/key-value";
 import { HostGroupHeader } from "@/components/domain/host-group-header";
-import {
-  hasValue,
-  type CatalogColumn,
-  type CatalogMethod,
-} from "@/lib/catalog";
+import { type CatalogColumn, type CatalogMethod } from "@/lib/catalog";
 import { ResultShell, HostError } from "@/components/domain/result-shell";
 import { ListSearchBar } from "@/components/domain/list-search";
 import { useListSearch } from "@/hooks/use-list-search";
-import { matches } from "@/lib/result-format";
-import { formatCell, countOf, rowText } from "@/lib/result-format";
+import {
+  cellHasValue,
+  countOf,
+  formatCell,
+  matches,
+  rowText,
+} from "@/lib/result-format";
 import { RowStatus } from "@/sdk/gen/schemas";
 import { Text } from "@/components/ui/text";
 
@@ -26,7 +27,9 @@ export function Pairs({
   return (
     <>
       {cols
-        .filter((c) => c.kind !== "list" && (hasValue(item[c.name]) || c.none))
+        .filter(
+          (c) => c.kind !== "list" && (cellHasValue(item[c.name]) || c.none),
+        )
         .map((c, j) => (
           <KeyValue
             key={c.name}
@@ -86,7 +89,8 @@ export function GenericRowsResult({
     // A write that answers only changed has no row: its host keeps changed.
     host.changed ||= row.changed === true;
     // A row whose only values are none texts is a row, as the CLI prints it.
-    if (shown.some((c) => hasValue(row[c.name]) || c.none)) host.rows.push(row);
+    if (shown.some((c) => cellHasValue(row[c.name]) || c.none))
+      host.rows.push(row);
   }
   const total = hosts.reduce((n, h) => n + h.rows.length, 0);
   return (

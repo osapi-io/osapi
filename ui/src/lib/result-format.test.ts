@@ -17,6 +17,9 @@ describe("formatCell", () => {
     expect(formatCell(col(), undefined)).toBe("");
     expect(formatCell(col("age"), 4500)).toBe("1h 15m");
     expect(formatCell({ ...col(), prefix: ":" }, 8080)).toBe(":8080");
+    expect(
+      formatCell({ ...col("time"), none: "never" }, "0001-01-01T00:00:00Z"),
+    ).toBe("never");
   });
 });
 
