@@ -36,6 +36,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
@@ -60,6 +63,11 @@ type CertRotationPublicTestSuite struct {
 	keys     *pki.Manager
 	src      pki.CertSource
 	now      time.Time
+	// audit is the audit log, which keeps each entry in entries and
+	// answers auditErr.
+	audit    *auditmocks.MockWriter
+	entries  []audit.Entry
+	auditErr error
 }
 
 func TestCertRotationPublicTestSuite(t *testing.T) {
@@ -79,6 +87,15 @@ func (s *CertRotationPublicTestSuite) SetupTest() {
 	cert, key := config.SelfSignedFiles(dir, "nats")
 	s.src = pki.CertSource{Name: "nats", CertFile: cert, KeyFile: key, SelfSigned: true}
 	s.now = time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	s.entries, s.auditErr = nil, nil
+	s.audit = auditmocks.NewMockWriter(s.ctrl)
+	s.audit.EXPECT().Write(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, e audit.Entry) error {
+			s.entries = append(s.entries, e)
+
+			return s.auditErr
+		}).
+		AnyTimes()
 }
 
 func (s *CertRotationPublicTestSuite) SetupSubTest() {
@@ -95,7 +112,7 @@ func (s *CertRotationPublicTestSuite) rotation(
 		Grace: time.Hour, Now: func() time.Time { return s.now },
 	}
 	if !bare {
-		cfg.Admitted, cfg.Seen = s.admitted, s.seen
+		cfg.Admitted, cfg.Seen, cfg.Audit = s.admitted, s.seen, s.audit
 	}
 
 	return certrotation.New(cfg)
@@ -477,7 +494,13 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		s.False(got)
 	})
 	s.Run("when each agent trusts it, it renames it into place and writes the switch", func() {
+		previous := s.current()
+		previousKey, err := os.ReadFile(s.src.KeyFile)
+		s.Require().NoError(err)
 		next := s.makeNext()
+		_, nextKeyFile := certrotation.NextFiles(s.src)
+		nextKey, err := os.ReadFile(nextKeyFile)
+		s.Require().NoError(err)
 		s.record(s.rotating(next, s.now), s.keys.PrivateKey())
 		s.agents(next, true)
 		var written pki.CertRecord
@@ -497,6 +520,36 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		s.Equal(next, written.Current)
 		s.Equal(uint64(5), written.Serial)
 		s.True(written.SignedWith(s.verify))
+		s.Require().Len(s.entries, 1)
+		e := s.entries[0]
+		s.Equal(audit.ActorSystem, e.Actor)
+		s.Equal("controller", e.User)
+		s.Equal("cert.rotate", e.Action)
+		s.Equal("nats", e.Target)
+		s.Equal("previous="+pki.CertFingerprint(previous)+" current="+pki.CertFingerprint(next),
+			e.RequestSummary)
+		s.Empty(audittest.Leaks(string(previousKey)+string(nextKey), s.entries, nil))
+	})
+	s.Run("when the audit entry does not write, the switch stands", func() {
+		next := s.makeNext()
+		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+		s.auditErr = errBoom
+		s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any(), uint64(3)).
+			Return(uint64(4), nil)
+		got, err := s.rotation(false).Step(context.Background())
+		s.Require().NoError(err)
+		s.True(got)
+		s.Len(s.entries, 1)
+	})
+	s.Run("with no audit log, the switch writes no entry", func() {
+		next := s.makeNext()
+		s.record(s.rotating(next, s.now.Add(-2*time.Hour)), s.keys.PrivateKey())
+		s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, pki.NATSCertStateKey, gomock.Any(), uint64(3)).
+			Return(uint64(4), nil)
+		got, err := s.rotation(true).Step(context.Background())
+		s.Require().NoError(err)
+		s.True(got)
+		s.Empty(s.entries)
 	})
 	s.Run("when the grace period ended, it switches without the agents", func() {
 		next := s.makeNext()
