@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -55,6 +56,7 @@ func provide(
 	revoke revocation.Deps,
 	stale stalemachine.Deps,
 	key controllerkey.Deps,
+	cert natscert.Deps,
 	cond conditions.Deps,
 	pending pendingconfirm.Deps,
 ) error {
@@ -63,6 +65,7 @@ func provide(
 		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
 		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
 		reconciler.Provide(controllerkey.Reconciler, func() controllerkey.Deps { return key }),
+		reconciler.Provide(natscert.Reconciler, func() natscert.Deps { return cert }),
 		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return cond }),
 		reconciler.Provide(
 			pendingconfirm.Reconciler,
@@ -101,6 +104,10 @@ func startReconcilers(
 		stale.Admission, stale.After = enrolled.watcher, after
 	}
 	key := controllerkey.Deps{Rotation: enrolled.rotation}
+	// The NATS server's self-signed certificate rotates with no new join of
+	// the agents, when it is on this host: the grace period is the overlap,
+	// in which the agents trust both certificates.
+	cert := natscert.Deps{Rotation: enrolled.certs}
 	// The conditions reconciler keeps what it sent in the reconcile bucket,
 	// so a new leader does not send it again.
 	cond := conditions.Deps{Store: conn.NATS, Registry: conn.RegistryBucket, Records: kv.Bucket}
@@ -111,6 +118,7 @@ func startReconcilers(
 		revoke,
 		stale,
 		key,
+		cert,
 		cond,
 		pending,
 	); err != nil {
