@@ -180,7 +180,7 @@ func (f Follower) takeNext(
 		}
 		// The entry names the current key file, which stays: an entry of a
 		// file that is gone is not sent.
-		if err := f.change(ctx, "controller_key.next.drop", f.CurrentFile,
+		if err := f.change(ctx, "controller_key.next.drop", f.CurrentFile, "",
 			func(context.Context) error {
 				err := f.FS.Remove(f.NextFile)
 				if errors.Is(err, fs.ErrNotExist) {
@@ -205,6 +205,7 @@ func (f Follower) takeNext(
 		return
 	}
 	if err := f.change(ctx, "controller_key.next.keep", f.NextFile,
+		audit.Fingerprint(PEM(rec.Next)),
 		func(ctx context.Context) error {
 			return Write(ctx, f.FS, f.NextFile, rec.Next, f.Mode)
 		},
@@ -230,6 +231,7 @@ func (f Follower) switchTo(
 	next ed25519.PublicKey,
 ) {
 	if err := f.change(ctx, "controller_key.switch", f.CurrentFile,
+		audit.Fingerprint(PEM(next)),
 		func(ctx context.Context) error {
 			return Write(ctx, f.FS, f.CurrentFile, next, f.Mode)
 		},
@@ -256,20 +258,30 @@ func (f Follower) switchTo(
 
 // change runs write in a span of action, with its audit entry of the system
 // on the controller's key, and sends the entry when the follower has an
-// audit log. Neither has the key.
+// audit log. The entry is keyed by path and fingerprint, the fingerprint of
+// the file after the write, because a later rotation writes the file again.
+// Neither the entry nor the span has the key.
 func (f Follower) change(
 	ctx context.Context,
 	action string,
 	path string,
+	fingerprint string,
 	write func(ctx context.Context) error,
 ) error {
-	if err := f.Pending.Make(ctx, action, path, action, "controller-key", "file="+path,
-		write); err != nil {
+	if err := f.Pending.Rewrite(ctx, action, path, fingerprint, action, "controller-key",
+		"file="+path, write); err != nil {
 		return err
 	}
 	f.Pending.Send(ctx, f.Audit)
 
 	return nil
+}
+
+// PEM is key as a PEM public key, the content of a key file.
+func PEM(
+	key ed25519.PublicKey,
+) []byte {
+	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
 }
 
 // Write writes key to path as a PEM public key, with mode.
@@ -280,8 +292,7 @@ func Write(
 	key ed25519.PublicKey,
 	mode fs.FileMode,
 ) error {
-	pubPEM := pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
-	if err := atomicfile.Write(ctx, fsys, path, pubPEM, mode); err != nil {
+	if err := atomicfile.Write(ctx, fsys, path, PEM(key), mode); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 
