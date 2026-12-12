@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -69,16 +70,16 @@ func Apply(
 	if err != nil {
 		return ApplyOutput{}, err
 	}
-	key, err := d.FS.ReadFile(expand(f.SSH.Key, d.Home))
+	key, via, err := keys(d, f.SSH)
 	if err != nil {
-		return ApplyOutput{}, fmt.Errorf("read the private key: %w", err)
+		return ApplyOutput{}, err
 	}
 
 	out = ApplyOutput{URL: f.URL, Hosts: []HostResult{}}
 	// The host of the controller is first: each other host joins it.
 	var controller *host
 	for _, h := range f.ordered() {
-		sh, err := d.Dial(ctx, h.Address, f.SSH.User, key)
+		sh, err := d.Dial(ctx, h.Address, f.SSH.User, key, via...)
 		if err != nil {
 			return out, err
 		}
@@ -122,16 +123,16 @@ func Reset(
 	if err != nil {
 		return ResetOutput{}, err
 	}
-	key, err := d.FS.ReadFile(expand(f.SSH.Key, d.Home))
+	key, via, err := keys(d, f.SSH)
 	if err != nil {
-		return ResetOutput{}, fmt.Errorf("read the private key: %w", err)
+		return ResetOutput{}, err
 	}
 
 	out = ResetOutput{Hosts: []HostResult{}}
 	hosts := f.ordered()
 	slices.Reverse(hosts)
 	for _, h := range hosts {
-		state, err := reset(ctx, d, f, h, key)
+		state, err := reset(ctx, d, f, h, key, via)
 		if err != nil {
 			return out, err
 		}
@@ -148,8 +149,9 @@ func reset(
 	f File,
 	h Host,
 	key []byte,
+	via []sshexec.Hop,
 ) (HostState, error) {
-	sh, err := d.Dial(ctx, h.Address, f.SSH.User, key)
+	sh, err := d.Dial(ctx, h.Address, f.SSH.User, key, via...)
 	if err != nil {
 		return "", err
 	}
@@ -170,6 +172,29 @@ func reset(
 	}
 
 	return HostRemoved, nil
+}
+
+// keys are the private key of ssh, and the jump host of ssh as a hop, or
+// none: its user and its key are those of ssh when the file gives none.
+func keys(
+	d Deps,
+	s SSH,
+) ([]byte, []sshexec.Hop, error) {
+	key, err := d.FS.ReadFile(expand(s.Key, d.Home))
+	if err != nil {
+		return nil, nil, fmt.Errorf("read the private key: %w", err)
+	}
+	if s.Jump == nil {
+		return key, nil, nil
+	}
+	hop := sshexec.Hop{Address: s.Jump.Address, User: cmp.Or(s.Jump.User, s.User), Key: key}
+	if s.Jump.Key != "" {
+		if hop.Key, err = d.FS.ReadFile(expand(s.Jump.Key, d.Home)); err != nil {
+			return nil, nil, fmt.Errorf("read the private key of the jump host: %w", err)
+		}
+	}
+
+	return key, []sshexec.Hop{hop}, nil
 }
 
 // apply puts osapi on h, through sh, when h has no config of an agent: on

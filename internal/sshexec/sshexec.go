@@ -30,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -40,9 +41,10 @@ import (
 const port = "22"
 
 // Dial connects to address, a host or host:port, as user with the private
-// key key, a PEM. The key of the host must be in the known_hosts file
-// knownHosts: a session carries a join string and an admin token, so a
-// host that it cannot check is refused.
+// key key, a PEM, through each jump host of via, the first one first. The
+// key of each host, and of each jump host, must be in the known_hosts file
+// knownHosts: a session carries a join string and an admin token, so a host
+// that it cannot check is refused.
 func Dial(
 	ctx context.Context,
 	address string,
@@ -50,26 +52,65 @@ func Dial(
 	key []byte,
 	knownHosts string,
 	timeout time.Duration,
+	via ...Hop,
 ) (*Client, error) {
-	signer, err := ssh.ParsePrivateKey(key)
-	if err != nil {
-		return nil, fmt.Errorf("read the private key: %w", err)
-	}
 	hostKeys, err := knownhosts.New(knownHosts)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", knownHosts, err)
 	}
-	addr := address
-	if _, _, err := net.SplitHostPort(address); err != nil {
-		addr = net.JoinHostPort(address, port)
+	var c *Client
+	from := ""
+	for _, h := range append(slices.Clone(via), Hop{Address: address, User: user, Key: key}) {
+		next, err := hop(ctx, c, from, h, hostKeys, timeout)
+		if err != nil {
+			if c != nil {
+				_ = c.Close()
+			}
+
+			return nil, err
+		}
+		if c != nil {
+			next.hops = append(c.hops, c.c)
+		}
+		c, from = next, h.Address
 	}
-	dialer := net.Dialer{Timeout: timeout}
-	conn, err := dialer.DialContext(ctx, "tcp", addr)
+
+	return c, nil
+}
+
+// hop connects to h, from this host when through is nil, or else through
+// the connection through to the jump host from.
+func hop(
+	ctx context.Context,
+	through *Client,
+	from string,
+	h Hop,
+	hostKeys ssh.HostKeyCallback,
+	timeout time.Duration,
+) (*Client, error) {
+	signer, err := ssh.ParsePrivateKey(h.Key)
 	if err != nil {
-		return nil, fmt.Errorf("connect to %s: %w", addr, err)
+		return nil, fmt.Errorf("read the private key of %s: %w", h.Address, err)
+	}
+	addr := h.Address
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		addr = net.JoinHostPort(addr, port)
+	}
+	var conn net.Conn
+	if through == nil {
+		dialer := net.Dialer{Timeout: timeout}
+		conn, err = dialer.DialContext(ctx, "tcp", addr)
+		if err != nil {
+			return nil, fmt.Errorf("connect to %s: %w", addr, err)
+		}
+	} else {
+		conn, err = through.c.DialContext(ctx, "tcp", addr)
+		if err != nil {
+			return nil, fmt.Errorf("connect to %s through %s: %w", addr, from, err)
+		}
 	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, addr, &ssh.ClientConfig{
-		User:              user,
+		User:              h.User,
 		Auth:              []ssh.AuthMethod{ssh.PublicKeys(signer)},
 		HostKeyCallback:   hostKeys,
 		HostKeyAlgorithms: hostKeyAlgorithms(hostKeys, addr, conn.RemoteAddr()),
@@ -124,9 +165,15 @@ func (c *Client) Run(
 	return res, nil
 }
 
-// Close ends the connection of c.
+// Close ends the connection of c, and then the connection to each jump
+// host that it went through, the last one first.
 func (c *Client) Close() error {
-	return c.c.Close()
+	err := c.c.Close()
+	for _, h := range slices.Backward(c.hops) {
+		_ = h.Close()
+	}
+
+	return err
 }
 
 // probeKey is a key that no host has: known_hosts refuses it with the keys
