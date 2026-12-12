@@ -285,13 +285,16 @@ func find(
 func rotateHint(
 	s source,
 ) string {
-	switch s.typ {
-	case typeVault:
+	switch {
+	case s.typ == typeVault:
 		return "osapi pki key rotate --name " + s.name + " makes a new one and " +
 			"encrypts each value again with it"
-	case typeJetStream:
+	case s.typ == typeJetStream:
 		return "a new key makes each stream and bucket of nats.server.store_dir " +
 			"unreadable; keep this key, and a copy of it apart from the store"
+	case s.name == controllerName:
+		return "osapi pki key rotate --name controller makes the next key, which " +
+			"each agent takes before the controller switches to it"
 	default:
 		return "osapi pki key rotate --name agent makes new keys, which the " +
 			"controller takes in place of the admitted ones"

@@ -413,6 +413,15 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			check: func(k pkikey.Key) { s.Equal(1, k.Keys) },
 		},
 		{
+			name: "the controller's key that is there names its rotate",
+			in:   "controller",
+			setup: func(*pkikey.Deps) {
+				s.Require().
+					NoError(pki.New(s.fs, "/ctl", "controller").LoadOrGenerate(context.Background()))
+			},
+			wantErr: "controller: the key exists: osapi pki key rotate --name controller makes the next key",
+		},
+		{
 			name: "the agent's keys that are there name rotate",
 			in:   "agent",
 			setup: func(*pkikey.Deps) {
