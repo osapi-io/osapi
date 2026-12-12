@@ -101,12 +101,34 @@ func (s *LoadPublicTestSuite) TestLoad() {
 			validateFunc: func(v *viper.Viper, c config.Config) {
 				s.Equal(8080, c.Controller.API.Port)
 				s.Equal("localhost", c.Controller.NATS.Host, "the controller's NATS default")
+				s.Equal(1, c.NATS.Replicas)
+				s.Equal(1, c.NATS.KV.Replicas)
 				s.Equal("/var/kv", behavior.Settings[kvSettings](s.kv).Dir,
 					"a behavior's setting default")
 				s.Equal(config.SourceDefault, config.Source(v, "behaviors.kv.dir"))
 				s.Equal(config.SourceUnset, config.Source(v, "controller.api.url"),
 					"a choice of the operator that nothing set")
 				s.Equal(config.SourceUnset, config.Source(v, "no.such.key"))
+			},
+		},
+		{
+			name: "when nats.replicas is set, each stream and bucket that sets none takes it",
+			body: validConfig(),
+			env: map[string]string{
+				"OSAPI_NATS_REPLICAS":          "3",
+				"OSAPI_NATS_REGISTRY_REPLICAS": "1",
+			},
+			validateFunc: func(_ *viper.Viper, c config.Config) {
+				n := c.NATS
+				s.Equal(
+					[]int{3, 3, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3},
+					[]int{
+						n.Stream.Replicas, n.KV.Replicas, n.DLQ.Replicas, n.Audit.Replicas,
+						n.Registry.Replicas, n.Facts.Replicas, n.State.Replicas,
+						n.Objects.Replicas, n.FileState.Replicas, n.Secrets.Replicas,
+						n.Enrollment.Replicas, n.Reconcile.Replicas,
+					},
+				)
 			},
 		},
 		{

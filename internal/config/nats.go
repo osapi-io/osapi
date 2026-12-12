@@ -48,6 +48,23 @@ func (n NATS) AllObjectStoreBuckets() []ObjectStoreBucketInfo {
 	}
 }
 
+// defaultReplicas gives nats.replicas to each stream and bucket whose own
+// replicas is not set, so that an admin of a cluster sets one key, not
+// twelve. A bucket that keeps one replica stops when its server stops, and
+// nothing shows it until then.
+func (n *NATS) defaultReplicas() {
+	for _, r := range []*int{
+		&n.Stream.Replicas, &n.KV.Replicas, &n.DLQ.Replicas, &n.Audit.Replicas,
+		&n.Registry.Replicas, &n.Facts.Replicas, &n.State.Replicas,
+		&n.Objects.Replicas, &n.FileState.Replicas, &n.Secrets.Replicas,
+		&n.Enrollment.Replicas, &n.Reconcile.Replicas,
+	} {
+		if *r == 0 {
+			*r = n.Replicas
+		}
+	}
+}
+
 // sharedBucket returns an error when two settings name the same bucket. Each
 // role keeps its own keys, and a shared bucket mixes them: the job queue
 // would list registrations as jobs, for example. An unset bucket is a role

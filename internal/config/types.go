@@ -137,6 +137,9 @@ type NATSServerUser struct {
 
 // NATS configuration settings.
 type NATS struct {
+	// Replicas is the replicas of each stream and bucket whose own replicas
+	// is not set.
+	Replicas   int            `mapstructure:"replicas"             validate:"omitempty,min=1,max=5" doc:"The replicas of each stream and bucket of osapi that sets none of its own: 1 for one server, 3 for a cluster of three. One server refuses more than 1."`
 	Server     NATSServer     `mapstructure:"server,omitempty"`
 	Stream     NATSStream     `mapstructure:"stream,omitempty"`
 	KV         NATSKV         `mapstructure:"kv,omitempty"`
@@ -160,7 +163,7 @@ type NATSReconcile struct {
 	// Bucket is the KV bucket name of the reconcilers.
 	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket of the reconcilers: each lease, status, result and pause."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."`
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                              choice:"empty is nats.replicas"`
 }
 
 // NATSSecrets configuration for the KV bucket of the nats vaults. Each value
@@ -171,7 +174,7 @@ type NATSSecrets struct {
 	// History is how many versions of each key the bucket keeps.
 	History  int    `mapstructure:"history"  validate:"omitempty,min=1,max=64"      doc:"How many versions of each secret the bucket keeps, from 1 to 64."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."`
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                           choice:"empty is nats.replicas"`
 }
 
 // NATSEnrollment configuration for the PKI enrollment KV bucket.
@@ -180,7 +183,7 @@ type NATSEnrollment struct {
 	// Bucket is the KV bucket name for pending enrollment entries.
 	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket for pending enrollment entries."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of replicas for the enrollment KV bucket."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of replicas for the enrollment KV bucket." choice:"empty is nats.replicas"`
 }
 
 // NATSAudit configuration for the audit log stream.
@@ -192,7 +195,7 @@ type NATSAudit struct {
 	MaxAge   string `mapstructure:"max_age"   doc:"Maximum age of audit entries (Go duration). Default 30 days." validate:"omitempty,go_duration"` // e.g. "720h" (30 days)
 	MaxBytes int64  `mapstructure:"max_bytes" doc:"Maximum total size of the audit stream in bytes."             validate:"min=-1"`
 	Storage  string `mapstructure:"storage"   doc:"Storage backend: 'file' or 'memory'."                         validate:"omitempty,oneof=file memory"` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas"  doc:"Number of stream replicas."                                   validate:"omitempty,min=1,max=5"`
+	Replicas int    `mapstructure:"replicas"  doc:"Number of stream replicas."                                   validate:"omitempty,min=1,max=5"       choice:"empty is nats.replicas"`
 }
 
 // NATSRegistry configuration for the agent registry KV bucket.
@@ -201,7 +204,7 @@ type NATSRegistry struct {
 	Bucket   string `mapstructure:"bucket"   validate:"required,nats_name"          doc:"KV bucket for agent heartbeat registration."`
 	TTL      string `mapstructure:"ttl"      validate:"omitempty,go_duration"       doc:"TTL for registry entries (Go duration). Agents refresh every 10s; the TTL acts as a liveness timeout."` // e.g. "30s"
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."`                                                                  // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                                choice:"empty is nats.replicas"`
 }
 
 // NATSFacts configuration for the agent facts KV bucket.
@@ -210,7 +213,7 @@ type NATSFacts struct {
 	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket for agent facts entries."`
 	TTL      string `mapstructure:"ttl"      validate:"omitempty,go_duration"       doc:"TTL for facts entries (Go duration)."` // e.g. "1h"
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."               choice:"empty is nats.replicas"`
 }
 
 // NATSState configuration for the agent state KV bucket (drain flags, timeline events).
@@ -218,7 +221,7 @@ type NATSState struct {
 	// Bucket is the KV bucket name for persistent agent state.
 	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket for persistent agent state (drain flags, timeline events). No TTL, so operator actions persist until removed."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                                                  choice:"empty is nats.replicas"`
 }
 
 // NATSObjects configuration for the NATS Object Store bucket.
@@ -227,7 +230,7 @@ type NATSObjects struct {
 	Bucket   string `mapstructure:"bucket"    validate:"omitempty,nats_name"         doc:"Object Store bucket for uploaded file content."`
 	MaxBytes int64  `mapstructure:"max_bytes" validate:"min=-1"                      doc:"Maximum total size of the bucket in bytes."`
 	Storage  string `mapstructure:"storage"   validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of Object Store replicas."`
+	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of Object Store replicas."               choice:"empty is nats.replicas"`
 }
 
 // NATSFileState configuration for the file deployment state KV bucket.
@@ -236,7 +239,7 @@ type NATSFileState struct {
 	// Bucket is the KV bucket name for file deployment SHA tracking.
 	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket for file deploy state tracking. No TTL, so state persists until it is removed."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                   choice:"empty is nats.replicas"`
 }
 
 // NATSServer configuration settings for the embedded NATS server.
@@ -283,7 +286,7 @@ type NATSStream struct {
 	MaxAge   string `mapstructure:"max_age"  validate:"omitempty,go_duration"       doc:"Maximum age of messages in the stream (Go duration)."` // e.g. "24h", "1h30m"
 	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"                      doc:"Maximum number of messages retained."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of stream replicas (1 for single-node)."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of stream replicas (1 for single-node)."          choice:"empty is nats.replicas"`
 	Discard  string `mapstructure:"discard"  validate:"omitempty,oneof=old new"     doc:"Discard policy when limits are reached: 'old' or 'new'."` // "old" or "new"
 }
 
@@ -295,7 +298,7 @@ type NATSKV struct {
 	TTL      string `mapstructure:"ttl"       validate:"omitempty,go_duration"       doc:"How long a job's definition, status events and results stay in the bucket (Go duration), as nats setup sets it. Empty keeps them until max_bytes."` // e.g. "24h"
 	MaxBytes int64  `mapstructure:"max_bytes" validate:"min=-1"                      doc:"Maximum total size of the bucket in bytes."`
 	Storage  string `mapstructure:"storage"   validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."`
+	Replicas int    `mapstructure:"replicas"  validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                                                                                                            choice:"empty is nats.replicas"`
 }
 
 // KVBucketInfo holds a KV bucket's human-readable name and its configured
@@ -328,7 +331,7 @@ type NATSDLQ struct {
 	MaxAge   string `mapstructure:"max_age"  validate:"omitempty,go_duration"       doc:"Maximum age of messages in the DLQ."` // e.g. "168h" (7 days), "24h"
 	MaxMsgs  int64  `mapstructure:"max_msgs" validate:"min=-1"                      doc:"Maximum number of messages retained."`
 	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."` // "file" or "memory"
-	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of DLQ replicas."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of DLQ replicas."              choice:"empty is nats.replicas"`
 }
 
 // NATSConnection is a reusable NATS connection configuration block.

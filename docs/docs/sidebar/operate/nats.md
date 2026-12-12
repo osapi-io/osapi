@@ -197,7 +197,9 @@ Your server needs:
   namespace, and the flags of `nsc add user`.
 - **The streams and buckets of osapi.** `osapi nats setup` makes them, or
   changes them to match the config. Run it one time, and again after an upgrade
-  that changes a stream or a bucket.
+  that changes a stream or a bucket. On a cluster, set `nats.replicas` first,
+  such as 3 for three servers. It is the replicas of each stream and bucket that
+  does not set its own. One server refuses more than one replica.
 
 ### When someone else runs the server
 

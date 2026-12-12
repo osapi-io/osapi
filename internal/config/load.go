@@ -181,6 +181,7 @@ func Read(
 	if err := v.Unmarshal(c, decodeHook()); err != nil {
 		return found, broke(RuleParse, fmt.Errorf("parse %s: %w", path, err))
 	}
+	c.NATS.defaultReplicas()
 
 	// Each behavior's and endpoint group's settings are decoded into its own
 	// struct and handed to it, where its methods read them. UnmarshalKey

@@ -99,7 +99,7 @@ for one `nats.kv.ttl` sets a larger `nats.kv.max_bytes` or a shorter TTL.
 | `nats.kv.ttl`       | string | `1h`                                                   | `OSAPI_NATS_KV_TTL`       | How long a job's definition, status events and results stay in the bucket (Go duration), as nats setup sets it. Empty keeps them until max_bytes.                                                 |
 | `nats.kv.max_bytes` | int    | `536870912`                                            | `OSAPI_NATS_KV_MAX_BYTES` | Maximum total size of the bucket in bytes.                                                                                                                                                        |
 | `nats.kv.storage`   | string | `file`                                                 | `OSAPI_NATS_KV_STORAGE`   | Storage backend: 'file' or 'memory'.                                                                                                                                                              |
-| `nats.kv.replicas`  | int    | `1`                                                    | `OSAPI_NATS_KV_REPLICAS`  | Number of KV replicas.                                                                                                                                                                            |
+| `nats.kv.replicas`  | int    | none: empty is nats.replicas                           | `OSAPI_NATS_KV_REPLICAS`  | Number of KV replicas.                                                                                                                                                                            |
 
 <!-- /osapi:config -->
 
