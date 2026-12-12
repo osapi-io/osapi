@@ -79,7 +79,7 @@ type JobDetailResponse struct {
 	AgentStates []JobDetailResponseAgentStatesItem `json:"agent_states,omitempty"`
 
 	// The calls of other behaviors that the method made on each host, one line for
-	// each host, such as web-01: netplan update (changed) → managedfile update
+	// each host, such as web-01: netconfig update (changed) → managedfile update
 	// (changed).
 	Chain []string `json:"chain,omitempty"`
 

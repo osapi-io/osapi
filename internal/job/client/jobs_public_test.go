@@ -150,7 +150,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 		}
 	}
 	const pendingResp = `{"status":"pending","error":"pending: the rescue rolls it back",` +
-		`"steps":[{"behavior":"netplan","method":"update","changed":true,"duration_ms":4}]}`
+		`"steps":[{"behavior":"netconfig","method":"update","changed":true,"duration_ms":4}]}`
 
 	tests := []struct {
 		name           string
@@ -1074,7 +1074,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				r := qj.Responses["agent1"]
 				s.Equal(types.AgentJobStatusCompleted, r.Status)
 				s.Equal(
-					"(netplan update (changed), pending confirm (changed))",
+					"(netconfig update (changed), pending confirm (changed))",
 					types.FormatSteps(r.Steps),
 				)
 			},
@@ -1137,7 +1137,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			validateFunc: func(qj *job.QueuedJob) {
 				r := qj.Responses["agent1"]
 				s.Equal(types.AgentJobStatusPending, r.Status)
-				s.Equal("netplan update (changed)", types.FormatSteps(r.Steps))
+				s.Equal("netconfig update (changed)", types.FormatSteps(r.Steps))
 			},
 		},
 		{

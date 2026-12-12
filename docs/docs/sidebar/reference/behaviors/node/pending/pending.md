@@ -91,10 +91,10 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (2)
 
-| EXAMPLE          | INPUT  | OUTPUT                                                                                                                                                    |
-| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No change waits  | (none) |                                                                                                                                                           |
-| A netplan change | (none) | \[behavior=netplan, job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35, rescue_at=2026-01-01T00:01:30Z, seconds_left=0, summary=update /etc/netplan/osapi-dns.yaml] |
+| EXAMPLE               | INPUT  | OUTPUT                                                                                                                                                      |
+| --------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No change waits       | (none) |                                                                                                                                                             |
+| A change of netconfig | (none) | \[behavior=netconfig, job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35, rescue_at=2026-01-01T00:01:30Z, seconds_left=0, summary=update /etc/netplan/osapi-dns.yaml] |
 
 ## Method get
 
@@ -131,6 +131,6 @@ None. The method takes no input; its command needs only --target.
 
 ### Examples (1)
 
-| EXAMPLE          | INPUT                                    | OUTPUT                                                                                                                                                                                                                                                                             | NOT LIVE                                                                    |
-| ---------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| A netplan change | job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35 | job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35, behavior=netplan, summary=update /etc/netplan/osapi-dns.yaml, started=2026-01-01T00:00:00Z, rescue_at=2026-01-01T00:01:30Z, seconds_left=0, rescue=\[remove /etc/netplan/osapi-dns.yaml run netplan apply --state with the tried config] | no write leaves a change pending on a live host: the controller confirms it |
+| EXAMPLE               | INPUT                                    | OUTPUT                                                                                                                                                                                                                               | NOT LIVE                                                                    |
+| --------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| A change of netconfig | job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35 | job=9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35, behavior=netconfig, summary=update /etc/netplan/osapi-dns.yaml, started=2026-01-01T00:00:00Z, rescue_at=2026-01-01T00:01:30Z, seconds_left=0, rescue=\[remove /etc/netplan/osapi-dns.yaml] | no write leaves a change pending on a live host: the controller confirms it |

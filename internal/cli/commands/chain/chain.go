@@ -35,7 +35,7 @@ var Group = command.Register(command.Define(
 	"Show and check the chains of behaviors that a behavior calls",
 	command.Under(command.ParentDSL),
 	command.Long("A behavior that requires others calls them on the same host, in the same\n"+
-		"job: dns calls netplan, and netplan calls managedfile. That is a chain, named\n"+
+		"job: dns calls netconfig, and netconfig calls managedfile. That is a chain, named\n"+
 		"by the behavior at its top. `behavior.Requires` on each behavior makes it;\n"+
 		"it is not declared on its own. These commands read the definitions in the\n"+
 		"binary, and run the examples on the fake host that `go test` uses. Thus they\n"+

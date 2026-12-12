@@ -87,8 +87,12 @@ func (s *PendingPublicTestSuite) SetupSubTest() {
 	s.state = providermocks.NewMockFileState(s.ctrl)
 	s.fs = memfs.New()
 	s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
-	s.store = rescue.NewAt(s.fs, s.run, rescue.Dir,
-		func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) })
+	s.store = rescue.NewAt(
+		s.fs,
+		s.run,
+		rescue.Dir,
+		func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
+	).OnPlatform("debian")
 	s.agent = newTestAgent(newTestAgentParams{
 		jobClient:       s.jobs,
 		streamName:      "test-stream",
@@ -113,7 +117,7 @@ func (s *PendingPublicTestSuite) TearDownSubTest() {
 // copy that its rescue unit keeps before the change: no file.
 func (s *PendingPublicTestSuite) begin() {
 	j := &rescue.Job{ID: pendingJobID, Hostname: "web-1", Delay: time.Minute, Store: s.store}
-	s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+	s.Require().NoError(j.Begin(context.Background(), "netconfig", "update",
 		[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 	s.Require().NoError(s.fs.MkdirAll(rescue.RescueDir+"/"+pendingJobID+"/before", 0o700))
 }
@@ -170,7 +174,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			name: "when a job begins a change, the message is acked and the first result is pending",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
 
 				return json.RawMessage(`{"changed":true}`), nil
 			},
@@ -192,7 +196,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			writeErr: errors.New("no NATS"),
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -206,7 +210,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			name: "when the result cannot be kept, the pending result is still written",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netplan", "update", nil))
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -221,8 +225,12 @@ func (s *PendingPublicTestSuite) TestHandle() {
 						return nil
 					},
 				)
-				s.agent.SetPending(rescue.NewAt(failing, s.run, rescue.Dir,
-					func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }),
+				s.agent.SetPending(rescue.NewAt(
+					failing,
+					s.run,
+					rescue.Dir,
+					func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
+				).OnPlatform("debian"),
 					time.Minute, s.state, "file-state")
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusPending, gomock.Any(), gomock.Any()).Return(nil)
@@ -236,7 +244,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			repeat: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
+				s.Require().NoError(holder.Begin(ctx, "netconfig", "update",
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
@@ -266,7 +274,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			interleave: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netplan", "update",
+				s.Require().NoError(holder.Begin(ctx, "netconfig", "update",
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
@@ -303,7 +311,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			repeat: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netplan", "update", nil))
+				s.Require().NoError(holder.Begin(ctx, "netconfig", "update", nil))
 				c, err := s.store.Get(holderJobID)
 				s.Require().NoError(err)
 				rescue.FromContext(ctx).Follow(c)
@@ -326,7 +334,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				j := rescue.FromContext(ctx)
 				s.Require().
-					NoError(j.Begin(ctx, "netplan", "update", []rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
+					NoError(j.Begin(ctx, "netconfig", "update", []rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				// The rescue unit of the job rolls the change back.
 				go func() {
 					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
@@ -548,7 +556,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			data: `{"job_id":"` + pendingJobID + `"}`,
 			setup: func() {
 				failing := failfs.New(memfs.New())
-				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
 				s.agent.SetPending(store, time.Minute, s.state, "file-state")
 				j := &rescue.Job{
 					ID:       pendingJobID,
@@ -556,7 +564,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					Delay:    time.Minute,
 					Store:    store,
 				}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {
@@ -690,7 +698,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			setup: func() {
 				s.begin()
 				other := &rescue.Job{ID: "b" + pendingJobID[1:], Delay: time.Minute, Store: s.store}
-				s.Require().NoError(other.Begin(context.Background(), "netplan", "x", nil))
+				s.Require().NoError(other.Begin(context.Background(), "netconfig", "x", nil))
 				s.Require().NoError(s.store.MarkHandled(pendingJobID))
 				s.Require().NoError(s.store.MarkAnnounced(pendingJobID))
 			},
@@ -720,7 +728,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			name: "when the rescue had a reason and failed steps, the result says so",
 			setup: func() {
 				j := &rescue.Job{ID: pendingJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update",
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml", Existed: true}}))
 				_, err := s.store.Rescue(
 					context.Background(),
@@ -762,7 +770,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 						return nil
 					},
 				)
-				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
 				s.agent.SetPending(store, 0, nil, "")
 			},
 		},
@@ -815,7 +823,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			times: 1,
 			setup: func() {
 				failing := failfs.New(memfs.New())
-				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
 				s.agent.SetPending(store, time.Minute, s.state, "file-state")
 				j := &rescue.Job{
 					ID:       pendingJobID,
@@ -823,7 +831,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					Delay:    time.Minute,
 					Store:    store,
 				}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
 				_ = failing.SetFailFunc(
@@ -849,7 +857,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			times: 3,
 			setup: func() {
 				failing := failfs.New(memfs.New())
-				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
 				s.agent.SetPending(store, time.Minute, s.state, "file-state")
 				j := &rescue.Job{
 					ID:       pendingJobID,
@@ -857,7 +865,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					Delay:    time.Minute,
 					Store:    store,
 				}
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update",
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update",
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)

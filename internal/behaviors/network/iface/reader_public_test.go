@@ -74,7 +74,7 @@ func (s *ReaderPublicTestSuite) reader(
 
 			return "", nil
 		}).AnyTimes()
-	p, err := iface.ExportNewReader(host.Host{FS: fs, Exec: exec, Platform: "linux"})
+	p, err := iface.ExportNewLinux(host.Host{FS: fs, Exec: exec, Platform: "linux"})
 	s.Require().NoError(err)
 
 	return p

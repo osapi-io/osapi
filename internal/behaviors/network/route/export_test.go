@@ -20,11 +20,10 @@
 
 package route
 
-// ExportNewDebian exposes newDebian for testing.
-var ExportNewDebian = newDebian
+import "github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 
-// ExportNewReader exposes newReader for testing.
-var ExportNewReader = newReader
+// ExportNewLinux exposes newLinux for testing.
+var ExportNewLinux = newLinux
 
 // ExportCheck exposes check, for a route with the destination and the
 // gateway given.
@@ -32,5 +31,5 @@ func ExportCheck(
 	to string,
 	via string,
 ) error {
-	return check(spec{To: to, Via: via})
+	return check(netconfig.Route{Destination: to, Via: via})
 }

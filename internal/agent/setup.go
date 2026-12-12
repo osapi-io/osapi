@@ -36,7 +36,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
@@ -164,13 +164,18 @@ func Setup(
 	a.SetSubComponents(subComponents(cfg))
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
 	// The agent starts and stops the units of the rescue, which run as root,
-	// only through the broker, as calls of netplan.
+	// only through the broker, as calls of netconfig.
 	rescueExec := host.RootExec(
 		execManager,
 		privileged.NewClient(behavior.PlatformName(e.platform)),
-		netplan.Behavior.Name,
+		netconfig.Behavior.Name,
 	)
-	a.SetPending(rescue.New(fs, rescueExec), delay, e.fileState, e.fileStateBucket)
+	a.SetPending(
+		rescue.New(fs, rescueExec).OnPlatform(e.platform),
+		delay,
+		e.fileState,
+		e.fileStateBucket,
+	)
 
 	return a, conn, nil
 }

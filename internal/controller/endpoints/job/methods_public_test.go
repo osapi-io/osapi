@@ -236,7 +236,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 						Status: types.AgentJobStatusFailed, Hostname: "web-02", Error: "boom",
 						Steps: []types.Step{
 							{
-								Behavior: "netplan",
+								Behavior: "netconfig",
 								Method:   "update",
 								Changed:  ptr(true),
 								Steps: []types.Step{
@@ -268,7 +268,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Nil(got.Responses[0].Steps, "a method that called no other behavior")
 				s.Len(got.Responses[1].Steps, 1)
 				s.Equal(
-					[]string{"web-02: netplan update (changed) → managedfile update (failed)"},
+					[]string{"web-02: netconfig update (changed) → managedfile update (failed)"},
 					got.Chain,
 					"one line for each host whose method called other behaviors",
 				)

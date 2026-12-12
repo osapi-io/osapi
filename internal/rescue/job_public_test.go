@@ -60,7 +60,7 @@ func (s *JobPublicTestSuite) job(
 
 	return &rescue.Job{
 		ID: job, Hostname: "web-1", Delay: 90 * time.Second, OnBegin: onBegin,
-		Store: rescue.NewAt(fs, s.run, dir, func() time.Time { return start }),
+		Store: rescue.NewAt(fs, s.run, dir, func() time.Time { return start }).OnPlatform("debian"),
 	}
 }
 
@@ -122,7 +122,7 @@ func (s *JobPublicTestSuite) TestBegin() {
 				Return("", tc.armErr)
 			err := j.Begin(
 				context.Background(),
-				"netplan",
+				"netconfig",
 				"update",
 				[]rescue.File{{Path: dnsYML}},
 			)
@@ -133,7 +133,7 @@ func (s *JobPublicTestSuite) TestBegin() {
 				_, _, _ = j.Store.Confirm(context.Background(), job)
 			}
 			if tc.twice || tc.broken {
-				err = j.Begin(context.Background(), "netplan", "update",
+				err = j.Begin(context.Background(), "netconfig", "update",
 					[]rescue.File{{Path: newYML}})
 			}
 			tc.validateFunc(j, told, err)
@@ -178,7 +178,7 @@ func (s *JobPublicTestSuite) TestPendingFor() {
 				Return("", nil).AnyTimes()
 			if tc.begin != "" {
 				owner := &rescue.Job{ID: tc.begin, Delay: time.Minute, Store: j.Store}
-				s.Require().NoError(owner.Begin(context.Background(), "netplan", "update",
+				s.Require().NoError(owner.Begin(context.Background(), "netconfig", "update",
 					[]rescue.File{{Path: dnsYML}}))
 			}
 
@@ -195,7 +195,7 @@ func (s *JobPublicTestSuite) TestPendingFor() {
 	s.Run("when the store cannot be read, it is an error", func() {
 		j := &rescue.Job{
 			ID:    job,
-			Store: rescue.NewAt(failing(avfs.FnReadDir), s.run, dir, time.Now),
+			Store: rescue.NewAt(failing(avfs.FnReadDir), s.run, dir, time.Now).OnPlatform("debian"),
 		}
 
 		_, found, err := j.PendingFor(dnsYML)
@@ -213,7 +213,7 @@ func (s *JobPublicTestSuite) TestFollow() {
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 			Return("", nil).AnyTimes()
 		holder := &rescue.Job{ID: other, Delay: time.Minute, Store: j.Store}
-		s.Require().NoError(holder.Begin(context.Background(), "netplan", "update", nil))
+		s.Require().NoError(holder.Begin(context.Background(), "netconfig", "update", nil))
 		c, err := j.Store.Get(other)
 		s.Require().NoError(err)
 
@@ -257,7 +257,7 @@ func (s *JobPublicTestSuite) TestAbort() {
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 					Return("", nil)
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", nil)
@@ -340,7 +340,7 @@ func (s *JobPublicTestSuite) TestDelay() {
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).
 					Return("", nil)
-				s.Require().NoError(j.Begin(context.Background(), "netplan", "update", nil))
+				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 			}
 			tc.validateFunc(j, rescue.Delay(rescue.WithJob(context.Background(), j), tc.after))
 		})

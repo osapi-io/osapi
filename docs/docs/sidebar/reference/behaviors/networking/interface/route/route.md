@@ -13,26 +13,26 @@ examples make.
 
 ## Behavior
 
-|                 |                                                 |
-| --------------- | ----------------------------------------------- |
-| Name            | route                                           |
-| Description     | The routes of an interface                      |
-| Placement       | node                                            |
-| Of              | interface                                       |
-| Area            | networking                                      |
-| Internal        | no                                              |
-| API             | yes                                             |
-| CLI             | yes                                             |
-| Next            | no                                              |
-| Platforms       | debian, linux                                   |
-| Root            | none                                            |
-| Privileged      | none                                            |
-| Root equivalent | no                                              |
-| Runs            | ip                                              |
-| Writes          | /etc/netplan/osapi-\*-routes.yaml               |
-| Keeps state     | no                                              |
-| Uses            | [netplan](../../../internal/netplan/netplan.md) |
-| Used by         | none                                            |
+|                 |                                                       |
+| --------------- | ----------------------------------------------------- |
+| Name            | route                                                 |
+| Description     | The routes of an interface                            |
+| Placement       | node                                                  |
+| Of              | interface                                             |
+| Area            | networking                                            |
+| Internal        | no                                                    |
+| API             | yes                                                   |
+| CLI             | yes                                                   |
+| Next            | no                                                    |
+| Platforms       | debian, linux                                         |
+| Root            | none                                                  |
+| Privileged      | none                                                  |
+| Root equivalent | no                                                    |
+| Runs            | ip                                                    |
+| Writes          | /etc/netplan/osapi-\*-routes.yaml                     |
+| Keeps state     | no                                                    |
+| Uses            | [netconfig](../../../internal/netconfig/netconfig.md) |
+| Used by         | none                                                  |
 
 ### Methods (4)
 
@@ -58,13 +58,13 @@ None. Declare them with behavior.Config.
 
 ## Telemetry
 
-|                 |                                                                                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Span            | behavior.route.&lt;method&gt;                                                                                                                                                  |
-| Child spans     | behavior.netplan.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
-| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                      |
-| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                |
-| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                      |
+|                 |                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Span            | behavior.route.&lt;method&gt;                                                                                                                                                    |
+| Child spans     | behavior.netconfig.&lt;method&gt;, behavior.managedfile.&lt;method&gt;, exec ip, exec ethtool, exec netplan, exec systemctl, file.write, file.remove, file.chmod, kv.get, kv.put |
+| Metrics         | osapi_behavior_calls_total, osapi_behavior_duration_seconds, osapi_behavior_changes_total                                                                                        |
+| Attributes      | osapi.behavior.name, osapi.behavior.method, osapi.behavior.verb, osapi.behavior.outcome, osapi.behavior.changed                                                                  |
+| Recorded inputs | name (list, create, update, delete), destination (create, update, delete)                                                                                                        |
 
 ## Method list
 

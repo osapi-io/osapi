@@ -23,53 +23,45 @@ package dns
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 )
 
-// debian reads through gohai and sets the resolvers with a netplan file of
-// their own per interface, through the netplan behavior.
-type debian struct {
+// linux reads through gohai, and sets the resolvers as the dns part of the
+// interface, through the netconfig behavior.
+type linux struct {
 	*reader
-	netplan   netplan.Provider
+	netconfig netconfig.Provider
 	container bool
 }
 
-// newDebian builds the provider. With no netplan provider, as on a host with
-// no store for managed files, each write is skipped.
-func newDebian(
+// newLinux builds the provider. With no netconfig provider, as on a family
+// that netconfig does not write or a host with no store for managed files,
+// each write is skipped.
+func newLinux(
 	h host.Host,
 ) (Provider, error) {
-	return &debian{
+	return &linux{
 		reader:    &reader{src: h.Sources()},
-		netplan:   host.Require[netplan.Provider](h, netplan.Behavior),
+		netconfig: host.Require[netconfig.Provider](h, netconfig.Behavior),
 		container: h.Container,
 	}, nil
 }
 
-// file is the netplan file of an interface's resolvers.
-func file(
-	name string,
-) string {
-	return netplan.Dir + "/osapi-dns-" + name + ".yaml"
-}
-
-// Set writes the netplan file of the interface's resolvers. An empty list
-// writes nothing for that list, so the interface keeps the servers or domains
-// that DHCP gives it, as they change. With overrideDHCP, DHCP gives none, so
-// an empty list keeps the interface's current servers or domains, written in
-// the file. In a container the runtime owns resolv.conf, so it reports
-// skipped.
-func (d *debian) Set(
+// Set writes the dns part of the interface. An empty list writes nothing for
+// that list, so the interface keeps the servers or domains that DHCP gives
+// it, as they change. With overrideDHCP, DHCP gives none, so an empty list
+// keeps the interface's current servers or domains, written in the part. In
+// a container the runtime owns resolv.conf, so it reports skipped.
+func (d *linux) Set(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
-	if d.container || d.netplan == nil {
+	if d.container || d.netconfig == nil {
 		return false, behavior.ErrUnsupported
 	}
 	if len(in.Servers) == 0 && len(in.SearchDomains) == 0 {
@@ -91,19 +83,16 @@ func (d *debian) Set(
 			domains = current.SearchDomains
 		}
 	}
-	iface, err := behavior.Call(ctx, netplan.Behavior, netplan.Get, d.netplan,
-		netplan.GetInput{Name: in.InterfaceName})
-	if err != nil {
-		return false, err
-	}
 	result, err := behavior.Call(
 		ctx,
-		netplan.Behavior,
-		netplan.Update,
-		d.netplan,
-		netplan.UpdateInput{
-			Path:     file(in.InterfaceName),
-			Content:  yaml(iface.ID, iface.Section, servers, domains, in.OverrideDHCP),
+		netconfig.Behavior,
+		netconfig.Update,
+		d.netconfig,
+		netconfig.UpdateInput{
+			Name: in.InterfaceName,
+			DNS: &netconfig.DNS{
+				Servers: servers, SearchDomains: domains, OverrideDHCP: in.OverrideDHCP,
+			},
 			Metadata: map[string]string{"domain": "dns", "interface": in.InterfaceName},
 		},
 	)
@@ -113,7 +102,7 @@ func (d *debian) Set(
 
 // has is nil when the host has the interface, read through gohai: netplan
 // lists only the interfaces it manages.
-func (d *debian) has(
+func (d *linux) has(
 	ctx context.Context,
 	name string,
 ) error {
@@ -133,59 +122,16 @@ func (d *debian) has(
 	return fmt.Errorf("interface %q: %w", name, behavior.ErrNotFound)
 }
 
-// Remove drops the netplan file of the interface's resolvers.
-func (d *debian) Remove(
+// Remove drops the dns part of the interface.
+func (d *linux) Remove(
 	ctx context.Context,
 	name string,
 ) (bool, error) {
-	if d.container || d.netplan == nil {
+	if d.container || d.netconfig == nil {
 		return false, behavior.ErrUnsupported
 	}
-	result, err := behavior.Call(ctx, netplan.Behavior, netplan.Delete, d.netplan,
-		netplan.DeleteInput{Path: file(name)})
+	result, err := behavior.Call(ctx, netconfig.Behavior, netconfig.Delete, d.netconfig,
+		netconfig.DeleteInput{Name: name, Part: netconfig.PartDNS})
 
 	return result.Changed, err
-}
-
-// yaml is the netplan config of an interface's resolvers, under id, the
-// netplan definition that matches it: netplan merges it into that
-// definition, so each interface the definition matches gets them. "." is the root
-// domain that resolvectl shows for an interface with none, not a search
-// domain, so it is left out. With overrideDHCP, DHCPv4 and DHCPv6 give no
-// servers; IPv6 router advertisements still can, because turning them off
-// would drop the host's IPv6 route.
-func yaml(
-	id string,
-	section string,
-	servers []string,
-	domains []string,
-	overrideDHCP bool,
-) string {
-	var b strings.Builder
-	b.WriteString("network:\n  version: 2\n")
-	fmt.Fprintf(&b, "  %s:\n    %s:\n      nameservers:\n", section, id)
-	if len(servers) > 0 {
-		b.WriteString("        addresses:\n")
-		for _, s := range servers {
-			fmt.Fprintf(&b, "          - %s\n", s)
-		}
-	}
-	search := make([]string, 0, len(domains))
-	for _, d := range domains {
-		if d != "." {
-			search = append(search, d)
-		}
-	}
-	if len(search) > 0 {
-		b.WriteString("        search:\n")
-		for _, d := range search {
-			fmt.Fprintf(&b, "          - %s\n", d)
-		}
-	}
-	if overrideDHCP {
-		b.WriteString("      dhcp4-overrides:\n        use-dns: false\n")
-		b.WriteString("      dhcp6-overrides:\n        use-dns: false\n")
-	}
-
-	return b.String()
 }

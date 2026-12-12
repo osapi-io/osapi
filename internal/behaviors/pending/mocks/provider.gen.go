@@ -85,3 +85,17 @@ func (mr *MockProviderMockRecorder) Now() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Now", reflect.TypeOf((*MockProvider)(nil).Now))
 }
+
+// Reapply mocks base method.
+func (m *MockProvider) Reapply(behavior, stateDir string) []string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Reapply", behavior, stateDir)
+	ret0, _ := ret[0].([]string)
+	return ret0
+}
+
+// Reapply indicates an expected call of Reapply.
+func (mr *MockProviderMockRecorder) Reapply(behavior, stateDir any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Reapply", reflect.TypeOf((*MockProvider)(nil).Reapply), behavior, stateDir)
+}

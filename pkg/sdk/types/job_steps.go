@@ -25,12 +25,12 @@ import (
 )
 
 // Step is one call of a behavior method that a job made on a host, with the
-// calls that it made in turn: dns update calls netplan update, which calls
+// calls that it made in turn: dns update calls netconfig update, which calls
 // managedfile update. A job's response has the steps that its method made.
 // The format is the same wherever a step comes from, so a behavior that an
 // extension serves returns its steps in it too.
 type Step struct {
-	// Behavior is the behavior that the step called, such as netplan.
+	// Behavior is the behavior that the step called, such as netconfig.
 	Behavior string `json:"behavior"`
 	// Method is the method of the behavior, such as update.
 	Method string `json:"method"`
@@ -57,7 +57,7 @@ type Step struct {
 	Target string `json:"target,omitempty"`
 }
 
-// FormatSteps is steps on one line: netplan update (changed) → managedfile
+// FormatSteps is steps on one line: netconfig update (changed) → managedfile
 // update (changed), with the calls of a step that called more than one in
 // parentheses, a step that failed marked failed, and a step that the root
 // broker ran as root: write /etc/netplan/60-osapi.yaml.

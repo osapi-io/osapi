@@ -92,9 +92,9 @@ graph LR
   and what uses it.
 
 The behaviors that a behavior calls, and the ones that they call, are a
-**chain**: `dns → netplan → managedfile`. The chain has the name of the behavior
-at its top. It is not declared on its own: `Requires` on each behavior makes it.
-`osapi dsl chain` shows and checks the chains:
+**chain**: `dns → netconfig → managedfile`. The chain has the name of the
+behavior at its top. It is not declared on its own: `Requires` on each behavior
+makes it. `osapi dsl chain` shows and checks the chains:
 
 - `osapi dsl chain list` shows each chain as a tree, and what calls each
   building block.

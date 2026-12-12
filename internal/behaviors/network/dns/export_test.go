@@ -20,8 +20,5 @@
 
 package dns
 
-// ExportNewDebian exposes newDebian for testing.
-var ExportNewDebian = newDebian
-
-// ExportNewReader exposes newReader for testing.
-var ExportNewReader = newReader
+// ExportNewLinux exposes newLinux for testing.
+var ExportNewLinux = newLinux

@@ -43,7 +43,7 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 			name: "when one step calls another, they are a line",
 			steps: []types.Step{
 				{
-					Behavior: "netplan",
+					Behavior: "netconfig",
 					Method:   "update",
 					Changed:  &changed,
 					Steps: []types.Step{
@@ -51,7 +51,7 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 					},
 				},
 			},
-			want: "netplan update (changed) → managedfile update (changed)",
+			want: "netconfig update (changed) → managedfile update (changed)",
 		},
 		{
 			name: "when a method calls more than one, they are in parentheses",
@@ -84,7 +84,7 @@ func (s *JobStepsPublicTestSuite) TestFormatSteps() {
 		{
 			name: "when the broker refused a call, the root step failed",
 			steps: []types.Step{{
-				Behavior: "netplan", Method: "netplan", Root: true, Target: "apply",
+				Behavior: "netconfig", Method: "netplan", Root: true, Target: "apply",
 				Error: "refused",
 			}},
 			want: "root: netplan apply (failed)",

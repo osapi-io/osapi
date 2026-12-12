@@ -58,7 +58,9 @@ func (s *Store) KeepBefore(
 	behavior string,
 	job string,
 ) error {
-	return s.keepBefore(rescuers[behavior], job)
+	r, _ := s.rescuer(behavior)
+
+	return s.keepBefore(r, job)
 }
 
 // SetRescueRoot puts the directory of the rescue in dir, for a test on a
