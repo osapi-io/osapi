@@ -54,6 +54,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -740,7 +741,8 @@ func (s *ServerPublicTestSuite) TestNew() {
 
 // firstStart checks that the server of r wrote the audit entry of a
 // first-start write, action on target, by the actor system and the user
-// nats, and ended the span name, and that neither holds a secret. It reads
+// nats, and ended the span name, and that no entry and no span holds a part
+// of a secret. It reads
 // the audit stream as conn.
 func (s *ServerPublicTestSuite) firstStart(
 	r newResult,
@@ -760,16 +762,8 @@ func (s *ServerPublicTestSuite) firstStart(
 	s.True(slices.ContainsFunc(r.spans.Ended(), func(sp sdktrace.ReadOnlySpan) bool {
 		return sp.Name() == span
 	}))
-	raw, err := json.Marshal(entries)
-	s.Require().NoError(err)
 	for _, secret := range secrets {
-		s.Require().NotEmpty(secret)
-		s.NotContains(string(raw), secret)
-		for _, sp := range r.spans.Ended() {
-			for _, a := range sp.Attributes() {
-				s.NotContains(a.Value.String(), secret)
-			}
-		}
+		s.Empty(audittest.Leaks(secret, entries, r.spans.Ended()))
 	}
 }
 
