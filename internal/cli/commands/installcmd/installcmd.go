@@ -45,6 +45,8 @@ var Group = command.Register(command.Define(
 			"agent joins the controller of this host with a join token of one use.\n"+
 			"--url is where a person reaches the controller: its API and its UI. An\n"+
 			"https URL turns on TLS, with a certificate that names its host. With\n"+
+			"--url, NATS listens on each interface on port 4222, so that the agents\n"+
+			"of other hosts join it. With no --url, it listens on loopback. With\n"+
 			"--agent it installs only the agent, with the join string that --join -\n"+
 			"reads from standard input, so ps does not show it. It\n"+
 			"writes the content of a config only when the host does not have it,\n"+

@@ -8,14 +8,16 @@ of each component, then it starts them. With no flag but --url it installs NATS,
 the controller and the agent, and the agent joins the controller of this host
 with a join token of one use. --url is where a person reaches the controller:
 its API and its UI. An https URL turns on TLS, with a certificate that names its
-host. With --agent it installs only the agent, with the join string that
---join - reads from standard input, so ps does not show it. It writes the
-content of a config only when the host does not have it, and sets the owner and
-the mode of each config on each run. A second run changes only what drifted, and
-restarts a component only when its unit, its config or this binary changed. To
-upgrade, replace the binary and run it again. --tracing is the OTLP endpoint,
-host:port, that the agent sends its traces to. --dry-run prints each step that
-it would change, and changes nothing.
+host. With --url, NATS listens on each interface on port 4222, so that the
+agents of other hosts join it. With no --url, it listens on loopback. With
+--agent it installs only the agent, with the join string that --join - reads
+from standard input, so ps does not show it. It writes the content of a config
+only when the host does not have it, and sets the owner and the mode of each
+config on each run. A second run changes only what drifted, and restarts a
+component only when its unit, its config or this binary changed. To upgrade,
+replace the binary and run it again. --tracing is the OTLP endpoint, host:port,
+that the agent sends its traces to. --dry-run prints each step that it would
+change, and changes nothing.
 
 ```bash
 osapi install [flags]
