@@ -143,7 +143,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "UsesCalls(behavior, calls...)",
-			Does: "Names the declared calls of a required behavior that this behavior's provider runs, by the names that .Named gives them, such as UsesCalls(netplan.Behavior, \"generate\", \"apply\"). Enabling this behavior grants its own calls and only these calls of the behaviors that it requires. A call that it does not name runs for no other behavior. dsl behavior validate refuses a behavior that is not required, and a name that no call of it has. IsRootEquivalent counts each granted step and call.",
+			Does: "Names the declared calls of a required behavior that this behavior's provider runs, by the names that .Named gives them, such as UsesCalls(netconfig.Behavior, \"generate\", \"apply\"). Enabling this behavior grants its own calls and only these calls of the behaviors that it requires. A call that it does not name runs for no other behavior. dsl behavior validate refuses a behavior that is not required, and a name that no call of it has. IsRootEquivalent counts each granted step and call.",
 			When: "When the behavior requires one with declared calls, and its provider runs some of them.",
 		},
 		{
@@ -434,7 +434,7 @@ var Spec = guide.Spec{
 				"method that does not run on each family with no reason, and a reason on a method " +
 				"that runs on each. The integration run on a Linux target skips the method with " +
 				"the reason, and fails a method with no reason.",
-			When: "Only while a provider for a family waits on other work, such as netplan, " +
+			When: "Only while a provider for a family waits on other work, such as netconfig, " +
 				"which waits on NetworkManager.",
 		},
 		{
@@ -617,7 +617,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindCompose,
 			Name: "Chains",
-			Does: "A behavior that requires others calls them on the same host, in the same job: dns calls netplan, and netplan calls managedfile. osapi dsl chain spec get has how to build one, its rules and the building blocks in this binary; osapi dsl chain get shows what each call sends and gets.",
+			Does: "A behavior that requires others calls them on the same host, in the same job: dns calls netconfig, and netconfig calls managedfile. osapi dsl chain spec get has how to build one, its rules and the building blocks in this binary; osapi dsl chain get shows what each call sends and gets.",
 			When: "Before a provider does generic work itself, such as writing a file that osapi manages.",
 		},
 

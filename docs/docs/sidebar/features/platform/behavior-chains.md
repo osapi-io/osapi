@@ -1,12 +1,12 @@
 # Behavior chains
 
 Some behaviors use other behaviors to do their work. For example, `dns update`
-writes a netplan file. It does not write the file itself. It calls `netplan`,
-and `netplan` calls `managedfile`. This set of calls is the chain of the
+writes a netplan file. It does not write the file itself. It calls `netconfig`,
+and `netconfig` calls `managedfile`. This set of calls is the chain of the
 behavior:
 
 ```text
-dns → netplan → managedfile
+dns → netconfig → managedfile
 ```
 
 This page tells what a chain is, what you see when a chain runs, and what occurs
@@ -16,14 +16,14 @@ when a step of a chain fails.
 
 A chain runs in one job, on one host. You send one API request, for example
 `dns update`. The controller makes one job. The agent on the host runs
-`dns update`, and `dns update` calls `netplan` and `managedfile` as Go calls on
-the same host. There is no second API request and no second job.
+`dns update`, and `dns update` calls `netconfig` and `managedfile` as Go calls
+on the same host. There is no second API request and no second job.
 
 Thus:
 
 - You need only the permission of the behavior that you call. `dns update` needs
-  `dns:write`. `netplan` and `managedfile` are internal behaviors. They have no
-  route, no CLI command and no permission of their own.
+  `dns:write`. `netconfig` and `managedfile` are internal behaviors. They have
+  no route, no CLI command and no permission of their own.
 - The result of the request is the result of `dns update`. The job keeps a
   record of each call that `dns update` made.
 - A job to more than one host, such as `--target _all`, runs the chain on each
@@ -47,7 +47,7 @@ The CLI prints the job ID and the trace ID under the result:
 the `Chain` field:
 
 ```text
-  Chain:     web-01: (netplan get, netplan update (changed) → managedfile update (changed))
+  Chain:     web-01: netconfig update (changed) → managedfile update (changed)
 ```
 
 A call that changed the host has `(changed)`. A call that failed has `(failed)`.
@@ -60,9 +60,8 @@ failed step, the duration in milliseconds and the calls that it made:
 
 ```json
 "steps": [
-  { "behavior": "netplan", "method": "get", "duration_ms": 12 },
   {
-    "behavior": "netplan",
+    "behavior": "netconfig",
     "method": "update",
     "changed": true,
     "duration_ms": 840,
@@ -93,9 +92,8 @@ changes of a call are under its span:
 ```text
 job.process
 └─ behavior.dns.update
-   ├─ behavior.netplan.get
-   │  └─ exec netplan
-   └─ behavior.netplan.update
+   └─ behavior.netconfig.update
+      ├─ exec netplan
       ├─ behavior.managedfile.update
       │  ├─ file.write
       │  └─ kv.put
@@ -103,10 +101,10 @@ job.process
       └─ exec netplan
 ```
 
-The two `exec netplan` spans under `behavior.netplan.update` are
-`netplan generate` and `netplan apply`. A span does not record the arguments of
-a command. `osapi client telemetry trace get --id <trace>` prints the tree. A
-span of a step that failed has the error status.
+The three `exec netplan` spans under `behavior.netconfig.update` are
+`netplan status`, `netplan generate` and `netplan apply`. A span does not record
+the arguments of a command. `osapi client telemetry trace get --id <trace>`
+prints the tree. A span of a step that failed has the error status.
 
 ### The audit log
 
@@ -128,30 +126,30 @@ fails, so the failed step and the writes before it are in the job.
 
 These are the failures of `dns update`:
 
-| Failure                                 | The host after the failure                                                                                      | The job error                                                                                         |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `managedfile update` cannot write       | No change. The write is atomic.                                                                                 | `write file: ...`                                                                                     |
-| `netplan generate` refuses the new file | No change. `netplan` puts back the content that the file had, or removes a new file, with a `managedfile` call. | `netplan generate refused <path>, so its content was put back: ...`, or `..., so it was removed: ...` |
-| `netplan apply` fails                   | The new file stays in `/etc/netplan`. netplan did not apply it. Its record has a mark, so a retry applies it.   | `netplan apply: ...`                                                                                  |
+| Failure                                 | The host after the failure                                                                                        | The job error                                                                                         |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `managedfile update` cannot write       | No change. The write is atomic.                                                                                   | `write file: ...`                                                                                     |
+| `netplan generate` refuses the new file | No change. `netconfig` puts back the content that the file had, or removes a new file, with a `managedfile` call. | `netplan generate refused <path>, so its content was put back: ...`, or `..., so it was removed: ...` |
+| `netplan apply` fails                   | The new file stays in `/etc/netplan`. netplan did not apply it. Its record has a mark, so a retry applies it.     | `netplan apply: ...`                                                                                  |
 
-Only a building block undoes its own change, as `netplan` does when
+Only a building block undoes its own change, as `netconfig` does when
 `netplan generate` refuses a file. The caller of a step does not undo the work
 of the step.
 
 For the last failure, the chain line of the job is:
 
 ```text
-  Chain:     web-01: (netplan get, netplan update (failed) → (managedfile update (changed), managedfile update (changed)))
+  Chain:     web-01: netconfig update (failed) → (managedfile update (changed), managedfile update (changed))
 ```
 
-`netplan update (failed)` is the step that failed. The first
+`netconfig update (failed)` is the step that failed. The first
 `managedfile update (changed)` under it is the write that stayed on the host.
 The second one puts a mark in the record of the file. The mark tells that the
 step after the write did not finish.
 
 A retry with the same input applies the file. The record of the file does not
 agree with the input, because of the mark. Thus `managedfile update` reports a
-change and removes the mark, and `netplan` runs `netplan generate` and
+change and removes the mark, and `netconfig` runs `netplan generate` and
 `netplan apply` again. After an apply that succeeds, a call with the same input
 reports unchanged.
 
@@ -159,8 +157,8 @@ reports unchanged.
 `update-ca-certificates`, `update-ca-trust` or `systemctl daemon-reload` fails
 after a write, the file stays with the mark in its record. When the command
 fails after a delete, the file comes back with the mark in its record. A retry
-then removes the file and runs the command again. `netplan delete` puts back the
-file in the same way when `netplan apply` fails.
+then removes the file and runs the command again. `netconfig delete` puts back
+the file in the same way when `netplan apply` fails.
 
 ## What a chain is not
 

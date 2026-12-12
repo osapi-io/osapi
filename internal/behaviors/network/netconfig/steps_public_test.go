@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan_test
+package netconfig_test
 
 import (
 	"context"
@@ -34,7 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 )
 
 type StepsPublicTestSuite struct {
@@ -48,7 +48,7 @@ func TestStepsPublicTestSuite(
 }
 
 // ownFile is a netplan file of osapi.
-const ownFile = netplan.Dir + "/osapi-dns-eth0.yaml"
+const ownFile = netconfig.NetplanDir + "/osapi-dns-eth0.yaml"
 
 // failing is a filesystem whose call fn fails, with the file ownFile.
 func failing(
@@ -56,7 +56,7 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	base := memfs.New()
-	s.Require().NoError(base.MkdirAll(netplan.Dir, 0o755))
+	s.Require().NoError(base.MkdirAll(netconfig.NetplanDir, 0o755))
 	s.Require().NoError(base.WriteFile(ownFile, []byte("x"), 0o600))
 	broken := failfs.New(base)
 	_ = broken.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
@@ -78,23 +78,23 @@ func (s *StepsPublicTestSuite) TestReadStep() {
 		path    string
 		dir     bool
 		fail    avfs.FnVFS
-		want    netplan.ReadResult
+		want    netconfig.ReadResult
 		wantErr string
 	}{
 		{
 			name: "when the file is there",
 			path: ownFile,
-			want: netplan.ReadResult{Exists: true, Content: []byte("x"), Mode: 0o600},
+			want: netconfig.ReadResult{Exists: true, Content: []byte("x"), Mode: 0o600},
 		},
-		{name: "when the file is not there", path: netplan.Dir + "/osapi-other.yaml"},
+		{name: "when the file is not there", path: netconfig.NetplanDir + "/osapi-other.yaml"},
 		{
 			name:    "when the file is not osapi's",
-			path:    netplan.Dir + "/50-cloud-init.yaml",
+			path:    netconfig.NetplanDir + "/50-cloud-init.yaml",
 			wantErr: "is not one of osapi's netplan files",
 		},
 		{
 			name:    "when the path is a directory",
-			path:    netplan.Dir + "/osapi-dir.yaml",
+			path:    netconfig.NetplanDir + "/osapi-dir.yaml",
 			dir:     true,
 			wantErr: "not a regular file",
 		},
@@ -107,8 +107,8 @@ func (s *StepsPublicTestSuite) TestReadStep() {
 			if tc.dir {
 				s.Require().NoError(vfs.MkdirAll(tc.path, 0o755))
 			}
-			got, err := netplan.ReadStep(context.Background(),
-				host.Host{FS: vfs}, netplan.ReadInput{Path: tc.path})
+			got, err := netconfig.ReadStep(context.Background(),
+				host.Host{FS: vfs}, netconfig.ReadInput{Path: tc.path})
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -136,8 +136,8 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 		{
 			name: "when the step reads the file",
 			escalate: func(e *hostmocks.MockEscalator) {
-				e.EXPECT().Escalate(gomock.Any(), "netplan", "read",
-					netplan.ReadInput{Path: ownFile}).
+				e.EXPECT().Escalate(gomock.Any(), "netconfig", "read",
+					netconfig.ReadInput{Path: ownFile}).
 					Return([]byte(`{"exists":true,"content":"eQ==","mode":384}`), nil)
 			},
 			path:     ownFile,
@@ -147,7 +147,7 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 		{
 			name: "when the step finds no file",
 			escalate: func(e *hostmocks.MockEscalator) {
-				e.EXPECT().Escalate(gomock.Any(), "netplan", "read", gomock.Any()).
+				e.EXPECT().Escalate(gomock.Any(), "netconfig", "read", gomock.Any()).
 					Return([]byte(`{"exists":false}`), nil)
 			},
 			path:      ownFile,
@@ -156,7 +156,7 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 		{
 			name: "when the step fails",
 			escalate: func(e *hostmocks.MockEscalator) {
-				e.EXPECT().Escalate(gomock.Any(), "netplan", "read", gomock.Any()).
+				e.EXPECT().Escalate(gomock.Any(), "netconfig", "read", gomock.Any()).
 					Return(nil, errors.New("refused"))
 			},
 			path:    ownFile,
@@ -165,7 +165,7 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 		{name: "when there is no broker", path: ownFile, want: []byte("x"), wantMode: 0o600},
 		{
 			name:      "when there is no broker and no file",
-			path:      netplan.Dir + "/osapi-other.yaml",
+			path:      netconfig.NetplanDir + "/osapi-other.yaml",
 			wantNoEnt: true,
 		},
 		{
@@ -183,7 +183,7 @@ func (s *StepsPublicTestSuite) TestReadFile() {
 				tc.escalate(e)
 				h.Escalator = e
 			}
-			got, mode, err := netplan.ReadFile(context.Background(), h, tc.path)
+			got, mode, err := netconfig.ReadFile(context.Background(), h, tc.path)
 			switch {
 			case tc.wantNoEnt:
 				s.ErrorIs(err, fs.ErrNotExist)

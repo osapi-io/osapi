@@ -68,6 +68,9 @@ type Deps struct {
 	FS       avfs.VFS
 	// Runner runs the commands of a rescue as root.
 	Runner Runner
+	// Platform is the platform of the host, as gohai's family.Detect names
+	// it. It picks the rescue of each behavior.
+	Platform string
 	// Notify tells systemd the state of this process, such as READY=1, or is
 	// nil when it does not run under systemd.
 	Notify func(state string) error

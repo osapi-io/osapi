@@ -5,7 +5,7 @@ import { hostSteps } from "@/lib/steps";
 
 /**
  * JobChain is the chain of calls that a step's job made on each host, under
- * the step's result: dns.update, then netplan.update under it, with what
+ * the step's result: dns.update, then netconfig.update under it, with what
  * each call changed. It shows nothing for a job whose method called no other
  * behavior.
  */

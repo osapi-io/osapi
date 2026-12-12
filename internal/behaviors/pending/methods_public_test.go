@@ -53,7 +53,7 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 var (
 	start = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	dns   = rescue.Change{
-		JobID: "job-1", Behavior: "netplan", Summary: "update /etc/netplan/osapi-dns.yaml",
+		JobID: "job-1", Behavior: "netconfig", Summary: "update /etc/netplan/osapi-dns.yaml",
 		Started: start, RescueAt: start.Add(90 * time.Second),
 		Files: []rescue.File{
 			{Path: "/etc/netplan/osapi-dns.yaml", Existed: true},
@@ -79,7 +79,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Equal([]pending.Entry{
 					{
 						Job:         "job-1",
-						Behavior:    "netplan",
+						Behavior:    "netconfig",
 						Summary:     "update /etc/netplan/osapi-dns.yaml",
 						RescueAt:    "2026-01-01T00:01:30Z",
 						SecondsLeft: 60,
@@ -121,17 +121,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 	tests := []struct {
 		name         string
 		change       rescue.Change
+		reapply      []string
 		err          error
 		validateFunc func(pending.Detail, error)
 	}{
 		{
-			name:   "when a change waits, it says what the rescue does, in order",
-			change: dns,
+			name:    "when a change waits, it says what the rescue does, in order",
+			change:  dns,
+			reapply: []string{"netplan", "apply", "--state", "<tried config>"},
 			validateFunc: func(got pending.Detail, err error) {
 				s.Require().NoError(err)
 				s.Equal(pending.Detail{
 					Job:         "job-1",
-					Behavior:    "netplan",
+					Behavior:    "netconfig",
 					Summary:     "update /etc/netplan/osapi-dns.yaml",
 					Started:     "2026-01-01T00:00:00Z",
 					RescueAt:    "2026-01-01T00:01:30Z",
@@ -169,6 +171,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		s.Run(tc.name, func() {
 			s.mock.EXPECT().Get(gomock.Any(), "job-1").Return(tc.change, tc.err)
 			if tc.err == nil {
+				s.mock.EXPECT().Reapply(tc.change.Behavior, "<tried config>").Return(tc.reapply)
 				s.mock.EXPECT().Now().Return(start)
 			}
 			tc.validateFunc(

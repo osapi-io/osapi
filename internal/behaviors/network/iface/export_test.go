@@ -20,11 +20,5 @@
 
 package iface
 
-// ExportNewDebian exposes newDebian for testing.
-var ExportNewDebian = newDebian
-
-// ExportNewReader exposes newReader for testing.
-var ExportNewReader = newReader
-
-// ExportYAML exposes yaml for testing.
-var ExportYAML = yaml
+// ExportNewLinux exposes newLinux for testing.
+var ExportNewLinux = newLinux

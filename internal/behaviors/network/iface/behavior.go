@@ -29,7 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
@@ -76,7 +76,7 @@ var eth0Entry = Entry{
 // host's traffic.
 const (
 	osapi0Status = `{"lo":{"type":"ethernet"}}`
-	osapi0File   = netplan.Dir + "/osapi-osapi0.yaml"
+	osapi0File   = netconfig.NetplanDir + "/osapi-osapi0.yaml"
 	osapi0YAML   = "network:\n  version: 2\n  dummy-devices:\n    osapi0:\n" +
 		"      dhcp4: false\n      dhcp6: false\n" +
 		"      addresses:\n        - 198.51.100.5/24\n"
@@ -161,24 +161,25 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Networking),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Requires(netplan.Behavior),
-	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	// The one provider writes through netconfig, which writes on the Debian
+	// family only. Declared for debian too, the writes run their examples
+	// on a host where netconfig has a provider.
+	behavior.Platform(behavior.PlatformDebian, newLinux),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.Requires(netconfig.Behavior),
+	behavior.UsesSteps(netconfig.Behavior, "write", "remove"),
 	behavior.UsesCalls(
-		netplan.Behavior,
+		netconfig.Behavior,
 		"generate",
 		"apply",
 		"rescue-start",
 		"rescue-stop",
 		"check",
+		"link-delete",
 	),
 	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.RootOnPlatform(behavior.PlatformDebian, "ip", "link", "delete", behavior.Arg(
-		behavior.Class("[a-zA-Z0-9_]", 1), behavior.Class("[a-zA-Z0-9_.-]", 0, 14))).
-		Needs("CAP_NET_ADMIN"),
-	behavior.Writes(netplan.Dir+"/osapi-*.yaml"),
+	behavior.Writes(netconfig.NetplanDir+"/osapi-*.yaml"),
 	behavior.Validator("mac_address", macRE.MatchString,
 		func(t rule.Target) { t.Pattern(macPattern) },
 		"is not a MAC address of six octets split by colons"),
@@ -199,7 +200,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is not an interface name", GetInput{Name: "eth0;reboot"}, "name").
 		Fails("A fact the agent does not know", GetInput{Name: "@fact.nonexistent"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().Key("name").
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Configure a network interface").
 		Explain("Writes a netplan file of the interface's own, such as "+
@@ -242,7 +243,7 @@ var Behavior = behavior.Register(behavior.Define(
 			CreateInput{Name: "eth1", DHCP4: true, WakeOnLAN: true},
 			Result{Name: "eth1", Changed: true},
 			append([]behavior.HostOption{
-				behavior.Wrote(netplan.Dir+"/osapi-eth1.yaml",
+				behavior.Wrote(netconfig.NetplanDir+"/osapi-eth1.yaml",
 					"network:\n  version: 2\n  ethernets:\n    eth1:\n"+
 						"      dhcp4: true\n      dhcp6: false\n      wakeonlan: true\n"),
 			}, eth1Host...)...).
@@ -270,7 +271,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"from 15s to 10m"),
 		func(c Config) any { return CreateInput(c) }),
 	refuse(behavior.Write("update", Update).AdminOnly().Key("name").
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Change the config osapi has of a network interface").
 		Explain("Writes the interface's netplan file over the one osapi has, as create "+
@@ -294,7 +295,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"from 15s to 10m"),
 		func(c Config) any { return UpdateInput(c) }),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop the config osapi has of a network interface").
 		Explain("Removes the interface's netplan file and applies what is left. netplan "+

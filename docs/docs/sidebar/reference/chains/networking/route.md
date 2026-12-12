@@ -14,50 +14,65 @@ The behaviors that route calls, and each call that its examples make.
 |          |                                                              |
 | -------- | ------------------------------------------------------------ |
 | Behavior | [route](../../behaviors/networking/interface/route/route.md) |
-| Chain    | route → netplan → managedfile                                |
-| Calls    | [netplan](../../behaviors/internal/netplan/netplan.md)       |
+| Chain    | route → netconfig → managedfile                              |
+| Calls    | [netconfig](../../behaviors/internal/netconfig/netconfig.md) |
 | Used by  | none                                                         |
 
 ## A route (create)
 
-| CALL                    | SENDS                                                                                  | GETS                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| route create            | destination=203.0.113.0/24 name=osapi0 via=198.51.100.1                                | changed=true destination=203.0.113.0/24                   |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;7 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; pa… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
-| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
+| CALL                    | SENDS                                                                                  | GETS                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| route create            | destination=203.0.113.0/24 name=osapi0 via=198.51.100.1                                | changed=true destination=203.0.113.0/24                 |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0                                             |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                    |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml |
 
 ## A second route, with a metric (create)
 
-| CALL                    | SENDS                                                                                  | GETS                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| route create            | destination=2001:db8:1::/48 metric=200 name=osapi0 via=2001:db8::1                     | changed=true destination=2001:db8:1::/48                  |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;10 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; p… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
-| · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; m… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
+| CALL                    | SENDS                                                                                  | GETS                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| route create            | destination=2001:db8:1::/48 metric=200 name=osapi0 via=2001:db8::1                     | changed=true destination=2001:db8:1::/48                                     |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                                         |
+| · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; m… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
+
+## A route osapi already has (create)
+
+| CALL             | SENDS                                                   | GETS                                                                         |
+| ---------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| route create     | destination=203.0.113.0/24 name=osapi0 via=198.51.100.1 | changed=false destination=203.0.113.0/24                                     |
+| └─ netconfig get | name=osapi0                                             | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
 
 ## A new gateway and metric (update)
 
-| CALL                    | SENDS                                                                                  | GETS                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| route update            | destination=203.0.113.0/24 metric=10 name=osapi0 via=198.51.100.2                      | changed=true destination=203.0.113.0/24                   |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; pa… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
-| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
+| CALL                    | SENDS                                                                                  | GETS                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| route update            | destination=203.0.113.0/24 metric=10 name=osapi0 via=198.51.100.2                      | changed=true destination=203.0.113.0/24                                      |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                                         |
+| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
 
 ## One of two routes (delete)
 
-| CALL                    | SENDS                                                                                  | GETS                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| route delete            | destination=203.0.113.0/24 name=osapi0                                                 | changed=true destination=203.0.113.0/24                   |
-| └─ netplan get          | name=osapi0                                                                            | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; pa… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
-| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml   |
+| CALL                    | SENDS                                                                                  | GETS                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| route delete            | destination=203.0.113.0/24 name=osapi0                                                 | changed=true destination=203.0.113.0/24                                      |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                                         |
+| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
 
 ## The last route (delete)
 
-| CALL                    | SENDS                                      | GETS                                                    |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------- |
-| route delete            | destination=203.0.113.0/24 name=osapi0     | changed=true destination=203.0.113.0/24                 |
-| └─ netplan delete       | path=/etc/netplan/osapi-osapi0-routes.yaml | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml |
-| · └─ managedfile delete | path=/etc/netplan/osapi-osapi0-routes.yaml | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml |
+| CALL                    | SENDS                                      | GETS                                                                         |
+| ----------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| route delete            | destination=203.0.113.0/24 name=osapi0     | changed=true destination=203.0.113.0/24                                      |
+| └─ netconfig get        | name=osapi0                                | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
+| └─ netconfig delete     | name=osapi0 part=routes                    | changed=true name=osapi0 part=routes                                         |
+| · └─ managedfile delete | path=/etc/netplan/osapi-osapi0-routes.yaml | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
+
+## A route osapi does not have (delete)
+
+| CALL             | SENDS                                  | GETS                                     |
+| ---------------- | -------------------------------------- | ---------------------------------------- |
+| route delete     | destination=203.0.113.0/24 name=osapi0 | changed=false destination=203.0.113.0/24 |
+| └─ netconfig get | name=osapi0                            | name=osapi0                              |

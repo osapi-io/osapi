@@ -14,52 +14,59 @@ The behaviors that interface calls, and each call that its examples make.
 |          |                                                                |
 | -------- | -------------------------------------------------------------- |
 | Behavior | [interface](../../behaviors/networking/interface/interface.md) |
-| Chain    | interface → netplan → managedfile                              |
-| Calls    | [netplan](../../behaviors/internal/netplan/netplan.md)         |
+| Chain    | interface → netconfig → managedfile                            |
+| Calls    | [netconfig](../../behaviors/internal/netconfig/netconfig.md)   |
 | Used by  | none                                                           |
 
 ## A dummy interface with a static address (create)
 
-| CALL                    | SENDS                                                                             | GETS                                                      |
-| ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| interface create        | addresses=\[198.51.100.5/24] name=osapi0 type=dummy                               | changed=true name=osapi0                                  |
-| └─ netplan get          | name=osapi0                                                                       | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;8 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
-| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
+| CALL                    | SENDS                                                                                  | GETS                                             |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| interface create        | addresses=\[198.51.100.5/24] name=osapi0 type=dummy                                    | changed=true name=osapi0                         |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0                                      |
+| └─ netconfig update     | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; metadata=&#123;"do… | changed=true name=osapi0 part=config             |
+| · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"…      | changed=true path=/etc/netplan/osapi-osapi0.yaml |
 
 ## Each setting (create)
 
-| CALL                    | SENDS                                                                             | GETS                                                      |
-| ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| interface create        | addresses=\[2001:db8::5/64] dhcp6=true mac_address=52:54:00:aa:bb:cc m…           | changed=true name=osapi0                                  |
-| └─ netplan get          | name=osapi0                                                                       | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;10 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
-| · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
+| CALL                    | SENDS                                                                             | GETS                                             |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| interface create        | addresses=\[2001:db8::5/64] dhcp6=true mac_address=52:54:00:aa:bb:cc m…           | changed=true name=osapi0                         |
+| └─ netconfig get        | name=osapi0                                                                       | name=osapi0                                      |
+| └─ netconfig update     | config=&#123;"addresses":\["2001:db8::5/64"],"dhcp6":true,"mac_address":"52…      | changed=true name=osapi0 part=config             |
+| · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0… | changed=true path=/etc/netplan/osapi-osapi0.yaml |
 
 ## An interface the host has (create)
 
-| CALL                    | SENDS                                                                                  | GETS                                                |
-| ----------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| interface create        | dhcp4=true name=eth1 wakeonlan=true                                                    | changed=true name=eth1                              |
-| └─ netplan get          | name=eth1                                                                              | id=eth1 matches=\[eth1] name=eth1 section=ethernets |
-| └─ netplan update       | content=&lt;7 lines&gt; metadata=&#123;"domain":"interface","interface":"eth1"&#125; … | changed=true path=/etc/netplan/osapi-eth1.yaml      |
-| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"interface","interface":"eth1"&#125; … | changed=true path=/etc/netplan/osapi-eth1.yaml      |
+| CALL                    | SENDS                                                                                  | GETS                                           |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| interface create        | dhcp4=true name=eth1 wakeonlan=true                                                    | changed=true name=eth1                         |
+| └─ netconfig get        | name=eth1                                                                              | name=eth1                                      |
+| └─ netconfig update     | config=&#123;"dhcp4":true,"wakeonlan":true&#125; metadata=&#123;"domain":"interface"…  | changed=true name=eth1 part=config             |
+| · └─ managedfile update | content=&lt;7 lines&gt; metadata=&#123;"domain":"interface","interface":"eth1"&#125; … | changed=true path=/etc/netplan/osapi-eth1.yaml |
+
+## An interface osapi already configures (create)
+
+| CALL             | SENDS                                               | GETS                                                                           |
+| ---------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ |
+| interface create | addresses=\[198.51.100.5/24] name=osapi0 type=dummy | changed=false name=osapi0                                                      |
+| └─ netconfig get | name=osapi0                                         | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 |
 
 ## Move an interface to DHCP (update)
 
-| CALL                    | SENDS                                                                             | GETS                                                      |
-| ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| interface update        | dhcp4=true name=osapi0 type=dummy                                                 | changed=true name=osapi0                                  |
-| └─ netplan get          | name=osapi0                                                                       | id=osapi0 matches=\[osapi0] name=osapi0 section=ethernets |
-| └─ netplan update       | content=&lt;6 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
-| · └─ managedfile update | content=&lt;6 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"… | changed=true path=/etc/netplan/osapi-osapi0.yaml          |
+| CALL                    | SENDS                                                                                 | GETS                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| interface update        | dhcp4=true name=osapi0 type=dummy                                                     | changed=true name=osapi0                                                       |
+| └─ netconfig get        | name=osapi0                                                                           | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 |
+| └─ netconfig update     | config=&#123;"dhcp4":true,"type":"dummy"&#125; metadata=&#123;"domain":"interface","… | changed=true name=osapi0 part=config                                           |
+| · └─ managedfile update | content=&lt;6 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"…     | changed=true path=/etc/netplan/osapi-osapi0.yaml                               |
 
 ## A dummy interface osapi configures (delete)
 
 | CALL                    | SENDS                               | GETS                                             |
 | ----------------------- | ----------------------------------- | ------------------------------------------------ |
 | interface delete        | name=osapi0                         | changed=true name=osapi0                         |
-| └─ netplan delete       | path=/etc/netplan/osapi-osapi0.yaml | changed=true path=/etc/netplan/osapi-osapi0.yaml |
+| └─ netconfig delete     | name=osapi0 part=config             | changed=true name=osapi0 part=config             |
 | · └─ managedfile delete | path=/etc/netplan/osapi-osapi0.yaml | changed=true path=/etc/netplan/osapi-osapi0.yaml |
 
 ## An interface osapi does not configure (delete)
@@ -67,5 +74,5 @@ The behaviors that interface calls, and each call that its examples make.
 | CALL                    | SENDS                               | GETS                                              |
 | ----------------------- | ----------------------------------- | ------------------------------------------------- |
 | interface delete        | name=osapi0                         | changed=false name=osapi0                         |
-| └─ netplan delete       | path=/etc/netplan/osapi-osapi0.yaml | changed=false path=/etc/netplan/osapi-osapi0.yaml |
+| └─ netconfig delete     | name=osapi0 part=config             | changed=false name=osapi0 part=config             |
 | · └─ managedfile delete | path=/etc/netplan/osapi-osapi0.yaml | changed=false path=/etc/netplan/osapi-osapi0.yaml |

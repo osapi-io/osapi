@@ -26,8 +26,8 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 )
 
 // The host of the Linux examples: eth0 has a DHCP default route, the route
@@ -75,7 +75,7 @@ var eth0Routes = []Entry{
 // for it. The integration tests run the examples on a live host, with osapi0
 // a dummy interface, so a route goes only to documentation addresses.
 const (
-	osapi0File = netplan.Dir + "/osapi-osapi0-routes.yaml"
+	osapi0File = netconfig.NetplanDir + "/osapi-osapi0-routes.yaml"
 	routesHead = "network:\n  version: 2\n  ethernets:\n    osapi0:\n      routes:\n"
 	v4YAML     = "        - to: 203.0.113.0/24\n          via: 198.51.100.1\n"
 	v6YAML     = "        - to: 2001:db8:1::/48\n          via: 2001:db8::1\n          metric: 200\n"
@@ -160,12 +160,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Networking),
 	behavior.CLI,
 	behavior.Of(iface.Behavior),
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Requires(netplan.Behavior),
-	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	// The one provider writes through netconfig, which writes on the Debian
+	// family only. Declared for debian too, the writes run their examples
+	// on a host where netconfig has a provider.
+	behavior.Platform(behavior.PlatformDebian, newLinux),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.Requires(netconfig.Behavior),
+	behavior.UsesSteps(netconfig.Behavior, "write", "remove"),
 	behavior.UsesCalls(
-		netplan.Behavior,
+		netconfig.Behavior,
 		"generate",
 		"apply",
 		"rescue-start",
@@ -174,7 +177,7 @@ var Behavior = behavior.Register(behavior.Define(
 	),
 	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(netplan.Dir+"/osapi-*-routes.yaml"),
+	behavior.Writes(netconfig.NetplanDir+"/osapi-*-routes.yaml"),
 	behavior.Read("list", List).
 		Describe("List the routes of an interface").
 		Explain("Reads the routes of the main table that go out of the interface, with ip "+
@@ -194,7 +197,7 @@ var Behavior = behavior.Register(behavior.Define(
 			linuxHost...).
 		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Add a static route to an interface").
 		Explain("Adds the route to the interface's netplan file, such as "+
@@ -258,7 +261,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "from 15s to 10m"),
 		func(r Route) any { return CreateInput(r) }),
 	refuse(behavior.Write("update", Update).AdminOnly().
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Change the gateway or the metric of a route").
 		Explain("Writes the route over the one osapi has to the same destination, and "+
@@ -285,7 +288,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "from 15s to 10m"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).AdminOnly().
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop a route that osapi wrote").
 		Explain("Drops the route from the interface's netplan file and applies what is "+

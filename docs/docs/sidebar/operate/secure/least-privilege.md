@@ -395,7 +395,7 @@ sudo osapi agent privileged list
 the agent. Enable each behavior that a caller uses, not the internal behaviors
 that it uses. A behavior gets the read steps of each behavior that it uses, and
 the calls and the write steps that it names from it. For example, `dns` gets the
-`apply` and `generate` calls of `netplan`, so enabling `dns` is enough.
+`apply` and `generate` calls of `netconfig`, so enabling `dns` is enough.
 `osapi agent privileged list` shows the enabled behaviors and the behaviors that
 they reach. The broker reads the list at each request, so a change has an effect
 at once. When a behavior reads through a group, enabling it adds the group to
@@ -565,7 +565,7 @@ The rescue of a pending change runs as root from the unit
 `osapi agent rescue --wait --job %i`, and the boot unit `osapi-rescue-boot`,
 which rolls back each pending change at boot. Root owns the templates. The agent
 starts and stops a rescue, and starts a check, only through the broker. The
-netplan behavior declares the three calls:
+netconfig behavior declares the three calls:
 
 ```text
 systemctl start osapi-rescue@<job>.service
@@ -594,7 +594,7 @@ mode 0700. The agent changes the files only after that. The rescue puts back
 each file from that copy, with mode 0600, or removes a file that the copy does
 not have. The agent tells the rescue only which files the change touched,
 because two pending jobs can change different files. The rescue accepts only
-names that match `osapi-*.yaml` in `/etc/netplan`, the files that the netplan
+names that match `osapi-*.yaml` in `/etc/netplan`, the files that the netconfig
 behavior declares, and refuses a link and a file that is not a regular file. It
 writes its own files, which are the copy of the tried config and its outcome, in
 `/var/lib/osapi/privileged/rescue/<job>`. Root owns `/var/lib/osapi/privileged`

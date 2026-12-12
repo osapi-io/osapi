@@ -25,6 +25,7 @@ import (
 	"log/slog"
 
 	"github.com/avfs/avfs"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/spf13/viper"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
@@ -72,6 +73,7 @@ func agentDeps() agentcmd.Deps {
 		Version:    appVersion(),
 		FS:         appFs,
 		Runner:     exec.New(logger),
+		Platform:   family.Detect(),
 		Audit:      localAudit,
 		Notify:     initsys.Notify,
 		CheckHost:  func() error { return cli.ValidateDistribution(logger) },

@@ -24,8 +24,6 @@ import (
 	"context"
 	"strings"
 	"time"
-
-	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // List gives each pending change, with the seconds until its rescue.
@@ -71,7 +69,7 @@ func Get(
 			steps = append(steps, "remove "+f.Path)
 		}
 	}
-	if argv := rescue.Reapply(c.Behavior, "<tried config>"); len(argv) > 0 {
+	if argv := p.Reapply(c.Behavior, "<tried config>"); len(argv) > 0 {
 		steps = append(steps, "run "+strings.Join(argv[:len(argv)-1], " ")+" with the tried config")
 	}
 

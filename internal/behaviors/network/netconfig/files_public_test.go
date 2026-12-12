@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan_test
+package netconfig_test
 
 import (
 	"context"
@@ -43,15 +43,15 @@ import (
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	managedfilemocks "github.com/osapi-io/osapi/internal/behaviors/managedfile/mocks"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 	rescuemocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// DebianPublicTestSuite covers what no example can: netplan generate
+// FilesPublicTestSuite covers what no example can: netplan generate
 // refusing a file, which a fake host's commands do not do.
-type DebianPublicTestSuite struct {
+type FilesPublicTestSuite struct {
 	suite.Suite
 
 	ctrl  *gomock.Controller
@@ -71,24 +71,24 @@ type DebianPublicTestSuite struct {
 	stopUnit context.CancelFunc
 }
 
-func (s *DebianPublicTestSuite) TestNewDebian() {
+func (s *FilesPublicTestSuite) TestNewFiles() {
 	tests := []struct {
 		name string
 		// files gives managedfile a provider.
 		files        bool
-		validateFunc func(netplan.Provider, error)
+		validateFunc func(*netconfig.ExportFiles, error)
 	}{
 		{
 			name:  "when managedfile has a provider, it builds",
 			files: true,
-			validateFunc: func(p netplan.Provider, err error) {
+			validateFunc: func(p *netconfig.ExportFiles, err error) {
 				s.Require().NoError(err)
 				s.NotNil(p)
 			},
 		},
 		{
 			name: "when managedfile has no provider, it is unsupported",
-			validateFunc: func(p netplan.Provider, err error) {
+			validateFunc: func(p *netconfig.ExportFiles, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 				s.Nil(p)
 			},
@@ -101,7 +101,7 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 			if tc.files {
 				required[managedfile.Behavior.Name] = s.files
 			}
-			p, err := netplan.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewFiles(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       s.fs,
 				Required: required,
@@ -111,8 +111,8 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 	}
 }
 
-func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
-	const path = netplan.Dir + "/osapi-eth1.yaml"
+func (s *FilesPublicTestSuite) TestRefusedFileIsRolledBack() {
+	const path = netconfig.NetplanDir + "/osapi-eth1.yaml"
 	tests := []struct {
 		name      string
 		previous  string
@@ -143,7 +143,7 @@ func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll(netplan.Dir, 0o755))
+			s.Require().NoError(fs.MkdirAll(netconfig.NetplanDir, 0o755))
 			if tc.previous != "" {
 				s.Require().NoError(fs.WriteFile(path, []byte(tc.previous), 0o600))
 			}
@@ -152,7 +152,7 @@ func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
 			exec := hostmocks.NewMockExec(ctrl)
 			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", []string{"generate"}).
 				Return("", errors.New("bad yaml"))
-			p, err := netplan.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewFiles(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
@@ -160,7 +160,7 @@ func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
 			})
 			s.Require().NoError(err)
 
-			_, err = p.Apply(context.Background(), netplan.UpdateInput{Path: path, Content: "bad"})
+			_, err = p.Apply(context.Background(), netconfig.ExportFile{Path: path, Content: "bad"})
 
 			s.ErrorContains(err, tc.wantError)
 			s.ErrorContains(err, "bad yaml")
@@ -172,10 +172,10 @@ func (s *DebianPublicTestSuite) TestRefusedFileIsRolledBack() {
 // write and a route write, reach netplan generate and apply one at a time.
 // netplan reads each file in the directory, so two at once would apply one
 // file half written, or roll back the other's.
-func (s *DebianPublicTestSuite) TestOneChangeAtATime() {
+func (s *FilesPublicTestSuite) TestOneChangeAtATime() {
 	ctrl := gomock.NewController(s.T())
 	fs := memfs.New()
-	s.Require().NoError(fs.MkdirAll(netplan.Dir, 0o755))
+	s.Require().NoError(fs.MkdirAll(netconfig.NetplanDir, 0o755))
 	files := managedfilemocks.NewMockProvider(ctrl)
 	files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	var active, peak atomic.Int32
@@ -191,7 +191,7 @@ func (s *DebianPublicTestSuite) TestOneChangeAtATime() {
 
 			return "", nil
 		}).AnyTimes()
-	p, err := netplan.ExportNewDebian(host.Host{
+	p, err := netconfig.ExportNewFiles(host.Host{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:       fs,
 		Exec:     exec,
@@ -202,8 +202,13 @@ func (s *DebianPublicTestSuite) TestOneChangeAtATime() {
 	var wg sync.WaitGroup
 	for _, name := range []string{"osapi-dns-eth0.yaml", "osapi-eth0-routes.yaml", "osapi-eth1.yaml"} {
 		wg.Go(func() {
-			_, err := p.Apply(context.Background(),
-				netplan.UpdateInput{Path: netplan.Dir + "/" + name, Content: "network: {}\n"})
+			_, err := p.Apply(
+				context.Background(),
+				netconfig.ExportFile{
+					Path:    netconfig.NetplanDir + "/" + name,
+					Content: "network: {}\n",
+				},
+			)
 			s.NoError(err)
 		})
 	}
@@ -217,8 +222,8 @@ func (s *DebianPublicTestSuite) TestOneChangeAtATime() {
 // the write under it that changed the host. Nothing undoes a write that
 // netplan generate accepted, so a failed netplan apply leaves the new file,
 // and a second write marks its record so a retry applies it.
-func (s *DebianPublicTestSuite) TestFailedStepIsInTheTree() {
-	const path = netplan.Dir + "/osapi-dns-eth1.yaml"
+func (s *FilesPublicTestSuite) TestFailedStepIsInTheTree() {
+	const path = netconfig.NetplanDir + "/osapi-dns-eth1.yaml"
 	tests := []struct {
 		name      string
 		previous  string
@@ -236,7 +241,7 @@ func (s *DebianPublicTestSuite) TestFailedStepIsInTheTree() {
 					Return("", errors.New("link down"))
 			},
 			wantError: "netplan apply: link down",
-			wantSteps: "netplan update (failed) → (managedfile update (changed), managedfile update (changed))",
+			wantSteps: "netconfig update (failed) → (managedfile update (changed), managedfile update (changed))",
 		},
 		{
 			name:     "when netplan generate refuses the file, the put back is a step",
@@ -247,7 +252,7 @@ func (s *DebianPublicTestSuite) TestFailedStepIsInTheTree() {
 					Return("", errors.New("bad yaml"))
 			},
 			wantError: "so its content was put back",
-			wantSteps: "netplan update (failed) → (managedfile update (changed), managedfile update (changed))",
+			wantSteps: "netconfig update (failed) → (managedfile update (changed), managedfile update (changed))",
 		},
 		{
 			name:     "when netplan generate refuses the file, the error has what it said",
@@ -259,21 +264,23 @@ func (s *DebianPublicTestSuite) TestFailedStepIsInTheTree() {
 						errors.New("exit status 1"))
 			},
 			wantError: "exit status 1: Error in network definition: unknown key 'dummy-devices'",
-			wantSteps: "netplan update (failed) → (managedfile update (changed), managedfile update (changed))",
+			wantSteps: "netconfig update (failed) → (managedfile update (changed), managedfile update (changed))",
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll(netplan.Dir, 0o755))
+			s.Require().NoError(fs.MkdirAll(netconfig.NetplanDir, 0o755))
 			if tc.previous != "" {
 				s.Require().NoError(fs.WriteFile(path, []byte(tc.previous), 0o600))
 			}
 			files := managedfilemocks.NewMockProvider(ctrl)
 			exec := hostmocks.NewMockExec(ctrl)
+			exec.EXPECT().RunCmd(gomock.Any(), "netplan", []string{"status", "--format", "json"}).
+				Return(`{"eth1":{"type":"ethernet","id":"eth1"}}`, nil)
 			tc.expect(files, exec)
-			p, err := netplan.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewDebian(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
@@ -284,12 +291,12 @@ func (s *DebianPublicTestSuite) TestFailedStepIsInTheTree() {
 
 			_, err = behavior.Call(
 				behavior.Record(context.Background(), root),
-				netplan.Behavior,
-				netplan.Update,
+				netconfig.Behavior,
+				netconfig.Update,
 				p,
-				netplan.UpdateInput{
-					Path:    path,
-					Content: "network:\n  version: 2\n  ethernets: {}\n",
+				netconfig.UpdateInput{
+					Name: "eth1",
+					DNS:  &netconfig.DNS{Servers: []string{"192.0.2.53"}},
 				},
 			)
 
@@ -320,9 +327,9 @@ func marked(
 // marked, so the retry's write changes; managedfile's own test shows that a
 // marked record makes a write of the same content change. A call after an
 // apply that worked changes nothing.
-func (s *DebianPublicTestSuite) TestRetryAfterAFailedApply() {
+func (s *FilesPublicTestSuite) TestRetryAfterAFailedApply() {
 	const (
-		path    = netplan.Dir + "/osapi-eth1.yaml"
+		path    = netconfig.NetplanDir + "/osapi-eth1.yaml"
 		content = "network:\n  version: 2\n"
 	)
 	meta := map[string]string{"interface": "eth1"}
@@ -368,7 +375,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedApply() {
 			files := managedfilemocks.NewMockProvider(ctrl)
 			exec := hostmocks.NewMockExec(ctrl)
 			tc.expect(files, exec)
-			p, err := netplan.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewFiles(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       memfs.New(),
 				Exec:     exec,
@@ -376,7 +383,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedApply() {
 			})
 			s.Require().NoError(err)
 
-			changed, err := p.Apply(context.Background(), netplan.UpdateInput{
+			changed, err := p.Apply(context.Background(), netconfig.ExportFile{
 				Path: path, Content: content, Metadata: meta,
 			})
 
@@ -394,9 +401,9 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedApply() {
 // TestRetryAfterAFailedRemove: when netplan apply fails after a remove, the
 // file is put back with its record marked, so a retry removes it and applies
 // again. Without the file or its record, nothing can be put back.
-func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
+func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 	const (
-		path    = netplan.Dir + "/osapi-eth1.yaml"
+		path    = netconfig.NetplanDir + "/osapi-eth1.yaml"
 		content = "network:\n  version: 2\n"
 	)
 	meta := map[string]string{"interface": "eth1"}
@@ -428,7 +435,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			fs := memfs.New()
-			s.Require().NoError(fs.MkdirAll(netplan.Dir, 0o755))
+			s.Require().NoError(fs.MkdirAll(netconfig.NetplanDir, 0o755))
 			if tc.onDisk {
 				s.Require().NoError(fs.WriteFile(path, []byte(content), 0o600))
 			}
@@ -442,7 +449,7 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
 			if tc.putBack {
 				files.EXPECT().Write(gomock.Any(), marked(content, meta)).Return(true, nil)
 			}
-			p, err := netplan.ExportNewDebian(host.Host{
+			p, err := netconfig.ExportNewFiles(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 				FS:       fs,
 				Exec:     exec,
@@ -458,13 +465,13 @@ func (s *DebianPublicTestSuite) TestRetryAfterAFailedRemove() {
 	}
 }
 
-func TestDebianPublicTestSuite(
+func TestFilesPublicTestSuite(
 	t *testing.T,
 ) {
-	suite.Run(t, new(DebianPublicTestSuite))
+	suite.Run(t, new(FilesPublicTestSuite))
 }
 
-func (s *DebianPublicTestSuite) TestSection() {
+func (s *FilesPublicTestSuite) TestSection() {
 	for t, want := range map[string]string{
 		"wifi":         "wifis",
 		"bridge":       "bridges",
@@ -475,7 +482,7 @@ func (s *DebianPublicTestSuite) TestSection() {
 		"ethernet":     "ethernets",
 		"":             "ethernets",
 	} {
-		s.Equal(want, netplan.Section(t))
+		s.Equal(want, netconfig.ExportSection(t))
 	}
 }
 
@@ -485,12 +492,13 @@ func (s *DebianPublicTestSuite) TestSection() {
 
 const pendingJob = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 
-func (s *DebianPublicTestSuite) SetupSubTest() {
+func (s *FilesPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.fs = memfs.New()
-	s.Require().NoError(s.fs.MkdirAll(netplan.Dir+"/old", 0o755))
-	s.Require().NoError(s.fs.WriteFile(netplan.Dir+"/50-cloud-init.yaml", []byte("cloud"), 0o600))
-	s.Require().NoError(s.fs.WriteFile(netplan.Dir+"/notes.txt", []byte("x"), 0o600))
+	s.Require().NoError(s.fs.MkdirAll(netconfig.NetplanDir+"/old", 0o755))
+	s.Require().
+		NoError(s.fs.WriteFile(netconfig.NetplanDir+"/50-cloud-init.yaml", []byte("cloud"), 0o600))
+	s.Require().NoError(s.fs.WriteFile(netconfig.NetplanDir+"/notes.txt", []byte("x"), 0o600))
 	s.exec = hostmocks.NewMockExec(s.ctrl)
 	s.run = rescuemocks.NewMockRunner(s.ctrl)
 	s.files = managedfilemocks.NewMockProvider(s.ctrl)
@@ -499,14 +507,14 @@ func (s *DebianPublicTestSuite) SetupSubTest() {
 	s.unitCtx, s.stopUnit = context.WithCancel(context.Background())
 }
 
-func (s *DebianPublicTestSuite) TearDownSubTest() {
+func (s *FilesPublicTestSuite) TearDownSubTest() {
 	s.stopUnit()
 	s.unit.Wait()
 	s.ctrl.Finish()
 }
 
-func (s *DebianPublicTestSuite) provider() netplan.Provider {
-	p, err := netplan.ExportNewDebian(host.Host{
+func (s *FilesPublicTestSuite) provider() *netconfig.ExportFiles {
+	p, err := netconfig.ExportNewFiles(host.Host{
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		FS:       s.fs,
 		Exec:     s.exec,
@@ -517,9 +525,10 @@ func (s *DebianPublicTestSuite) provider() netplan.Provider {
 	return p
 }
 
-func (s *DebianPublicTestSuite) job() *rescue.Job {
+func (s *FilesPublicTestSuite) job() *rescue.Job {
 	s.store = rescue.NewAt(s.fs, s.run, rescue.Dir,
-		func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) })
+		func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }).
+		OnPlatform("debian")
 
 	return &rescue.Job{
 		ID: pendingJob, Hostname: "web-1", Delay: 90 * time.Second,
@@ -531,7 +540,7 @@ func (s *DebianPublicTestSuite) job() *rescue.Job {
 // generate expects the check of the new config: the agent starts the check
 // unit, which runs as root and builds a tree of its own, and err is what the
 // command of the check answers.
-func (s *DebianPublicTestSuite) generate(
+func (s *FilesPublicTestSuite) generate(
 	err error,
 ) {
 	tree := rescue.CheckDir + "/" + pendingJob
@@ -548,19 +557,19 @@ func (s *DebianPublicTestSuite) generate(
 	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
 		[]string{"generate", "--root-dir", tree}).
 		DoAndReturn(func(context.Context, string, []string) (string, error) {
-			copied, _ := s.fs.ReadFile(tree + netplan.Dir + "/50-cloud-init.yaml")
+			copied, _ := s.fs.ReadFile(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
 			s.Equal("cloud", string(copied))
-			info, _ := s.fs.Stat(tree + netplan.Dir + "/50-cloud-init.yaml")
+			info, _ := s.fs.Stat(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
 			s.Equal("-rw-------", info.Mode().Perm().String())
 
-			return tree + netplan.Dir + "/osapi-dns.yaml:1:1: refused key", err
+			return tree + netconfig.NetplanDir + "/osapi-dns.yaml:1:1: refused key", err
 		})
 }
 
 // arm expects the start of the rescue unit. A unit that starts runs, as the
 // unit of the host does: it waits, and rolls the change back when the change
 // asks.
-func (s *DebianPublicTestSuite) arm(
+func (s *FilesPublicTestSuite) arm(
 	err error,
 ) {
 	s.run.EXPECT().
@@ -583,7 +592,7 @@ func (s *DebianPublicTestSuite) arm(
 }
 
 // rescued expects the roll back of the unit: it applies the tried config.
-func (s *DebianPublicTestSuite) rescued(
+func (s *FilesPublicTestSuite) rescued(
 	err error,
 ) {
 	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Cond(func(args []string) bool {
@@ -595,9 +604,9 @@ func (s *DebianPublicTestSuite) rescued(
 // repeat of that change touches nothing and follows it, and a different
 // change is refused with the job and the time of its rescue. The mocks of the
 // records and of netplan expect no call, so a call fails the test.
-func (s *DebianPublicTestSuite) TestPendingConflict() {
+func (s *FilesPublicTestSuite) TestPendingConflict() {
 	const (
-		path  = netplan.Dir + "/osapi-dns.yaml"
+		path  = netconfig.NetplanDir + "/osapi-dns.yaml"
 		other = "b9a5c3e2-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 	)
 	tests := []struct {
@@ -605,7 +614,7 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 		onDisk string
 		// listFails is whether the store of the pending changes cannot be read.
 		listFails bool
-		call      func(netplan.Provider, context.Context) (bool, error)
+		call      func(*netconfig.ExportFiles, context.Context) (bool, error)
 		want      string
 		// follows is the job that the repeat waits for.
 		follows string
@@ -613,15 +622,15 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 		{
 			name:      "when the pending changes cannot be read, a write changes nothing",
 			listFails: true,
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
-				return p.Apply(ctx, netplan.UpdateInput{Path: path, Content: "new"})
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
+				return p.Apply(ctx, netconfig.ExportFile{Path: path, Content: "new"})
 			},
 			want: "read the pending changes",
 		},
 		{
 			name:      "when the pending changes cannot be read, a removal changes nothing",
 			listFails: true,
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
 				return p.Remove(ctx, path)
 			},
 			want: "read the pending changes",
@@ -630,15 +639,15 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 			name:    "when the same content is written again, the job follows the change",
 			follows: other,
 			onDisk:  "pending",
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
-				return p.Apply(ctx, netplan.UpdateInput{Path: path, Content: "pending"})
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
+				return p.Apply(ctx, netconfig.ExportFile{Path: path, Content: "pending"})
 			},
 		},
 		{
 			name:   "when other content is written, it is refused with the job and the rescue time",
 			onDisk: "pending",
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
-				return p.Apply(ctx, netplan.UpdateInput{Path: path, Content: "other"})
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
+				return p.Apply(ctx, netconfig.ExportFile{Path: path, Content: "other"})
 			},
 			want: path + " has a pending change from job " + other +
 				", which the rescue rolls back at 2026-01-01T00:01:30Z",
@@ -646,22 +655,22 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 		{
 			name:    "when the file that a pending change removed is removed again, the job follows it",
 			follows: other,
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
 				return p.Remove(ctx, path)
 			},
 		},
 		{
 			name:   "when a file that a pending change wrote is removed, it is refused",
 			onDisk: "pending",
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
 				return p.Remove(ctx, path)
 			},
 			want: "has a pending change from job " + other,
 		},
 		{
 			name: "when a file that a pending change removed is written, it is refused",
-			call: func(p netplan.Provider, ctx context.Context) (bool, error) {
-				return p.Apply(ctx, netplan.UpdateInput{Path: path, Content: "new"})
+			call: func(p *netconfig.ExportFiles, ctx context.Context) (bool, error) {
+				return p.Apply(ctx, netconfig.ExportFile{Path: path, Content: "new"})
 			},
 			want: "has a pending change from job " + other,
 		},
@@ -672,7 +681,7 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 			holder := s.job()
 			holder.ID = other
 			s.arm(nil)
-			s.Require().NoError(holder.Begin(context.Background(), "netplan", "update "+path,
+			s.Require().NoError(holder.Begin(context.Background(), "netconfig", "update "+path,
 				[]rescue.File{{Path: path, Existed: true}}))
 			if tc.onDisk != "" {
 				s.Require().NoError(s.fs.WriteFile(path, []byte(tc.onDisk), 0o600))
@@ -711,8 +720,8 @@ func (s *DebianPublicTestSuite) TestPendingConflict() {
 	}
 }
 
-func (s *DebianPublicTestSuite) TestApply() {
-	const path = netplan.Dir + "/osapi-dns.yaml"
+func (s *FilesPublicTestSuite) TestApply() {
+	const path = netconfig.NetplanDir + "/osapi-dns.yaml"
 	tests := []struct {
 		name         string
 		previous     string
@@ -800,7 +809,7 @@ func (s *DebianPublicTestSuite) TestApply() {
 				s.ErrorContains(
 					err,
 					"netplan generate refused "+path+": exit status 1: "+
-						rescue.CheckDir+"/"+pendingJob+netplan.Dir+"/osapi-dns.yaml:1:1: refused key",
+						rescue.CheckDir+"/"+pendingJob+netconfig.NetplanDir+"/osapi-dns.yaml:1:1: refused key",
 				)
 				s.False(j.Began())
 			},
@@ -839,14 +848,14 @@ func (s *DebianPublicTestSuite) TestApply() {
 			tc.setup()
 			j := s.job()
 			changed, err := s.provider().Apply(rescue.WithJob(context.Background(), j),
-				netplan.UpdateInput{Path: path, Content: "new"})
+				netconfig.ExportFile{Path: path, Content: "new"})
 			tc.validateFunc(j, changed, err)
 		})
 	}
 }
 
-func (s *DebianPublicTestSuite) TestRemove() {
-	const path = netplan.Dir + "/osapi-dns.yaml"
+func (s *FilesPublicTestSuite) TestRemove() {
+	const path = netconfig.NetplanDir + "/osapi-dns.yaml"
 	tests := []struct {
 		name         string
 		setup        func()

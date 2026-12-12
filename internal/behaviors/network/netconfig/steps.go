@@ -18,7 +18,7 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig
 
 import (
 	"context"
@@ -91,8 +91,7 @@ func ReadStep(
 
 // ReadFile is the content and the mode of path, one of osapi's netplan
 // files: through the read step when the host has a root broker, else from
-// the filesystem of h. A file that is not there is fs.ErrNotExist. The
-// behaviors that require netplan, such as route, read their files with it.
+// the filesystem of h. A file that is not there is fs.ErrNotExist.
 func ReadFile(
 	ctx context.Context,
 	h host.Host,

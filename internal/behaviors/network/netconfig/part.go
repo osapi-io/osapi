@@ -18,37 +18,44 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig
 
-import "context"
+import (
+	"fmt"
+	"slices"
 
-// Update writes a netplan file and applies it.
-func Update(
-	ctx context.Context,
-	p Provider,
+	"github.com/osapi-io/osapi/internal/behavior"
+)
+
+// Values are the parts of the config of an interface.
+func (Part) Values() []Part {
+	return []Part{PartConfig, PartDNS, PartRoutes}
+}
+
+// Valid reports whether p is one of the values.
+func (p Part) Valid() bool {
+	return slices.Contains(p.Values(), p)
+}
+
+// partOf is the one part that in sets. An input with no part, or with more
+// than one, is invalid: each behavior writes only its own part.
+func partOf(
 	in UpdateInput,
-) (Result, error) {
-	changed, err := p.Apply(ctx, in)
+) (Part, error) {
+	parts := []Part{}
+	if in.Config != nil {
+		parts = append(parts, PartConfig)
+	}
+	if in.DNS != nil {
+		parts = append(parts, PartDNS)
+	}
+	if len(in.Routes) > 0 {
+		parts = append(parts, PartRoutes)
+	}
+	if len(parts) != 1 {
+		return "", fmt.Errorf("%w: give exactly one part, config, dns or routes, not %d",
+			behavior.ErrInvalid, len(parts))
+	}
 
-	return Result{Path: in.Path, Changed: changed}, err
-}
-
-// Delete removes a netplan file and applies what is left.
-func Delete(
-	ctx context.Context,
-	p Provider,
-	in DeleteInput,
-) (Result, error) {
-	changed, err := p.Remove(ctx, in.Path)
-
-	return Result{Path: in.Path, Changed: changed}, err
-}
-
-// Get is what netplan status reports for an interface.
-func Get(
-	ctx context.Context,
-	p Provider,
-	in GetInput,
-) (Interface, error) {
-	return p.Interface(ctx, in.Name)
+	return parts[0], nil
 }

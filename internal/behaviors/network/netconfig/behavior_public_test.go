@@ -18,16 +18,17 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan_test
+package netconfig_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
@@ -36,14 +37,43 @@ type BehaviorPublicTestSuite struct {
 }
 
 func (s *BehaviorPublicTestSuite) TestBehavior() {
-	s.Same(netplan.Behavior, behavior.Lookup("netplan"))
-	s.Empty(behavior.ValidateBehavior(netplan.Behavior))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the behavior is registered and valid",
+			validateFunc: func() {
+				s.Same(netconfig.Behavior, behavior.Lookup("netconfig"))
+				s.Empty(behavior.ValidateBehavior(netconfig.Behavior))
+			},
+		},
+		{
+			// ip link delete needs CAP_NET_ADMIN in its transient unit, else
+			// the kernel refuses it.
+			name: "ip link delete runs with CAP_NET_ADMIN",
+			validateFunc: func() {
+				for _, c := range netconfig.Behavior.EachRootCall() {
+					if strings.HasPrefix(c.String(), "ip link delete ") {
+						s.Contains(c.Caps, "CAP_NET_ADMIN")
+
+						return
+					}
+				}
+				s.Fail("netconfig has no root call ip link delete")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestExamples runs every example and refusal on a fake host with each
 // platform's provider, through the methods, and checks what each changes.
 func (s *BehaviorPublicTestSuite) TestExamples() {
-	behaviortest.Run(s.T(), netplan.Behavior)
+	behaviortest.Run(s.T(), netconfig.Behavior)
 }
 
 // TestRootCalls holds the shapes of the calls of the rescue and the check:
@@ -104,7 +134,7 @@ func (s *BehaviorPublicTestSuite) TestRootCalls() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			var call *behavior.RootCall
-			for _, c := range netplan.Behavior.RootCalls {
+			for _, c := range netconfig.Behavior.RootCalls {
 				if c.Name == tc.call {
 					call = c
 				}

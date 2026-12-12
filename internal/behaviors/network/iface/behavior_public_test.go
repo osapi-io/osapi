@@ -21,7 +21,6 @@
 package iface_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -45,21 +44,6 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 			validateFunc: func() {
 				s.Same(iface.Behavior, behavior.Lookup("interface"))
 				s.Empty(behavior.ValidateBehavior(iface.Behavior))
-			},
-		},
-		{
-			// ip link delete needs CAP_NET_ADMIN in its transient unit, else
-			// the kernel refuses it.
-			name: "ip link delete runs with CAP_NET_ADMIN",
-			validateFunc: func() {
-				for _, c := range iface.Behavior.EachRootCall() {
-					if strings.HasPrefix(c.String(), "ip link delete ") {
-						s.Contains(c.Caps, "CAP_NET_ADMIN")
-
-						return
-					}
-				}
-				s.Fail("iface has no root call ip link delete")
 			},
 		},
 	}

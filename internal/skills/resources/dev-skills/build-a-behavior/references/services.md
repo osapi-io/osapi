@@ -96,8 +96,8 @@ The tests enforce this. A read that runs a command outside gohai fails the
 `gohai` check. The service behavior reads with `services.NewWith(h.Sources())`
 and writes with `systemctl`. Only a read of what is not a fact of the host runs
 a command itself, and it says why with `.NotAFact("...")`: the updates of the
-package index are what the repositories have, and the definition that netplan
-has of an interface is the configuration of netplan.
+package index are what the repositories have, and the parts that netconfig keeps
+of an interface are the configuration of osapi.
 
 ## Input that reaches the host
 

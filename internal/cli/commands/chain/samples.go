@@ -28,30 +28,30 @@ var (
 	sampleList = ListOutput{Items: []Summary{
 		{
 			Behavior: "dns",
-			Chain:    "dns → netplan → managedfile",
-			Calls:    []string{"netplan"},
+			Chain:    "dns → netconfig → managedfile",
+			Calls:    []string{"netconfig"},
 			UsedBy:   []string{},
 		},
 		{
-			Behavior: "netplan",
+			Behavior: "netconfig",
 			Internal: true,
-			Chain:    "netplan → managedfile",
+			Chain:    "netconfig → managedfile",
 			Calls:    []string{"managedfile"},
-			UsedBy:   []string{"route", "dns", "interface"},
+			UsedBy:   []string{"dns", "interface", "route"},
 		},
 		{
 			Behavior: "managedfile",
 			Internal: true,
 			Chain:    "managedfile",
 			Calls:    []string{},
-			UsedBy:   []string{"certificate", "file", "netplan"},
+			UsedBy:   []string{"certificate", "file", "netconfig"},
 		},
 	}}
 
 	sampleGet = GetOutput{
 		Behavior: "dns",
-		Chain:    "dns → netplan → managedfile",
-		Calls:    []string{"netplan"},
+		Chain:    "dns → netconfig → managedfile",
+		Calls:    []string{"netconfig"},
 		UsedBy:   []string{},
 		Examples: []ExampleCalls{{
 			Example: "Set the servers of an interface (update)",
@@ -62,18 +62,13 @@ var (
 					Gets:  "changed=true interface_name=osapi0",
 				},
 				{
-					Call:  "└─ netplan get",
-					Sends: "name=osapi0",
-					Gets:  "id=osapi0 name=osapi0 section=ethernets type=ethernet",
-				},
-				{
-					Call:  "└─ netplan update",
-					Sends: "content=<9 lines> path=/etc/netplan/osapi-dns-osapi0.yaml",
-					Gets:  "changed=true path=/etc/netplan/osapi-dns-osapi0.yaml",
+					Call:  "└─ netconfig update",
+					Sends: `dns={"servers":["9.9.9.9"]} metadata={"domain":"dns","interface":"osa…`,
+					Gets:  "changed=true name=osapi0 part=dns",
 				},
 				{
 					Call:  "· └─ managedfile update",
-					Sends: "content=<9 lines> path=/etc/netplan/osapi-dns-osapi0.yaml",
+					Sends: `content=<7 lines> metadata={"domain":"dns","interface":"osapi0"} mode…`,
 					Gets:  "changed=true path=/etc/netplan/osapi-dns-osapi0.yaml",
 				},
 			},
@@ -90,7 +85,7 @@ var (
 			Kind: "chain",
 			Name: "A chain",
 			Does: "The behaviors that a behavior calls, and the ones that they call: dns " +
-				"calls netplan, and netplan calls managedfile. The chain has the name of " +
+				"calls netconfig, and netconfig calls managedfile. The chain has the name of " +
 				"the behavior at its top. It is not declared on its own: Requires on each " +
 				"behavior makes it.",
 			When: "osapi dsl chain list shows each chain; osapi dsl chain " +

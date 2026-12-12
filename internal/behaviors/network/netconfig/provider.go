@@ -18,7 +18,18 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-package netplan
+package netconfig
 
-// ExportNewDebian exposes newDebian for testing.
-var ExportNewDebian = newDebian
+import "context"
+
+// Provider reads, writes and removes the parts of the config of an
+// interface, with the network program of its family.
+type Provider interface {
+	// Get is each part that osapi keeps of the interface.
+	Get(ctx context.Context, name string) (Entry, error)
+	// Set writes the one part of in, validates the config and applies it. It
+	// changes nothing when the part is already as in has it.
+	Set(ctx context.Context, in UpdateInput) (bool, error)
+	// Remove drops the part of the interface and applies what is left.
+	Remove(ctx context.Context, name string, part Part) (bool, error)
+}

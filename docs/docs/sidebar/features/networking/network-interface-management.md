@@ -24,7 +24,7 @@ of the main table that go out of the interface, through gohai on every platform:
 
 `create`, `update` and `delete` write a Netplan file of the interface's own on
 the Debian family, through the internal
-[netplan behavior](../../reference/behaviors/internal/netplan/netplan.md):
+[netconfig behavior](../../reference/behaviors/internal/netconfig/netconfig.md):
 
 - **Interfaces**: `osapi-{name}.yaml` has the addresses, DHCP, default gateways,
   MTU, MAC and Wake-on-LAN of the named interface. `dhcp4` and `dhcp6` are
@@ -110,7 +110,7 @@ that holds the file and the time of its rescue. Send it again after the confirm
 or the rescue.
 
 The agent starts and stops the rescue and check units through the root broker,
-as declared calls of netplan: see
+as declared calls of netconfig: see
 [Least privilege](../../operate/secure/least-privilege.md).
 
 ### DNS delete

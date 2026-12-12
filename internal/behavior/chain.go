@@ -354,7 +354,7 @@ func strs(
 }
 
 // Tree is b and the behaviors that it calls, down the chain:
-// dns → netplan → managedfile, or status → (hostname, uptime) when a
+// dns → netconfig → managedfile, or status → (hostname, uptime) when a
 // behavior calls more than one.
 func Tree(
 	b *Behavior,
@@ -592,7 +592,7 @@ var ChainSpec = guide.Spec{
 		{
 			Kind: KindChain,
 			Name: "A chain",
-			Does: "The behaviors that a behavior calls, and the ones that they call: dns calls netplan, and netplan calls managedfile. The chain has the name of the behavior at its top. It is not declared on its own: Requires on each behavior makes it.",
+			Does: "The behaviors that a behavior calls, and the ones that they call: dns calls netconfig, and netconfig calls managedfile. The chain has the name of the behavior at its top. It is not declared on its own: Requires on each behavior makes it.",
 			When: "osapi dsl chain list shows each chain; osapi dsl chain get --name <behavior> shows its tree.",
 		},
 		{
@@ -640,7 +640,7 @@ var ChainSpec = guide.Spec{
 		{
 			Kind: KindFailStep,
 			Name: "A step undoes its own change",
-			Does: "A building block that changes the host and then fails puts the host back before it returns the error: netplan gives its file back the content that it had, or removes a new file, when netplan generate refuses it. The caller does not undo the work of a block.",
+			Does: "A building block that changes the host and then fails puts the host back before it returns the error: netconfig gives its file back the content that it had, or removes a new file, when netplan generate refuses it. The caller does not undo the work of a block.",
 			When: "In a building block whose change can fail after it started.",
 		},
 		{

@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { JobDetailResponse } from "@/sdk/gen/schemas";
 import { hostSteps, jobHosts, stepLabel, stepRows } from "@/lib/steps";
 
-// A dns update on two hosts: web-01 changed netplan and its file, and
+// A dns update on two hosts: web-01 changed netconfig and its file, and
 // web-02 failed in managedfile. db-01 answered with no steps.
 const job: JobDetailResponse = {
   id: "j-1",
   status: "partial_failure",
   chain: [
-    "web-01: netplan update (changed) → managedfile update (changed)",
-    "web-02: netplan update → managedfile update (failed)",
+    "web-01: netconfig update (changed) → managedfile update (changed)",
+    "web-02: netconfig update → managedfile update (failed)",
   ],
   responses: [
     { hostname: "db-01", status: "completed" },
@@ -18,7 +18,7 @@ const job: JobDetailResponse = {
       status: "completed",
       steps: [
         {
-          behavior: "netplan",
+          behavior: "netconfig",
           method: "update",
           changed: true,
           duration_ms: 40,
@@ -38,7 +38,7 @@ const job: JobDetailResponse = {
       status: "failed",
       steps: [
         {
-          behavior: "netplan",
+          behavior: "netconfig",
           method: "update",
           duration_ms: 30,
           steps: [
@@ -71,7 +71,7 @@ describe("stepRows", () => {
     expect(
       rows.map((r) => [r.depth, `${r.step.behavior}.${r.step.method}`]),
     ).toEqual([
-      [0, "netplan.update"],
+      [0, "netconfig.update"],
       [1, "managedfile.update"],
     ]);
   });
@@ -122,7 +122,12 @@ describe("stepRows", () => {
         "root: write path=/etc/netplan/60-osapi.yaml",
       ],
       [
-        { behavior: "netplan", method: "netplan", root: true, duration_ms: 1 },
+        {
+          behavior: "netconfig",
+          method: "netplan",
+          root: true,
+          duration_ms: 1,
+        },
         "root: netplan",
       ],
       [

@@ -28,7 +28,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behaviors/netplan"
+	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 )
 
 // resolvedRunning is the runtime directory of systemd-resolved. gohai runs
@@ -48,7 +48,7 @@ var linuxHost = []behavior.HostOption{
 
 // osapi0File and osapi0YAML are the netplan file that sets osapi0's resolvers.
 const (
-	osapi0File = netplan.Dir + "/osapi-dns-osapi0.yaml"
+	osapi0File = netconfig.NetplanDir + "/osapi-dns-osapi0.yaml"
 	osapi0YAML = "network:\n  version: 2\n  ethernets:\n    osapi0:\n      nameservers:\n" +
 		"        addresses:\n          - 9.9.9.9\n"
 )
@@ -64,12 +64,15 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Networking),
 	behavior.CLI,
-	behavior.Platform(behavior.PlatformDebian, newDebian),
-	behavior.Platform(behavior.PlatformLinux, newReader),
-	behavior.Requires(netplan.Behavior),
-	behavior.UsesSteps(netplan.Behavior, "write", "remove"),
+	// The one provider writes through netconfig, which writes on the Debian
+	// family only. Declared for debian too, the writes run their examples
+	// on a host where netconfig has a provider.
+	behavior.Platform(behavior.PlatformDebian, newLinux),
+	behavior.Platform(behavior.PlatformLinux, newLinux),
+	behavior.Requires(netconfig.Behavior),
+	behavior.UsesSteps(netconfig.Behavior, "write", "remove"),
 	behavior.UsesCalls(
-		netplan.Behavior,
+		netconfig.Behavior,
 		"generate",
 		"apply",
 		"rescue-start",
@@ -82,7 +85,7 @@ var Behavior = behavior.Register(behavior.Define(
 	// (osapi-io/osapi#1496).
 	behavior.RunsIfPresent("resolvectl"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(netplan.Dir+"/osapi-dns-*.yaml"),
+	behavior.Writes(netconfig.NetplanDir+"/osapi-dns-*.yaml"),
 	behavior.Read("get", Get).Key("interface_name").
 		Describe("Get the DNS resolvers of an interface").
 		Explain("Reads the servers and the search domains of the interface: resolvectl, "+
@@ -108,7 +111,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
 			"interface_name"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Set the DNS resolvers of an interface").
 		Explain("Writes a netplan file of the interface's own, "+
@@ -220,7 +223,7 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
 			"from 15s to 10m"),
 	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
-		Limited(netplan.Limited).
+		Limited(netconfig.Limited).
 		On(behavior.PlatformDebian).
 		Describe("Drop the DNS resolvers osapi set on an interface").
 		Explain("Removes the interface's netplan file and applies what is left. An "+

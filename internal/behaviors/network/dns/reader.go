@@ -28,20 +28,11 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/source"
 
 	"github.com/osapi-io/osapi/internal/behavior"
-	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// reader reads the resolvers through gohai: resolvectl and resolv.conf. It
-// does not set them: a platform with no writer
-// reports skipped.
+// reader reads the resolvers through gohai: resolvectl and resolv.conf.
 type reader struct {
 	src source.Sources
-}
-
-func newReader(
-	h host.Host,
-) (Provider, error) {
-	return &reader{src: h.Sources()}, nil
 }
 
 // Resolvers is the interface's own resolvers. A host that has none per
@@ -78,22 +69,6 @@ func (r *reader) Resolvers(
 		SearchDomains: orEmpty(res.Domains),
 		Warnings:      warnings,
 	}, nil
-}
-
-// Set is unsupported where no writer is declared.
-func (r *reader) Set(
-	context.Context,
-	UpdateInput,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
-}
-
-// Remove is unsupported where no writer is declared.
-func (r *reader) Remove(
-	context.Context,
-	string,
-) (bool, error) {
-	return false, behavior.ErrUnsupported
 }
 
 // orEmpty is list, or an empty list for nil, so the JSON is [] not null.
