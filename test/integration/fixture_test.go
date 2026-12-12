@@ -96,10 +96,47 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
+// fixtureTries is how many times startFixture starts a fixture, each time
+// with new ports. freePorts closes its listeners before NATS and the
+// controller listen, so a different process, such as a fixture of a suite
+// that runs at the same time on the host, can take a port first. The
+// process of the fixture then stops before the fixture is ready.
+const fixtureTries = 3
+
 // startFixture starts a fixture's NATS server and controller, and stops
 // them when the test ends. autoAdmit is controller.pki.auto_admit: off, an
-// agent that asks to join without a token waits as pending.
+// agent that asks to join without a token waits as pending. When a process
+// of the fixture stops before the fixture is ready, it starts the fixture
+// again with new ports.
 func startFixture(
+	t *testing.T,
+	autoAdmit bool,
+	edits ...func(cfg map[string]any),
+) *fixtureServer {
+	t.Helper()
+
+	for try := 1; ; try++ {
+		f := newFixture(t, autoAdmit, edits...)
+		stopped := f.boot()
+		if stopped == nil {
+			return f
+		}
+		out := tail(stopped.out.String(), 40)
+		f.stop()
+		// The cleanup of this try then has nothing to stop or to print.
+		f.procs = nil
+		if try == fixtureTries {
+			t.Fatalf("the fixture's %s stopped before the fixture was ready, in each of %d tries; "+
+				"the last output:\n%s", stopped.name, try, out)
+		}
+		t.Logf("the fixture's %s stopped before the fixture was ready, so it starts again "+
+			"with new ports:\n%s", stopped.name, out)
+	}
+}
+
+// newFixture makes the directory, the ports, the token and the config of a
+// fixture, and stops its processes when the test ends.
+func newFixture(
 	t *testing.T,
 	autoAdmit bool,
 	edits ...func(cfg map[string]any),
@@ -151,22 +188,46 @@ func startFixture(
 	)
 	t.Cleanup(f.stop)
 
+	return f
+}
+
+// boot starts the fixture's NATS server and controller, and waits until the
+// controller is ready. It returns the process that stopped before that,
+// such as a controller whose port a different process took, or nil.
+func (f *fixtureServer) boot() *fixtureProc {
+	f.t.Helper()
+
 	nats := f.start("nats", nil, "nats", "start")
 	// The controller reads the certificate that the NATS server makes at
 	// its first start.
-	cert := filepath.Join(dir, "pki", "nats", "tls", "nats.crt")
+	cert := filepath.Join(f.dir, "pki", "nats", "tls", "nats.crt")
 	if !waitFor(30*time.Second, func() bool {
 		_, err := os.Stat(cert)
 
-		return err == nil
+		return err == nil || f.stopped() != nil
 	}) {
 		f.stop()
-		t.Fatalf("the fixture's NATS made no certificate:\n%s", tail(nats.out.String(), 30))
+		f.t.Fatalf("the fixture's NATS made no certificate:\n%s", tail(nats.out.String(), 30))
+	}
+	if p := f.stopped(); p != nil {
+		return p
 	}
 	f.start("controller", nil, "controller", "start")
-	f.waitReady(30 * time.Second)
 
-	return f
+	return f.waitReady(30 * time.Second)
+}
+
+// stopped is the first process of the fixture that stopped, or nil.
+func (f *fixtureServer) stopped() *fixtureProc {
+	for _, p := range f.procs {
+		select {
+		case <-p.done:
+			return p
+		default:
+		}
+	}
+
+	return nil
 }
 
 // fixtureBaseEnv is the environment of the suite's process without the
@@ -298,21 +359,28 @@ func (f *fixtureServer) cli(
 	}
 }
 
-// waitReady waits until the fixture's API answers its readiness.
+// waitReady waits until the fixture's API answers its readiness. It
+// returns the process that stopped before that, or nil when the fixture is
+// ready.
 func (f *fixtureServer) waitReady(
 	timeout time.Duration,
-) {
+) *fixtureProc {
 	f.t.Helper()
 
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if _, _, code := f.cli("client", "health", "ready"); code == 0 {
-			return
+			return nil
+		}
+		if p := f.stopped(); p != nil {
+			return p
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 	f.stop()
 	f.t.Fatalf("the fixture is not ready after %s", timeout)
+
+	return nil
 }
 
 // waitFor runs check every half second until it is true or timeout passes.
