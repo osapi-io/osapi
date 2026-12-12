@@ -21,11 +21,12 @@ For interface and route management details, see
 **DNS.** DNS is the
 [dns behavior](../../reference/behaviors/networking/dns/dns.md). A query reads
 the servers and the search domains of an interface through gohai on every
-platform: `resolvectl` on Linux, `resolv.conf` on a host that has no resolvers
-per interface, such as a container. An update writes a Netplan file of the
-interface's own, `/etc/netplan/osapi-dns-<interface>.yaml`, on the Debian
-family. It validates the file with `netplan generate` on a copy of the config,
-and applies it as a pending change that the controller confirms
+platform: `resolvectl` on Linux, `nmcli` on a host with NetworkManager and no
+systemd-resolved, `resolv.conf` on a host that has no resolvers per interface,
+such as a container. An update writes a Netplan file of the interface's own,
+`/etc/netplan/osapi-dns-<interface>.yaml`, on the Debian family. It validates
+the file with `netplan generate` on a copy of the config, and applies it as a
+pending change that the controller confirms
 ([pending changes](network-interface-management.md#a-change-is-pending-until-the-controller-confirms-it)).
 On the other families, an update writes the servers and the search domains in
 the profile of osapi of the interface in NetworkManager, and loads and activates

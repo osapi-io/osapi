@@ -3086,6 +3086,69 @@
               "message": "operation not supported on this OS family"
             }
           ]
+        },
+        {
+          "doc": "An interface on a host with NetworkManager and no systemd-resolved",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "hostname": "web-01",
+                "search_domains": [
+                  "corp.example"
+                ],
+                "servers": [
+                  "192.0.2.53"
+                ],
+                "status": "ok"
+              },
+              {
+                "hostname": "web-02",
+                "search_domains": [
+                  "corp.example"
+                ],
+                "servers": [
+                  "192.0.2.53"
+                ],
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "SERVERS",
+            "SEARCH DOMAINS",
+            "WARNINGS"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "ok",
+              "192.0.2.53",
+              "corp.example",
+              "-"
+            ],
+            [
+              "web-02",
+              "ok",
+              "192.0.2.53",
+              "corp.example",
+              "-"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
         }
       ]
     },
@@ -3258,6 +3321,55 @@
         },
         {
           "doc": "Set the servers of an interface, in its profile of NetworkManager",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "interface_name": "osapi0",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "INTERFACE NAME"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "osapi0"
+            ],
+            [
+              "web-02",
+              "changed",
+              "osapi0"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [

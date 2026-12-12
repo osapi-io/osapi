@@ -50,6 +50,14 @@ The behaviors that dns calls, and each call that its examples make.
 | └─ netconfig update     | dns=&#123;"servers":\["9.9.9.9"]&#125; metadata=&#123;"domain":"dns","interface":"osa… | changed=true name=osapi0 part=dns                                      |
 | · └─ managedfile update | content=&lt;20 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0…      | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
 
+## Drop what DHCP gives on a host with NetworkManager, and keep the server of the one interface (update)
+
+| CALL                    | SENDS                                                                             | GETS                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| dns update              | interface_name=osapi0 override_dhcp=true search_domains=\[corp.example]           | changed=true interface_name=osapi0                                     |
+| └─ netconfig update     | dns=&#123;"override_dhcp":true,"search_domains":\["corp.example"],"servers"…      | changed=true name=osapi0 part=dns                                      |
+| · └─ managedfile update | content=&lt;23 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
+
 ## An interface osapi set (delete)
 
 | CALL                    | SENDS                                   | GETS                                                 |

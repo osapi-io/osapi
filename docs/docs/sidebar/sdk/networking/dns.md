@@ -29,8 +29,9 @@ func (s *DNSService) Get(
 
 Get the DNS resolvers of an interface.
 
-Reads the servers and the search domains of the interface: resolvectl, with
-resolv.conf on a host that has no resolvers per interface, such as a container.
+Reads the servers and the search domains of the interface: resolvectl, or nmcli
+on a host with NetworkManager and no systemd-resolved, with resolv.conf on a
+host that has no resolvers per interface, such as a container.
 
 It sends `GET /api/node/{hostname}/dns/{interface_name}`, and needs the
 permission `dns:read`.

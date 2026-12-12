@@ -2,8 +2,9 @@
 
 Get the DNS resolvers of an interface.
 
-Reads the servers and the search domains of the interface: resolvectl, with
-resolv.conf on a host that has no resolvers per interface, such as a container.
+Reads the servers and the search domains of the interface: resolvectl, or nmcli
+on a host with NetworkManager and no systemd-resolved, with resolv.conf on a
+host that has no resolvers per interface, such as a container.
 
 ```bash
 osapi client node dns get [flags]
@@ -16,6 +17,9 @@ osapi client node dns get [flags]
 osapi client node dns get --target web-01 --interface-name osapi0
 
 # A container with no resolvers per interface
+osapi client node dns get --target web-01 --interface-name osapi0
+
+# An interface on a host with NetworkManager and no systemd-resolved
 osapi client node dns get --target web-01 --interface-name osapi0
 ```
 
@@ -99,6 +103,48 @@ With `--json`, the API's response:
       "hostname": "web-01",
       "search_domains": ["svc.local"],
       "servers": ["192.0.2.2"],
+      "status": "ok"
+    }
+  ]
+}
+```
+
+An interface on a host with NetworkManager and no systemd-resolved, on one host:
+
+```ansi
+$ osapi client node dns get --target web-01 --interface-name osapi0
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS     [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      192.0.2.53  corp.example    -
+
+  1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node dns get --target _all --interface-name osapi0
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mSERVERS     [0m[38;2;10;143;176mSEARCH DOMAINS  [0m[38;2;10;143;176mWARNINGS[0m
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      192.0.2.53  corp.example    -
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      192.0.2.53  corp.example    -
+
+  3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "hostname": "web-01",
+      "search_domains": ["corp.example"],
+      "servers": ["192.0.2.53"],
       "status": "ok"
     }
   ]
