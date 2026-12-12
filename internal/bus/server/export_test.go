@@ -92,6 +92,14 @@ func ExportWait(
 	(&Server{log: log}).wait(ctx, done, what)
 }
 
-// ExportRecordKey exposes recordKey for testing: the write of its entry
-// fails only when the audit stream does.
-var ExportRecordKey = recordKey
+// ExportFirstWrite and ExportSendPending expose the pending audit entries of
+// the first-start writes for testing: a write of an entry fails only when the
+// audit stream does, and a stop between two writes only when the process
+// stops.
+var (
+	ExportFirstWrite  = firstWrite
+	ExportSendPending = sendPending
+)
+
+// PendingFile is the file of the pending audit entries in storeDir.
+var PendingFile = pendingFile
