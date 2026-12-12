@@ -136,6 +136,8 @@ components:
           items:
             type: string
           type: array
+        nats:
+          $ref: '#/components/schemas/NATSConnection'
         nats_cert_next:
           description: The fingerprint of the NATS server's next certificate, which the agent trusts during a rotation of it.
           type: string
@@ -483,6 +485,38 @@ components:
         - total
         - free
         - used
+      type: object
+    NATSConnection:
+      properties:
+        addr:
+          description: The IP address and the port of that server.
+          type: string
+        configured:
+          description: Each URL of NATS that the process was given.
+          items:
+            type: string
+          type: array
+        known:
+          description: The URLs of the other servers that the server announced, such as the other members of its cluster.
+          items:
+            type: string
+          type: array
+        reconnected_at:
+          description: When the process last connected again to NATS. Absent before the first.
+          format: date-time
+          type: string
+        server_id:
+          description: The ID of that server.
+          type: string
+        server_name:
+          description: The name of the NATS server that the process is on.
+          type: string
+        url:
+          description: The URL of the NATS server that the process is on.
+          type: string
+        version:
+          description: The version of that server.
+          type: string
       type: object
     NetworkInterfaceResponse:
       properties:

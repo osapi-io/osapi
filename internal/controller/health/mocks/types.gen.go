@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	health "github.com/osapi-io/osapi/internal/controller/health"
+	natsconn "github.com/osapi-io/osapi/internal/natsconn"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -182,10 +183,10 @@ func (mr *MockMetricsProviderMockRecorder) GetKVInfo(ctx any) *gomock.Call {
 }
 
 // GetNATSInfo mocks base method.
-func (m *MockMetricsProvider) GetNATSInfo(ctx context.Context) (*health.NATSMetrics, error) {
+func (m *MockMetricsProvider) GetNATSInfo(ctx context.Context) (*natsconn.Connection, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetNATSInfo", ctx)
-	ret0, _ := ret[0].(*health.NATSMetrics)
+	ret0, _ := ret[0].(*natsconn.Connection)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

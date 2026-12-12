@@ -222,6 +222,7 @@ func buildAgentInfo(
 		ControllerKeyNext: a.ControllerKeyNext,
 		NATSCertNext:      a.NATSCertNext,
 		Crypto:            a.Crypto,
+		NATS:              a.NATS,
 		Hostname:          a.Hostname,
 		RegisteredAt:      a.RegisteredAt,
 		StartedAt:         a.StartedAt,

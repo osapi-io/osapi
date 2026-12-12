@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -35,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	heartbeatmocks "github.com/osapi-io/osapi/internal/heartbeat/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -52,6 +54,10 @@ type HeartbeatPublicTestSuite struct {
 func (s *HeartbeatPublicTestSuite) SetupTest() {
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockKV = heartbeatmocks.NewMockRegistryStore(s.mockCtrl)
+	s.mockKV.EXPECT().
+		Connection().
+		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
+		AnyTimes()
 	s.mockProcess = processMocks.NewMockProvider(s.mockCtrl)
 
 	s.heartbeat = heartbeat.New(slog.Default(), heartbeat.Options{
@@ -108,6 +114,10 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			validateFunc: func(reg *job.ComponentRegistration) {
 				s.Require().NotNil(reg)
 				s.Equal(report, reg.Crypto)
+				s.Equal(
+					&natsconn.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"},
+					reg.NATS,
+				)
 			},
 		},
 		{
@@ -424,6 +434,10 @@ func (s *HeartbeatPublicTestSuite) TestStart() {
 			defer ctrl.Finish()
 
 			mockKV := heartbeatmocks.NewMockRegistryStore(ctrl)
+			mockKV.EXPECT().
+				Connection().
+				Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
+				AnyTimes()
 			mockProcess := processMocks.NewMockProvider(ctrl)
 			tt.setupMock(mockKV, mockProcess)
 

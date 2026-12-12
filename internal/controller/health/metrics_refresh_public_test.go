@@ -32,6 +32,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/controller/health"
+	"github.com/osapi-io/osapi/internal/natsconn"
 )
 
 type MetricsRefreshPublicTestSuite struct {
@@ -54,10 +55,10 @@ func (s *MetricsRefreshPublicTestSuite) newMetricsProvider(
 	callCount *atomic.Int32,
 ) *health.ClosureMetricsProvider {
 	return &health.ClosureMetricsProvider{
-		NATSInfoFn: func(_ context.Context) (*health.NATSMetrics, error) {
+		NATSInfoFn: func(_ context.Context) (*natsconn.Connection, error) {
 			callCount.Add(1)
 
-			return &health.NATSMetrics{URL: "nats://localhost:4222"}, nil
+			return &natsconn.Connection{URL: "nats://localhost:4222"}, nil
 		},
 		StreamInfoFn: func(_ context.Context) ([]health.StreamMetrics, error) {
 			return nil, nil

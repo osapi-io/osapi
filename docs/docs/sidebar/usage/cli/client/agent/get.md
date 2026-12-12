@@ -67,10 +67,18 @@ $ osapi client agent get --hostname web-01
   [1msecrets sealed to agents[0m              ECDH P-256, HKDF-SHA256, AES-256-GCM  yes       yes
   [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       yes       yes
 
-[1;38;2;255;0;255mMemory:[0m
-  [38;2;176;48;176mTotal:[0m  8.0 GB
-  [38;2;176;48;176mFree:[0m   5.0 GB
-  [38;2;176;48;176mUsed:[0m   3.0 GB
+[1;38;2;255;0;255mNATS:[0m
+  [38;2;176;143;0mConfigured:[0m  tls://nats.example.com:4222
+  [38;2;176;143;0mURL:[0m         tls://nats.example.com:4222
+  [38;2;176;143;0mServer:[0m      nats-1
+  [38;2;176;143;0mServer ID:[0m   NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267
+  [38;2;176;143;0mAddr:[0m        192.0.2.11:4222
+  [38;2;176;143;0mVersion:[0m     2.15.3
+
+[1;38;2;255;209;0mMemory:[0m
+  [38;2;176;143;0mTotal:[0m  8.0 GB
+  [38;2;176;143;0mFree:[0m   5.0 GB
+  [38;2;176;143;0mUsed:[0m   3.0 GB
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -137,6 +145,14 @@ With `--json`, the API's response:
       "FIPS 140-3 mode is off: set GODEBUG=fips140=on",
       "metrics: crypto/tls may negotiate a suite or group that is not approved"
     ]
+  },
+  "nats": {
+    "configured": ["tls://nats.example.com:4222"],
+    "url": "tls://nats.example.com:4222",
+    "server_name": "nats-1",
+    "server_id": "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
+    "addr": "192.0.2.11:4222",
+    "version": "2.15.3"
   },
   "registered_at": "2026-01-15T09:59:52Z",
   "uptime": "2 days, 3 hours",

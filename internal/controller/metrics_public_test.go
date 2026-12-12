@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -86,13 +87,13 @@ func (s *MetricsPublicTestSuite) TestNATSInfo() {
 	tests := []struct {
 		name    string
 		url     string
-		want    *health.NATSMetrics
+		want    *natsconn.Connection
 		wantErr string
 	}{
 		{
 			name: "when connected returns the URL and the version",
 			url:  "nats://127.0.0.1:4222",
-			want: &health.NATSMetrics{URL: "nats://127.0.0.1:4222", Version: "2.11.0"},
+			want: &natsconn.Connection{URL: "nats://127.0.0.1:4222", Version: "2.11.0"},
 		},
 		{
 			name:    "when not connected returns the error",
@@ -380,6 +381,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 				Process:       process,
 				SubComponents: subs,
 				Crypto:        &cryptoreport.Report{Mode: types.FIPSOn},
+				NATS:          &natsconn.Connection{ServerName: "nats-1"},
 			}), nil)
 		s.nc.EXPECT().
 			KVGet(gomock.Any(), "registry", "agents.app-01").
@@ -399,6 +401,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 				Process:       process,
 				SubComponents: map[string]job.SubComponentInfo{"controller.api": {Status: "ok"}},
 				Crypto:        &cryptoreport.Report{Mode: types.FIPSOff},
+				NATS:          &natsconn.Connection{ServerName: "nats-2"},
 			}), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "nats.bad-json").Return(s.entry("{"), nil)
 		s.nc.EXPECT().KVGet(gomock.Any(), "registry", "unknown.x").Return(s.entry("{}"), nil)
@@ -429,6 +432,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal([]types.ConditionType{"HighCPU"}, got[1].Conditions)
 		s.Equal("v1.2.3-agent", got[1].Version, "an agent's entry has its binary's version")
 		s.Equal(types.FIPSOn, got[1].Crypto.Mode, "an agent's entry has its crypto")
+		s.Equal("nats-1", got[1].NATS.ServerName)
 		s.Equal(1.5, got[1].CPUPercent)
 		s.Equal(int64(2048), got[1].MemBytes)
 		s.Equal(
@@ -441,6 +445,7 @@ func (s *MetricsPublicTestSuite) TestComponentRegistry() {
 		s.Equal([]types.ConditionType{"HighCPU"}, got[2].Conditions)
 		s.Equal("v1.2.3-ctl", got[2].Version, "a controller's entry has its binary's version")
 		s.Equal(types.FIPSOff, got[2].Crypto.Mode, "a controller's entry has its crypto")
+		s.Equal("nats-2", got[2].NATS.ServerName)
 	})
 
 	s.Run("when the list of keys misses the controller's own key reads that key", func() {

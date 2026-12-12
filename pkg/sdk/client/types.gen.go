@@ -2,7 +2,11 @@
 
 package client
 
-import types "github.com/osapi-io/osapi/pkg/sdk/types"
+import (
+	"time"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // Averages is the Averages of the spec.
 type Averages struct {
@@ -157,6 +161,34 @@ const (
 	ErrorResponseReasonJobStoreFull   ErrorResponseReason = "job_store_full"
 	ErrorResponseReasonServerError    ErrorResponseReason = "server_error"
 )
+
+// NATSConnection is the NATSConnection of the spec.
+type NATSConnection struct {
+	// The IP address and the port of that server.
+	Addr string `json:"addr,omitempty"`
+
+	// Each URL of NATS that the process was given.
+	Configured []string `json:"configured,omitempty"`
+
+	// The URLs of the other servers that the server announced, such as the other
+	// members of its cluster.
+	Known []string `json:"known,omitempty"`
+
+	// When the process last connected again to NATS. Absent before the first.
+	ReconnectedAt time.Time `json:"reconnected_at,omitzero"`
+
+	// The ID of that server.
+	ServerID string `json:"server_id,omitempty"`
+
+	// The name of the NATS server that the process is on.
+	ServerName string `json:"server_name,omitempty"`
+
+	// The URL of the NATS server that the process is on.
+	URL string `json:"url,omitempty"`
+
+	// The version of that server.
+	Version string `json:"version,omitempty"`
+}
 
 // Release is the Release of the spec.
 type Release struct {

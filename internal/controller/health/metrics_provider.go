@@ -20,12 +20,16 @@
 
 package health
 
-import "context"
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/natsconn"
+)
 
 // GetNATSInfo delegates to the NATSInfoFn closure.
 func (p *ClosureMetricsProvider) GetNATSInfo(
 	ctx context.Context,
-) (*NATSMetrics, error) {
+) (*natsconn.Connection, error) {
 	return p.NATSInfoFn(ctx)
 }
 

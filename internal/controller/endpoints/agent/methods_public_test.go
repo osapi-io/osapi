@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/natsconn"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
@@ -189,11 +190,13 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				KeyStored: true,
 				Verified:  true,
 				Crypto:    &cryptoreport.Report{Mode: types.FIPSOn},
+				NATS:      &natsconn.Connection{ServerName: "nats-1"},
 			},
 			validateFunc: func(got agent.Info) {
 				s.Equal("m-1", got.MachineID)
 				s.Equal("on · approved", got.FIPS)
 				s.Equal(types.FIPSOn, got.Crypto.Mode)
+				s.Equal(&natsconn.Connection{ServerName: "nats-1"}, got.NATS)
 				s.Equal("v1.4.0", got.Version)
 				s.Equal(map[string]string{"role": "web"}, got.Labels)
 				s.Equal(at, got.RegisteredAt)

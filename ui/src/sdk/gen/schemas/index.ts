@@ -212,7 +212,7 @@ export * from './memoryEntry';
 export * from './memoryGetResponse';
 export * from './memoryResponse';
 export * from './methodKind';
-export * from './nATSInfo';
+export * from './nATSConnection';
 export * from './networkInterfaceResponse';
 export * from './nodeCondition';
 export * from './ntpCreateRequest';

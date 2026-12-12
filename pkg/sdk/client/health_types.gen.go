@@ -72,6 +72,9 @@ type ComponentEntry struct {
 	// Process RSS memory in bytes.
 	MemBytes int64 `json:"mem_bytes,omitempty"`
 
+	// NATS is the property nats.
+	NATS NATSConnection `json:"nats,omitzero"`
+
 	// Component status.
 	Status string `json:"status,omitempty"`
 
@@ -131,15 +134,6 @@ type KVBucketInfo struct {
 	Name string `json:"name"`
 }
 
-// NATSInfo is the NATSInfo of the spec.
-type NATSInfo struct {
-	// Connected NATS server URL.
-	URL string `json:"url"`
-
-	// NATS server version.
-	Version string `json:"version"`
-}
-
 // ObjectStoreInfo is the ObjectStoreInfo of the spec.
 type ObjectStoreInfo struct {
 	// Object Store bucket name.
@@ -178,7 +172,7 @@ type StatusResponse struct {
 	KVBuckets []KVBucketInfo `json:"kv_buckets,omitempty"`
 
 	// NATS is the property nats.
-	NATS NATSInfo `json:"nats,omitzero"`
+	NATS NATSConnection `json:"nats,omitzero"`
 
 	// Object Store statistics.
 	ObjectStores []ObjectStoreInfo `json:"object_stores,omitempty"`
