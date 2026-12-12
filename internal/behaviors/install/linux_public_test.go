@@ -200,9 +200,14 @@ func (s *LinuxPublicTestSuite) provider(
 	}
 
 	fs := memfs.New()
+	// created are the groups that the install made, which a directory can
+	// then have.
+	created := map[string]bool{}
 	groups := groupmocks.NewMockProvider(ctrl)
 	groups.EXPECT().Create(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, in group.CreateInput) (bool, error) {
+			created[in.Name] = true
+
 			return h.changed["group.create"], call("group.create", in.Name)
 		})
 	groups.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().
@@ -249,6 +254,9 @@ func (s *LinuxPublicTestSuite) provider(
 	dirs := dirmocks.NewMockProvider(ctrl)
 	dirs.EXPECT().Set(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, d directory.Dir) (bool, error) {
+			if h.missing[d.Group] && !created[d.Group] {
+				return false, fmt.Errorf("group %s: %w", d.Group, directory.ErrNoAccount)
+			}
 			if h.deployed != nil {
 				h.deployed[d.Path+"#owner"] = fmt.Sprintf("%s:%s %04o", d.Owner, d.Group, d.Mode)
 			}
@@ -485,6 +493,21 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"unit.create:privileged@", "unit.create:rescue@",
 					"unit.create:netplan-check@", "unit.enable:rescue-boot",
 					"unit.create:agent", "unit.start:agent",
+				)
+			},
+		},
+		{
+			name: "when the host has no admin group, it makes it before a directory of NATS has it",
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				missing: map[string]bool{install.Admin: true},
+			},
+			in: install.UpdateInput{Components: all, Binary: bin, Join: "nats://hub:4222"},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Less(
+					slices.Index([]string(*got), "group.create:"+install.Admin),
+					slices.Index([]string(*got), "dir.set:/var/lib/osapi/nats/pki/jetstream"),
 				)
 			},
 		},
@@ -1140,6 +1163,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		fail string
 		c    install.Component
 	}{
+		{"group.create:osapi-admin", install.NATS},
 		{"group.create:osapi-admin", install.Controller},
 		{"group.create:osapi-admin", install.Agent},
 		{"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds", install.Controller},

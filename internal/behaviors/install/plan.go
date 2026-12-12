@@ -95,7 +95,7 @@ func (r *run) planNATS(
 	ctx context.Context,
 	in GetInput,
 ) error {
-	if err := r.planAccounts(ctx, initsys.NATSUser); err != nil {
+	if err := r.planAccounts(ctx, initsys.NATSUser, Admin); err != nil {
 		return err
 	}
 	if err := r.planDirs(ctx, natsDirs()); err != nil {
