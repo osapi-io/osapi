@@ -125,6 +125,12 @@ func TestStorePublicTestSuite(
 	suite.Run(t, new(StorePublicTestSuite))
 }
 
+// SetupTest gives a test the store of a subtest, for a test that uses the
+// store in its own body, such as TestRenew, so that it runs alone too.
+func (s *StorePublicTestSuite) SetupTest() {
+	s.SetupSubTest()
+}
+
 func (s *StorePublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.kv = &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}}
