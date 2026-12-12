@@ -453,8 +453,16 @@ func (s *LinuxPublicTestSuite) has(
 // natsAuthDirFile makes nats-auth a file, so a read of a file in it fails.
 const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 
-// natsReady are the files that NATS makes at its first start.
-var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds"}
+// controllerKey is the public key that the controller makes at its first
+// start, and natsKey its copy for NATS.
+const (
+	controllerKey = "/var/lib/osapi/controller/pki/controller.pub"
+	natsKey       = "/var/lib/osapi/nats/pki/controller.pub"
+)
+
+// natsReady are the files that NATS makes at its first start, and the key
+// that the controller makes at its first.
+var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds", controllerKey: "pub"}
 
 func (s *LinuxPublicTestSuite) SetupTest() {
 	s.T().Cleanup(install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
@@ -515,7 +523,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when nothing drifted, it changes nothing and restarts nothing",
 			host: host{
 				files: map[string]string{
-					natsCert: "c", natsCreds: "c",
+					natsCert: "c", natsCreds: "c", controllerKey: "pub",
 					install.BinarySum: binSum, install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
@@ -602,7 +610,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when an earlier run wrote the sum of an older binary, it restarts each component",
 			host: host{
 				files: map[string]string{
-					natsCert: "c", natsCreds: "c",
+					natsCert: "c", natsCreds: "c", controllerKey: "pub",
 					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
@@ -619,7 +627,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when a run with a new binary fails before its end, the next run restarts each component",
 			host: host{
 				files: map[string]string{
-					natsCert: "c", natsCreds: "c",
+					natsCert: "c", natsCreds: "c", controllerKey: "pub",
 					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
@@ -637,7 +645,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the servers and then the agent get a new binary, the agent restarts too",
 			host: host{
 				files: map[string]string{
-					natsCert: "c", natsCreds: "c",
+					natsCert: "c", natsCreds: "c", controllerKey: "pub",
 					install.BinarySum: "old\n", install.AgentConfig: agentYAML,
 					privileged.EnabledPath: "dns\n",
 				},
@@ -704,7 +712,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "when NATS runs with static users, the controller gets no credentials",
-			host: host{files: map[string]string{natsCert: "c"}},
+			host: host{files: map[string]string{natsCert: "c", controllerKey: "pub"}},
 			in: install.UpdateInput{
 				Components: []install.Component{install.Controller}, Binary: bin,
 			},
@@ -712,6 +720,58 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Require().NoError(err)
 				s.NotContains([]string(*got),
 					"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds")
+			},
+		},
+		{
+			name: "when it installs the controller beside NATS, NATS gets the key of the controller",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.before(got, "unit.start:controller", "file.deploy:"+natsKey)
+				s.Equal("cred", deployed[natsKey])
+				s.Equal("osapi-nats:osapi-nats 0644", deployed[natsKey+"#owner"])
+			},
+		},
+		{
+			name: "when the controller does not make its key, the install fails",
+			host: host{files: map[string]string{natsCert: "c"}},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrControllerNotReady)
+				s.NotContains([]string(*got), "file.deploy:"+natsKey)
+			},
+		},
+		{
+			name: "when the key of the controller cannot be read, it is the error",
+			host: host{files: natsReady},
+			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
+				if dir == install.ControllerKeyDir {
+					return nil, errBoom
+				}
+
+				return []byte("cred"), nil
+			},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the host has no NATS, the controller gets no copy of its key for it",
+			host: host{},
+			in: install.UpdateInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains([]string(*got), "file.deploy:"+natsKey)
 			},
 		},
 		{
@@ -1261,7 +1321,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 	// running has each component, running, of an older binary.
 	running := host{
 		files: map[string]string{
-			natsCert: "c", natsCreds: "c", install.BinarySum: "nats old\n",
+			natsCert: "c", natsCreds: "c", controllerKey: "pub", install.BinarySum: "nats old\n",
 			install.AgentConfig: agentYAML, privileged.EnabledPath: "sysctl\n",
 		},
 		ping: "0 10", state: "running", enabled: true,
@@ -1343,7 +1403,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			// after it sees no change in the copy.
 			name: "when the copy of the credentials is 0640, the plan does not change it",
 			host: host{
-				files: map[string]string{natsCreds: "cred", natsCopy: "cred"},
+				files: map[string]string{natsCreds: "cred", natsCopy: "cred", controllerKey: "pub"},
 				modes: map[string]fs.FileMode{natsCopy: 0o640},
 			},
 			in: install.GetInput{
@@ -1354,6 +1414,49 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: natsCopy,
 				})
+			},
+		},
+		{
+			name: "when the controller made its key beside NATS, the plan has the copy for NATS",
+			host: host{files: natsReady},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsKey, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the controller did not make its key yet, the plan has no copy",
+			host: host{files: map[string]string{natsCert: "c"}},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.NotContains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsKey, Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the key of the controller cannot be read, the plan fails",
+			host: host{files: natsReady},
+			readFile: func(_ context.Context, dir string, _ string) ([]byte, error) {
+				if dir == install.ControllerKeyDir {
+					return nil, errBoom
+				}
+
+				return []byte("cred"), nil
+			},
+			in: install.GetInput{
+				Components: []install.Component{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
@@ -1598,7 +1701,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			what: "the owner of a copy of the credentials",
 			host: host{
 				files: map[string]string{
-					natsCert: "c", natsCreds: "c", natsCopy: "cred",
+					natsCert: "c", natsCreds: "c", controllerKey: "pub", natsCopy: "cred",
 				},
 				modes:     map[string]fs.FileMode{natsCopy: 0o640},
 				failAgain: map[string]error{"user.list:": errBoom},
