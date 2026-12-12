@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -89,10 +89,12 @@ type File struct {
 }
 
 // SSH is the user and the private key of the connection to each host, and
-// the jump host that it goes through, if any.
+// the jump host that it goes through, if any. The connection also offers
+// the keys of the SSH agent at SSH_AUTH_SOCK, after the key, and with no
+// key it offers only those.
 type SSH struct {
 	User string `yaml:"user" validate:"required"`
-	Key  string `yaml:"key"  validate:"required"`
+	Key  string `yaml:"key"`
 	Jump *Jump  `yaml:"jump"`
 }
 

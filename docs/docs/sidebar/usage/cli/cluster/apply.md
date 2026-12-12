@@ -3,7 +3,9 @@
 Install osapi on each host of a cluster file that has no agent.
 
 Run this on your computer. It reads the cluster file, checks it, and connects to
-each host over SSH as the user of the file, with its key. With ssh.jump, it goes
+each host over SSH as the user of the file, with its key and then the keys of
+the SSH agent at SSH_AUTH_SOCK. With no key in the file, it uses only the SSH
+agent. A key with a passphrase needs the SSH agent. With ssh.jump, it goes
 through that jump host to each host, as ProxyJump of OpenSSH does. The key of
 each host, and of the jump host, must be in ~/.ssh/known_hosts, and the user
 needs sudo with no password. It copies osapi of this build to a host that does
@@ -67,9 +69,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                         | Default |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                            | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
 
 ## Global flags
 

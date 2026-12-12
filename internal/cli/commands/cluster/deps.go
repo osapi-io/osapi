@@ -24,6 +24,7 @@ import (
 	"context"
 
 	"github.com/avfs/avfs"
+	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/sshexec"
 )
@@ -35,16 +36,21 @@ type Deps struct {
 	FS avfs.VFS
 	// Home is the home directory of the user, for a path that starts with ~/.
 	Home string
-	// Dial connects to address as user, with key, a PEM, over SSH, through
-	// each jump host of via. The key of the host, and of each jump host,
-	// must be in ~/.ssh/known_hosts.
+	// Dial connects to address as user, with key, a PEM, and the keys of
+	// the SSH agent ag when it is not nil, over SSH, through each jump host
+	// of via. The key of the host, and of each jump host, must be in
+	// ~/.ssh/known_hosts.
 	Dial func(
 		ctx context.Context,
 		address string,
 		user string,
 		key []byte,
+		ag agent.Agent,
 		via ...sshexec.Hop,
 	) (Shell, error)
+	// Agent connects to the SSH agent at SSH_AUTH_SOCK, nil when it names
+	// none, and gives what ends the connection.
+	Agent func() (agent.Agent, func() error)
 	// Binary is the path of this binary.
 	Binary func() (string, error)
 	// Version is the version of this binary, its commit and its platform,

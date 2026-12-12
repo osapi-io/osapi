@@ -79,7 +79,7 @@ func Apply(
 	// The host of the controller is first: each other host joins it.
 	var controller *host
 	for _, h := range f.ordered() {
-		sh, err := d.Dial(ctx, h.Address, f.SSH.User, key, via...)
+		sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 		if err != nil {
 			return out, err
 		}
@@ -151,7 +151,7 @@ func reset(
 	key []byte,
 	via []sshexec.Hop,
 ) (HostState, error) {
-	sh, err := d.Dial(ctx, h.Address, f.SSH.User, key, via...)
+	sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 	if err != nil {
 		return "", err
 	}
@@ -174,21 +174,61 @@ func reset(
 	return HostRemoved, nil
 }
 
-// keys are the private key of ssh, and the jump host of ssh as a hop, or
-// none: its user and its key are those of ssh when the file gives none.
+// dial connects to the host at address, through each jump host of via, with
+// key and the keys of the SSH agent. Its span has the host, the jump hosts,
+// whether the SSH agent gave keys, and why not, and never a key.
+func dial(
+	ctx context.Context,
+	d Deps,
+	address string,
+	user string,
+	key []byte,
+	via []sshexec.Hop,
+) (sh Shell, err error) {
+	jumps := make([]string, 0, len(via))
+	for _, h := range via {
+		jumps = append(jumps, h.Address)
+	}
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.dial",
+		attribute.String("osapi.host", address),
+		attribute.StringSlice("osapi.jump_hosts", jumps))
+	defer func() { _ = opspan.End(span, err) }()
+	ag, closeAgent := d.Agent()
+	defer func() { _ = closeAgent() }()
+	// An SSH agent that gives no keys, such as a locked one or one at a
+	// socket that nothing listens at, is not used.
+	used := ag != nil
+	if used {
+		if _, err := ag.Signers(); err != nil {
+			used = false
+			span.SetAttributes(attribute.String("osapi.ssh_agent_error", err.Error()))
+		}
+	}
+	span.SetAttributes(attribute.Bool("osapi.ssh_agent", used))
+
+	return d.Dial(ctx, address, user, key, ag, via...)
+}
+
+// keys are the private key of ssh, or none, and the jump host of ssh as a
+// hop, or none: its user and its key are those of ssh when the file gives
+// none. With no key, a connection uses the keys of the SSH agent.
 func keys(
 	d Deps,
 	s SSH,
 ) ([]byte, []sshexec.Hop, error) {
-	key, err := d.FS.ReadFile(expand(s.Key, d.Home))
-	if err != nil {
-		return nil, nil, fmt.Errorf("read the private key: %w", err)
+	var key []byte
+	if s.Key != "" {
+		var err error
+		if key, err = d.FS.ReadFile(expand(s.Key, d.Home)); err != nil {
+			return nil, nil, fmt.Errorf("read the private key: %w", err)
+		}
 	}
 	if s.Jump == nil {
 		return key, nil, nil
 	}
 	hop := sshexec.Hop{Address: s.Jump.Address, User: cmp.Or(s.Jump.User, s.User), Key: key}
 	if s.Jump.Key != "" {
+		var err error
 		if hop.Key, err = d.FS.ReadFile(expand(s.Jump.Key, d.Home)); err != nil {
 			return nil, nil, fmt.Errorf("read the private key of the jump host: %w", err)
 		}
