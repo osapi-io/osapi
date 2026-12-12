@@ -121,7 +121,7 @@ func Output(
 	command := b.Command(m)
 	sections := make([]string, 0, len(m.Examples))
 	for _, ex := range m.Examples {
-		one, ok := exampleResult(m, ex.Output)
+		one, ok := ExampleResult(m, ex.Output)
 		if !ok {
 			continue
 		}
@@ -133,7 +133,7 @@ func Output(
 				"With `--json`, the API's response:\n\n```json\n%s\n```",
 			ex.Doc,
 			screen(m, command+" --target "+exampleHost+args, one),
-			screen(m, command+" --target _all"+args, fleetResult(one)),
+			screen(m, command+" --target _all"+args, FleetResult(one)),
 			body,
 		))
 	}
@@ -169,9 +169,9 @@ func screen(
 // provider for, which skips.
 var fleetHosts = []string{"web-01", "web-02", "arch-01"}
 
-// fleetResult is one as the fleet answers it: its rows from each of the
+// FleetResult is one as the fleet answers it: its rows from each of the
 // first two hosts, and the last host skipped.
-func fleetResult(
+func FleetResult(
 	one Result,
 ) Result {
 	out := Result{JobID: one.JobID}
@@ -189,11 +189,11 @@ func fleetResult(
 	return out
 }
 
-// exampleResult is the answer that example output gives from one host,
+// ExampleResult is the answer that example output gives from one host,
 // web-01, shaped as the server shapes it: a row for each element of a list,
 // with the hostname and the status. A write's row has changed. ok is false
 // for an output that is not an object or a list of objects.
-func exampleResult(
+func ExampleResult(
 	m *behavior.Method,
 	output any,
 ) (Result, bool) {
@@ -449,7 +449,7 @@ func Screen(
 		hosts = hosts[:len(hosts)-1]
 	}
 	ex := m.Examples[0]
-	one, _ := exampleResult(m, ex.Output)
+	one, _ := ExampleResult(m, ex.Output)
 
 	out := Result{JobID: one.JobID}
 	for _, h := range hosts {
