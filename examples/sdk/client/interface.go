@@ -36,6 +36,7 @@ var examples = []struct {
 	{"create-2", "Each setting", runCreate2},
 	{"create-3", "An interface the host has", runCreate3},
 	{"update", "Move an interface to DHCP", runUpdate},
+	{"update-2", "Change the address of an interface, in its profile of NetworkManager", runUpdate2},
 	{"delete", "A dummy interface osapi configures", runDelete},
 }
 
@@ -134,6 +135,24 @@ func runUpdate(
 		DHCP4: true,
 		Name:  "osapi0",
 		Type:  types.InterfaceType("dummy"),
+	})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runUpdate2 runs the example update-2: change the address of an interface, in its profile of NetworkManager.
+func runUpdate2(
+	ctx context.Context,
+	c *client.Client,
+	target string,
+) error {
+	resp, err := c.Interface.Update(ctx, target, client.InterfaceUpdateInput{
+		Addresses: []string{"198.51.100.6/24"},
+		Name:      "osapi0",
+		Type:      types.InterfaceType("dummy"),
 	})
 	if err != nil {
 		return err

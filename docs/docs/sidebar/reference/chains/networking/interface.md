@@ -36,6 +36,15 @@ The behaviors that interface calls, and each call that its examples make.
 | └─ netconfig update     | config=&#123;"addresses":\["2001:db8::5/64"],"dhcp6":true,"mac_address":"52…      | changed=true name=osapi0 part=config             |
 | · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0… | changed=true path=/etc/netplan/osapi-osapi0.yaml |
 
+## A dummy interface with a static address, which NetworkManager makes (create)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| interface create        | addresses=\[198.51.100.5/24] name=osapi0 type=dummy                                    | changed=true name=osapi0                                               |
+| └─ netconfig get        | name=osapi0                                                                            | name=osapi0                                                            |
+| └─ netconfig update     | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; metadata=&#123;"do… | changed=true name=osapi0 part=config                                   |
+| · └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0…      | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
+
 ## An interface the host has (create)
 
 | CALL                    | SENDS                                                                                  | GETS                                           |
@@ -61,6 +70,15 @@ The behaviors that interface calls, and each call that its examples make.
 | └─ netconfig update     | config=&#123;"dhcp4":true,"type":"dummy"&#125; metadata=&#123;"domain":"interface","… | changed=true name=osapi0 part=config                                           |
 | · └─ managedfile update | content=&lt;6 lines&gt; metadata=&#123;"domain":"interface","interface":"osapi0"…     | changed=true path=/etc/netplan/osapi-osapi0.yaml                               |
 
+## Change the address of an interface, in its profile of NetworkManager (update)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| interface update        | addresses=\[198.51.100.6/24] name=osapi0 type=dummy                                    | changed=true name=osapi0                                                       |
+| └─ netconfig get        | name=osapi0                                                                            | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 |
+| └─ netconfig update     | config=&#123;"addresses":\["198.51.100.6/24"],"type":"dummy"&#125; metadata=&#123;"do… | changed=true name=osapi0 part=config                                           |
+| · └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0…      | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0…         |
+
 ## A dummy interface osapi configures (delete)
 
 | CALL                    | SENDS                               | GETS                                             |
@@ -68,6 +86,14 @@ The behaviors that interface calls, and each call that its examples make.
 | interface delete        | name=osapi0                         | changed=true name=osapi0                         |
 | └─ netconfig delete     | name=osapi0 part=config             | changed=true name=osapi0 part=config             |
 | · └─ managedfile delete | path=/etc/netplan/osapi-osapi0.yaml | changed=true path=/etc/netplan/osapi-osapi0.yaml |
+
+## A dummy interface osapi configures, in its profile of NetworkManager (delete)
+
+| CALL                    | SENDS                                                                 | GETS                                                                   |
+| ----------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| interface delete        | name=osapi0                                                           | changed=true name=osapi0                                               |
+| └─ netconfig delete     | name=osapi0 part=config                                               | changed=true name=osapi0 part=config                                   |
+| · └─ managedfile delete | path=/etc/NetworkManager/system-connections/osapi-osapi0.nmconnection | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
 
 ## An interface osapi does not configure (delete)
 

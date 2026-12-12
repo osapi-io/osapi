@@ -60,6 +60,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A dummy interface with a static address, which NetworkManager makes\" is run",
+			args: []string{"node", "interface", "create", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "198.51.100.5/24"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   "{\"type\":\"dummy\",\"addresses\":[\"198.51.100.5/24\"]}",
+			},
+		},
+		{
 			name: "when the example \"An interface the host has\" is run",
 			args: []string{"node", "interface", "create", "--target", "server1", "--name", "eth1", "--dhcp4", "--wakeonlan"},
 			want: commandtest.Request{
@@ -87,7 +96,25 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Change the address of an interface, in its profile of NetworkManager\" is run",
+			args: []string{"node", "interface", "update", "--target", "server1", "--name", "osapi0", "--type", "dummy", "--addresses", "198.51.100.6/24"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   "{\"type\":\"dummy\",\"addresses\":[\"198.51.100.6/24\"]}",
+			},
+		},
+		{
 			name: "when the example \"A dummy interface osapi configures\" is run",
+			args: []string{"node", "interface", "delete", "--target", "server1", "--name", "osapi0"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/interface/osapi0",
+				Body:   "{}",
+			},
+		},
+		{
+			name: "when the example \"A dummy interface osapi configures, in its profile of NetworkManager\" is run",
 			args: []string{"node", "interface", "delete", "--target", "server1", "--name", "osapi0"},
 			want: commandtest.Request{
 				Method: "DELETE",

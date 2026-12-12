@@ -42,9 +42,37 @@ var resolvedRunning = behavior.Exists("/run/systemd/resolve/resolv.conf", "names
 // whose interface is not always eth0.
 var linuxHost = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
+	// The profile of osapi0 that osapi made, on NetworkManager.
+	behavior.Exists(
+		netconfig.KeyfileOf("osapi0"),
+		osapi0Keyfile,
+	),
 	resolvedRunning,
 	behavior.Prints("resolvectl dns", "Global:\nLink 2 (osapi0): 1.1.1.1 8.8.8.8\n"),
 	behavior.Prints("resolvectl domain", "Global:\nLink 2 (osapi0): example.com\n"),
+}
+
+// onDebian and onLinux limit an example to the provider of netconfig on the
+// Debian family, which uses netplan, or on the other families, which use
+// NetworkManager.
+var (
+	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
+	onLinux  = behavior.OnPlatform(behavior.PlatformLinux)
+)
+
+// osapi0Dummy is the config part of osapi0, a dummy that osapi made, and
+// osapi0Keyfile its keyfile with that part.
+var (
+	osapi0Dummy   = &netconfig.Config{Type: "dummy", Addresses: []string{"198.51.100.5/24"}}
+	osapi0Keyfile = netconfig.DummyKeyfile("osapi0", osapi0Dummy, nil, nil)
+)
+
+// nmWrites is what a write of the profile of osapi0 runs with
+// NetworkManager.
+var nmWrites = []behavior.HostOption{
+	onLinux,
+	behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+	behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
 }
 
 // osapi0File and osapi0YAML are the netplan file that sets osapi0's resolvers.
@@ -65,9 +93,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.API,
 	behavior.Area(area.Networking),
 	behavior.CLI,
-	// The one provider writes through netconfig, which writes on the Debian
-	// family only. Declared for debian too, the writes run their examples
-	// on a host where netconfig has a provider.
+	// The one provider writes through netconfig, which has a provider for
+	// debian and for linux. Declared for each, the writes run their examples
+	// with each provider of netconfig.
 	behavior.Platform(behavior.PlatformDebian, newLinux),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(netconfig.Behavior),
@@ -79,6 +107,8 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-start",
 		"rescue-stop",
 		"check",
+		"load",
+		"up",
 	),
 	behavior.Runs("ip"),
 	// A host with no systemd-resolved, such as openSUSE with NetworkManager
@@ -86,7 +116,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// (osapi-io/osapi#1496).
 	behavior.RunsIfPresent("resolvectl"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(netconfig.NetplanDir+"/osapi-dns-*.yaml"),
+	behavior.Writes(
+		netconfig.NetplanDir+"/osapi-dns-*.yaml",
+		netconfig.NetworkManagerDir+"/osapi-*.nmconnection",
+	),
 	behavior.Read("get", Get).Key("interface_name").
 		Describe("Get the DNS resolvers of an interface").
 		Explain("Reads the servers and the search domains of the interface: resolvectl, "+
@@ -112,8 +145,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface name that is not alphanumeric", GetInput{InterfaceName: "osapi0;reboot"},
 			"interface_name"),
 	behavior.Write("update", Update).AdminOnly().Key("interface_name").
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Set the DNS resolvers of an interface").
 		Explain("Writes a netplan file of the interface's own, "+
 			"such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that "+
@@ -121,12 +152,17 @@ var Behavior = behavior.Register(behavior.Define(
 			"interfaces, such as cloud-init's all for en*, gives each of them the resolvers. An empty list writes "+
 			"nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and "+
 			"domains DHCP gives, and then an empty list keeps the interface's current ones in the file; "+
-			"an interface with no resolvers yet starts from none. It runs on the Debian family, and elsewhere, and in a container, "+
+			"an interface with no resolvers yet starts from none. On the families with NetworkManager, the resolvers go "+
+			"in the profile of osapi of the interface, such as osapi-eth0 in "+netconfig.KeyfileOf("eth0")+" for eth0, "+
+			"as ipv4.dns, ipv6.dns and ipv4.dns-search, and override_dhcp sets ignore-auto-dns. NetworkManager takes "+
+			"no DNS of a family that the profile does not configure: a server of that family is refused, "+
+			"and the search domains go on IPv6 when IPv4 has no config. In a container it "+
 			"reports skipped.").
 		Example("Set the servers of an interface", UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}},
 			Result{InterfaceName: "osapi0", Changed: true},
 			append(
 				append([]behavior.HostOption{
+					onDebian,
 					behavior.Prints("netplan status --format json", `{"osapi0":{"type":"ethernet","id":"osapi0"}}`),
 					behavior.Wrote(osapi0File, osapi0YAML),
 					behavior.Ran("netplan", "generate"),
@@ -144,6 +180,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{InterfaceName: "osapi0", Changed: true},
 			append(
 				append([]behavior.HostOption{
+					onDebian,
 					behavior.Prints(
 						"netplan status --format json",
 						`{"osapi0":{"type":"ethernet","id":"osapi0"}}`,
@@ -163,6 +200,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Example("An interface with no resolvers yet, with DHCP's dropped",
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, OverrideDHCP: true},
 			Result{InterfaceName: "osapi0", Changed: true},
+			onDebian,
 			behavior.Exists("/sys/class/net/osapi0/ifindex", "2"),
 			resolvedRunning,
 			behavior.Prints("resolvectl dns", "Global:\nLink 3 (eth1): 1.1.1.1\n"),
@@ -174,6 +212,20 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("netplan", "generate"),
 			behavior.Ran("netplan", "apply"),
 			behavior.Reads(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}),
+		).
+		Example("Set the servers of an interface, in its profile of NetworkManager",
+			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}},
+			Result{InterfaceName: "osapi0", Changed: true},
+			append(
+				append(slices.Clone(linuxHost), nmWrites...),
+				behavior.Wrote(
+					netconfig.KeyfileOf("osapi0"),
+					netconfig.DummyKeyfile("osapi0", osapi0Dummy,
+						&netconfig.DNS{Servers: []string{"9.9.9.9"}}, nil),
+				),
+				behavior.NoReadBack("NetworkManager gives systemd-resolved no server of a dummy, "+
+					"as on Fedora, so dns get there finds none"),
+			)...,
 		).
 		Fails("No servers and no search domains", UpdateInput{InterfaceName: "osapi0"},
 			"(rule required_without)").
@@ -227,19 +279,29 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}, RescueAfter: "5s"},
 			"(rule rescue_after)"),
 	behavior.Write("delete", Delete).AdminOnly().Key("interface_name").
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Drop the DNS resolvers osapi set on an interface").
-		Explain("Removes the interface's netplan file and applies what is left. An "+
-			"interface osapi set nothing on does not change.").
+		Explain("Removes the interface's netplan file and applies what is left. On the families "+
+			"with NetworkManager, drops the resolvers from the profile of osapi of the interface, "+
+			"and removes the profile when it has no other part. An interface osapi set nothing on "+
+			"does not change.").
 		Example("An interface osapi set", DeleteInput{InterfaceName: "osapi0"},
 			Result{InterfaceName: "osapi0", Changed: true},
 			append(
 				slices.Clone(linuxHost),
+				onDebian,
 				behavior.After(UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}}),
 				behavior.Prints("netplan status --format json", `{"osapi0":{"type":"ethernet","id":"osapi0"}}`),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
+				behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
+			)...,
+		).
+		Example("An interface osapi set, in its profile of NetworkManager", DeleteInput{InterfaceName: "osapi0"},
+			Result{InterfaceName: "osapi0", Changed: true},
+			append(
+				append(slices.Clone(linuxHost), nmWrites...),
+				behavior.After(UpdateInput{InterfaceName: "osapi0", Servers: []string{"9.9.9.9"}}),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile),
 				behavior.ReadsNone(GetInput{InterfaceName: "osapi0"}, Entry{Servers: []string{"9.9.9.9"}}, "servers"),
 			)...,
 		).

@@ -42,6 +42,14 @@ The behaviors that dns calls, and each call that its examples make.
 | └─ netconfig update     | dns=&#123;"override_dhcp":true,"servers":\["9.9.9.9"]&#125; metadata=&#123;"domain":"… | changed=true name=osapi0 part=dns                    |
 | · └─ managedfile update | content=&lt;11 lines&gt; metadata=&#123;"domain":"dns","interface":"osapi0"&#125; mod… | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
 
+## Set the servers of an interface, in its profile of NetworkManager (update)
+
+| CALL                    | SENDS                                                                                  | GETS                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| dns update              | interface_name=osapi0 servers=\[9.9.9.9]                                               | changed=true interface_name=osapi0                                     |
+| └─ netconfig update     | dns=&#123;"servers":\["9.9.9.9"]&#125; metadata=&#123;"domain":"dns","interface":"osa… | changed=true name=osapi0 part=dns                                      |
+| · └─ managedfile update | content=&lt;20 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0…      | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
+
 ## An interface osapi set (delete)
 
 | CALL                    | SENDS                                   | GETS                                                 |
@@ -49,6 +57,14 @@ The behaviors that dns calls, and each call that its examples make.
 | dns delete              | interface_name=osapi0                   | changed=true interface_name=osapi0                   |
 | └─ netconfig delete     | name=osapi0 part=dns                    | changed=true name=osapi0 part=dns                    |
 | · └─ managedfile delete | path=/etc/netplan/osapi-dns-osapi0.yaml | changed=true path=/etc/netplan/osapi-dns-osapi0.yaml |
+
+## An interface osapi set, in its profile of NetworkManager (delete)
+
+| CALL                    | SENDS                                                                             | GETS                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| dns delete              | interface_name=osapi0                                                             | changed=true interface_name=osapi0                                     |
+| └─ netconfig delete     | name=osapi0 part=dns                                                              | changed=true name=osapi0 part=dns                                      |
+| · └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
 
 ## An interface osapi set nothing on (delete)
 

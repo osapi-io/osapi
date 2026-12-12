@@ -40,28 +40,93 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
-// applying holds one netplan change at a time on the host. dns, route and
-// interface each write their own file, through this behavior, from jobs that
-// can run at once, and netplan generate and apply read each file: two at
-// once would apply one's file half written, or roll back the other's.
+// applying holds one network change at a time on the host. dns, route and
+// interface each write their own part, through this behavior, from jobs that
+// can run at once, and the program reads each file: two at once would apply
+// one's file half written, or roll back the other's.
 var applying sync.Mutex
 
-// files writes the netplan files of osapi through managedfile, which keeps
-// each one's record, and runs netplan. The provider of the Debian family
-// writes each part of an interface as one of these files.
+// files writes the network files of osapi through managedfile, which keeps
+// each one's record, and runs the program of the family on them: netplan on
+// the Debian family, NetworkManager on the others.
 type files struct {
 	logger *slog.Logger
 	files  managedfile.Provider
 	exec   host.Exec
 	h      host.Host
 	src    source.Sources
+	p      program
 }
 
-// newFiles writes each file through the managedfile behavior that netconfig
-// requires, so it declines a host where managedfile has no provider, such as
-// an agent with no file state store.
+// program is how a family loads and applies the files of osapi.
+type program struct {
+	// dir and ext are where the files of osapi are: dir/osapi-*ext.
+	dir, ext string
+	// kind names the files in an error, such as netplan.
+	kind string
+	// load reads a file that a write changed, and refuses one that is not
+	// valid.
+	load step
+	// apply applies the config of a file that load took.
+	apply step
+	// drop applies the removal of a file.
+	drop step
+	// pending are the steps after the write of a pending change.
+	pending []step
+	// check validates the content of a pending change on a copy, before the
+	// change writes it, when the program can.
+	check func(ctx context.Context, j *rescue.Job, path string, content []byte) error
+}
+
+// step is one command of a program on a file of osapi, and its name for an
+// error. run returns the output of the command.
+type step struct {
+	name string
+	run  func(ctx context.Context, path string) (string, error)
+}
+
+// netplan checks the files with netplan generate and applies them with
+// netplan apply, which reads the whole directory. A pending change checks
+// its file on a copy first, in the check unit.
+func netplan(
+	e host.Exec,
+) program {
+	apply := step{"netplan apply", func(ctx context.Context, _ string) (string, error) {
+		return e.RunPrivilegedCmd(ctx, "netplan", []string{"apply"})
+	}}
+
+	return program{
+		dir: NetplanDir, ext: ".yaml", kind: "netplan",
+		load: step{"netplan generate", func(ctx context.Context, _ string) (string, error) {
+			return e.RunPrivilegedCmd(ctx, "netplan", []string{"generate"})
+		}},
+		apply:   apply,
+		drop:    apply,
+		pending: []step{apply},
+		check: func(ctx context.Context, j *rescue.Job, path string, content []byte) error {
+			// The name of the behavior: Behavior itself needs this program.
+			if err := j.Store.Check(ctx, j.ID, "netconfig", path, content); err != nil {
+				return fmt.Errorf("netplan generate refused %s: %w", path, err)
+			}
+
+			return nil
+		},
+	}
+}
+
+// newFiles writes the netplan files of osapi.
 func newFiles(
 	h host.Host,
+) (*files, error) {
+	return filesOf(h, netplan)
+}
+
+// filesOf writes each file through the managedfile behavior that netconfig
+// requires, so it declines a host where managedfile has no provider, such as
+// an agent with no file state store, and runs the program p on it.
+func filesOf(
+	h host.Host,
+	p func(host.Exec) program,
 ) (*files, error) {
 	mf := host.Require[managedfile.Provider](h, managedfile.Behavior)
 	if mf == nil {
@@ -74,19 +139,19 @@ func newFiles(
 		exec:   h.Exec,
 		h:      h,
 		src:    h.Sources(),
+		p:      p(h.Exec),
 	}, nil
 }
 
-// Apply writes the file and, when it changed, validates and applies it.
-// netplan reads the whole directory, so a file it refuses does not stay to
-// reach a later apply: the content it had is put back, or a new file is
-// removed. A file that netplan accepts and does not apply stays, with its
+// Apply writes the file and, when it changed, loads and applies it. A file
+// that the program refuses does not stay to reach a later apply: the content
+// it had is put back, or a new file is removed. A file that netplan accepts and does not apply stays, with its
 // record marked, so a retry with the same input applies it.
 func (d *files) Apply(
 	ctx context.Context,
 	in file,
 ) (bool, error) {
-	if err := own(in.Path); err != nil {
+	if err := d.p.own(in.Path); err != nil {
 		return false, err
 	}
 	applying.Lock()
@@ -121,8 +186,8 @@ func (d *files) Apply(
 	if err != nil || !result.Changed {
 		return false, err
 	}
-	if out, err := d.exec.RunPrivilegedCmd(ctx, "netplan", []string{"generate"}); err != nil {
-		// netplan generate tells in its output which key it refused.
+	if out, err := d.p.load.run(ctx, in.Path); err != nil {
+		// The program tells in its output what it refused.
 		if msg := strings.TrimSpace(out); msg != "" {
 			err = fmt.Errorf("%w: %s", err, msg)
 		}
@@ -133,14 +198,19 @@ func (d *files) Apply(
 				})
 
 			return false, fmt.Errorf(
-				"netplan generate refused %s, so its content was put back: %w", in.Path, err)
+				"%s refused %s, so its content was put back: %w", d.p.load.name, in.Path, err)
 		}
 		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
 			managedfile.DeleteInput{Path: in.Path})
 
-		return false, fmt.Errorf("netplan generate refused %s, so it was removed: %w", in.Path, err)
+		return false, fmt.Errorf(
+			"%s refused %s, so it was removed: %w",
+			d.p.load.name,
+			in.Path,
+			err,
+		)
 	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "netplan", []string{"apply"}); err != nil {
+	if _, err := d.p.apply.run(ctx, in.Path); err != nil {
 		// The file stays as it was asked, and its record is marked: a retry
 		// with the same input then changes and applies again.
 		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
@@ -148,7 +218,7 @@ func (d *files) Apply(
 				Path: in.Path, Content: in.Content, Mode: "0600", Metadata: in.Metadata,
 			}))
 
-		return false, fmt.Errorf("netplan apply: %w", err)
+		return false, fmt.Errorf("%s: %w", d.p.apply.name, err)
 	}
 
 	return true, nil
@@ -161,7 +231,7 @@ func (d *files) Remove(
 	ctx context.Context,
 	path string,
 ) (bool, error) {
-	if err := own(path); err != nil {
+	if err := d.p.own(path); err != nil {
 		return false, err
 	}
 	applying.Lock()
@@ -186,7 +256,7 @@ func (d *files) Remove(
 	if err != nil || !result.Changed {
 		return false, err
 	}
-	if _, err := d.exec.RunPrivilegedCmd(ctx, "netplan", []string{"apply"}); err != nil {
+	if _, err := d.p.drop.run(ctx, path); err != nil {
 		// The record of a file that osapi stopped managing keeps its
 		// metadata, which the file gets back.
 		rec, recErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
@@ -197,10 +267,10 @@ func (d *files) Remove(
 					Path: path, Content: string(previous), Mode: "0600", Metadata: rec.Metadata,
 				}))
 
-			return false, fmt.Errorf("netplan apply: %w, so %s was put back", err, path)
+			return false, fmt.Errorf("%s: %w, so %s was put back", d.p.drop.name, err, path)
 		}
 
-		return false, fmt.Errorf("netplan apply: %w", err)
+		return false, fmt.Errorf("%s: %w", d.p.drop.name, err)
 	}
 
 	return true, nil
@@ -242,17 +312,19 @@ func (d *files) managed(
 }
 
 // applyPending writes the file as a pending change: it validates the config
-// on a copy, keeps a snapshot and starts the rescue unit, then writes the
-// file and applies it. A change that netplan apply refuses is rolled back at
-// once.
+// on a copy when the program can, keeps a snapshot and starts the rescue
+// unit, then writes the file and runs the pending steps of the program. A
+// change that the program refuses is rolled back at once.
 func (d *files) applyPending(
 	ctx context.Context,
 	j *rescue.Job,
 	in file,
 	existed bool,
 ) (bool, error) {
-	if err := j.Store.Check(ctx, j.ID, Behavior.Name, in.Path, []byte(in.Content)); err != nil {
-		return false, fmt.Errorf("netplan generate refused %s: %w", in.Path, err)
+	if d.p.check != nil {
+		if err := d.p.check(ctx, j, in.Path, []byte(in.Content)); err != nil {
+			return false, err
+		}
 	}
 	file := rescue.File{Path: in.Path, Existed: existed}
 	if err := j.Begin(ctx, Behavior.Name, "update "+in.Path, []rescue.File{file}); err != nil {
@@ -264,9 +336,10 @@ func (d *files) applyPending(
 		}); err != nil {
 		return false, d.abort(ctx, j, err)
 	}
-
-	if err := d.apply(ctx, j); err != nil {
-		return false, err
+	for _, st := range d.p.pending {
+		if err := d.settle(ctx, j, st, in.Path); err != nil {
+			return false, err
+		}
 	}
 
 	return true, nil
@@ -287,26 +360,27 @@ func (d *files) removePending(
 		managedfile.DeleteInput{Path: path}); err != nil {
 		return false, d.abort(ctx, j, err)
 	}
-
-	if err := d.apply(ctx, j); err != nil {
+	if err := d.settle(ctx, j, d.p.drop, path); err != nil {
 		return false, err
 	}
 
 	return true, nil
 }
 
-// apply runs netplan apply for a pending change, and rolls the change back
-// at once when it fails.
-func (d *files) apply(
+// settle runs st on path for a pending change, and rolls the change back at
+// once when it fails.
+func (d *files) settle(
 	ctx context.Context,
 	j *rescue.Job,
+	st step,
+	path string,
 ) error {
-	if out, err := d.exec.RunPrivilegedCmd(ctx, "netplan", []string{"apply"}); err != nil {
+	if out, err := st.run(ctx, path); err != nil {
 		if msg := strings.TrimSpace(out); msg != "" {
 			err = fmt.Errorf("%w: %s", err, msg)
 		}
 
-		return d.abort(ctx, j, fmt.Errorf("netplan apply: %w", err))
+		return d.abort(ctx, j, fmt.Errorf("%s: %w", st.name, err))
 	}
 
 	return nil
@@ -442,21 +516,31 @@ func section(
 	}
 }
 
-// own refuses a path that is not one of osapi's netplan files: a file
-// directly in NetplanDir, named osapi-<something>.yaml. A caller's name cannot
-// reach another directory, or a file that another tool owns.
-func own(
+// own refuses a path that is not one of osapi's files of the program: a
+// file directly in its directory, named osapi-<something> with its
+// extension. A caller's name cannot reach another directory, or a file that
+// another tool owns.
+func (p program) own(
 	path string,
 ) error {
 	name := filepath.Base(path)
-	if filepath.Clean(path) != path || filepath.Dir(path) != NetplanDir ||
-		!strings.HasPrefix(name, "osapi-") || !strings.HasSuffix(name, ".yaml") {
-		return fmt.Errorf(
-			"path %q is not one of osapi's netplan files, %s/osapi-*.yaml",
-			path,
-			NetplanDir,
-		)
+	if filepath.Clean(path) != path || filepath.Dir(path) != p.dir ||
+		!strings.HasPrefix(name, "osapi-") || !strings.HasSuffix(name, p.ext) {
+		return fmt.Errorf("path %q is not one of osapi's %s files, %s/osapi-*%s",
+			path, p.kind, p.dir, p.ext)
 	}
 
 	return nil
+}
+
+// own refuses a path that is not one of osapi's files of a program: the
+// read step reads them on each family.
+func own(
+	path string,
+) error {
+	if filepath.Dir(path) == NetworkManagerDir {
+		return networkManager(nil).own(path)
+	}
+
+	return netplan(nil).own(path)
 }

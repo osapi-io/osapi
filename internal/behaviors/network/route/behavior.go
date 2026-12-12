@@ -94,24 +94,63 @@ var (
 	}
 )
 
+// onDebian and onLinux limit an example to the provider of netconfig on the
+// Debian family, which uses netplan, or on the other families, which use
+// NetworkManager.
+var (
+	onDebian = behavior.OnPlatform(behavior.PlatformDebian)
+	onLinux  = behavior.OnPlatform(behavior.PlatformLinux)
+)
+
+// osapi0Dummy is the config part of osapi0, a dummy that osapi made.
+var osapi0Dummy = &netconfig.Config{Type: "dummy", Addresses: []string{"198.51.100.5/24"}}
+
+// osapi0Keyfile is the keyfile of osapi0, with routes.
+func osapi0Keyfile(
+	routes ...netconfig.Route,
+) string {
+	return netconfig.DummyKeyfile("osapi0", osapi0Dummy, nil, routes)
+}
+
 // osapi0Host is a host with osapi0, which netplan does not manage, so
-// netplan status does not list it.
+// netplan status does not list it. On NetworkManager, osapi made it, so it
+// has a profile of osapi.
 var osapi0Host = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 	behavior.Exists("/sys/class/net/osapi0/flags", "0x82"),
 	behavior.Prints("netplan status --format json", `{"lo":{"type":"ethernet"}}`),
+	behavior.Exists(netconfig.KeyfileOf("osapi0"), osapi0Keyfile()),
 }
 
-// writes is osapi0Host, what a write of osapi0's routes runs, and what the
-// example adds.
+// writes is osapi0Host, what a write of osapi0's routes runs with netplan,
+// and what the example adds.
 func writes(
 	more ...behavior.HostOption,
 ) []behavior.HostOption {
 	return append(append(slices.Clone(osapi0Host),
+		onDebian,
 		behavior.Ran("netplan", "generate"),
 		behavior.Ran("netplan", "apply"),
 	), more...)
 }
+
+// nmWrites is osapi0Host, what a write of osapi0's routes runs with
+// NetworkManager, and what the example adds.
+func nmWrites(
+	more ...behavior.HostOption,
+) []behavior.HostOption {
+	return append(append(slices.Clone(osapi0Host),
+		onLinux,
+		behavior.Ran("nmcli", "connection", "load", netconfig.KeyfileOf("osapi0")),
+		behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
+	), more...)
+}
+
+// v4Route and v6Route are v4 and v6 as netconfig keeps them.
+var (
+	v4Route = netconfig.Route{Destination: v4.Destination, Via: v4.Via}
+	v6Route = netconfig.Route{Destination: v6.Destination, Via: v6.Via, Metric: v6.Metric}
+)
 
 // refuse adds to a write the refusals of the validate tags of Route, with as
 // making the method's input of a Route.
@@ -162,9 +201,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Area(area.Networking),
 	behavior.CLI,
 	behavior.Of(iface.Behavior),
-	// The one provider writes through netconfig, which writes on the Debian
-	// family only. Declared for debian too, the writes run their examples
-	// on a host where netconfig has a provider.
+	// The one provider writes through netconfig, which has a provider for
+	// debian and for linux. Declared for each, the writes run their examples
+	// with each provider of netconfig.
 	behavior.Platform(behavior.PlatformDebian, newLinux),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(netconfig.Behavior),
@@ -176,10 +215,15 @@ var Behavior = behavior.Register(behavior.Define(
 		"rescue-start",
 		"rescue-stop",
 		"check",
+		"load",
+		"up",
 	),
 	behavior.Runs("ip"),
 	behavior.RunsIfPresent("ethtool"),
-	behavior.Writes(netconfig.NetplanDir+"/osapi-*-routes.yaml"),
+	behavior.Writes(
+		netconfig.NetplanDir+"/osapi-*-routes.yaml",
+		netconfig.NetworkManagerDir+"/osapi-*.nmconnection",
+	),
 	// The API refuses a default route, and makes no job: the interface
 	// behavior sets the gateway.
 	behavior.Validator("not_default_route", notDefault,
@@ -205,8 +249,6 @@ var Behavior = behavior.Register(behavior.Define(
 			linuxHost...).
 		Fails("A name that is not an interface name", ListInput{Name: "eth0;reboot"}, "name"),
 	refuse(behavior.Write("create", Create).AdminOnly().
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Add a static route to an interface").
 		Explain("Adds the route to the interface's netplan file, such as "+
 			"/etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition "+
@@ -216,7 +258,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"interface behavior sets the gateway. An interface the host does not have is "+
 			"not found. An interface that a match defines, such as cloud-init's all for "+
 			"en*, is refused, because the route would go on each interface the match "+
-			"takes. It runs on the Debian family, and elsewhere, and in a container, "+
+			"takes. On the families with NetworkManager, the route goes in the profile of "+
+			"osapi of the interface, such as osapi-osapi0 in "+netconfig.KeyfileOf("osapi0")+
+			" for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it "+
 			"reports skipped.").
 		Example("A route", v4, Result{Destination: v4.Destination, Changed: true},
 			writes(
@@ -229,6 +273,12 @@ var Behavior = behavior.Register(behavior.Define(
 				behavior.After(v4),
 				behavior.Wrote(osapi0File, routesHead+v4YAML+v6YAML),
 				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "2001:db8:1::/48", Gateway: "2001:db8::1", Metric: 200}),
+			)...,
+		).
+		Example("A route, in the profile of NetworkManager", v4, Result{Destination: v4.Destination, Changed: true},
+			nmWrites(
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(v4Route)),
+				behavior.Reads(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.1"}),
 			)...,
 		).
 		Example("A route osapi already has", v4, Result{Destination: v4.Destination},
@@ -253,6 +303,7 @@ var Behavior = behavior.Register(behavior.Define(
 				Destination: v4.Destination,
 				Via:         v4.Via,
 			}, "also takes enp0s2",
+			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
 			behavior.Prints("netplan status --format json",
 				`{"enp0s1":{"type":"ethernet","id":"all"},"enp0s2":{"type":"ethernet","id":"all"}}`),
@@ -260,6 +311,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An interface in a match that takes it alone, for now",
 			CreateInput{Name: "enp0s1", Destination: v4.Destination, Via: v4.Via},
 			"any interface it matches later",
+			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
 			behavior.Prints("netplan status --format json", `{"enp0s1":{"type":"ethernet","id":"all"}}`),
 		).
@@ -269,11 +321,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A rescue delay under 15s", CreateInput(withRescue(Route(v4), "5s")), "(rule rescue_after)"),
 		func(r Route) any { return CreateInput(r) }),
 	refuse(behavior.Write("update", Update).AdminOnly().
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Change the gateway or the metric of a route").
-		Explain("Writes the route over the one osapi has to the same destination, and "+
-			"applies it. A destination osapi has no route to is not found: create adds it.").
+		Explain("Writes the route over the one osapi has to the same destination, in the "+
+			"netplan file or in the profile of NetworkManager of the interface, and applies it. "+
+			"A destination osapi has no route to is not found: create adds it.").
 		Example("A new gateway and metric",
 			UpdateInput{
 				Name:        "osapi0",
@@ -292,6 +343,25 @@ var Behavior = behavior.Register(behavior.Define(
 				),
 			)...,
 		).
+		Example("A new gateway, in the profile of NetworkManager",
+			UpdateInput{
+				Name:        "osapi0",
+				Destination: "203.0.113.0/24",
+				Via:         "198.51.100.2",
+				Metric:      10,
+			},
+			Result{Destination: v4.Destination, Changed: true},
+			nmWrites(
+				behavior.After(v4),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(netconfig.Route{
+					Destination: "203.0.113.0/24", Via: "198.51.100.2", Metric: 10,
+				})),
+				behavior.Reads(
+					ListInput{Name: "osapi0"},
+					Entry{Destination: "203.0.113.0/24", Gateway: "198.51.100.2", Metric: 10},
+				),
+			)...,
+		).
 		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "(rule rescue_after)").
 		Fails("A default route",
@@ -299,12 +369,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"(rule not_default_route)"),
 		func(r Route) any { return UpdateInput(r) }),
 	behavior.Write("delete", Delete).AdminOnly().
-		Limited(netconfig.Limited).
-		On(behavior.PlatformDebian).
 		Describe("Drop a route that osapi wrote").
-		Explain("Drops the route from the interface's netplan file and applies what is "+
-			"left; the last route removes the file. A route osapi does not have does not "+
-			"change.").
+		Explain("Drops the route from the interface's netplan file, or from its profile of "+
+			"NetworkManager, and applies what is left; the last route removes the netplan "+
+			"file. A route osapi does not have does not change.").
 		Example("One of two routes", DeleteInput{Name: "osapi0", Destination: v4.Destination},
 			Result{Destination: v4.Destination, Changed: true},
 			writes(
@@ -318,9 +386,20 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Destination: v4.Destination, Changed: true},
 			append(
 				slices.Clone(osapi0Host),
+				onDebian,
 				behavior.After(v4),
 				behavior.Removed(osapi0File),
 				behavior.Ran("netplan", "apply"),
+				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
+			)...,
+		).
+		Example("One of two routes, in the profile of NetworkManager",
+			DeleteInput{Name: "osapi0", Destination: v4.Destination},
+			Result{Destination: v4.Destination, Changed: true},
+			nmWrites(
+				behavior.After(v4),
+				behavior.After(v6),
+				behavior.Wrote(netconfig.KeyfileOf("osapi0"), osapi0Keyfile(v6Route)),
 				behavior.ReadsNone(ListInput{Name: "osapi0"}, Entry{Destination: "203.0.113.0/24"}, "destination"),
 			)...,
 		).

@@ -69,7 +69,25 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"Set the servers of an interface, in its profile of NetworkManager\" is run",
+			args: []string{"node", "dns", "update", "--target", "server1", "--interface-name", "osapi0", "--servers", "9.9.9.9"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   "{\"servers\":[\"9.9.9.9\"]}",
+			},
+		},
+		{
 			name: "when the example \"An interface osapi set\" is run",
+			args: []string{"node", "dns", "delete", "--target", "server1", "--interface-name", "osapi0"},
+			want: commandtest.Request{
+				Method: "DELETE",
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   "{}",
+			},
+		},
+		{
+			name: "when the example \"An interface osapi set, in its profile of NetworkManager\" is run",
 			args: []string{"node", "dns", "delete", "--target", "server1", "--interface-name", "osapi0"},
 			want: commandtest.Request{
 				Method: "DELETE",

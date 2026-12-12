@@ -36,6 +36,15 @@ The behaviors that route calls, and each call that its examples make.
 | └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                                         |
 | · └─ managedfile update | content=&lt;10 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; m… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
 
+## A route, in the profile of NetworkManager (create)
+
+| CALL                    | SENDS                                                                             | GETS                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| route create            | destination=203.0.113.0/24 name=osapi0 via=198.51.100.1                           | changed=true destination=203.0.113.0/24                                        |
+| └─ netconfig get        | name=osapi0                                                                       | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[… | changed=true name=osapi0 part=routes                                           |
+| · └─ managedfile update | content=&lt;20 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0…         |
+
 ## A route osapi already has (create)
 
 | CALL             | SENDS                                                   | GETS                                                                         |
@@ -51,6 +60,15 @@ The behaviors that route calls, and each call that its examples make.
 | └─ netconfig get        | name=osapi0                                                                            | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
 | └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[…      | changed=true name=osapi0 part=routes                                         |
 | · └─ managedfile update | content=&lt;8 lines&gt; metadata=&#123;"domain":"route","interface":"osapi0"&#125; mo… | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
+
+## A new gateway, in the profile of NetworkManager (update)
+
+| CALL                    | SENDS                                                                             | GETS                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| route update            | destination=203.0.113.0/24 metric=10 name=osapi0 via=198.51.100.2                 | changed=true destination=203.0.113.0/24                                           |
+| └─ netconfig get        | name=osapi0                                                                       | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 r… |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[… | changed=true name=osapi0 part=routes                                              |
+| · └─ managedfile update | content=&lt;20 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0…            |
 
 ## One of two routes (delete)
 
@@ -69,6 +87,15 @@ The behaviors that route calls, and each call that its examples make.
 | └─ netconfig get        | name=osapi0                                | name=osapi0 routes=\[&#123;"destination":"203.0.113.0/24","via":"198.51.100… |
 | └─ netconfig delete     | name=osapi0 part=routes                    | changed=true name=osapi0 part=routes                                         |
 | · └─ managedfile delete | path=/etc/netplan/osapi-osapi0-routes.yaml | changed=true path=/etc/netplan/osapi-osapi0-routes.yaml                      |
+
+## One of two routes, in the profile of NetworkManager (delete)
+
+| CALL                    | SENDS                                                                             | GETS                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| route delete            | destination=203.0.113.0/24 name=osapi0                                            | changed=true destination=203.0.113.0/24                                           |
+| └─ netconfig get        | name=osapi0                                                                       | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 r… |
+| └─ netconfig update     | metadata=&#123;"domain":"route","interface":"osapi0"&#125; name=osapi0 routes=\[… | changed=true name=osapi0 part=routes                                              |
+| · └─ managedfile update | content=&lt;20 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0…            |
 
 ## A route osapi does not have (delete)
 

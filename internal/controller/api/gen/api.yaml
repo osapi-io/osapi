@@ -4408,7 +4408,7 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/dns/{interface_name}:
     delete:
-      description: Removes the interface's netplan file and applies what is left. An interface osapi set nothing on does not change.
+      description: Removes the interface's netplan file and applies what is left. On the families with NetworkManager, drops the resolvers from the profile of osapi of the interface, and removes the profile when it has no other part. An interface osapi set nothing on does not change.
       operationId: DeleteNodeDns
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -4538,7 +4538,7 @@ paths:
             interface_name: osapi0
       x-osapi-method: get
     put:
-      description: Writes a netplan file of the interface's own, such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that matches the interface, and applies it. A definition that matches several interfaces, such as cloud-init's all for en*, gives each of them the resolvers. An empty list writes nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP gives, and then an empty list keeps the interface's current ones in the file; an interface with no resolvers yet starts from none. It runs on the Debian family, and elsewhere, and in a container, reports skipped.
+      description: 'Writes a netplan file of the interface''s own, such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that matches the interface, and applies it. A definition that matches several interfaces, such as cloud-init''s all for en*, gives each of them the resolvers. An empty list writes nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP gives, and then an empty list keeps the interface''s current ones in the file; an interface with no resolvers yet starts from none. On the families with NetworkManager, the resolvers go in the profile of osapi of the interface, such as osapi-eth0 in /etc/NetworkManager/system-connections/osapi-eth0.nmconnection for eth0, as ipv4.dns, ipv6.dns and ipv4.dns-search, and override_dhcp sets ignore-auto-dns. NetworkManager takes no DNS of a family that the profile does not configure: a server of that family is refused, and the search domains go on IPv6 when IPv4 has no config. In a container it reports skipped.'
       operationId: PutNodeDns
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6036,7 +6036,7 @@ paths:
       x-osapi-method: list
   /api/node/{hostname}/interface/{name}:
     delete:
-      description: Removes the interface's netplan file and applies what is left. netplan apply leaves the link of a dummy, so delete then deletes the link with ip link delete. An interface osapi does not configure does not change.
+      description: Removes the interface's netplan file and applies what is left. netplan apply leaves the link of a dummy, so delete then deletes the link with ip link delete. On the families with NetworkManager, drops the config part from the profile of osapi of the interface. A profile with no other part goes, and NetworkManager removes the dummy that it made. An interface osapi does not configure does not change.
       operationId: DeleteNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6166,7 +6166,7 @@ paths:
             name: eth0
       x-osapi-method: get
     post:
-      description: 'Writes a netplan file of the interface''s own, such as /etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. type is ethernet, the default, or dummy. An ethernet is an interface the host has, in the netplan section that netplan status gives for it: one the host does not have is not found. A dummy goes under dummy-devices, and netplan apply makes it, so the host need not have it. dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless given, so the interface has only the addresses given. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the config would change each interface the match takes, now and later. An interface osapi already configures does not change: update replaces its config. It runs on the Debian family, and elsewhere, and in a container, reports skipped.'
+      description: 'Writes a netplan file of the interface''s own, such as /etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. type is ethernet, the default, or dummy. An ethernet is an interface the host has, in the netplan section that netplan status gives for it: one the host does not have is not found. A dummy goes under dummy-devices, and netplan apply makes it, so the host need not have it. dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless given, so the interface has only the addresses given. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the config would change each interface the match takes, now and later. On the families with NetworkManager, the config goes in a profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, which nmcli connection load reads and nmcli connection up activates: NetworkManager makes a dummy. An ethernet with a profile of type bond, bridge or VLAN, or a port, is refused. An interface osapi already configures does not change: update replaces its config. In a container it reports skipped.'
       operationId: PostNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6253,7 +6253,7 @@ paths:
             wakeonlan: true
       x-osapi-method: create
     put:
-      description: 'Writes the interface''s netplan file over the one osapi has, as create writes it, and applies it. Without type dummy, the config goes in the section that netplan status gives, which is dummy-devices for a dummy, so a dummy stays a dummy. An interface osapi does not configure is not found: create configures it.'
+      description: 'Writes the interface''s netplan file over the one osapi has, as create writes it, and applies it. Without type dummy, the config goes in the section that netplan status gives, which is dummy-devices for a dummy, so a dummy stays a dummy. On the families with NetworkManager, writes the config part of the profile of osapi of the interface, and loads and activates it. An interface osapi does not configure is not found: create configures it.'
       operationId: PutNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6321,10 +6321,17 @@ paths:
             hostname: web-01
             name: osapi0
             type: dummy
+        - doc: Change the address of an interface, in its profile of NetworkManager
+          input:
+            addresses:
+              - 198.51.100.6/24
+            hostname: web-01
+            name: osapi0
+            type: dummy
       x-osapi-method: update
   /api/node/{hostname}/interface/{name}/route:
     delete:
-      description: Drops the route from the interface's netplan file and applies what is left; the last route removes the file. A route osapi does not have does not change.
+      description: Drops the route from the interface's netplan file, or from its profile of NetworkManager, and applies what is left; the last route removes the netplan file. A route osapi does not have does not change.
       operationId: DeleteNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6459,7 +6466,7 @@ paths:
             name: eth1
       x-osapi-method: list
     post:
-      description: 'Adds the route to the interface''s netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the route would go on each interface the match takes. It runs on the Debian family, and elsewhere, and in a container, reports skipped.'
+      description: 'Adds the route to the interface''s netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface''s own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. An interface the host does not have is not found. An interface that a match defines, such as cloud-init''s all for en*, is refused, because the route would go on each interface the match takes. On the families with NetworkManager, the route goes in the profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it reports skipped.'
       operationId: PostNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -6536,7 +6543,7 @@ paths:
             via: 2001:db8::1
       x-osapi-method: create
     put:
-      description: 'Writes the route over the one osapi has to the same destination, and applies it. A destination osapi has no route to is not found: create adds it.'
+      description: 'Writes the route over the one osapi has to the same destination, in the netplan file or in the profile of NetworkManager of the interface, and applies it. A destination osapi has no route to is not found: create adds it.'
       operationId: PutNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'

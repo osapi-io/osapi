@@ -153,6 +153,8 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/usr/share/netplan"},
 		{Access: Run, Target: "networkctl"},
 	},
+	// nmcli reads the profiles and the devices of NetworkManager.
+	"nmcli":      {{Access: Bus, Target: "org.freedesktop.NetworkManager"}},
 	"resolvectl": {{Access: Bus, Target: "org.freedesktop.resolve1"}},
 	// sshd -T reads its config, for AuthorizedKeysFile.
 	"sshd": {

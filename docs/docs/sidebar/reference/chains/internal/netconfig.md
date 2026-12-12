@@ -39,6 +39,20 @@ The behaviors that netconfig calls, and each call that its examples make.
 | netconfig update      | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0 | changed=true name=osapi0 part=config             |
 | └─ managedfile update | content=&lt;8 lines&gt; mode=0600 path=/etc/netplan/osapi-osapi0.yaml secre…   | changed=true path=/etc/netplan/osapi-osapi0.yaml |
 
+## The dns part of an interface, over the profile of NetworkManager that DHCP configures (update)
+
+| CALL                  | SENDS                                                                                  | GETS                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig update      | dns=&#123;"servers":\["192.0.2.53"]&#125; name=eth0                                    | changed=true name=eth0 part=dns                                        |
+| └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"eth0"&#125;… | changed=true path=/etc/NetworkManager/system-connections/osapi-eth0.n… |
+
+## The config part of a dummy, which NetworkManager makes (update)
+
+| CALL                  | SENDS                                                                             | GETS                                                                   |
+| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig update      | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0    | changed=true name=osapi0 part=config                                   |
+| └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
+
 ## The dns part of a bond, in the section that netplan status gives (update)
 
 | CALL                  | SENDS                                                                        | GETS                                                |
@@ -87,6 +101,13 @@ The behaviors that netconfig calls, and each call that its examples make.
 | --------------------- | ------------------------------------- | -------------------------------------------------- |
 | netconfig delete      | name=eth0 part=dns                    | changed=true name=eth0 part=dns                    |
 | └─ managedfile delete | path=/etc/netplan/osapi-dns-eth0.yaml | changed=true path=/etc/netplan/osapi-dns-eth0.yaml |
+
+## The last part of an interface, whose keyfile goes (delete)
+
+| CALL                  | SENDS                                                               | GETS                                                                   |
+| --------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig delete      | name=eth0 part=dns                                                  | changed=true name=eth0 part=dns                                        |
+| └─ managedfile delete | path=/etc/NetworkManager/system-connections/osapi-eth0.nmconnection | changed=true path=/etc/NetworkManager/system-connections/osapi-eth0.n… |
 
 ## The config part of a dummy (delete)
 

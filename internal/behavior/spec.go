@@ -434,8 +434,8 @@ var Spec = guide.Spec{
 				"method that does not run on each family with no reason, and a reason on a method " +
 				"that runs on each. The integration run on a Linux target skips the method with " +
 				"the reason, and fails a method with no reason.",
-			When: "Only while a provider for a family waits on other work, such as netconfig, " +
-				"which waits on NetworkManager.",
+			When: "Only while a provider for a family waits on other work, such as an issue " +
+				"that adds the provider for the other families.",
 		},
 		{
 			Kind: KindRefine,
