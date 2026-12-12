@@ -22,13 +22,18 @@ package agentprivileged
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/avfs/avfs"
+
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/privileged"
 )
 
 // Deps is what the commands use: the file system, the platform, the user
-// that runs the command, the path of the enabled list, and how to apply
-// the groups of the enabled behaviors to the agent's unit.
+// that runs the command, the path of the enabled list, how to apply the
+// groups of the enabled behaviors to the agent's unit, and the records of
+// a change of the list.
 type Deps struct {
 	FS      avfs.VFS
 	GOOS    string
@@ -38,4 +43,19 @@ type Deps struct {
 	// unit, and restarts the agent when they changed. It reports whether
 	// they changed.
 	Groups func(ctx context.Context, groups []string) (bool, error)
+	// SudoUser is the person who ran the command with sudo, $SUDO_USER.
+	SudoUser func() string
+	// Record writes the journal entry of a change of the list, as the
+	// broker writes one of each request: privileged.Record. The journal
+	// keeps the record on a host that has no connection to the audit log.
+	Record func(e privileged.Entry)
+	// Audit writes the audit entry of a change of the list. It is required:
+	// enable and disable declare Audits. The recorder of the process,
+	// localAudit in cmd, writes nothing on a host that keeps no audit log,
+	// so a change never fails for the log.
+	Audit func(ctx context.Context, e audit.Entry) error
+	// Tracer starts the tracer of the service name, and returns what
+	// stops it, as agent start does.
+	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
+	Logger *slog.Logger
 }

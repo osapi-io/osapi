@@ -49,7 +49,7 @@ var Group = command.Register(command.Define(
 		Fails("no name", NamesInput{}).
 		Fails("an empty name", NamesInput{Names: []string{""}}).
 		Fails("an empty list", NamesInput{Names: []string{}}).
-		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
+		Audits("agent.privileged.enable").
 		Handle(Enable),
 	command.Method[NamesInput, ListOutput]("disable").
 		Short("Disable behaviors, so that the root broker refuses their work").
@@ -60,7 +60,7 @@ var Group = command.Register(command.Define(
 		Fails("no name", NamesInput{}).
 		Fails("an empty name", NamesInput{Names: []string{""}}).
 		Fails("an empty list", NamesInput{Names: []string{}}).
-		NoAudit("runs on an agent host, which keeps no audit log and has no controller.nats to write one with (osapi-io/osapi#1552)").
+		Audits("agent.privileged.disable").
 		Handle(Disable),
 	command.Method[ListInput, ListOutput]("list").
 		Short("List the enabled behaviors, and each behavior that they grant").
