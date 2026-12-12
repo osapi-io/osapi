@@ -217,12 +217,16 @@ func runSuite(
 	return code
 }
 
-// finish is code, or 1 when the SDK's report or the spec proxy found a
-// problem: each request and response went through the spec, and one that
-// broke it fails the run, even when its own test passed.
+// finish deletes the jobs that the suite sent, and is code, or 1 when a
+// job stays, or when the SDK's report or the spec proxy found a problem:
+// each request and response went through the spec, and one that broke it
+// fails the run, even when its own test passed.
 func finish(
 	code int,
 ) int {
+	if deleteJobs() != 0 {
+		code = 1
+	}
 	if reportSDK() != 0 {
 		code = 1
 	}
@@ -600,6 +604,7 @@ func runPrepared(
 		if sig, ok := <-signals; ok {
 			fmt.Fprintf(os.Stderr, "%v: put back the target\n", sig)
 			putBack()
+			deleteJobs()
 			os.Exit(1)
 		}
 	}()
@@ -608,6 +613,7 @@ func runPrepared(
 			t := time.AfterFunc(d-time.Minute, func() {
 				fmt.Fprintln(os.Stderr, "the -timeout is near: put back the target")
 				putBack()
+				deleteJobs()
 			})
 			defer t.Stop()
 		}
