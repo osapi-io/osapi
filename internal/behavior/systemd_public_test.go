@@ -391,7 +391,9 @@ func (s *SystemdPublicTestSuite) TestRootGroup() {
 		want  bool
 	}{
 		{name: "when the group gives root", group: "docker", want: true},
-		{name: "when the group is the last that gives root", group: "admin", want: true},
+		{name: "when the group is the last that gives root", group: "microk8s", want: true},
+		{name: "when the group reaches the daemon of Incus", group: "incus", want: true},
+		{name: "when the group administers Incus", group: "incus-admin", want: true},
 		{name: "when the group does not give root", group: "systemd-journal"},
 	}
 	for _, tc := range tests {
