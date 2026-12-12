@@ -12,9 +12,116 @@ package mocks
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockCheckpoints is a mock of Checkpoints interface.
+type MockCheckpoints struct {
+	ctrl     *gomock.Controller
+	recorder *MockCheckpointsMockRecorder
+	isgomock struct{}
+}
+
+// MockCheckpointsMockRecorder is the mock recorder for MockCheckpoints.
+type MockCheckpointsMockRecorder struct {
+	mock *MockCheckpoints
+}
+
+// NewMockCheckpoints creates a new mock instance.
+func NewMockCheckpoints(ctrl *gomock.Controller) *MockCheckpoints {
+	mock := &MockCheckpoints{ctrl: ctrl}
+	mock.recorder = &MockCheckpointsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockCheckpoints) EXPECT() *MockCheckpointsMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockCheckpoints) Create(ctx context.Context, ifaces []string, timeout time.Duration) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", ctx, ifaces, timeout)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockCheckpointsMockRecorder) Create(ctx, ifaces, timeout any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockCheckpoints)(nil).Create), ctx, ifaces, timeout)
+}
+
+// Destroy mocks base method.
+func (m *MockCheckpoints) Destroy(ctx context.Context, checkpoint string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Destroy", ctx, checkpoint)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Destroy indicates an expected call of Destroy.
+func (mr *MockCheckpointsMockRecorder) Destroy(ctx, checkpoint any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Destroy", reflect.TypeOf((*MockCheckpoints)(nil).Destroy), ctx, checkpoint)
+}
+
+// Rollback mocks base method.
+func (m *MockCheckpoints) Rollback(ctx context.Context, checkpoint string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Rollback", ctx, checkpoint)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Rollback indicates an expected call of Rollback.
+func (mr *MockCheckpointsMockRecorder) Rollback(ctx, checkpoint any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Rollback", reflect.TypeOf((*MockCheckpoints)(nil).Rollback), ctx, checkpoint)
+}
+
+// MockEscalator is a mock of Escalator interface.
+type MockEscalator struct {
+	ctrl     *gomock.Controller
+	recorder *MockEscalatorMockRecorder
+	isgomock struct{}
+}
+
+// MockEscalatorMockRecorder is the mock recorder for MockEscalator.
+type MockEscalatorMockRecorder struct {
+	mock *MockEscalator
+}
+
+// NewMockEscalator creates a new mock instance.
+func NewMockEscalator(ctrl *gomock.Controller) *MockEscalator {
+	mock := &MockEscalator{ctrl: ctrl}
+	mock.recorder = &MockEscalatorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockEscalator) EXPECT() *MockEscalatorMockRecorder {
+	return m.recorder
+}
+
+// Escalate mocks base method.
+func (m *MockEscalator) Escalate(ctx context.Context, behavior, step string, in any) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Escalate", ctx, behavior, step, in)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Escalate indicates an expected call of Escalate.
+func (mr *MockEscalatorMockRecorder) Escalate(ctx, behavior, step, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Escalate", reflect.TypeOf((*MockEscalator)(nil).Escalate), ctx, behavior, step, in)
+}
 
 // MockRunner is a mock of Runner interface.
 type MockRunner struct {

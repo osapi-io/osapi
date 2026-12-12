@@ -594,13 +594,15 @@ mode 0700. The agent changes the files only after that. The rescue puts back
 each file from that copy, with mode 0600, or removes a file that the copy does
 not have. The agent tells the rescue only which files the change touched,
 because two pending jobs can change different files. The rescue accepts only
-names that match `osapi-*.yaml` in `/etc/netplan`, the files that the netconfig
-behavior declares, and refuses a link and a file that is not a regular file. It
-writes its own files, which are the copy of the tried config and its outcome, in
-`/var/lib/osapi/privileged/rescue/<job>`. Root owns `/var/lib/osapi/privileged`
-with mode 0711, so the agent can read the outcome and cannot list or change the
-directory. The rescue refuses to write when a directory on the path is a link,
-is not owned by root, or a group or other users can write it.
+names that match `osapi-*.yaml` in `/etc/netplan`, or `osapi-*.nmconnection` in
+`/etc/NetworkManager/system-connections` on NetworkManager, the files that the
+netconfig behavior declares, and refuses a link and a file that is not a regular
+file. It writes its own files, which are the copy of the tried config and its
+outcome, in `/var/lib/osapi/privileged/rescue/<job>`. Root owns
+`/var/lib/osapi/privileged` with mode 0711, so the agent can read the outcome
+and cannot list or change the directory. The rescue refuses to write when a
+directory on the path is a link, is not owned by root, or a group or other users
+can write it.
 
 The check of a new config also runs as root, in the unit
 `osapi-netplan-check@<job>.service` (`Type=oneshot`,

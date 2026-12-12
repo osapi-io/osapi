@@ -35,10 +35,46 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 type StepsPublicTestSuite struct {
 	suite.Suite
+}
+
+func (s *StepsPublicTestSuite) TestCheckpointStep() {
+	const job = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
+	tests := []struct {
+		name    string
+		job     string
+		file    string
+		want    rescue.CheckpointResult
+		wantErr string
+	}{
+		{name: "when the job keeps no checkpoint, nothing is destroyed", job: job},
+		{name: "when the job made no checkpoint, nothing is destroyed", job: job, file: `""`},
+		{name: "when the job is not an ID, it is refused", job: "../x", wantErr: "../x"},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			if tc.file != "" {
+				s.Require().NoError(fs.MkdirAll(rescue.RescueDir+"/"+job, 0o755))
+				s.Require().NoError(fs.WriteFile(rescue.RescueDir+"/"+job+"/checkpoint",
+					[]byte(tc.file), 0o644))
+			}
+			got, err := netconfig.CheckpointStep(context.Background(), host.Host{FS: fs},
+				rescue.CheckpointInput{Job: tc.job})
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
 }
 
 func TestStepsPublicTestSuite(
