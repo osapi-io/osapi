@@ -18,9 +18,11 @@ type FileDeleteResult struct {
 	// Absolute path of the file.
 	Path string `json:"path,omitempty"`
 
-	// What happened on the host: ok, the operation ran and succeeded; failed, it
-	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
+	// not succeed. skipped: the OS family of the host does not support it.
+	// not_found: a read found no item, which is not a failure. timeout: the host
+	// did not answer, so nobody knows if it ran. pending: a change that can cut
+	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 }
 
@@ -42,9 +44,11 @@ type FileStatus struct {
 	// the controller's confirm.
 	State string `json:"state,omitempty"`
 
-	// What happened on the host: ok, the operation ran and succeeded; failed, it
-	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
+	// not succeed. skipped: the OS family of the host does not support it.
+	// not_found: a read found no item, which is not a failure. timeout: the host
+	// did not answer, so nobody knows if it ran. pending: a change that can cut
+	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 }
 
@@ -65,8 +69,10 @@ type FileUpdateResult struct {
 	// SHA-256 of the content that the file holds.
 	SHA256 string `json:"sha256,omitempty"`
 
-	// What happened on the host: ok, the operation ran and succeeded; failed, it
-	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
+	// not succeed. skipped: the OS family of the host does not support it.
+	// not_found: a read found no item, which is not a failure. timeout: the host
+	// did not answer, so nobody knows if it ran. pending: a change that can cut
+	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 }

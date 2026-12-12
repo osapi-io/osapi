@@ -13,7 +13,9 @@ osapi dsl behavior method get --name sysctl --method update --json  # one method
 
 - `api` and `cli`: whether it is served over REST and has commands.
 - `platforms`: where it runs. On any other platform its methods report
-  `skipped`, which is not a failure.
+  `skipped`, which is not a failure. A read that finds no item on a host reports
+  `not_found` for that host, which is not a failure either. A write or an action
+  on an item that is not there reports `failed`.
 - `root`: the programs it runs as root on the host, through the root broker.
 - `uses` and `used_by`: the behaviors it is built on, and those built on it.
   Calling one that uses others runs those too.

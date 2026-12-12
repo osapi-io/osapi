@@ -36,9 +36,11 @@ type ProcessEntry struct {
 	// Its state, such as running or sleep.
 	State string `json:"state,omitempty"`
 
-	// What happened on the host: ok, the operation ran and succeeded; failed, it
-	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
+	// not succeed. skipped: the OS family of the host does not support it.
+	// not_found: a read found no item, which is not a failure. timeout: the host
+	// did not answer, so nobody knows if it ran. pending: a change that can cut
+	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 
 	// The user that runs it.
@@ -62,8 +64,10 @@ type ProcessResult struct {
 	// Signal is a signal that osapi sends to a process, by its name without SIG.
 	Signal types.Signal `json:"signal,omitzero"`
 
-	// What happened on the host: ok, the operation ran and succeeded; failed, it
-	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// What happened on the host. ok: it ran and succeeded. failed: it ran and did
+	// not succeed. skipped: the OS family of the host does not support it.
+	// not_found: a read found no item, which is not a failure. timeout: the host
+	// did not answer, so nobody knows if it ran. pending: a change that can cut
+	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 }

@@ -895,6 +895,57 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 		},
 		{
+			name:  "a read that found no item is not_found with its message",
+			jobID: "job-nf",
+			setupMocks: func() {
+				mockJobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				mockJobEntry.EXPECT().Value().Return([]byte(
+					`{"id":"job-nf","operation":{"type":"behavior.sysctl.get"},"created":"2024-01-01T00:00:00Z"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-nf").
+					Return(mockJobEntry, nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "status.job-nf.>").
+					Return([]string{
+						"status.job-nf.started.agent1.100",
+						"status.job-nf.not_found.agent1.200",
+					}, nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "responses.job-nf.>").
+					Return([]string{}, nil)
+				startEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				startEntry.EXPECT().Value().Return([]byte(fmt.Sprintf(
+					`{"job_id":"job-nf","event":"started","hostname":"agent1","timestamp":"%s"}`,
+					now,
+				)))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "status.job-nf.started.agent1.100").
+					Return(startEntry, nil)
+				nfEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				nfEntry.EXPECT().Value().Return([]byte(fmt.Sprintf(
+					`{"job_id":"job-nf","event":"not_found","hostname":"agent1","timestamp":"%s","data":{"error":"key \"vm.example\": not found"}}`,
+					now,
+				)))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "status.job-nf.not_found.agent1.200").
+					Return(nfEntry, nil)
+			},
+			expectedStatus: "not_found",
+			expectedError:  `key "vm.example": not found`,
+			agentCount:     1,
+			validateFunc: func(qj *job.QueuedJob) {
+				ws := qj.AgentStates["agent1"]
+				s.Equal(types.AgentJobStatusNotFound, ws.Status)
+				s.Equal(`key "vm.example": not found`, ws.Error)
+				s.False(ws.EndTime.IsZero())
+				s.Equal("agent1", qj.Hostname)
+				s.Require().Len(qj.Timeline, 2)
+				s.Equal("Not found on agent1", qj.Timeline[1].Message)
+				s.Equal(`key "vm.example": not found`, qj.Timeline[1].Error)
+			},
+		},
+		{
 			name:  "multi-agent all skipped sets overall skipped",
 			jobID: "job-allskip",
 			setupMocks: func() {
@@ -2974,6 +3025,186 @@ func (s *JobsPublicTestSuite) TestComputeStatusFromKeyNames() {
 
 			s.Equal(tt.expectedOrderIDs, orderedIDs)
 			tt.validateFunc(statuses)
+		})
+	}
+}
+
+// TestJobStatusOf runs the same rows through the two paths of the status of
+// a job: the list, from the key names, and the status of one job, from the
+// events. The two give one status, by one rule (osapi-io/osapi#2278).
+func (s *JobsPublicTestSuite) TestJobStatusOf() {
+	tests := []struct {
+		name         string
+		hosts        map[string]types.AgentJobStatus
+		validateFunc func(list types.JobStatus, get types.JobStatus)
+	}{
+		{
+			name: "when no host has an event, it is submitted",
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusSubmitted, list)
+				s.Equal(types.JobStatusSubmitted, get)
+			},
+		},
+		{
+			name: "when only the controller has events, it is submitted",
+			hosts: map[string]types.AgentJobStatus{
+				"_api": types.AgentJobStatusSubmitted,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusSubmitted, list)
+				s.Equal(types.JobStatusSubmitted, get)
+			},
+		},
+		{
+			name: "when a host started and one completed, it is processing",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusStarted,
+				"web-02": types.AgentJobStatusCompleted,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusProcessing, list)
+				s.Equal(types.JobStatusProcessing, get)
+			},
+		},
+		{
+			name: "when a host was refused and one completed, it is partial_failure",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusRefused,
+				"web-02": types.AgentJobStatusCompleted,
+				"web-03": types.AgentJobStatusPending,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusPartialFailure, list)
+				s.Equal(types.JobStatusPartialFailure, get)
+			},
+		},
+		{
+			name: "when a host completed and one is pending, it is processing",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusCompleted,
+				"web-02": types.AgentJobStatusPending,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusProcessing, list)
+				s.Equal(types.JobStatusProcessing, get)
+			},
+		},
+		{
+			name: "when a host failed and one is pending, it is processing",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusFailed,
+				"web-02": types.AgentJobStatusPending,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusProcessing, list)
+				s.Equal(types.JobStatusProcessing, get)
+			},
+		},
+		{
+			name: "when the one host is pending, it is processing",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusPending,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusProcessing, list)
+				s.Equal(types.JobStatusProcessing, get)
+			},
+		},
+		{
+			name: "when a host failed and none completed, it is failed",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusFailed,
+				"web-02": types.AgentJobStatusNotFound,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusFailed, list)
+				s.Equal(types.JobStatusFailed, get)
+			},
+		},
+		{
+			name: "when a host completed and the rest skipped or found nothing, it is completed",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusCompleted,
+				"web-02": types.AgentJobStatusSkipped,
+				"web-03": types.AgentJobStatusNotFound,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusCompleted, list)
+				s.Equal(types.JobStatusCompleted, get)
+			},
+		},
+		{
+			name: "when a host found nothing and the rest skipped, it is not_found",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusNotFound,
+				"web-02": types.AgentJobStatusSkipped,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusNotFound, list)
+				s.Equal(types.JobStatusNotFound, get)
+			},
+		},
+		{
+			name: "when each host skipped, it is skipped",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusSkipped,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusSkipped, list)
+				s.Equal(types.JobStatusSkipped, get)
+			},
+		},
+		{
+			name: "when a host has only an event that is not its own, it is submitted",
+			hosts: map[string]types.AgentJobStatus{
+				"web-01": types.AgentJobStatusSubmitted,
+			},
+			validateFunc: func(list types.JobStatus, get types.JobStatus) {
+				s.Equal(types.JobStatusSubmitted, list)
+				s.Equal(types.JobStatusSubmitted, get)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keys := []string{}
+			for host, st := range tc.hosts {
+				keys = append(keys, fmt.Sprintf("status.job-s.%s.%s.1", st, host))
+			}
+
+			_, light := client.ExportComputeStatusFromKeyNames(
+				append([]string{"jobs.job-s"}, keys...),
+			)
+			list := types.JobStatusSubmitted
+			if st, ok := light["job-s"]; ok {
+				list = types.JobStatus(st)
+			}
+
+			record := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+			record.EXPECT().Value().Return([]byte(
+				`{"id":"job-s","operation":{"type":"behavior.sysctl.get"},"created":"2024-01-01T00:00:00Z"}`,
+			))
+			s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", "jobs.job-s").Return(record, nil)
+			s.mockNATSClient.EXPECT().
+				KVKeys(gomock.Any(), "jobs", "status.job-s.>").
+				Return(keys, nil)
+			s.mockNATSClient.EXPECT().
+				KVKeys(gomock.Any(), "jobs", "responses.job-s.>").
+				Return([]string{}, nil)
+			for host, st := range tc.hosts {
+				event := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				event.EXPECT().Value().Return([]byte(fmt.Sprintf(
+					`{"hostname":%q,"event":%q,"timestamp":"2024-01-01T00:00:01Z"}`, host, st,
+				)))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", fmt.Sprintf("status.job-s.%s.%s.1", st, host)).
+					Return(event, nil)
+			}
+			got, err := s.jobsClient.GetJobStatus(s.ctx, "job-s")
+			s.Require().NoError(err)
+
+			tc.validateFunc(list, got.Status)
 		})
 	}
 }

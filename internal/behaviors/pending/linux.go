@@ -22,8 +22,11 @@ package pending
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
@@ -54,12 +57,18 @@ func (l *linux) List(
 	return l.store.List()
 }
 
-// Get is the pending change of job.
+// Get is the pending change of job. A job with no pending change on the host
+// is behavior.ErrNotFound too: the read answers that the host has none.
 func (l *linux) Get(
 	_ context.Context,
 	job string,
 ) (rescue.Change, error) {
-	return l.store.Get(job)
+	c, err := l.store.Get(job)
+	if errors.Is(err, rescue.ErrNotPending) {
+		return c, fmt.Errorf("%w: %w", err, behavior.ErrNotFound)
+	}
+
+	return c, err
 }
 
 // Now is the time of the host.

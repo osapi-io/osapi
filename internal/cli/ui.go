@@ -66,7 +66,7 @@ type ResultRow struct {
 type ErrorEntry struct {
 	Hostname string
 	Message  string
-	Status   string // "err" or "skipped"
+	Status   string // "err", "skipped", "not_found" or "timeout"
 }
 
 // TableResult holds the output of BuildBroadcastTable / BuildMutationTable.
@@ -77,14 +77,15 @@ type TableResult struct {
 }
 
 // resolveStatus computes the compact STATUS value from a ResultRow.
-// Values: ok, changed, skipped, err.
+// Values: ok, changed, skipped, not_found, timeout, err.
 func resolveStatus(
 	r ResultRow,
 ) string {
-	// Check skipped before error. A skipped operation sets an error message,
-	// such as "unsupported on this OS family", but it is not a failure.
-	if r.Status == types.RowStatusSkipped {
-		return string(types.RowStatusSkipped)
+	// Check skipped and not_found before error. A skipped operation sets an
+	// error message, such as "unsupported on this OS family", and a read that
+	// finds no item sets the message of its cause, but neither is a failure.
+	if r.Status == types.RowStatusSkipped || r.Status == types.RowStatusNotFound {
+		return string(r.Status)
 	}
 
 	// A host that did not answer is not failed: nobody knows whether the
@@ -361,6 +362,7 @@ func printSummary(
 		if _, ok := hostStatuses[e.Hostname]; !ok {
 			status := e.Status
 			if status != string(types.RowStatusSkipped) &&
+				status != string(types.RowStatusNotFound) &&
 				status != string(types.RowStatusTimeout) {
 				status = "err"
 			}
@@ -387,6 +389,9 @@ func printSummary(
 	}
 	if n := counts[string(types.RowStatusSkipped)]; n > 0 {
 		parts = append(parts, WarnStyle.Render(fmt.Sprintf("%d skipped", n)))
+	}
+	if n := counts[string(types.RowStatusNotFound)]; n > 0 {
+		parts = append(parts, WarnStyle.Render(fmt.Sprintf("%d not found", n)))
 	}
 	if n := counts[string(types.RowStatusTimeout)]; n > 0 {
 		parts = append(parts, ErrStyle.Render(fmt.Sprintf("%d timeout", n)))
@@ -497,7 +502,7 @@ func statusWeight(
 		return 0
 	case "changed":
 		return 1
-	case string(types.RowStatusSkipped):
+	case string(types.RowStatusSkipped), string(types.RowStatusNotFound):
 		return 2
 	case string(types.RowStatusTimeout):
 		return 3
@@ -535,6 +540,8 @@ func PrintErrors(
 		switch e.Status {
 		case string(types.RowStatusSkipped):
 			outcome, style = "skipped", WarnStyle
+		case string(types.RowStatusNotFound):
+			outcome, style = "not found", WarnStyle
 		case string(types.RowStatusTimeout):
 			outcome = string(types.RowStatusTimeout)
 		}

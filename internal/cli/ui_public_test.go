@@ -41,6 +41,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type UIPublicTestSuite struct {
@@ -1291,6 +1292,13 @@ func (suite *UIPublicTestSuite) TestStatusWeight() {
 			},
 		},
 		{
+			name:   "when not_found returns 2, as skipped",
+			status: "not_found",
+			validateFunc: func(got int) {
+				assert.Equal(suite.T(), 2, got)
+			},
+		},
+		{
 			name:   "when err returns 4",
 			status: "err",
 			validateFunc: func(got int) {
@@ -1341,6 +1349,17 @@ func (suite *UIPublicTestSuite) TestResolveStatus() {
 			row:  cli.ResultRow{Hostname: "h1"},
 			validateFunc: func(got string) {
 				assert.Equal(suite.T(), "ok", got)
+			},
+		},
+		{
+			name: "when a read found no item returns not_found, not err",
+			row: cli.ResultRow{
+				Hostname: "h1",
+				Status:   types.RowStatusNotFound,
+				Error:    ptr.To(`key "a": not found`),
+			},
+			validateFunc: func(got string) {
+				assert.Equal(suite.T(), "not_found", got)
 			},
 		},
 		{
@@ -1408,6 +1427,20 @@ func (suite *UIPublicTestSuite) TestPrintSummary() {
 				assert.Contains(suite.T(), output, "1 ok")
 				assert.Contains(suite.T(), output, "1 skipped")
 				assert.Contains(suite.T(), output, "1 failed")
+			},
+		},
+		{
+			name: "when a read found no item on a host it is counted as not found, not failed",
+			section: cli.Section{
+				Rows: [][]string{{"web-01", "ok", "val"}},
+				Errors: []cli.ErrorEntry{
+					{Hostname: "web-02", Message: `key "a": not found`, Status: "not_found"},
+				},
+			},
+			validateFunc: func(output string) {
+				assert.Contains(suite.T(), output, "2 hosts:")
+				assert.Contains(suite.T(), output, "1 not found")
+				assert.NotContains(suite.T(), output, "failed")
 			},
 		},
 		{
@@ -1572,6 +1605,16 @@ func (suite *UIPublicTestSuite) TestPrintErrors() {
 			},
 			validateFunc: func(output string) {
 				assert.Contains(suite.T(), output, "timeout")
+				assert.NotContains(suite.T(), output, "failed")
+			},
+		},
+		{
+			name: "when a read found no item it is listed as not found, not failed",
+			errors: []cli.ErrorEntry{
+				{Hostname: "web-02", Message: `key "a": not found`, Status: "not_found"},
+			},
+			validateFunc: func(output string) {
+				assert.Contains(suite.T(), output, "not found")
 				assert.NotContains(suite.T(), output, "failed")
 			},
 		},

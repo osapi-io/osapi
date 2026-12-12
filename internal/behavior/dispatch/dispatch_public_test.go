@@ -224,6 +224,26 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			wantBody: `{"job_id":"job-1","results":[{"hostname":"server1","key":"a","status":"ok"}]}`,
 		},
 		{
+			name:   "when a read finds no item on a host, its row is not_found",
+			method: "get",
+			target: "_all",
+			setup: func() {
+				s.jobs.EXPECT().
+					QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"get", kvIn{}).
+					Return("job-1", map[string]*job.Response{
+						"server1": completed("server1", `{"key":"a"}`, nil),
+						"server2": {
+							Hostname: "server2",
+							Status:   types.AgentJobStatusNotFound,
+							Error:    `key "a": not found`,
+						},
+					}, nil)
+			},
+			wantBody: `{"job_id":"job-1","results":[` +
+				`{"hostname":"server1","key":"a","status":"ok"},` +
+				`{"error":"key \"a\": not found","hostname":"server2","status":"not_found"}]}`,
+		},
+		{
 			name:   "when a list is empty, the host's row has only its name and status",
 			method: "list",
 			target: "server1",

@@ -117,15 +117,21 @@ has `osapi.behavior.changed`.
 A span has the error status when its work failed: a failed job, a command that
 failed, or a `job.collect` with no answer. A host that skips a job is not an
 error. Its `job.process` has `job.status` `skipped` and a `job.skipped` event
-with the reason. The `job.process` span of a read that fails with the cause
-`not_found` does not have the error status, because the job tells that the item
-is not on the host. It has `job.status` `failed` and a `job.not_found` event
-with the message. The `behavior.<name>.<method>` span of a read that does not
-find its item does not have the error status either. It has
-`osapi.behavior.outcome` `error` and a `behavior.not_found` event with the
-message in `osapi.behavior.error`. The `job.process` span and the behavior span
-of a write or an action on an item that is not there have the error status,
-because the change did not happen.
+with the reason.
+
+A read that finds no item is not an error either. The job tells that the item is
+not on the host:
+
+- `job.process` has `job.status` `not_found` and a `job.not_found` event with
+  the message. `osapi_jobs_processed_total` counts it with `status="not_found"`.
+- The `behavior.<name>.<method>` span has `osapi.behavior.outcome` `not_found`
+  and a `behavior.not_found` event with the message in `osapi.behavior.error`.
+  `osapi_behavior_calls_total` counts it with
+  `osapi_behavior_outcome="not_found"`.
+
+A write or an action on an item that is not there is an error, because the
+change did not happen. Its `job.process` span and its behavior span have the
+error status, and `job.status` is `failed`.
 
 The health endpoints and the files of the UI have no spans. A probe and the UI
 call them each few seconds, and their traces would hide the traces of the jobs.
