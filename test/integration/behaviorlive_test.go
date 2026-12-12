@@ -60,7 +60,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 	writes := runWrites || os.Getenv("OSAPI_INTEGRATION_WRITE_BEHAVIORS") == "1"
 	count := 0
 	for _, b := range behavior.All() {
-		if !b.CLI {
+		if !b.CLI || !verifies(b) {
 			continue
 		}
 		for _, m := range b.Methods {
@@ -103,7 +103,10 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 			}
 		}
 	}
-	s.NotZero(count)
+	// One behavior can have no refusal that runs live.
+	if verifyBehavior == "" {
+		s.NotZero(count)
+	}
 }
 
 // TestKeyedReads runs each example of each read that names an item, such
@@ -113,7 +116,7 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 func (s *BehaviorSmokeSuite) TestKeyedReads() {
 	writes := runWrites || os.Getenv("OSAPI_INTEGRATION_WRITE_BEHAVIORS") == "1"
 	for _, b := range behavior.All() {
-		if !b.CLI {
+		if !b.CLI || !verifies(b) {
 			continue
 		}
 		for _, m := range b.Methods {
@@ -126,6 +129,7 @@ func (s *BehaviorSmokeSuite) TestKeyedReads() {
 			for _, ex := range m.Examples {
 				ex := s.ownObjects(ex)
 				s.Run(b.Name+" "+m.Name+" "+ex.Doc, func() {
+					defer s.track(b.Name + " " + m.Name + " " + ex.Doc)()
 					switch {
 					case ex.NotLive != "":
 						s.T().Skip("runs on the fake host only: " + ex.NotLive)
