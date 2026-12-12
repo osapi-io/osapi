@@ -22,4 +22,8 @@ package natssetup
 
 // The sample output of the example, which the docs page of the command
 // shows as the CLI prints it.
-var sampleSetup = Output{Host: "localhost", Port: 4222, Namespace: "osapi", Auth: "none"}
+var sampleSetup = Output{
+	URLs:      []string{"tls://localhost:4222"},
+	Namespace: "osapi",
+	Auth:      "none",
+}

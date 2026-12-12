@@ -110,8 +110,7 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 
 	addr := srv.Addr().(*net.TCPAddr)
 	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: addr.IP.String(),
-		Port: addr.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", addr.IP.String(), addr.Port)},
 		Auth: natsclient.AuthOptions{
 			AuthType: natsclient.UserPassAuth, Username: "callout", Password: "pw",
 		},

@@ -32,6 +32,10 @@ osapi nats auth nkey create --out /etc/osapi/nats --print --json       # nkeys; 
 Each writes `osapi-nats.yaml`, the part of the config to merge. Keep
 `operator.nk` and `account.nk` offline.
 
+The controller and each agent connect to the servers in `controller.nats.urls`
+and `agent.nats.urls`: one server, or each server of a cluster. Each URL of a
+list has the same scheme, and `tls://` goes with `tls.enabled: true`.
+
 ## The controller
 
 ```sh

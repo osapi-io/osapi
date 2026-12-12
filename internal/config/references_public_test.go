@@ -59,8 +59,8 @@ func referenceConfig() config.Config {
 	c.Controller.API.Port = 8080
 	c.Controller.API.Security.SigningKeys = []config.SigningKey{{ID: "k1", Key: signingKey}}
 	c.Controller.Client.Security.BearerToken = "token"
-	c.Controller.NATS.Port = 4222
-	c.Agent.NATS.Port = 4222
+	c.Controller.NATS.URLs = []string{"nats://localhost:4222"}
+	c.Agent.NATS.URLs = []string{"nats://localhost:4222"}
 	c.Agent.MaxJobs = 1
 	c.Agent.Conditions = config.AgentConditions{
 		MemoryPressureThreshold: 90, HighLoadMultiplier: 2, DiskPressureThreshold: 90,

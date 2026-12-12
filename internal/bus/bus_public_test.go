@@ -1074,13 +1074,12 @@ func (suite *BusPublicTestSuite) TestBuildSecretsKVConfig() {
 
 func (suite *BusPublicTestSuite) TestConnectionOptions() {
 	conn := config.NATSConnection{
-		Host: "nats.lab",
-		Port: 4222,
+		URLs: []string{"nats://nats.lab:4222"},
 		Auth: config.NATSAuth{Type: "none"},
 	}
 	got, err := bus.ConnectionOptions(conn, "osapi-agent")
 	suite.Require().NoError(err)
-	suite.Equal("nats.lab", got.Host)
+	suite.Equal([]string{"nats://nats.lab:4222"}, got.URLs)
 	suite.Equal("osapi-agent", got.Name)
 	suite.Nil(got.TLS, "plain text when TLS is off")
 

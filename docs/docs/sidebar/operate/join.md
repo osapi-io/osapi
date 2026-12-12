@@ -29,7 +29,8 @@ osapi controller join token create --expires 24h --uses 50 --labels group=web
 The command prints the join string one time. Each agent that joins with it gets
 the labels of the token. The string has the address of NATS, the namespace, the
 fingerprint of the server's certificate, and a bootstrap user that can send the
-join request and nothing else. The address is `controller.join.url`.
+join request and nothing else. The addresses are `controller.join.urls`: one
+server, or each server of a cluster.
 
 ```bash
 osapi controller join token list                # expiry and uses left
@@ -218,7 +219,7 @@ its config with a token that has a use left.
 
 ## Move hosts to a different NATS server
 
-Give NATS a DNS name, and set `controller.join.url` to that name before the
+Give NATS a DNS name, and set `controller.join.urls` to that name before the
 hosts join. Each agent keeps the name of its join in `nats-join.json`. It
 reconnects to NATS with no limit, and it looks up the name again at each
 attempt. Thus NATS can move to a different host with no join, when the new host:
@@ -239,8 +240,8 @@ the old one and then remove the old one.
 A move to a different name, or to a different self-signed certificate, needs a
 join of each host. The controller does not push NATS settings to an agent:
 
-1. Set `controller.join.url` to the new address of NATS, and make a token with a
-   use for each host, and the labels of the hosts:
+1. Set `controller.join.urls` to the new address of NATS, and make a token with
+   a use for each host, and the labels of the hosts:
 
    ```bash
    osapi controller join token create --uses 10 --labels group=web

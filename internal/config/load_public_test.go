@@ -100,7 +100,8 @@ func (s *LoadPublicTestSuite) TestLoad() {
 			body: validConfig(),
 			validateFunc: func(v *viper.Viper, c config.Config) {
 				s.Equal(8080, c.Controller.API.Port)
-				s.Equal("localhost", c.Controller.NATS.Host, "the controller's NATS default")
+				s.Equal([]string{"tls://localhost:4222"}, c.Controller.NATS.URLs,
+					"the controller's NATS default")
 				s.Equal(1, c.NATS.Replicas)
 				s.Equal(1, c.NATS.KV.Replicas)
 				s.Equal(
@@ -314,6 +315,26 @@ func (s *LoadPublicTestSuite) TestLoad() {
 			},
 			wantErr:  `are both "shared"`,
 			wantRule: config.RuleBucket,
+		},
+		{
+			name: "when a NATS URL has a user, the error names only its host",
+			body: validConfig(
+				"  nats:",
+				"    urls:",
+				"      - nats://alice:p@ss@nats-1.example.com:4222",
+			),
+			wantErr:  "controller.nats.urls: the URL of nats-1.example.com:4222 has a user",
+			wantRule: config.RuleURLs,
+		},
+		{
+			name: "when a NATS URL does not parse, its value rule names it",
+			body: validConfig(
+				"  nats:",
+				"    urls:",
+				"      - nats://bad host:4222",
+			),
+			wantErr:  `controller.nats.urls[0] breaks its rule "url"`,
+			wantRule: config.RuleValue,
 		},
 		{
 			name:     "when the extra checks fail",

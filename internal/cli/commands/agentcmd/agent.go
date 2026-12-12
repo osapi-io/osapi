@@ -42,8 +42,7 @@ var Group = command.Register(command.Define(
 		Logs(StartLogs...).
 		Example("--agent-max-jobs 20").
 		Flag(
-			"agent.nats.host",
-			"agent.nats.port",
+			"agent.nats.urls",
 			"agent.nats.client_name",
 			"agent.hostname",
 			"agent.max_jobs",

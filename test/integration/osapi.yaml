@@ -31,8 +31,8 @@ controller:
             - dns:read
             - dns:write
   nats:
-    host: localhost
-    port: 4222
+    urls:
+      - tls://localhost:4222
     client_name: osapi-api-integration
     namespace: ""
     auth:
@@ -132,8 +132,8 @@ nats:
 
 agent:
   nats:
-    host: localhost
-    port: 4222
+    urls:
+      - tls://localhost:4222
     client_name: osapi-agent-integration
     namespace: ""
     auth:

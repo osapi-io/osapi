@@ -289,8 +289,8 @@ func serverEnv() []string {
 		fmt.Sprintf("OSAPI_NATS_SERVER_STORE_DIR=%s", storeDir),
 		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_PORT=%d", apiPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
-		fmt.Sprintf("OSAPI_AGENT_NATS_PORT=%d", natsPort),
+		fmt.Sprintf("OSAPI_CONTROLLER_NATS_URLS=tls://localhost:%d", natsPort),
+		fmt.Sprintf("OSAPI_AGENT_NATS_URLS=tls://localhost:%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_CLIENT_SECURITY_BEARER_TOKEN=%s", token),
 		// PKI is always on: the controller keeps its keys in the suite's
 		// directory. The agent keeps its keys there too, or, under its
@@ -323,7 +323,7 @@ func hostEnv() []string {
 		fmt.Sprintf("OSAPI_NATS_SERVER_PORT=%d", natsPort),
 		fmt.Sprintf("OSAPI_NATS_SERVER_KEY_DIR=%s", keyDirOf(tempDir, "nats")),
 		fmt.Sprintf("OSAPI_NATS_SERVER_URL=tls://localhost:%d", natsPort),
-		fmt.Sprintf("OSAPI_CONTROLLER_NATS_PORT=%d", natsPort),
+		fmt.Sprintf("OSAPI_CONTROLLER_NATS_URLS=tls://localhost:%d", natsPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_API_URL=https://127.0.0.1:%d", apiPort),
 		fmt.Sprintf("OSAPI_CONTROLLER_PKI_KEY_DIR=%s", keyDirOf(tempDir, "controller")),
 		fmt.Sprintf("OSAPI_AGENT_PKI_KEY_DIR=%s", agentKeyDir()),

@@ -31,6 +31,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/big"
 	"net"
@@ -470,8 +471,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(r newResult) {
 				s.Require().NoError(r.err)
 				opts, err := bus.ConnectionOptions(config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: r.cfg.Server.Port,
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", r.cfg.Server.Port)},
 					Auth: config.NATSAuth{Type: "none"},
 					TLS:  config.ClientTLS{Enabled: true, CAFile: r.cfg.Server.TLS.CertFile},
 				}, "test")
@@ -492,8 +492,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(r newResult) {
 				s.Require().NoError(r.err)
 				opts, err := bus.ConnectionOptions(config.NATSConnection{
-					Host: "127.0.0.1",
-					Port: r.cfg.Server.Port,
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", r.cfg.Server.Port)},
 					Auth: config.NATSAuth{Type: "none"},
 				}, "test")
 				s.Require().NoError(err)
@@ -940,8 +939,7 @@ func kvPutGet(
 	value string,
 ) string {
 	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		Host: cfg.Server.Host,
-		Port: cfg.Server.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	})
@@ -976,7 +974,11 @@ func auditEntries(
 	cfg config.NATS,
 	conn config.NATSConnection,
 ) []audit.Entry {
-	conn.Host, conn.Port = cfg.Server.Host, cfg.Server.Port
+	scheme := "nats"
+	if conn.TLS.Enabled {
+		scheme = "tls"
+	}
+	conn.URLs = []string{fmt.Sprintf("%s://%s:%d", scheme, cfg.Server.Host, cfg.Server.Port)}
 	opts, err := bus.ConnectionOptions(conn, "test")
 	require.NoError(t, err)
 	nc, err := bus.Dial(context.Background(), slog.Default(), opts)
@@ -1009,8 +1011,7 @@ func registryKeys(
 	cfg config.NATS,
 ) func() []string {
 	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		Host: cfg.Server.Host,
-		Port: cfg.Server.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	})
@@ -1031,8 +1032,7 @@ func registryVersion(
 	key string,
 ) string {
 	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		Host: cfg.Server.Host,
-		Port: cfg.Server.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 		Name: "test",
 	})

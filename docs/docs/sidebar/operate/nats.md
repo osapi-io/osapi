@@ -110,9 +110,9 @@ Do these steps on the host of NATS and the controller.
          key_file: /etc/osapi/tls/nats.key
    ```
 
-   Set `controller.join.url` to `tls://`. Then the join string has the
-   fingerprint of the certificate, and an agent refuses a server with a
-   different certificate.
+   Give the URLs of `controller.join.urls` the scheme `tls://`. Then the join
+   string has the fingerprint of the certificate, and an agent refuses a server
+   with a different certificate.
 
 1. As an option, encrypt the store on the disk. Do this before the first start
    of NATS, because NATS makes the key only for a store that has no stream.
@@ -278,7 +278,8 @@ osapi nats auth password create --out /etc/osapi/nats --print
          username: controller
          password: <from nats-server.conf>
      join:
-       url: tls://nats.example.com:4222
+       urls:
+         - tls://nats.example.com:4222
        user:
          username: join
          password: <from nats-server.conf>
@@ -358,7 +359,8 @@ Each decision is an entry of the audit log, `nats.connect`.
    ```yaml
    controller:
      join:
-       url: tls://nats.example.com:4222
+       urls:
+         - tls://nats.example.com:4222
        agent_ttl: 1h
        callout:
          issuer_key_file: /etc/osapi/nats/account.nk

@@ -21,14 +21,18 @@
 package install_test
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
+	"github.com/osapi-io/osapi/internal/config"
 )
 
 type LayoutPublicTestSuite struct {
@@ -47,7 +51,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 			creds: true,
 			url:   "https://ops.example.com",
 			validateFunc: func(got string) {
-				s.Contains(got, "url: tls://ops.example.com:4222\n")
+				s.Contains(got, "urls:\n            - tls://ops.example.com:4222\n")
 				s.Contains(got, "signing_key_file: ")
 			},
 		},
@@ -58,7 +62,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 				s.Contains(got, "url: https://ops.example.com\n")
 				s.Contains(got, "tls:\n            enabled: true\n")
 				s.Contains(got, "ui:\n        url: https://ops.example.com\n")
-				s.Contains(got, "join:\n        url: tls://ops.example.com:4222\n")
+				s.Contains(got, "join:\n        urls:\n            - tls://ops.example.com:4222\n")
 			},
 		},
 		{
@@ -118,6 +122,52 @@ func (s *LayoutPublicTestSuite) TestNATSConfig() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.validateFunc(install.NATSConfigBody(tc.url))
+		})
+	}
+}
+
+// TestConfigsPass reads each config that the install writes with no unknown
+// key, and runs the checks of osapi config validate on it, so a key that is
+// renamed or removed fails here.
+func (s *LayoutPublicTestSuite) TestConfigsPass() {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "the config of NATS, with a URL",
+			body: install.NATSConfigBody("https://ops.example.com"),
+		},
+		{
+			name: "the config of the controller, with a URL and the credentials of NATS",
+			body: install.ControllerConfigBody(true, "https://ops.example.com"),
+		},
+		{
+			name: "the config of the controller, with neither",
+			body: install.ControllerConfigBody(false, ""),
+		},
+		{
+			name: "the config of an agent, with labels",
+			body: install.AgentConfigBody(
+				"tls://ops.example.com:4222?token=t",
+				map[string]string{"role": "web"},
+			),
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			s.Require().NoError(os.WriteFile(path, []byte(tc.body), 0o600))
+			file := viper.New()
+			file.SetConfigFile(path)
+			s.Require().NoError(file.ReadInConfig())
+			s.Require().NoError(file.UnmarshalExact(&config.Config{}))
+
+			var c config.Config
+			_, err := config.Read(viper.New(), path, &c)
+			s.Require().NoError(err)
+			s.Empty(config.Problems(&c))
 		})
 	}
 }

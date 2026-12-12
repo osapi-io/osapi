@@ -45,6 +45,8 @@ func (s *DefaultYAMLPublicTestSuite) TestDefaultYAML() {
 	s.Contains(out, "# url: (where a person reaches it; empty shows the bind address)",
 		"a choice of the operator is commented out, with why")
 	s.Contains(out, "back_off:\n      - 30s\n", "a list is a block under its key")
+	// A list of one item is a block too.
+	s.Contains(out, "urls:\n      - tls://localhost:4222\n")
 
 	path := filepath.Join(s.T().TempDir(), "osapi.yaml")
 	s.Require().NoError(os.WriteFile(path, []byte(out), 0o600))

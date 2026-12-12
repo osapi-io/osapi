@@ -286,8 +286,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				defer join.SetNATSFingerprint(
 					func(_ context.Context, opts *natsclient.Options) (string, error) {
 						s.Equal(&natsclient.Options{
-							Host: "hub",
-							Port: 4222,
+							URLs: []string{"tls://hub:4222"},
 							Name: "osapi-join-token",
 							Auth: natsclient.AuthOptions{
 								AuthType: natsclient.UserPassAuth,
@@ -313,8 +312,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.NATS.Server.URL = "tls://[2001:db8::1]"
 				defer join.SetNATSFingerprint(
 					func(_ context.Context, opts *natsclient.Options) (string, error) {
-						s.Equal("2001:db8::1", opts.Host)
-						s.Equal(4222, opts.Port)
+						s.Equal([]string{"tls://[2001:db8::1]:4222"}, opts.URLs)
 
 						return "SHA256:ab", nil
 					},
@@ -328,6 +326,52 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				u, err := url.Parse(got.Join)
 				s.Require().NoError(err)
 				s.Equal("[2001:db8::1]:4222", u.Host)
+			},
+		},
+		{
+			name: "a URL of the list with no host is the error",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.Controller.Join.URLs = []string{
+					"nats://nats-1.example.com:4222",
+					"nats://",
+				}
+				_, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.ErrorContains(err, "controller.join.urls or nats.server.url")
+			},
+		},
+		{
+			name: "a list of servers: the string names each, with one scheme",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.Controller.Join.URLs = []string{
+					"nats://nats-1.example.com:4222",
+					"nats://nats-2.example.com",
+					"nats://[2001:db8::3]:4223",
+				}
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				scheme, servers, _, ok := config.SplitNATSJoin(got.Join)
+				s.Require().True(ok)
+				s.Equal("nats", scheme)
+				s.Equal(
+					[]string{
+						"nats-1.example.com:4222",
+						"nats-2.example.com:4222",
+						"[2001:db8::3]:4223",
+					},
+					servers,
+				)
 			},
 		},
 		{
@@ -583,7 +627,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					return d
 				}
 				_, err := join.Create(ctx, natsDeps(""), in)
-				s.ErrorContains(err, "controller.join.url or nats.server.url")
+				s.ErrorContains(err, "controller.join.urls or nats.server.url")
 			},
 		},
 		{

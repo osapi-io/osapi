@@ -21,7 +21,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 
 	"github.com/spf13/viper"
 )
@@ -126,4 +128,62 @@ func sharedName(
 	}
 
 	return nil
+}
+
+// Hosts are the hosts of the URLs of the connection, in their order. A URL
+// that does not parse has no host here: the validation refuses it.
+func (n NATSConnection) Hosts() []string {
+	hosts := make([]string, 0, len(n.URLs))
+	for _, raw := range n.URLs {
+		if u, err := url.Parse(raw); err == nil {
+			hosts = append(hosts, u.Hostname())
+		}
+	}
+
+	return hosts
+}
+
+// natsURLs returns an error when a list of NATS URLs does not agree: each
+// URL of a connection has one scheme, tls:// goes with its tls.enabled, and
+// a URL has no user and no password, because the credentials are in auth.
+// The URLs of the join have one scheme too, which the join string carries
+// once.
+func (c Config) natsURLs() error {
+	var errs []error
+	for _, l := range []struct {
+		key  string
+		urls []string
+		tls  *bool
+	}{
+		{"controller.nats.urls", c.Controller.NATS.URLs, &c.Controller.NATS.TLS.Enabled},
+		{"agent.nats.urls", c.Agent.NATS.URLs, &c.Agent.NATS.TLS.Enabled},
+		{"controller.join.urls", c.Controller.Join.URLs, nil},
+	} {
+		first := ""
+		for _, raw := range l.urls {
+			u, err := url.Parse(raw)
+			if err != nil {
+				// The url rule of the key reports it.
+				continue
+			}
+			scheme := u.Scheme
+			switch {
+			case u.User != nil:
+				// The error names the host, never the user and the password.
+				errs = append(errs, fmt.Errorf(
+					"%s: the URL of %s has a user: give the credentials in auth", l.key, u.Host))
+			case first != "" && scheme != first:
+				errs = append(errs, fmt.Errorf(
+					"%s: %s has the scheme %s, and the list has %s", l.key, raw, scheme, first))
+			case l.tls != nil && (scheme == "tls") != *l.tls:
+				errs = append(errs, fmt.Errorf(
+					"%s: %s and tls.enabled: %t do not agree", l.key, raw, *l.tls))
+			}
+			if first == "" {
+				first = scheme
+			}
+		}
+	}
+
+	return errors.Join(errs...)
 }

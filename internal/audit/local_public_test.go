@@ -23,6 +23,7 @@ package audit_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"sync"
@@ -87,8 +88,7 @@ func localConfig() config.Config {
 	var c config.Config
 	c.NATS.Audit.Stream = "AUDIT"
 	c.NATS.Audit.Subject = "audit"
-	c.Controller.NATS.Host = "127.0.0.1"
-	c.Controller.NATS.Port = 1
+	c.Controller.NATS.URLs = []string{"nats://127.0.0.1:1"}
 	c.Controller.NATS.TLS.Enabled = true
 	c.Controller.NATS.TLS.CAFile = "/no/such/nats.crt"
 
@@ -131,7 +131,7 @@ func (s *LocalPublicTestSuite) auditNATS() int {
 	s.Require().True(ns.ReadyForConnections(5 * time.Second))
 
 	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: "127.0.0.1", Port: port,
+		URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth}, Name: "test",
 	})
 	s.Require().NoError(nc.Connect(context.Background()))
@@ -186,7 +186,9 @@ func (s *LocalPublicTestSuite) TestWrite() {
 			controller: true,
 			setup: func(c *config.Config, timeout *time.Duration) {
 				c.Controller.NATS.TLS.Enabled = false
-				c.Controller.NATS.Port = s.silentNATS()
+				c.Controller.NATS.URLs = []string{
+					fmt.Sprintf("nats://127.0.0.1:%d", s.silentNATS()),
+				}
 				*timeout = 100 * time.Millisecond
 			},
 			validateFunc: func(err error, logs string) {
@@ -199,7 +201,7 @@ func (s *LocalPublicTestSuite) TestWrite() {
 			controller: true,
 			setup: func(c *config.Config, _ *time.Duration) {
 				c.Controller.NATS.TLS.Enabled = false
-				c.Controller.NATS.Port = s.auditNATS()
+				c.Controller.NATS.URLs = []string{fmt.Sprintf("nats://127.0.0.1:%d", s.auditNATS())}
 			},
 			validateFunc: func(err error, logs string) {
 				s.NoError(err)

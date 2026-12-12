@@ -23,6 +23,7 @@ package natsrevoke_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"os"
@@ -205,8 +206,7 @@ func (s *NatsRevokePublicTestSuite) system(
 ) *natsclient.Client {
 	addr := srv.Addr().(*net.TCPAddr)
 	c := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: addr.IP.String(),
-		Port: addr.Port,
+		URLs: []string{fmt.Sprintf("nats://%s:%d", addr.IP.String(), addr.Port)},
 		Auth: natsclient.AuthOptions{
 			AuthType:  natsclient.CredsAuth,
 			CredsFile: filepath.Join(s.dir, natsauth.SystemCredsFile),

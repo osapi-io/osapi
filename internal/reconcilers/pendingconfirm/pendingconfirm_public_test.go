@@ -22,6 +22,7 @@ package pendingconfirm_test
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"sync"
@@ -79,7 +80,7 @@ func (s *PendingConfirmPublicTestSuite) startNATS() *natsclient.Client {
 	s.T().Cleanup(ns.Shutdown)
 	s.Require().True(ns.ReadyForConnections(5 * time.Second))
 	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
-		Host: "127.0.0.1", Port: port,
+		URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
 		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth}, Name: "test",
 	})
 	s.Require().NoError(nc.Connect(context.Background()))

@@ -66,20 +66,21 @@ func Close(
 }
 
 // ConnectionOptions are the options of a connection to NATS from conn: its
-// host, port, auth and TLS, with name. It is an error when conn's TLS does
-// not load: the connection does not fall back to plain text.
+// URLs, auth and TLS, with name. nats.go connects to one of the URLs, and
+// moves to a different server of a cluster when its server stops. It is an
+// error when conn's TLS does not load: the connection does not fall back to
+// plain text.
 func ConnectionOptions(
 	conn config.NATSConnection,
 	name string,
 ) (*natsclient.Options, error) {
-	tlsConfig, err := conn.TLS.Dial(conn.Host)
+	tlsConfig, err := conn.TLS.Dial(conn.Hosts()...)
 	if err != nil {
 		return nil, fmt.Errorf("nats tls: %w", err)
 	}
 
 	return &natsclient.Options{
-		Host: conn.Host,
-		Port: conn.Port,
+		URLs: conn.URLs,
 		Auth: AuthOptions(conn.Auth),
 		Name: name,
 		TLS:  tlsConfig,

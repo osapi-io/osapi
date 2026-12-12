@@ -38,8 +38,7 @@ var Defaults = config.Controller{
 		TLS: config.ServerTLS{Enabled: true},
 	},
 	NATS: config.NATSConnection{
-		Host:       "localhost",
-		Port:       4222,
+		URLs:       []string{"tls://localhost:4222"},
 		ClientName: "osapi-controller",
 		Namespace:  "osapi",
 		Auth:       config.NATSAuth{Type: "none"},

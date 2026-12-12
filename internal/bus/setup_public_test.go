@@ -23,6 +23,7 @@ package bus_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"testing"
@@ -307,8 +308,7 @@ func (s *SetupPublicTestSuite) TestPrepare() {
 			}
 
 			tt.validateFunc(bus.Prepare(context.Background(), slog.Default(), &natsclient.Options{
-				Host: "127.0.0.1",
-				Port: port,
+				URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", port)},
 				Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
 				Name: "test",
 			}, "test", fullNATS()))
