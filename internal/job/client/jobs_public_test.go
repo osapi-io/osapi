@@ -28,6 +28,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -2549,6 +2551,45 @@ func (s *JobsPublicTestSuite) TestRetryJob() {
 			tt.validateFunc(s.jobsClient.RetryJob(s.ctx, tt.jobID, tt.target))
 		})
 	}
+}
+
+// TestJobKeys: the list of the jobs, the summary of the queue and their
+// copies read the keys of the jobs bucket one at a time, so the reads do
+// not pass what the connection to NATS holds.
+func (s *JobsPublicTestSuite) TestJobKeys() {
+	const calls = 4
+	var now, most atomic.Int32
+	s.mockNATSClient.EXPECT().
+		KVKeys(gomock.Any(), "jobs").
+		DoAndReturn(func(context.Context, string, ...string) ([]string, error) {
+			n := now.Add(1)
+			defer now.Add(-1)
+			for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+			}
+			time.Sleep(20 * time.Millisecond)
+
+			return []string{}, nil
+		}).
+		Times(calls * 2)
+	s.mockNATSClient.EXPECT().
+		StreamInfo(gomock.Any(), gomock.Any()).
+		Return(nil, errors.New("stream not found")).
+		Times(calls)
+
+	var wg sync.WaitGroup
+	for range calls {
+		wg.Go(func() {
+			_, err := s.jobsClient.ListJobs(s.ctx, "", 10, 0, nil)
+			s.NoError(err)
+		})
+		wg.Go(func() {
+			_, err := s.jobsClient.GetQueueSummary(s.ctx)
+			s.NoError(err)
+		})
+	}
+	wg.Wait()
+
+	s.Equal(int32(1), most.Load())
 }
 
 func (s *JobsPublicTestSuite) TestGetQueueSummary() {
