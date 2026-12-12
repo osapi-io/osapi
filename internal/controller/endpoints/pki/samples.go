@@ -51,7 +51,7 @@ var (
 	}
 	sampleStarted         = time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	sampleRotationStarted = Rotation{
-		Current:   "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
+		Current:   "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 		Next:      "SHA256:9c2e41b07d3a8f6e5c4b3a2918f7e6d5c4b3a29180f7e6d5c4b3a2918f7e6d5c",
 		StartedAt: sampleStarted,
 		SwitchBy:  sampleStarted.Add(24 * time.Hour),

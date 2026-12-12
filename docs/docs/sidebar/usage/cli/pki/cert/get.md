@@ -27,7 +27,7 @@ $ osapi pki cert get --name api
   [38;2;10;143;176mNames:[0m          localhost, controller.example.com, 127.0.0.1
   [38;2;10;143;176mExpires:[0m        2031-11-25 12:00:00
   [38;2;10;143;176mDays left:[0m      1825
-  [38;2;10;143;176mFingerprint:[0m    SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a
+  [38;2;10;143;176mFingerprint:[0m    SHA256:6a0e2c4b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a2c
   [38;2;10;143;176mKey:[0m            ECDSA P-256
   [38;2;10;143;176mSignature:[0m      ECDSA-SHA256
   [38;2;10;143;176mFIPS approved:[0m  yes
@@ -45,7 +45,7 @@ With `--json`, the command prints:
   "names": ["localhost", "controller.example.com", "127.0.0.1"],
   "expires": "2031-11-25T12:00:00Z",
   "days_left": 1825,
-  "fingerprint": "SHA256:1f53dea6b0c3e2f9a8d4c71e5b6a0f2d9c8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a",
+  "fingerprint": "SHA256:6a0e2c4b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a2c",
   "key": "ECDSA P-256",
   "signature": "ECDSA-SHA256",
   "fips_approved": true
