@@ -36,9 +36,13 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
 
-// SumInput is the input of the sum step: the path of a file.
+// SumInput is the input of the sum step: the path of a file, and the
+// SHA-256 to match its content with.
 type SumInput struct {
 	Path string `json:"path"`
+	// Match is the SHA-256, in hex, that the content should have, or empty.
+	// A path of behavior.RootOnlyReads needs it.
+	Match string `json:"match"`
 }
 
 // SumResult is the output of the sum step. It has no content of the file:
@@ -49,8 +53,11 @@ type SumResult struct {
 	Exists bool `json:"exists"`
 	// Dir is true when the path is a directory.
 	Dir bool `json:"dir"`
-	// SHA256 is the SHA-256 of the content, in hex, for a file.
+	// SHA256 is the SHA-256 of the content, in hex, for a file that is
+	// not at a path of behavior.RootOnlyReads.
 	SHA256 string `json:"sha256,omitempty"`
+	// Matches is true when the content has the SHA-256 of Match.
+	Matches bool `json:"matches"`
 	// Mode is the permissions of a file, in octal, such as 0600.
 	Mode string `json:"mode,omitempty"`
 	// UID and GID own a file.
@@ -61,12 +68,22 @@ type SumResult struct {
 // sumPattern is an absolute path, as the write step of managedfile takes it.
 const sumPattern = "/[A-Za-z0-9@%+=:,._/-]{0,1000}"
 
+// matchPattern is a SHA-256 in hex, or none.
+const matchPattern = "([0-9a-f]{64})?"
+
+// ErrRootOnly is the error of the sum step for a path that only root can
+// read, with no SHA-256 to match.
+var ErrRootOnly = errors.New(
+	"only root can read the path: the step gives only whether it matches a SHA-256",
+)
+
 // sumStep is the read step of file. A deployed file can be one that only
 // root reads, so get compares it with its record as root.
 func sumStep() behavior.Option {
 	return behavior.Privileged("sum", SumStep).
 		Describe("Read whether a file is there, the SHA-256 of its content, its mode and its owner").
 		Arg("path", sumPattern).
+		Arg("match", matchPattern).
 		Needs("CAP_DAC_READ_SEARCH").
 		Read()
 }
@@ -78,19 +95,34 @@ func SumStep(
 	h host.Host,
 	in SumInput,
 ) (SumResult, error) {
-	return sum(h, in.Path)
+	return sum(h, in.Path, in.Match)
 }
 
 // writes are the paths that file writes, as path.Match patterns. The sum
 // step reads only these paths, as the write step writes only these.
 var writes = []string{"*"}
 
-// sum is what SumStep reads, from the filesystem of h: only a path that
-// writes holds, and a directory or a regular file, never a link.
+// sum is what SumStep reads, from the filesystem of h: only a clean path that
+// writes holds, with no link in it, and a directory or a regular file. Of a path of
+// behavior.RootOnlyReads, it gives only whether the content matches match,
+// and never the SHA-256, so the hash of such a file does not leave root.
 func sum(
 	h host.Host,
 	path string,
+	match string,
 ) (SumResult, error) {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return SumResult{}, fmt.Errorf("%q is not an absolute, clean path", path)
+	}
+	// With no link in a directory of the path, the path is the file that
+	// the step reads, so RootOnly checks the file itself.
+	if err := noLink(h.FS, filepath.Dir(path)); err != nil {
+		return SumResult{}, err
+	}
+	rootOnly := behavior.RootOnly(path)
+	if rootOnly && match == "" {
+		return SumResult{}, fmt.Errorf("%s: %w", path, ErrRootOnly)
+	}
 	if !inWrites(path) {
 		return SumResult{}, fmt.Errorf("%s: not a path that file writes", path)
 	}
@@ -113,14 +145,37 @@ func sum(
 	}
 
 	st := h.FS.ToSysStat(info)
+	out := SumResult{
+		Exists:  true,
+		Matches: match != "" && digest == match,
+		Mode:    fmt.Sprintf("%04o", info.Mode().Perm()),
+		UID:     st.Uid(),
+		GID:     st.Gid(),
+	}
+	if !rootOnly {
+		out.SHA256 = digest
+	}
 
-	return SumResult{
-		Exists: true,
-		SHA256: digest,
-		Mode:   fmt.Sprintf("%04o", info.Mode().Perm()),
-		UID:    st.Uid(),
-		GID:    st.Gid(),
-	}, nil
+	return out, nil
+}
+
+// ErrLink is the error of the sum step for a path with a link in it.
+var ErrLink = errors.New("a link: the step reads no path through a link")
+
+// noLink refuses dir when it, or a directory above it, is a link. A part
+// that is not there, or that the step cannot stat, is no link: the read of
+// the file under it then finds nothing or fails.
+func noLink(
+	vfs avfs.VFS,
+	dir string,
+) error {
+	for p := dir; p != "/"; p = filepath.Dir(p) {
+		if info, err := vfs.Lstat(p); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%s: %w", p, ErrLink)
+		}
+	}
+
+	return nil
 }
 
 // streamer is the filesystem of a root step, which opens a file to read
@@ -154,17 +209,19 @@ func hashFile(
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// read is what the sum step reads of path: through the root broker when the
-// host has one, else as the agent.
+// read is what the sum step reads of path, with the SHA-256 to match:
+// through the root broker when the host has one, else as the agent.
 func (l *linux) read(
 	ctx context.Context,
 	path string,
+	match string,
 ) (SumResult, error) {
 	if l.h.Escalator == nil {
-		return sum(l.h, path)
+		return sum(l.h, path, match)
 	}
 
-	return host.Escalate[SumResult](ctx, l.h, Behavior.Name, "sum", SumInput{Path: path})
+	return host.Escalate[SumResult](ctx, l.h, Behavior.Name, "sum",
+		SumInput{Path: path, Match: match})
 }
 
 // inWrites reports whether path matches a pattern of writes.

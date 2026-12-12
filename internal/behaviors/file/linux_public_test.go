@@ -23,6 +23,7 @@ package file_test
 import (
 	"context"
 	"errors"
+	"path"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -304,13 +305,17 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 		onDisk string
 		dir    bool
 		noRead bool
+		// path is the path of the file, /etc/a when it is empty.
+		path string
 		// noAccounts makes /etc/passwd a directory, so the read of the
 		// accounts fails.
 		noAccounts bool
 		record     managedfile.Record
 		recordErr  error
 		wantState  string
-		wantErr    string
+		// wantSHA is the SHA-256 of the status, checked when path is set.
+		wantSHA string
+		wantErr string
 	}{
 		{
 			name:   "when the file changed after the deploy it drifted",
@@ -445,6 +450,28 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			wantState: file.Drifted,
 		},
 		{
+			name:   "when a deployed file that only root can read matches the record, it is in sync",
+			path:   "/etc/ssl/private/a.key",
+			onDisk: "changed by hand\n",
+			record: managedfile.Record{
+				SHA256: changedSum,
+				Mode:   "0644",
+				Owner:  "root",
+				Group:  "root",
+			},
+			wantState: file.InSync,
+			wantSHA:   changedSum,
+		},
+		{
+			name:   "when a deployed file that only root can read changed, it drifted, with no SHA-256",
+			path:   "/etc/ssl/private/a.key",
+			onDisk: "changed by hand\n",
+			record: managedfile.Record{
+				SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
+			},
+			wantState: file.Drifted,
+		},
+		{
 			name:      "when the record cannot be read it fails",
 			recordErr: managedfile.ErrUnreadable,
 			wantErr:   "record unreadable",
@@ -461,19 +488,24 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				s.Require().NoError(fs.WriteFile("/etc/passwd", []byte(statusPasswd), 0o644))
 			}
 			s.Require().NoError(fs.WriteFile("/etc/group", []byte(statusGroup), 0o644))
+			p := tc.path
+			if p == "" {
+				p = "/etc/a"
+			}
+			s.Require().NoError(fs.MkdirAll(path.Dir(p), 0o755))
 			if tc.onDisk != "" {
-				s.Require().NoError(fs.WriteFile("/etc/a", []byte(tc.onDisk), 0o644))
+				s.Require().NoError(fs.WriteFile(p, []byte(tc.onDisk), 0o644))
 			}
 			if tc.dir {
-				s.Require().NoError(fs.MkdirAll("/etc/a", 0o755))
+				s.Require().NoError(fs.MkdirAll(p, 0o755))
 			}
-			s.files.EXPECT().Read(gomock.Any(), "/etc/a").Return(tc.record, tc.recordErr)
+			s.files.EXPECT().Read(gomock.Any(), p).Return(tc.record, tc.recordErr)
 			// Only a path that osapi does not manage is looked at as the
 			// agent. A deployed path goes to the sum step, which reads as root.
 			if (tc.recordErr == nil && tc.record.Undeployed) ||
 				errors.Is(tc.recordErr, managedfile.ErrNotManaged) {
 				s.files.EXPECT().
-					Exists(gomock.Any(), "/etc/a").
+					Exists(gomock.Any(), p).
 					Return(tc.onDisk != "" || tc.dir, nil)
 			}
 			var vfs avfs.VFS = fs
@@ -494,7 +526,7 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				vfs = broken
 			}
 			got, err := file.NewLinux(s.objects, s.files, vfs, nil, nil).
-				Status(context.Background(), "/etc/a")
+				Status(context.Background(), p)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -504,6 +536,9 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 			s.Equal(tc.wantState, got.State)
 			if tc.wantState == file.Unmanaged {
 				s.Empty(got.SHA256)
+			}
+			if tc.path != "" {
+				s.Equal(tc.wantSHA, got.SHA256)
 			}
 		})
 	}
