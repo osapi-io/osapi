@@ -21,19 +21,14 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
-	"encoding/pem"
-	"errors"
-	"fmt"
-	"io/fs"
-	"log/slog"
 	"path/filepath"
 
 	"github.com/avfs/avfs"
 
-	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/controllerkey"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -42,149 +37,44 @@ import (
 // it beside EnrolledControllerKey, so that it still has it after a restart.
 const EnrolledControllerNextKey = "enrolled-controller.next.pub"
 
+// controllerKeyMode is the mode of each file of a controller key that the
+// agent keeps.
+const controllerKeyMode = 0o640
+
+// keyFollower is the follower of the controller's key of the agent, with
+// its files in keyDir. The agent has no audit log, so each write of a key
+// file has its span only.
+func (a *Agent) keyFollower(
+	keyDir string,
+) controllerkey.Follower {
+	return controllerkey.Follower{
+		Log:         a.pkiLogger,
+		FS:          a.appFs,
+		Keys:        a.pkiManager,
+		Record:      a.jobClient,
+		CurrentFile: filepath.Join(keyDir, EnrolledControllerKey),
+		NextFile:    filepath.Join(keyDir, EnrolledControllerNextKey),
+		Mode:        controllerKeyMode,
+		Pending:     audit.Pending{Log: a.pkiLogger},
+	}
+}
+
 // loadNextControllerKey loads the next controller key that an earlier run
 // saved, when there is one.
 func (a *Agent) loadNextControllerKey(
 	keyDir string,
 ) error {
-	pubPEM, err := avfs.ReadFile(a.appFs, filepath.Join(keyDir, EnrolledControllerNextKey))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read %s: %w", EnrolledControllerNextKey, err)
-	}
-	key, err := pki.ParsePublicKeyPEM(pubPEM)
-	if err != nil {
-		return fmt.Errorf("parse %s: %w", EnrolledControllerNextKey, err)
-	}
-	a.pkiManager.SetNextControllerPublicKey(key)
-
-	return nil
+	return a.keyFollower(keyDir).LoadNext()
 }
 
 // followControllerKey follows the rotation of the controller's key, from
-// the record in the state bucket, at each heartbeat:
-//
-//   - a record that the current key signed, with a next key, is a rotation
-//     that started: the agent keeps the next key, and accepts jobs that it
-//     signs, and the registration reports it, which the controller waits for
-//   - a record that the next key signed, with it as the current key, is the
-//     switch: the next key becomes the current one, and the old one stays
-//     as the previous one, which verifies the jobs that it signed before
-//
-// A record that no key of the agent signed changes nothing: an agent that
-// missed the whole rotation needs a new admission, and the log says so.
+// the record in the state bucket, at each heartbeat
+// (controllerkey.Follower.Follow). The registration reports the next key,
+// which the controller waits for.
 func (a *Agent) followControllerKey(
 	ctx context.Context,
 ) {
-	current := a.pkiManager.ControllerPublicKey()
-	if len(current) == 0 {
-		return
-	}
-	rec, ok, err := a.jobClient.ControllerKey(ctx)
-	if err != nil {
-		a.pkiLogger.Warn(
-			"failed to read the controller key record",
-			slog.String("error", err.Error()),
-		)
-
-		return
-	}
-	if !ok {
-		return
-	}
-	next := a.pkiManager.NextControllerPublicKey()
-	switch {
-	case bytes.Equal(rec.Current, current) && rec.SignedBy(current):
-		a.takeNextControllerKey(ctx, rec, next)
-	case len(next) > 0 && bytes.Equal(rec.Current, next) && rec.SignedBy(next):
-		a.switchControllerKey(ctx, next)
-	case !bytes.Equal(rec.Current, current):
-		a.pkiLogger.Warn(
-			"the controller signs with a key that this agent does not have: it "+
-				"rotated its key while the agent was away; admit the machine again",
-			slog.String("controller_key", pki.FingerprintOf(rec.Current)),
-			slog.String("agent_has", pki.FingerprintOf(current)),
-		)
-	}
-}
-
-// takeNextControllerKey keeps the next key of rec, or drops a next key that
-// the record no longer has: a rotation that a later record replaced.
-func (a *Agent) takeNextControllerKey(
-	ctx context.Context,
-	rec pki.ControllerKeyRecord,
-	next ed25519.PublicKey,
-) {
-	keyDir := a.appConfig.Agent.PKI.KeyDir
-	path := filepath.Join(keyDir, EnrolledControllerNextKey)
-	if !rec.Rotating() {
-		if len(next) == 0 {
-			return
-		}
-		if err := a.appFs.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			a.pkiLogger.Warn(
-				"failed to remove the next controller key",
-				slog.String("error", err.Error()),
-			)
-
-			return
-		}
-		a.pkiManager.SetNextControllerPublicKey(nil)
-
-		return
-	}
-	if bytes.Equal(rec.Next, next) {
-		return
-	}
-	if err := writeControllerKey(ctx, a.appFs, path, rec.Next); err != nil {
-		a.pkiLogger.Warn(
-			"failed to keep the next controller key",
-			slog.String("error", err.Error()),
-		)
-
-		return
-	}
-	a.pkiManager.SetNextControllerPublicKey(rec.Next)
-	a.pkiLogger.Info(
-		"the controller rotates its key: keeping its next key",
-		slog.String("next", pki.FingerprintOf(rec.Next)),
-	)
-}
-
-// switchControllerKey makes next the controller key, after the controller
-// switched to it.
-func (a *Agent) switchControllerKey(
-	ctx context.Context,
-	next ed25519.PublicKey,
-) {
-	keyDir := a.appConfig.Agent.PKI.KeyDir
-	if err := writeControllerKey(
-		ctx,
-		a.appFs,
-		filepath.Join(keyDir, EnrolledControllerKey),
-		next,
-	); err != nil {
-		a.pkiLogger.Warn(
-			"failed to keep the controller's new key",
-			slog.String("error", err.Error()),
-		)
-
-		return
-	}
-	a.pkiManager.RotateControllerKey(next)
-	if err := a.appFs.Remove(filepath.Join(keyDir, EnrolledControllerNextKey)); err != nil &&
-		!errors.Is(err, fs.ErrNotExist) {
-		a.pkiLogger.Warn(
-			"failed to remove the next controller key",
-			slog.String("error", err.Error()),
-		)
-	}
-	a.pkiLogger.Info(
-		"the controller switched to its new key",
-		slog.String("controller_key", pki.FingerprintOf(next)),
-	)
+	a.keyFollower(a.appConfig.Agent.PKI.KeyDir).Follow(ctx)
 }
 
 // controllerKeys are the fingerprints of the controller keys that the agent
@@ -213,10 +103,5 @@ func writeControllerKey(
 	path string,
 	key ed25519.PublicKey,
 ) error {
-	pubPEM := pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
-	if err := atomicfile.Write(ctx, fsys, path, pubPEM, 0o640); err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-
-	return nil
+	return controllerkey.Write(ctx, fsys, path, key, controllerKeyMode)
 }

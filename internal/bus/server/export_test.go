@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/avfs/avfs"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
@@ -90,4 +91,18 @@ func ExportWait(
 	what string,
 ) {
 	(&Server{log: log}).wait(ctx, done, what)
+}
+
+// SetFollowInterval replaces the time between two reads of the record of
+// the controller's key.
+func SetFollowInterval(
+	d time.Duration,
+) {
+	followInterval = d
+}
+
+// ResetFollowInterval puts back the time between two reads of the record of
+// the controller's key.
+func ResetFollowInterval() {
+	followInterval = 10 * time.Second
 }

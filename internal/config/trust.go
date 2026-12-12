@@ -105,6 +105,24 @@ func NATSTLSDir(
 	return filepath.Join(keyDir, "tls")
 }
 
+// NATSControllerKey is the public key of the controller that osapi's NATS
+// server trusts: controller.pub in its key directory. The install copies it
+// from the controller.
+func NATSControllerKey(
+	keyDir string,
+) string {
+	return filepath.Join(keyDir, "controller.pub")
+}
+
+// NATSControllerNextKey is the key that the controller switches to during a
+// rotation of its key, which osapi's NATS server keeps beside
+// NATSControllerKey.
+func NATSControllerNextKey(
+	keyDir string,
+) string {
+	return filepath.Join(keyDir, "controller.next.pub")
+}
+
 // IsNATSJoin is whether s is a join string over NATS, nats:// or tls://.
 // The agent joins over NATS only with such a string. An osapi:// join goes
 // through the API of the controller, and gives the agent no NATS settings.

@@ -240,3 +240,43 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 		})
 	}
 }
+
+func (s *TrustPublicTestSuite) TestNATSControllerKey() {
+	tests := []struct {
+		name   string
+		keyDir string
+		want   string
+	}{
+		{
+			name:   "when the key directory is set, the key is controller.pub in it",
+			keyDir: "/var/lib/osapi/nats/pki",
+			want:   "/var/lib/osapi/nats/pki/controller.pub",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, config.NATSControllerKey(tc.keyDir))
+		})
+	}
+}
+
+func (s *TrustPublicTestSuite) TestNATSControllerNextKey() {
+	tests := []struct {
+		name   string
+		keyDir string
+		want   string
+	}{
+		{
+			name:   "when the key directory is set, the next key is controller.next.pub in it",
+			keyDir: "/var/lib/osapi/nats/pki",
+			want:   "/var/lib/osapi/nats/pki/controller.next.pub",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, config.NATSControllerNextKey(tc.keyDir))
+		})
+	}
+}

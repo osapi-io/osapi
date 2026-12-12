@@ -136,8 +136,12 @@ func RolePermissions(
 			p.admin(s)
 		}
 		p.kv(n.registry)
+		// The embedded server reads the record of the controller's key in
+		// the state bucket. It writes nothing there.
+		p.consume(kvStream(n.state))
 		// The embedded server writes the audit entry of the JetStream key
-		// that it makes at its first start.
+		// that it makes at its first start, and of each key file that it
+		// keeps.
 		p.add("", n.auditSubject, ".>")
 	default:
 		return Permissions{}, fmt.Errorf("%w: %q", ErrRole, role)

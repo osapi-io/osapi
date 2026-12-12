@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controllerkey"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsauth"
 )
@@ -70,6 +71,10 @@ type Server struct {
 	// deregistered. Both are nil while no heartbeat runs.
 	hbCancel context.CancelFunc
 	hbDone   chan struct{}
+	// follower follows the rotation of the controller's key while the
+	// heartbeat runs, when followKey is true.
+	follower  controllerkey.Follower
+	followKey bool
 }
 
 // New starts the embedded NATS server that cfg.Server describes, connects to
@@ -168,12 +173,16 @@ func New(
 		slog.String("auth.type", sc.Auth.Type),
 	)
 
+	follower, followKey := keyFollower(log, sc, cfg, nc, w)
+
 	return &Server{
 		log:            log,
 		cfg:            sc,
 		server:         s,
 		nc:             nc,
 		registryBucket: registryBucket(sc.Namespace, cfg),
+		follower:       follower,
+		followKey:      followKey,
 	}, nil
 }
 

@@ -82,7 +82,13 @@ func (s *Server) StartHeartbeat(
 	s.hbDone = make(chan struct{})
 	go func() {
 		defer close(s.hbDone)
+		followed := make(chan struct{})
+		go func() {
+			defer close(followed)
+			s.followControllerKey(hbCtx)
+		}()
 		hb.Start(hbCtx)
+		<-followed
 	}()
 }
 
