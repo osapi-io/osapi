@@ -132,14 +132,15 @@ The target of `cert.create` is the name of the certificate, as
 `cert.create` and `key.create` names the file. NATS and the controller keep the
 entry of each write in `audit.pending`, in `nats.server.store_dir` or
 `controller.pki.key_dir`, before the write. After the write, they mark the entry
-written, or drop it when the write failed. They send each marked entry when the
-audit stream exists, also an entry of an earlier write of a file that a later
-write changed, such as a certificate that rotates. A start that fails after the
-write sends the entry at the next start. An entry that a stop left between its
-write and its mark is sent when its file holds the content of the write, and is
-dropped when the file does not. A pending file that does not parse goes to
-`audit.pending.bad`, with a warning in the log. The metrics certificate of an
-agent has its span and no entry, because an agent host keeps no audit log.
+written, or drop it when the write failed and no earlier write marked it. They
+send each marked entry when the audit stream exists, also an entry of an earlier
+write of a file that a later write changed, such as a certificate that rotates.
+A start that fails after the write sends the entry at the next start. An entry
+that a stop left between its write and its mark is sent when its file holds the
+content of the write, and is dropped when the file does not. A pending file that
+does not parse goes to `audit.pending.bad`, with a warning in the log. The
+metrics certificate of an agent has its span and no entry, because an agent host
+keeps no audit log.
 
 A local command connects to NATS as the controller does, and writes its entry to
 the audit stream. An entry never has the token or a secret: only its ID. An
