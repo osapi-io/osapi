@@ -50,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 	"github.com/osapi-io/osapi/internal/secret/vault"
@@ -380,6 +381,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						stalemachine.Deps,
 						controllerkey.Deps,
 						conditions.Deps,
+						pendingconfirm.Deps,
 					) error {
 						return errors.New("the deps of the reconciler are wrong")
 					},
@@ -528,16 +530,18 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			var stale stalemachine.Deps
 			var key controllerkey.Deps
 			var cond conditions.Deps
+			var pending pendingconfirm.Deps
 			controller.SetProvideFn(func(
 				host hostname.Deps,
 				revoke revocation.Deps,
 				st stalemachine.Deps,
 				k controllerkey.Deps,
 				c conditions.Deps,
+				p pendingconfirm.Deps,
 			) error {
-				stale, key, cond = st, k, c
+				stale, key, cond, pending = st, k, c, p
 
-				return controller.ExportProvide(host, revoke, st, k, c)
+				return controller.ExportProvide(host, revoke, st, k, c, p)
 			})
 
 			cfg := tc.cfg()
@@ -564,6 +568,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.NotNil(cond.Store)
 			s.Equal("test-agent-registry", cond.Registry)
 			s.Equal("test-reconcile", cond.Records)
+			s.NotNil(pending.Jobs)
 			c.Stop(context.Background())
 		})
 	}

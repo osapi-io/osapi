@@ -1240,6 +1240,7 @@ func (s *ClientPublicTestSuite) TestModify() {
 	successResp := `{"status":"completed","hostname":"server1","changed":true}`
 	failedResp := `{"status":"failed","error":"permission denied"}`
 	skippedResp := `{"status":"skipped","error":"unsupported"}`
+	pendingResp := `{"status":"pending","hostname":"server1"}`
 
 	tests := []struct {
 		name         string
@@ -1320,6 +1321,24 @@ func (s *ClientPublicTestSuite) TestModify() {
 				s.NotNil(resp)
 				s.Equal(types.AgentJobStatusSkipped, resp.Status)
 				s.Equal("unsupported", resp.Error)
+			},
+		},
+		{
+			// The agent writes the marker of a pending change beside its
+			// result: the request writes nothing more.
+			name: "when the agent answers that the change is pending, the request returns it",
+			setupMocks: func() {
+				setupPublishAndWaitMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					pendingResp,
+					nil,
+				)
+			},
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal(types.AgentJobStatusPending, resp.Status)
 			},
 		},
 		{

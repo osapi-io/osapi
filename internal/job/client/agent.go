@@ -153,6 +153,17 @@ func (c *Client) WriteJobResponse(
 	if err != nil {
 		return fmt.Errorf("failed to store job response: %w", err)
 	}
+	// A pending change has a marker beside its result, which the
+	// pending-confirm reconciler of the controller watches. It comes after
+	// the result, so the reconcile that it starts reads the result. A
+	// marker that does not write fails the result, so the agent writes the
+	// two again.
+	if status == types.AgentJobStatusPending {
+		marker := pendingPrefix + jobID + "." + sanitizeKeyForNATS(hostname)
+		if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, marker, []byte("{}")); err != nil {
+			return fmt.Errorf("failed to store the marker of the pending change: %w", err)
+		}
+	}
 
 	c.logger.Debug(
 		"wrote job response",

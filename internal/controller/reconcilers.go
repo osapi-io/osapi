@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
@@ -55,6 +56,7 @@ func provide(
 	stale stalemachine.Deps,
 	key controllerkey.Deps,
 	cond conditions.Deps,
+	pending pendingconfirm.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
@@ -62,6 +64,10 @@ func provide(
 		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
 		reconciler.Provide(controllerkey.Reconciler, func() controllerkey.Deps { return key }),
 		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return cond }),
+		reconciler.Provide(
+			pendingconfirm.Reconciler,
+			func() pendingconfirm.Deps { return pending },
+		),
 	)
 }
 
@@ -99,7 +105,15 @@ func startReconcilers(
 	// so a new leader does not send it again.
 	cond := conditions.Deps{Store: conn.NATS, Registry: conn.RegistryBucket, Records: kv.Bucket}
 	cond.Notifier, cond.Renotify = notifier(log, cfg.Controller.Notifications)
-	if err := provideFn(hostname.Deps{Jobs: conn.Jobs}, revoke, stale, key, cond); err != nil {
+	pending := pendingconfirm.Deps{Jobs: conn.Jobs}
+	if err := provideFn(
+		hostname.Deps{Jobs: conn.Jobs},
+		revoke,
+		stale,
+		key,
+		cond,
+		pending,
+	); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()
