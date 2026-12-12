@@ -221,42 +221,75 @@ func (s *MethodsPublicTestSuite) TestGet() {
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
-	s.Run("when no rule breaks, it is valid", func() {
-		got, err := chain.Validate(context.Background(), s.deps(), chain.ValidateInput{})
-		s.Require().NoError(err)
-		s.True(got.Valid)
-		s.Equal(6, got.Behaviors)
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when no rule breaks, it is valid",
+			validateFunc: func() {
+				got, err := chain.Validate(context.Background(), s.deps(), chain.ValidateInput{})
+				s.Require().NoError(err)
+				s.True(got.Valid)
+				s.Equal(6, got.Behaviors)
+			},
+		},
+		{
+			name: "when a rule breaks, each problem and its fix, and it fails",
+			validateFunc: func() {
+				d := s.deps()
+				d.Problems = func() []behavior.Problem {
+					return []behavior.Problem{
+						{Behavior: "files", Rule: behavior.RuleInternal, Fix: "require it"},
+					}
+				}
+				d.RunProblems = func(b *behavior.Behavior) []behavior.Problem {
+					if b != s.dns {
+						return nil
+					}
+					return []behavior.Problem{
+						{Behavior: "dns", Rule: behavior.RuleUsed, Fix: "call it"},
+					}
+				}
+				got, err := chain.Validate(context.Background(), d, chain.ValidateInput{})
+				s.Equal(command.Fail(), err)
+				s.False(got.Valid)
+				s.Len(got.Problems, 2)
+				s.Equal(
+					map[string]any{
+						behavior.RuleInternal: "require it",
+						behavior.RuleUsed:     "call it",
+					},
+					got.Fixes,
+				)
+			},
+		},
+	}
 
-	s.Run("when a rule breaks, each problem and its fix, and it fails", func() {
-		d := s.deps()
-		d.Problems = func() []behavior.Problem {
-			return []behavior.Problem{
-				{Behavior: "files", Rule: behavior.RuleInternal, Fix: "require it"},
-			}
-		}
-		d.RunProblems = func(b *behavior.Behavior) []behavior.Problem {
-			if b != s.dns {
-				return nil
-			}
-			return []behavior.Problem{{Behavior: "dns", Rule: behavior.RuleUsed, Fix: "call it"}}
-		}
-		got, err := chain.Validate(context.Background(), d, chain.ValidateInput{})
-		s.Equal(command.Fail(), err)
-		s.False(got.Valid)
-		s.Len(got.Problems, 2)
-		s.Equal(
-			map[string]any{behavior.RuleInternal: "require it", behavior.RuleUsed: "call it"},
-			got.Fixes,
-		)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	got, err := chain.Spec(context.Background(), s.deps(), chain.SpecInput{})
-	s.Require().NoError(err)
-	s.Require().Len(got.Kinds, 1)
-	s.Equal("What a chain is", got.Kinds[0].Title)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the kind of a chain",
+			validateFunc: func() {
+				got, err := chain.Spec(context.Background(), s.deps(), chain.SpecInput{})
+				s.Require().NoError(err)
+				s.Require().Len(got.Kinds, 1)
+				s.Equal("What a chain is", got.Kinds[0].Title)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

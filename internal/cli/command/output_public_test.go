@@ -498,10 +498,24 @@ func (s *OutputPublicTestSuite) TestOutput() {
 // TestRenderTags lists each render tag that an output field can have, which
 // the catalog serves to the UI.
 func (s *OutputPublicTestSuite) TestRenderTags() {
-	tags := command.RenderTags()
-	s.Contains(tags, command.RenderBytes)
-	s.Contains(tags, command.RenderShort)
-	s.Len(tags, 9)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "each render tag is in the list",
+			validateFunc: func() {
+				tags := command.RenderTags()
+				s.Contains(tags, command.RenderBytes)
+				s.Contains(tags, command.RenderShort)
+				s.Len(tags, 9)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *OutputPublicTestSuite) TestFormat() {
@@ -590,44 +604,72 @@ func (s *OutputPublicTestSuite) TestFormat() {
 }
 
 func (s *OutputPublicTestSuite) TestPlural() {
-	g := outGroup{group: group{name: "zzlogs"}}
-	m := command.Method[struct{}, struct{}]("list").Handle(handle[struct{}])
-	m.Out = reflect.TypeFor[[]string]()
-	g.cmds = []command.Command{m}
-	command.AddCommands(g)
-	r := &recorder{}
-	s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
-		JSON:  func() bool { return false },
-		Print: r,
-	}))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the output is a list, the heading has the count",
+			validateFunc: func() {
+				g := outGroup{group: group{name: "zzlogs"}}
+				m := command.Method[struct{}, struct{}]("list").Handle(handle[struct{}])
+				m.Out = reflect.TypeFor[[]string]()
+				g.cmds = []command.Command{m}
+				command.AddCommands(g)
+				r := &recorder{}
+				s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
+					JSON:  func() bool { return false },
+					Print: r,
+				}))
 
-	command.Output(g, "list", struct{}{}, []byte(`["a"]`))
+				command.Output(g, "list", struct{}{}, []byte(`["a"]`))
 
-	s.Equal("# Zzlogs (1)\nVALUE\na\n", r.b.String())
+				s.Equal("# Zzlogs (1)\nVALUE\na\n", r.b.String())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *OutputPublicTestSuite) TestPrintsGroups() {
-	g := outGroup{group: group{name: "zzprinted"}}
-	m := command.Method[struct{}, struct{}]("list").Handle(handle[struct{}])
-	m.Out = reflect.TypeFor[rows]()
-	g.cmds = []command.Command{m}
-	command.AddCommands(g)
-	printed := ""
-	command.PrintsGroups(func(group command.Group, method string, answer []byte) bool {
-		if group.GroupName() != "zzprinted" {
-			return false
-		}
-		printed = method + ":" + string(answer)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a group prints its own answers, its func gets the method and the answer",
+			validateFunc: func() {
+				g := outGroup{group: group{name: "zzprinted"}}
+				m := command.Method[struct{}, struct{}]("list").Handle(handle[struct{}])
+				m.Out = reflect.TypeFor[rows]()
+				g.cmds = []command.Command{m}
+				command.AddCommands(g)
+				printed := ""
+				command.PrintsGroups(func(group command.Group, method string, answer []byte) bool {
+					if group.GroupName() != "zzprinted" {
+						return false
+					}
+					printed = method + ":" + string(answer)
 
-		return true
-	})
-	s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
-		JSON: func() bool { return false },
-	}))
+					return true
+				})
+				s.Require().NoError(command.Attach(&cobra.Command{Use: "client"}, command.Deps{
+					JSON: func() bool { return false },
+				}))
 
-	command.Output(g, "list", struct{}{}, []byte(`{}`))
+				command.Output(g, "list", struct{}{}, []byte(`{}`))
 
-	s.Equal("list:{}", printed)
+				s.Equal("list:{}", printed)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestDerive prints an answer of a method from its output type, with an age
@@ -641,18 +683,41 @@ func (s *OutputPublicTestSuite) TestDerive() {
 	g := command.Define("zzderive", "Derive", m)
 	t0 := time.Date(2026, time.January, 15, 10, 0, 0, 0, time.UTC)
 
-	command.SetNow(t0)
-	s.Equal(t0, command.Now())
-	r := &recorder{}
-	s.Require().NoError(command.Derive(r, g, m, struct{}{},
-		[]byte(`{"name":"web-01","seen":"2026-01-15T09:59:30Z"}`)))
-	s.Contains(r.b.String(), "30s ago")
-	s.Error(
-		command.Derive(&recorder{}, g, m, struct{}{}, []byte(`{"name":`)),
-	)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the time is fixed, the age is from that time",
+			validateFunc: func() {
+				command.SetNow(t0)
+				s.Equal(t0, command.Now())
+				r := &recorder{}
+				s.Require().NoError(command.Derive(r, g, m, struct{}{},
+					[]byte(`{"name":"web-01","seen":"2026-01-15T09:59:30Z"}`)))
+				s.Contains(r.b.String(), "30s ago")
+			},
+		},
+		{
+			name: "when the answer is not JSON, it is an error",
+			validateFunc: func() {
+				s.Error(
+					command.Derive(&recorder{}, g, m, struct{}{}, []byte(`{"name":`)),
+				)
+			},
+		},
+		{
+			name: "when the time is not fixed, it is the clock",
+			validateFunc: func() {
+				command.SetNow(time.Time{})
+				s.WithinDuration(time.Now(), command.Now(), time.Minute)
+			},
+		},
+	}
 
-	command.SetNow(time.Time{})
-	s.WithinDuration(time.Now(), command.Now(), time.Minute)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *OutputPublicTestSuite) TestDone() {
@@ -730,11 +795,30 @@ func (s *OutputPublicTestSuite) TestDone() {
 }
 
 func (s *OutputPublicTestSuite) TestRender() {
-	r := &recorder{}
-	s.Require().NoError(command.Render(r, "zzrender", &plain{Items: []row{{Name: "web-01"}}}))
-	s.Contains(r.b.String(), "web-01")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the value is a table, it prints its rows",
+			validateFunc: func() {
+				r := &recorder{}
+				s.Require().
+					NoError(command.Render(r, "zzrender", &plain{Items: []row{{Name: "web-01"}}}))
+				s.Contains(r.b.String(), "web-01")
+			},
+		},
+		{
+			name: "when the value cannot be encoded, it is an error",
+			validateFunc: func() {
+				s.Error(command.Render(&recorder{}, "zzrender", func() {}))
+			},
+		},
+	}
 
-	s.Error(command.Render(&recorder{}, "zzrender", func() {}))
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func TestOutputPublicTestSuite(t *testing.T) {

@@ -734,13 +734,27 @@ func (s *ValidatePublicTestSuite) TestNamedString() {
 }
 
 func (s *ValidatePublicTestSuite) TestTagProblems() {
-	type out struct {
-		Size int `json:"size" render:"bytes"`
-		Odd  int `json:"odd"  render:"furlongs"`
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a render tag is not known, it is a problem",
+			validateFunc: func() {
+				type out struct {
+					Size int `json:"size" render:"bytes"`
+					Odd  int `json:"odd"  render:"furlongs"`
+				}
+				got := command.TagProblems(reflect.TypeFor[out]())
+				s.Len(got, 1)
+				s.Contains(got[0], `render:"furlongs"`)
+			},
+		},
 	}
-	got := command.TagProblems(reflect.TypeFor[out]())
-	s.Len(got, 1)
-	s.Contains(got[0], `render:"furlongs"`)
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ValidatePublicTestSuite) TestTagKeys() {
@@ -769,20 +783,40 @@ func (s *ValidatePublicTestSuite) TestTagKeys() {
 }
 
 func (s *ValidatePublicTestSuite) TestCommandFlags() {
-	type body struct {
-		Reason string `json:"reason"`
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the flags are the flag and short tags, the JSON names and the fields of the body",
+			validateFunc: func() {
+				type body struct {
+					Reason string `json:"reason"`
+				}
+				type in struct {
+					Hostname string `json:"hostname" flag:"target" short:"T"`
+					MaxJobs  int    `json:"max_jobs"`
+					Body     body   `                                        in:"body"`
+					Hidden   string `json:"-"`
+					Dashed   string `json:"-x"`
+				}
+				s.Equal(
+					map[string]bool{
+						"target":   true,
+						"T":        true,
+						"max-jobs": true,
+						"reason":   true,
+						"-x":       true,
+					},
+					command.InputFlags(reflect.TypeFor[in]()),
+				)
+			},
+		},
 	}
-	type in struct {
-		Hostname string `json:"hostname" flag:"target" short:"T"`
-		MaxJobs  int    `json:"max_jobs"`
-		Body     body   `                                        in:"body"`
-		Hidden   string `json:"-"`
-		Dashed   string `json:"-x"`
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
 	}
-	s.Equal(
-		map[string]bool{"target": true, "T": true, "max-jobs": true, "reason": true, "-x": true},
-		command.InputFlags(reflect.TypeFor[in]()),
-	)
 }
 
 func TestValidatePublicTestSuite(t *testing.T) {

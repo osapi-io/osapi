@@ -124,10 +124,24 @@ func (s *MethodsPublicTestSuite) TestGet() {
 }
 
 func (s *MethodsPublicTestSuite) TestSpec() {
-	ts, ss := []types.TypeSpec{shade}, []client.ServiceSpec{network}
-	got, err := sdk.Spec(context.Background(), s.deps(ts, ss), sdk.SpecInput{})
-	s.Require().NoError(err)
-	s.Equal(sdkspec.Spec(ts, ss).Sections(), got.Kinds)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it is the sections of the SDK",
+			validateFunc: func() {
+				ts, ss := []types.TypeSpec{shade}, []client.ServiceSpec{network}
+				got, err := sdk.Spec(context.Background(), s.deps(ts, ss), sdk.SpecInput{})
+				s.Require().NoError(err)
+				s.Equal(sdkspec.Spec(ts, ss).Sections(), got.Kinds)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestValidate() {
@@ -170,8 +184,20 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 
 // TestKind lists the kinds of a row.
 func (s *MethodsPublicTestSuite) TestKind() {
-	s.True(sdk.KindService.Valid())
-	s.False(sdk.Kind("package").Valid())
+	tests := []struct {
+		name string
+		kind sdk.Kind
+		want bool
+	}{
+		{name: "when the kind is known, it is valid", kind: sdk.KindService, want: true},
+		{name: "when the kind is not known, it is not valid", kind: sdk.Kind("package")},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, tc.kind.Valid())
+		})
+	}
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {

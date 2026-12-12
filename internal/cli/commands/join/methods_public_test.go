@@ -862,65 +862,129 @@ func (s *MethodsPublicTestSuite) TestNATSChain() {
 // TestAudit: a token that a local command makes or revokes is audited, by
 // its ID, with the user of the operating system as the actor.
 func (s *MethodsPublicTestSuite) TestAudit() {
-	ctx := context.Background()
-	var entries []audit.Entry
-	d := s.deps()
-	w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
-	capture := func(_ context.Context, e audit.Entry) error {
-		entries = append(entries, e)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a local command makes or revokes a token, it audits the token by its ID, with the user as the actor",
+			validateFunc: func() {
+				ctx := context.Background()
+				var entries []audit.Entry
+				d := s.deps()
+				w := auditmocks.NewMockWriter(gomock.NewController(s.T()))
+				capture := func(_ context.Context, e audit.Entry) error {
+					entries = append(entries, e)
 
-		return errors.New("the audit stream is down")
+					return errors.New("the audit stream is down")
+				}
+				gomock.InOrder(
+					w.EXPECT().
+						Write(gomock.Any(), audittest.Action("jointoken.create")).
+						DoAndReturn(capture),
+					w.EXPECT().
+						Write(gomock.Any(), audittest.Action("jointoken.revoke")).
+						DoAndReturn(capture),
+				)
+				d.Audit = w.Write
+
+				made, err := join.Create(
+					ctx,
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"},
+				)
+				s.Require().NoError(err)
+				_, err = join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
+				s.Require().NoError(err)
+
+				s.Require().Len(entries, 2)
+				s.Equal(audit.ActorLocal, entries[0].Actor)
+				s.Equal("jointoken.create", entries[0].Action)
+				s.Equal(made.ID, entries[0].Target)
+				s.NotContains(entries[0].RequestSummary, made.Token)
+				s.Equal("jointoken.revoke", entries[1].Action)
+				s.Equal(made.ID, entries[1].Target)
+			},
+		},
 	}
-	gomock.InOrder(
-		w.EXPECT().Write(gomock.Any(), audittest.Action("jointoken.create")).DoAndReturn(capture),
-		w.EXPECT().Write(gomock.Any(), audittest.Action("jointoken.revoke")).DoAndReturn(capture),
-	)
-	d.Audit = w.Write
 
-	made, err := join.Create(ctx, d, join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"})
-	s.Require().NoError(err)
-	_, err = join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
-	s.Require().NoError(err)
-
-	s.Require().Len(entries, 2)
-	s.Equal(audit.ActorLocal, entries[0].Actor)
-	s.Equal("jointoken.create", entries[0].Action)
-	s.Equal(made.ID, entries[0].Target)
-	s.NotContains(entries[0].RequestSummary, made.Token)
-	s.Equal("jointoken.revoke", entries[1].Action)
-	s.Equal(made.ID, entries[1].Target)
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
 	ctx := context.Background()
-	d := s.deps()
-	got, err := join.List(ctx, d, join.ListInput{})
-	s.Require().NoError(err)
-	s.Empty(got.Items)
 
-	made, err := join.Create(ctx, d, join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"})
-	s.Require().NoError(err)
-	got, err = join.List(ctx, d, join.ListInput{})
-	s.Require().NoError(err)
-	s.Require().Len(got.Items, 1)
-	s.Equal(made.ID, got.Items[0].ID)
+	tests := []struct {
+		name         string
+		validateFunc func(d join.Deps)
+	}{
+		{
+			name: "when no token is made, the list is empty",
+			validateFunc: func(d join.Deps) {
+				got, err := join.List(ctx, d, join.ListInput{})
+				s.Require().NoError(err)
+				s.Empty(got.Items)
+			},
+		},
+		{
+			name: "when a token is made, the list has it",
+			validateFunc: func(d join.Deps) {
+				made, err := join.Create(
+					ctx,
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"},
+				)
+				s.Require().NoError(err)
+				got, err := join.List(ctx, d, join.ListInput{})
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal(made.ID, got.Items[0].ID)
+			},
+		},
+		{
+			name: "when a token is revoked, a second revoke of it is not valid",
+			validateFunc: func(d join.Deps) {
+				made, err := join.Create(
+					ctx,
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "https"},
+				)
+				s.Require().NoError(err)
+				r, err := join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
+				s.Require().NoError(err)
+				s.Equal(made.ID, r.ID)
+				_, err = join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
+				s.ErrorIs(err, jointoken.ErrInvalid)
+			},
+		},
+		{
+			name: "when NATS cannot be reached, the list and the revoke are the error",
+			validateFunc: func(d join.Deps) {
+				s.dialErr = errors.New("no nats")
+				_, err := join.List(ctx, d, join.ListInput{})
+				s.ErrorContains(err, "no nats")
+				_, err = join.Revoke(ctx, d, join.RevokeInput{ID: "x"})
+				s.ErrorContains(err, "no nats")
+			},
+		},
+		{
+			name: "when the KV cannot list, it is the error",
+			validateFunc: func(d join.Deps) {
+				s.kv.err = errors.New("kv down")
+				_, err := join.List(ctx, d, join.ListInput{})
+				s.ErrorContains(err, "list the join tokens")
+			},
+		},
+	}
 
-	r, err := join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
-	s.Require().NoError(err)
-	s.Equal(made.ID, r.ID)
-	_, err = join.Revoke(ctx, d, join.RevokeInput{ID: made.ID})
-	s.ErrorIs(err, jointoken.ErrInvalid)
-
-	s.dialErr = errors.New("no nats")
-	_, err = join.List(ctx, d, join.ListInput{})
-	s.ErrorContains(err, "no nats")
-	_, err = join.Revoke(ctx, d, join.RevokeInput{ID: "x"})
-	s.ErrorContains(err, "no nats")
-	s.dialErr = nil
-
-	s.kv.err = errors.New("kv down")
-	_, err = join.List(ctx, d, join.ListInput{})
-	s.ErrorContains(err, "list the join tokens")
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			tc.validateFunc(s.deps())
+		})
+	}
 }
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {

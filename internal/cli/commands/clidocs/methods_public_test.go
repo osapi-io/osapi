@@ -152,26 +152,47 @@ func (s *MethodsPublicTestSuite) TestWriteCLI() {
 	)
 	d := clidocs.Deps{Root: root}
 
-	dir := s.T().TempDir()
-	got, err := clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{Dir: dir})
-	s.Require().NoError(err)
-	s.Equal(dir, got.Dir)
-	s.Positive(got.Pages)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the directory is given, the pages go there",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				got, err := clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{Dir: dir})
+				s.Require().NoError(err)
+				s.Equal(dir, got.Dir)
+				s.Positive(got.Pages)
+			},
+		},
+		{
+			name: "when no directory is given, the pages go in the docs of the repository",
+			validateFunc: func() {
+				s.T().Chdir(s.T().TempDir())
+				got, err := clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{})
+				s.Require().NoError(err)
+				s.Equal("docs/docs/sidebar/usage/cli", got.Dir)
+			},
+		},
+		{
+			name: "when the directory cannot be made, it is an error",
+			validateFunc: func() {
+				file := filepath.Join(s.T().TempDir(), "file")
+				s.Require().NoError(os.WriteFile(file, nil, 0o644))
+				_, err := clidocs.WriteCLI(
+					context.Background(),
+					d,
+					clidocs.CLIInput{Dir: filepath.Join(file, "pages")},
+				)
+				s.ErrorContains(err, "write the CLI reference into")
+			},
+		},
+	}
 
-	work := s.T().TempDir()
-	s.T().Chdir(work)
-	got, err = clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{})
-	s.Require().NoError(err)
-	s.Equal("docs/docs/sidebar/usage/cli", got.Dir)
-
-	file := filepath.Join(work, "file")
-	s.Require().NoError(os.WriteFile(file, nil, 0o644))
-	_, err = clidocs.WriteCLI(
-		context.Background(),
-		d,
-		clidocs.CLIInput{Dir: filepath.Join(file, "pages")},
-	)
-	s.ErrorContains(err, "write the CLI reference into")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *MethodsPublicTestSuite) TestWriteDSL() {
@@ -184,49 +205,70 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 			{Slug: "behavior", Title: "Behavior DSL", Intro: "i", Position: 2, Spec: spec},
 		}
 	}}
-	dir := s.T().TempDir()
-	stale := filepath.Join(dir, "old.md")
-	s.Require().NoError(os.WriteFile(stale, []byte(guide.Generated), 0o644))
-	mine := filepath.Join(dir, "dsl.mdx")
-	s.Require().NoError(os.WriteFile(mine, []byte("written by a person"), 0o644))
-	kept := filepath.Join(dir, "notes.md")
-	s.Require().NoError(os.WriteFile(kept, []byte("written by a person"), 0o644))
 
-	got, err := clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{Dir: dir})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the directory is given, the pages go there, and a stale generated page goes",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				stale := filepath.Join(dir, "old.md")
+				s.Require().NoError(os.WriteFile(stale, []byte(guide.Generated), 0o644))
+				mine := filepath.Join(dir, "dsl.mdx")
+				s.Require().NoError(os.WriteFile(mine, []byte("written by a person"), 0o644))
+				kept := filepath.Join(dir, "notes.md")
+				s.Require().NoError(os.WriteFile(kept, []byte("written by a person"), 0o644))
 
-	s.Require().NoError(err)
-	s.Equal(clidocs.DSLOutput{Dir: dir, Pages: 1}, got)
-	page, err := os.ReadFile(filepath.Join(dir, "behavior.md"))
-	s.Require().NoError(err)
-	s.Contains(string(page), "# Behavior DSL")
-	s.NoFileExists(stale)
-	s.FileExists(mine)
-	s.FileExists(kept)
+				got, err := clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{Dir: dir})
 
-	work := s.T().TempDir()
-	s.T().Chdir(work)
-	got, err = clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{})
-	s.Require().NoError(err)
-	s.Equal(
-		"docs/docs/sidebar/development/dsl",
-		got.Dir,
-	)
+				s.Require().NoError(err)
+				s.Equal(clidocs.DSLOutput{Dir: dir, Pages: 1}, got)
+				page, err := os.ReadFile(filepath.Join(dir, "behavior.md"))
+				s.Require().NoError(err)
+				s.Contains(string(page), "# Behavior DSL")
+				s.NoFileExists(stale)
+				s.FileExists(mine)
+				s.FileExists(kept)
+			},
+		},
+		{
+			name: "when no directory is given, the pages go in the docs of the repository",
+			validateFunc: func() {
+				s.T().Chdir(s.T().TempDir())
+				got, err := clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{})
+				s.Require().NoError(err)
+				s.Equal("docs/docs/sidebar/development/dsl", got.Dir)
+			},
+		},
+		{
+			name: "when the directory cannot be made, it is an error",
+			validateFunc: func() {
+				file := filepath.Join(s.T().TempDir(), "file")
+				s.Require().NoError(os.WriteFile(file, nil, 0o644))
+				_, err := clidocs.WriteDSL(
+					context.Background(),
+					d,
+					clidocs.DSLInput{Dir: filepath.Join(file, "dsl")},
+				)
+				s.ErrorContains(err, "write the DSL pages")
+			},
+		},
+		{
+			name: "when the directory cannot be written, it is an error",
+			validateFunc: func() {
+				ro := filepath.Join(s.T().TempDir(), "ro")
+				s.Require().NoError(os.MkdirAll(ro, 0o555))
+				_, err := clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{Dir: ro})
+				s.ErrorContains(err, "write the DSL pages")
+			},
+		},
+	}
 
-	file := filepath.Join(work, "file")
-	s.Require().NoError(os.WriteFile(file, nil, 0o644))
-	_, err = clidocs.WriteDSL(
-		context.Background(),
-		d,
-		clidocs.DSLInput{Dir: filepath.Join(file, "dsl")},
-	)
-	s.ErrorContains(err, "write the DSL pages")
-	s.Require().NoError(os.MkdirAll(filepath.Join(work, "ro"), 0o555))
-	_, err = clidocs.WriteDSL(
-		context.Background(),
-		d,
-		clidocs.DSLInput{Dir: filepath.Join(work, "ro")},
-	)
-	s.ErrorContains(err, "write the DSL pages")
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 type refOut struct {

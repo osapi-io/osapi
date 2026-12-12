@@ -111,106 +111,136 @@ func (s *ReferencePublicTestSuite) read(
 }
 
 func (s *ReferencePublicTestSuite) TestWrite() {
-	s.Run("when the tree has commands writes one page for each", func() {
-		dir := s.T().TempDir()
-		stale := filepath.Join(dir, "old", "gone.md")
-		s.Require().NoError(os.MkdirAll(filepath.Dir(stale), 0o755))
-		s.Require().NoError(os.WriteFile(stale, []byte("# Gone\n"), 0o644))
-		s.Require().
-			NoError(os.WriteFile(filepath.Join(dir, "output.md"), []byte("# Output\n"), 0o644))
-		s.Require().NoError(os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the tree has commands writes one page for each",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				stale := filepath.Join(dir, "old", "gone.md")
+				s.Require().NoError(os.MkdirAll(filepath.Dir(stale), 0o755))
+				s.Require().NoError(os.WriteFile(stale, []byte("# Gone\n"), 0o644))
+				s.Require().
+					NoError(os.WriteFile(filepath.Join(dir, "output.md"), []byte("# Output\n"), 0o644))
+				s.Require().
+					NoError(os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644))
 
-		n, err := reference.Write(context.Background(), tree(), dir)
-		s.Require().NoError(err)
-		s.Positive(n)
+				n, err := reference.Write(context.Background(), tree(), dir)
+				s.Require().NoError(err)
+				s.Positive(n)
 
-		root := s.read(dir, "cli.mdx")
-		s.Contains(root, "# CLI\n\nManage hosts.\n")
-		s.Contains(root, "<DocCardList />")
-		s.Contains(root, "| Command | Purpose |\n| --- | --- |\n")
-		s.Contains(root, "| `osapi version` | Show the version |\n")
-		s.Contains(root, "| `-j, --json` | Enable JSON output |  |")
+				root := s.read(dir, "cli.mdx")
+				s.Contains(root, "# CLI\n\nManage hosts.\n")
+				s.Contains(root, "<DocCardList />")
+				s.Contains(root, "| Command | Purpose |\n| --- | --- |\n")
+				s.Contains(root, "| `osapi version` | Show the version |\n")
+				s.Contains(root, "| `-j, --json` | Enable JSON output |  |")
 
-		group := s.read(dir, "node/node.mdx")
-		s.Contains(group, "# Node\n\nSend jobs to hosts.\n\nA target selects the hosts.\n")
-		s.Contains(group, "```bash\nosapi node status\n\nosapi node status --target web\n```")
-		s.Contains(group, "Target: &lt;host&gt; or &#123;label&#125;")
-		s.Contains(group, "`_all`")
-		s.Contains(group, "## Permission\n\nEach command needs the `status:read` permission.")
-		s.Contains(group, "## Notes\n\nEach command sends a job.")
+				group := s.read(dir, "node/node.mdx")
+				s.Contains(group, "# Node\n\nSend jobs to hosts.\n\nA target selects the hosts.\n")
+				s.Contains(
+					group,
+					"```bash\nosapi node status\n\nosapi node status --target web\n```",
+				)
+				s.Contains(group, "Target: &lt;host&gt; or &#123;label&#125;")
+				s.Contains(group, "`_all`")
+				s.Contains(
+					group,
+					"## Permission\n\nEach command needs the `status:read` permission.",
+				)
+				s.Contains(group, "## Notes\n\nEach command sends a job.")
 
-		leaf := s.read(dir, "node/ssh-key.md")
-		s.Contains(leaf, "# SSH Key\n")
-		s.Contains(leaf, "Each `<key>` is one line. A key in &lt;angle&gt; brackets.")
-		s.Contains(leaf, "osapi node ssh-key [flags]")
-		s.Contains(leaf, "osapi node ssh-key --name a \\\n  --force")
-		s.Contains(leaf, "| `--required-one` | Needed (required) |  |")
-		s.Contains(leaf, "| `--already` | Name (required) |  |")
-		s.Contains(leaf, "Replace the key \\| always")
-		s.Contains(leaf, "| `--count` | Count | `3` |")
-		s.NotContains(leaf, "--secret")
-		s.Contains(leaf, "## Result\n\nIt returns `changed: false` when the key &lt;exists&gt;.")
-		s.Contains(leaf, "## Permission\n\nIt needs the `node:write` permission.")
-		s.Contains(leaf, "## Notes\n\nThe agent writes the key file.")
-		s.Less(strings.Index(leaf, "## Notes"), strings.Index(leaf, "## Flags"))
-		s.Contains(leaf, "## Global flags")
-		s.Contains(leaf, "[Output](../output.md)")
+				leaf := s.read(dir, "node/ssh-key.md")
+				s.Contains(leaf, "# SSH Key\n")
+				s.Contains(leaf, "Each `<key>` is one line. A key in &lt;angle&gt; brackets.")
+				s.Contains(leaf, "osapi node ssh-key [flags]")
+				s.Contains(leaf, "osapi node ssh-key --name a \\\n  --force")
+				s.Contains(leaf, "| `--required-one` | Needed (required) |  |")
+				s.Contains(leaf, "| `--already` | Name (required) |  |")
+				s.Contains(leaf, "Replace the key \\| always")
+				s.Contains(leaf, "| `--count` | Count | `3` |")
+				s.NotContains(leaf, "--secret")
+				s.Contains(
+					leaf,
+					"## Result\n\nIt returns `changed: false` when the key &lt;exists&gt;.",
+				)
+				s.Contains(leaf, "## Permission\n\nIt needs the `node:write` permission.")
+				s.Contains(leaf, "## Notes\n\nThe agent writes the key file.")
+				s.Less(strings.Index(leaf, "## Notes"), strings.Index(leaf, "## Flags"))
+				s.Contains(leaf, "## Global flags")
+				s.Contains(leaf, "[Output](../output.md)")
 
-		plain := s.read(dir, "node/dns.md")
-		s.Contains(plain, "# DNS\n\nGet DNS.\n")
-		s.NotContains(plain, "## Examples")
+				plain := s.read(dir, "node/dns.md")
+				s.Contains(plain, "# DNS\n\nGet DNS.\n")
+				s.NotContains(plain, "## Examples")
 
-		s.FileExists(filepath.Join(dir, "version.md"))
-		s.Contains(s.read(dir, "version.md"), "[Output](output.md)")
-		s.NoFileExists(filepath.Join(dir, "node/secret.md"))
-		s.NoFileExists(filepath.Join(dir, "help.md"))
-		s.NoFileExists(stale)
-		s.FileExists(filepath.Join(dir, "output.md"))
-		s.FileExists(filepath.Join(dir, "notes.txt"))
-	})
+				s.FileExists(filepath.Join(dir, "version.md"))
+				s.Contains(s.read(dir, "version.md"), "[Output](output.md)")
+				s.NoFileExists(filepath.Join(dir, "node/secret.md"))
+				s.NoFileExists(filepath.Join(dir, "help.md"))
+				s.NoFileExists(stale)
+				s.FileExists(filepath.Join(dir, "output.md"))
+				s.FileExists(filepath.Join(dir, "notes.txt"))
+			},
+		},
+		{
+			name: "when a directory cannot be made returns the error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				s.Require().NoError(os.WriteFile(filepath.Join(dir, "node"), nil, 0o644))
 
-	s.Run("when a directory cannot be made returns the error", func() {
-		dir := s.T().TempDir()
-		s.Require().NoError(os.WriteFile(filepath.Join(dir, "node"), nil, 0o644))
+				_, err := reference.Write(context.Background(), tree(), dir)
 
-		_, err := reference.Write(context.Background(), tree(), dir)
+				s.ErrorContains(err, "make directory for ")
+			},
+		},
+		{
+			name: "when a page cannot be written returns the error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				s.Require().NoError(os.MkdirAll(filepath.Join(dir, "node", "node.mdx"), 0o755))
 
-		s.ErrorContains(err, "make directory for ")
-	})
+				_, err := reference.Write(context.Background(), tree(), dir)
 
-	s.Run("when a page cannot be written returns the error", func() {
-		dir := s.T().TempDir()
-		s.Require().NoError(os.MkdirAll(filepath.Join(dir, "node", "node.mdx"), 0o755))
+				s.ErrorContains(err, "write ")
+			},
+		},
+		{
+			name: "when a stale page cannot be removed returns the error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				locked := filepath.Join(dir, "locked")
+				s.Require().NoError(os.MkdirAll(locked, 0o755))
+				s.Require().NoError(os.WriteFile(filepath.Join(locked, "stale.md"), nil, 0o644))
+				s.Require().NoError(os.Chmod(locked, 0o500))
+				s.T().Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 
-		_, err := reference.Write(context.Background(), tree(), dir)
+				_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
 
-		s.ErrorContains(err, "write ")
-	})
+				s.ErrorContains(err, "remove stale page locked/stale.md")
+			},
+		},
+		{
+			name: "when the walk fails returns the error",
+			validateFunc: func() {
+				dir := s.T().TempDir()
+				closed := filepath.Join(dir, "closed")
+				s.Require().NoError(os.MkdirAll(closed, 0o755))
+				s.Require().NoError(os.Chmod(closed, 0o000))
+				s.T().Cleanup(func() { _ = os.Chmod(closed, 0o755) })
 
-	s.Run("when a stale page cannot be removed returns the error", func() {
-		dir := s.T().TempDir()
-		locked := filepath.Join(dir, "locked")
-		s.Require().NoError(os.MkdirAll(locked, 0o755))
-		s.Require().NoError(os.WriteFile(filepath.Join(locked, "stale.md"), nil, 0o644))
-		s.Require().NoError(os.Chmod(locked, 0o500))
-		s.T().Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+				_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
 
-		_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
+				s.Error(err)
+			},
+		},
+	}
 
-		s.ErrorContains(err, "remove stale page locked/stale.md")
-	})
-
-	s.Run("when the walk fails returns the error", func() {
-		dir := s.T().TempDir()
-		closed := filepath.Join(dir, "closed")
-		s.Require().NoError(os.MkdirAll(closed, 0o755))
-		s.Require().NoError(os.Chmod(closed, 0o000))
-		s.T().Cleanup(func() { _ = os.Chmod(closed, 0o755) })
-
-		_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
-
-		s.Error(err)
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ReferencePublicTestSuite) TestTitle() {

@@ -47,9 +47,23 @@ func (suite *ValidatePublicTestSuite) TearDownTest() {
 }
 
 func (suite *ValidatePublicTestSuite) TestReadPlatform() {
-	info, err := cli.ExportReadPlatform()
-	suite.Require().NoError(err)
-	suite.NotEmpty(info.OS)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "it reads the OS of the host",
+			validateFunc: func() {
+				info, err := cli.ExportReadPlatform()
+				suite.Require().NoError(err)
+				suite.NotEmpty(info.OS)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (suite *ValidatePublicTestSuite) TestValidateDistribution() {
