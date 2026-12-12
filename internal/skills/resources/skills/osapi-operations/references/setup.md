@@ -13,8 +13,12 @@ or an agent on the same host uses them with no setting.
 osapi nats start                                  # osapi's own NATS server
 osapi nats permissions get --role agent --json    # the subjects of a role: controller, agent, setup, join
 osapi nats setup --json                           # make osapi's streams and buckets on a server osapi does not run
-osapi pki key create --name jetstream --json      # the key that encrypts the store on the disk
+osapi pki key get --name jetstream --json         # the key that encrypts the store on the disk
 ```
+
+To encrypt the store on the disk, set `nats.server.jetstream.key_file` to a file
+in `/var/lib/osapi/nats/pki/jetstream` before the first start of NATS. NATS
+makes the key there at its first start, only while the store has no stream.
 
 For a NATS server that osapi does not run, make the credentials of each role,
 then give the administrator the server's part (`--print`):

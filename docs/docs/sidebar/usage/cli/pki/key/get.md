@@ -5,7 +5,7 @@ Show one key in full; the agent's key has the command that admits this machine.
 It reads one key, as list does. The agent's signing key also has the command
 that admits this machine, with its machine ID and the fingerprint that covers
 the agent's two keys. A key that is not on this host is an error that names
-osapi pki key create.
+osapi pki key create, or for the JetStream key the first start of NATS.
 
 ```bash
 osapi pki key get [flags]

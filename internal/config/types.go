@@ -267,7 +267,7 @@ type NATSServer struct {
 // embedded server. With no KeyFile, the store is not encrypted.
 type NATSServerJetStream struct {
 	// KeyFile is the file of the key that encrypts the store.
-	KeyFile string `mapstructure:"key_file" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. osapi pki key create --name jetstream makes it." choice:"empty leaves the store unencrypted; osapi pki key create --name jetstream makes one"`
+	KeyFile string `mapstructure:"key_file" doc:"File of the key that encrypts each stream and bucket in store_dir. Unset, the store is not encrypted. When the file does not exist, NATS makes the key at its first start, only while store_dir has no stream. The install makes the directory /var/lib/osapi/nats/pki/jetstream for it." choice:"empty leaves the store unencrypted; a file that does not exist gets a key that NATS makes at its first start"`
 }
 
 // NATSStream configuration for JetStream stream settings.

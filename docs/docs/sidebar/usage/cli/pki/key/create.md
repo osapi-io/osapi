@@ -3,15 +3,16 @@
 Make a key that is not on this host.
 
 It makes the key with the name: the signing key of the controller, the two keys
-of the agent, a random key for the JetStream store, or a random AES-256 key for
-a vault. The signing key of the controller, a vault key and the JetStream key
-have mode 0640, so the group of their directory, osapi-admin, reads them. The
-private keys of the agent have mode 0600. It refuses a key that is there,
-because a new key in its place is a rotation: a JetStream store and the values
-of a vault do not decrypt with it, and an admission does not match it. The
-controller and the agent make their keys at their first start, so run this to
-make a key before then, such as the JetStream key before NATS starts. Keep a
-copy of a JetStream or a vault key apart from the backup of what it encrypts.
+of the agent, or a random AES-256 key for a vault. The signing key of the
+controller and a vault key have mode 0640, so the group of their directory,
+osapi-admin, reads them. The private keys of the agent have mode 0600. It
+refuses a key that is there, because a new key in its place is a rotation: the
+values of a vault do not decrypt with it, and an admission does not match it.
+The controller and the agent make their keys at their first start, so run this
+to make a key before then. It refuses the JetStream key: NATS makes it at its
+first start, when nats.server.jetstream.key_file names a file that does not
+exist. Keep a copy of a JetStream or a vault key apart from the backup of what
+it encrypts.
 
 ```bash
 osapi pki key create [flags]
@@ -20,7 +21,7 @@ osapi pki key create [flags]
 ## Examples
 
 ```bash
-osapi pki key create --name jetstream
+osapi pki key create --name vault:default
 ```
 
 ## Result
@@ -28,30 +29,32 @@ osapi pki key create --name jetstream
 The command prints:
 
 ```ansi
-$ osapi pki key create --name jetstream
+$ osapi pki key create --name vault:default
 [1;38;2;0;213;255mKey:[0m
-  [38;2;10;143;176mName:[0m       jetstream
+  [38;2;10;143;176mName:[0m       vault:default
   [38;2;10;143;176mKind:[0m       encryption
-  [38;2;10;143;176mComponent:[0m  nats
+  [38;2;10;143;176mComponent:[0m  vault
   [38;2;10;143;176mState:[0m      ok
-  [38;2;10;143;176mFile:[0m       /etc/osapi/nats/jetstream.key
+  [38;2;10;143;176mFile:[0m       /var/lib/osapi/controller/secrets.key
   [38;2;10;143;176mAlgorithm:[0m  AES-256-GCM
   [38;2;10;143;176mApproved:[0m   yes
-  [38;2;10;143;176mKey ID:[0m     7f3a9c1e5b2d8f40
+  [38;2;10;143;176mKey ID:[0m     b8e14a2c9d3f6071
+  [38;2;10;143;176mKeys:[0m       1
 ```
 
 With `--json`, the command prints:
 
 ```json
 {
-  "name": "jetstream",
+  "name": "vault:default",
   "kind": "encryption",
-  "component": "nats",
+  "component": "vault",
   "state": "ok",
-  "file": "/etc/osapi/nats/jetstream.key",
+  "file": "/var/lib/osapi/controller/secrets.key",
   "algorithm": "AES-256-GCM",
   "approved": true,
-  "key_id": "7f3a9c1e5b2d8f40"
+  "key_id": "b8e14a2c9d3f6071",
+  "keys": 1
 }
 ```
 

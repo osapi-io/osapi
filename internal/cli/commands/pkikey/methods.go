@@ -22,17 +22,14 @@ package pkikey
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
@@ -41,19 +38,13 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
 
-// jetStreamKeyBytes is the length of a JetStream key before it is hex
-// encoded.
-const jetStreamKeyBytes = 32
-
-// randRead fills a key with random bytes (injectable for testing).
-var randRead = rand.Read
-
 // Errors of the key commands.
 var (
 	ErrNoKey    = errors.New("no key with this name: list shows each")
 	ErrNotMade  = errors.New("not made")
 	ErrExists   = errors.New("the key exists")
 	ErrNoRotate = errors.New("osapi does not rotate this key")
+	ErrNoCreate = errors.New("osapi pki key create does not make this key")
 )
 
 // List is each key of osapi on this host, with its state.
@@ -92,8 +83,13 @@ func Get(
 	}
 	k := read(d, s)
 	if k.State == StateNotMade {
-		return Key{}, fmt.Errorf("%s is not on this host: %s; make it with "+
-			"osapi pki key create --name %s: %w", s.name, s.component, s.name, ErrNotMade)
+		how := "make it with osapi pki key create --name " + s.name
+		if s.typ == typeJetStream {
+			how = "NATS makes it at its first start"
+		}
+
+		return Key{}, fmt.Errorf("%s is not on this host: %s; %s: %w",
+			s.name, s.component, how, ErrNotMade)
 	}
 	if s.name == agentName && k.State == StateOK && k.Fingerprint != "" && d.Identity != nil {
 		if ident, err := d.Identity(); err == nil {
@@ -106,7 +102,8 @@ func Get(
 }
 
 // Create makes the key with the name. It refuses a key that is there: a new
-// key in its place is a rotation, and only a vault key rotates.
+// key in its place is a rotation, and only a vault key rotates. It refuses
+// the JetStream key, which NATS makes at its first start.
 func Create(
 	ctx context.Context,
 	d Deps,
@@ -116,12 +113,16 @@ func Create(
 	if err != nil {
 		return Key{}, err
 	}
+	if s.typ == typeJetStream {
+		return Key{}, fmt.Errorf("%s: %w: NATS makes it at its first start, when "+
+			"nats.server.jetstream.key_file names a file that does not exist", s.name, ErrNoCreate)
+	}
 	if s.typ == typeAgentEKey {
 		// The two keys of the agent are made together.
 		s, _ = find(d, agentName)
 	}
 	switch k := read(d, s); {
-	case k.State == StateNotMade, k.State == StateOff:
+	case k.State == StateNotMade:
 	case k.State == StateOK && s.name == agentName && halfAgent(d):
 		// An agent made before it had an encryption key gets it now.
 	case k.State == StateOK:
@@ -140,10 +141,6 @@ func Create(
 		}
 		if err := pki.New(d.FS, s.dir, s.prefix, opts...).LoadOrGenerate(ctx); err != nil {
 			return Key{}, fmt.Errorf("make the %s key in %s: %w", s.name, s.dir, err)
-		}
-	case typeJetStream:
-		if err := createJetStream(ctx, d, s.file); err != nil {
-			return Key{}, err
 		}
 	default:
 		if s.file == "" {
@@ -507,35 +504,4 @@ func state(
 	}
 
 	return "unreadable: " + err.Error()
-}
-
-// createJetStream writes a new random key to file, with mode 0640, so the
-// group of the file reads it, and its directory with mode 0700. Create
-// refuses a file that is there before it calls this, because a different
-// key makes the store unreadable.
-func createJetStream(
-	ctx context.Context,
-	d Deps,
-	file string,
-) error {
-	if file == "" {
-		return errors.New("nats.server.jetstream.key_file is not set: set it to the file to write")
-	}
-	raw := make([]byte, jetStreamKeyBytes)
-	if _, err := randRead(raw); err != nil {
-		return fmt.Errorf("make the key: %w", err)
-	}
-	// A directory that cannot be made fails the write, which says so.
-	_ = d.FS.MkdirAll(filepath.Dir(file), 0o700)
-	if err := atomicfile.Write(
-		ctx,
-		d.FS,
-		file,
-		[]byte(hex.EncodeToString(raw)+"\n"),
-		0o640,
-	); err != nil {
-		return fmt.Errorf("write %s: %w", file, err)
-	}
-
-	return nil
 }

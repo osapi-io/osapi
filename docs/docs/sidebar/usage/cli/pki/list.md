@@ -49,7 +49,7 @@ With `--json`, the command prints:
       "name": "jetstream",
       "component": "nats",
       "state": "ok",
-      "file": "/etc/osapi/nats/jetstream.key",
+      "file": "/var/lib/osapi/nats/pki/jetstream/jetstream.key",
       "algorithm": "AES-256-GCM",
       "approved": false,
       "fingerprint": "7f3a9c1e5b2d8f40"

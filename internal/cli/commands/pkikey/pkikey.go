@@ -54,7 +54,8 @@ var Group = command.Register(command.Define(
 		Long("It reads one key, as list does. The agent's signing key also has the\n"+
 			"command that admits this machine, with its machine ID and the fingerprint\n"+
 			"that covers the agent's two keys. A key that is not on this host is an\n"+
-			"error that names osapi pki key create.").
+			"error that names osapi pki key create, or for the JetStream key the first\n"+
+			"start of NATS.").
 		Example("--name agent").
 		Prints(sampleAgent).
 		Fails("no name", GetInput{}).
@@ -63,19 +64,19 @@ var Group = command.Register(command.Define(
 	command.Method[CreateInput, Key]("create").
 		Short("Make a key that is not on this host").
 		Long("It makes the key with the name: the signing key of the controller, the\n"+
-			"two keys of the agent, a random key for the JetStream store, or a random\n"+
-			"AES-256 key for a vault. The signing key of the controller, a vault key\n"+
-			"and the JetStream key have mode 0640, so the group of their directory,\n"+
-			"osapi-admin, reads them. The private keys of the agent have mode 0600.\n"+
-			"It refuses a key that is there, because a new key in its place is a\n"+
-			"rotation: a JetStream store and the\n"+
-			"values of a vault do not decrypt with it, and an admission does not match\n"+
-			"it. The controller and the agent make their keys at their first start, so\n"+
-			"run this to make a key before then, such as the JetStream key before NATS\n"+
-			"starts. Keep a copy of a JetStream or a vault key apart from the backup of\n"+
-			"what it encrypts.").
-		Example("--name jetstream").
-		Prints(sampleJetStream).
+			"two keys of the agent, or a random AES-256 key for a vault. The signing\n"+
+			"key of the controller and a vault key have mode 0640, so the group of\n"+
+			"their directory, osapi-admin, reads them. The private keys of the agent\n"+
+			"have mode 0600. It refuses a key that is there, because a new key in its\n"+
+			"place is a rotation: the values of a vault do not decrypt with it, and an\n"+
+			"admission does not match it. The controller and the agent make their keys\n"+
+			"at their first start, so run this to make a key before then. It refuses\n"+
+			"the JetStream key: NATS makes it at its first start, when\n"+
+			"nats.server.jetstream.key_file names a file that does not exist. Keep a\n"+
+			"copy of a JetStream or a vault key apart from the backup of what it\n"+
+			"encrypts.").
+		Example("--name vault:default").
+		Prints(sampleVault).
 		Fails("no name", CreateInput{}).
 		Fails("a name of more than 64 characters", CreateInput{Name: strings.Repeat("a", 65)}).
 		Audits("key.create").

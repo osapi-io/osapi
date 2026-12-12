@@ -466,14 +466,16 @@ of the controller.
 | `/var/lib/osapi/nats/pki`             | `osapi-nats`       | 0711 | `nats.server.key_dir`                                          |
 | `/var/lib/osapi/nats/pki/nats-auth`   | `osapi-nats`       | 0700 | the operator, the account and the credentials of each role     |
 | `/var/lib/osapi/nats/pki/tls`         | `osapi-nats`       | 2770 | `nats.crt` and `nats.key`, with the group `osapi-nats`         |
+| `/var/lib/osapi/nats/pki/jetstream`   | `osapi-nats`       | 2750 | the key of the JetStream store, with the group `osapi-admin`   |
 | `/var/lib/osapi/controller`           | `osapi-controller` | 2711 | the vault key, `secrets.key`, with the group `osapi-admin`     |
 | `/var/lib/osapi/controller/pki`       | `osapi-controller` | 2750 | `controller.pki.key_dir`, with the group `osapi-admin`         |
 | `/var/lib/osapi/controller/nats-auth` | `osapi-controller` | 2750 | the copy of the NATS credentials and signing keys that it uses |
 
-The set-group-ID bit of `controller`, `pki` and `nats-auth` gives each new file
-the group `osapi-admin`. Each key in them has mode 0640, the private keys too,
-so an admin runs `osapi pki key get --name controller`,
-`osapi pki key get --name vault:default`, `osapi controller token generate` and
+The set-group-ID bit of `controller`, `pki` and `nats-auth` of the controller,
+and of `jetstream` of NATS, gives each new file the group `osapi-admin`. Each
+key in them has mode 0640, the private keys too, so an admin runs
+`osapi pki key get --name controller`, `osapi pki key get --name vault:default`,
+`osapi pki key get --name jetstream`, `osapi controller token generate` and
 `osapi controller join token create` with no root. No admin command reads the
 keys in the `nats-auth` of NATS, so they stay with NATS.
 
