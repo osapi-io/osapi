@@ -2,9 +2,11 @@
 
 List the services of the host.
 
-Lists each service that systemd has loaded, with its state, whether it starts at
-boot and its description, through gohai. A service that osapi deployed shows by
-the name it was deployed with, not its unit's osapi- name, and is managed.
+Lists each service of the host, with its state, whether it starts at boot and
+its description, through gohai. A service that systemd has not loaded, such as
+one that is stopped and disabled, has the state dead. A service that osapi
+deployed shows by the name it was deployed with, not its unit's osapi- name, and
+is managed.
 
 ```bash
 osapi client node service list [flags]

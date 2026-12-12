@@ -16,10 +16,11 @@ type ServiceService struct {
 
 // List is the operation GetNodeService: list the services of the host.
 //
-// Lists each service that systemd has loaded, with its state, whether it
-// starts at boot and its description, through gohai. A service that osapi
-// deployed shows by the name it was deployed with, not its unit's osapi- name,
-// and is managed.
+// Lists each service of the host, with its state, whether it starts at boot
+// and its description, through gohai. A service that systemd has not loaded,
+// such as one that is stopped and disabled, has the state dead. A service that
+// osapi deployed shows by the name it was deployed with, not its unit's osapi-
+// name, and is managed.
 //
 // It sends GET /api/node/{hostname}/service, and needs the permission
 // service:read.
@@ -77,7 +78,8 @@ func (s *ServiceService) Create(
 // it, or a socket unit by its name with .socket. A service that osapi deployed
 // reads by the name it was deployed with, such as app, as its writes take it,
 // or by its unit's name, osapi-app. A service that systemd has not loaded is
-// not found.
+// in the list too, with the state dead and its description. A service that the
+// host does not have is not found.
 //
 // It sends GET /api/node/{hostname}/service/{name}, and needs the permission
 // service:read.

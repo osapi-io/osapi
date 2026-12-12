@@ -45,6 +45,8 @@ var booted = behavior.Exists(
 const (
 	units = "systemctl list-units --type=service,socket,timer --all --no-pager --plain"
 	files = "systemctl list-unit-files --type=service,socket,timer --no-legend --no-pager"
+	// show reads the description of each unit that systemd has not loaded.
+	show = "systemctl show --property=Id,Description --no-pager --"
 
 	sshUnit  = "ssh.service loaded active running OpenBSD Secure Shell server\n"
 	sshFile  = "ssh.service enabled enabled\n"
@@ -181,8 +183,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Root("systemctl", "stop", instanceArg).Named("stop-instance").RootEquivalent(),
 	behavior.Read("list", List).
 		Describe("List the services of the host").
-		Explain("Lists each service that systemd has loaded, with its state, whether it "+
-			"starts at boot and its description, through gohai. A service that osapi "+
+		Explain("Lists each service of the host, with its state, whether it "+
+			"starts at boot and its description, through gohai. A service that systemd "+
+			"has not loaded, such as one that is stopped and disabled, has the state dead. "+
+			"A service that osapi "+
 			"deployed shows by the name it was deployed with, not its unit's osapi- "+
 			"name, and is managed.").
 		Example("A service that osapi deployed reads by its name", ListInput{},
@@ -206,7 +210,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Reads one service from the same list, by its name with .service or "+
 			"without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed "+
 			"with, such as app, as its writes take it, or by its unit's name, osapi-app. "+
-			"A service that systemd has not loaded is not found.").
+			"A service that systemd has not loaded is in the list too, with the state dead "+
+			"and its description. A service that the host does not have is not found.").
 		Example("A running service", GetInput{Name: "ssh"}, ssh,
 			behavior.Live("name", behavior.FactSSHService),
 			booted,
@@ -233,6 +238,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(units, appDead),
 			behavior.Prints(files, appOff),
 		).
+		Example("A service that systemd has not loaded", GetInput{Name: "app"}, appEntry,
+			stored, deployed,
+			booted,
+			behavior.Prints(units, ""),
+			behavior.Prints(files, appOff),
+			behavior.Prints(show+" osapi-app.service",
+				"Id=osapi-app.service\nDescription=Example app\n"),
+		).
 		Example("A socket unit, by its name with .socket", GetInput{Name: "ssh.socket"},
 			Entry{
 				Name: "ssh", Kind: "socket", State: "listening",
@@ -243,7 +256,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(files, sshFile+sshSockOff),
 			behavior.NotLive("the lab VMs and the runner of CI have no ssh.socket unit"),
 		).
-		Fails("A service that systemd has not loaded", GetInput{Name: "nosuch"}, "not found").
+		Fails("A service that the host does not have", GetInput{Name: "nosuch"}, "not found").
 		Fails("A name with a space", GetInput{Name: "a b"}, "name"),
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Deploy a service").

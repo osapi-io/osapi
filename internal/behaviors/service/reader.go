@@ -47,7 +47,8 @@ func newReader(
 	return &reader{src: h.Sources()}, nil
 }
 
-// Services is every service that systemd has loaded.
+// Services is every service of the host: each one that systemd has loaded,
+// and each unit file that it has not loaded, with the state dead.
 func (r *reader) Services(
 	ctx context.Context,
 ) ([]Entry, error) {

@@ -95,7 +95,7 @@ export const getGetNodeServiceUrl = (hostname: string,) => {
 }
 
 /**
- * Lists each service that systemd has loaded, with its state, whether it starts at boot and its description, through gohai. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.
+ * Lists each service of the host, with its state, whether it starts at boot and its description, through gohai. A service that systemd has not loaded, such as one that is stopped and disabled, has the state dead. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.
  * @summary List the services of the host
  */
 export const getNodeService = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeServiceResponse> => {
@@ -303,7 +303,7 @@ export const getGetNodeServiceByKeyUrl = (hostname: string,
 }
 
 /**
- * Reads one service from the same list, by its name with .service or without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is not found.
+ * Reads one service from the same list, by its name with .service or without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is in the list too, with the state dead and its description. A service that the host does not have is not found.
  * @summary Get one service
  */
 export const getNodeServiceByKey = async (hostname: string,
