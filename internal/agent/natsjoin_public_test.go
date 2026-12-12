@@ -22,14 +22,18 @@ package agent_test
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -216,6 +220,13 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	}
 	// connects answers a join after it checks that the join connects to
 	// hub:4222 as auth.
+	// ca and leaf are a CA and a certificate that it issued, and dialed the
+	// options of the join, of the row that sets them.
+	var (
+		ca, leaf           *x509.Certificate
+		renewedCA, renewed *x509.Certificate
+		dialed             *natsclient.Options
+	)
 	connects := func(
 		auth natsclient.AuthOptions,
 	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
@@ -477,9 +488,78 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			},
 		},
 		{
-			name: "when a tls join has no fingerprint it is an error",
+			name: "when a tls join carries a CA and a name the agent trusts them, not a leaf",
 			setup: func() {
-				s.cfg.Agent.Join = "tls://hub:4222?token=t"
+				ca, leaf = issued(s.T(), "nats.example.com")
+				s.cfg.Agent.Join = "tls://192.0.2.1:4222,192.0.2.2:4222?token=t&sn=nats.example.com&ca=" +
+					base64.RawURLEncoding.EncodeToString(
+						ca.Raw,
+					)
+				use(
+					id,
+					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+						dialed = opts
+
+						return json.Marshal(admitted)
+					},
+				)
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				// A certificate of the CA for the name verifies, with no pin.
+				s.Equal("nats.example.com", dialed.TLS.ServerName)
+				s.False(dialed.TLS.InsecureSkipVerify)
+				_, err = leaf.Verify(x509.VerifyOptions{
+					DNSName: dialed.TLS.ServerName, Roots: dialed.TLS.RootCAs,
+				})
+				s.NoError(err)
+				s.Equal("nats.example.com", got.Agent.NATS.TLS.ServerName)
+				pemCA, err := avfs.ReadFile(s.fs, got.Agent.NATS.TLS.CAFile)
+				s.Require().NoError(err)
+				s.Equal(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}), pemCA)
+			},
+		},
+		{
+			name: "when a tls join has sn and no ca it trusts the system's roots, also for a renewed leaf",
+			setup: func() {
+				root, rootKey := newRoot(s.T())
+				trust(root)
+				ca, leaf = underRoot(s.T(), root, rootKey, "hub.example.ts.net")
+				// The renewal: a leaf from a second intermediate of the root.
+				renewedCA, renewed = underRoot(s.T(), root, rootKey, "hub.example.ts.net")
+				s.cfg.Agent.Join = "tls://192.0.2.1:4222?token=t&sn=hub.example.ts.net"
+				use(
+					id,
+					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+						dialed = opts
+
+						return json.Marshal(admitted)
+					},
+				)
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				// The agent dials the address, and checks the name.
+				s.Equal("hub.example.ts.net", dialed.TLS.ServerName)
+				for _, c := range [][2]*x509.Certificate{{leaf, ca}, {renewed, renewedCA}} {
+					inter := x509.NewCertPool()
+					inter.AddCert(c[1])
+					_, err := c[0].Verify(x509.VerifyOptions{
+						DNSName:       dialed.TLS.ServerName,
+						Roots:         dialed.TLS.RootCAs,
+						Intermediates: inter,
+					})
+					s.NoError(err)
+				}
+				// It keeps the name, and no CA: the system's roots stay its roots.
+				s.Equal("hub.example.ts.net", got.Agent.NATS.TLS.ServerName)
+				s.Empty(got.Agent.NATS.TLS.CAFile)
+			},
+		},
+		{
+			name: "when a tls join has a ca that is not a certificate it is an error",
+			setup: func() {
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&ca=bm90IGRlcg"
 				use(id, s.reply(admitted, "osapi.join.request"))
 			},
 			validateFunc: func(_ config.Config, err error) {
@@ -868,4 +948,75 @@ func selfSigned(
 	}
 
 	return cert
+}
+
+// newRoot is a root CA and its key.
+func newRoot(
+	t *testing.T,
+) (*x509.Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(10),
+		Subject:               pkix.Name{CommonName: "root"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _ := x509.ParseCertificate(der)
+
+	return root, key
+}
+
+// underRoot is an intermediate CA that root signed, and a leaf for name
+// that the intermediate issued, as a renewal from a new intermediate gives.
+func underRoot(
+	t *testing.T,
+	root *x509.Certificate,
+	rootKey *ecdsa.PrivateKey,
+	name string,
+) (*x509.Certificate, *x509.Certificate) {
+	t.Helper()
+	interKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	interTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(time.Now().UnixNano()),
+		Subject:               pkix.Name{CommonName: "intermediate"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	interDER, err := x509.CreateCertificate(
+		rand.Reader,
+		interTmpl,
+		root,
+		&interKey.PublicKey,
+		rootKey,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inter, _ := x509.ParseCertificate(interDER)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{name},
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, inter, &key.PublicKey, interKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _ := x509.ParseCertificate(der)
+
+	return inter, leaf
 }

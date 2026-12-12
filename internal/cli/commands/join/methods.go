@@ -24,6 +24,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -31,6 +32,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +42,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/job"
@@ -82,35 +85,130 @@ var errNoNATSURL = errors.New(
 // errNATSFingerprint is a tls:// server whose certificate create could not read.
 var errNATSFingerprint = errors.New("read the certificate of the NATS server")
 
-// natsFingerprintTimeout is the longest that natsFingerprint waits for the
-// connection.
-const natsFingerprintTimeout = 10 * time.Second
+// errNoCA is a list of servers whose certificate no CA of the controller
+// issued: the agent cannot pin a leaf for each server.
+var errNoCA = errors.New(
+	"the certificate of the NATS server does not verify against the system's roots or " +
+		"controller.nats.tls.ca_file, and a list of servers needs the certificates of one CA: " +
+		"set controller.nats.tls.ca_file to their CA",
+)
 
-// natsFingerprint is the SHA-256 fingerprint of the certificate of the NATS
-// server of opts, which it connects to as the user of opts, the bootstrap
-// user, to read it. Tests swap it.
-var natsFingerprint = func(
+// natsRoots are the roots that joinTrust checks a chain against when the
+// controller has no ca_file: nil is the system's. Tests swap it.
+var natsRoots *x509.CertPool
+
+// natsChainTimeout is the longest that natsChain waits for the connection.
+const natsChainTimeout = 10 * time.Second
+
+// natsChain is the chain of the certificate of a NATS server of opts, which
+// it connects to as the user of opts, the bootstrap user, to read it. Tests
+// swap it.
+var natsChain = func(
 	ctx context.Context,
 	opts *natsclient.Options,
-) (string, error) {
-	var fp string
-	opts.TLS = fingerprintTLS(&fp)
-	ctx, cancel := context.WithTimeout(ctx, natsFingerprintTimeout)
+) ([]*x509.Certificate, error) {
+	var chain []*x509.Certificate
+	opts.TLS = chainTLS(&chain)
+	ctx, cancel := context.WithTimeout(ctx, natsChainTimeout)
 	defer cancel()
 	// The probe only reads the certificate, and returns the error of its
 	// connection: the logs of the connection would only add to the output
 	// of the command.
 	nc, err := bus.Dial(ctx, slog.New(slog.DiscardHandler), opts)
 	if err != nil {
-		return "", fmt.Errorf("%w at %s: %w", errNATSFingerprint, strings.Join(opts.URLs, ","), err)
+		return nil, fmt.Errorf(
+			"%w at %s: %w",
+			errNATSFingerprint,
+			strings.Join(opts.URLs, ","),
+			err,
+		)
 	}
 	bus.Close(nc)
 
-	return fp, nil
+	return chain, nil
+}
+
+// joinTrust sets in q how the agent trusts the NATS server of chain, as
+// the controller trusts it. When a CA of the controller's roots issued the
+// chain for the name of the server, the string carries that trust: ca, the
+// certificates of controller.nats.tls.ca_file, and sn, its server_name.
+// Else, as for the self-signed certificate of the embedded server, it pins
+// the leaf in fp, which only one server can serve.
+func joinTrust(
+	q url.Values,
+	t config.ClientTLS,
+	chain []*x509.Certificate,
+	hosts []string,
+) error {
+	if len(chain) == 0 {
+		return errNATSFingerprint
+	}
+	// The roots are ca_file's, or else the system's. The string carries
+	// the roots of ca_file only: never an intermediate of the chain, so a
+	// leaf that a different intermediate of the root renews still verifies.
+	roots := natsRoots
+	var der []byte
+	if t.CAFile != "" {
+		cas, err := t.CACerts()
+		if err != nil {
+			return fmt.Errorf("controller.nats.tls: %w", err)
+		}
+		roots = x509.NewCertPool()
+		for _, ca := range cas {
+			roots.AddCert(ca)
+			der = append(der, ca.Raw...)
+		}
+	}
+	names := hosts
+	if t.ServerName != "" {
+		names = []string{t.ServerName}
+	}
+	if !issuedByCA(roots, chain, names) {
+		if len(hosts) > 1 {
+			return errNoCA
+		}
+		sum := sha256.Sum256(chain[0].Raw)
+		q.Set("fp", "SHA256:"+hex.EncodeToString(sum[:]))
+
+		return nil
+	}
+	if der != nil {
+		q.Set("ca", base64.RawURLEncoding.EncodeToString(der))
+	}
+	if t.ServerName != "" {
+		q.Set("sn", t.ServerName)
+	}
+
+	return nil
+}
+
+// issuedByCA reports whether a CA of roots, nil for the system's, issued
+// chain for one of names. A self-signed leaf that roots holds, as the
+// embedded server's, verifies as its own chain of one, so it is no CA.
+func issuedByCA(
+	roots *x509.CertPool,
+	chain []*x509.Certificate,
+	names []string,
+) bool {
+	intermediates := x509.NewCertPool()
+	for _, c := range chain[1:] {
+		intermediates.AddCert(c)
+	}
+	for _, name := range names {
+		chains, err := chain[0].Verify(x509.VerifyOptions{
+			DNSName: name, Roots: roots, Intermediates: intermediates,
+		})
+		if err == nil &&
+			slices.ContainsFunc(chains, func(c []*x509.Certificate) bool { return len(c) > 1 }) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // natsJoin is what makes the join string of a token for a join over NATS:
-// nats|tls://host:port,host:port?token=&user=&pass=&fp=&ns=, with each server
+// nats|tls://host:port,host:port?token=&user=&pass=&fp=|ca=&sn=&ns=, with each server
 // of controller.join.urls in the authority. It checks the settings, and
 // reads the server's certificate, before a token is made.
 func natsJoin(
@@ -128,6 +226,7 @@ func natsJoin(
 	// validation of the config gives the URLs one scheme.
 	var scheme string
 	hostPorts := make([]string, 0, len(raws))
+	hosts := make([]string, 0, len(raws))
 	urls := make([]string, 0, len(raws))
 	for _, raw := range raws {
 		u, err := url.Parse(raw)
@@ -139,6 +238,7 @@ func natsJoin(
 			port = strconv.Itoa(nats.DefaultPort)
 		}
 		scheme = u.Scheme
+		hosts = append(hosts, u.Hostname())
 		hostPorts = append(hostPorts, net.JoinHostPort(u.Hostname(), port))
 		urls = append(urls, scheme+"://"+hostPorts[len(hostPorts)-1])
 	}
@@ -170,11 +270,13 @@ func natsJoin(
 	// takes its own config's only when the string has none (#1563).
 	q.Set("ns", d.Config.Controller.NATS.Namespace)
 	if scheme == "tls" {
-		fp, err := natsFingerprint(ctx, opts)
+		chain, err := natsChain(ctx, opts)
 		if err != nil {
 			return nil, err
 		}
-		q.Set("fp", fp)
+		if err := joinTrust(q, d.Config.Controller.NATS.TLS, chain, hosts); err != nil {
+			return nil, err
+		}
 	}
 
 	return func(token string) string {
@@ -328,20 +430,17 @@ func bootstrapCreds(
 	return signer.NewCreds("osapi-join", perms, expires)
 }
 
-// fingerprintTLS is the TLS config of the connection that reads the NATS
+// chainTLS is the TLS config of the connection that reads the NATS
 // server's certificate, with tlspolicy's suites and groups: it puts the
-// fingerprint of the certificate in fp, to put it in the join string, and it
-// sends nothing.
-func fingerprintTLS(
-	fp *string,
+// chain of the certificate in chain, which joinTrust checks, and it sends
+// nothing.
+func chainTLS(
+	chain *[]*x509.Certificate,
 ) *tls.Config {
 	c := tlspolicy.Client()
 	c.InsecureSkipVerify = true //nolint:gosec // reads the certificate only
 	c.VerifyConnection = func(cs tls.ConnectionState) error {
-		if len(cs.PeerCertificates) > 0 {
-			sum := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			*fp = "SHA256:" + hex.EncodeToString(sum[:])
-		}
+		*chain = cs.PeerCertificates
 
 		return nil
 	}

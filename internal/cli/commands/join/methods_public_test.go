@@ -25,9 +25,13 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"log/slog"
 	"math/big"
@@ -283,8 +287,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(
-					func(_ context.Context, opts *natsclient.Options) (string, error) {
+				defer join.SetNATSChain(
+					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Equal(&natsclient.Options{
 							URLs: []string{"tls://hub:4222"},
 							Name: "osapi-join-token",
@@ -295,13 +299,173 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 							},
 						}, opts)
 
-						return "SHA256:ab", nil
+						return []*x509.Certificate{leaf}, nil
 					},
 				)()
 				got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
 				s.Require().NoError(err)
 				u, _ := url.Parse(got.Join)
-				s.Equal("SHA256:ab", u.Query().Get("fp"))
+				sum := sha256.Sum256(leaf.Raw)
+				s.Equal("SHA256:"+hex.EncodeToString(sum[:]), u.Query().Get("fp"))
+			},
+		},
+		{
+			name: "a chain of a CA of ca_file: the string carries the CA and no fingerprint",
+			validateFunc: func() {
+				s.SetupTest()
+				caFile, ca, issued := caChain(s.T(), "hub")
+				d := s.deps()
+				d.Config.NATS.Server.URL = "tls://hub:4222"
+				d.Config.Controller.NATS.TLS = config.ClientTLS{Enabled: true, CAFile: caFile}
+				// The server sends its chain, with the CA.
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return []*x509.Certificate{issued, ca}, nil
+					},
+				)()
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.Equal(base64.RawURLEncoding.EncodeToString(ca.Raw), u.Query().Get("ca"))
+				s.False(u.Query().Has("fp"))
+				s.False(u.Query().Has("sn"))
+			},
+		},
+		{
+			name: "no ca_file and a chain of a public root, dialed by address: the string has sn, no ca",
+			validateFunc: func() {
+				s.SetupTest()
+				root, rootKey := newRoot(s.T())
+				inter, issued := underRoot(s.T(), root, rootKey, "hub.example.ts.net")
+				roots := x509.NewCertPool()
+				roots.AddCert(root)
+				defer join.SetNATSRoots(roots)()
+				d := s.deps()
+				d.Config.NATS.Server.URL = "tls://192.0.2.1:4222"
+				d.Config.Controller.NATS.TLS = config.ClientTLS{
+					Enabled: true, ServerName: "hub.example.ts.net",
+				}
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return []*x509.Certificate{issued, inter}, nil
+					},
+				)()
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.Equal("hub.example.ts.net", u.Query().Get("sn"))
+				// The string carries no intermediate.
+				s.False(u.Query().Has("ca"))
+				s.False(u.Query().Has("fp"))
+			},
+		},
+		{
+			name: "a server_name: the string carries it as sn",
+			validateFunc: func() {
+				s.SetupTest()
+				caFile, _, issued := caChain(s.T(), "nats.example.com")
+				d := s.deps()
+				d.Config.Controller.Join.URLs = []string{
+					"tls://192.0.2.1:4222",
+					"tls://192.0.2.2:4222",
+				}
+				d.Config.Controller.NATS.TLS = config.ClientTLS{
+					Enabled: true, CAFile: caFile, ServerName: "nats.example.com",
+				}
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return []*x509.Certificate{issued}, nil
+					},
+				)()
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				_, _, q, _ := config.SplitNATSJoin(got.Join)
+				s.Equal("nats.example.com", q.Get("sn"))
+				s.False(q.Has("fp"))
+			},
+		},
+		{
+			name: "a self-signed leaf that ca_file holds, as the embedded server's: the string pins it",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.NATS.Server.URL = "tls://localhost:4222"
+				d.Config.Controller.NATS.TLS = config.ClientTLS{
+					Enabled: true, CAFile: pemFile(s.T(), leaf),
+				}
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return []*x509.Certificate{leaf}, nil
+					},
+				)()
+				got, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.Require().NoError(err)
+				u, _ := url.Parse(got.Join)
+				s.True(u.Query().Has("fp"))
+				s.False(u.Query().Has("ca"))
+			},
+		},
+		{
+			name: "a server that shows no certificate, or a ca_file that is not there, makes no token",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.NATS.Server.URL = "tls://hub:4222"
+				chain := []*x509.Certificate{}
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return chain, nil
+					},
+				)()
+				in := join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"}
+				_, err := join.Create(context.Background(), d, in)
+				s.ErrorContains(err, "read the certificate of the NATS server")
+
+				chain = []*x509.Certificate{leaf}
+				d.Config.Controller.NATS.TLS = config.ClientTLS{
+					Enabled: true,
+					CAFile:  "/no/such/ca.crt",
+				}
+				_, err = join.Create(context.Background(), d, in)
+				s.ErrorContains(err, "controller.nats.tls: read ca_file")
+			},
+		},
+		{
+			name: "a list of servers whose chain no CA issued makes no token",
+			validateFunc: func() {
+				s.SetupTest()
+				d := s.deps()
+				d.Config.Controller.Join.URLs = []string{
+					"tls://nats-1.example.com:4222",
+					"tls://nats-2.example.com:4222",
+				}
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return []*x509.Certificate{leaf}, nil
+					},
+				)()
+				_, err := join.Create(
+					context.Background(),
+					d,
+					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
+				)
+				s.ErrorContains(err, "set controller.nats.tls.ca_file to their CA")
 			},
 		},
 		{
@@ -310,11 +474,11 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				s.SetupTest()
 				d := s.deps()
 				d.Config.NATS.Server.URL = "tls://[2001:db8::1]"
-				defer join.SetNATSFingerprint(
-					func(_ context.Context, opts *natsclient.Options) (string, error) {
+				defer join.SetNATSChain(
+					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Equal([]string{"tls://[2001:db8::1]:4222"}, opts.URLs)
 
-						return "SHA256:ab", nil
+						return []*x509.Certificate{leaf}, nil
 					},
 				)()
 				got, err := join.Create(
@@ -407,15 +571,15 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(
-					func(_ context.Context, opts *natsclient.Options) (string, error) {
+				defer join.SetNATSChain(
+					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Equal(natsclient.AuthOptions{
 							AuthType: natsclient.UserPassAuth,
 							Username: "callout",
 							Password: "cp",
 						}, opts.Auth)
 
-						return "SHA256:ab", nil
+						return []*x509.Certificate{leaf}, nil
 					},
 				)()
 				d := natsDeps("tls://hub:4222")
@@ -456,14 +620,14 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				u, _ := nkeys.CreateUser()
 				raw, _ := u.Seed()
 				s.Require().NoError(os.WriteFile(seed, raw, 0o600))
-				restore := join.SetNATSFingerprint(
-					func(_ context.Context, opts *natsclient.Options) (string, error) {
+				restore := join.SetNATSChain(
+					func(_ context.Context, opts *natsclient.Options) ([]*x509.Certificate, error) {
 						s.Equal(
 							natsclient.AuthOptions{AuthType: natsclient.NKeyAuth, NKeyFile: seed},
 							opts.Auth,
 						)
 
-						return "SHA256:ab", nil
+						return []*x509.Certificate{leaf}, nil
 					},
 				)
 				d := natsDeps("tls://hub:4222")
@@ -501,9 +665,9 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 					return d
 				}
-				defer join.SetNATSFingerprint(
-					func(context.Context, *natsclient.Options) (string, error) {
-						return "", errors.New("refused")
+				defer join.SetNATSChain(
+					func(context.Context, *natsclient.Options) ([]*x509.Certificate, error) {
+						return nil, errors.New("refused")
 					},
 				)()
 				before, err := join.List(ctx, s.deps(), join.ListInput{})
@@ -796,4 +960,141 @@ func signingKey(
 	}
 
 	return file, pub
+}
+
+// leaf is a self-signed certificate, as the embedded NATS server's.
+var leaf = func() *x509.Certificate {
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{"localhost"},
+	}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	cert, _ := x509.ParseCertificate(der)
+
+	return cert
+}()
+
+// caChain is a CA in a PEM file, the CA, and a leaf for name that it signed.
+func caChain(
+	t *testing.T,
+	name string,
+) (string, *x509.Certificate, *x509.Certificate) {
+	t.Helper()
+	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(2),
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, _ := x509.ParseCertificate(caDER)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(3),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{name},
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca, &key.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issued, _ := x509.ParseCertificate(der)
+
+	return pemFile(t, ca), ca, issued
+}
+
+// pemFile is a file with cert in PEM.
+func pemFile(
+	t *testing.T,
+	cert *x509.Certificate,
+) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "ca.crt")
+	data := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+	if err := os.WriteFile(file, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return file
+}
+
+// newRoot is a root CA and its key.
+func newRoot(
+	t *testing.T,
+) (*x509.Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(10),
+		Subject:               pkix.Name{CommonName: "root"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _ := x509.ParseCertificate(der)
+
+	return root, key
+}
+
+// underRoot is an intermediate CA that root signed, and a leaf for name
+// that the intermediate issued, as a renewal from a new intermediate gives.
+func underRoot(
+	t *testing.T,
+	root *x509.Certificate,
+	rootKey *ecdsa.PrivateKey,
+	name string,
+) (*x509.Certificate, *x509.Certificate) {
+	t.Helper()
+	interKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	interTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(time.Now().UnixNano()),
+		Subject:               pkix.Name{CommonName: "intermediate"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageCertSign,
+	}
+	interDER, err := x509.CreateCertificate(
+		rand.Reader,
+		interTmpl,
+		root,
+		&interKey.PublicKey,
+		rootKey,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inter, _ := x509.ParseCertificate(interDER)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{name},
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, inter, &key.PublicKey, interKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _ := x509.ParseCertificate(der)
+
+	return inter, leaf
 }

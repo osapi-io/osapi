@@ -110,9 +110,11 @@ Do these steps on the host of NATS and the controller.
          key_file: /etc/osapi/tls/nats.key
    ```
 
-   Give the URLs of `controller.join.urls` the scheme `tls://`. Then the join
-   string has the fingerprint of the certificate, and an agent refuses a server
-   with a different certificate.
+   Give the URLs of `controller.join.urls` the scheme `tls://`. When a CA of the
+   system's roots or of `controller.nats.tls.ca_file` issued the certificate,
+   the join string has that CA and the name of the server. Otherwise it has the
+   fingerprint of the certificate, and an agent refuses a server with a
+   different certificate ([TLS to your server](#tls-to-your-server)).
 
 1. As an option, encrypt the store on the disk. Do this before the first start
    of NATS, because NATS makes the key only for a store that has no stream.
@@ -389,9 +391,22 @@ controller:
       ca_file: /etc/osapi/tls/ca.crt
 ```
 
-An agent that joins needs no CA. Its join string starts with `tls://` and has
-the fingerprint of the server's certificate, which the agent pins. An agent that
-you configure by hand needs `agent.nats.tls`, with the same keys.
+An agent that joins needs no CA of its own: it trusts the servers as the
+controller trusts them. `osapi controller join token create` reads the
+certificate of a server, and checks it against the roots of the controller, the
+system's and `ca_file`, and its name, `server_name` or the host of the URL:
+
+- When a CA issued the certificate, the join string carries that trust: `ca`,
+  the certificates of `ca_file`, and `sn`, the `server_name`. The agent checks
+  each server against them, or against the roots of its system and the host that
+  it dials. A new server, or a renewed certificate, of the same CA needs nothing
+  from the agents.
+- When no CA issued it, as for the self-signed certificate of osapi's NATS, the
+  join string has the fingerprint of the certificate, which the agent pins. A
+  list of servers needs a CA, because each server has its own certificate. Thus
+  the command refuses a list whose certificate no CA issued.
+
+An agent that you configure by hand needs `agent.nats.tls`, with the same keys.
 
 ## Namespace
 

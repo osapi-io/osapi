@@ -3,7 +3,9 @@
 A host joins with a join string, which a join token makes on the controller's
 host. The token admits the host at once, and gives it the token's labels. The
 string has the servers of `controller.join.urls`, or else `nats.server.url`,
-with a comma between the hosts.
+with a comma between the hosts. For `tls://`, it carries the trust of the
+controller: the CA of `controller.nats.tls.ca_file` and its `server_name`, or
+the fingerprint of a certificate that no CA issued, which the agent pins.
 
 ```sh
 osapi controller join token create --expires 24h --uses 50 --labels group=web --json

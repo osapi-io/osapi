@@ -43,8 +43,10 @@ var Group = command.Register(command.Define(
 			"string has the addresses of NATS (`controller.join.urls`, or else\n"+
 			"`nats.server.url`): one server, or each server of a cluster, with a comma\n"+
 			"between the hosts. It has the bootstrap user, which can only send the join request,\n"+
-			"and for a `tls://` server the fingerprint of its certificate, which the agent\n"+
-			"pins. The controller gives the agent its own NATS user at the join.\n\n"+
+			"and for a `tls://` server the trust of the controller: the CA of its\n"+
+			"`controller.nats.tls.ca_file` and its `server_name`, when a CA issued the\n"+
+			"server's certificate, or else the fingerprint of the certificate, which the\n"+
+			"agent pins. The controller gives the agent its own NATS user at the join.\n\n"+
 			"With `--transport https`, the agent joins over the controller's API: the join\n"+
 			"string has `controller.api.url` and the fingerprint of the API's certificate.\n"+
 			"It needs `controller.api.tls.enabled`.").
