@@ -113,11 +113,11 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                       | Flags                                         | Fails with      |
-| ------------------------------------------ | --------------------------------------------- | --------------- |
-| An interface name that is not alphanumeric | `--interface-name 'osapi0;reboot'`            | interface_name  |
-| A rescue delay that is not a duration      | `--interface-name osapi0 --rescue-after soon` | rescue_after    |
-| A rescue delay under 15s                   | `--interface-name osapi0 --rescue-after 5s`   | from 15s to 10m |
+| Call                                       | Flags                                         | Fails with          |
+| ------------------------------------------ | --------------------------------------------- | ------------------- |
+| An interface name that is not alphanumeric | `--interface-name 'osapi0;reboot'`            | interface_name      |
+| A rescue delay that is not a duration      | `--interface-name osapi0 --rescue-after soon` | rescue_after        |
+| A rescue delay under 15s                   | `--interface-name osapi0 --rescue-after 5s`   | (rule rescue_after) |
 
 ## Permission
 

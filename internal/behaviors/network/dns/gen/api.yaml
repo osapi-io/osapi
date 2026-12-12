@@ -26,9 +26,10 @@ components:
       properties:
         rescue_after:
           description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          pattern: ^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,go_duration
+            validate: omitempty,rescue_after
       type: object
     DnsDeleteResponse:
       properties:
@@ -120,27 +121,30 @@ components:
             validate: omitempty
         rescue_after:
           description: How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty
+          pattern: ^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,go_duration
+            validate: omitempty,rescue_after
         search_domains:
-          description: The search domains; the interface's own when empty
+          description: The search domains; the interface's own when absent
           items:
             format: hostname
             type: string
           maxItems: 16
+          minItems: 1
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,max=16,dive,hostname
+            validate: required_without=Servers,omitnil,min=1,max=16,dive,hostname
         servers:
-          description: The DNS servers, IPv4 or IPv6; the interface's own when empty
+          description: The DNS servers, IPv4 or IPv6; the interface's own when absent
           items:
             format: ip
             type: string
           maxItems: 16
+          minItems: 1
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,max=16,dive,ip
+            validate: required_without=SearchDomains,omitnil,min=1,max=16,dive,ip
       type: object
     DnsUpdateResponse:
       properties:

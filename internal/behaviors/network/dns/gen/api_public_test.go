@@ -602,6 +602,26 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent no servers and no search domains, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an empty list of servers and an empty list of search domains, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a server that is not an IP address, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -667,6 +687,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/dns/osapi0",
 				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"],"rescue_after":"soon"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"],"rescue_after":"5s"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -975,6 +1005,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/dns/osapi0",
 				Body:   `{"interface_name":"osapi0","rescue_after":"soon"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0",
+				Body:   `{"interface_name":"osapi0","rescue_after":"5s"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

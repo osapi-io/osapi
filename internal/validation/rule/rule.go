@@ -148,7 +148,10 @@ func None(
 // flags change how validation runs, not what a value may be.
 var flags = map[string]bool{
 	"omitempty": true,
-	"required":  true,
+	// omitnil skips only an absent value: a list that is given is checked,
+	// also when it is empty.
+	"omitnil":  true,
+	"required": true,
 }
 
 // formats maps the standard validate tags to JSON Schema formats.
@@ -574,7 +577,7 @@ func Needs(
 			case name == "keys", name == "endkeys":
 				keyed = name == "keys"
 				continue
-			case r == "", name == "omitempty", name == "dive",
+			case r == "", name == "omitempty", name == "omitnil", name == "dive",
 				emptyOnly(f, tag, name, param):
 				continue
 			case keyed:

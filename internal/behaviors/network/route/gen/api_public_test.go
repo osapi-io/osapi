@@ -604,6 +604,26 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a default route, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"0.0.0.0/0","via":"198.51.100.1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.1","rescue_after":"5s"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a destination that is not CIDR, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -962,6 +982,26 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"destination":[]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay over 10m, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.1","rescue_after":"11m"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a default route, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"::/0","via":"2001:db8::1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1416,6 +1456,16 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/interface/osapi0/route",
 				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","rescue_after":"soon"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a rescue delay under 15s, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0/route",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","rescue_after":"5s"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

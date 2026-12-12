@@ -21,6 +21,8 @@
 package netconfig_test
 
 import (
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -46,6 +48,21 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 			validateFunc: func() {
 				s.Same(netconfig.Behavior, behavior.Lookup("netconfig"))
 				s.Empty(behavior.ValidateBehavior(netconfig.Behavior))
+			},
+		},
+		{
+			// The writes of dns, interface and route take the rule, and their
+			// spec takes its pattern.
+			name: "the rescue_after rule gives a spec the pattern of a duration",
+			validateFunc: func() {
+				type delayed struct {
+					RescueAfter string `json:"rescue_after" validate:"omitempty,rescue_after"`
+				}
+				sch, err := behavior.SchemaFor(reflect.TypeFor[delayed]())
+				s.Require().NoError(err)
+				s.True(
+					regexp.MustCompile(sch.Properties["rescue_after"].Pattern).MatchString("90s"),
+				)
 			},
 		},
 		{

@@ -44,10 +44,10 @@ type DNSUpdateInput struct {
 	// to 10m, such as 2m; agent.pending.rescue_after when empty.
 	RescueAfter string `json:"rescue_after,omitempty"`
 
-	// The search domains; the interface's own when empty.
+	// The search domains; the interface's own when absent.
 	SearchDomains []string `json:"search_domains,omitempty"`
 
-	// The DNS servers, IPv4 or IPv6; the interface's own when empty.
+	// The DNS servers, IPv4 or IPv6; the interface's own when absent.
 	Servers []string `json:"servers,omitempty"`
 }
 

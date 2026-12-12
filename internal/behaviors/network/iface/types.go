@@ -44,7 +44,7 @@ type Config struct {
 	MTU         int                 `json:"mtu,omitempty"          validate:"omitempty,min=68,max=9000"  doc:"The MTU, from 68 to 9000"`
 	MACAddress  string              `json:"mac_address,omitempty"  validate:"omitempty,mac_address"      doc:"The MAC address to set"`
 	WakeOnLAN   bool                `json:"wakeonlan,omitempty"    validate:"omitempty"                  doc:"Turn on wake-on-LAN"`
-	RescueAfter string              `json:"rescue_after,omitempty" validate:"omitempty,go_duration"      doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
+	RescueAfter string              `json:"rescue_after,omitempty" validate:"omitempty,rescue_after"     doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // CreateInput is the config of an interface osapi has no config of.
@@ -56,7 +56,7 @@ type UpdateInput Config
 // DeleteInput names the interface whose config osapi wrote.
 type DeleteInput struct {
 	Name        string `json:"name"                   validate:"required,interface_name" doc:"The interface, such as eth0, or a fact such as @fact.interface.primary"`
-	RescueAfter string `json:"rescue_after,omitempty" validate:"omitempty,go_duration"   doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
+	RescueAfter string `json:"rescue_after,omitempty" validate:"omitempty,rescue_after"  doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty"`
 }
 
 // Entry is an interface as the host reports it.
