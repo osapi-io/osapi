@@ -22,12 +22,13 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
@@ -38,8 +39,28 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// PendingMarkers is the pattern of the marker of each pending change in the
+// jobs bucket, pending.<job>.<host>, which the agent writes beside each
+// pending result, and which the pending-confirm reconciler watches.
+const PendingMarkers = pendingPrefix + ">"
+
+// pendingPrefix is the prefix of the key of a marker.
+const pendingPrefix = "pending."
+
+// pendingRecheck is how long a change that has no final result waits before
+// its marker is read again. Tests shorten it.
+var pendingRecheck = 15 * time.Second
+
+// marker is the value of the marker of a pending change.
+type marker struct {
+	// Tried is the key of the pending result whose confirm was sent, so the
+	// confirm is sent one time for each pending result.
+	Tried string `json:"tried,omitempty"`
+}
+
 // confirmFn sends the confirm of a pending change. A test replaces it. It is
-// set in init, because sendConfirm reaches confirm, which reads confirmFn.
+// set in init, because sendConfirm reaches SettlePending, which reads
+// confirmFn.
 var confirmFn func(ctx context.Context, c *Client, machineID string, jobID string) error
 
 func init() {
@@ -64,96 +85,126 @@ func sendConfirm(
 	return err
 }
 
-// ConfirmPending confirms each pending change, until ctx ends. A pending
-// result shows that the agent writes to NATS after the change, and the
-// confirm job shows that the controller reaches the agent. The agent then
-// makes the change managed and writes its final result. A change that has
-// its final result is not confirmed again.
-func (c *Client) ConfirmPending(
+// SettlePending settles the pending change of the marker key,
+// pending.<job>.<host>. A change with a pending result gets its confirm, one
+// time for each pending result, and the marker records the result that it
+// tried. A change whose final result is a rollback has its audit entry. The
+// marker is deleted only at the final result, ok or rolled back: a confirm
+// that the agent answers after its rescue is followed by the rollback that
+// it reports. Until then it returns when to look again.
+func (c *Client) SettlePending(
 	ctx context.Context,
-) error {
-	updates, err := c.natsClient.KVWatch(ctx, c.jobsBucket, "responses.>")
+	key string,
+) (time.Duration, error) {
+	jobID, keyHost, ok := strings.Cut(strings.TrimPrefix(key, pendingPrefix), ".")
+	if !strings.HasPrefix(key, pendingPrefix) || !ok {
+		return 0, nil
+	}
+	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return 0, nil
+	}
 	if err != nil {
-		return fmt.Errorf("watch the responses: %w", err)
+		return 0, fmt.Errorf("read the marker %s: %w", key, err)
 	}
-	// The watch returns after each confirm that it started.
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case entry, ok := <-updates:
-			if !ok {
-				return nil
+	var m marker
+	_ = json.Unmarshal(entry.Value(), &m)
+	final, pendingAt, pending, err := c.results(ctx, jobID, keyHost)
+	if err != nil {
+		return 0, err
+	}
+	switch {
+	case final != nil:
+		if final.Status == types.AgentJobStatusFailed &&
+			final.ErrorCode == job.ErrorCodeRolledBack {
+			if err := c.auditRollback(ctx, jobID, keyHost, final); err != nil {
+				return 0, err
 			}
-			if entry == nil {
-				continue
-			}
-			resp, err := c.verifyResponse(ctx, entry.Value())
-			if err != nil {
-				continue
-			}
-			jobID, keyHost, ok := pendingKey(entry.Key())
-			if !ok {
-				continue
-			}
-			if resp.Status == types.AgentJobStatusFailed &&
-				resp.ErrorCode == job.ErrorCodeRolledBack {
-				c.auditRollback(ctx, jobID, keyHost, resp)
-
-				continue
-			}
-			c.startConfirm(ctx, jobID, resp, &wg)
 		}
+
+		return 0, c.unmark(ctx, key)
+	case pending == nil || m.Tried == pendingAt:
+		return pendingRecheck, nil
 	}
+	// The marker stays until the final result, also after a confirm that
+	// was sent: a confirm that comes after the rescue has its answer, and
+	// the rollback that the agent reports after it needs its entry.
+	c.confirm(ctx, jobID, pending)
+	data, _ := json.Marshal(marker{Tried: pendingAt})
+	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, key, data); err != nil {
+		return 0, fmt.Errorf("write the marker %s: %w", key, err)
+	}
+
+	return pendingRecheck, nil
 }
 
-// startConfirm confirms the change of resp in the background when it is
-// pending: the request that gets the pending result starts it at once, and
-// the watch starts it for a result that the agent writes later. A change
-// whose confirm runs is not confirmed again. wg, when not nil, waits for it.
-func (c *Client) startConfirm(
+// results are the final result of the change of jobID on the host, and its
+// last pending result with its key. A result that is gone or does not
+// verify is left out: the agent signs each result that it writes. A read
+// that fails is the error, so an outage does not look like a missing final
+// result.
+func (c *Client) results(
 	ctx context.Context,
 	jobID string,
-	resp *job.Response,
-	wg *sync.WaitGroup,
-) {
-	if resp.Status != types.AgentJobStatusPending {
-		return
+	keyHost string,
+) (*job.Response, string, *job.Response, error) {
+	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket, "responses."+jobID+"."+keyHost+".>")
+	if errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, "", nil, nil
 	}
-	key := jobID + "/" + resp.MachineID
-	if _, busy := c.confirming.LoadOrStore(key, true); busy {
-		return
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("list the results of %s: %w", jobID, err)
 	}
-	if wg != nil {
-		wg.Add(1)
-	}
-	go func() {
-		if wg != nil {
-			defer wg.Done()
+	var pendingAt string
+	var pending *job.Response
+	for _, key := range keys {
+		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			// The result expired after the list.
+			continue
 		}
-		defer c.confirming.Delete(key)
-		c.confirm(context.WithoutCancel(ctx), jobID, sanitizeKeyForNATS(resp.Hostname), resp)
-	}()
+		if err != nil {
+			return nil, "", nil, readError("result", key, err)
+		}
+		resp, err := c.verifyResponse(ctx, entry.Value())
+		if err != nil {
+			continue
+		}
+		if resp.Status != types.AgentJobStatusPending {
+			return resp, "", nil, nil
+		}
+		if key > pendingAt {
+			pendingAt, pending = key, resp
+		}
+	}
+
+	return nil, pendingAt, pending, nil
+}
+
+// unmark deletes the marker key: its change is settled.
+func (c *Client) unmark(
+	ctx context.Context,
+	key string,
+) error {
+	if err := c.natsClient.KVDelete(ctx, c.jobsBucket, key); err != nil {
+		return fmt.Errorf("delete the marker %s: %w", key, err)
+	}
+
+	return nil
 }
 
 // confirm sends the confirm of the pending change of jobID to the machine
-// of resp, unless the change already has its final result. The machine ID
-// verified the response and does not change on a rename, so the confirm
-// reaches the agent also when its hostname is not the name that the
+// of resp, in a pending.send_confirm span, and writes its audit entry. The
+// machine ID verified the response and does not change on a rename, so the
+// confirm reaches the agent also when its hostname is not the name that the
 // registry resolves. The hostname is only for the log and the audit.
 func (c *Client) confirm(
 	ctx context.Context,
 	jobID string,
-	keyHost string,
 	resp *job.Response,
 ) {
-	if c.settled(ctx, jobID, keyHost) {
-		return
-	}
 	hostname := resp.Hostname
-	ctx, span := opspan.Root(ctx, tracerName, "pending.send_confirm",
+	ctx, span := opspan.Start(ctx, tracerName, "pending.send_confirm",
 		attribute.String("osapi.job.id", jobID),
 		attribute.String("osapi.agent.hostname", hostname),
 		attribute.String("osapi.agent.machine_id", resp.MachineID))
@@ -178,27 +229,25 @@ func (c *Client) confirm(
 
 // auditRollback records the rollback that the agent of resp reported, one
 // time: no request made it, and the agent host keeps no audit log of its own.
-// The watch replays each response of the bucket when a controller starts, and
-// each controller sees each response, so a controller claims the rollback of
-// the job on the host with a key, audited.<job>.<host>, that it creates. A
-// host rolls a job back once, so the key has no time, and only the controller
-// that created it writes the entry. A rollback that came while no controller
-// ran gets its entry at the next start. An entry that cannot be written gives
-// the claim back, so the next replay writes it.
+// Two controllers can hold the lease of the reconciler for a short time, so
+// a controller claims the rollback of the job on the host with a key,
+// audited.<job>.<host>, that it creates. A host rolls a job back once, so the
+// key has no time, and only the controller that created it writes the entry.
+// An entry that cannot be written gives the claim back, and the marker
+// stays, so the next reconcile of the marker writes it.
 func (c *Client) auditRollback(
 	ctx context.Context,
 	jobID string,
 	keyHost string,
 	resp *job.Response,
-) {
+) (err error) {
 	if c.auditLog == nil {
-		return
+		return nil
 	}
-	ctx, span := opspan.Root(ctx, tracerName, "pending.audit_rollback",
+	ctx, span := opspan.Start(ctx, tracerName, "pending.audit_rollback",
 		attribute.String("osapi.job.id", jobID),
 		attribute.String("osapi.agent.machine_id", resp.MachineID))
-	var err error
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 
 	claim := "audited." + jobID + "." + keyHost
 	if _, err = c.natsClient.KVCreate(
@@ -209,19 +258,19 @@ func (c *Client) auditRollback(
 	); err != nil {
 		if errors.Is(err, jetstream.ErrKeyExists) {
 			// Another controller, or an earlier pass of this one, wrote it.
-			err = nil
-
-			return
+			return nil
 		}
-		c.logger.WarnContext(ctx, "a rollback was not claimed for its audit entry",
-			slog.String("job_id", jobID), slog.String("error", err.Error()))
 
-		return
+		return fmt.Errorf("claim the audit entry of the rollback of %s: %w", jobID, err)
 	}
 	if err = c.recordChange(ctx, audit.ActorAgent, resp.MachineID, "pending.rollback", jobID,
 		http.StatusOK, resp.Error); err != nil {
 		_ = c.natsClient.KVDelete(ctx, c.jobsBucket, claim)
+
+		return fmt.Errorf("audit the rollback of %s: %w", jobID, err)
 	}
+
+	return nil
 }
 
 // recordChange writes the audit entry of a change that no request made. A
@@ -247,43 +296,4 @@ func (c *Client) recordChange(
 	}
 
 	return nil
-}
-
-// settled is whether the change of jobID on the host already has its final
-// result: a response that is not pending. The agent can write more than one
-// pending result, so a count of the responses does not tell.
-func (c *Client) settled(
-	ctx context.Context,
-	jobID string,
-	keyHost string,
-) bool {
-	keys, err := c.natsClient.KVKeys(ctx, c.jobsBucket, "responses."+jobID+"."+keyHost+".>")
-	if err != nil {
-		return false
-	}
-	for _, key := range keys {
-		entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, key)
-		if err != nil {
-			continue
-		}
-		resp, err := c.verifyResponse(ctx, entry.Value())
-		if err == nil && resp.Status != types.AgentJobStatusPending {
-			return true
-		}
-	}
-
-	return false
-}
-
-// pendingKey is the job and the host of a response key,
-// responses.<job>.<host>.<time>.
-func pendingKey(
-	key string,
-) (string, string, bool) {
-	parts := strings.Split(key, ".")
-	if len(parts) != 4 || parts[0] != "responses" {
-		return "", "", false
-	}
-
-	return parts[1], parts[2], true
 }

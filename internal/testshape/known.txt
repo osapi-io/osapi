@@ -89,7 +89,7 @@ message internal/job/client/client_public_test.go 6
 message internal/job/client/connect_public_test.go 2
 message internal/job/client/deadletters_public_test.go 1
 message internal/job/client/jobs_public_test.go 7
-message internal/job/client/pending_public_test.go 2
+message internal/job/client/pending_public_test.go 1
 message internal/job/client/signing_public_test.go 2
 message internal/job/client/span_public_test.go 6
 message internal/job/hostname_public_test.go 3

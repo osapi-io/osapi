@@ -1,0 +1,40 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package pendingconfirm
+
+import (
+	"context"
+
+	"github.com/osapi-io/osapi/internal/reconciler"
+)
+
+// Reconcile settles the pending change of the marker key,
+// pending.<job>.<host>. A change with no final result runs again after a
+// time, and a settle that fails runs again after a backoff.
+func Reconcile(
+	ctx context.Context,
+	d Deps,
+	r reconciler.Request,
+) (reconciler.Result, error) {
+	wait, err := d.Jobs.SettlePending(ctx, r.Key)
+
+	return reconciler.Result{RequeueAfter: wait}, err
+}

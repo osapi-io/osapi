@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
@@ -69,10 +70,11 @@ func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
 		stale stalemachine.Deps,
 		key controllerkey.Deps,
 		cond conditions.Deps,
+		pending pendingconfirm.Deps,
 	) error {
 		got = revoke
 
-		return controller.ExportProvide(host, revoke, stale, key, cond)
+		return controller.ExportProvide(host, revoke, stale, key, cond, pending)
 	})
 
 	return &got

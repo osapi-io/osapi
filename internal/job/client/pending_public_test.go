@@ -24,15 +24,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"sync"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -75,286 +78,373 @@ func (s *PendingPublicTestSuite) entry(
 	return e
 }
 
-const pendingValue = `{"status":"pending","hostname":"web-1"}`
+// The results of a change of job-2 on web-1, which the agent of m-web-1
+// signs.
+const (
+	pendingValue = `{"status":"pending","hostname":"web-1"}`
+	rolledBack   = `{"status":"failed","error_code":"rolled_back",` +
+		`"error":"rolled back: the controller did not hear from web-1","hostname":"web-1"}`
+	completed = `{"status":"completed","hostname":"web-1"}`
+)
 
-func (s *PendingPublicTestSuite) TestConfirmPending() {
-	tests := []struct {
-		name    string
-		entries func() []jetstream.KeyValueEntry
-		keys    []string
-		final   bool
-		want    []string
-	}{
-		{
-			name: "when a change is pending, the controller confirms it on the machine of its response",
-			entries: func() []jetstream.KeyValueEntry {
-				return []jetstream.KeyValueEntry{
-					nil,
-					s.entry("responses.job-1.web-1.1", `{"status":"completed","hostname":"web-1"}`),
-					s.entry("responses.job-1.web-1.2", "not json"),
-					s.entry("responses.bad", pendingValue),
-					s.entry("responses.job-2.web-1.3", pendingValue),
-				}
-			},
-			keys: []string{"responses.job-2.web-1.3"},
-			want: []string{"m-web-1/job-2"},
-		},
-		{
-			name: "when the change has its final result, it is not confirmed again",
-			entries: func() []jetstream.KeyValueEntry {
-				return []jetstream.KeyValueEntry{s.entry("responses.job-2.web-1.3", pendingValue)}
-			},
-			keys:  []string{"responses.job-2.web-1.3", "responses.job-2.web-1.4"},
-			final: true,
-		},
-		{
-			name: "when the agent wrote the pending result twice, the change is still confirmed",
-			entries: func() []jetstream.KeyValueEntry {
-				return []jetstream.KeyValueEntry{s.entry("responses.job-2.web-1.3", pendingValue)}
-			},
-			keys: []string{
-				"responses.job-2.web-1.3",
-				"responses.job-2.web-1.4",
-				"responses.job-2.web-1.5",
-			},
-			want: []string{"m-web-1/job-2"},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			var mu sync.Mutex
-			var got []string
-			client.SetConfirmFn(
-				func(_ context.Context, _ *client.Client, machineID, job string) error {
-					mu.Lock()
-					defer mu.Unlock()
-					got = append(got, machineID+"/"+job)
-
-					return errors.New("unreachable")
-				},
-			)
-			ch := make(chan jetstream.KeyValueEntry, 10)
-			for _, e := range tc.entries() {
-				ch <- e
-			}
-			close(ch)
-			s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(ch, nil)
-			s.nc.EXPECT().KVKeys(gomock.Any(), "jobs", gomock.Any()).Return(tc.keys, nil).AnyTimes()
-			// The last key is the final result when the case has one; one
-			// key cannot be read, and the rest are pending.
-			s.nc.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).AnyTimes().
-				DoAndReturn(func(_ context.Context, _, key string) (jetstream.KeyValueEntry, error) {
-					switch {
-					case key == "responses.job-2.web-1.5":
-						return nil, errors.New("gone")
-					case tc.final && key == tc.keys[len(tc.keys)-1]:
-						return s.entry(key, `{"status":"completed","hostname":"web-1"}`), nil
-					}
-
-					return s.entry(key, pendingValue), nil
-				})
-			s.NoError(s.jobs.ConfirmPending(context.Background()))
-			mu.Lock()
-			defer mu.Unlock()
-			s.Equal(tc.want, got)
-		})
-	}
-
-	s.Run("when the same change comes twice during its confirm, it is confirmed once", func() {
-		release := make(chan struct{})
-		var calls int
-		var mu sync.Mutex
-		client.SetConfirmFn(func(context.Context, *client.Client, string, string) error {
-			mu.Lock()
-			calls++
-			mu.Unlock()
-			<-release
-
-			return nil
-		})
-		ch := make(chan jetstream.KeyValueEntry, 3)
-		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
-		ch <- s.entry("responses.job-2.web-1.3", pendingValue)
-		// The watch reads the third after it handled the second.
-		seen := make(chan struct{})
-		last := jobmocks.NewMockKeyValueEntry(s.ctrl)
-		last.EXPECT().Value().DoAndReturn(func() []byte {
-			close(seen)
-
-			return []byte("not json")
-		})
-		ch <- last
-		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(ch, nil)
-		s.nc.EXPECT().
-			KVKeys(gomock.Any(), "jobs", gomock.Any()).
-			Return(nil, errors.New("down")).
-			AnyTimes()
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan error)
-		go func() { done <- s.jobs.ConfirmPending(ctx) }()
-		<-seen
-		cancel()
-		close(release)
-		s.NoError(<-done)
-		mu.Lock()
-		defer mu.Unlock()
-		s.Equal(1, calls)
-	})
-
-	// A request that gets a pending result starts the confirm itself, and
-	// does not wait for the watch.
-	s.Run("when a request gets a pending result, it starts the confirm at once", func() {
-		got := make(chan string, 1)
-		client.SetConfirmFn(func(_ context.Context, _ *client.Client, machineID, job string) error {
-			got <- machineID + "/" + job
-
-			return nil
-		})
-		s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).Return(uint64(1), nil)
-		s.nc.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		s.nc.EXPECT().KVKeys(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-		ch := make(chan jetstream.KeyValueEntry, 1)
-		ch <- s.entry("responses.x.web-1.1", pendingValue)
-		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).Return(ch, nil)
-		jobID, resp, err := s.jobs.Modify(context.Background(), "web-1", "behavior",
-			"behavior.interface.create", map[string]string{})
-		s.Require().NoError(err)
-		s.Equal("pending", string(resp.Status))
-		s.Equal("m-web-1/"+jobID, <-got)
-	})
+// settled is what one SettlePending did.
+type settled struct {
+	wait      time.Duration
+	err       error
+	confirmed []string
+	entries   []audit.Entry
+	spans     []sdktrace.ReadOnlySpan
+	parent    trace.SpanContext
+	put       string
+	deleted   bool
 }
 
-// TestAudit is the audit entry and the span of the controller's own work: the
-// confirm that it sends, and the rollback that an agent reports. No request
-// made either.
-func (s *PendingPublicTestSuite) TestAudit() {
-	const rolledBack = `{"status":"failed","error_code":"rolled_back",` +
-		`"error":"rolled back: the controller did not hear from web-1","hostname":"web-1"}`
+func (s *PendingPublicTestSuite) TestSettlePending() {
+	const marker = "pending.job-2.web-1"
+	errDown := errors.New("nats down")
+
 	tests := []struct {
-		name     string
-		entry    func() jetstream.KeyValueEntry
-		confirm  error
+		name string
+		// key is the key of the marker; empty is pending.job-2.web-1.
+		key string
+		// marker is the value of the marker; empty is none.
+		marker    string
+		markerErr error
+		// results are the results of the change by key; an empty value is
+		// gone. None is no key. failRead is a result whose read fails.
+		results  map[string]string
+		failRead string
+		// later are results that the agent writes after the first settle,
+		// which runs again then.
+		later   map[string]string
+		keysErr error
+		confirm error
+		// auditErr fails a write of the audit log; errNoLog is no log.
 		auditErr error
-		// claim is whether a rollback claims its audit entry, with claimErr
-		// as the answer of the create; wantDelete is whether the claim is
-		// given back.
-		claim      bool
-		claimErr   error
-		wantDelete bool
-		// second is whether a second controller sees the same response: its
-		// create of the claim finds the key, so it writes no entry.
-		second    bool
-		wantEntry *audit.Entry
-		wantSpan  string
-		spanErr   string
+		// claim is a rollback that claims its audit entry, with claimErr as
+		// the answer of the create; claimBack is a claim that is given back.
+		claim        bool
+		claimErr     error
+		claimBack    bool
+		putErr       error
+		deleteErr    error
+		validateFunc func(r settled)
 	}{
 		{
-			name: "when the confirm is sent, it is an entry of the controller and a span",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", pendingValue)
+			name:    "when a change is pending, its confirm is sent to the machine of its result, audited, and the change waits for its final result",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.False(r.deleted)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.3"}`, r.put)
+				s.Require().Len(r.entries, 1)
+				s.Equal(audit.ActorSystem, r.entries[0].Actor)
+				s.Equal("controller", r.entries[0].User)
+				s.Equal("pending.confirm", r.entries[0].Action)
+				s.Equal("job-2", r.entries[0].Target)
+				s.Equal(200, r.entries[0].ResponseCode)
+				s.Equal("the confirm of web-1 was sent", r.entries[0].RequestSummary)
+				s.Require().Len(r.spans, 1)
+				s.Equal("pending.send_confirm", r.spans[0].Name())
+				s.Equal(r.parent.SpanID(), r.spans[0].Parent().SpanID())
+				s.Contains(r.spans[0].Attributes(), attribute.String("osapi.job.id", "job-2"))
+				s.Contains(
+					r.spans[0].Attributes(),
+					attribute.String("osapi.agent.machine_id", "m-web-1"),
+				)
 			},
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorSystem, User: "controller", Action: "pending.confirm",
-				Target: "job-2", ResponseCode: 200,
-				RequestSummary: "the confirm of web-1 was sent",
-			},
-			wantSpan: "pending.send_confirm",
 		},
 		{
-			name: "when the confirm fails, the entry has the failure and the span has the error",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", pendingValue)
+			name:    "when the confirm was sent, the final result of the agent deletes the marker",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			later:   map[string]string{"responses.job-2.web-1.4": completed},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Zero(r.wait)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.True(r.deleted)
+				s.Len(r.entries, 1)
 			},
-			confirm: errors.New("unreachable"),
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorSystem, User: "controller", Action: "pending.confirm",
-				Target: "job-2", ResponseCode: 500,
-				RequestSummary: "the confirm of web-1 failed: unreachable",
-			},
-			wantSpan: "pending.send_confirm",
 		},
 		{
-			name: "when the audit log fails, the confirm is still sent",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", pendingValue)
+			// The agent answers a confirm that comes after its rescue with
+			// success and confirmed false, and reports the rollback up to
+			// 5 s later.
+			name:    "when the rescue rolled the change back before the confirm came, the rollback still gets its entry",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			later:   map[string]string{"responses.job-2.web-1.4": rolledBack},
+			claim:   true,
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Zero(r.wait)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.True(r.deleted)
+				s.Require().Len(r.entries, 2)
+				s.Equal("pending.confirm", r.entries[0].Action)
+				s.Equal(200, r.entries[0].ResponseCode)
+				s.Equal("pending.rollback", r.entries[1].Action)
+				s.Equal(audit.ActorAgent, r.entries[1].Actor)
 			},
+		},
+		{
+			name:    "when the pending result came after the job timeout, with no request that waits, its marker gets the confirm",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.9": pendingValue},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.9"}`, r.put)
+			},
+		},
+		{
+			name:     "when the audit log fails, the confirm is still sent",
+			marker:   "{}",
+			results:  map[string]string{"responses.job-2.web-1.3": pendingValue},
 			auditErr: errors.New("stream down"),
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorSystem, User: "controller", Action: "pending.confirm",
-				Target: "job-2", ResponseCode: 200,
-				RequestSummary: "the confirm of web-1 was sent",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.3"}`, r.put)
 			},
-			wantSpan: "pending.send_confirm",
 		},
 		{
-			name: "when an agent reports a rollback, it is an entry of the agent and a span",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
+			name:     "when the controller keeps no audit log, the confirm is sent with no entry",
+			marker:   "{}",
+			results:  map[string]string{"responses.job-2.web-1.3": pendingValue},
+			auditErr: errNoLog,
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.Empty(r.entries)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:    "when the change cut its host off, the failed confirm is audited and the marker keeps the result that it tried",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			confirm: errors.New("unreachable"),
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.False(r.deleted)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.3"}`, r.put)
+				s.Require().Len(r.entries, 1)
+				s.Equal(500, r.entries[0].ResponseCode)
+				s.Equal("the confirm of web-1 failed: unreachable", r.entries[0].RequestSummary)
+				s.Require().Len(r.spans, 1)
+				s.Equal("unreachable", r.spans[0].Status().Description)
+			},
+		},
+		{
+			name:    "when a new leader finds the marker of a confirm that failed, it waits for the final result and does not send it again",
+			marker:  `{"tried":"responses.job-2.web-1.3"}`,
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Empty(r.confirmed)
+				s.Empty(r.put)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:   "when the agent writes its pending result again, the confirm is sent for the new result",
+			marker: `{"tried":"responses.job-2.web-1.3"}`,
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": pendingValue,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.4"}`, r.put)
+			},
+		},
+		{
+			name:   "when the rescue rolled the change back, the rollback is the agent's entry and the marker is deleted",
+			marker: `{"tried":"responses.job-2.web-1.3"}`,
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": rolledBack,
 			},
 			claim: true,
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorAgent, User: "m-web-1", Action: "pending.rollback",
-				Target: "job-2", ResponseCode: 200,
-				RequestSummary: "rolled back: the controller did not hear from web-1",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Zero(r.wait)
+				s.Empty(r.confirmed)
+				s.True(r.deleted)
+				s.Require().Len(r.entries, 1)
+				s.Equal(audit.ActorAgent, r.entries[0].Actor)
+				s.Equal("m-web-1", r.entries[0].User)
+				s.Equal("pending.rollback", r.entries[0].Action)
+				s.Equal("job-2", r.entries[0].Target)
+				s.Equal(
+					"rolled back: the controller did not hear from web-1",
+					r.entries[0].RequestSummary,
+				)
+				s.Require().Len(r.spans, 1)
+				s.Equal("pending.audit_rollback", r.spans[0].Name())
+				s.Equal(r.parent.SpanID(), r.spans[0].Parent().SpanID())
 			},
-			wantSpan: "pending.audit_rollback",
 		},
 		{
-			name: "when two controllers see one rollback, one entry is written",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
-			},
-			claim:  true,
-			second: true,
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorAgent, User: "m-web-1", Action: "pending.rollback",
-				Target: "job-2", ResponseCode: 200,
-				RequestSummary: "rolled back: the controller did not hear from web-1",
-			},
-			wantSpan: "pending.audit_rollback",
-		},
-		{
-			name: "when the rollback has its entry already, a replay or a second controller writes none",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
-			},
+			name:     "when the rollback has its entry already, none is written and the marker is deleted",
+			marker:   "{}",
+			results:  map[string]string{"responses.job-2.web-1.4": rolledBack},
 			claim:    true,
 			claimErr: jetstream.ErrKeyExists,
-			wantSpan: "pending.audit_rollback",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Empty(r.entries)
+				s.True(r.deleted)
+			},
 		},
 		{
-			name: "when the claim cannot be made, no entry is written and the next replay tries",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
-			},
+			name:     "when the rollback cannot be claimed, no entry is written and the marker stays for the next reconcile",
+			marker:   "{}",
+			results:  map[string]string{"responses.job-2.web-1.4": rolledBack},
 			claim:    true,
-			claimErr: errors.New("nats down"),
-			wantSpan: "pending.audit_rollback",
-			spanErr:  "nats down",
+			claimErr: errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "claim the audit entry of the rollback of job-2: nats down")
+				s.Empty(r.entries)
+				s.False(r.deleted)
+				s.Require().Len(r.spans, 1)
+				s.Equal(r.err.Error(), r.spans[0].Status().Description)
+			},
 		},
 		{
-			name: "when the entry cannot be written, the claim is given back",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
+			name:      "when the entry of a rollback cannot be written, the claim is given back and the marker stays",
+			marker:    "{}",
+			results:   map[string]string{"responses.job-2.web-1.4": rolledBack},
+			auditErr:  errors.New("stream down"),
+			claim:     true,
+			claimBack: true,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "audit the rollback of job-2: stream down")
+				s.False(r.deleted)
 			},
-			claim:      true,
-			auditErr:   errors.New("stream down"),
-			wantDelete: true,
-			wantEntry: &audit.Entry{
-				Actor: audit.ActorAgent, User: "m-web-1", Action: "pending.rollback",
-				Target: "job-2", ResponseCode: 200,
-				RequestSummary: "rolled back: the controller did not hear from web-1",
-			},
-			wantSpan: "pending.audit_rollback",
-			spanErr:  "stream down",
 		},
 		{
-			name: "when the controller keeps no audit log, a rollback claims nothing",
-			entry: func() jetstream.KeyValueEntry {
-				return s.entry("responses.job-2.web-1.3", rolledBack)
-			},
+			name:     "when the controller keeps no audit log, a rollback claims nothing and the marker is deleted",
+			marker:   "{}",
+			results:  map[string]string{"responses.job-2.web-1.4": rolledBack},
 			auditErr: errNoLog,
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Empty(r.spans)
+				s.True(r.deleted)
+			},
+		},
+		{
+			name:   "when the change has its final result, the marker is deleted with no entry",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": completed,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Empty(r.confirmed)
+				s.Empty(r.entries)
+				s.True(r.deleted)
+			},
+		},
+		{
+			name:   "when the agent has written no result yet, the change waits",
+			marker: "{}",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Empty(r.confirmed)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:   "when the read of the final result fails, nothing is confirmed, the marker stays, and the reconcile runs again",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": rolledBack,
+			},
+			failRead: "responses.job-2.web-1.4",
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "read result responses.job-2.web-1.4: nats down")
+				s.Empty(r.confirmed)
+				s.Empty(r.entries)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:   "when a result is gone or does not verify, it is left out",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.2": "",
+				"responses.job-2.web-1.3": "not json",
+				"responses.job-2.web-1.4": pendingValue,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+			},
+		},
+		{
+			name: "when the marker is gone, nothing is done",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Zero(r.wait)
+				s.Empty(r.confirmed)
+			},
+		},
+		{
+			name: "when the key is not a marker, nothing is done",
+			key:  "other.job-2.web-1",
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Zero(r.wait)
+			},
+		},
+		{
+			name:      "when the marker cannot be read, the error is returned",
+			markerErr: errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "read the marker pending.job-2.web-1: nats down")
+			},
+		},
+		{
+			name:    "when the results cannot be listed, the error is returned",
+			marker:  "{}",
+			keysErr: errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "list the results of job-2: nats down")
+				s.Empty(r.confirmed)
+			},
+		},
+		{
+			name:      "when the marker cannot be deleted, the error is returned",
+			marker:    "{}",
+			results:   map[string]string{"responses.job-2.web-1.4": completed},
+			deleteErr: errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "delete the marker pending.job-2.web-1: nats down")
+			},
+		},
+		{
+			name:    "when the marker of a failed confirm cannot be written, the error is returned",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			confirm: errors.New("unreachable"),
+			putErr:  errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "write the marker pending.job-2.web-1: nats down")
+			},
 		},
 	}
 
@@ -364,97 +454,104 @@ func (s *PendingPublicTestSuite) TestAudit() {
 			previous := otel.GetTracerProvider()
 			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
 			defer otel.SetTracerProvider(previous)
-
-			var entries []audit.Entry
-			log := auditLog(s.ctrl, &entries, tc.auditErr)
+			key := tc.key
+			if key == "" {
+				key = marker
+			}
+			var r settled
+			log := auditLog(s.ctrl, &r.entries, tc.auditErr)
 			if !errors.Is(tc.auditErr, errNoLog) {
 				s.jobs.SetAudit(log)
 			}
+			client.SetConfirmFn(
+				func(_ context.Context, _ *client.Client, machineID, job string) error {
+					r.confirmed = append(r.confirmed, machineID+"/"+job)
+
+					return tc.confirm
+				},
+			)
+			// results are the results that the store has now, and value the
+			// marker, which a settle writes.
+			results, value := maps.Clone(tc.results), tc.marker
+			s.nc.EXPECT().KVGet(gomock.Any(), "jobs", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, k string) (jetstream.KeyValueEntry, error) {
+					v, ok := results[k]
+					switch {
+					case k == marker && tc.markerErr != nil:
+						return nil, tc.markerErr
+					case k == marker && value != "":
+						return s.entry(marker, value), nil
+					case k == tc.failRead:
+						return nil, errDown
+					case !ok || v == "":
+						return nil, jetstream.ErrKeyNotFound
+					}
+
+					return s.entry(k, v), nil
+				}).AnyTimes()
+			s.nc.EXPECT().KVKeys(gomock.Any(), "jobs", "responses.job-2.web-1.>").
+				DoAndReturn(func(context.Context, string, ...string) ([]string, error) {
+					if tc.keysErr != nil {
+						return nil, tc.keysErr
+					}
+					if len(results) == 0 {
+						return nil, jetstream.ErrNoKeysFound
+					}
+
+					return slices.Sorted(maps.Keys(results)), nil
+				}).AnyTimes()
+			s.nc.EXPECT().KVPut(gomock.Any(), "jobs", marker, gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, v []byte) (uint64, error) {
+					r.put = string(v)
+					if tc.putErr == nil {
+						value = string(v)
+					}
+
+					return 1, tc.putErr
+				}).AnyTimes()
+			s.nc.EXPECT().KVDelete(gomock.Any(), "jobs", marker).
+				DoAndReturn(func(context.Context, string, string) error {
+					r.deleted = tc.deleteErr == nil
+					if r.deleted {
+						value = ""
+					}
+
+					return tc.deleteErr
+				}).AnyTimes()
 			if tc.claim {
 				s.nc.EXPECT().
 					KVCreate(gomock.Any(), "jobs", "audited.job-2.web-1", gomock.Any()).
 					Return(uint64(1), tc.claimErr)
 			}
-			if tc.second {
-				s.nc.EXPECT().
-					KVCreate(gomock.Any(), "jobs", "audited.job-2.web-1", gomock.Any()).
-					Return(uint64(0), jetstream.ErrKeyExists)
-			}
-			if tc.wantDelete {
+			if tc.claimBack {
 				s.nc.EXPECT().KVDelete(gomock.Any(), "jobs", "audited.job-2.web-1").Return(nil)
 			}
-			client.SetConfirmFn(func(context.Context, *client.Client, string, string) error {
-				return tc.confirm
-			})
-			ch := make(chan jetstream.KeyValueEntry, 1)
-			ch <- tc.entry()
-			close(ch)
-			s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(ch, nil)
-			s.nc.EXPECT().
-				KVKeys(gomock.Any(), "jobs", gomock.Any()).
-				Return(nil, errors.New("down")).
-				AnyTimes()
+			// The manager runs the settle in the span of the reconcile.
+			ctx, reconcile := otel.Tracer("test").
+				Start(context.Background(), "reconciler.reconcile")
+			r.parent = reconcile.SpanContext()
 
-			s.Require().NoError(s.jobs.ConfirmPending(context.Background()))
-			spans := 1
-			if tc.second {
-				other, err := newTrusted(
-					s.nc,
-					&client.Options{Timeout: time.Second, JobsBucket: "jobs", StreamName: "JOBS"},
-				)
-				s.Require().NoError(err)
-				other.SetAudit(log)
-				again := make(chan jetstream.KeyValueEntry, 1)
-				again <- tc.entry()
-				close(again)
-				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(again, nil)
-				s.Require().NoError(other.ConfirmPending(context.Background()))
-				spans = 2
+			r.wait, r.err = s.jobs.SettlePending(ctx, key)
+			if tc.later != nil {
+				// The agent writes these results after the first settle,
+				// and the settle runs again at its recheck.
+				maps.Copy(results, tc.later)
+				r.wait, r.err = s.jobs.SettlePending(ctx, key)
 			}
-
-			if tc.wantEntry == nil {
-				s.Empty(entries)
-				if tc.wantSpan == "" {
-					s.Empty(recorder.Ended())
-
-					return
+			reconcile.End()
+			for _, sp := range recorder.Ended() {
+				if sp.Name() != "reconciler.reconcile" {
+					r.spans = append(r.spans, sp)
 				}
-				s.Require().Len(recorder.Ended(), 1)
-				s.Equal(tc.wantSpan, recorder.Ended()[0].Name())
-				s.Equal(tc.spanErr, recorder.Ended()[0].Status().Description)
+			}
 
-				return
-			}
-			s.Require().Len(entries, 1, "one entry for each rollback")
-			got := entries[0]
-			s.Equal(tc.wantEntry.Actor, got.Actor)
-			s.Equal(tc.wantEntry.User, got.User)
-			s.Equal(tc.wantEntry.Action, got.Action)
-			s.Equal(tc.wantEntry.Target, got.Target)
-			s.Equal(tc.wantEntry.ResponseCode, got.ResponseCode)
-			s.Equal(tc.wantEntry.RequestSummary, got.RequestSummary)
-			s.Require().Len(recorder.Ended(), spans)
-			span := recorder.Ended()[0]
-			s.Equal(tc.wantSpan, span.Name())
-			if tc.confirm != nil {
-				s.Equal("unreachable", span.Status().Description)
-			}
-			if tc.spanErr != "" {
-				s.Equal(tc.spanErr, span.Status().Description)
-			}
+			tc.validateFunc(r)
 		})
 	}
 }
 
 // errNoLog marks a case whose controller keeps no audit log.
 var errNoLog = errors.New("no audit log")
-
-func (s *PendingPublicTestSuite) TestWatchFails() {
-	s.Run("when the responses cannot be watched, it is an error", func() {
-		s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", "responses.>").Return(nil, errors.New("down"))
-		s.ErrorContains(s.jobs.ConfirmPending(context.Background()), "watch the responses: down")
-	})
-}
 
 func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 	s.Run("when the confirm is sent, it is a modify job of the pending category", func() {

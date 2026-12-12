@@ -207,8 +207,64 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 		changed      *bool
 		steps        []types.Step
 		kvError      error
+		// wantMarker is the marker of a pending change that the agent
+		// writes after the result, and markerErr the answer of its write.
+		wantMarker   string
+		markerErr    error
 		validateFunc func(error)
 	}{
+		{
+			name:         "when the change is pending, the agent writes its marker after the result",
+			jobID:        "job-pending",
+			hostname:     "agent.host-name@domain.com",
+			responseData: []byte(`{"changed": true}`),
+			status:       "pending",
+			wantMarker:   "pending.job-pending.agent_host-name_domain_com",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			// The reporter of the agent writes the pending result again
+			// when NATS answers, which can be after the job timeout: no
+			// request waits for it, and its marker is still written.
+			name:         "when the reporter writes a pending result after the job timeout, it writes the marker too",
+			jobID:        "job-late",
+			hostname:     "agent-1",
+			responseData: []byte(`{"changed": true}`),
+			status:       "pending",
+			errorMsg:     "pending: the rescue rolls the change back at 2026-12-11T10:01:30Z unless the controller confirms it",
+			wantMarker:   "pending.job-late.agent-1",
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:         "when the marker of a pending change does not write, the result fails, so the agent writes the two again",
+			jobID:        "job-pending",
+			hostname:     "agent-1",
+			responseData: []byte(`{"changed": true}`),
+			status:       "pending",
+			wantMarker:   "pending.job-pending.agent-1",
+			markerErr:    errors.New("storage failure"),
+			validateFunc: func(err error) {
+				s.EqualError(
+					err,
+					"failed to store the marker of the pending change: storage failure",
+				)
+			},
+		},
+		{
+			name:         "when a pending result does not write, no marker is written",
+			jobID:        "job-pending",
+			hostname:     "agent-1",
+			responseData: []byte(`{"changed": true}`),
+			status:       "pending",
+			kvError:      errors.New("storage failure"),
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "failed to store job response")
+			},
+		},
 		{
 			name:         "successful job response completed",
 			jobID:        "job-123",
@@ -308,8 +364,10 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			var stored job.Response
-			s.mockNATSClient.EXPECT().
-				KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+			result := s.mockNATSClient.EXPECT().
+				KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+					return strings.HasPrefix(key, "responses."+tt.jobID+".")
+				}), gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, value []byte) (uint64, error) {
 					// The agent stores its response signed.
 					var envelope job.SignedEnvelope
@@ -317,6 +375,12 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 					s.Require().NoError(json.Unmarshal(envelope.Payload, &stored))
 					return uint64(0), tt.kvError
 				})
+			if tt.wantMarker != "" {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", tt.wantMarker, []byte("{}")).
+					Return(uint64(1), tt.markerErr).
+					After(result)
+			}
 
 			tt.validateFunc(s.jobsClient.WriteJobResponse(
 				s.ctx,
