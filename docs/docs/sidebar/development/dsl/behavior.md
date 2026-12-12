@@ -1369,10 +1369,13 @@ Returns nameservers, search, options, interfaces, global. Build it with
 dns.NewWith(h.Sources()).
 
 Use: An example's fake host gives, on debian: Exists for /etc/resolv.conf,
-/run/systemd/resolve, Prints for resolvectl dns; resolvectl domain. On rhel:
-Exists for /etc/resolv.conf, /run/systemd/resolve, Prints for resolvectl dns;
-resolvectl domain. With content, it reads more under those paths. osapi agent
-collector get --name dns shows it in full; dns is its package.
+/run/systemd/resolve, Prints for nmcli -t -f
+GENERAL.DEVICE,IP4.DNS,IP6.DNS,IP4.DOMAIN,IP6.DOMAIN device show; resolvectl
+dns; resolvectl domain. On rhel: Exists for /etc/resolv.conf,
+/run/systemd/resolve, Prints for nmcli -t -f
+GENERAL.DEVICE,IP4.DNS,IP6.DNS,IP4.DOMAIN,IP6.DOMAIN device show; resolvectl
+dns; resolvectl domain. With content, it reads more under those paths. osapi
+agent collector get --name dns shows it in full; dns is its package.
 
 ### `root_group`
 
