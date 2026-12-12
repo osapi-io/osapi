@@ -50,8 +50,10 @@ type Step struct {
 	// Requester is the behavior whose method asked the broker, for a root
 	// step.
 	Requester string `json:"requester,omitempty"`
-	// Target is what a root step acted on: the arguments of a call, or the
-	// input of a step, with the length of a secret in place of its value.
+	// Target is what the step acted on. For a root step it is the arguments
+	// of a call, or the input of a step, with the length of a secret in place
+	// of its value. For a write of a key of the controller, such as the
+	// config of an agent, it is the version that the write gave the key.
 	Target string `json:"target,omitempty"`
 }
 
@@ -79,8 +81,9 @@ func formatStep(
 ) string {
 	line := s.Behavior + " " + s.Method
 	if s.Root {
-		line = strings.TrimSpace("root: " + s.Method + " " + s.Target)
+		line = "root: " + s.Method
 	}
+	line = strings.TrimSpace(line + " " + s.Target)
 	switch {
 	case s.Error != "":
 		line += " (failed)"

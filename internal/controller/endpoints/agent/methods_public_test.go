@@ -32,6 +32,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -723,13 +724,18 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 				Version: 3, Labels: labels, MaxJobs: 4, LogLevel: types.LogWarn,
 				FactsInterval: "5m", UpdatedAt: at,
 			}, nil)
-		got, err := agent.SetConfig(ctx, s.deps(), agent.ConfigSetInput{
+		sink := audit.WithJobIDSink(ctx)
+		got, err := agent.SetConfig(sink, s.deps(), agent.ConfigSetInput{
 			Hostname: "server1",
 			Body: agent.ConfigRequest{
 				Labels: labels, MaxJobs: 4, LogLevel: types.LogWarn, FactsInterval: "5m",
 			},
 		})
 		s.Require().NoError(err)
+		steps := audit.StepsFrom(sink)
+		s.Require().Len(steps, 1)
+		s.Equal("server1", steps[0].Hostname)
+		s.Equal("agent config.set version 3 (changed)", types.FormatSteps(steps[0].Steps))
 		s.Equal(3, got.Version)
 		s.Equal(4, got.MaxJobs)
 		s.Equal(types.LogWarn, got.LogLevel)
@@ -749,7 +755,11 @@ func (s *MethodsPublicTestSuite) TestConfig() {
 		s.jobs.EXPECT().
 			SetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 			Return(job.AgentConfig{}, errBoom)
-		_, err := agent.SetConfig(ctx, s.deps(), agent.ConfigSetInput{Hostname: "server1"})
+		sink := audit.WithJobIDSink(ctx)
+		_, err := agent.SetConfig(sink, s.deps(), agent.ConfigSetInput{Hostname: "server1"})
 		s.ErrorIs(err, errBoom)
+		steps := audit.StepsFrom(sink)
+		s.Require().Len(steps, 1)
+		s.Equal("agent config.set (failed)", types.FormatSteps(steps[0].Steps))
 	})
 }

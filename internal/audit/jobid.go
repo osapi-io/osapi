@@ -123,6 +123,34 @@ func RecordSteps(
 	sink.steps[hostname] = steps
 }
 
+// RecordStep notes a step that a request made itself, with no job, on the
+// host with hostname: the controller's write of a key that a host applies,
+// such as the config of an agent, with its version as the target. A request
+// that created a job keeps only the steps of the job, and a context with no
+// sink is left alone.
+func RecordStep(
+	ctx context.Context,
+	hostname string,
+	step types.Step,
+) {
+	sink, ok := ctx.Value(jobIDSinkKey{}).(*jobIDSink)
+	if !ok {
+		return
+	}
+
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+
+	if sink.id != "" {
+		return
+	}
+
+	if sink.steps == nil {
+		sink.steps = make(map[string][]types.Step)
+	}
+	sink.steps[hostname] = append(sink.steps[hostname], step)
+}
+
 // StepsFrom returns the steps of each host that answered the job of a
 // request, sorted by hostname, or nil when no host made a call.
 func StepsFrom(

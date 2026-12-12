@@ -23,8 +23,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"time"
 
+	"github.com/avfs/avfs"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/agent"
@@ -55,10 +57,94 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 		// labels and maxJobs are of the agent's config file.
 		labels  map[string]string
 		maxJobs int
+		// taken is the version file of the agent before the row, when it
+		// has one, and wantTaken its content after the row, when it is set.
+		taken     string
+		wantTaken string
 		// setup expects the config of the row, and may apply one before it.
 		setup        func(a *agent.Agent)
 		validateFunc func(a *agent.Agent, labels map[string]string, version int)
 	}{
+		{
+			name:   "when the config is older than the version that the agent took, it refuses it",
+			labels: map[string]string{"group": "db"},
+			taken:  "5",
+			setup: func(*agent.Agent) {
+				expect(job.AgentConfig{Version: 3, Labels: web}, "")
+			},
+			wantTaken: "5",
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:   "when the agent starts again, it applies the version that it took again",
+			labels: map[string]string{"group": "db"},
+			taken:  "2",
+			setup: func(*agent.Agent) {
+				expect(
+					job.AgentConfig{Version: 2, Labels: web},
+					"config version 2, labels group=web, max jobs 5, log level info, facts interval 1m0s",
+				)
+			},
+			wantTaken: "2",
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(web, labels)
+				s.Equal(2, version)
+			},
+		},
+		{
+			name:   "when a newer config applies, the agent keeps its version",
+			labels: map[string]string{"group": "db"},
+			taken:  "2",
+			setup: func(*agent.Agent) {
+				expect(
+					job.AgentConfig{Version: 4, Labels: web},
+					"config version 4, labels group=web, max jobs 5, log level info, facts interval 1m0s",
+				)
+			},
+			wantTaken: "4",
+			validateFunc: func(_ *agent.Agent, _ map[string]string, version int) {
+				s.Equal(4, version)
+			},
+		},
+		{
+			name:   "when the version file does not parse, it keeps the labels",
+			labels: map[string]string{"group": "db"},
+			taken:  "x",
+			setup: func(*agent.Agent) {
+				expect(job.AgentConfig{Version: 4, Labels: web}, "")
+			},
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:   "when the version file does not read, it keeps the labels",
+			labels: map[string]string{"group": "db"},
+			setup: func(a *agent.Agent) {
+				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnOpenFile))
+				expect(job.AgentConfig{Version: 4, Labels: web}, "")
+			},
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
+		{
+			name:   "when the version does not write, it keeps the labels",
+			labels: map[string]string{"group": "db"},
+			setup: func(a *agent.Agent) {
+				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnRename))
+				expect(job.AgentConfig{Version: 4, Labels: web}, "")
+			},
+			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
+				s.Equal(map[string]string{"group": "db"}, labels)
+				s.Zero(version)
+			},
+		},
 		{
 			name:   "when the config cannot be read, it keeps the labels",
 			labels: map[string]string{"group": "db"},
@@ -277,8 +363,14 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			},
 		},
 	}
+	versionFile := filepath.Join(keyDir, agent.ConfigVersionFile)
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			s.Require().NoError(s.appFs.MkdirAll(keyDir, 0o700))
+			_ = s.appFs.Remove(versionFile)
+			if tt.taken != "" {
+				s.Require().NoError(avfs.WriteFile(s.appFs, versionFile, []byte(tt.taken), 0o640))
+			}
 			s.appConfig.Agent.Labels = tt.labels
 			if tt.maxJobs > 0 {
 				s.appConfig.Agent.MaxJobs = tt.maxJobs
@@ -288,6 +380,11 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 
 			labels, version := agent.ExportApplyConfig(a, "m-1")
 			tt.validateFunc(a, labels, version)
+			if tt.wantTaken != "" {
+				data, err := avfs.ReadFile(s.appFs, versionFile)
+				s.Require().NoError(err)
+				s.Equal(tt.wantTaken, string(data))
+			}
 		})
 	}
 }

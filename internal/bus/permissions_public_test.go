@@ -140,7 +140,7 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 	tests := make([]test, 0, 7+len(bus.Roles))
 	tests = append(tests, []test{
 		{
-			name:      "an agent takes jobs, writes its buckets and asks to enroll",
+			name:      "an agent takes jobs, writes its buckets, reads its signed config and asks to enroll",
 			role:      bus.RoleAgent,
 			namespace: "osapi",
 			validateFunc: func(p bus.Permissions, err error) {
@@ -155,19 +155,24 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$KV.osapi-job-queue.status.j1",
 					"$JS.API.DIRECT.GET.KV_osapi-file-state.x",
 					"$JS.API.STREAM.INFO.OBJ_osapi-file-objects",
+					"$JS.API.STREAM.INFO.KV_osapi-reconcile",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.agent-config.m1",
 					"osapi.enroll.request",
 					"osapi.join.renew",
 					"osapi.join.rotate",
 				))
-				s.Empty(granted(p.Publish,
+				s.Empty(granted(
+					p.Publish,
 					"$JS.API.STREAM.UPDATE.KV_osapi-file-state",
 					"$JS.API.STREAM.CREATE.OBJ_osapi-file-objects",
 					"$JS.API.STREAM.DELETE.osapi-JOBS",
 					"$KV.osapi-secrets.x",
 					"$KV.osapi-enrollment.x",
 					"$KV.osapi-reconcile.lease.hostname",
+					"$KV.osapi-reconcile.agent-config.m1",
 					"$JS.API.DIRECT.GET.KV_osapi-reconcile.lease.hostname",
-					"$JS.API.STREAM.INFO.KV_osapi-reconcile",
+					"$JS.API.DIRECT.GET.KV_osapi-reconcile.$KV.osapi-reconcile.agent-config-version.m1",
+					"$JS.API.CONSUMER.CREATE.KV_osapi-reconcile.x",
 					"$O.osapi-file-objects.x",
 					"osapi.jobs.modify.host.m2",
 					"osapi.audit.x",

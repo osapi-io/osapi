@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -390,7 +391,8 @@ func GetConfig(
 
 // SetConfig sets the labels, the max jobs and the log level of the agent, as the next
 // version of its config. The agent applies them at once, and writes it to
-// its timeline.
+// its timeline. The write, with the version that it gave the config, is a
+// step of the audit entry of the request.
 func SetConfig(
 	ctx context.Context,
 	d Deps,
@@ -400,13 +402,23 @@ func SetConfig(
 	if err != nil {
 		return ConfigResponse{}, err
 	}
+	start := time.Now()
 	cfg, err := d.Jobs.SetAgentConfig(ctx, info.MachineID, job.AgentConfig{
 		Labels: in.Body.Labels, MaxJobs: in.Body.MaxJobs, LogLevel: in.Body.LogLevel,
 		FactsInterval: in.Body.FactsInterval,
 	})
+	step := types.Step{
+		Behavior: "agent", Method: "config.set", DurationMS: time.Since(start).Milliseconds(),
+	}
 	if err != nil {
+		step.Error = err.Error()
+		audit.RecordStep(ctx, info.Hostname, step)
+
 		return ConfigResponse{}, err
 	}
+	changed := true
+	step.Changed, step.Target = &changed, fmt.Sprintf("version %d", cfg.Version)
+	audit.RecordStep(ctx, info.Hostname, step)
 
 	return toConfig(cfg), nil
 }

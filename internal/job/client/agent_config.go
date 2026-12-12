@@ -22,21 +22,48 @@ package client
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
+// signedAgentConfig is how the config bucket holds the config of an agent:
+// the config, the machine that it is for, and the signature of the
+// controller over the two.
+type signedAgentConfig struct {
+	MachineID string          `json:"machine_id"`
+	Config    job.AgentConfig `json:"config"`
+	Signature []byte          `json:"signature"`
+}
+
+// payload is what the signature covers: a domain prefix, so that it is not
+// the signature of anything else, then the machine ID and the config.
+func (s signedAgentConfig) payload() []byte {
+	// A struct of strings, numbers, a time and a map of strings marshals
+	// with no error, and json sorts the keys of the map.
+	data, _ := json.Marshal(struct {
+		MachineID string          `json:"machine_id"`
+		Config    job.AgentConfig `json:"config"`
+	}{s.MachineID, s.Config})
+
+	return append([]byte("osapi-agent-config-v1\n"), data...)
+}
+
 // GetAgentConfig is the config that the controller holds for the agent
 // with machineID, in an agent.config.get span. An agent that has none has
-// the zero config, version 0.
+// the zero config, version 0. A config that a controller key did not sign,
+// or that names a different machine, is an error, and nobody applies it.
 func (c *Client) GetAgentConfig(
 	ctx context.Context,
 	machineID string,
@@ -49,44 +76,44 @@ func (c *Client) GetAgentConfig(
 	return cfg, opspan.End(span, err)
 }
 
-// agentConfig reads the config of machineID.
+// agentConfig reads the signed config of machineID, and checks it.
 func (c *Client) agentConfig(
 	ctx context.Context,
 	machineID string,
 ) (job.AgentConfig, error) {
-	cfg, _, err := c.agentConfigEntry(ctx, machineID)
-
-	return cfg, err
-}
-
-// agentConfigEntry reads the config of machineID and its revision. A
-// machine with no config has the zero config at revision 0.
-func (c *Client) agentConfigEntry(
-	ctx context.Context,
-	machineID string,
-) (job.AgentConfig, uint64, error) {
-	if c.stateBucket == "" {
-		return job.AgentConfig{}, 0, fmt.Errorf("agent state bucket not configured")
+	if c.configBucket == "" {
+		return job.AgentConfig{}, fmt.Errorf("agent config bucket not configured")
 	}
-	entry, err := c.natsClient.KVGet(ctx, c.stateBucket, job.AgentConfigKey(machineID))
+	entry, err := c.natsClient.KVGet(ctx, c.configBucket, bus.AgentConfigPrefix+machineID)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return job.AgentConfig{}, 0, nil
+		return job.AgentConfig{}, nil
 	}
 	if err != nil {
-		return job.AgentConfig{}, 0, fmt.Errorf("read the config of %s: %w", machineID, err)
+		return job.AgentConfig{}, fmt.Errorf("read the config of %s: %w", machineID, err)
 	}
-	var cfg job.AgentConfig
-	if err := json.Unmarshal(entry.Value(), &cfg); err != nil {
-		return job.AgentConfig{}, 0, fmt.Errorf("the config of %s: %w", machineID, err)
+	var s signedAgentConfig
+	if err := json.Unmarshal(entry.Value(), &s); err != nil {
+		return job.AgentConfig{}, fmt.Errorf("the config of %s: %w", machineID, err)
+	}
+	if s.MachineID != machineID {
+		return job.AgentConfig{}, fmt.Errorf(
+			"the config of %s names the machine %q", machineID, s.MachineID)
+	}
+	if c.pkiSigner == nil || !slices.ContainsFunc(c.pkiSigner.StoredRecordKeys(),
+		func(key ed25519.PublicKey) bool {
+			return len(key) == ed25519.PublicKeySize &&
+				ed25519.Verify(key, s.payload(), s.Signature)
+		}) {
+		return job.AgentConfig{}, fmt.Errorf(
+			"the config of %s is not signed by a key of the controller", machineID)
 	}
 
-	return cfg, entry.Revision(), nil
+	return s.Config, nil
 }
 
 // SetAgentConfig sets the labels, the max jobs, the log level and the facts
-// interval of set as the config of
-// the agent with machineID, as its next version, in an agent.config.set
-// span.
+// interval of set as the config of the agent with machineID, as its next
+// version, signed, in an agent.config.set span.
 func (c *Client) SetAgentConfig(
 	ctx context.Context,
 	machineID string,
@@ -102,49 +129,89 @@ func (c *Client) SetAgentConfig(
 }
 
 // configWriteAttempts is how many times setAgentConfig reads and writes
-// the config when a different write changes it at the same time.
+// the version when a different write changes it at the same time.
 const configWriteAttempts = 3
 
-// setAgentConfig writes the next version of the config of machineID. It
-// writes only over the revision that it read, so two writes at the same
-// time cannot both make the same version: the one that loses reads the
-// config again and makes the version after it.
+// setAgentConfig takes the next version of machineID, one higher than the
+// highest version that the controller wrote for it, and writes the config
+// with it, signed. It takes the version only over the revision that it
+// read, so two writes at the same time cannot both take the same version.
+// The version comes from its own key, not from the config in the bucket,
+// so it only goes up.
 func (c *Client) setAgentConfig(
 	ctx context.Context,
 	machineID string,
 	set job.AgentConfig,
 ) (job.AgentConfig, error) {
+	if c.configBucket == "" {
+		return job.AgentConfig{}, fmt.Errorf("agent config bucket not configured")
+	}
+	if c.pkiSigner == nil {
+		return job.AgentConfig{}, fmt.Errorf("sign the config of %s: no signer", machineID)
+	}
+	version, err := c.nextConfigVersion(ctx, machineID)
+	if err != nil {
+		return job.AgentConfig{}, err
+	}
+	cfg := job.AgentConfig{
+		Version:       version,
+		Labels:        set.Labels,
+		MaxJobs:       set.MaxJobs,
+		LogLevel:      set.LogLevel,
+		FactsInterval: set.FactsInterval,
+		UpdatedAt:     time.Now().UTC(),
+	}
+	s := signedAgentConfig{MachineID: machineID, Config: cfg}
+	s.Signature = c.pkiSigner.Sign(s.payload())
+	data, err := c.JSONMarshalFn(s)
+	if err != nil {
+		return job.AgentConfig{}, fmt.Errorf("marshal the config of %s: %w", machineID, err)
+	}
+	if _, err := c.natsClient.KVPut(ctx, c.configBucket, bus.AgentConfigPrefix+machineID,
+		data); err != nil {
+		return job.AgentConfig{}, fmt.Errorf("write the config of %s: %w", machineID, err)
+	}
+
+	return cfg, nil
+}
+
+// nextConfigVersion takes the version one higher than the highest version
+// that the controller wrote for machineID, and keeps it as the highest.
+func (c *Client) nextConfigVersion(
+	ctx context.Context,
+	machineID string,
+) (int, error) {
+	key := bus.AgentConfigVersionPrefix + machineID
 	for range configWriteAttempts {
-		cfg, revision, err := c.agentConfigEntry(ctx, machineID)
-		if err != nil {
-			return job.AgentConfig{}, err
+		version, revision := 0, uint64(0)
+		entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
+		switch {
+		case errors.Is(err, jetstream.ErrKeyNotFound):
+		case err != nil:
+			return 0, fmt.Errorf("read the config version of %s: %w", machineID, err)
+		default:
+			version, err = strconv.Atoi(string(entry.Value()))
+			if err != nil {
+				return 0, fmt.Errorf("the config version of %s: %w", machineID, err)
+			}
+			revision = entry.Revision()
 		}
-		cfg.Version++
-		cfg.Labels = set.Labels
-		cfg.MaxJobs = set.MaxJobs
-		cfg.LogLevel = set.LogLevel
-		cfg.FactsInterval = set.FactsInterval
-		cfg.UpdatedAt = time.Now().UTC()
-		data, err := c.JSONMarshalFn(cfg)
-		if err != nil {
-			return job.AgentConfig{}, fmt.Errorf("marshal the config of %s: %w", machineID, err)
-		}
-		key := job.AgentConfigKey(machineID)
+		next := []byte(strconv.Itoa(version + 1))
 		if revision == 0 {
-			_, err = c.natsClient.KVCreate(ctx, c.stateBucket, key, data)
+			_, err = c.natsClient.KVCreate(ctx, c.configBucket, key, next)
 		} else {
-			_, err = c.natsClient.KVUpdate(ctx, c.stateBucket, key, data, revision)
+			_, err = c.natsClient.KVUpdate(ctx, c.configBucket, key, next, revision)
 		}
 		if err == nil {
-			return cfg, nil
+			return version + 1, nil
 		}
 		if !errors.Is(err, jetstream.ErrKeyExists) {
-			return job.AgentConfig{}, fmt.Errorf("write the config of %s: %w", machineID, err)
+			return 0, fmt.Errorf("write the config version of %s: %w", machineID, err)
 		}
 	}
 
-	return job.AgentConfig{}, fmt.Errorf(
-		"write the config of %s: it changed %d times during the write",
+	return 0, fmt.Errorf(
+		"write the config version of %s: it changed %d times during the write",
 		machineID,
 		configWriteAttempts,
 	)

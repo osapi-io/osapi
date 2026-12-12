@@ -63,6 +63,17 @@ each agent applied, as `config_version`.
 The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.
 
+The controller keeps each config in the `reconcile` bucket, which only the
+controller writes when NATS has users or an operator. The controller signs the
+config, with the machine ID in it. Each version is one higher than the highest
+version that the controller wrote for the agent. An agent applies a config only
+when a key of the controller signed it and it names the agent. It refuses a
+version that is lower than the last one that it took. It keeps that version in
+`config.version` in `agent.pki.key_dir`, so the version that it applies only
+goes up, also after a restart. A refusal changes nothing, and the log of the
+agent has a warning. The write of a config is a step of the audit entry of the
+request, with its version: `agent config.set version 7 (changed)`.
+
 ## Drain a host
 
 A drained agent takes no new job, and finishes the jobs that it has:
