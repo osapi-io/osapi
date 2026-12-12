@@ -1867,7 +1867,8 @@ AgentJobStatus is the status of a job on one host: the event that a status key
 of the job records, the state of an agent, and the status of an agent's
 response. The controller records submitted and retried for the host _api, and an
 agent records the others. It is one of Values. Values: submitted, acknowledged,
-started, pending, completed, failed, skipped, retried, timeout, refused.
+started, pending, completed, failed, skipped, not_found, retried, timeout,
+refused.
 
 Use: A field that takes one of these values: types.AgentJobStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -1968,7 +1969,7 @@ with Values and Valid in the package's types.go; validate refuses oneof.
 
 JobStatus is the status of a job: what the controller computes from the status
 events of each agent that the job went to. It is one of Values. Values:
-submitted, processing, completed, failed, partial_failure, skipped.
+submitted, processing, completed, failed, partial_failure, skipped, not_found.
 
 Use: A field that takes one of these values: types.JobStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
@@ -2038,7 +2039,7 @@ Valid in the package's types.go; validate refuses oneof.
 ### `types.RowStatus`
 
 RowStatus is the status of one host in the answer of a behavior method: what
-happened on that host. Values: ok, failed, skipped, timeout, pending.
+happened on that host. Values: ok, failed, skipped, not_found, timeout, pending.
 
 Use: A field that takes one of these values: types.RowStatus with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type

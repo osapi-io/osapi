@@ -12892,6 +12892,83 @@
           ]
         },
         {
+          "doc": "A service that systemd has not loaded",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "behavior": "service",
+                "description": "Example app",
+                "enabled": false,
+                "hostname": "web-01",
+                "kind": "service",
+                "managed": true,
+                "name": "app",
+                "state": "dead",
+                "status": "ok"
+              },
+              {
+                "behavior": "service",
+                "description": "Example app",
+                "enabled": false,
+                "hostname": "web-02",
+                "kind": "service",
+                "managed": true,
+                "name": "app",
+                "state": "dead",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "NAME",
+            "KIND",
+            "STATE",
+            "ENABLED",
+            "DESCRIPTION",
+            "MANAGED",
+            "BEHAVIOR"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "ok",
+              "app",
+              "service",
+              "dead",
+              "no",
+              "Example app",
+              "yes",
+              "service"
+            ],
+            [
+              "web-02",
+              "ok",
+              "app",
+              "service",
+              "dead",
+              "no",
+              "Example app",
+              "yes",
+              "service"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
           "doc": "A socket unit, by its name with .socket",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",

@@ -12352,7 +12352,7 @@ components:
         - consumers
       type: object
     AgentJobStatus:
-      description: The status of a job on one host. The controller records submitted and retried; an agent records acknowledged, started, completed, failed or skipped; and timeout is a host whose agent did not answer in time.
+      description: The status of a job on one host. The controller records submitted and retried; an agent records acknowledged, started, pending, completed, failed, skipped or not_found (a read that found no item); and timeout is a host whose agent did not answer in time.
       enum:
         - submitted
         - acknowledged
@@ -12361,6 +12361,7 @@ components:
         - completed
         - failed
         - skipped
+        - not_found
         - retried
         - timeout
         - refused
@@ -12554,7 +12555,7 @@ components:
           type: string
       type: object
     JobStatus:
-      description: 'The status of a job, which the controller computes from what each agent did: submitted, processing, completed, failed, partial_failure (completed on some agents and failed on others) or skipped (each agent skipped it).'
+      description: 'The status of a job, which the controller computes from what each agent did: submitted, processing, completed, failed, partial_failure (completed on some agents and failed on others), skipped (each agent skipped it) or not_found (a read that found no item on the agents that did not skip it, which is an answer, not a failure).'
       enum:
         - submitted
         - processing
@@ -12562,6 +12563,7 @@ components:
         - failed
         - partial_failure
         - skipped
+        - not_found
       type: string
     ListJobsResponse:
       properties:
@@ -12576,8 +12578,10 @@ components:
           example:
             completed: 30
             failed: 3
+            not_found: 4
             partial_failure: 2
             processing: 2
+            skipped: 1
             submitted: 5
           type: object
         total_items:
@@ -13502,11 +13506,12 @@ components:
         - results
       type: object
     RowStatus:
-      description: 'What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host''s OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran.'
+      description: 'What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host''s OS family does not support it; not_found, a read found no item on the host, which is an answer, not a failure; timeout, the host did not answer, so nobody knows whether it ran; pending, a change that can cut the host off ran and waits for the controller to confirm it.'
       enum:
         - ok
         - failed
         - skipped
+        - not_found
         - timeout
         - pending
       type: string

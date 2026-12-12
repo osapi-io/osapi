@@ -54,15 +54,20 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Doc[types.JobStatus](
 		"The status of a job, which the controller computes from what each agent did: "+
 			"submitted, processing, completed, failed, partial_failure (completed on some "+
-			"agents and failed on others) or skipped (each agent skipped it).",
+			"agents and failed on others), skipped (each agent skipped it) or not_found (a "+
+			"read that found no item on the agents that did not skip it, which is an answer, "+
+			"not a failure).",
 	),
 	endpoint.Doc[types.AgentJobStatus](
 		"The status of a job on one host. The controller records submitted and retried; "+
-			"an agent records acknowledged, started, completed, failed or skipped; and timeout "+
-			"is a host whose agent did not answer in time.",
+			"an agent records acknowledged, started, pending, completed, failed, skipped or "+
+			"not_found (a read that found no item); and timeout is a host whose agent did not "+
+			"answer in time.",
 	),
-	endpoint.Example[ListJobsResponse]("status_counts",
-		`{"submitted":5,"processing":2,"completed":30,"failed":3,"partial_failure":2}`),
+	endpoint.Example[ListJobsResponse](
+		"status_counts",
+		`{"submitted":5,"processing":2,"completed":30,"failed":3,"partial_failure":2,"skipped":1,"not_found":4}`,
+	),
 	endpoint.Get[ListInput, ListJobsResponse]("list").
 		Fails("a status that is not a job status", ListInput{Status: "lost"}).
 		Fails("a limit below 1", ListInput{Limit: -1}).

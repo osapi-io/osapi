@@ -32,9 +32,10 @@ host.
    `get` or `list` on the same target. Make sure that the host is in the state
    that you expect.
 4. **Check every host's result.** A command against many hosts returns one
-   result per host, each with its own `status`: `ok`, `failed`, `skipped` or
-   `timeout`. A `skipped` host does not support the operation; it is not an
-   error and not a success.
+   result per host, each with its own `status`: `ok`, `failed`, `skipped`,
+   `not_found`, `timeout` or `pending`. A `skipped` host does not support the
+   operation. A `not_found` host is a read that found no item: the host does not
+   have it. Neither is an error, and neither is a success.
 5. **Give a secret as a reference.** A secret field, such as a password or the
    `--env` of a container, takes `secret://<vault>/<key>`. Put the value in a
    vault first, from standard input:

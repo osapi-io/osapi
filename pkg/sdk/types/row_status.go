@@ -35,6 +35,10 @@ const (
 	// RowStatusSkipped is a host whose OS family the operation does not
 	// support, so it did not run there.
 	RowStatusSkipped RowStatus = "skipped"
+	// RowStatusNotFound is a host where a read found no item: the host does
+	// not have what the read names. It is an answer, not a failure. A write
+	// or an action on an item that is not there is failed.
+	RowStatusNotFound RowStatus = "not_found"
 	// RowStatusTimeout is a host that did not answer. It is not failed: a
 	// timeout says nothing about whether the operation ran, so an operator
 	// has to go and look.
@@ -48,7 +52,8 @@ const (
 // Values are each status of a row, in the order of the schema.
 func (RowStatus) Values() []RowStatus {
 	return []RowStatus{
-		RowStatusOK, RowStatusFailed, RowStatusSkipped, RowStatusTimeout, RowStatusPending,
+		RowStatusOK, RowStatusFailed, RowStatusSkipped, RowStatusNotFound, RowStatusTimeout,
+		RowStatusPending,
 	}
 }
 

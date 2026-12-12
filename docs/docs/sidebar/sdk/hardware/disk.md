@@ -58,21 +58,23 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### DiskEntry
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Disks`    | `[]Disk`    | Each local filesystem.                                                                                                                                                                                                   |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
-| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Disks`    | `[]Disk`    | Each local filesystem.                                                                                                                                                                                                                                                                                                                                                                               |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                                                     |
+| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; not_found, a read found no item on the host, which is an answer, not a failure; timeout, the host did not answer, so nobody knows whether it ran; pending, a change that can cut the host off ran and waits for the controller to confirm it. |
+| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                                                   |
 
 ### RowStatus
 
 What happened on the host: ok, the operation ran and succeeded; failed, it ran
-and did not succeed; skipped, the host's OS family does not support it; timeout,
-the host did not answer, so nobody knows whether it ran.
+and did not succeed; skipped, the host's OS family does not support it;
+not_found, a read found no item on the host, which is an answer, not a failure;
+timeout, the host did not answer, so nobody knows whether it ran; pending, a
+change that can cut the host off ran and waits for the controller to confirm it.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
+A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ## Example
 

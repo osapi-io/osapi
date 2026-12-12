@@ -109,6 +109,7 @@ you read the job:
 | `completed`    | The job ran and succeeded                                                 |
 | `failed`       | The job ran and did not succeed                                           |
 | `skipped`      | The host cannot do the job, for example a Debian operation on Rocky Linux |
+| `not_found`    | A read found no item: the host does not have it. It is not a failure      |
 | `timeout`      | No answer in `controller.api.job_timeout`                                 |
 | `refused`      | The controller refused the result: the admitted key did not sign it       |
 
@@ -119,7 +120,10 @@ the `KeyMismatch` condition in `osapi client agent list`.
 `timeout` is not `failed`. It does not tell if the operation ran. The agent can
 be gone, or it can still do the work and answer soon. A job sent to many agents
 also reports `processing` while some agents still run it, and `partial_failure`
-when some agents failed.
+when some agents failed. A read that found no item on each host that answered is
+`not_found`. If some hosts found the item, the job is `completed`. A write or an
+action on an item that is not there is `failed`, because the change did not
+happen.
 
 If an agent receives a job and does not acknowledge it, the agent receives the
 job again, up to `agent.consumer.max_deliver` times. After that, the delivery
@@ -150,7 +154,8 @@ job, on the same request:
 
 Each result is a list with one row for each host, for one host or for one
 hundred. Each row has the name of the host and its status: `ok`, `failed`,
-`skipped` or `timeout`. The last three also have `error`. A change reports
+`skipped`, `not_found`, `timeout` or `pending`. Each status but `ok` has
+`error`. A read on one host that finds no item answers 404. A change reports
 `changed`. It is false when the host already had the requested state. Thus the
 same request, when you run it a second time, changes nothing.
 

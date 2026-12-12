@@ -18,7 +18,9 @@ type CreateJobResponse struct {
 
 	// The status of a job, which the controller computes from what each agent did:
 	// submitted, processing, completed, failed, partial_failure (completed on some
-	// agents and failed on others) or skipped (each agent skipped it).
+	// agents and failed on others), skipped (each agent skipped it) or not_found
+	// (a read that found no item on the agents that did not skip it, which is an
+	// answer, not a failure).
 	Status types.JobStatus `json:"status"`
 
 	// Creation timestamp.
@@ -108,7 +110,9 @@ type JobDetailResponse struct {
 
 	// The status of a job, which the controller computes from what each agent did:
 	// submitted, processing, completed, failed, partial_failure (completed on some
-	// agents and failed on others) or skipped (each agent skipped it).
+	// agents and failed on others), skipped (each agent skipped it) or not_found
+	// (a read that found no item on the agents that did not skip it, which is an
+	// answer, not a failure).
 	Status types.JobStatus `json:"status,omitzero"`
 
 	// The target the request gave: _any, _all, a hostname, or a label such as
@@ -136,8 +140,9 @@ type JobDetailResponseAgentStatesItem struct {
 	Hostname string `json:"hostname"`
 
 	// The status of a job on one host. The controller records submitted and
-	// retried; an agent records acknowledged, started, completed, failed or
-	// skipped; and timeout is a host whose agent did not answer in time.
+	// retried; an agent records acknowledged, started, pending, completed, failed,
+	// skipped or not_found (a read that found no item); and timeout is a host
+	// whose agent did not answer in time.
 	Status types.AgentJobStatus `json:"status,omitzero"`
 }
 
@@ -166,8 +171,9 @@ type JobDetailResponseResponsesItem struct {
 	Hostname string `json:"hostname"`
 
 	// The status of a job on one host. The controller records submitted and
-	// retried; an agent records acknowledged, started, completed, failed or
-	// skipped; and timeout is a host whose agent did not answer in time.
+	// retried; an agent records acknowledged, started, pending, completed, failed,
+	// skipped or not_found (a read that found no item); and timeout is a host
+	// whose agent did not answer in time.
 	Status types.AgentJobStatus `json:"status,omitzero"`
 
 	// The calls of other behaviors that the method made on the host, also when one
@@ -182,8 +188,9 @@ type JobDetailResponseTimelineItem struct {
 	Error string `json:"error,omitempty"`
 
 	// The status of a job on one host. The controller records submitted and
-	// retried; an agent records acknowledged, started, completed, failed or
-	// skipped; and timeout is a host whose agent did not answer in time.
+	// retried; an agent records acknowledged, started, pending, completed, failed,
+	// skipped or not_found (a read that found no item); and timeout is a host
+	// whose agent did not answer in time.
 	Event types.AgentJobStatus `json:"event,omitzero"`
 
 	// Agent or source that generated the event.

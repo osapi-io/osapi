@@ -129,7 +129,8 @@ func finished(
 	case types.JobStatusCompleted,
 		types.JobStatusFailed,
 		types.JobStatusPartialFailure,
-		types.JobStatusSkipped:
+		types.JobStatusSkipped,
+		types.JobStatusNotFound:
 		return true
 	default:
 		return false

@@ -95,7 +95,8 @@ var (
 	JobsProcessed = Instrument{
 		Name: "jobs_processed_total", Kind: KindCounter, Component: "agent",
 		Labels: []string{"status"},
-		Doc:    "Total jobs processed.",
+		Doc: "Total jobs processed, by the status of the response: completed, failed, " +
+			"skipped, not_found or pending.",
 	}
 	JobsActive = Instrument{
 		Name: "jobs_active", Kind: KindGauge, Component: "agent",
@@ -111,7 +112,8 @@ var (
 			"osapi_behavior_name", "osapi_behavior_method", "osapi_behavior_verb",
 			"osapi_behavior_outcome",
 		},
-		Doc: "Behavior method calls, by behavior, method and outcome.",
+		Doc: "Behavior method calls, by behavior, method and outcome: ok, error, or " +
+			"not_found for a read that finds no item.",
 	}
 	BehaviorDuration = Instrument{
 		Name: "behavior_duration_seconds", Kind: KindHistogram, Unit: "s", Component: "agent",

@@ -6,7 +6,7 @@
  */
 
 /**
- * The status of a job on one host. The controller records submitted and retried; an agent records acknowledged, started, completed, failed or skipped; and timeout is a host whose agent did not answer in time.
+ * The status of a job on one host. The controller records submitted and retried; an agent records acknowledged, started, pending, completed, failed, skipped or not_found (a read that found no item); and timeout is a host whose agent did not answer in time.
  */
 export type AgentJobStatus = typeof AgentJobStatus[keyof typeof AgentJobStatus];
 
@@ -19,6 +19,7 @@ export const AgentJobStatus = {
   completed: 'completed',
   failed: 'failed',
   skipped: 'skipped',
+  not_found: 'not_found',
   retried: 'retried',
   timeout: 'timeout',
   refused: 'refused',

@@ -176,15 +176,15 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### GroupAccount
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `GID`      | `int`       | Its numeric group ID.                                                                                                                                                                                                    |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Members`  | `[]string`  | The users it has as members, besides those whose primary group it is.                                                                                                                                                    |
-| `Name`     | `string`    | The group.                                                                                                                                                                                                               |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
-| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                       |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                                                   |
+| `GID`      | `int`       | Its numeric group ID.                                                                                                                                                                                                                                                                                                                                                                                |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                                                     |
+| `Members`  | `[]string`  | The users it has as members, besides those whose primary group it is.                                                                                                                                                                                                                                                                                                                                |
+| `Name`     | `string`    | The group.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; not_found, a read found no item on the host, which is an answer, not a failure; timeout, the host did not answer, so nobody knows whether it ran; pending, a change that can cut the host off ran and waits for the controller to confirm it. |
+| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                                                   |
 
 ### GroupCreateInput
 
@@ -196,13 +196,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### GroupResult
 
-| Field      | Type        | Description                                                                                                                                                                                                              |
-| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                       |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                         |
-| `Name`     | `string`    | The group.                                                                                                                                                                                                               |
-| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran. |
+| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Changed`  | `bool`      | Whether the host changed.                                                                                                                                                                                                                                                                                                                                                                            |
+| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                                                     |
+| `Name`     | `string`    | The group.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `Status`   | `RowStatus` | What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host's OS family does not support it; not_found, a read found no item on the host, which is an answer, not a failure; timeout, the host did not answer, so nobody knows whether it ran; pending, a change that can cut the host off ran and waits for the controller to confirm it. |
 
 ### GroupUpdateInput
 
@@ -214,10 +214,12 @@ The fields of each type are the properties of its schema in the API's spec.
 ### RowStatus
 
 What happened on the host: ok, the operation ran and succeeded; failed, it ran
-and did not succeed; skipped, the host's OS family does not support it; timeout,
-the host did not answer, so nobody knows whether it ran.
+and did not succeed; skipped, the host's OS family does not support it;
+not_found, a read found no item on the host, which is an answer, not a failure;
+timeout, the host did not answer, so nobody knows whether it ran; pending, a
+change that can cut the host off ran and waits for the controller to confirm it.
 
-A `string`, one of `ok`, `failed`, `skipped`, `timeout`, `pending`.
+A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ## Example
 

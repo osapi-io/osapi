@@ -598,6 +598,20 @@ func (a *Agent) handleJobMessage(
 		response.Status = types.AgentJobStatusSkipped
 		response.Error = err.Error()
 		response.ErrorCode = job.ErrorCodeUnsupported
+	} else if errors.Is(err, provider.ErrNotFound) && readJob(jobRequest) {
+		// A read that finds no item answers that the host does not have
+		// it. A write or an action on it failed: the change did not happen.
+		a.logger.InfoContext(
+			ctx,
+			"job answered: not found",
+			slog.String("job_id", jobKey),
+			slog.String("category", jobRequest.Category),
+			slog.String("operation", jobRequest.Operation),
+			slog.String("error", err.Error()),
+		)
+		response.Status = types.AgentJobStatusNotFound
+		response.Error = err.Error()
+		response.ErrorCode = job.ErrorCodeNotFound
 	} else if err != nil {
 		a.logger.ErrorContext(
 			ctx,
@@ -661,12 +675,8 @@ func (a *Agent) handleJobMessage(
 		a.jobDuration.Record(ctx, time.Since(startTime).Seconds())
 	}
 	if a.jobsProcessed != nil {
-		status := "completed"
-		if response.Status == types.AgentJobStatusFailed {
-			status = "failed"
-		}
 		a.jobsProcessed.Add(ctx, 1,
-			metric.WithAttributes(attribute.String("status", status)))
+			metric.WithAttributes(attribute.String("status", string(response.Status))))
 	}
 
 	response.Timestamp = time.Now()
@@ -770,11 +780,11 @@ func (a *Agent) handleJobMessage(
 				slog.String("error", err.Error()),
 			)
 		}
-	case types.AgentJobStatusSkipped:
+	case types.AgentJobStatusSkipped, types.AgentJobStatusNotFound:
 		if err := a.writeStatusEvent(
 			ctx,
 			jobKey,
-			types.AgentJobStatusSkipped,
+			response.Status,
 			map[string]interface{}{
 				"error":       response.Error,
 				"duration_ms": time.Since(startTime).Milliseconds(),
@@ -782,7 +792,7 @@ func (a *Agent) handleJobMessage(
 		); err != nil {
 			a.logger.ErrorContext(
 				ctx,
-				"failed to write skipped event",
+				"failed to write "+string(response.Status)+" event",
 				slog.String("error", err.Error()),
 			)
 		}
@@ -843,6 +853,25 @@ func classifyProviderError(
 	}
 
 	return ""
+}
+
+// readJob is whether req is a read: the method of its behavior, which the
+// agent finds in the registry of its binary by the operation of the job, has
+// the verb read. Only a read that finds no item ends in not_found.
+func readJob(
+	req job.Request,
+) bool {
+	if req.Category != job.CategoryBehavior {
+		return false
+	}
+	name, method, _ := strings.Cut(req.Operation, ".")
+	b := behavior.Lookup(name)
+	if b == nil {
+		return false
+	}
+	m := b.Method(method)
+
+	return m != nil && m.Verb == types.VerbRead
 }
 
 // openJob is the Opener of the sealed secrets of req: the job key that the

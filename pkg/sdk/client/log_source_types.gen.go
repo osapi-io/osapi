@@ -17,6 +17,9 @@ type LogSourceSource struct {
 
 	// What happened on the host: ok, the operation ran and succeeded; failed, it
 	// ran and did not succeed; skipped, the host's OS family does not support it;
-	// timeout, the host did not answer, so nobody knows whether it ran.
+	// not_found, a read found no item on the host, which is an answer, not a
+	// failure; timeout, the host did not answer, so nobody knows whether it ran;
+	// pending, a change that can cut the host off ran and waits for the controller
+	// to confirm it.
 	Status types.RowStatus `json:"status"`
 }
