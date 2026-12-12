@@ -98,6 +98,38 @@ type RolledBack struct {
 	Followers []Follower
 }
 
+// Checkpoints makes, rolls back and destroys the checkpoints of
+// NetworkManager. networkmanager.Checkpoints is one.
+type Checkpoints interface {
+	// Create makes a checkpoint of the device of each interface, which
+	// rolls back after timeout, and gives its path: "" when NetworkManager
+	// has a device of no interface.
+	Create(ctx context.Context, ifaces []string, timeout time.Duration) (string, error)
+	// Rollback rolls the devices of the checkpoint back. A checkpoint that
+	// NetworkManager does not have is networkmanager.ErrNoCheckpoint.
+	Rollback(ctx context.Context, checkpoint string) error
+	// Destroy destroys the checkpoint, so that it does not roll back.
+	Destroy(ctx context.Context, checkpoint string) error
+}
+
+// Escalator runs a privileged step of a behavior through the root broker.
+// privileged.Client is one.
+type Escalator interface {
+	Escalate(ctx context.Context, behavior string, step string, in any) ([]byte, error)
+}
+
+// CheckpointInput is the input of the step that destroys the checkpoint of
+// a confirmed change: the job, whose rescue directory has the checkpoint.
+type CheckpointInput struct {
+	Job string `json:"job"`
+}
+
+// CheckpointResult is the output of that step.
+type CheckpointResult struct {
+	// Destroyed is false when the job had no checkpoint.
+	Destroyed bool `json:"destroyed"`
+}
+
 // Runner runs a command as root. host.Exec is one, and the
 // rescue gives the command's own runner.
 type Runner interface {

@@ -165,13 +165,12 @@ func Setup(
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
 	// The agent starts and stops the units of the rescue, which run as root,
 	// only through the broker, as calls of netconfig.
-	rescueExec := host.RootExec(
-		execManager,
-		privileged.NewClient(behavior.PlatformName(e.platform)),
-		netconfig.Behavior.Name,
-	)
+	// The confirm of a change that keeps a checkpoint of NetworkManager
+	// destroys it with a step of the same broker.
+	broker := privileged.NewClient(behavior.PlatformName(e.platform))
+	rescueExec := host.RootExec(execManager, broker, netconfig.Behavior.Name)
 	a.SetPending(
-		rescue.New(fs, rescueExec).OnPlatform(e.platform),
+		rescue.New(fs, rescueExec).OnPlatform(e.platform).OnBroker(broker),
 		delay,
 		e.fileState,
 		e.fileStateBucket,

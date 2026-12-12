@@ -144,6 +144,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Options(managedfile.Steps(false, NetplanDir+"/"+rescue.NetplanFiles)...),
 	// The agent reads them through this step: netplan keeps them 0600.
 	readStep(),
+	// The confirm of a change that keeps a checkpoint of NetworkManager
+	// destroys it through this step.
+	checkpointStep(),
 	behavior.Write("update", Update).
 		Limited(Limited).
 		Describe("Write one part of the config of an interface, and apply it").

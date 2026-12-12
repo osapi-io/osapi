@@ -29,6 +29,7 @@ import (
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // resolvedRunning is the runtime directory of systemd-resolved. gohai runs
@@ -70,7 +71,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformDebian, newLinux),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(netconfig.Behavior),
-	behavior.UsesSteps(netconfig.Behavior, "write", "remove"),
+	behavior.UsesSteps(netconfig.Behavior, "write", "remove", rescue.CheckpointStep),
 	behavior.UsesCalls(
 		netconfig.Behavior,
 		"generate",

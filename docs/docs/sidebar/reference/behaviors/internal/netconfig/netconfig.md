@@ -24,7 +24,7 @@ call that its examples make.
 | Next            | no                                                                                                                                           |
 | Platforms       | debian                                                                                                                                       |
 | Root            | netplan, systemctl, ip                                                                                                                       |
-| Privileged      | write, remove, read                                                                                                                          |
+| Privileged      | write, remove, read, checkpoint-destroy                                                                                                      |
 | Root equivalent | no                                                                                                                                           |
 | Runs            | none                                                                                                                                         |
 | Writes          | /etc/netplan/osapi-\*.yaml                                                                                                                   |

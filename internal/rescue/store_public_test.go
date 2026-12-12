@@ -42,6 +42,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/networkmanager"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/rescue/mocks"
 )
@@ -53,6 +54,11 @@ const (
 	job       = "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35"
 	dnsYML    = "/etc/netplan/osapi-dns.yaml"
 	newYML    = "/etc/netplan/osapi-eth0.yaml"
+	// nmDir is the keyfile directory of NetworkManager, nmFile the profile of
+	// osapi of eth0 in it, and nmCheckpoint the checkpoint of its device.
+	nmDir        = "/etc/NetworkManager/system-connections"
+	nmFile       = nmDir + "/osapi-eth0.nmconnection"
+	nmCheckpoint = "/org/freedesktop/NetworkManager/Checkpoint/1"
 )
 
 var start = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -118,6 +124,60 @@ func (s *StorePublicTestSuite) begun() *rescue.Store {
 	s.Require().NoError(s.fs.WriteFile(newYML, []byte("added"), 0o600))
 
 	return st
+}
+
+// nmStore is the store of a host of the RHEL family, where the rescue of
+// netconfig keeps a checkpoint of NetworkManager, with the clock at now.
+func (s *StorePublicTestSuite) nmStore(
+	now time.Time,
+) (*rescue.Store, *mocks.MockCheckpoints) {
+	st := rescue.NewAt(s.fs, s.run, dir, func() time.Time { return now }).OnPlatform("rhel")
+	cps := mocks.NewMockCheckpoints(s.ctrl)
+	st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+		return cps, func() error { return nil }, nil
+	})
+
+	return st, cps
+}
+
+// nmBegun is the store with a change of the profile of eth0 begun: the
+// profile had old, the rescue unit kept its copy, and the change wrote new.
+// checkpoint is the checkpoint that the unit kept, when it is not nil, and
+// more are other files of the record.
+func (s *StorePublicTestSuite) nmBegun(
+	checkpoint *string,
+	more ...rescue.File,
+) (*rescue.Store, *mocks.MockCheckpoints) {
+	st, cps := s.nmStore(start)
+	s.Require().NoError(s.fs.MkdirAll(nmDir, 0o755))
+	s.arm().Return("", nil)
+	s.Require().NoError(s.fs.WriteFile(nmFile, []byte("old"), 0o600))
+	s.Require().NoError(st.Begin(context.Background(), rescue.Change{
+		JobID: job, Hostname: "web-1", Behavior: "netconfig", Summary: "update",
+		Started: start, RescueAt: start.Add(90 * time.Second),
+		Files: append([]rescue.File{{Path: nmFile, Existed: true}}, more...),
+	}))
+	s.Require().NoError(st.KeepBefore("netconfig", job))
+	if checkpoint != nil {
+		s.Require().NoError(s.fs.WriteFile(RescueDir+"/"+job+"/checkpoint",
+			[]byte(`"`+*checkpoint+`"`), 0o644))
+	}
+	s.Require().NoError(s.fs.WriteFile(nmFile, []byte("new"), 0o600))
+
+	return st, cps
+}
+
+// loads expects the rescue to load the profile of eth0, and to activate it
+// when up is true.
+func (s *StorePublicTestSuite) loads(
+	up bool,
+) {
+	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "nmcli",
+		[]string{"connection", "load", nmFile}).Return("", nil)
+	if up {
+		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "nmcli",
+			[]string{"connection", "up", "id", "osapi-eth0"}).Return("", nil)
+	}
 }
 
 func (s *StorePublicTestSuite) TestBegin() {
@@ -240,6 +300,56 @@ func (s *StorePublicTestSuite) TestConfirm() {
 		job          string
 		validateFunc func(*rescue.Store, rescue.Change, []byte, error)
 	}{
+		{
+			name: "when a change of NetworkManager is confirmed, the broker destroys its checkpoint",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, _ := s.nmBegun(&cp)
+				s.disarm()
+				broker := mocks.NewMockEscalator(s.ctrl)
+				broker.EXPECT().Escalate(gomock.Any(), "netconfig", "checkpoint-destroy",
+					rescue.CheckpointInput{Job: job}).Return([]byte(`{"destroyed":true}`), nil)
+
+				return st.OnBroker(broker)
+			},
+			job: job,
+			validateFunc: func(_ *rescue.Store, _ rescue.Change, _ []byte, err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the broker cannot destroy the checkpoint, the confirm fails and stays for the next one",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, _ := s.nmBegun(&cp)
+				s.disarm()
+				broker := mocks.NewMockEscalator(s.ctrl)
+				broker.EXPECT().
+					Escalate(gomock.Any(), "netconfig", "checkpoint-destroy", gomock.Any()).
+					Return(nil, errors.New("refused"))
+
+				return st.OnBroker(broker)
+			},
+			job: job,
+			validateFunc: func(st *rescue.Store, _ rescue.Change, _ []byte, err error) {
+				s.EqualError(err, "destroy the checkpoint of "+job+": refused")
+				jobs, _ := st.Confirming()
+				s.Equal([]string{job}, jobs)
+			},
+		},
+		{
+			name: "when the agent has no broker, the confirm of a change of NetworkManager fails",
+			setup: func() *rescue.Store {
+				st, _ := s.nmBegun(nil)
+				s.disarm()
+
+				return st
+			},
+			job: job,
+			validateFunc: func(_ *rescue.Store, _ rescue.Change, _ []byte, err error) {
+				s.ErrorContains(err, "the agent has no broker")
+			},
+		},
 		{
 			name: "when the change is pending, the unit stops and the snapshot is kept until it finishes",
 			setup: func() *rescue.Store {
@@ -454,6 +564,94 @@ func (s *StorePublicTestSuite) TestRescue() {
 		applies      bool
 		validateFunc func(*rescue.Store, rescue.Outcome, error)
 	}{
+		{
+			name: "when a change of NetworkManager has a checkpoint, it rolls back, and the profile goes back and loads",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, cps := s.nmBegun(&cp)
+				cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(nil)
+				s.loads(false)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+				old, _ := s.fs.ReadFile(nmFile)
+				s.Equal("old", string(old))
+			},
+		},
+		{
+			name: "when NetworkManager lost the checkpoint, the profile goes back, loads and is activated",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, cps := s.nmBegun(&cp)
+				cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).
+					Return(networkmanager.ErrNoCheckpoint)
+				s.loads(true)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+			},
+		},
+		{
+			name: "when a change of NetworkManager has no checkpoint, the profile goes back, loads and is activated",
+			setup: func() *rescue.Store {
+				st, _ := s.nmBegun(nil)
+				s.loads(true)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Empty(o.Errors)
+			},
+		},
+		{
+			name: "when the checkpoint does not roll back, the outcome has it, and the profile is activated",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, cps := s.nmBegun(&cp)
+				cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(errors.New("busy"))
+				s.loads(true)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"busy"}, o.Errors)
+			},
+		},
+		{
+			name: "when NetworkManager cannot be reached, the outcome has it, and the profile is activated",
+			setup: func() *rescue.Store {
+				cp := nmCheckpoint
+				st, _ := s.nmBegun(&cp)
+				st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+					return nil, nil, errors.New("no bus")
+				})
+				s.loads(true)
+
+				return st
+			},
+			job:     job,
+			pending: true,
+			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"no bus"}, o.Errors)
+			},
+		},
 		{
 			name:    "when the change is pending, the files go back and netplan applies the tried config as the state",
 			setup:   s.begun,
@@ -1420,6 +1618,95 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 		validateFunc func(bool, error)
 	}{
 		{
+			name: "when a change of NetworkManager is due, the unit keeps a checkpoint before it is ready, and rolls it back",
+			setup: func() (*rescue.Store, context.Context) {
+				s.nmBegun(nil)
+				st, cps := s.nmStore(start.Add(time.Hour))
+				cps.EXPECT().Create(gomock.Any(), []string{"eth0"}, 30*time.Second).
+					Return(nmCheckpoint, nil)
+				cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(nil)
+				s.loads(false)
+
+				return st, context.Background()
+			},
+			wantReady: true,
+			validateFunc: func(rolled bool, err error) {
+				s.Require().NoError(err)
+				s.True(rolled)
+			},
+		},
+		{
+			name: "when the record has a path out of place, the checkpoint and nmcli leave it out",
+			setup: func() (*rescue.Store, context.Context) {
+				s.nmBegun(nil, rescue.File{Path: "/etc/osapi-evil.nmconnection", Existed: true})
+				st, cps := s.nmStore(start.Add(time.Hour))
+				cps.EXPECT().Create(gomock.Any(), []string{"eth0"}, 30*time.Second).
+					Return(nmCheckpoint, nil)
+				cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(nil)
+				// Only the profile of eth0 loads: a load of the other path
+				// is a call that no expectation takes.
+				s.loads(false)
+
+				return st, context.Background()
+			},
+			wantReady: true,
+			validateFunc: func(rolled bool, err error) {
+				s.Require().NoError(err)
+				s.True(rolled)
+			},
+		},
+		{
+			name: "when the unit starts again, it uses the checkpoint of its first start and makes none",
+			setup: func() (*rescue.Store, context.Context) {
+				first, cps := s.nmBegun(nil)
+				cps.EXPECT().Create(gomock.Any(), []string{"eth0"}, 120*time.Second).
+					Return(nmCheckpoint, nil).Times(1)
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+				rolled, err := first.RescueWhenDue(ctx, job, func() {})
+				s.Require().NoError(err)
+				s.Require().False(rolled)
+				st, again := s.nmStore(start.Add(time.Hour))
+				again.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(nil)
+				s.loads(false)
+
+				return st, context.Background()
+			},
+			wantReady: true,
+			validateFunc: func(rolled bool, err error) {
+				s.Require().NoError(err)
+				s.True(rolled)
+			},
+		},
+		{
+			name: "when NetworkManager refuses the checkpoint, the unit fails before it is ready",
+			setup: func() (*rescue.Store, context.Context) {
+				st, cps := s.nmBegun(nil)
+				cps.EXPECT().Create(gomock.Any(), []string{"eth0"}, gomock.Any()).
+					Return("", errors.New("device already in a checkpoint"))
+
+				return st, context.Background()
+			},
+			validateFunc: func(rolled bool, err error) {
+				s.EqualError(err, "device already in a checkpoint")
+				s.False(rolled)
+			},
+		},
+		{
+			name: "when NetworkManager cannot be reached, the unit fails before it is ready",
+			setup: func() (*rescue.Store, context.Context) {
+				st, _ := s.nmBegun(nil)
+				st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+					return nil, nil, errors.New("no bus")
+				})
+
+				return st, context.Background()
+			},
+			validateFunc: func(_ bool, err error) {
+				s.EqualError(err, "no bus")
+			},
+		},
+		{
 			name: "when the rescue time passed, the change is rolled back and the unit is not stopped",
 			setup: func() (*rescue.Store, context.Context) {
 				s.begun()
@@ -1893,8 +2180,13 @@ func (s *StorePublicTestSuite) TestReapply() {
 			behavior: "other",
 		},
 		{
-			name:     "when the family has no provider with a rescue, it runs nothing",
+			name:     "when the family uses NetworkManager, no command restores a tree",
 			platform: "fedora",
+			behavior: "netconfig",
+		},
+		{
+			name:     "when the platform is not known, the provider of linux has no command either",
+			platform: "",
 			behavior: "netconfig",
 		},
 	}
@@ -1903,6 +2195,117 @@ func (s *StorePublicTestSuite) TestReapply() {
 		s.Run(tc.name, func() {
 			st := rescue.New(s.fs, s.run).OnPlatform(tc.platform)
 			s.Equal(tc.want, st.Reapply(tc.behavior, "/s"))
+		})
+	}
+}
+
+func (s *StorePublicTestSuite) TestDestroyCheckpoint() {
+	const file = RescueDir + "/" + job + "/checkpoint"
+	tests := []struct {
+		name    string
+		job     string
+		setup   func(*mocks.MockCheckpoints)
+		file    string
+		dialErr error
+		// link plants a link where the file of the checkpoint goes.
+		link bool
+		// bus is the address of the system bus, for a store that dials it.
+		bus string
+		// readFails is whether the read of the file of the checkpoint fails.
+		readFails bool
+		want      bool
+		wantErr   string
+	}{
+		{name: "when the job is not an ID, it is refused", job: "../x", wantErr: "../x"},
+		{
+			name:    "when the file of the checkpoint is a link, it is refused",
+			job:     job,
+			link:    true,
+			wantErr: "read the checkpoint of " + job,
+		},
+		{
+			name:      "when the file of the checkpoint cannot be read, it fails",
+			job:       job,
+			file:      `"` + nmCheckpoint + `"`,
+			readFails: true,
+			wantErr:   "read the checkpoint of " + job + ": injected",
+		},
+		{
+			name:    "when the system bus does not answer, it fails",
+			job:     job,
+			file:    `"` + nmCheckpoint + `"`,
+			bus:     "unix:path=/nonexistent/system_bus_socket",
+			wantErr: "connect to the system bus",
+		},
+		{name: "when the job keeps no checkpoint, nothing is destroyed", job: job},
+		{name: "when the job made no checkpoint, nothing is destroyed", job: job, file: `""`},
+		{
+			name: "when the job has a checkpoint, NetworkManager destroys it",
+			job:  job,
+			file: `"` + nmCheckpoint + `"`,
+			setup: func(cps *mocks.MockCheckpoints) {
+				cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(nil)
+			},
+			want: true,
+		},
+		{
+			name: "when the destroy fails, it fails",
+			job:  job,
+			file: `"` + nmCheckpoint + `"`,
+			setup: func(cps *mocks.MockCheckpoints) {
+				cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(errors.New("busy"))
+			},
+			wantErr: "busy",
+		},
+		{
+			name:    "when NetworkManager cannot be reached, it fails",
+			job:     job,
+			file:    `"` + nmCheckpoint + `"`,
+			dialErr: errors.New("no bus"),
+			wantErr: "no bus",
+		},
+		{
+			name:    "when the file of the checkpoint does not parse, it fails",
+			job:     job,
+			file:    `{`,
+			wantErr: "read the checkpoint of " + job,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.readFails {
+				s.fs = failing(avfs.FnReadFile)
+			}
+			st, cps := s.nmStore(start)
+			if tc.bus != "" {
+				s.T().Setenv("DBUS_SYSTEM_BUS_ADDRESS", tc.bus)
+				st = rescue.NewAt(s.fs, s.run, dir, time.Now).OnPlatform("rhel")
+			}
+			if tc.setup != nil {
+				tc.setup(cps)
+			}
+			if tc.link {
+				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o755))
+				s.Require().NoError(s.fs.Symlink("/etc/shadow", file))
+			}
+			if tc.dialErr != nil {
+				st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+					return nil, nil, tc.dialErr
+				})
+			}
+			if tc.file != "" {
+				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o755))
+				s.Require().NoError(s.fs.WriteFile(file, []byte(tc.file), 0o644))
+			}
+			got, err := st.DestroyCheckpoint(context.Background(), tc.job)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
 		})
 	}
 }
@@ -1959,6 +2362,39 @@ func (s *StorePublicTestSuite) TestSpans() {
 			s.Equal(map[string]string{"osapi.job.id": job}, names["pending.confirm"])
 			s.Equal(map[string]string{"osapi.job.id": job, "osapi.pending.reason": "too late"},
 				names["pending.rescue"])
+		},
+	)
+	s.Run(
+		"when a change of NetworkManager is rescued, each call of its checkpoint is a span with its path",
+		func() {
+			recorder.Reset()
+			ctx, parent := tp.Tracer("test").Start(context.Background(), "job.process")
+			s.nmBegun(nil)
+			st, cps := s.nmStore(start.Add(time.Hour))
+			cps.EXPECT().
+				Create(gomock.Any(), []string{"eth0"}, gomock.Any()).
+				Return(nmCheckpoint, nil)
+			cps.EXPECT().Rollback(gomock.Any(), nmCheckpoint).Return(nil)
+			cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(nil)
+			s.loads(false)
+			_, err := st.RescueWhenDue(ctx, job, func() {})
+			s.Require().NoError(err)
+			_, err = st.DestroyCheckpoint(ctx, job)
+			s.Require().NoError(err)
+			parent.End()
+
+			names := map[string]map[string]string{}
+			for _, span := range recorder.Ended() {
+				attrs := map[string]string{}
+				for _, kv := range span.Attributes() {
+					attrs[string(kv.Key)] = kv.Value.AsString()
+				}
+				names[span.Name()] = attrs
+			}
+			want := map[string]string{"osapi.job.id": job, "osapi.pending.checkpoint": nmCheckpoint}
+			s.Equal(want, names["pending.checkpoint_create"])
+			s.Equal(want, names["pending.checkpoint_rollback"])
+			s.Equal(want, names["pending.checkpoint_destroy"])
 		},
 	)
 }
@@ -2279,6 +2715,25 @@ func (s *StorePublicTestSuite) TestRealFS() {
 		s.Require().NoError(vfs.Symlink(root+"/"+job+"/other", root+"/"+job+"/change.json"))
 		_, err = st.Get(job)
 		s.ErrorContains(err, "read the change")
+	})
+	s.Run("when the rescue has a checkpoint, it is read from the directory of root", func() {
+		root := s.T().TempDir()
+		vfs := osfs.NewWithNoIdm()
+		st := rescue.NewAt(vfs, s.run, root+"/pending", func() time.Time { return start }).
+			OnPlatform("rhel")
+		st.SetRescueRoot(root + "/rescue")
+		cps := mocks.NewMockCheckpoints(s.ctrl)
+		st.SetDial(func() (rescue.Checkpoints, func() error, error) {
+			return cps, func() error { return nil }, nil
+		})
+		s.Require().NoError(vfs.MkdirAll(root+"/rescue/"+job, 0o700))
+		s.Require().NoError(vfs.WriteFile(root+"/rescue/"+job+"/checkpoint",
+			[]byte(`"`+nmCheckpoint+`"`), 0o644))
+		cps.EXPECT().Destroy(gomock.Any(), nmCheckpoint).Return(nil)
+
+		destroyed, err := st.DestroyCheckpoint(context.Background(), job)
+		s.Require().NoError(err)
+		s.True(destroyed)
 	})
 }
 

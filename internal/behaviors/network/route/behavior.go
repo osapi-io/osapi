@@ -28,6 +28,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
@@ -167,7 +168,7 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Platform(behavior.PlatformDebian, newLinux),
 	behavior.Platform(behavior.PlatformLinux, newLinux),
 	behavior.Requires(netconfig.Behavior),
-	behavior.UsesSteps(netconfig.Behavior, "write", "remove"),
+	behavior.UsesSteps(netconfig.Behavior, "write", "remove", rescue.CheckpointStep),
 	behavior.UsesCalls(
 		netconfig.Behavior,
 		"generate",

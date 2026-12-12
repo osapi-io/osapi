@@ -29,6 +29,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/networkmanager"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -59,6 +61,9 @@ const (
 	reportedSuffix = ".reported"
 	checkSuffix    = ".check"
 	abortFile      = "abort"
+	// checkpointFile is the path of the checkpoint of NetworkManager in the
+	// directory of the rescue: "" when the change has none.
+	checkpointFile = "checkpoint"
 	requestFile    = "request.json"
 	// checkOutput is the suffix of the file in CheckDir with the output of a
 	// check that failed, and maxOutput is the most of it that the agent gets.
@@ -107,12 +112,29 @@ type rescuer struct {
 	// files is the pattern of the names in configDir that osapi writes, and
 	// thus the only files that a rescue puts back.
 	files string
+	// checkpoint is whether the rescue keeps a checkpoint of NetworkManager
+	// for the trial, and rolls it back first.
+	checkpoint bool
+	// load is the command that loads a file that the rescue put back or
+	// removed, and up the one that activates a file that it put back when no
+	// checkpoint rolled the device back.
+	load func(path string) []string
+	up   func(path string) []string
 }
 
 // NetplanFiles is the pattern of the netplan files that osapi writes in
 // /etc/netplan. The provider of netconfig for the Debian family declares its
 // writes with it, and the rescue puts back only the files that match it.
 const NetplanFiles = "osapi-*.yaml"
+
+// NetworkManagerFiles is the pattern of the profiles that osapi writes in
+// the keyfile directory of NetworkManager. The provider of netconfig for the
+// other families writes them, and the rescue puts back only these files.
+const NetworkManagerFiles = "osapi-*.nmconnection"
+
+// checkpointMargin is how much later than the rescue the checkpoint of
+// NetworkManager rolls back by itself: only when the rescue did not run.
+const checkpointMargin = 30 * time.Second
 
 // rescuers is the rescue of each provider of a behavior, by the platform
 // that the provider is declared for, as behavior.Platform names it. netplan
@@ -132,7 +154,51 @@ var rescuers = map[string]map[string]rescuer{
 				return []string{"netplan", "generate", "--root-dir", root}
 			},
 		},
+		// NetworkManager has no command that restores a tree, so the rescue
+		// rolls the checkpoint back, puts each file back and loads it, and
+		// activates a profile that no checkpoint put back, as after a
+		// reboot.
+		"linux": {
+			configDir:  "/etc/NetworkManager/system-connections",
+			extension:  ".nmconnection",
+			files:      NetworkManagerFiles,
+			checkpoint: true,
+			load: func(path string) []string {
+				return []string{"nmcli", "connection", "load", path}
+			},
+			up: func(path string) []string {
+				return []string{"nmcli", "connection", "up", "id", profileOf(path)}
+			},
+		},
 	},
+}
+
+// profileOf is the profile of NetworkManager in the file path, as osapi
+// names it: osapi-eth0 for osapi-eth0.nmconnection.
+func profileOf(
+	path string,
+) string {
+	return strings.TrimSuffix(filepath.Base(path), ".nmconnection")
+}
+
+// interfaces is the interface of each profile of osapi that c changes. The
+// record is the agent's, so a path that confine refuses names none.
+func (s *Store) interfaces(
+	r rescuer,
+	c Change,
+) []string {
+	var out []string
+	for _, f := range c.Files {
+		if s.confine(r, f.Path) != nil {
+			continue
+		}
+		name := strings.TrimPrefix(profileOf(f.Path), "osapi-")
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+
+	return out
 }
 
 // platformLinux is the platform of the provider of each Linux host whose own
@@ -166,7 +232,7 @@ func (s *Store) Reapply(
 	stateDir string,
 ) []string {
 	r, ok := s.rescuer(behavior)
-	if !ok {
+	if !ok || r.command == nil {
 		return nil
 	}
 
@@ -194,6 +260,16 @@ type Store struct {
 	// platform is the platform of the host, as gohai's family.Detect names
 	// it, which picks the rescue of each behavior.
 	platform string
+	// dial connects to NetworkManager, for a rescue that keeps a checkpoint.
+	dial func() (Checkpoints, func() error, error)
+	// broker runs the step that destroys the checkpoint of a confirmed
+	// change.
+	broker Escalator
+}
+
+// dialNetworkManager connects to NetworkManager on the system bus.
+func dialNetworkManager() (Checkpoints, func() error, error) {
+	return networkmanager.Dial()
 }
 
 // New is the store in Dir.
@@ -211,7 +287,9 @@ func NewAt(
 	dir string,
 	now func() time.Time,
 ) *Store {
-	return &Store{fs: vfs, run: run, dir: dir, rescueRoot: RescueDir, now: now}
+	return &Store{
+		fs: vfs, run: run, dir: dir, rescueRoot: RescueDir, now: now, dial: dialNetworkManager,
+	}
 }
 
 // OnPlatform sets the platform of the host, as gohai's family.Detect names
@@ -221,6 +299,16 @@ func (s *Store) OnPlatform(
 	platform string,
 ) *Store {
 	s.platform = platform
+
+	return s
+}
+
+// OnBroker sets the broker that runs the step that destroys the checkpoint
+// of a confirmed change, and returns the store.
+func (s *Store) OnBroker(
+	broker Escalator,
+) *Store {
+	s.broker = broker
 
 	return s
 }
@@ -340,8 +428,161 @@ func (s *Store) Confirm(
 	// broker gets the behavior that made the change as the requester.
 	ctx = behavior.WithRequester(ctx, c.Requester)
 	s.disarm(ctx, job)
+	if err == nil {
+		// A checkpoint that stays would roll the confirmed change back at its
+		// timeout. A destroy that fails leaves the confirm to the next one.
+		err = s.destroyCheckpoint(ctx, c, job)
+	}
 
 	return c, result, err
+}
+
+// destroyCheckpoint has root destroy the checkpoint of NetworkManager of the
+// change c of job, through the step of the broker, when its rescue keeps
+// one.
+func (s *Store) destroyCheckpoint(
+	ctx context.Context,
+	c Change,
+	job string,
+) error {
+	if r, ok := s.rescuer(c.Behavior); !ok || !r.checkpoint {
+		return nil
+	}
+	if s.broker == nil {
+		return fmt.Errorf("destroy the checkpoint of %s: the agent has no broker", job)
+	}
+	if _, err := s.broker.Escalate(ctx, c.Behavior, CheckpointStep,
+		CheckpointInput{Job: job}); err != nil {
+		return fmt.Errorf("destroy the checkpoint of %s: %w", job, err)
+	}
+
+	return nil
+}
+
+// CheckpointStep is the privileged step that destroys the checkpoint of a
+// confirmed change, which netconfig declares.
+const CheckpointStep = "checkpoint-destroy"
+
+// DestroyCheckpoint destroys the checkpoint of NetworkManager that the
+// rescue unit of job made, as root: the step of the broker runs it at the
+// confirm. It reads the checkpoint from the directory of the rescue, which
+// root owns, not from the agent. A job with no checkpoint, or whose
+// checkpoint NetworkManager does not have, is done.
+func (s *Store) DestroyCheckpoint(
+	ctx context.Context,
+	job string,
+) (destroyed bool, err error) {
+	if err := validJob(job); err != nil {
+		return false, err
+	}
+	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_destroy",
+		attribute.String("osapi.job.id", job))
+	defer func() { _ = opspan.End(span, err) }()
+	cp, err := s.checkpointOf(job)
+	if err != nil || cp == "" {
+		return false, err
+	}
+	span.SetAttributes(attribute.String("osapi.pending.checkpoint", cp))
+	cps, closeFn, err := s.dial()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = closeFn() }()
+	if err := cps.Destroy(ctx, cp); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+// checkpointOf is the checkpoint that the rescue unit of job made: "" when
+// it made none, or keeps no file of it.
+func (s *Store) checkpointOf(
+	job string,
+) (string, error) {
+	// The directory of the rescue is root's, as for the copies that restore
+	// reads: the read does not walk from the snapshot of the agent, which
+	// the step of the confirm cannot open.
+	p := filepath.Join(s.rescueDir(job), checkpointFile)
+	info, err := s.fs.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return "", fmt.Errorf("read the checkpoint of %s: not a regular file", job)
+	}
+	data, err := s.fs.ReadFile(p)
+	if err != nil {
+		return "", fmt.Errorf("read the checkpoint of %s: %w", job, err)
+	}
+	var cp string
+	if err := json.Unmarshal(data, &cp); err != nil {
+		return "", fmt.Errorf("read the checkpoint of %s: %w", job, err)
+	}
+
+	return cp, nil
+}
+
+// keepCheckpoint makes the checkpoint of NetworkManager for the trial of
+// the change c of job, and keeps its path in the directory of the rescue,
+// before the change runs. A unit that starts again uses the checkpoint of
+// its first start, and never makes a second one: NetworkManager refuses a
+// second checkpoint of a device, and the change can have run.
+func (s *Store) keepCheckpoint(
+	ctx context.Context,
+	r rescuer,
+	job string,
+	c Change,
+) (err error) {
+	p := filepath.Join(s.rescueDir(job), checkpointFile)
+	if _, err := s.fs.Lstat(p); err == nil {
+		return nil
+	}
+	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_create",
+		attribute.String("osapi.job.id", job))
+	defer func() { _ = opspan.End(span, err) }()
+	cps, closeFn, err := s.dial()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = closeFn() }()
+	timeout := max(c.RescueAt.Sub(s.now()), 0) + checkpointMargin
+	cp, err := cps.Create(ctx, s.interfaces(r, c), timeout)
+	if err != nil {
+		return err
+	}
+	span.SetAttributes(attribute.String("osapi.pending.checkpoint", cp))
+
+	return s.writeRoot(p, cp)
+}
+
+// rollbackCheckpoint rolls back the checkpoint that the rescue unit of job
+// kept, and reports whether NetworkManager rolled the
+// devices back. A checkpoint that NetworkManager lost, at a reboot or a
+// restart, did not roll back, and is no error.
+func (s *Store) rollbackCheckpoint(
+	ctx context.Context,
+	job string,
+) (rolled bool, err error) {
+	cp, err := s.checkpointOf(job)
+	if err != nil || cp == "" {
+		return false, err
+	}
+	ctx, span := opspan.Start(ctx, tracer, "pending.checkpoint_rollback",
+		attribute.String("osapi.job.id", job),
+		attribute.String("osapi.pending.checkpoint", cp))
+	defer func() { _ = opspan.End(span, err) }()
+	cps, closeFn, err := s.dial()
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = closeFn() }()
+	err = cps.Rollback(ctx, cp)
+	if errors.Is(err, networkmanager.ErrNoCheckpoint) {
+		return false, nil
+	}
+
+	return err == nil, err
 }
 
 // Confirmed is the confirm of job that began and did not finish, with the
@@ -537,6 +778,11 @@ func (s *Store) RescueWhenDue(
 	}
 	if err := s.keepBefore(r, job); err != nil {
 		return false, err
+	}
+	if r.checkpoint {
+		if err := s.keepCheckpoint(ctx, r, job, c); err != nil {
+			return false, err
+		}
 	}
 	ready()
 	reason := ""
@@ -900,20 +1146,44 @@ func (s *Store) rollBack(
 		return []string{fmt.Sprintf("behavior %q has no rescue on %q", c.Behavior, s.platform)}
 	}
 	stateDir := filepath.Join(root, stateName)
-	if err := s.keepTried(r, root); err != nil {
-		errs = append(errs, err.Error())
-	}
-	seen := map[string]bool{}
-	for _, f := range c.Files {
-		if seen[f.Path] {
-			continue
-		}
-		seen[f.Path] = true
-		if err := s.restore(ctx, r, root, f.Path); err != nil {
+	rolled := false
+	if r.checkpoint {
+		var err error
+		if rolled, err = s.rollbackCheckpoint(ctx, c.JobID); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
-	if argv := r.command(stateDir); len(argv) > 0 {
+	if err := s.keepTried(r, root); err != nil {
+		errs = append(errs, err.Error())
+	}
+	var seen, paths []string
+	for _, f := range c.Files {
+		if slices.Contains(seen, f.Path) {
+			continue
+		}
+		seen = append(seen, f.Path)
+		if err := s.restore(ctx, r, root, f.Path); err != nil {
+			errs = append(errs, err.Error())
+		}
+		// Root loads and activates only a path that confine takes: the
+		// record is the agent's.
+		if s.confine(r, f.Path) == nil {
+			paths = append(paths, f.Path)
+		}
+	}
+	var cmds [][]string
+	if r.command != nil {
+		cmds = append(cmds, r.command(stateDir))
+	}
+	for _, path := range paths {
+		if r.load != nil {
+			cmds = append(cmds, r.load(path))
+		}
+		if _, err := s.fs.Lstat(path); err == nil && r.up != nil && !rolled {
+			cmds = append(cmds, r.up(path))
+		}
+	}
+	for _, argv := range cmds {
 		if out, err := s.run.RunPrivilegedCmd(ctx, argv[0], argv[1:]); err != nil {
 			errs = append(errs, strings.Join(argv, " ")+": "+withOutput(err, out).Error())
 		}

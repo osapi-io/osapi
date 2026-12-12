@@ -78,3 +78,10 @@ func (s *Store) SetRootCheck(
 ) {
 	s.rootCheck = f
 }
+
+// SetDial replaces the connection to NetworkManager for testing.
+func (s *Store) SetDial(
+	fn func() (Checkpoints, func() error, error),
+) {
+	s.dial = fn
+}
