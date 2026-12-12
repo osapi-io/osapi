@@ -72,8 +72,9 @@ type KV interface {
 }
 
 // Conn sends a request to the NATS server as a user of the system account.
+// A *natsclient.Client is one.
 type Conn interface {
-	RequestWithContext(ctx context.Context, subj string, data []byte) (*nats.Msg, error)
+	Request(ctx context.Context, subject string, data []byte) (*nats.Msg, error)
 }
 
 // Config is what a Revoker needs.
@@ -285,14 +286,23 @@ type reply struct {
 	} `json:"error"`
 }
 
+// requestTimeout bounds a send whose ctx has no deadline.
+const requestTimeout = 10 * time.Second
+
 // send sends signed, the JWT of the account with the public key account, to
-// the server.
+// the server, and waits for its reply until the deadline of ctx, or
+// requestTimeout when ctx has none.
 func (r *Revoker) send(
 	ctx context.Context,
 	account string,
 	signed string,
 ) error {
-	msg, err := r.cfg.Conn.RequestWithContext(ctx, ClaimsUpdateSubject(account), []byte(signed))
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
+	}
+	msg, err := r.cfg.Conn.Request(ctx, ClaimsUpdateSubject(account), []byte(signed))
 	if err != nil {
 		return fmt.Errorf("send the account: %w", err)
 	}
@@ -308,55 +318,6 @@ func (r *Revoker) send(
 	}
 
 	return nil
-}
-
-// Connector is the part of a NATS connection that a request needs.
-type Connector interface {
-	Subscribe(subject string, handler nats.MsgHandler) (*nats.Subscription, error)
-	PublishMsg(msg *nats.Msg) error
-}
-
-// requestTimeout bounds a request whose ctx has no deadline.
-const requestTimeout = 10 * time.Second
-
-// Requester is a Conn of a Connector: it subscribes to an inbox, publishes
-// the request with the inbox as its reply, and waits for one reply.
-type Requester struct {
-	NC Connector
-}
-
-// RequestWithContext sends data to subj and returns the first reply.
-func (q Requester) RequestWithContext(
-	ctx context.Context,
-	subj string,
-	data []byte,
-) (*nats.Msg, error) {
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, requestTimeout)
-		defer cancel()
-	}
-	inbox := nats.NewInbox()
-	replies := make(chan *nats.Msg, 1)
-	sub, err := q.NC.Subscribe(inbox, func(m *nats.Msg) {
-		select {
-		case replies <- m:
-		default:
-		}
-	})
-	if err != nil {
-		return nil, fmt.Errorf("subscribe to the reply: %w", err)
-	}
-	defer func() { _ = sub.Unsubscribe() }()
-	if err := q.NC.PublishMsg(&nats.Msg{Subject: subj, Reply: inbox, Data: data}); err != nil {
-		return nil, fmt.Errorf("publish the request: %w", err)
-	}
-	select {
-	case m := <-replies:
-		return m, nil
-	case <-ctx.Done():
-		return nil, fmt.Errorf("wait for the reply: %w", ctx.Err())
-	}
 }
 
 // ClaimsUpdateSubject is the subject of the system account that a NATS

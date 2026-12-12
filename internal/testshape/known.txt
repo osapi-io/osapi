@@ -97,7 +97,7 @@ message internal/job/types_public_test.go 1
 message internal/natsauth/natsauth_public_test.go 13
 message internal/natscallout/natscallout_public_test.go 1
 message internal/natsjwt/natsjwt_public_test.go 3
-message internal/natsrevoke/natsrevoke_public_test.go 8
+message internal/natsrevoke/natsrevoke_public_test.go 7
 message internal/passwordhash/password_public_test.go 1
 message internal/pki/encryption_public_test.go 1
 message internal/pki/keyrotate_public_test.go 3

@@ -34,6 +34,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/bus"
@@ -145,9 +146,13 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	// before it subscribes, and a later test sets it.
 	subscribed := make(chan struct{})
 	go func() {
-		_ = svc.Serve(ctx, func(subj string, h nats.MsgHandler) (*nats.Subscription, error) {
+		_ = svc.Serve(ctx, func(
+			ctx context.Context,
+			subj string,
+			h natsclient.MsgHandler,
+		) (*nats.Subscription, error) {
 			defer close(subscribed)
-			sub, err := nc.Subscribe(subj, h)
+			sub, err := nc.Subscribe(subj, func(msg *nats.Msg) { h(ctx, msg) })
 			if err != nil {
 				return nil, err
 			}
@@ -376,6 +381,9 @@ func (s *CalloutPublicTestSuite) TestReply() {
 	}
 }
 
+// msgKey is a key of the context that a message handler gets.
+type msgKey struct{}
+
 func (s *CalloutPublicTestSuite) TestServe() {
 	// Channels of the rows whose decisions wait on each other.
 	started := make(chan struct{}, 2)
@@ -383,6 +391,7 @@ func (s *CalloutPublicTestSuite) TestServe() {
 	decided := make(chan string, 2)
 	release := make(chan struct{})
 	calls := make(chan struct{}, 2)
+	msgCtx := make(chan any, 1)
 
 	tests := []struct {
 		name  string
@@ -394,7 +403,7 @@ func (s *CalloutPublicTestSuite) TestServe() {
 		// validateFunc gets the handler of the subscription, the cancel of
 		// the ctx of Serve, the error of Serve and the log.
 		validateFunc func(
-			handlers <-chan nats.MsgHandler,
+			handlers <-chan natsclient.MsgHandler,
 			cancel context.CancelFunc,
 			done <-chan error,
 			logs *lockedBuffer,
@@ -406,7 +415,7 @@ func (s *CalloutPublicTestSuite) TestServe() {
 				return natscallout.Service{Issuer: s.issuer}
 			},
 			subscribeErr: errors.New("no permission"),
-			validateFunc: func(_ <-chan nats.MsgHandler, _ context.CancelFunc, done <-chan error, _ *lockedBuffer) {
+			validateFunc: func(_ <-chan natsclient.MsgHandler, _ context.CancelFunc, done <-chan error, _ *lockedBuffer) {
 				s.ErrorContains(<-done, "subscribe to $SYS.REQ.USER.AUTH: no permission")
 			},
 		},
@@ -434,10 +443,10 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					},
 				}
 			},
-			validateFunc: func(handlers <-chan nats.MsgHandler, _ context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, _ context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
 				handler := <-handlers
-				handler(&nats.Msg{Data: request(s)})
-				handler(&nats.Msg{Data: request(s)})
+				handler(context.Background(), &nats.Msg{Data: request(s)})
+				handler(context.Background(), &nats.Msg{Data: request(s)})
 				<-started
 				<-started
 				close(both)
@@ -460,12 +469,12 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					},
 				}
 			},
-			validateFunc: func(handlers <-chan nats.MsgHandler, cancel context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, cancel context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
 				handler := <-handlers
-				handler(&nats.Msg{Data: request(s)})
+				handler(context.Background(), &nats.Msg{Data: request(s)})
 				<-calls
 				cancel()
-				handler(&nats.Msg{Data: request(s)})
+				handler(context.Background(), &nats.Msg{Data: request(s)})
 				close(release)
 				// The second request is not decided after ctx ended.
 				s.Never(
@@ -473,6 +482,31 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					100*time.Millisecond,
 					10*time.Millisecond,
 				)
+			},
+		},
+		{
+			// nats-client gives the handler the context of the message, with
+			// its trace, so the reads of a decision are in that trace.
+			name: "when a request comes its decision gets the context of the message",
+			service: func(*lockedBuffer) natscallout.Service {
+				return natscallout.Service{
+					Issuer:  s.issuer,
+					Account: "OSAPI",
+					Logger:  slog.New(slog.DiscardHandler),
+					Decide: func(ctx context.Context, _ *jwt.AuthorizationRequest) (natscallout.Decision, error) {
+						msgCtx <- ctx.Value(msgKey{})
+
+						return natscallout.Decision{}, natscallout.ErrRefused
+					},
+				}
+			},
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, _ context.CancelFunc, _ <-chan error, _ *lockedBuffer) {
+				handler := <-handlers
+				handler(
+					context.WithValue(context.Background(), msgKey{}, "the message"),
+					&nats.Msg{Data: request(s)},
+				)
+				s.Equal("the message", <-msgCtx)
 			},
 		},
 		{
@@ -487,11 +521,11 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					},
 				}
 			},
-			validateFunc: func(handlers <-chan nats.MsgHandler, _ context.CancelFunc, _ <-chan error, logs *lockedBuffer) {
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, _ context.CancelFunc, _ <-chan error, logs *lockedBuffer) {
 				handler := <-handlers
 				// A message with no subscription has nowhere to send the
 				// answer.
-				handler(&nats.Msg{Data: request(s)})
+				handler(context.Background(), &nats.Msg{Data: request(s)})
 				s.Eventually(func() bool {
 					return strings.Contains(logs.String(),
 						"could not send the answer to an authorization request")
@@ -505,12 +539,12 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					Issuer: s.issuer, Logger: slog.New(slog.NewTextHandler(logs, nil)),
 				}
 			},
-			validateFunc: func(handlers <-chan nats.MsgHandler, cancel context.CancelFunc, done <-chan error, logs *lockedBuffer) {
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, cancel context.CancelFunc, done <-chan error, logs *lockedBuffer) {
 				handler := <-handlers
 				// The answer runs in its own goroutine: wait for its log
 				// line, so that the test does not end before the answer
 				// runs.
-				handler(&nats.Msg{Data: []byte("not a request")})
+				handler(context.Background(), &nats.Msg{Data: []byte("not a request")})
 				s.Eventually(func() bool {
 					return strings.Contains(
 						logs.String(),
@@ -533,10 +567,14 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			svc := tt.service(logs)
 			ctx, cancel := context.WithCancel(context.Background())
 			s.T().Cleanup(cancel)
-			handlers := make(chan nats.MsgHandler, 1)
+			handlers := make(chan natsclient.MsgHandler, 1)
 			done := make(chan error, 1)
 			go func() {
-				done <- svc.Serve(ctx, func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
+				done <- svc.Serve(ctx, func(
+					_ context.Context,
+					_ string,
+					h natsclient.MsgHandler,
+				) (*nats.Subscription, error) {
 					if tt.subscribeErr != nil {
 						return nil, tt.subscribeErr
 					}

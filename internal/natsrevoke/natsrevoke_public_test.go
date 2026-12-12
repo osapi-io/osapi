@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -38,6 +39,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -196,6 +198,26 @@ func (s *NatsRevokePublicTestSuite) connect(
 	)...)
 }
 
+// system connects to srv through nats-client as the controller's user of
+// the system account, as the controller does.
+func (s *NatsRevokePublicTestSuite) system(
+	srv *natsserver.Server,
+) *natsclient.Client {
+	addr := srv.Addr().(*net.TCPAddr)
+	c := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+		Host: addr.IP.String(),
+		Port: addr.Port,
+		Auth: natsclient.AuthOptions{
+			AuthType:  natsclient.CredsAuth,
+			CredsFile: filepath.Join(s.dir, natsauth.SystemCredsFile),
+		},
+	})
+	s.Require().NoError(c.Connect(context.Background()))
+	s.T().Cleanup(c.Close)
+
+	return c
+}
+
 // reply is a NATS reply with data.
 func reply(
 	data string,
@@ -224,7 +246,10 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		ttl     time.Duration
 		signer  func(op nkeys.KeyPair) nkeys.KeyPair
 		account func(path string)
-		wantErr string
+		// deadline is the deadline of the ctx of Send, from now; zero is a
+		// ctx with none.
+		deadline time.Duration
+		wantErr  string
 	}{
 		{
 			name: "no revocation and none sent sends nothing",
@@ -240,12 +265,47 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			conn: func(c *mocks.MockConn) {
-				c.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, subj string, data []byte) (*nats.Msg, error) {
 						ac, err := jwt.DecodeAccountClaims(string(data))
 						s.Require().NoError(err)
 						s.Equal(natsrevoke.ClaimsUpdateSubject(ac.Subject), subj)
 						s.True(ac.Revocations.IsRevoked(userPub, time.Unix(1_800_000_000, 0)))
+
+						return reply(ok), nil
+					})
+			},
+		},
+		{
+			name: "a send with no deadline waits for the reply 10 seconds at most",
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
+			},
+			conn: func(c *mocks.MockConn) {
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _ string, _ []byte) (*nats.Msg, error) {
+						deadline, has := ctx.Deadline()
+						s.Require().True(has)
+						s.WithinDuration(time.Now().Add(10*time.Second), deadline, time.Second)
+
+						return reply(ok), nil
+					})
+			},
+		},
+		{
+			name:     "a send with a deadline of its own keeps it",
+			deadline: time.Minute,
+			kv: func(kv *mocks.MockKV) {
+				kv.EXPECT().KVKeys(gomock.Any(), bucket, gomock.Any()).Return([]string{key}, nil)
+				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
+			},
+			conn: func(c *mocks.MockConn) {
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _ string, _ []byte) (*nats.Msg, error) {
+						deadline, has := ctx.Deadline()
+						s.Require().True(has)
+						s.WithinDuration(time.Now().Add(time.Minute), deadline, time.Second)
 
 						return reply(ok), nil
 					})
@@ -363,7 +423,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			conn: func(c *mocks.MockConn) {
-				c.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil, errBoom)
 			},
 			wantErr: "send the account: boom",
@@ -375,7 +435,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			conn: func(c *mocks.MockConn) {
-				c.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(reply("nope"), nil)
 			},
 			wantErr: "the server's reply",
@@ -387,7 +447,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			conn: func(c *mocks.MockConn) {
-				c.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(reply(`{"error":{"code":500,"description":"not trusted"}}`), nil)
 			},
 			wantErr: "the server refused the account: not trusted",
@@ -399,7 +459,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			conn: func(c *mocks.MockConn) {
-				c.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+				c.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(reply(`{"data":{"code":304,"message":"jwt update skipped"}}`), nil)
 			},
 			wantErr: "the server did not take the account",
@@ -435,7 +495,13 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				Logger: slog.New(slog.DiscardHandler),
 			})
 
-			err := r.Send(context.Background())
+			ctx := context.Background()
+			if tt.deadline > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, tt.deadline)
+				defer cancel()
+			}
+			err := r.Send(ctx)
 			if tt.wantErr != "" {
 				s.Require().Error(err)
 				s.Contains(err.Error(), tt.wantErr)
@@ -455,7 +521,7 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 		store.m[natsrevoke.KVPrefix()+userPub] = []byte("1800000000")
 		conn := mocks.NewMockConn(s.ctrl)
 		var sent []string
-		conn.EXPECT().RequestWithContext(gomock.Any(), gomock.Any(), gomock.Any()).
+		conn.EXPECT().Request(gomock.Any(), gomock.Any(), gomock.Any()).
 			DoAndReturn(func(_ context.Context, _ string, data []byte) (*nats.Msg, error) {
 				sent = append(sent, string(data))
 
@@ -555,14 +621,11 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 		nats.ClosedHandler(func(*nats.Conn) { close(closed) }))
 	s.Require().NoError(err, "the agent connects before its revocation")
 	defer agent.Close()
-	system, err := s.connect(srv, natsauth.SystemCredsFile)
-	s.Require().NoError(err, "the controller's system user connects")
-	defer system.Close()
 
 	r := natsrevoke.New(natsrevoke.Config{
 		KV:             kv,
 		Bucket:         bucket,
-		Conn:           natsrevoke.Requester{NC: system},
+		Conn:           s.system(srv),
 		Signer:         signer,
 		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
 		Logger:         slog.New(slog.DiscardHandler),
@@ -588,13 +651,10 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 	again, err := s.connect(srv, "agent.creds")
 	s.Require().NoError(err, "a new server has no revocations")
 	defer again.Close()
-	system2, err := s.connect(srv, natsauth.SystemCredsFile)
-	s.Require().NoError(err)
-	defer system2.Close()
 	r2 := natsrevoke.New(natsrevoke.Config{
 		KV:             kv,
 		Bucket:         bucket,
-		Conn:           natsrevoke.Requester{NC: system2},
+		Conn:           s.system(srv),
 		Signer:         signer,
 		AccountJWTFile: filepath.Join(s.dir, natsauth.AccountJWTFile),
 		Logger:         slog.New(slog.DiscardHandler),
@@ -602,85 +662,4 @@ func (s *NatsRevokePublicTestSuite) TestRevoke() {
 	s.Require().NoError(r2.Send(context.Background()))
 	_, err = s.connect(srv, "agent.creds")
 	s.Error(err, "the revocation is sent again from the store")
-}
-
-func (s *NatsRevokePublicTestSuite) TestRequester() {
-	errBoom := errors.New("boom")
-
-	tests := []struct {
-		name     string
-		deadline bool
-		nc       func(nc *mocks.MockConnector)
-		wantData string
-		wantErr  string
-	}{
-		{
-			name: "the first reply, with no deadline of its own",
-			nc: func(nc *mocks.MockConnector) {
-				var handler nats.MsgHandler
-				nc.EXPECT().Subscribe(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ string, h nats.MsgHandler) (*nats.Subscription, error) {
-						handler = h
-
-						return &nats.Subscription{}, nil
-					})
-				nc.EXPECT().PublishMsg(gomock.Any()).DoAndReturn(func(m *nats.Msg) error {
-					s.Equal("subj", m.Subject)
-					s.NotEmpty(m.Reply)
-					handler(reply("one"))
-					handler(reply("two"))
-
-					return nil
-				})
-			},
-			wantData: "one",
-		},
-		{
-			name: "a subscribe that fails",
-			nc: func(nc *mocks.MockConnector) {
-				nc.EXPECT().Subscribe(gomock.Any(), gomock.Any()).Return(nil, errBoom)
-			},
-			wantErr: "subscribe to the reply: boom",
-		},
-		{
-			name: "a publish that fails",
-			nc: func(nc *mocks.MockConnector) {
-				nc.EXPECT().Subscribe(gomock.Any(), gomock.Any()).Return(&nats.Subscription{}, nil)
-				nc.EXPECT().PublishMsg(gomock.Any()).Return(errBoom)
-			},
-			wantErr: "publish the request: boom",
-		},
-		{
-			name:     "no reply before the deadline",
-			deadline: true,
-			nc: func(nc *mocks.MockConnector) {
-				nc.EXPECT().Subscribe(gomock.Any(), gomock.Any()).Return(&nats.Subscription{}, nil)
-				nc.EXPECT().PublishMsg(gomock.Any()).Return(nil)
-			},
-			wantErr: "wait for the reply: context deadline exceeded",
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			nc := mocks.NewMockConnector(s.ctrl)
-			tt.nc(nc)
-			ctx := context.Background()
-			if tt.deadline {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, 10*time.Millisecond)
-				defer cancel()
-			}
-
-			msg, err := natsrevoke.Requester{NC: nc}.RequestWithContext(ctx, "subj", []byte("x"))
-			if tt.wantErr != "" {
-				s.Require().Error(err)
-				s.Equal(tt.wantErr, err.Error())
-
-				return
-			}
-			s.Require().NoError(err)
-			s.Equal(tt.wantData, string(msg.Data))
-		})
-	}
 }
