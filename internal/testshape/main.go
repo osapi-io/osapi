@@ -32,10 +32,9 @@ import (
 )
 
 // knownList is the list of the breaks that the repository had when each
-// rule came: osapi-io/osapi#2021 removes the custom messages,
-// osapi-io/osapi#2022 the second test methods, and osapi-io/osapi#1941 the
-// methods with no table. Each fix changes the list, because an entry that
-// no longer matches fails the check.
+// rule came: osapi-io/osapi#2021 removes the custom messages, and
+// osapi-io/osapi#2022 the second test methods. Each fix changes the list,
+// because an entry that no longer matches fails the check.
 //
 //go:embed known.txt
 var knownList string

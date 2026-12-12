@@ -364,43 +364,67 @@ func (s *InitsysPublicTestSuite) TestSystemdUnit() {
 }
 
 func (s *InitsysPublicTestSuite) TestSystemdOneshot() {
-	s.Run("when a step of the boot is written, it runs once before the service", func() {
-		unit := string(initsys.SystemdOneshot(initsys.Service{
-			Description: "osapi rescue",
-			Args:        []string{"/usr/bin/osapi", "agent", "rescue", "--all"},
-			Header:      []string{"Written by a test."},
-		}, "osapi-agent"))
-		s.Contains(unit, "# Written by a test.\n")
-		s.Contains(unit, "Before=osapi-agent.service\n")
-		s.Contains(unit, "Type=oneshot\n")
-		s.Contains(unit, "ExecStart=/usr/bin/osapi agent rescue --all\n")
-		s.NotContains(unit, "Restart=")
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a step of the boot is written, it runs once before the service",
+			validateFunc: func() {
+				unit := string(initsys.SystemdOneshot(initsys.Service{
+					Description: "osapi rescue",
+					Args:        []string{"/usr/bin/osapi", "agent", "rescue", "--all"},
+					Header:      []string{"Written by a test."},
+				}, "osapi-agent"))
+				s.Contains(unit, "# Written by a test.\n")
+				s.Contains(unit, "Before=osapi-agent.service\n")
+				s.Contains(unit, "Type=oneshot\n")
+				s.Contains(unit, "ExecStart=/usr/bin/osapi agent rescue --all\n")
+				s.NotContains(unit, "Restart=")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *InitsysPublicTestSuite) TestSystemdInstance() {
-	s.Run("when a template is written, its instance is the last argument", func() {
-		unit := string(initsys.SystemdInstance(initsys.Service{
-			Description: "osapi rescue of job",
-			Args: []string{
-				"/usr/bin/osapi",
-				"-f",
-				"/etc/osapi/osapi.yaml",
-				"agent",
-				"rescue",
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a template is written, its instance is the last argument",
+			validateFunc: func() {
+				unit := string(initsys.SystemdInstance(initsys.Service{
+					Description: "osapi rescue of job",
+					Args: []string{
+						"/usr/bin/osapi",
+						"-f",
+						"/etc/osapi/osapi.yaml",
+						"agent",
+						"rescue",
+					},
+					Header: []string{"Written by a test."},
+				}, "--job", "Type=notify", "Restart=on-failure"))
+				s.Contains(unit, "# Written by a test.\n")
+				s.Contains(unit, "Description=osapi rescue of job %i\n")
+				s.Contains(unit, "Type=notify\n")
+				s.Contains(
+					unit,
+					"ExecStart=/usr/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --job %i\n",
+				)
+				s.Contains(unit, "Restart=on-failure\n", "a rescue that fails runs again")
+				s.NotContains(unit, "[Install]")
 			},
-			Header: []string{"Written by a test."},
-		}, "--job", "Type=notify", "Restart=on-failure"))
-		s.Contains(unit, "# Written by a test.\n")
-		s.Contains(unit, "Description=osapi rescue of job %i\n")
-		s.Contains(unit, "Type=notify\n")
-		s.Contains(
-			unit,
-			"ExecStart=/usr/bin/osapi -f /etc/osapi/osapi.yaml agent rescue --job %i\n",
-		)
-		s.Contains(unit, "Restart=on-failure\n", "a rescue that fails runs again")
-		s.NotContains(unit, "[Install]")
-	})
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // sockPath is a short path for a socket: the path of a socket has a small
@@ -414,45 +438,65 @@ func (s *InitsysPublicTestSuite) sockPath() string {
 }
 
 func (s *InitsysPublicTestSuite) TestNotify() {
-	s.Run("when systemd gave no socket, there is nothing to tell", func() {
-		s.T().Setenv("NOTIFY_SOCKET", "")
-		s.NoError(initsys.Notify("READY=1"))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when systemd gave no socket, there is nothing to tell",
+			validateFunc: func() {
+				s.T().Setenv("NOTIFY_SOCKET", "")
+				s.NoError(initsys.Notify("READY=1"))
+			},
+		},
+		{
+			name: "when systemd gave a socket, the state is sent to it",
+			validateFunc: func() {
+				sock := s.sockPath()
+				conn, err := net.ListenPacket("unixgram", sock)
+				s.Require().NoError(err)
+				defer func() { _ = conn.Close() }()
+				s.T().Setenv("NOTIFY_SOCKET", sock)
 
-	s.Run("when systemd gave a socket, the state is sent to it", func() {
-		sock := s.sockPath()
-		conn, err := net.ListenPacket("unixgram", sock)
-		s.Require().NoError(err)
-		defer func() { _ = conn.Close() }()
-		s.T().Setenv("NOTIFY_SOCKET", sock)
+				s.Require().NoError(initsys.Notify("READY=1"))
 
-		s.Require().NoError(initsys.Notify("READY=1"))
+				buf := make([]byte, 64)
+				n, _, err := conn.ReadFrom(buf)
+				s.Require().NoError(err)
+				s.Equal("READY=1", string(buf[:n]))
+			},
+		},
+		{
+			name: "when the socket does not answer, it is an error",
+			validateFunc: func() {
+				s.T().Setenv("NOTIFY_SOCKET", filepath.Join(s.T().TempDir(), "none"))
+				s.ErrorContains(initsys.Notify("READY=1"), "notify systemd")
+			},
+		},
+		{
+			name: "when the socket is an abstract one that nobody listens on, it is an error",
+			validateFunc: func() {
+				s.T().Setenv("NOTIFY_SOCKET", "@osapi-test-none")
+				s.ErrorContains(initsys.Notify("READY=1"), "notify systemd")
+			},
+		},
+		{
+			name: "when the state is too large for the socket, it is an error",
+			validateFunc: func() {
+				sock := s.sockPath()
+				conn, err := net.ListenPacket("unixgram", sock)
+				s.Require().NoError(err)
+				defer func() { _ = conn.Close() }()
+				s.T().Setenv("NOTIFY_SOCKET", sock)
 
-		buf := make([]byte, 64)
-		n, _, err := conn.ReadFrom(buf)
-		s.Require().NoError(err)
-		s.Equal("READY=1", string(buf[:n]))
-	})
+				s.ErrorContains(initsys.Notify(strings.Repeat("x", 4<<20)), "notify systemd")
+			},
+		},
+	}
 
-	s.Run("when the socket does not answer, it is an error", func() {
-		s.T().Setenv("NOTIFY_SOCKET", filepath.Join(s.T().TempDir(), "none"))
-		s.ErrorContains(initsys.Notify("READY=1"), "notify systemd")
-	})
-
-	s.Run("when the socket is an abstract one that nobody listens on, it is an error", func() {
-		s.T().Setenv("NOTIFY_SOCKET", "@osapi-test-none")
-		s.ErrorContains(initsys.Notify("READY=1"), "notify systemd")
-	})
-
-	s.Run("when the state is too large for the socket, it is an error", func() {
-		sock := s.sockPath()
-		conn, err := net.ListenPacket("unixgram", sock)
-		s.Require().NoError(err)
-		defer func() { _ = conn.Close() }()
-		s.T().Setenv("NOTIFY_SOCKET", sock)
-
-		s.ErrorContains(initsys.Notify(strings.Repeat("x", 4<<20)), "notify systemd")
-	})
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *InitsysPublicTestSuite) TestBrokerSocket() {

@@ -879,16 +879,14 @@ func isAsserter(
 
 // known are the breaks of the rules that the repository had when the check
 // came, which their issues remove: the number of custom messages of each
-// file, and each second test method and each method with no table, as
-// "<rule> <file> <name>".
+// file, and each second test method, as "method <file> <name>".
 type known struct {
 	messages map[string]int
 	methods  map[string]bool
 }
 
-// parseKnown reads the known list: a line is "message <file> <count>",
-// "method <file> <name>" or "table <file> <name>", and a line that starts
-// with # is a comment.
+// parseKnown reads the known list: a line is "message <file> <count>" or
+// "method <file> <name>", and a line that starts with # is a comment.
 func parseKnown(
 	text string,
 ) (known, error) {
@@ -909,7 +907,7 @@ func parseKnown(
 				return known{}, fmt.Errorf("known.txt:%d: the count is not a number above 0", i+1)
 			}
 			k.messages[fields[1]] = n
-		case ruleMethod, ruleTable:
+		case ruleMethod:
 			k.methods[line] = true
 		default:
 			return known{}, fmt.Errorf("known.txt:%d: no rule %q", i+1, fields[0])
@@ -985,13 +983,11 @@ func run(
 		if seen[m] {
 			continue
 		}
-		rule, name, _ := strings.Cut(m, " ")
-		why := "it is not a second test method"
-		if rule == ruleTable {
-			why = "the method has a table, or is gone"
-		}
-		bad = append(bad, fmt.Sprintf("known.txt has the %s %s, and %s: remove the line",
-			rule, name, why))
+		_, name, _ := strings.Cut(m, " ")
+		bad = append(bad, fmt.Sprintf(
+			"known.txt has the method %s, and it is not a second test method: remove the line",
+			name,
+		))
 	}
 	for _, wn := range warnings {
 		fmt.Fprintln(w, wn)

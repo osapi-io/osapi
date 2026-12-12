@@ -62,28 +62,58 @@ func (s *ContractPublicTestSuite) load(
 // shows it; a change that is not wanted, such as a schema that a move to a
 // generated spec changed, fails here.
 func (s *ContractPublicTestSuite) TestJoinedSpec() {
-	data, err := os.ReadFile(filepath.Join("..", "controller", "api", "gen", "api.yaml"))
-	s.Require().NoError(err)
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the full spec is the golden contract",
+			validateFunc: func() {
+				data, err := os.ReadFile(
+					filepath.Join("..", "controller", "api", "gen", "api.yaml"),
+				)
+				s.Require().NoError(err)
 
-	got := strings.Join(apicontract.Lines(s.load(string(data))), "\n") + "\n"
-	golden := filepath.Join("testdata", "joined.golden")
-	if *update {
-		s.Require().NoError(os.MkdirAll("testdata", 0o755))
-		s.Require().NoError(os.WriteFile(golden, []byte(got), 0o644))
+				got := strings.Join(apicontract.Lines(s.load(string(data))), "\n") + "\n"
+				golden := filepath.Join("testdata", "joined.golden")
+				if *update {
+					s.Require().NoError(os.MkdirAll("testdata", 0o755))
+					s.Require().NoError(os.WriteFile(golden, []byte(got), 0o644))
+				}
+				want, err := os.ReadFile(golden)
+				s.Require().NoError(err, "no golden file; run with -update")
+				s.Equal(string(want), got)
+			},
+		},
 	}
-	want, err := os.ReadFile(golden)
-	s.Require().NoError(err, "no golden file; run with -update")
-	s.Equal(string(want), got)
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestJoinedSpecIsValid holds the full spec to OpenAPI itself: a tool that
 // validates a spec, as kin-openapi's router does, rejects one that breaks
 // it, such as an object field whose example is a string.
 func (s *ContractPublicTestSuite) TestJoinedSpecIsValid() {
-	doc, err := openapi3.NewLoader().
-		LoadFromFile(filepath.Join("..", "controller", "api", "gen", "api.yaml"))
-	s.Require().NoError(err)
-	s.NoError(doc.Validate(context.Background()))
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "the full spec is valid OpenAPI",
+			validateFunc: func() {
+				doc, err := openapi3.NewLoader().
+					LoadFromFile(filepath.Join("..", "controller", "api", "gen", "api.yaml"))
+				s.Require().NoError(err)
+				s.NoError(doc.Validate(context.Background()))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *ContractPublicTestSuite) TestLines() {

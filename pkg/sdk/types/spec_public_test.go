@@ -34,7 +34,21 @@ type SpecPublicTestSuite struct {
 
 // TestDoc: a type that describes itself in the spec says what it is.
 func (s *SpecPublicTestSuite) TestDoc() {
-	s.Contains(types.ContentRaw.Doc(), "how a deploy treats a file")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a type that describes itself in the spec says what it is",
+			validateFunc: func() {
+				s.Contains(types.ContentRaw.Doc(), "how a deploy treats a file")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestValid: a value of a closed set is valid when its type lists it.

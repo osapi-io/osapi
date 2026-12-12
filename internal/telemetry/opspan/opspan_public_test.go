@@ -108,29 +108,53 @@ func (s *OpSpanPublicTestSuite) TestOperation() {
 // TestOutsideATrace opens no span for an operation with no trace around it,
 // such as a metrics refresh: it would start a trace of its own each time.
 func (s *OpSpanPublicTestSuite) TestOutsideATrace() {
-	s.Run("when the context has no span opens none", func() {
-		ctx, span := opspan.Start(context.Background(), "osapi-test", "agent.list")
-		s.False(span.SpanContext().IsValid())
-		s.Equal(context.Background(), ctx)
-		s.NoError(opspan.End(span, nil))
-		s.Empty(s.recorder.Ended())
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the context has no span opens none",
+			validateFunc: func() {
+				ctx, span := opspan.Start(context.Background(), "osapi-test", "agent.list")
+				s.False(span.SpanContext().IsValid())
+				s.Equal(context.Background(), ctx)
+				s.NoError(opspan.End(span, nil))
+				s.Empty(s.recorder.Ended())
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // TestRoot opens a span with no trace around it: the root of work that no
 // request started, such as a join over NATS or a timer's pass.
 func (s *OpSpanPublicTestSuite) TestRoot() {
-	s.Run("when the context has no span opens a root", func() {
-		_, span := opspan.Root(context.Background(), "osapi-test", "join.receive",
-			attribute.String("osapi.x", "y"))
-		s.True(span.SpanContext().IsValid())
-		s.NoError(opspan.End(span, nil))
-		s.Require().Len(s.recorder.Ended(), 1)
-		got := s.recorder.Ended()[0]
-		s.Equal("join.receive", got.Name())
-		s.False(got.Parent().IsValid())
-		s.Contains(got.Attributes(), attribute.String("osapi.x", "y"))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the context has no span opens a root",
+			validateFunc: func() {
+				_, span := opspan.Root(context.Background(), "osapi-test", "join.receive",
+					attribute.String("osapi.x", "y"))
+				s.True(span.SpanContext().IsValid())
+				s.NoError(opspan.End(span, nil))
+				s.Require().Len(s.recorder.Ended(), 1)
+				got := s.recorder.Ended()[0]
+				s.Equal("join.receive", got.Name())
+				s.False(got.Parent().IsValid())
+				s.Contains(got.Attributes(), attribute.String("osapi.x", "y"))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // opspanPath is the import path of opspan.

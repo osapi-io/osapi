@@ -4,7 +4,6 @@
 #
 # message <file> <count>: osapi-io/osapi#2021 removes these.
 # method <file> <name>: osapi-io/osapi#2022 removes these.
-# table <file> <name>: osapi-io/osapi#1941 removes these.
 message cmd/root_test.go 13
 message internal/agent/consumer_public_test.go 4
 message internal/agent/enrollment_public_test.go 4
@@ -20,7 +19,6 @@ message internal/audit/actor_public_test.go 3
 message internal/audit/summary_public_test.go 6
 message internal/authtoken/operations_public_test.go 4
 message internal/authtoken/permissions_public_test.go 46
-message internal/bus/bus_public_test.go 1
 message internal/bus/server/heartbeat_public_test.go 1
 message internal/config/checks_public_test.go 3
 message internal/config/defaultyaml_public_test.go 2
@@ -107,7 +105,6 @@ message internal/secret/vault/natsvault/key_public_test.go 1
 message internal/secret/vault/natsvault/natsvault_public_test.go 6
 message internal/secret/vault/open_public_test.go 2
 message internal/secret/vault/vault_public_test.go 1
-message internal/settings/settings_public_test.go 1
 message internal/skills/install_public_test.go 1
 message internal/skills/resources_public_test.go 3
 message internal/telemetry/httplog/httplog_public_test.go 4
@@ -118,7 +115,7 @@ message internal/telemetry/opspan/opspan_public_test.go 1
 message internal/telemetry/process/self_public_test.go 1
 message internal/telemetry/respspan/respspan_public_test.go 3
 message internal/telemetry/traces/traces_public_test.go 1
-message internal/validation/rule/rule_public_test.go 6
+message internal/validation/rule/rule_public_test.go 3
 message internal/validation/target_public_test.go 1
 message internal/wiring/wiring_public_test.go 1
 message pkg/sdk/client/check_error_public_test.go 9
@@ -126,52 +123,3 @@ message pkg/sdk/client/errors_public_test.go 12
 message pkg/sdk/client/file_upload_public_test.go 4
 message pkg/sdk/client/spec_public_test.go 5
 message pkg/sdk/types/spec_public_test.go 3
-table cmd/agent_test.go TestAgentKeyDirIsItsOwn
-table cmd/root_test.go TestPatterns
-table internal/agent/pending_public_test.go TestDelay
-table internal/agent/pending_public_test.go TestFinishConfirm
-table internal/agent/pending_public_test.go TestReporter
-table internal/apicontract/contract_public_test.go TestJoinedSpec
-table internal/apicontract/contract_public_test.go TestJoinedSpecIsValid
-table internal/audit/actor_public_test.go TestChange
-table internal/audit/actor_public_test.go TestRecordLocal
-table internal/behaviors/network/dns/methods_public_test.go TestDelete
-table internal/behaviors/network/dns/methods_public_test.go TestUpdate
-table internal/behaviors/network/netconfig/debian_public_test.go TestNewDebian
-table internal/behaviors/network/netconfig/linux_public_test.go TestNewLinux
-table internal/behaviors/network/route/methods_public_test.go TestCreate
-table internal/behaviors/network/route/methods_public_test.go TestDelete
-table internal/behaviors/network/route/methods_public_test.go TestUpdate
-table internal/controllerkey/take_public_test.go TestNow
-table internal/guide/guide_public_test.go TestMarkdown
-table internal/guide/guide_public_test.go TestSections
-table internal/guide/sdktypes/sdktypes_public_test.go TestAppend
-table internal/initsys/initsys_public_test.go TestNotify
-table internal/initsys/initsys_public_test.go TestSystemdInstance
-table internal/initsys/initsys_public_test.go TestSystemdOneshot
-table internal/natsjwt/natsjwt_public_test.go TestMint
-table internal/natsjwt/natsjwt_public_test.go TestNewCreds
-table internal/natsjwt/natsjwt_public_test.go TestNewSigner
-table internal/pki/cert_test.go TestKeyAlgorithm
-table internal/pki/controllerkeytake_public_test.go TestControllerKeyInbox
-table internal/privileged/unitrun_public_test.go TestWatchTicks
-table internal/sdk/gen/render_test.go TestNamedValue
-table internal/sdk/gen/render_test.go TestPagesKnowTheSharedTypes
-table internal/sdk/gen/render_test.go TestPathCode
-table internal/sdk/gen/render_test.go TestTypeCode
-table internal/settings/settings_public_test.go TestOwn
-table internal/skills/resources_public_test.go TestSkillsHaveFrontmatter
-table internal/telemetry/instruments/instruments_public_test.go TestExported
-table internal/telemetry/instruments/instruments_public_test.go TestTable
-table internal/telemetry/opspan/opspan_public_test.go TestOutsideATrace
-table internal/telemetry/opspan/opspan_public_test.go TestRoot
-table internal/telemetry/process/self_public_test.go TestGetMetrics
-table internal/validation/rule/rule_public_test.go TestDeclare
-table internal/validation/rule/rule_public_test.go TestHas
-table pkg/sdk/client/response_public_test.go TestTraceID
-table pkg/sdk/types/spec_public_test.go TestDoc
-table test/integration/inflight_test.go TestJobOutlivesNewLabels
-table test/integration/readback_test.go TestUsesOut
-table test/integration/scenario_test.go TestExpand
-table test/integration/security_test.go TestAPI
-table test/integration/security_test.go TestNATS

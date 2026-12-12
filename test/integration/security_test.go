@@ -107,35 +107,71 @@ func (s *SecurityDefaultsSuite) TestAPI() {
 	audit := s.base + "/api/audit"
 	other := authtoken.Key{ID: "other", Secret: "0123456789abcdef0123456789abcdef0123456789abcdef"}
 
-	s.Run("plain HTTP to the API is refused", func() {
-		plain := fmt.Sprintf("http://127.0.0.1:%d/api/health/ready", s.apiPort)
-		s.Equal(http.StatusBadRequest, s.get(&http.Client{Timeout: 5 * time.Second}, plain, ""))
-	})
-	s.Run("HTTPS with the self-signed certificate is served", func() {
-		s.Equal(http.StatusOK, s.get(s.client(), health, ""))
-	})
-	s.Run("HTTPS that does not trust the certificate is refused by the client", func() {
-		_, err := (&http.Client{Timeout: 5 * time.Second}).Get(health)
-		s.ErrorContains(err, "certificate")
-	})
-	s.Run("no token is 401", func() {
-		s.Equal(http.StatusUnauthorized, s.get(s.client(), audit, ""))
-	})
-	s.Run("a token of another signing key is 401", func() {
-		s.Equal(
-			http.StatusUnauthorized,
-			s.get(s.client(), audit, s.tokenFor(other, types.RoleAdmin)),
-		)
-	})
-	s.Run("a role without the permission is 403", func() {
-		s.Equal(
-			http.StatusForbidden,
-			s.get(s.client(), audit, s.tokenFor(signingKey, types.RoleObserver)),
-		)
-	})
-	s.Run("a role with the permission is 200", func() {
-		s.Equal(http.StatusOK, s.get(s.client(), audit, s.tokenFor(signingKey, types.RoleAuditor)))
-	})
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "plain HTTP to the API is refused",
+			validateFunc: func() {
+				plain := fmt.Sprintf("http://127.0.0.1:%d/api/health/ready", s.apiPort)
+				s.Equal(
+					http.StatusBadRequest,
+					s.get(&http.Client{Timeout: 5 * time.Second}, plain, ""),
+				)
+			},
+		},
+		{
+			name: "HTTPS with the self-signed certificate is served",
+			validateFunc: func() {
+				s.Equal(http.StatusOK, s.get(s.client(), health, ""))
+			},
+		},
+		{
+			name: "HTTPS that does not trust the certificate is refused by the client",
+			validateFunc: func() {
+				_, err := (&http.Client{Timeout: 5 * time.Second}).Get(health)
+				s.ErrorContains(err, "certificate")
+			},
+		},
+		{
+			name: "no token is 401",
+			validateFunc: func() {
+				s.Equal(http.StatusUnauthorized, s.get(s.client(), audit, ""))
+			},
+		},
+		{
+			name: "a token of another signing key is 401",
+			validateFunc: func() {
+				s.Equal(
+					http.StatusUnauthorized,
+					s.get(s.client(), audit, s.tokenFor(other, types.RoleAdmin)),
+				)
+			},
+		},
+		{
+			name: "a role without the permission is 403",
+			validateFunc: func() {
+				s.Equal(
+					http.StatusForbidden,
+					s.get(s.client(), audit, s.tokenFor(signingKey, types.RoleObserver)),
+				)
+			},
+		},
+		{
+			name: "a role with the permission is 200",
+			validateFunc: func() {
+				s.Equal(
+					http.StatusOK,
+					s.get(s.client(), audit, s.tokenFor(signingKey, types.RoleAuditor)),
+				)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *SecurityDefaultsSuite) TestNATS() {
@@ -148,50 +184,90 @@ func (s *SecurityDefaultsSuite) TestNATS() {
 		&tls.Config{RootCAs: pool, ServerName: "localhost", MinVersion: tls.VersionTLS12},
 	)
 
-	s.Run("a connection without TLS is refused", func() {
-		_, err := nats.Connect(url, nats.UserInfo("controller", "integration-controller"),
-			nats.Timeout(5*time.Second), nats.MaxReconnects(0))
-		s.Error(err)
-	})
-	s.Run("a connection over TLS with no credentials is refused", func() {
-		_, err := nats.Connect(url, secure, nats.Timeout(5*time.Second), nats.MaxReconnects(0))
-		s.ErrorContains(err, "Authorization Violation")
-	})
-	s.Run("the controller cannot read the answers that agents get", func() {
-		s.violates("controller", "integration-controller", secure, url, func(nc *nats.Conn) error {
-			_, err := nc.SubscribeSync("enroll.response.integration-nosuch")
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "a connection without TLS is refused",
+			validateFunc: func() {
+				_, err := nats.Connect(url, nats.UserInfo("controller", "integration-controller"),
+					nats.Timeout(5*time.Second), nats.MaxReconnects(0))
+				s.Error(err)
+			},
+		},
+		{
+			name: "a connection over TLS with no credentials is refused",
+			validateFunc: func() {
+				_, err := nats.Connect(
+					url,
+					secure,
+					nats.Timeout(5*time.Second),
+					nats.MaxReconnects(0),
+				)
+				s.ErrorContains(err, "Authorization Violation")
+			},
+		},
+		{
+			name: "the controller cannot read the answers that agents get",
+			validateFunc: func() {
+				s.violates(
+					"controller",
+					"integration-controller",
+					secure,
+					url,
+					func(nc *nats.Conn) error {
+						_, err := nc.SubscribeSync("enroll.response.integration-nosuch")
 
-			return err
-		})
-	})
-	s.Run("a join user can send no job", func() {
-		s.violates("join", "integration-join", secure, url, func(nc *nats.Conn) error {
-			return nc.Publish("jobs.query._any", []byte("{}"))
-		})
-	})
-	s.Run("a join user cannot read the answers that agents get", func() {
-		s.violates("join", "integration-join", secure, url, func(nc *nats.Conn) error {
-			_, err := nc.SubscribeSync("enroll.response.integration-nosuch")
+						return err
+					},
+				)
+			},
+		},
+		{
+			name: "a join user can send no job",
+			validateFunc: func() {
+				s.violates("join", "integration-join", secure, url, func(nc *nats.Conn) error {
+					return nc.Publish("jobs.query._any", []byte("{}"))
+				})
+			},
+		},
+		{
+			name: "a join user cannot read the answers that agents get",
+			validateFunc: func() {
+				s.violates("join", "integration-join", secure, url, func(nc *nats.Conn) error {
+					_, err := nc.SubscribeSync("enroll.response.integration-nosuch")
 
-			return err
-		})
-	})
-	s.Run("an agent cannot send a job", func() {
-		nc, err := nats.Connect(url, secure, nats.UserInfo("agent", "integration-agent"),
-			nats.Timeout(5*time.Second), nats.MaxReconnects(0))
-		s.Require().NoError(err)
-		defer nc.Close()
-		errs := make(chan error, 1)
-		nc.SetErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) { errs <- err })
-		s.Require().NoError(nc.Publish("jobs.query._any", []byte("{}")))
-		_ = nc.Flush()
-		select {
-		case err := <-errs:
-			s.ErrorIs(err, nats.ErrPermissionViolation)
-		case <-time.After(3 * time.Second):
-			s.Fail("the server let an agent publish a job")
-		}
-	})
+					return err
+				})
+			},
+		},
+		{
+			name: "an agent cannot send a job",
+			validateFunc: func() {
+				nc, err := nats.Connect(url, secure, nats.UserInfo("agent", "integration-agent"),
+					nats.Timeout(5*time.Second), nats.MaxReconnects(0))
+				s.Require().NoError(err)
+				defer nc.Close()
+				errs := make(chan error, 1)
+				nc.SetErrorHandler(
+					func(_ *nats.Conn, _ *nats.Subscription, err error) { errs <- err },
+				)
+				s.Require().NoError(nc.Publish("jobs.query._any", []byte("{}")))
+				_ = nc.Flush()
+				select {
+				case err := <-errs:
+					s.ErrorIs(err, nats.ErrPermissionViolation)
+				case <-time.After(3 * time.Second):
+					s.Fail("the server let an agent publish a job")
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 // violates connects as user and runs do, which the server must refuse with
