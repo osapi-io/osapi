@@ -28,11 +28,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"sync"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -415,8 +417,28 @@ func (r *Rotation) writeSwitch(
 	r.cfg.Logger.Info("switched to the next controller key",
 		slog.String("controller_key", pki.FingerprintOf(done.Current)),
 		slog.String("previous", pki.FingerprintOf(done.Previous)))
+	r.record(ctx, "previous="+pki.FingerprintOf(done.Previous)+
+		" controller_key="+pki.FingerprintOf(done.Current))
 
 	return nil
+}
+
+// record writes the audit entry of a switch, with the fingerprints of the
+// keys in summary and never a key. An entry that does not write is logged:
+// the switch is done.
+func (r *Rotation) record(
+	ctx context.Context,
+	summary string,
+) {
+	if r.cfg.Audit == nil {
+		return
+	}
+	entry := audit.Change(ctx, audit.ActorSystem, "controller", "key.rotate", "controller",
+		http.StatusOK, summary)
+	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
+		r.cfg.Logger.Warn("failed to write an audit entry",
+			slog.String("action", "key.rotate"), slog.String("error", err.Error()))
+	}
 }
 
 // retire is the retired keys of the record that a switch from rec writes:

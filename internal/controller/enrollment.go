@@ -234,6 +234,7 @@ func startEnrollment(
 		Seen:               conn.Jobs,
 		Grace:              grace,
 		RetiredKeyLifetime: retiredLifetime,
+		Audit:              auditLog,
 		Logger:             log,
 	})
 	// The switch of a previous start keeps verifying the records that its

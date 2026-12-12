@@ -436,7 +436,8 @@ agents. The state bucket holds a record of the rotation at the key
    examines the rotation each 10 seconds, in each controller, because the key
    files are on the host of the controller. The controller moves the next key in
    place of its key and signs with it. It then writes a record with the new key
-   as the current key and the old key as the previous key. The record also keeps
+   as the current key and the old key as the previous key, and an audit entry,
+   `key.rotate`, with the fingerprints of the two keys. The record also keeps
    each key that an earlier switch replaced, as a retired key, with the time of
    the switch that made it the previous key. The new key signs this record. The
    controller verifies a job that it stored with its current key, its previous
