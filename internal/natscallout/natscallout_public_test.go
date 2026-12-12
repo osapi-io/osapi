@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -36,9 +37,11 @@ import (
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/natscallout"
+	"github.com/osapi-io/osapi/internal/natscallout/mocks"
 )
 
 // lockedBuffer is the log of a Service that answers in its own goroutine,
@@ -105,8 +108,16 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	s.Require().True(srv.ReadyForConnections(5 * time.Second))
 	s.srv = srv
 
-	nc, err := nats.Connect(srv.ClientURL(), nats.UserInfo("callout", "pw"))
-	s.Require().NoError(err)
+	addr := srv.Addr().(*net.TCPAddr)
+	nc := natsclient.New(slog.New(slog.DiscardHandler), &natsclient.Options{
+		Host: addr.IP.String(),
+		Port: addr.Port,
+		Auth: natsclient.AuthOptions{
+			AuthType: natsclient.UserPassAuth, Username: "callout", Password: "pw",
+		},
+	})
+	s.Require().NoError(nc.Connect(context.Background()))
+	s.T().Cleanup(nc.Close)
 	agentPub, _ := s.agent.PublicKey()
 	svc := natscallout.Service{
 		Issuer:  s.issuer,
@@ -143,25 +154,15 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
 	// Wait for the subscription, not for a time: Serve reads maxInFlight
-	// before it subscribes, and a later test sets it.
-	subscribed := make(chan struct{})
-	go func() {
-		_ = svc.Serve(ctx, func(
-			ctx context.Context,
-			subj string,
-			h natsclient.MsgHandler,
-		) (*nats.Subscription, error) {
-			defer close(subscribed)
-			sub, err := nc.Subscribe(subj, func(msg *nats.Msg) { h(ctx, msg) })
-			if err != nil {
-				return nil, err
-			}
-
-			// The server has the interest before the first connection.
-			return sub, nc.Flush()
-		})
-	}()
-	<-subscribed
+	// before it subscribes, and a later test sets it. The server has the
+	// interest before the first connection.
+	before := srv.NumSubscriptions()
+	go func() { _ = svc.Serve(ctx, nc) }()
+	s.Require().Eventually(
+		func() bool { return srv.NumSubscriptions() > before },
+		5*time.Second,
+		10*time.Millisecond,
+	)
 }
 
 func (s *CalloutPublicTestSuite) TearDownSuite() {
@@ -398,8 +399,10 @@ func (s *CalloutPublicTestSuite) TestServe() {
 		setup func()
 		// service is the service that the row serves, with logs as its log.
 		service func(logs *lockedBuffer) natscallout.Service
-		// subscribeErr is the error of the subscription, when it fails.
+		// subscribeErr is the error of the subscription, when it fails, and
+		// respondErr the error of each answer.
 		subscribeErr error
+		respondErr   error
 		// validateFunc gets the handler of the subscription, the cancel of
 		// the ctx of Serve, the error of Serve and the log.
 		validateFunc func(
@@ -510,7 +513,8 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			},
 		},
 		{
-			name: "when an answer cannot be sent it is logged",
+			name:       "when an answer cannot be sent it is logged",
+			respondErr: errors.New("no reply subject"),
 			service: func(logs *lockedBuffer) natscallout.Service {
 				return natscallout.Service{
 					Issuer:  s.issuer,
@@ -569,8 +573,9 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			s.T().Cleanup(cancel)
 			handlers := make(chan natsclient.MsgHandler, 1)
 			done := make(chan error, 1)
-			go func() {
-				done <- svc.Serve(ctx, func(
+			conn := mocks.NewMockConn(gomock.NewController(s.T()))
+			conn.EXPECT().Subscribe(gomock.Any(), natscallout.Subject, gomock.Any()).
+				DoAndReturn(func(
 					_ context.Context,
 					_ string,
 					h natsclient.MsgHandler,
@@ -582,7 +587,10 @@ func (s *CalloutPublicTestSuite) TestServe() {
 
 					return &nats.Subscription{}, nil
 				})
-			}()
+			conn.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(tt.respondErr).
+				AnyTimes()
+			go func() { done <- svc.Serve(ctx, conn) }()
 
 			tt.validateFunc(handlers, cancel, done, logs)
 		})

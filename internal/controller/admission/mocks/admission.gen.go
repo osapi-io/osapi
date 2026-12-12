@@ -61,6 +61,20 @@ func (mr *MockNATSSubscriberMockRecorder) PublishCore(ctx, subject, data any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishCore", reflect.TypeOf((*MockNATSSubscriber)(nil).PublishCore), ctx, subject, data)
 }
 
+// Respond mocks base method.
+func (m *MockNATSSubscriber) Respond(ctx context.Context, msg *nats.Msg, data []byte) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Respond", ctx, msg, data)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Respond indicates an expected call of Respond.
+func (mr *MockNATSSubscriberMockRecorder) Respond(ctx, msg, data any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Respond", reflect.TypeOf((*MockNATSSubscriber)(nil).Respond), ctx, msg, data)
+}
+
 // Subscribe mocks base method.
 func (m *MockNATSSubscriber) Subscribe(ctx context.Context, subject string, handler client.MsgHandler) (*nats.Subscription, error) {
 	m.ctrl.T.Helper()

@@ -30,6 +30,8 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -42,19 +44,22 @@ func (s *StorePublicTestSuite) rotate(
 	data []byte,
 ) pki.RotateReply {
 	var (
-		handler nats.MsgHandler
+		handler natsclient.MsgHandler
 		got     []byte
 	)
 	ready := make(chan struct{})
-	defer admission.SetRespond(func(_ *nats.Msg, d []byte) error {
-		got = d
+	s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, _ *nats.Msg, d []byte) error {
+			// The reply continues the trace of the message.
+			s.Equal(messageSpan.TraceID(), trace.SpanContextFromContext(ctx).TraceID())
+			got = d
 
-		return errors.New("no reply subject")
-	})()
+			return errors.New("no reply subject")
+		})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- s.watcher.ServeRotate(ctx, func(subject string, queue string, h nats.MsgHandler) (*nats.Subscription, error) {
+		done <- s.watcher.ServeRotate(ctx, func(_ context.Context, subject string, queue string, h natsclient.MsgHandler) (*nats.Subscription, error) {
 			s.Equal("osapi.join.rotate", subject)
 			s.Equal("osapi-controllers", queue)
 			handler = h
@@ -64,7 +69,7 @@ func (s *StorePublicTestSuite) rotate(
 		})
 	}()
 	<-ready
-	handler(&nats.Msg{Data: data})
+	handler(trace.ContextWithSpanContext(ctx, messageSpan), &nats.Msg{Data: data})
 	cancel()
 	s.Require().NoError(<-done)
 	var reply pki.RotateReply
@@ -263,6 +268,8 @@ func (s *StorePublicTestSuite) TestRotate() {
 			e := log.entries[0]
 			s.Equal(audit.ActorAgent, e.Actor)
 			s.Equal("agent.key.rotate", e.Action)
+			// The rotation continues the trace of its message.
+			s.Equal(messageSpan.TraceID().String(), e.TraceID)
 			s.Equal(tt.wantCode, e.ResponseCode)
 		})
 	}
@@ -272,7 +279,7 @@ func (s *StorePublicTestSuite) TestRotateSubscribe() {
 	s.Run("a subscription that NATS refuses", func() {
 		err := s.watcher.ServeRotate(
 			context.Background(),
-			func(string, string, nats.MsgHandler) (*nats.Subscription, error) {
+			func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
 				return nil, errors.New("no permission")
 			},
 		)

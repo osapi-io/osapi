@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
@@ -41,21 +42,15 @@ import (
 // that one controller answers each join and takes one use of its token.
 const joinQueue = "osapi-controllers"
 
-// JoinListener subscribes handler to subject in queue: the QueueSubscribe of
-// the controller's NATS connection.
+// JoinListener subscribes handler to subject in queue until ctx ends: the
+// QueueSubscribe of the controller's NATS client. The handler gets the
+// context of each message, with its trace.
 type JoinListener func(
+	ctx context.Context,
 	subject string,
 	queue string,
-	handler nats.MsgHandler,
+	handler natsclient.MsgHandler,
 ) (*nats.Subscription, error)
-
-// respond sends data as the reply to msg. Tests swap it.
-var respond = func(
-	msg *nats.Msg,
-	data []byte,
-) error {
-	return msg.Respond(data)
-}
 
 // AgentUser is the NATS user that a join gives the agent of req: one user
 // for each agent, or in operator mode a JWT for the agent's own user key.
@@ -74,25 +69,36 @@ func StaticUser(
 
 // ServeJoin answers each join over NATS until ctx ends: it admits the
 // machine as Join does, and replies with the controller's key and the NATS
-// user that agent gives, which the agent connects with after the join.
+// user that agent gives, which the agent connects with after the join. The
+// end of ctx ends the subscription; a ctx that ended before it is no error.
 func (w *Watcher) ServeJoin(
 	ctx context.Context,
 	listen JoinListener,
 	agent AgentUser,
 ) error {
 	subject := enrollSubject(w.namespace, pki.JoinRequestSuffix)
-	sub, err := listen(subject, joinQueue, func(msg *nats.Msg) {
+	if _, err := listen(ctx, subject, joinQueue, func(ctx context.Context, msg *nats.Msg) {
 		w.respondJoin(ctx, msg, agent)
-	})
-	if err != nil {
-		return fmt.Errorf("subscribe to join requests: %w", err)
+	}); err != nil {
+		return subscribeError(ctx, "join requests", err)
 	}
 	w.logger.Info("join over NATS started", slog.String("subject", subject))
 
-	<-ctx.Done()
-	_ = sub.Unsubscribe()
-
 	return nil
+}
+
+// subscribeError is the error of a subscription to what that failed, or
+// none when ctx ended, as at a shutdown.
+func subscribeError(
+	ctx context.Context,
+	what string,
+	err error,
+) error {
+	if ctx.Err() != nil {
+		return nil
+	}
+
+	return fmt.Errorf("subscribe to %s: %w", what, err)
 }
 
 // SetAudit gives the watcher the audit log, which each change that it makes
@@ -129,13 +135,13 @@ func (w *Watcher) respondJoin(
 	agent AgentUser,
 ) {
 	start := nowFn()
-	// A join comes on a queue subscription, which starts no span: this is
-	// the root of the join's trace.
+	// The receive span of nats-client is its parent, when the connection
+	// traces; else it is the root of the join's trace.
 	ctx, span := opspan.Root(ctx, tracerName, "join.receive")
 	defer span.End()
 	req, reply := w.joinReply(ctx, msg.Data, agent)
 	data, _ := json.Marshal(reply)
-	if err := respond(msg, data); err != nil {
+	if err := w.nc.Respond(ctx, msg, data); err != nil {
 		w.logger.Warn("failed to reply to a join", slog.String("error", err.Error()))
 	}
 	w.auditJoin(ctx, msg.Subject, req, reply, start)

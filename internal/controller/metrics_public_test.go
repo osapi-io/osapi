@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -101,10 +102,7 @@ func (s *MetricsPublicTestSuite) TestNATSInfo() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.nc.EXPECT().ConnectedURL().Return(tc.url)
-			if tc.url != "" {
-				s.nc.EXPECT().ConnectedServerVersion().Return("2.11.0")
-			}
+			s.nc.EXPECT().Connection().Return(natsclient.Connection{URL: tc.url, Version: "2.11.0"})
 
 			got, err := s.provider("").NATSInfoFn(context.Background())
 
@@ -509,7 +507,7 @@ func (s *MetricsPublicTestSuite) TestHealthChecker() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.nc.EXPECT().ConnectedURL().Return(tc.url)
+			s.nc.EXPECT().Connection().Return(natsclient.Connection{URL: tc.url})
 			s.nc.EXPECT().KVStatus(gomock.Any(), "jobs").Return(nil, tc.kvErr).AnyTimes()
 			checker := controller.ExportNewHealthChecker(s.nc, "jobs")
 
