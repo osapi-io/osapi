@@ -52,9 +52,16 @@ with no osapi.
 
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as
-`privileged: [sysctl, hostname]`. `tracing` of the file is the OTLP endpoint
-that each new agent sends its traces to, such as
-`tracing: collector.example.com:4317`.
+`privileged: [sysctl, hostname]`. `tracing` of the file is where each new agent
+sends its traces, with the keys of `telemetry.tracing` of the config of an
+agent: `otlp_endpoint`, and `tls` with `enabled`, `server_name` and `ca_file`, a
+PEM certificate on each host to trust besides the roots of the system:
+
+```yaml
+tracing:
+  otlp_endpoint: collector.example.com:4317
+  tls: { enabled: true, server_name: collector.example.com }
+```
 
 The connection to each host offers `ssh.key`, and then the keys of the SSH agent
 at `SSH_AUTH_SOCK`. With no `key` in the file, it offers only the keys of the

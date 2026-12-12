@@ -476,6 +476,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
 	traced := map[string]string{}
+	tracedTLS := map[string]string{}
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -817,6 +818,26 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(traced[install.AgentConfig], "telemetry:\n    tracing:\n"+
 					"        enabled: true\n        exporter: otlp\n"+
 					"        otlp_endpoint: collector.example.com:4317\n")
+				s.NotContains(traced[install.AgentConfig], "tls:")
+			},
+		},
+		{
+			name: "when the collector takes TLS, the config of the agent has its TLS",
+			host: host{
+				ping: "0 10000", changed: map[string]bool{"file.deploy": true},
+				deployed: tracedTLS,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Join: "nats://hub:4222",
+				Tracing: "hub.example.com:4317", TracingTLS: true,
+				TracingServerName: "hub.example.com", TracingCAFile: "/etc/ssl/collector.pem",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(tracedTLS[install.AgentConfig], "        tls:\n"+
+					"            ca_file: /etc/ssl/collector.pem\n"+
+					"            enabled: true\n"+
+					"            server_name: hub.example.com\n")
 			},
 		},
 		{

@@ -16,9 +16,9 @@ who made the release. On the host of the controller it runs osapi install --url,
 and makes an admin token. On each other host it runs osapi install --agent with
 a join token of one use, which goes on the standard input of the session, never
 in a file or an argument. Each install gets the labels and the privileged
-behaviors of its host, and the tracing endpoint of the file. A host that has the
-config of an agent is skipped, so a second run installs only a new host. It
-prints the URL and the admin token.
+behaviors of its host, and the tracing of the file, with its TLS. A host that
+has the config of an agent is skipped, so a second run installs only a new host.
+It prints the URL and the admin token.
 
 ```bash
 osapi cluster apply [flags]
@@ -69,9 +69,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                            | Default |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the OTLP endpoint of the traces of each agent; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                           | Default |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each agent and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
 
 ## Global flags
 

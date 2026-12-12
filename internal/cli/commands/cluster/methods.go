@@ -280,8 +280,17 @@ func apply(
 	if len(h.Privileged) > 0 {
 		args = append(args, "--privileged", strings.Join(h.Privileged, ","))
 	}
-	if f.Tracing != "" {
-		args = append(args, "--tracing", f.Tracing)
+	if t := f.Tracing; t != nil {
+		args = append(args, "--tracing", t.OTLPEndpoint)
+		if t.TLS.Enabled {
+			args = append(args, "--tracing-tls")
+		}
+		if t.TLS.ServerName != "" {
+			args = append(args, "--tracing-server-name", t.TLS.ServerName)
+		}
+		if t.TLS.CAFile != "" {
+			args = append(args, "--tracing-ca-file", t.TLS.CAFile)
+		}
 	}
 	if _, err := run(ctx, sh, h.Address, args, stdin); err != nil {
 		return "", err

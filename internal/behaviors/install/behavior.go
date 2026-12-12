@@ -176,6 +176,26 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
 			Tracing: strings.Repeat("a", 256),
 		}, "max").
+		Fails("A server name of the collector on two lines", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			TracingServerName: "collector.example.com\nx",
+		}, "no_linebreak").
+		Fails("A server name of the collector over 255 characters", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			TracingServerName: strings.Repeat("a", 256),
+		}, "max").
+		Fails("A relative CA file of the collector", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			TracingCAFile: "ca.pem",
+		}, "startswith").
+		Fails("A CA file of the collector on two lines", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			TracingCAFile: "/etc/ssl/ca.pem\nx",
+		}, "no_linebreak").
+		Fails("A CA file of the collector over 4096 characters", UpdateInput{
+			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
+			TracingCAFile: "/" + strings.Repeat("a", 4096),
+		}, "max").
 		Fails("An empty behavior name", UpdateInput{
 			Components: []Component{Agent}, Binary: "/usr/local/bin/osapi",
 			Privileged: []string{""},

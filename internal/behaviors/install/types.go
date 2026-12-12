@@ -54,14 +54,17 @@ func (c Component) Valid() bool {
 
 // UpdateInput is what osapi install puts on the host.
 type UpdateInput struct {
-	Components []Component       `json:"components"           validate:"required,min=1,dive,enum"       doc:"The components to install: nats, controller and agent"                                                                                                                     telemetry:"attr"`
-	Binary     string            `json:"binary"               validate:"required,startswith=/"          doc:"The absolute path of the osapi binary that each unit runs"`
-	Join       secret.Value      `json:"join,omitempty"       validate:"omitempty,no_linebreak"         doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
-	Privileged []string          `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64"    doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
-	Labels     map[string]string `json:"labels,omitempty"     validate:"omitempty"                      doc:"The labels of the host, in the new config of the agent"`
-	Tracing    string            `json:"tracing,omitempty"    validate:"omitempty,max=255,no_linebreak" doc:"The OTLP endpoint, host:port, that the agent sends its traces to, in the new config of the agent"`
-	Restart    bool              `json:"restart,omitempty"    validate:"omitempty"                      doc:"Restart each component, also when nothing of it changed"`
-	URL        string            `json:"url,omitempty"        validate:"omitempty,http_url"             doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	Components        []Component       `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                     telemetry:"attr"`
+	Binary            string            `json:"binary"                        validate:"required,startswith=/"                        doc:"The absolute path of the osapi binary that each unit runs"`
+	Join              secret.Value      `json:"join,omitempty"                validate:"omitempty,no_linebreak"                       doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
+	Privileged        []string          `json:"privileged,omitempty"          validate:"omitempty,dive,min=1,max=64"                  doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
+	Labels            map[string]string `json:"labels,omitempty"              validate:"omitempty"                                    doc:"The labels of the host, in the new config of the agent"`
+	Tracing           string            `json:"tracing,omitempty"             validate:"omitempty,max=255,no_linebreak"               doc:"The OTLP endpoint, host:port, that the agent sends its traces to, in the new config of the agent"`
+	TracingTLS        bool              `json:"tracing_tls,omitempty"         validate:"omitempty"                                    doc:"Send the traces of the agent with TLS: telemetry.tracing.tls.enabled in the new config of the agent"`
+	TracingServerName string            `json:"tracing_server_name,omitempty" validate:"omitempty,max=255,no_linebreak"               doc:"The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the new config of the agent"`
+	TracingCAFile     string            `json:"tracing_ca_file,omitempty"     validate:"omitempty,startswith=/,max=4096,no_linebreak" doc:"A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of the agent"`
+	Restart           bool              `json:"restart,omitempty"             validate:"omitempty"                                    doc:"Restart each component, also when nothing of it changed"`
+	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                           doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
 }
 
 // GetInput names the components whose install to read.
