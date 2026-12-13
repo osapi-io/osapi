@@ -22,6 +22,8 @@ package admission_test
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 
@@ -35,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/secret/seal"
 )
 
 // joinLog keeps the audit entries of the joins.
@@ -126,13 +129,21 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 		defer s.watcher.SetAudit(nil)
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+		ekey, _ := ecdh.P256().GenerateKey(rand.Reader)
+		data, _ := json.Marshal(
+			joinRequestWith("osapi_jt_t1.secret", pki.EncodeEncryptionKey(ekey.PublicKey())))
 
 		reply := s.serveJoin(data, nil)
 
 		s.Empty(reply.Error)
 		s.Len(reply.ControllerPublicKey, 32)
-		s.Equal(pki.JoinNATS{Username: "agent", Password: "pw"}, reply.NATS)
+		s.Equal("agent", reply.NATS.Username)
+		// The password is sealed to the encryption key of the request.
+		s.NotContains(reply.NATS.Password, "pw")
+		password, err := seal.OpenOne(pki.JoinPasswordID("m-1"), reply.NATS.Password,
+			reply.NATS.PasswordFrom, reply.NATS.PasswordKey, ekey)
+		s.Require().NoError(err)
+		s.Equal("pw", password.Reveal())
 		s.Equal(
 			map[string]string{"group": "web"},
 			reply.Labels,
