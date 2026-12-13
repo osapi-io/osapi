@@ -60,6 +60,7 @@ var genCmd = &cobra.Command{
 
 func init() {
 	genCmd.Flags().String("root", ".", "Repository root to write into")
+	//nolint:errcheck // the line above makes the flag
 	_ = viper.BindPFlag("root", genCmd.Flags().Lookup("root"))
 
 	viper.SetEnvPrefix("osapi_gen")

@@ -370,6 +370,7 @@ type certTransport struct {
 func (c *certTransport) RoundTrip(
 	req *http.Request,
 ) (*http.Response, error) {
+	//nolint:errcheck // before a controller makes the file, apiClientFor trusts the system roots
 	pem, _ := os.ReadFile(c.file)
 	c.mu.Lock()
 	if c.t == nil || !bytes.Equal(pem, c.pem) {
@@ -386,6 +387,7 @@ func (c *certTransport) RoundTrip(
 func apiClientFor(
 	certFile string,
 ) *http.Client {
+	//nolint:errcheck // with no system pool, the pool below starts empty
 	pool, _ := x509.SystemCertPool()
 	if pool == nil {
 		pool = x509.NewCertPool()
@@ -557,6 +559,7 @@ func runTimed(
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	//nolint:errcheck // Wait below tells the end of the command
 	timer := time.AfterFunc(commandTimeout, func() { _ = cmd.Process.Kill() })
 	err := cmd.Wait()
 	if !timer.Stop() && cmd.Stderr != nil {

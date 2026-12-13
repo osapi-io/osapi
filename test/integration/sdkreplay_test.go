@@ -131,7 +131,12 @@ func (p *specProxy) replay(
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	c := client.New(controllerURL, bearer, client.WithHTTPTransport(base))
 	ctx := otel.GetTextMapPropagator().Extract(r.Context(), propagation.HeaderCarrier(r.Header))
-	body, _ := io.ReadAll(r.Body)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
 
 	route, params, err := p.router.FindRoute(r)
 	if err != nil {
@@ -141,7 +146,13 @@ func (p *specProxy) replay(
 		return
 	}
 	op := r.Method + " " + route.Path
-	calls, _ := sdkCalls()
+	calls, err := sdkCalls()
+	if err != nil {
+		p.add("%s %s: %v", r.Method, r.URL.Path, err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
 	k, ok := calls[op]
 	if !ok {
 		p.add("%s %s: the SDK has no typed method for %s", r.Method, r.URL.Path, op)
@@ -203,6 +214,7 @@ func (p *specProxy) replay(
 	if raw == nil {
 		// A Response that the SDK made itself, such as Upload's answer for a
 		// file that the Object Store has: its data is the answer.
+		//nolint:errcheck // the data of a response of the SDK is JSON data, which marshals
 		raw, _ = json.Marshal(resp.Elem().FieldByName("Data").Interface())
 	}
 	trace, _ := resp.MethodByName("TraceID").Call(nil)[0].Interface().(string)
@@ -236,6 +248,7 @@ func writeSDKAnswer(
 		code, body := api.Answer()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(code)
+		//nolint:errcheck // a write that fails is the error of the client
 		_, _ = w.Write(body)
 
 		return
@@ -250,6 +263,7 @@ func writeSDKAnswer(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	//nolint:errcheck // a write that fails is the error of the client
 	_, _ = w.Write(resp.RawJSON())
 }
 

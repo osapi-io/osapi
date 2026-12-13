@@ -181,8 +181,8 @@ func jsonDocuments(
 		if err != nil {
 			return false
 		}
-		if count == 0 {
-			_ = json.Unmarshal(doc, out)
+		if count == 0 && json.Unmarshal(doc, out) != nil {
+			return false
 		}
 		count++
 	}
@@ -346,6 +346,7 @@ func runCLIWith(
 	if err := os.Chdir(dir); err != nil {
 		return "", err.Error(), -1
 	}
+	//nolint:errcheck // prev is the directory that the process was in before
 	defer func() { _ = os.Chdir(prev) }()
 
 	return runCLIEnv(stdin, env, args...)

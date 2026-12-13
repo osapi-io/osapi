@@ -232,8 +232,9 @@ func (s *RunnerPublicTestSuite) TestSpans() {
 				Escalate(gomock.Any(), command.Name, "run", gomock.Any()).
 				Return(s.answer(command.RunStepResult{Stdout: "ok"}), tc.err)
 
-			_, _ = command.Behavior.Method(tc.method).
+			_, err := command.Behavior.Method(tc.method).
 				Invoke(context.Background(), s.p, []byte(tc.input))
+			s.ErrorIs(err, tc.err)
 
 			s.Require().NotEmpty(spans.Ended())
 			for _, sp := range spans.Ended() {

@@ -381,12 +381,11 @@ func validationCases(
 		// A refusal the API cannot see, such as a parameter osapi does not
 		// manage, is the provider's, which behaviortest checks; and a keyed
 		// method with no key has no route.
-		if data, _ := json.Marshal(
-			secret.Plain(r.Input),
-		); m.Check(
-			context.Background(),
-			data,
-		) == nil {
+		data, err := json.Marshal(secret.Plain(r.Input))
+		if err != nil {
+			return nil, err
+		}
+		if m.Check(context.Background(), data) == nil {
 			continue
 		}
 		if emptyKey(m, r.Input) {
@@ -601,6 +600,8 @@ func rows(
 ) []map[string]any {
 	var outputs []map[string]any
 	if m.Out.Kind() == reflect.Slice {
+		// An output that is not a list of objects is one row, as below.
+		//nolint:errcheck // see above
 		_ = json.Unmarshal(out, &outputs)
 	} else {
 		var one map[string]any
@@ -637,6 +638,8 @@ func body(
 	if results == nil {
 		results = []map[string]any{}
 	}
+	// Rows that came from JSON always marshal.
+	//nolint:errcheck // see above
 	data, _ := json.Marshal(map[string]any{"job_id": "job-1", "results": results})
 
 	return string(data)
