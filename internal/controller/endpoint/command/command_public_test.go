@@ -45,10 +45,11 @@ import (
 )
 
 type getInput struct {
-	Name  string `json:"name"  in:"path"`
-	Limit int    `json:"limit" in:"query"`
-	Skip  string `json:"-"`
-	note  string //nolint:unused
+	Name  string   `json:"name"  in:"path"`
+	Limit int      `json:"limit" in:"query"`
+	Tags  []string `json:"tag"   in:"query"`
+	Skip  string   `json:"-"`
+	note  string   //nolint:unused
 }
 
 type setInput struct {
@@ -173,6 +174,12 @@ func (s *CommandPublicTestSuite) TestBuild() {
 			method:   "get",
 			in:       getInput{Name: "web 01", Limit: 3},
 			wantPath: "/api/thing/web%2001?limit=3",
+		},
+		{
+			name:     "when a query field is a list, each item is the parameter once",
+			method:   "get",
+			in:       getInput{Name: "web", Tags: []string{"a", "b"}},
+			wantPath: "/api/thing/web?tag=a&tag=b",
 		},
 		{
 			name:     "when a query field is zero, it is left out",

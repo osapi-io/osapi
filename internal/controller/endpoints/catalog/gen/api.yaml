@@ -475,6 +475,7 @@ components:
         - DeleteNodeFile
         - DeleteNodeGroup
         - DeleteNodeImage
+        - DeleteNodeInstall
         - DeleteNodeInterface
         - DeleteNodeInterfaceRoute
         - DeleteNodeNtp
@@ -514,6 +515,7 @@ components:
         - GetNodeGroupByKey
         - GetNodeHostname
         - GetNodeImage
+        - GetNodeInstall
         - GetNodeInterface
         - GetNodeInterfaceByKey
         - GetNodeInterfaceRoute
@@ -594,6 +596,7 @@ components:
         - PutNodeFile
         - PutNodeGroup
         - PutNodeHostname
+        - PutNodeInstall
         - PutNodeInterface
         - PutNodeInterfaceRoute
         - PutNodeNtp
@@ -644,6 +647,8 @@ components:
         - image:read
         - image:execute
         - image:write
+        - install:read
+        - install:write
         - interface:read
         - interface:write
         - load:read

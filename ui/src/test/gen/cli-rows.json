@@ -6485,6 +6485,1032 @@
       ]
     },
     {
+      "behavior": "install",
+      "name": "get",
+      "kind": "read",
+      "http_method": "GET",
+      "columns": [
+        {
+          "name": "changed",
+          "label": "Changed",
+          "doc": "Whether a step changed the host, or would change it in a read",
+          "kind": "value"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "doc": "Each step, in order",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "behavior",
+              "label": "Behavior",
+              "doc": "The behavior, such as service",
+              "kind": "value"
+            },
+            {
+              "name": "method",
+              "label": "Method",
+              "doc": "Its method, such as create",
+              "kind": "value"
+            },
+            {
+              "name": "item",
+              "label": "Item",
+              "doc": "What the step acts on, such as nats or /etc/osapi/nats.yaml",
+              "kind": "value"
+            },
+            {
+              "name": "changed",
+              "label": "Changed",
+              "doc": "Whether the step changed the host, or would change it in a read",
+              "kind": "value"
+            }
+          ]
+        },
+        {
+          "name": "restarted",
+          "label": "Restarted",
+          "doc": "The services that the install started again",
+          "kind": "values"
+        }
+      ],
+      "examples": [
+        {
+          "doc": "What the install of the agent would change on a new host",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "user",
+                    "changed": true,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "group",
+                    "changed": true,
+                    "item": "osapi-admin",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent/pki",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "sysctl",
+                    "changed": false,
+                    "item": "net.ipv4.ping_group_range",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "netplan-check@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/var/lib/osapi/osapi.sha256",
+                    "method": "update"
+                  }
+                ]
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "user",
+                    "changed": true,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "group",
+                    "changed": true,
+                    "item": "osapi-admin",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent/pki",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "sysctl",
+                    "changed": false,
+                    "item": "net.ipv4.ping_group_range",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "netplan-check@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/var/lib/osapi/osapi.sha256",
+                    "method": "update"
+                  }
+                ]
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "STEPS",
+            "RESTARTED"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "ok",
+              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              ""
+            ],
+            [
+              "web-02",
+              "ok",
+              "group, user, group, directory, directory, directory, directory, directory, file, sysctl, file, service, service, service, service, service, service, service, service, service, service, service, file",
+              ""
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "behavior": "install",
+      "name": "update",
+      "kind": "write",
+      "http_method": "PUT",
+      "columns": [
+        {
+          "name": "changed",
+          "label": "Changed",
+          "doc": "Whether a step changed the host, or would change it in a read",
+          "kind": "value"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "doc": "Each step, in order",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "behavior",
+              "label": "Behavior",
+              "doc": "The behavior, such as service",
+              "kind": "value"
+            },
+            {
+              "name": "method",
+              "label": "Method",
+              "doc": "Its method, such as create",
+              "kind": "value"
+            },
+            {
+              "name": "item",
+              "label": "Item",
+              "doc": "What the step acts on, such as nats or /etc/osapi/nats.yaml",
+              "kind": "value"
+            },
+            {
+              "name": "changed",
+              "label": "Changed",
+              "doc": "Whether the step changed the host, or would change it in a read",
+              "kind": "value"
+            }
+          ]
+        },
+        {
+          "name": "restarted",
+          "label": "Restarted",
+          "doc": "The services that the install started again",
+          "kind": "values"
+        }
+      ],
+      "examples": [
+        {
+          "doc": "Install the agent again, on a host that has its config",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "restarted": [
+                  "osapi-agent"
+                ],
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "user",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi-admin",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent/pki",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "netplan-check@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue-boot",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "restart"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/var/lib/osapi/osapi.sha256",
+                    "method": "update"
+                  }
+                ]
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "restarted": [
+                  "osapi-agent"
+                ],
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "user",
+                    "changed": false,
+                    "item": "osapi",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "group",
+                    "changed": false,
+                    "item": "osapi-admin",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/agent/pki",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "update"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged.socket",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "privileged@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue-boot",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "rescue@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "netplan-check@",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "create"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue-boot",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "enable"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "start"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": true,
+                    "item": "agent",
+                    "method": "restart"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": true,
+                    "item": "/var/lib/osapi/osapi.sha256",
+                    "method": "update"
+                  }
+                ]
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "STEPS",
+            "RESTARTED"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "osapi-agent"
+            ],
+            [
+              "web-02",
+              "changed",
+              "group, user, group, directory, directory, directory, directory, directory, file, file, service, service, service, service, service, service, service, service, service, service, service, service, file",
+              "osapi-agent"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "behavior": "install",
+      "name": "delete",
+      "kind": "write",
+      "http_method": "DELETE",
+      "columns": [
+        {
+          "name": "changed",
+          "label": "Changed",
+          "doc": "Whether a step changed the host, or would change it in a read",
+          "kind": "value"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "doc": "Each step, in order",
+          "kind": "list",
+          "columns": [
+            {
+              "name": "behavior",
+              "label": "Behavior",
+              "doc": "The behavior, such as service",
+              "kind": "value"
+            },
+            {
+              "name": "method",
+              "label": "Method",
+              "doc": "Its method, such as create",
+              "kind": "value"
+            },
+            {
+              "name": "item",
+              "label": "Item",
+              "doc": "What the step acts on, such as nats or /etc/osapi/nats.yaml",
+              "kind": "value"
+            },
+            {
+              "name": "changed",
+              "label": "Changed",
+              "doc": "Whether the step changed the host, or would change it in a read",
+              "kind": "value"
+            }
+          ]
+        },
+        {
+          "name": "restarted",
+          "label": "Restarted",
+          "doc": "The services that the install started again",
+          "kind": "values"
+        }
+      ],
+      "examples": [
+        {
+          "doc": "Remove an agent that the host does not have",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": false,
+                "hostname": "web-01",
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "netplan-check@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue-boot",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "sysctl",
+                    "changed": false,
+                    "item": "net.ipv4.ping_group_range",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/etc/osapi/privileged",
+                    "method": "delete"
+                  }
+                ]
+              },
+              {
+                "changed": false,
+                "hostname": "web-02",
+                "status": "ok",
+                "steps": [
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "agent",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "netplan-check@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "rescue-boot",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged@",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "service",
+                    "changed": false,
+                    "item": "privileged.socket",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "sysctl",
+                    "changed": false,
+                    "item": "net.ipv4.ping_group_range",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/osapi/osapi.yaml",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "file",
+                    "changed": false,
+                    "item": "/etc/osapi/privileged/enabled",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/var/lib/osapi/agent",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/var/lib/osapi/privileged",
+                    "method": "delete"
+                  },
+                  {
+                    "behavior": "directory",
+                    "changed": false,
+                    "item": "/etc/osapi/privileged",
+                    "method": "delete"
+                  }
+                ]
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "STEPS",
+            "RESTARTED"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "ok",
+              "service, service, service, service, service, service, sysctl, file, file, directory, directory, directory",
+              ""
+            ],
+            [
+              "web-02",
+              "ok",
+              "service, service, service, service, service, service, sysctl, file, file, directory, directory, directory",
+              ""
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "behavior": "interface",
       "name": "list",
       "kind": "read",

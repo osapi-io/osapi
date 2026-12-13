@@ -31,7 +31,7 @@ examples make.
 | Writes          | /etc/systemd/system/osapi-\*.service, /etc/systemd/system/osapi-\*.socket, /etc/systemd/system/osapi-\*.timer |
 | Keeps state     | no                                                                                                            |
 | Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md)           |
-| Used by         | [install](../../internal/install/install.md), [schedule](../../config/schedule/schedule.md)                   |
+| Used by         | [install](../../software/install/install.md), [schedule](../../config/schedule/schedule.md)                   |
 
 ### Methods (10)
 

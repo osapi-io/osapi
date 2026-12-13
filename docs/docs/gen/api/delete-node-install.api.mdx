@@ -1,0 +1,69 @@
+---
+id: delete-node-install
+title: "Remove osapi from the host"
+description: "Stops and removes the units of each component, the agent first, and the range of ping of the agent. With purge it also removes the config files and the state directories, and when it removes each component, all of /var/lib/osapi, so the host is new to osapi. It keeps the users and the groups: a file that a user owns can stay on the host, and a new user with its ID would get it."
+sidebar_label: "Remove osapi from the host"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "delete api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Remove osapi from the host"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/api/node/{hostname}/install"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Stops and removes the units of each component, the agent first, and the range of ping of the agent. With purge it also removes the config files and the state directories, and when it removes each component, all of /var/lib/osapi, so the host is new to osapi. It keeps the users and the groups: a file that a user owns can stay on the host, and a new user with its ID would get it.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./delete-node-install.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./delete-node-install.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./delete-node-install.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

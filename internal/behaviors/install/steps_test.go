@@ -1,0 +1,219 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"testing"
+
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/provider/localstate"
+)
+
+type StepsTestSuite struct {
+	suite.Suite
+}
+
+func TestStepsTestSuite(t *testing.T) {
+	suite.Run(t, new(StepsTestSuite))
+}
+
+func (s *StepsTestSuite) TearDownSubTest() {
+	localHost = defaultLocalHost
+}
+
+func (s *StepsTestSuite) TestNeeds() {
+	tests := []struct {
+		name string
+		bs   []*behavior.Behavior
+		want []string
+	}{
+		{
+			name: "when a step, a root call and a required behavior need capabilities, each is there",
+			bs: []*behavior.Behavior{{
+				Steps:     []*behavior.PrivilegedStep{{Caps: []string{"CAP_CHOWN"}}},
+				RootCalls: []*behavior.RootCall{{Caps: []string{"CAP_KILL"}}},
+				Requires: []*behavior.Behavior{{
+					Steps: []*behavior.PrivilegedStep{{Caps: []string{"CAP_FOWNER"}}},
+				}},
+			}},
+			want: []string{"CAP_CHOWN", "CAP_FOWNER", "CAP_KILL", "CAP_MAC_ADMIN"},
+		},
+		{
+			name: "when no behavior needs one, the chain still loads the profile of the agent",
+			want: []string{"CAP_MAC_ADMIN"},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, needs(tc.bs))
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestChain() {
+	errBoom := errors.New("boom")
+	tests := []struct {
+		name         string
+		h            host.Host
+		local        func(*slog.Logger) (host.Host, error)
+		validateFunc func(l *linux, err error)
+	}{
+		{
+			name: "when the broker gives a host with no state, it gets the local state",
+			h: host.Host{
+				Platform: behavior.PlatformLinux,
+				FS:       memfs.New(),
+				Logger:   slog.Default(),
+			},
+			local: func(*slog.Logger) (host.Host, error) {
+				fs := memfs.New()
+
+				return host.Host{
+					MachineID: func() string { return "m-1" },
+					FileState: localstate.New(
+						fs,
+						localstate.DefaultDir,
+					),
+					FileStateBucket: "file-state",
+				}, nil
+			},
+			validateFunc: func(l *linux, err error) {
+				s.Require().NoError(err)
+				s.NotNil(l.files)
+				s.NotNil(l.groups)
+			},
+		},
+		{
+			name: "when the local host cannot be read, it is the error",
+			h: host.Host{
+				Platform: behavior.PlatformLinux,
+				FS:       memfs.New(),
+				Logger:   slog.Default(),
+			},
+			local: func(*slog.Logger) (host.Host, error) { return host.Host{}, errBoom },
+			validateFunc: func(_ *linux, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when a behavior of the chain does not build, it is the error",
+			h: host.Host{
+				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
+				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+			},
+			validateFunc: func(_ *linux, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			if tc.local != nil {
+				localHost = tc.local
+			}
+			tc.validateFunc(chain(tc.h))
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestStepInputOf() {
+	tests := []struct {
+		name string
+		in   UpdateInput
+	}{
+		{
+			name: "when each field is set, the step gives back the input",
+			in: UpdateInput{
+				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+				Join: "tls://nats.example.com:4222?token=t", Privileged: []string{"dns"},
+				Labels: map[string]string{"group": "web"}, Restart: true,
+				URL: "https://ops.example.com", Tracing: "collector.example.com:4317",
+				TracingTLS: true, TracingServerName: "collector.example.com",
+				TracingCAFile: "/etc/osapi/collector.pem",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.in, stepInputOf(tc.in).update())
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestEscalate() {
+	tests := []struct {
+		name     string
+		behavior string
+		step     string
+		in       any
+		wantErr  string
+	}{
+		{
+			name: "when the behavior is not one", behavior: "nosuch", step: "make", in: struct{}{},
+			wantErr: "no behavior nosuch",
+		},
+		{
+			name: "when the step is not one", behavior: "directory", step: "nosuch", in: struct{}{},
+			wantErr: "the behavior directory has no privileged step nosuch",
+		},
+		{
+			name: "when the input does not marshal", behavior: "directory", step: "stat",
+			in: func() {}, wantErr: "unsupported type",
+		},
+		{
+			name:     "when the input is not the input of the step",
+			behavior: "directory",
+			step:     "stat",
+			in:       map[string]any{"path": 5},
+			wantErr:  "decode the input",
+		},
+		{
+			name:     "when the step fails, it is the error",
+			behavior: "directory",
+			step:     "make",
+			in: map[string]any{
+				"path":  "/srv/a",
+				"mode":  0o755,
+				"owner": "alice",
+				"group": "alice",
+			},
+			wantErr: "alice",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			h := host.Host{FS: memfs.New()}
+			_, err := nested{h: &h}.Escalate(context.Background(), tc.behavior, tc.step, tc.in)
+			s.ErrorContains(err, tc.wantErr)
+		})
+	}
+}

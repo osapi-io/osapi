@@ -54,8 +54,8 @@ func Delete(
 
 // has is whether cs names c.
 func has(
-	cs []Component,
-	c Component,
+	cs []Part,
+	c Part,
 ) bool {
 	for _, x := range cs {
 		if x == c {

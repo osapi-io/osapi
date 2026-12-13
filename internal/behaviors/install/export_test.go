@@ -70,6 +70,17 @@ func SetWaitFor(
 	return func() { waitFor = old }
 }
 
+// SetExecutable sets the path of the binary that runs, and returns a
+// function that puts it back.
+func SetExecutable(
+	fn func() (string, error),
+) func() {
+	old := executable
+	executable = fn
+
+	return func() { executable = old }
+}
+
 // SetReadFile sets the reader of the credentials of NATS, and returns a
 // function that puts it back.
 func SetReadFile(

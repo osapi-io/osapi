@@ -63,6 +63,9 @@ type services struct {
 	// Image calls the API's Image group: the Docker images of the host.
 	Image *ImageService
 
+	// Install calls the API's Install group: the install of osapi on a host.
+	Install *InstallService
+
 	// Interface calls the API's Interface group: the network interfaces of the
 	// host.
 	Interface *InterfaceService
@@ -180,6 +183,7 @@ func (s *services) wire(c *Client) {
 	s.Health = &HealthService{client: c}
 	s.Hostname = &HostnameService{client: c}
 	s.Image = &ImageService{client: c}
+	s.Install = &InstallService{client: c}
 	s.Interface = &InterfaceService{client: c}
 	s.InterfaceRoute = &InterfaceRouteService{client: c}
 	s.Job = &JobService{client: c}

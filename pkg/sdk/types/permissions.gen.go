@@ -34,6 +34,8 @@ const (
 	PermImageRead           Permission = "image:read"
 	PermImageExecute        Permission = "image:execute"
 	PermImageWrite          Permission = "image:write"
+	PermInstallRead         Permission = "install:read"
+	PermInstallWrite        Permission = "install:write"
 	PermInterfaceRead       Permission = "interface:read"
 	PermInterfaceWrite      Permission = "interface:write"
 	PermLoadRead            Permission = "load:read"
@@ -107,6 +109,8 @@ func (Permission) Values() []Permission {
 		PermImageRead,
 		PermImageExecute,
 		PermImageWrite,
+		PermInstallRead,
+		PermInstallWrite,
 		PermInterfaceRead,
 		PermInterfaceWrite,
 		PermLoadRead,

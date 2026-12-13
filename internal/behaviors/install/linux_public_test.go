@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -116,6 +117,9 @@ type host struct {
 	// no profile of the agent, "loaded" is enabled with it, and "badlist"
 	// is enabled with a list of profiles that gohai cannot read.
 	apparmor string
+	// guard runs the install through the guard of a step, as the step
+	// install does.
+	guard bool
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -145,6 +149,8 @@ type (
 	getRow struct {
 		name string
 		host host
+		// executable, when set, replaces the path of the binary that runs.
+		executable func() (string, error)
 		// readFile, when set, replaces the read of the NATS files.
 		readFile     func(context.Context, string, string) ([]byte, error)
 		policy       func() (string, error)
@@ -407,10 +413,15 @@ func (s *LinuxPublicTestSuite) provider(
 		s.Require().NoError(fs.WriteFile("/var/lib/selinux/minimum/active/modules", nil, 0o644))
 	}
 
+	var vfs avfs.VFS = fs
+	if h.guard {
+		vfs = privileged.Guard(fs, []string{"*"})
+	}
+
 	return install.NewLinux(install.Providers{
 		Groups: groups, Users: users, Dirs: dirs, Files: files, Units: units, Sysctls: sysctls,
 		Exec: exec,
-	}, fs, time.Now), got
+	}, vfs, time.Now), got
 }
 
 // dirOf is the directory of path.
@@ -468,11 +479,12 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 	s.T().Cleanup(install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
 		return []byte("cred"), nil
 	}))
+	s.T().Cleanup(install.SetExecutable(func() (string, error) { return bin, nil }))
 }
 
 func (s *LinuxPublicTestSuite) TestInstall() {
-	all := []install.Component{install.NATS, install.Controller, install.Agent}
-	agent := []install.Component{install.Agent}
+	all := []install.Part{install.NATS, install.Controller, install.Agent}
+	agent := []install.Part{install.Agent}
 	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
 	traced := map[string]string{}
@@ -567,7 +579,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when it installs the controller, the admin group reads its keys",
 			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller},
+				Components: []install.Part{install.Controller},
 				Binary:     bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -587,7 +599,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when it installs NATS, the admin group reads the directory of the JetStream key",
 			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS},
+				Components: []install.Part{install.NATS},
 				Binary:     bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -602,7 +614,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when it installs NATS, only NATS writes the directory of its certificate",
 			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS},
+				Components: []install.Part{install.NATS},
 				Binary:     bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
@@ -670,7 +682,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				ping: "0 2147483647", state: "running", enabled: true,
 			},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
+				Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
 			},
 			next: &install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(r install.Result, _ *calls, err error) {
@@ -694,6 +706,22 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when restart is set, it restarts each component",
 			host: host{files: withConfig, ping: "0 10000"},
 			in:   install.UpdateInput{Components: agent, Binary: bin, Restart: true},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-agent"}, r.Restarted)
+			},
+		},
+		{
+			// The guard of a step reads at most 1 MiB of a file; a binary
+			// is larger, so the install streams it.
+			name: "when the step reads a binary over the read limit of its guard, it reads it whole",
+			host: host{
+				files: map[string]string{
+					bin: strings.Repeat("a", 1<<20+1), install.AgentConfig: agentYAML,
+				},
+				ping: "0 10000", guard: true,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{"osapi-agent"}, r.Restarted)
@@ -732,7 +760,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when NATS runs with static users, the controller gets no credentials",
 			host: host{files: map[string]string{natsCert: "c", controllerKey: "pub"}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -744,7 +772,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when it installs the controller beside NATS, NATS gets the key of the controller",
 			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -757,7 +785,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the controller does not make its key, the install fails",
 			host: host{files: map[string]string{natsCert: "c"}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorIs(err, install.ErrControllerNotReady)
@@ -775,7 +803,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				return []byte("cred"), nil
 			},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
@@ -785,7 +813,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the host has no NATS, the controller gets no copy of its key for it",
 			host: host{},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
@@ -882,7 +910,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the credentials of NATS cannot be read, it is an error",
 			host: host{files: map[string]string{natsAuthDirFile: ""}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read the credentials of NATS")
@@ -955,7 +983,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the binary is not there, it is an error",
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS}, Binary: "/nosuch",
+				Components: []install.Part{install.NATS}, Binary: "/nosuch",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read the binary")
@@ -966,7 +994,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{files: map[string]string{install.NATSConfig: "nats:\n  server:\n" +
 				"    auth: {type: user_pass}\n    tls: {cert_file: /etc/nats.crt}\n"}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS}, Binary: bin,
+				Components: []install.Part{install.NATS}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -976,7 +1004,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the config of NATS is not YAML, it is an error",
 			host: host{files: map[string]string{install.NATSConfig: "nats: ["}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS}, Binary: bin,
+				Components: []install.Part{install.NATS}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "parse "+install.NATSConfig)
@@ -986,7 +1014,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the config of NATS cannot be read, it is an error",
 			host: host{files: map[string]string{install.NATSConfig + "/x": ""}},
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS}, Binary: bin,
+				Components: []install.Part{install.NATS}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read "+install.NATSConfig)
@@ -995,7 +1023,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when NATS does not make its files, it is an error",
 			in: install.UpdateInput{
-				Components: []install.Component{install.NATS}, Binary: bin,
+				Components: []install.Part{install.NATS}, Binary: bin,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrNATSNotReady)
@@ -1295,7 +1323,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	}
 	for _, tc := range []struct {
 		fail string
-		c    install.Component
+		c    install.Part
 	}{
 		{"group.create:osapi-admin", install.NATS},
 		{"group.create:osapi-admin", install.Controller},
@@ -1312,7 +1340,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when " + tc.fail + " fails, it is the error",
 			host: host{files: natsReady, ping: "0 10", fail: map[string]error{tc.fail: errBoom}},
 			in: install.UpdateInput{
-				Components: []install.Component{tc.c}, Binary: bin, Join: "nats://hub:4222",
+				Components: []install.Part{tc.c}, Binary: bin, Join: "nats://hub:4222",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
@@ -1322,11 +1350,11 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	for _, name := range []string{
 		"group.create", "group.get", "user.create", "dir.set", "file.deploy", "unit.create",
 	} {
-		for _, c := range []install.Component{install.NATS, install.Controller} {
+		for _, c := range []install.Part{install.NATS, install.Controller} {
 			fails = append(fails, updateRow{
 				name: "when " + name + " fails for " + string(c) + ", it is the error",
 				host: host{files: natsReady, fail: map[string]error{name: errBoom}},
-				in:   install.UpdateInput{Components: []install.Component{c}, Binary: bin},
+				in:   install.UpdateInput{Components: []install.Part{c}, Binary: bin},
 				validateFunc: func(_ install.Result, _ *calls, err error) {
 					s.ErrorIs(err, errBoom)
 				},
@@ -1340,7 +1368,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		readFile: func(context.Context, string, string) ([]byte, error) {
 			return nil, errBoom
 		},
-		in: install.UpdateInput{Components: []install.Component{install.Controller}, Binary: bin},
+		in: install.UpdateInput{Components: []install.Part{install.Controller}, Binary: bin},
 		validateFunc: func(_ install.Result, _ *calls, err error) {
 			s.ErrorIs(err, errBoom)
 		},
@@ -1381,7 +1409,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 }
 
 func (s *LinuxPublicTestSuite) TestGet() {
-	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	all := []install.Part{install.NATS, install.Controller, install.Agent}
 	// newHost has the files that NATS makes, and each write changes it.
 	newHost := host{
 		files: natsReady, ping: "1\t0", state: "dead",
@@ -1418,7 +1446,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 					"osapi": true, "osapi-admin": true, "user:osapi": true, "unit:agent": true,
 				},
 			},
-			in: install.GetInput{Components: all, Binary: bin},
+			in: install.GetInput{Components: all},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.True(r.Changed)
@@ -1443,7 +1471,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 					install.AgentConfig:    agentYAML,
 				},
 			},
-			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1461,7 +1489,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name:   "when SELinux is enabled and the module is not loaded, the load would change it",
 			host:   host{ping: "0 10", selinux: "on"},
 			policy: func() (string, error) { return "(module)\n", nil },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1481,7 +1509,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				modes: map[string]fs.FileMode{natsCopy: 0o640},
 			},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1494,7 +1522,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when the controller made its key beside NATS, the plan has the copy for NATS",
 			host: host{files: natsReady},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1507,7 +1535,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when the controller did not make its key yet, the plan has no copy",
 			host: host{files: map[string]string{natsCert: "c"}},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1527,7 +1555,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				return []byte("cred"), nil
 			},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
@@ -1536,7 +1564,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		{
 			name: "when the install of a new host would take a step, the plan has it",
 			host: newHost,
-			in:   install.GetInput{Components: all, Binary: bin},
+			in:   install.GetInput{Components: all},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.covers(newHost, install.UpdateInput{
@@ -1548,7 +1576,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name: "when the install of a running host would take a step, the plan has it",
 			host: running,
 			in: install.GetInput{
-				Components: all, Binary: bin, Privileged: []string{"sysctl"}, Restart: true,
+				Components: all, Privileged: []string{"sysctl"}, Restart: true,
 			},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1570,7 +1598,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{install.PolicyFile: "(module)\n"},
 			},
 			policy: func() (string, error) { return "(module)\n", nil },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1585,7 +1613,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{install.AgentConfig: agentYAML},
 				modes: map[string]fs.FileMode{install.AgentConfig: 0o644},
 			},
-			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1597,7 +1625,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name:   "when AppArmor is enabled and the profile is not loaded, the plan loads it",
 			host:   host{ping: "0 10", apparmor: "on"},
 			policy: func() (string, error) { return "(module)\n", nil },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1609,7 +1637,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name:   "when the list of AppArmor profiles cannot be read, the plan is an error",
 			host:   host{ping: "0 10", apparmor: "badlist"},
 			policy: func() (string, error) { return "(module)\n", nil },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
 			},
@@ -1618,7 +1646,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name:   "when the profile cannot be written, the plan is the error",
 			host:   host{ping: "0 10", apparmor: "on"},
 			policy: func() (string, error) { return "", errBoom },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
 			},
@@ -1626,7 +1654,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		{
 			name: "when the store of SELinux cannot be read, it is an error",
 			host: host{ping: "0 10", selinux: "badstore"},
-			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:   install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
@@ -1635,7 +1663,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			name:   "when the module cannot be made, it is the error",
 			host:   host{ping: "0 10", selinux: "on"},
 			policy: func() (string, error) { return "", errBoom },
-			in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:     install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
 			},
@@ -1648,7 +1676,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				modes:   map[string]fs.FileMode{install.BinarySum: 0o644},
 				missing: map[string]bool{"user:root": true},
 			},
-			in: install.GetInput{Components: all, Binary: bin},
+			in: install.GetInput{Components: all},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1664,7 +1692,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				modes:   map[string]fs.FileMode{install.BinarySum: 0o644},
 				missing: map[string]bool{"root": true},
 			},
-			in: install.GetInput{Components: all, Binary: bin},
+			in: install.GetInput{Components: all},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1679,7 +1707,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{install.BinarySum: binSum},
 				modes: map[string]fs.FileMode{install.BinarySum: 0o644},
 			},
-			in: install.GetInput{Components: all, Binary: bin},
+			in: install.GetInput{Components: all},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -1694,7 +1722,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				return nil, errBoom
 			},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
@@ -1703,18 +1731,26 @@ func (s *LinuxPublicTestSuite) TestGet() {
 		{
 			name: "when the group of the agent is new and the store of SELinux cannot be read, it is an error",
 			host: host{ping: "0 10", selinux: "badstore", missing: map[string]bool{"osapi": true}},
-			in:   install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in:   install.GetInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
 		},
 		{
-			name: "when the binary is not there, it is an error",
-			in: install.GetInput{
-				Components: []install.Component{install.NATS}, Binary: "/nosuch",
-			},
+			name:       "when the binary that runs is not there, it is an error",
+			executable: func() (string, error) { return "/nosuch", nil },
+			in:         install.GetInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read the binary")
+			},
+		},
+		{
+			name:       "when the binary that runs cannot be found, it is an error",
+			executable: func() (string, error) { return "", errBoom },
+			in:         install.GetInput{Components: []install.Part{install.NATS}},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "find the binary that runs")
 			},
 		},
 	}
@@ -1726,7 +1762,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			fails = append(fails, getRow{
 				name: "when " + name + " fails for " + string(c) + ", it is the error",
 				host: host{ping: "0 10", fail: map[string]error{name: errBoom}},
-				in:   install.GetInput{Components: []install.Component{c}, Binary: bin},
+				in:   install.GetInput{Components: []install.Part{c}},
 				validateFunc: func(_ install.Result, _ *calls, err error) {
 					if name == "sysctl.get" && c != install.Agent {
 						s.NoError(err)
@@ -1748,7 +1784,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			failAgain: map[string]error{"user.list:": errBoom},
 		},
 		policy: func() (string, error) { return "(module)\n", nil },
-		in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		in:     install.GetInput{Components: []install.Part{install.Agent}},
 		validateFunc: func(_ install.Result, _ *calls, err error) {
 			s.ErrorIs(err, errBoom)
 		},
@@ -1761,7 +1797,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			failAgain: map[string]error{"user.list:": errBoom},
 		},
 		policy: func() (string, error) { return "(module)\n", nil },
-		in:     install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+		in:     install.GetInput{Components: []install.Part{install.Agent}},
 		validateFunc: func(_ install.Result, _ *calls, err error) {
 			s.ErrorIs(err, errBoom)
 		},
@@ -1781,7 +1817,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{
-				Components: []install.Component{install.Controller}, Binary: bin,
+				Components: []install.Part{install.Controller},
 			},
 		},
 		{
@@ -1795,7 +1831,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				failAgain: map[string]error{"user.list:": errBoom},
 			},
 			in: install.GetInput{
-				Components: []install.Component{install.Agent}, Binary: bin,
+				Components: []install.Part{install.Agent},
 				Privileged: []string{"sysctl"},
 			},
 		},
@@ -1806,21 +1842,21 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files:     map[string]string{install.AgentConfig: agentYAML},
 				failAgain: map[string]error{"user.list:": errBoom},
 			},
-			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
 		},
 		{
 			what: "the service of the rescue at boot",
 			host: host{
 				ping: "0 10", fail: map[string]error{"unit.list": errBoom},
 			},
-			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
 		},
 		{
 			what: "the socket of the broker",
 			host: host{
 				ping: "0 10", failAgain: map[string]error{"unit.list:": errBoom},
 			},
-			in: install.GetInput{Components: []install.Component{install.Agent}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.Agent}},
 		},
 	} {
 		fails = append(fails, getRow{
@@ -1841,7 +1877,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				modes:     map[string]fs.FileMode{install.BinarySum: 0o644},
 				failAgain: map[string]error{name + ":": errBoom},
 			},
-			in: install.GetInput{Components: []install.Component{install.NATS}, Binary: bin},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
 			},
@@ -1854,6 +1890,9 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			}
 			if tc.readFile != nil {
 				defer install.SetReadFile(tc.readFile)()
+			}
+			if tc.executable != nil {
+				defer install.SetExecutable(tc.executable)()
 			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Get, p, tc.in)
@@ -1882,7 +1921,7 @@ func (s *LinuxPublicTestSuite) covers(
 }
 
 func (s *LinuxPublicTestSuite) TestDelete() {
-	all := []install.Component{install.NATS, install.Controller, install.Agent}
+	all := []install.Part{install.NATS, install.Controller, install.Agent}
 	tests := []deleteRow{
 		{
 			name: "when it purges each component, it removes the units, the files and the state",
@@ -1908,7 +1947,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		},
 		{
 			name: "when it does not purge, the configs and the state stay",
-			in:   install.DeleteInput{Components: []install.Component{install.NATS}},
+			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.Equal(calls{"unit.remove:nats"}, *got)
@@ -1917,7 +1956,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the module of SELinux is loaded, it removes it and its file",
 			host: host{selinux: "loaded"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.has(got, "semodule-r:osapi", "file.undeploy:"+install.PolicyFile)
@@ -1929,7 +1968,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the module of SELinux is not loaded, it removes only its file",
 			host: host{selinux: "on"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.NotContains([]string(*got), "semodule-r:osapi")
@@ -1939,7 +1978,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the store of SELinux cannot be read, it is an error",
 			host: host{selinux: "badstore"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /var/lib/selinux/minimum/active/modules")
 			},
@@ -1947,7 +1986,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when semodule does not remove the module, it is the error",
 			host: host{selinux: "loaded", fail: map[string]error{"semodule-r": errBoom}},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "semodule -r osapi: boom")
 			},
@@ -1955,7 +1994,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the profile of AppArmor is loaded, it unloads it and removes its file",
 			host: host{apparmor: "loaded"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.before(
@@ -1971,7 +2010,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the profile of AppArmor is not loaded, it removes only its file",
 			host: host{apparmor: "on"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)
 				s.NotContains([]string(*got), "apparmor_parser-R:"+install.ProfileFile)
@@ -1981,7 +2020,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when the list of AppArmor profiles cannot be read, the uninstall is an error",
 			host: host{apparmor: "badlist"},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "read /sys/kernel/security/apparmor/profiles")
 			},
@@ -1989,7 +2028,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when apparmor_parser does not unload the profile, it is the error",
 			host: host{apparmor: "loaded", fail: map[string]error{"apparmor_parser-R": errBoom}},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorContains(err, "apparmor_parser -R "+install.ProfileFile+": boom")
 			},
@@ -1997,7 +2036,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 		{
 			name: "when a unit is not there, the uninstall goes on",
 			host: host{missing: map[string]bool{"unit:agent": true}},
-			in:   install.DeleteInput{Components: []install.Component{install.Agent}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{
@@ -2037,7 +2076,7 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 			"file.undeploy:/var/lib/osapi/controller/nats-auth/controller.creds": errBoom,
 		}},
 		in: install.DeleteInput{
-			Components: []install.Component{install.Controller}, Purge: true,
+			Components: []install.Part{install.Controller}, Purge: true,
 		},
 		validateFunc: func(_ install.Result, _ *calls, err error) {
 			s.ErrorIs(err, errBoom)
@@ -2077,16 +2116,16 @@ func (s *LinuxPublicTestSuite) TestWait() {
 			}
 			p, _ := s.provider(host{})
 			_, err := behavior.Call(ctx, install.Behavior, install.Update, p,
-				install.UpdateInput{Components: []install.Component{install.NATS}, Binary: bin})
+				install.UpdateInput{Components: []install.Part{install.NATS}, Binary: bin})
 			s.ErrorIs(err, install.ErrNATSNotReady)
 		})
 	}
 }
 
-func (s *LinuxPublicTestSuite) TestComponentValid() {
+func (s *LinuxPublicTestSuite) TestPartValid() {
 	tests := []struct {
 		name      string
-		component install.Component
+		component install.Part
 		want      bool
 	}{
 		{
@@ -2096,7 +2135,7 @@ func (s *LinuxPublicTestSuite) TestComponentValid() {
 		},
 		{
 			name:      "when the component is not one that osapi installs, it is not valid",
-			component: install.Component("web"),
+			component: install.Part("web"),
 			want:      false,
 		},
 	}

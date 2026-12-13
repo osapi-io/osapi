@@ -22,27 +22,28 @@ package install
 
 import "github.com/osapi-io/osapi/internal/secret"
 
-// Component is a part of osapi that the install puts on a host as a
-// service.
-type Component string
+// Part is a component of osapi that the install puts on a host as a
+// service: nats, controller or agent. Its schema in the spec is Part, as
+// Component is the component of a certificate of the PKI API.
+type Part string
 
 // The components, in the order that the install makes them.
 const (
 	// NATS is the NATS server.
-	NATS Component = "nats"
+	NATS Part = "nats"
 	// Controller is the controller.
-	Controller Component = "controller"
+	Controller Part = "controller"
 	// Agent is the agent, with its root broker and its rescue.
-	Agent Component = "agent"
+	Agent Part = "agent"
 )
 
 // Values are the components, in the order that the install makes them.
-func (Component) Values() []Component {
-	return []Component{NATS, Controller, Agent}
+func (Part) Values() []Part {
+	return []Part{NATS, Controller, Agent}
 }
 
 // Valid reports whether c is one of the values.
-func (c Component) Valid() bool {
+func (c Part) Valid() bool {
 	for _, v := range c.Values() {
 		if c == v {
 			return true
@@ -54,7 +55,7 @@ func (c Component) Valid() bool {
 
 // UpdateInput is what osapi install puts on the host.
 type UpdateInput struct {
-	Components        []Component       `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                     telemetry:"attr"`
+	Components        []Part            `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                     telemetry:"attr"`
 	Binary            string            `json:"binary"                        validate:"required,startswith=/"                        doc:"The absolute path of the osapi binary that each unit runs"`
 	Join              secret.Value      `json:"join,omitempty"                validate:"omitempty,no_linebreak"                       doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
 	Privileged        []string          `json:"privileged,omitempty"          validate:"omitempty,dive,min=1,max=64"                  doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
@@ -67,27 +68,28 @@ type UpdateInput struct {
 	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                           doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
 }
 
-// GetInput names the components whose install to read.
+// GetInput names the components whose install to read. The plan reads the
+// binary that runs.
 type GetInput struct {
-	Components []Component `json:"components"           validate:"required,min=1,dive,enum"    doc:"The components to read: nats, controller and agent"`
-	Binary     string      `json:"binary"               validate:"required,startswith=/"       doc:"The absolute path of the osapi binary that each unit runs"`
-	Privileged []string    `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
-	Restart    bool        `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
-	URL        string      `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	Components []Part   `json:"components"           validate:"required,min=1,dive,enum"    doc:"The components to read: nats, controller and agent"`
+	Privileged []string `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
+	Restart    bool     `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
+	URL        string   `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
 }
 
 // DeleteInput names the components to remove.
 type DeleteInput struct {
-	Components []Component `json:"components"      validate:"required,min=1,dive,enum" doc:"The components to remove: nats, controller and agent"   telemetry:"attr"`
-	Purge      bool        `json:"purge,omitempty" validate:"omitempty"                doc:"Also remove the config files and the state directories"`
+	Components []Part `json:"components"      validate:"required,min=1,dive,enum" doc:"The components to remove: nats, controller and agent"   telemetry:"attr"`
+	Purge      bool   `json:"purge,omitempty" validate:"omitempty"                doc:"Also remove the config files and the state directories"`
 }
 
 // Step is one call of a behavior that the install made, or would make.
 type Step struct {
-	Behavior string `json:"behavior" doc:"The behavior, such as service"`
-	Method   string `json:"method"   doc:"Its method, such as create"`
-	Item     string `json:"item"     doc:"What the step acts on, such as nats or /etc/osapi/nats.yaml"`
-	Changed  bool   `json:"changed"  doc:"Whether the step changed the host, or would change it in a read"`
+	_        struct{} `schema:"InstallStep"`
+	Behavior string   `                     json:"behavior" doc:"The behavior, such as service"`
+	Method   string   `                     json:"method"   doc:"Its method, such as create"`
+	Item     string   `                     json:"item"     doc:"What the step acts on, such as nats or /etc/osapi/nats.yaml"`
+	Changed  bool     `                     json:"changed"  doc:"Whether the step changed the host, or would change it in a read"`
 }
 
 // Result is what the install did, or would do.
