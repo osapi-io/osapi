@@ -21,6 +21,8 @@
 // Package command is the command behavior: run a program, or a command line
 // through /bin/sh -c, on the host, as root through the root broker. Both are
 // admin only, and run only on a host whose enabled list names command.
+//
+//nolint:goconst // the example data of the definition
 package command
 
 import (

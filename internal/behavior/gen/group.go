@@ -49,6 +49,19 @@ const hostnameDoc = "Target: _all, _any, hostname, or label (group:web.dev)."
 // jobID is the example of a response's job_id.
 const jobID = "550e8400-e29b-41d4-a716-446655440000"
 
+// The keys of the struct tags that the generated types carry.
+const (
+	tagJSON     = "json"
+	tagValidate = "validate"
+	tagDoc      = "doc"
+)
+
+// The JSON names of the fields that each result row has.
+const (
+	fieldHostname = "hostname"
+	fieldStatus   = "status"
+)
+
 // groupFile is the endpoint group of b: for each method, a request type with
 // the target and the method's input, the response with a row for each host,
 // and the method of the group. The endpoint layer makes b's spec from it.
@@ -95,10 +108,10 @@ func groupFile(
 			f.Comment(fmt.Sprintf("%s is each target host's result.", resp))
 			f.Type().Id(resp).Struct(
 				jen.Id("JobID").String().Tag(map[string]string{
-					"json": "job_id,omitempty", "validate": "uuid", "example": jobID,
-					"doc": "The job ID used to process this request.",
+					tagJSON: "job_id,omitempty", tagValidate: "uuid", "example": jobID,
+					tagDoc: "The job ID used to process this request.",
 				}),
-				jen.Id("Results").Index().Id(rowName).Tag(map[string]string{"json": "results"}),
+				jen.Id("Results").Index().Id(rowName).Tag(map[string]string{tagJSON: "results"}),
 			)
 			f.Line()
 		}
@@ -234,8 +247,8 @@ func requestFields(
 ) []jen.Code {
 	out := []jen.Code{
 		jen.Id("Hostname").String().Tag(map[string]string{
-			"json": "hostname", "in": "path", "param": "Hostname",
-			"validate": "required,min=1,valid_target", "doc": hostnameDoc,
+			tagJSON: fieldHostname, "in": "path", "param": "Hostname",
+			tagValidate: "required,min=1,valid_target", tagDoc: hostnameDoc,
 			"flag": "target", "short": "T",
 		}),
 	}
@@ -247,8 +260,8 @@ func requestFields(
 		if !fld.IsExported() || name == "" || behavior.SetByBefore(fld) {
 			continue
 		}
-		tags := map[string]string{"json": fld.Tag.Get("json")}
-		for _, k := range []string{"validate", "doc", "example", "default", "pattern"} {
+		tags := map[string]string{tagJSON: fld.Tag.Get(tagJSON)}
+		for _, k := range []string{tagValidate, tagDoc, "example", "default", "pattern"} {
 			if v, ok := fld.Tag.Lookup(k); ok {
 				tags[k] = v
 			}
@@ -272,7 +285,7 @@ func requestFields(
 		f.Type().Id(name).Struct(body...)
 		f.Line()
 		out = append(out, jen.Id("Body").Id(name).Tag(map[string]string{
-			"in": "body", "validate": "required",
+			"in": "body", tagValidate: "required",
 		}))
 	}
 
@@ -295,7 +308,7 @@ func paramName(
 		for i := range o.In.NumField() {
 			fld := o.In.Field(i)
 			if jsontag.Name(fld) == name {
-				return fld.Tag.Get("validate") + "\x00" + fld.Tag.Get("pattern")
+				return fld.Tag.Get(tagValidate) + "\x00" + fld.Tag.Get("pattern")
 			}
 		}
 
@@ -324,22 +337,22 @@ func rowType(
 
 	fields := []jen.Code{
 		jen.Id("Hostname").String().Tag(map[string]string{
-			"json": "hostname", "doc": "Hostname of the agent that produced this result.",
+			tagJSON: fieldHostname, tagDoc: "Hostname of the agent that produced this result.",
 		}),
 		jen.Id("Status").Qual(typesPath, "RowStatus").Tag(map[string]string{
-			"json": "status", "doc": "The status of the operation for this host.",
+			tagJSON: fieldStatus, tagDoc: "The status of the operation for this host.",
 		}),
 	}
 	for i := range elem.NumField() {
 		fld := elem.Field(i)
 		name := jsontag.Name(fld)
-		if !fld.IsExported() || name == "" || name == "hostname" || name == "status" ||
+		if !fld.IsExported() || name == "" || name == fieldHostname || name == fieldStatus ||
 			name == "error" {
 			continue
 		}
-		tags := map[string]string{"json": name + ",omitempty"}
-		if v, ok := fld.Tag.Lookup("doc"); ok {
-			tags["doc"] = v
+		tags := map[string]string{tagJSON: name + ",omitempty"}
+		if v, ok := fld.Tag.Lookup(tagDoc); ok {
+			tags[tagDoc] = v
 		}
 		fields = append(fields, jen.Id(fld.Name).Add(optional(fld.Type)).Tag(tags))
 	}
@@ -347,7 +360,7 @@ func rowType(
 	// empty string included, where omitempty would drop it; the schema is
 	// the same.
 	fields = append(fields, jen.Id("Error").Op("*").String().Tag(map[string]string{
-		"json": "error,omitempty", "doc": "Error message if the agent failed.",
+		tagJSON: "error,omitempty", tagDoc: "Error message if the agent failed.",
 	}))
 
 	return fields, b.TypeName() + elem.Name()

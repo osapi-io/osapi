@@ -24,6 +24,8 @@
 // osapi runs under NoNewPrivileges, and the domain and the profile of the
 // agent. One model of what the agent does gives both, so that the two
 // policies let the agent do the same things. Both are in enforce mode.
+//
+//nolint:goconst // the rules of the policy
 package securitypolicy
 
 import (
