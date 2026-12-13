@@ -62,6 +62,10 @@ type breaksInput struct {
 	Body breaksBody `validate:"omitempty"`
 }
 
+type breaksOr struct {
+	URL string `validate:"omitempty,startswith=nats://|startswith=tls://"`
+}
+
 type breaksItems struct {
 	Names []string          `validate:"omitempty,dive,max=3"`
 	Vars  map[string]string `validate:"omitempty,dive,no_linebreak"`
@@ -97,6 +101,11 @@ func (s *ValidationPublicTestSuite) TestBreaks() {
 			name: "when fields break rules, each is named with its Go path",
 			in:   breaksInput{Name: "abcd", Body: breaksBody{Target: "abcd"}},
 			want: []string{"Name:max", "Body.Target:max"},
+		},
+		{
+			name: "when a field breaks an OR of rules with a parameter, its first rule is named",
+			in:   breaksOr{URL: "https://nats.example.com"},
+			want: []string{"URL:startswith"},
 		},
 		{
 			name: "when an item of a list or a map breaks a rule, the rule of the field is named",
