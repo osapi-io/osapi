@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
@@ -65,6 +66,8 @@ type FollowPublicTestSuite struct {
 	// provider before the row.
 	spans    *tracetest.SpanRecorder
 	previous trace.TracerProvider
+	// current is the current key of a row of TestTake.
+	current ed25519.PublicKey
 }
 
 func TestFollowPublicTestSuite(t *testing.T) {
@@ -111,6 +114,15 @@ func (s *FollowPublicTestSuite) key() (ed25519.PublicKey, ed25519.PrivateKey) {
 	s.Require().NoError(err)
 
 	return pub, priv
+}
+
+// endorse writes the endorsement of next, as a rotation record that the
+// current key signs and that names next leaves it.
+func (s *FollowPublicTestSuite) endorse(
+	next ed25519.PublicKey,
+) {
+	s.Require().NoError(avfs.WriteFile(s.fs, nextFile+".endorsed",
+		[]byte(pki.FingerprintOf(next)), 0o644))
 }
 
 // pemOf is the PEM file of key.
@@ -319,10 +331,11 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			},
 		},
 		{
-			name: "when it has the next key already, nothing changes",
+			name: "when it has the next key already, endorsed, nothing changes",
 			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
 				next, _ := s.key()
 				keys.SetNextControllerPublicKey(next)
+				s.endorse(next)
 				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
@@ -330,6 +343,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
 				s.NotNil(keys.NextControllerPublicKey())
 				s.NoFileExists(nextFile)
+				s.Empty(s.spans.Ended())
 			},
 		},
 		{
@@ -409,6 +423,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
+				s.endorse(next)
 				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
 				rec.Sign(nextPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
@@ -432,6 +447,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
+				s.endorse(next)
 				f.FS = failing(s.fs, avfs.FnRename)
 				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
 				rec.Sign(nextPriv)
@@ -447,6 +463,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
+				s.endorse(next)
 				f.FS = failing(s.fs, avfs.FnRemove)
 				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
 				rec.Sign(nextPriv)
@@ -488,56 +505,252 @@ func (s *FollowPublicTestSuite) TestFollow() {
 	}
 }
 
+// takePass is one pass of Follow after a take: its time after the take, and
+// the record that it reads: of the current key with no rotation (""), a
+// rotation to the taken key ("taken") or to another key ("other"), or the
+// switch to the taken key ("switch") or to the other key ("otherswitch").
+type takePass struct {
+	after  time.Duration
+	record string
+}
+
 func (s *FollowPublicTestSuite) TestTake() {
 	tests := []struct {
 		name string
 		// key is the key that the controller sends, or nil for a new one.
 		key ed25519.PublicKey
-		// failFS is the call of the file system that fails, or 0.
-		failFS avfs.FnVFS
-		// next is whether an earlier controller left a next key.
-		next         bool
+		// fail is the file system of the row with a call that fails, or nil.
+		fail func(avfs.VFS) avfs.VFS
+		// stale is whether an earlier controller left a next key.
+		stale bool
+		// restart follows with a new follower, which loads the files that
+		// the take left, as a start of NATS after the take does.
+		restart bool
+		// endorse writes an endorsement of the other key after the take, as
+		// a rotation record that named it left, when it is "other".
+		endorse string
+		// passes are the passes of Follow after the take.
+		passes       []takePass
 		validateFunc func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry)
 	}{
 		{
-			name: "when the controller sends its key, it is the current key, with an audit entry of its fingerprint",
+			name: "when the controller sends its key, it is the next key, with an audit entry of its fingerprint",
 			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
 				s.Require().NoError(err)
-				s.Equal(key, f.Keys.ControllerPublicKey())
-				data, err := os.ReadFile(f.CurrentFile)
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.NextFile)
 				s.Require().NoError(err)
 				s.Equal(pemOf(key), data)
 				name, path := s.spanOf()
 				s.Equal("controller_key.take", name)
-				s.Equal(f.CurrentFile, path)
+				s.Equal(f.NextFile, path)
 				s.Require().Len(entries, 1)
 				e := entries[0]
 				s.Equal(audit.ActorSystem, e.Actor)
 				s.Equal("nats", e.User)
 				s.Equal("controller_key.take", e.Action)
 				s.Equal("controller-key", e.Target)
-				s.Equal("file="+f.CurrentFile+" key="+pki.FingerprintOf(key)+" machine=m-2",
+				s.Equal("file="+f.NextFile+" key="+pki.FingerprintOf(key)+" machine=m-2",
 					e.RequestSummary)
+				s.NotContains(e.RequestSummary, strings.TrimSpace(string(pemOf(key))))
 			},
 		},
 		{
-			name: "when an earlier controller left a next key, it goes",
-			next: true,
+			name: "when the controller sends its key, the current key stays",
 			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
-				s.Equal(key, f.Keys.ControllerPublicKey())
-				s.Nil(f.Keys.NextControllerPublicKey())
-				s.NoFileExists(f.NextFile)
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
+				data, err := os.ReadFile(f.CurrentFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(s.current), data)
+				s.NotEqual(key, f.Keys.ControllerPublicKey())
 			},
 		},
 		{
-			name:   "when the next key does not go, the key is not taken",
-			next:   true,
-			failFS: avfs.FnRemove,
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
+			name:  "when an earlier controller left a next key, the key replaces it",
+			stale: true,
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(key), data)
+			},
+		},
+		{
+			name:   "when no record names a rotation yet, the taken key stays across passes",
+			passes: []takePass{{after: 10 * time.Second}, {after: 20 * time.Second}},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(key), data)
+			},
+		},
+		{
+			name: "when the record of the rotation to the taken key comes, the rotation follows",
+			passes: []takePass{
+				{after: 10 * time.Second},
+				{after: 20 * time.Second, record: "taken"},
+				{after: 30 * time.Second, record: "switch"},
+			},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.ControllerPublicKey())
+				data, err := os.ReadFile(f.CurrentFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(key), data)
+				s.NoFileExists(f.NextFile + ".taken")
+				s.NoFileExists(f.NextFile + ".endorsed")
+				actions := make([]string, 0, len(entries))
+				for _, e := range entries {
+					actions = append(actions, e.Action)
+				}
+				s.Equal([]string{
+					"controller_key.take", "controller_key.next.endorse", "controller_key.switch",
+				}, actions)
+				for _, e := range entries {
+					s.NotContains(e.RequestSummary, strings.TrimSpace(string(pemOf(key))))
+				}
+			},
+		},
+		{
+			name: "when a rotation record names a new key, the keep path endorses it and the switch follows",
+			passes: []takePass{
+				{after: 10 * time.Second, record: "other"},
+				{after: 20 * time.Second, record: "otherswitch"},
+			},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				now := f.Keys.ControllerPublicKey()
+				s.NotEqual(s.current, now)
+				s.NotEqual(key, now)
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
+				s.NoFileExists(f.NextFile + ".endorsed")
+			},
+		},
+		{
+			name: "when a rotation that names the taken key ends with no switch, the drop removes its endorsement",
+			passes: []takePass{
+				{after: 10 * time.Second, record: "taken"},
+				{after: 20 * time.Second},
+			},
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
+				s.NoFileExists(f.NextFile + ".endorsed")
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
+			},
+		},
+		{
+			name:    "when the endorsement names another key, the switch of the taken key does not happen",
+			endorse: "other",
+			passes:  []takePass{{after: 10 * time.Second, record: "switch"}},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name:   "when the grace ends with no record of a rotation, the taken key goes",
+			passes: []takePass{{after: time.Hour + time.Second}},
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
+				s.NoFileExists(f.NextFile + ".taken")
+			},
+		},
+		{
+			name:   "when a record names a different next key, it replaces the taken key",
+			passes: []takePass{{after: 10 * time.Second, record: "other"}},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				next := f.Keys.NextControllerPublicKey()
+				s.NotNil(next)
+				s.NotEqual(key, next)
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(next), data)
+				s.NoFileExists(f.NextFile + ".taken")
+			},
+		},
+		{
+			name:   "when a taken key signs a switch to itself, the current key stays",
+			passes: []takePass{{after: 10 * time.Second, record: "switch"}},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.CurrentFile)
+				s.Require().NoError(err)
+				s.Equal(pemOf(s.current), data)
+			},
+		},
+		{
+			name: "when the endorsement of the taken key does not write, it does not switch",
+			fail: func(v avfs.VFS) avfs.VFS { return failingTo(v, ".endorsed") },
+			passes: []takePass{
+				{
+					after:  10 * time.Second,
+					record: "taken",
+				},
+				{after: 20 * time.Second, record: "switch"},
+			},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name:    "when NATS starts again within the grace, the taken key stays",
+			restart: true,
+			passes:  []takePass{{after: 30 * time.Minute}},
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.NextControllerPublicKey())
+				s.FileExists(f.NextFile)
+			},
+		},
+		{
+			name:    "when NATS starts again, the grace counts from the take",
+			restart: true,
+			passes:  []takePass{{after: time.Hour + time.Second}},
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
+				s.NoFileExists(f.NextFile + ".taken")
+			},
+		},
+		{
+			name:  "when the time of the take does not write, the next file keeps the stale key",
+			stale: true,
+			fail:  func(v avfs.VFS) avfs.VFS { return failingTo(v, ".taken") },
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
 				s.Error(err)
-				s.Nil(f.Keys.ControllerPublicKey())
-				s.Empty(entries)
+				s.NotEqual(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.NotEqual(pemOf(key), data)
+				s.NoFileExists(f.NextFile + ".taken")
+			},
+		},
+		{
+			name:  "when the key does not write after its time, the time goes",
+			stale: true,
+			fail:  func(v avfs.VFS) avfs.VFS { return failingTo(v, "controller.next.pub") },
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Error(err)
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.NotEqual(pemOf(key), data)
+				s.NoFileExists(f.NextFile + ".taken")
 			},
 		},
 		{
@@ -545,17 +758,22 @@ func (s *FollowPublicTestSuite) TestTake() {
 			key:  ed25519.PublicKey("short"),
 			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
 				s.ErrorIs(err, controllerkey.ErrKeySize)
-				s.Nil(f.Keys.ControllerPublicKey())
-				s.NoFileExists(f.CurrentFile)
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
 				s.Empty(entries)
 			},
 		},
 		{
-			name:   "when the file does not write, the key is not taken",
-			failFS: avfs.FnRename,
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
+			name:  "when the file does not write, the key is not taken and the stale next stays",
+			stale: true,
+			fail:  func(v avfs.VFS) avfs.VFS { return failing(v, avfs.FnRename) },
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
 				s.Error(err)
-				s.Nil(f.Keys.ControllerPublicKey())
+				s.NotEqual(key, f.Keys.NextControllerPublicKey())
+				data, err := os.ReadFile(f.NextFile)
+				s.Require().NoError(err)
+				s.NotEqual(pemOf(key), data)
+				s.Equal(s.current, f.Keys.ControllerPublicKey())
 				s.Empty(entries)
 			},
 		},
@@ -568,10 +786,24 @@ func (s *FollowPublicTestSuite) TestTake() {
 			dir := s.T().TempDir()
 			f := s.follower(pki.New(osfs.NewWithNoIdm(), dir, "nats"))
 			f.FS = osfs.NewWithNoIdm()
-			if tc.failFS != 0 {
-				f.FS = failing(f.FS, tc.failFS)
-			}
 			f.CurrentFile = filepath.Join(dir, "controller.pub")
+			f.NextFile = filepath.Join(dir, "controller.next.pub")
+			f.TakeGrace = time.Hour
+			start := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+			now := start
+			f.Now = func() time.Time { return now }
+			var currentPriv ed25519.PrivateKey
+			s.current, currentPriv = s.key()
+			s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(s.current), 0o644))
+			f.Keys.SetControllerPublicKey(s.current)
+			if tc.stale {
+				old, _ := s.key()
+				s.Require().NoError(os.WriteFile(f.NextFile, pemOf(old), 0o644))
+				f.Keys.SetNextControllerPublicKey(old)
+			}
+			if tc.fail != nil {
+				f.FS = tc.fail(f.FS)
+			}
 			f.Pending.Dir = dir
 			f.Pending.User = "nats"
 			var entries []audit.Entry
@@ -582,18 +814,38 @@ func (s *FollowPublicTestSuite) TestTake() {
 					return nil
 				}).AnyTimes()
 			f.Audit = writer
-			key := tc.key
+			key, keyPriv := tc.key, ed25519.PrivateKey(nil)
 			if key == nil {
-				key, _ = s.key()
-			}
-			// The next key of an earlier controller, which the take removes.
-			f.NextFile = filepath.Join(dir, "controller.next.pub")
-			if tc.next {
-				old, _ := s.key()
-				s.Require().NoError(os.WriteFile(f.NextFile, pemOf(old), 0o644))
-				f.Keys.SetNextControllerPublicKey(old)
+				key, keyPriv = s.key()
 			}
 			err := f.Take(context.Background(), key, "m-2")
+			if tc.restart {
+				f.Keys = pki.New(osfs.NewWithNoIdm(), dir, "nats")
+				s.Require().NoError(f.Load())
+			}
+			other, otherPriv := s.key()
+			if tc.endorse == "other" {
+				s.Require().NoError(os.WriteFile(f.NextFile+".endorsed",
+					[]byte(pki.FingerprintOf(other)), 0o644))
+			}
+			for i, p := range tc.passes {
+				now = start.Add(p.after)
+				rec := pki.ControllerKeyRecord{Serial: uint64(i + 1), Current: s.current}
+				signer := currentPriv
+				switch p.record {
+				case "taken":
+					rec.Next = key
+				case "other":
+					rec.Next = other
+				case "switch":
+					rec.Current, signer = key, keyPriv
+				case "otherswitch":
+					rec.Current, signer = other, otherPriv
+				}
+				rec.Sign(signer)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+				f.Follow(context.Background())
+			}
 			tc.validateFunc(err, f, key, entries)
 		})
 	}

@@ -258,14 +258,14 @@ func (s *TakePublicTestSuite) TestReply() {
 	taken := func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 		s.Empty(reply.Error)
 		s.Equal(pki.FingerprintOf(key), reply.Fingerprint)
-		s.Equal(ed25519.PublicKey(key), t.Follower.Keys.ControllerPublicKey())
+		s.Equal(ed25519.PublicKey(key), t.Follower.Keys.NextControllerPublicKey())
 	}
 	refused := func(want string) func(controllerkey.Taker, pki.ControllerKeyReply) {
 		return func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 			s.Equal(want, reply.Error)
 			s.Empty(reply.Fingerprint)
-			s.Nil(t.Follower.Keys.ControllerPublicKey())
-			s.NoFileExists(t.Follower.CurrentFile)
+			s.Nil(t.Follower.Keys.NextControllerPublicKey())
+			s.NoFileExists(t.Follower.NextFile)
 			s.Empty(s.entries)
 		}
 	}
@@ -341,9 +341,9 @@ func (s *TakePublicTestSuite) TestReply() {
 				data := scoped()
 				first, _ := t.Reply(context.Background(), data, s.inbox)
 				s.Empty(first.Error)
-				t.Follower.Keys.SetControllerPublicKey(nil)
+				t.Follower.Keys.SetNextControllerPublicKey(nil)
 				s.entries = nil
-				s.Require().NoError(os.Remove(t.Follower.CurrentFile))
+				s.Require().NoError(os.Remove(t.Follower.NextFile))
 
 				return data
 			},
@@ -564,7 +564,7 @@ func (s *TakePublicTestSuite) TestReply() {
 			},
 			validateFunc: func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 				s.Contains(reply.Error, "the used credentials do not read")
-				s.Nil(t.Follower.Keys.ControllerPublicKey())
+				s.Nil(t.Follower.Keys.NextControllerPublicKey())
 			},
 		},
 		{
@@ -603,8 +603,8 @@ func (s *TakePublicTestSuite) TestReply() {
 			},
 			validateFunc: func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 				s.Contains(reply.Error, "the used credential is not kept")
-				s.Nil(t.Follower.Keys.ControllerPublicKey())
-				s.NoFileExists(t.Follower.CurrentFile)
+				s.Nil(t.Follower.Keys.NextControllerPublicKey())
+				s.NoFileExists(t.Follower.NextFile)
 				s.NoFileExists(t.UsedFile)
 			},
 		},

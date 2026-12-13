@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"time"
 
 	"github.com/avfs/avfs"
 
@@ -74,6 +75,12 @@ type Follower struct {
 	Pending audit.Pending
 	// Audit writes the audit entries of Pending after each write, or is nil.
 	Audit audit.Writer
+	// TakeGrace is how long a next key that Take kept stays while no
+	// signed record names a rotation, or 0 for a process that takes no
+	// key, such as an agent.
+	TakeGrace time.Duration
+	// Now is the clock. Nil is time.Now.
+	Now func() time.Time
 }
 
 // Load reads the current key from CurrentFile, when the follower has none,
@@ -155,7 +162,11 @@ func (f Follower) Follow(
 	switch {
 	case bytes.Equal(rec.Current, current) && rec.SignedBy(current):
 		f.takeNext(ctx, rec, next)
-	case len(next) > 0 && bytes.Equal(rec.Current, next) && rec.SignedBy(next):
+	// A next key becomes current only after a rotation record that the
+	// current key signs names it: a key that Take kept and no such record
+	// named stays the next key.
+	case len(next) > 0 && bytes.Equal(rec.Current, next) && rec.SignedBy(next) &&
+		f.endorsed(next):
 		f.switchTo(ctx, next)
 	case !bytes.Equal(rec.Current, current):
 		f.Log.Warn(
@@ -178,16 +189,23 @@ func (f Follower) takeNext(
 		if len(next) == 0 {
 			return
 		}
+		// A key that a controller on another host sent can come before the
+		// record of the rotation to it: it waits for the record, as long as
+		// TakeGrace.
+		if f.waits() {
+			return
+		}
 		// The entry names the current key file, which stays: an entry of a
 		// file that is gone is not sent.
 		if err := f.change(ctx, "controller_key.next.drop", f.CurrentFile, "",
 			func(context.Context) error {
-				err := f.FS.Remove(f.NextFile)
-				if errors.Is(err, fs.ErrNotExist) {
-					return nil
+				for _, file := range []string{f.NextFile, f.takenFile(), f.endorsedFile()} {
+					if err := f.FS.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						return err
+					}
 				}
 
-				return err
+				return nil
 			},
 		); err != nil {
 			f.Log.Warn(
@@ -201,13 +219,37 @@ func (f Follower) takeNext(
 
 		return
 	}
+	// A record that names a rotation ends the wait of a key that Take
+	// kept: it names that key, or a different one, which replaces it. Each
+	// way, the key that it names is endorsed.
+	//nolint:errcheck // a time that stays only makes a later record with no rotation wait, at most TakeGrace
+	_ = f.FS.Remove(f.takenFile())
 	if bytes.Equal(rec.Next, next) {
+		if f.endorsed(next) {
+			return
+		}
+		// A key that Take kept, which the record names now: its
+		// endorsement is a change of its own, with its entry.
+		if err := f.change(ctx, "controller_key.next.endorse", f.endorsedFile(),
+			audit.Fingerprint([]byte(pki.FingerprintOf(next))),
+			func(ctx context.Context) error {
+				return f.endorse(ctx, next)
+			},
+		); err != nil {
+			f.Log.Warn("failed to keep the endorsement of the next controller key",
+				slog.String("error", err.Error()))
+		}
+
 		return
 	}
 	if err := f.change(ctx, "controller_key.next.keep", f.NextFile,
 		audit.Fingerprint(PEM(rec.Next)),
 		func(ctx context.Context) error {
-			return Write(ctx, f.FS, f.NextFile, rec.Next, f.Mode)
+			if err := Write(ctx, f.FS, f.NextFile, rec.Next, f.Mode); err != nil {
+				return err
+			}
+
+			return f.endorse(ctx, rec.Next)
 		},
 	); err != nil {
 		f.Log.Warn(
@@ -244,11 +286,13 @@ func (f Follower) switchTo(
 		return
 	}
 	f.Keys.RotateControllerKey(next)
-	if err := f.FS.Remove(f.NextFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		f.Log.Warn(
-			"failed to remove the next controller key",
-			slog.String("error", err.Error()),
-		)
+	for _, file := range []string{f.NextFile, f.endorsedFile()} {
+		if err := f.FS.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			f.Log.Warn(
+				"failed to remove the next controller key",
+				slog.String("error", err.Error()),
+			)
+		}
 	}
 	f.Log.Info(
 		"the controller switched to its new key",
@@ -280,11 +324,12 @@ func (f Follower) change(
 // ErrKeySize is a controller key that is not an Ed25519 public key.
 var ErrKeySize = errors.New("the controller key is not an Ed25519 public key")
 
-// Take keeps key as the only controller key, in CurrentFile: the key that
-// a controller on a different host from NATS sends with its credential for
-// one use, from the host with machineID. It removes the next key of an
-// earlier controller, in NextFile. The follower then takes the records
-// that key signed. The write has the span and the audit entry
+// Take keeps key as the next controller key, in NextFile: the key that a
+// controller on a different host from NATS sends with its credential for
+// one use, from the host with machineID. It keeps the current key, and
+// replaces a next key that NextFile had. The controller then moves to the
+// key through the rotation of the controller's key, with a record that its
+// current key signs. The write has the span and the audit entry
 // controller_key.take, with the fingerprint of the key and the machine,
 // and never the key.
 func (f Follower) Take(
@@ -295,27 +340,83 @@ func (f Follower) Take(
 	if len(key) != ed25519.PublicKeySize {
 		return ErrKeySize
 	}
-	if err := f.Pending.Rewrite(ctx, "controller_key.take", f.CurrentFile,
+	if err := f.Pending.Rewrite(ctx, "controller_key.take", f.NextFile,
 		audit.Fingerprint(PEM(key)), "controller_key.take", "controller-key",
-		"file="+f.CurrentFile+" key="+pki.FingerprintOf(key)+" machine="+machineID,
+		"file="+f.NextFile+" key="+pki.FingerprintOf(key)+" machine="+machineID,
 		func(ctx context.Context) error {
-			if err := Write(ctx, f.FS, f.CurrentFile, key, f.Mode); err != nil {
+			// The time goes first, so a key that did not write leaves no
+			// time, and a key with no time is not on the disk.
+			if err := atomicfile.Write(ctx, f.FS, f.takenFile(),
+				[]byte(f.now().UTC().Format(time.RFC3339Nano)), f.Mode); err != nil {
 				return err
 			}
-			err := f.FS.Remove(f.NextFile)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
+			if err := Write(ctx, f.FS, f.NextFile, key, f.Mode); err != nil {
+				//nolint:errcheck // the take fails in any case; a time that stays keeps the stale next key at most TakeGrace
+				_ = f.FS.Remove(f.takenFile())
+
+				return err
 			}
 
-			return err
+			return nil
 		}); err != nil {
 		return err
 	}
 	f.Pending.Send(ctx, f.Audit)
-	f.Keys.SetControllerPublicKey(key)
-	f.Keys.SetNextControllerPublicKey(nil)
+	f.Keys.SetNextControllerPublicKey(key)
 
 	return nil
+}
+
+// takenFile is the file of the time when Take kept the next key, beside
+// NextFile.
+func (f Follower) takenFile() string {
+	return f.NextFile + ".taken"
+}
+
+// endorsedFile is the file of the fingerprint of the next key that a
+// rotation record that the current key signs named, beside NextFile.
+func (f Follower) endorsedFile() string {
+	return f.NextFile + ".endorsed"
+}
+
+// endorse keeps next as the key that a rotation record that the current
+// key signs named.
+func (f Follower) endorse(
+	ctx context.Context,
+	next ed25519.PublicKey,
+) error {
+	return atomicfile.Write(ctx, f.FS, f.endorsedFile(), []byte(pki.FingerprintOf(next)), f.Mode)
+}
+
+// endorsed is whether a rotation record that the current key signs named
+// next. No file, or the file of another key, is not.
+func (f Follower) endorsed(
+	next ed25519.PublicKey,
+) bool {
+	data, err := avfs.ReadFile(f.FS, f.endorsedFile())
+
+	return err == nil && string(data) == pki.FingerprintOf(next)
+}
+
+// waits is whether the next key is one that Take kept less than TakeGrace
+// ago, which waits for the record of the rotation to it.
+func (f Follower) waits() bool {
+	data, err := avfs.ReadFile(f.FS, f.takenFile())
+	if err != nil {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339Nano, string(data))
+
+	return err == nil && f.now().Before(at.Add(f.TakeGrace))
+}
+
+// now is the time of the clock of f.
+func (f Follower) now() time.Time {
+	if f.Now == nil {
+		return time.Now()
+	}
+
+	return f.Now()
 }
 
 // PEM is key as a PEM public key, the content of a key file.
