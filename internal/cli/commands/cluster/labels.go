@@ -1,0 +1,180 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"net"
+	"slices"
+	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
+)
+
+// joined is a host of the file that had an agent before the run, and its
+// open connection.
+type joined struct {
+	Host
+	sh Shell
+}
+
+// setLabels gives the agent of each host of hosts the labels of the file,
+// in the config that the controller keeps for the agent and signs. The
+// agent applies it at once, with no restart, also when its build is the
+// same. Each host names its agent; two hosts with one name are an error,
+// and the agent of the name must have the address of its host. It reads
+// the config of each agent, and writes it only when its labels differ.
+func setLabels(
+	ctx context.Context,
+	d Deps,
+	f File,
+	token string,
+	controller *host,
+	hosts []joined,
+) error {
+	if len(hosts) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(hosts))
+	by := map[string]string{}
+	for _, h := range hosts {
+		res, err := run(ctx, h.sh, h.Address, []string{"hostname"}, nil)
+		if err != nil {
+			return err
+		}
+		name := strings.TrimSpace(string(res.Stdout))
+		if other, ok := by[name]; ok {
+			return fmt.Errorf("the hosts %s and %s each name their agent %s", other, h.Address,
+				name)
+		}
+		by[name] = h.Address
+		names = append(names, name)
+	}
+	c, err := controllerClient(ctx, d, f.URL, token, controller)
+	if err != nil {
+		return err
+	}
+	for i, h := range hosts {
+		if err := setLabel(ctx, c, h, names[i]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// setLabel gives the agent name of h the labels of h, when its config has
+// others, and keeps the other keys of the config. The agent must have the
+// address of h. Its span has the host, the agent and whether the labels
+// changed.
+func setLabel(
+	ctx context.Context,
+	c *client.Client,
+	h joined,
+	name string,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.agent.labels",
+		attribute.String("osapi.host", h.Address), attribute.String("osapi.agent", name))
+	defer func() { _ = opspan.End(span, err) }()
+	var info client.AgentInfo
+	// The install restarts the controller after a new build: ask again
+	// until it answers.
+	if err := wait(ctx, func() error {
+		r, err := c.Agent.Get(ctx, name)
+		if err == nil {
+			info = r.Data
+		}
+
+		return answered(err)
+	}); err != nil {
+		return fmt.Errorf("read the agent %s: %w", name, err)
+	}
+	if err := ownedBy(ctx, info, h.Address); err != nil {
+		return err
+	}
+	r, err := c.Agent.Getconfig(ctx, name)
+	if err != nil {
+		return fmt.Errorf("read the config of the agent %s: %w", name, err)
+	}
+	cfg := r.Data
+	changed := !maps.Equal(cfg.Labels, h.Labels)
+	span.SetAttributes(attribute.Bool("osapi.changed", changed))
+	if !changed {
+		return nil
+	}
+	if _, err := c.Agent.Setconfig(ctx, name, client.AgentSetconfigInput{
+		Labels: h.Labels, MaxJobs: cfg.MaxJobs, LogLevel: cfg.LogLevel,
+		FactsInterval: cfg.FactsInterval,
+	}); err != nil {
+		return fmt.Errorf("set the labels of the agent %s: %w", name, err)
+	}
+
+	return nil
+}
+
+// lookupHost gives the addresses of a name. Tests swap it.
+var lookupHost = net.DefaultResolver.LookupHost
+
+// ownedBy is nil when the agent of info is the agent of the host at
+// address, a host or host:port of the file: the name of the host is the
+// name or the FQDN of the agent, or an address of the host is an address
+// of an interface of the agent. Addresses compare as IPs, so each form of
+// one IPv6 address matches.
+func ownedBy(
+	ctx context.Context,
+	info client.AgentInfo,
+	address string,
+) error {
+	host := address
+	if h, _, err := net.SplitHostPort(address); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if strings.EqualFold(host, info.Hostname) || strings.EqualFold(host, info.FQDN) {
+		return nil
+	}
+	ips := []string{host}
+	if net.ParseIP(host) == nil {
+		resolved, err := lookupHost(ctx, host)
+		if err != nil {
+			return fmt.Errorf("resolve the host %s, to check that the agent %s is its own: %w",
+				host, info.Hostname, err)
+		}
+		ips = resolved
+	}
+	for _, i := range info.Interfaces {
+		for _, a := range []string{i.IPv4, i.IPv6} {
+			if ip := net.ParseIP(a); ip != nil && slices.ContainsFunc(ips, func(s string) bool {
+				return ip.Equal(net.ParseIP(s))
+			}) {
+				return nil
+			}
+		}
+	}
+
+	return fmt.Errorf("the agent %s does not have the address of the host %s, which names it: "+
+		"give the host its own name", info.Hostname, address)
+}

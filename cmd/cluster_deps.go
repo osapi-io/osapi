@@ -34,6 +34,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // sshTimeout bounds the connection to a host and its handshake.
@@ -89,6 +90,9 @@ func clusterDeps() cluster.Deps {
 		Get:      download,
 		Version:  appVersion(),
 		Platform: runtime.GOOS + "/" + runtime.GOARCH,
-		Tracer:   startTracer,
+		Client: func(url string, token string, t http.RoundTripper) *client.Client {
+			return client.New(url, token, client.WithHTTPTransport(t))
+		},
+		Tracer: startTracer,
 	}
 }
