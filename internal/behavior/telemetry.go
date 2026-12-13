@@ -41,6 +41,10 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// telemetryAttr is the value of the telemetry tag of a field that the span
+// of its call records.
+const telemetryAttr = "attr"
+
 // Every method call gets the same telemetry, written here once so a behavior
 // writes none of it:
 //
@@ -108,7 +112,7 @@ func (m *Method) SpanInputs() []string {
 		switch {
 		case m.InPath(name):
 			keys = append(keys, name)
-		case f.Tag.Get("telemetry") == "attr":
+		case f.Tag.Get("telemetry") == telemetryAttr:
 			tagged = append(tagged, name)
 		}
 	}

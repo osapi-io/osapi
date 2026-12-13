@@ -331,14 +331,14 @@ func (a *Agent) reportRolledBack(
 				return err
 			}
 			_ = a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusFailed,
-				map[string]interface{}{"error": msg})
+				map[string]interface{}{eventError: msg})
 		}
 		if err := a.pending.MarkReported(id); err != nil {
 			a.logger.ErrorContext(ctx, "the report of a rollback was not marked, so it can repeat",
 				slog.String("job_id", id), slog.String("error", err.Error()))
 		}
 		_ = a.writeStatusEvent(ctx, id, types.AgentJobStatusFailed,
-			map[string]interface{}{"error": msg})
+			map[string]interface{}{eventError: msg})
 		a.logger.WarnContext(ctx, "pending change rolled back",
 			slog.String("job_id", id), slog.String("error", msg))
 	}

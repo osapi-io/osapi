@@ -41,6 +41,13 @@ var factCollectors = []string{
 // collectFactsFn collects the facts of the host (injectable for testing).
 var collectFactsFn = collectFacts
 
+// The address families of an interface, as gohai and the facts name them.
+const (
+	familyInet  = "inet"
+	familyInet6 = "inet6"
+	familyDual  = "dual"
+)
+
 // collectFacts collects the facts of the host with gohai's factCollectors,
 // until ctx ends.
 func collectFacts(
@@ -302,19 +309,19 @@ func interfacesFromGohai(
 		ni := job.NetworkInterface{Name: i.Name, MAC: i.MAC}
 		for _, a := range i.Addresses {
 			switch {
-			case a.Family == "inet" && ni.IPv4 == "":
+			case a.Family == familyInet && ni.IPv4 == "":
 				ni.IPv4 = a.Addr
-			case a.Family == "inet6" && ni.IPv6 == "":
+			case a.Family == familyInet6 && ni.IPv6 == "":
 				ni.IPv6 = a.Addr
 			}
 		}
 		switch {
 		case ni.IPv4 != "" && ni.IPv6 != "":
-			ni.Family = "dual"
+			ni.Family = familyDual
 		case ni.IPv6 != "":
-			ni.Family = "inet6"
+			ni.Family = familyInet6
 		case ni.IPv4 != "":
-			ni.Family = "inet"
+			ni.Family = familyInet
 		}
 		out = append(out, ni)
 	}
@@ -330,7 +337,7 @@ func routesFromGohai(
 ) []job.Route {
 	var out []job.Route
 	for _, r := range routes {
-		if r.Family != "inet" {
+		if r.Family != familyInet {
 			continue
 		}
 		dest, mask := r.Destination, ""

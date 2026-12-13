@@ -39,6 +39,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// stateRunning is the state of a container that runs, as docker ps gives it.
+const stateRunning = "running"
+
 // cli reads the containers through gohai's docker collector, and changes
 // them with the docker CLI. It is the same on each platform: docker answers
 // the same way on each.
@@ -139,8 +142,8 @@ func (c *cli) List(
 	}
 	list := []Entry{}
 	for _, g := range all {
-		running := g.State == "running"
-		if (state == "running" && !running) || (state == "stopped" && running) {
+		running := g.State == stateRunning
+		if (state == stateRunning && !running) || (state == "stopped" && running) {
 			continue
 		}
 		list = append(list, g)
@@ -218,7 +221,7 @@ func (c *cli) Create(
 	switch {
 	case err == nil:
 		started := false
-		if in.AutoStart && existing.State != "running" {
+		if in.AutoStart && existing.State != stateRunning {
 			if started, err = c.Start(ctx, in.Name); err != nil {
 				return Result{}, err
 			}
@@ -286,7 +289,7 @@ func (c *cli) Start(
 	if err != nil {
 		return false, err
 	}
-	if e.State == "running" {
+	if e.State == stateRunning {
 		return false, nil
 	}
 	if out, err := c.h.Exec.RunPrivilegedCmd(ctx, "docker", []string{"start", name}); err != nil {
@@ -307,7 +310,7 @@ func (c *cli) Stop(
 	if err != nil {
 		return false, err
 	}
-	if e.State != "running" {
+	if e.State != stateRunning {
 		return false, nil
 	}
 	args := []string{"stop"}
