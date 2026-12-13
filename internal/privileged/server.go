@@ -364,6 +364,9 @@ func (s *Server) step(
 		g.From.Unit(g.Step.WritePaths, g.Step.Caps, g.Step.Relaxed...),
 		append([]string{s.Binary}, behavior.PrivilegedArgs(g.Owner, g.Step.Name)...),
 		string(req.Input))
+	// The exit code of a step is the kind of its error; the exit code of a
+	// declared call is the program's own.
+	resp.Kind = kindOfExit(resp.Exit)
 	if resp.Error == "" && resp.Exit == 0 {
 		if resp.Truncated {
 			return withRun(resp, Response{Error: fmt.Sprintf("the step %s gave more "+
