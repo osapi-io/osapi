@@ -57,7 +57,7 @@ var (
 		sampleController,
 		sampleAgent,
 		{
-			Name:      "agent-encryption",
+			Name:      agentEncryptionName,
 			Kind:      KindEncryption,
 			Component: "agent",
 			State:     StateOK,

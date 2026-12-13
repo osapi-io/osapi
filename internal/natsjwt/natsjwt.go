@@ -67,6 +67,7 @@ func Load(
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSigningKey, err)
 	}
+	//nolint:errcheck // "" fails the check
 	if pub, _ := key.PublicKey(); !nkeys.IsValidPublicAccountKey(pub) {
 		return nil, ErrSigningKey
 	}
@@ -138,7 +139,9 @@ func NewUser() (seed []byte, public string, err error) {
 	if err != nil {
 		return nil, "", err
 	}
+	//nolint:errcheck // a key that CreateUser made has its seed
 	seed, _ = kp.Seed()
+	//nolint:errcheck // and its public key
 	public, _ = kp.PublicKey()
 
 	return seed, public, nil

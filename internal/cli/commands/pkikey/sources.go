@@ -30,14 +30,16 @@ import (
 
 // The types of key, by how osapi reads its file.
 const (
-	typeSigning    = "signing"
-	typeAgentEKey  = "ekey"
-	typeJetStream  = "jetstream"
-	typeVault      = "vault"
-	vaultPrefix    = "vault:"
-	jetStreamName  = "jetstream"
-	agentName      = "agent"
-	controllerName = "controller"
+	typeSigning   = "signing"
+	typeAgentEKey = "ekey"
+	typeJetStream = "jetstream"
+	typeVault     = "vault"
+	vaultPrefix   = "vault:"
+	jetStreamName = "jetstream"
+	agentName     = "agent"
+	// agentEncryptionName is the encryption key of the agent.
+	agentEncryptionName = "agent-encryption"
+	controllerName      = "controller"
 )
 
 // source is a key of the config: its name, kind, component and algorithm,
@@ -80,7 +82,7 @@ func sources(
 			dir: c.Agent.PKI.KeyDir, prefix: "agent",
 		},
 		{
-			name: "agent-encryption", kind: KindEncryption, component: "agent",
+			name: agentEncryptionName, kind: KindEncryption, component: "agent",
 			algorithm: "ECDH P-256", use: cryptoreport.Seal, typ: typeAgentEKey,
 			dir: c.Agent.PKI.KeyDir, prefix: "agent",
 		},

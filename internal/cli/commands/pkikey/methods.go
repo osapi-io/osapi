@@ -119,6 +119,7 @@ func Create(
 	}
 	if s.typ == typeAgentEKey {
 		// The two keys of the agent are made together.
+		//nolint:errcheck // sources always has the key of the agent
 		s, _ = find(d, agentName)
 	}
 	switch k := read(d, s); {
@@ -219,6 +220,7 @@ func rotateAgent(
 	ctx context.Context,
 	d Deps,
 ) (RotateOutput, error) {
+	//nolint:errcheck // sources always has the key of the agent
 	s, _ := find(d, agentName)
 	if k := read(d, s); k.State != StateOK {
 		return RotateOutput{}, fmt.Errorf("%s is %s: osapi rotates only the keys of an "+
@@ -254,6 +256,9 @@ func rotateController(
 	}
 	defer closeKV()
 	bucket := bus.StateKV(d.Config.Controller.NATS.Namespace, d.Config.NATS.State).Bucket
+	// The config check refuses a bad duration. An empty one is 0, which
+	// keyrotation takes as its default.
+	//nolint:errcheck // empty is the default
 	lifetime, _ := time.ParseDuration(d.Config.Controller.PKI.RetiredKeyLifetime)
 	status, err := keyrotation.New(keyrotation.Config{
 		KV: kv, Bucket: bucket, Keys: keys, RetiredKeyLifetime: lifetime,
@@ -319,7 +324,8 @@ func summary(
 func halfAgent(
 	d Deps,
 ) bool {
-	x, _ := find(d, "agent-encryption")
+	//nolint:errcheck // sources always has the key
+	x, _ := find(d, agentEncryptionName)
 
 	return read(d, x).State == StateNotMade
 }
@@ -387,7 +393,8 @@ func readSigning(
 	}
 	k.Fingerprint = pki.FingerprintOf(pub)
 	if s.name == agentName {
-		x, _ := find(d, "agent-encryption")
+		//nolint:errcheck // sources always has the key
+		x, _ := find(d, agentEncryptionName)
 		if xpub, err := readEPub(d, x.files()[1]); err == nil {
 			k.Fingerprint = pki.FingerprintOfKeys(pub, xpub)
 		}

@@ -381,11 +381,12 @@ func (s *NATSVaultPublicTestSuite) TestGet() {
 		var rec map[string]any
 		s.Require().NoError(json.Unmarshal(data, &rec))
 		rec["data"] = "AAAA"
-		bad, _ := json.Marshal(rec)
+		bad, err := json.Marshal(rec)
+		s.Require().NoError(err)
 		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
 			Return(s.entry(bad, 1), nil)
 
-		_, _, err := v.Get(s.ctx, "token")
+		_, _, err = v.Get(s.ctx, "token")
 
 		s.ErrorContains(err, "get default/token: the value does not decrypt: ")
 	})
@@ -399,7 +400,8 @@ func (s *NATSVaultPublicTestSuite) TestGet() {
 		s.Require().NoError(err)
 		rec["nonce"] = base64.StdEncoding.EncodeToString(raw[:12])
 		rec["data"] = base64.StdEncoding.EncodeToString(raw[12:])
-		old, _ := json.Marshal(rec)
+		old, err := json.Marshal(rec)
+		s.Require().NoError(err)
 		kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
 			Return(s.entry(old, 1), nil)
 

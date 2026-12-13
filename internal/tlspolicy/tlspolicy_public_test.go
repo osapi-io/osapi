@@ -79,6 +79,7 @@ func (s *TLSPolicyPublicTestSuite) handshake(
 		if err != nil {
 			return
 		}
+		//nolint:errcheck // the client reports the handshake
 		_ = c.(*tls.Conn).Handshake()
 		_ = c.Close()
 	}()

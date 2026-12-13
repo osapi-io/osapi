@@ -76,7 +76,8 @@ func (s *SecretPublicTestSuite) TestValue() {
 
 			data, err := json.Marshal(tc.value)
 			s.Require().NoError(err)
-			want, _ := json.Marshal(tc.shows)
+			want, err := json.Marshal(tc.shows)
+			s.Require().NoError(err)
 			s.Equal(string(want), string(data))
 
 			var buf bytes.Buffer

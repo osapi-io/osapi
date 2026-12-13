@@ -144,6 +144,7 @@ func (t Type) Decode(
 ) (any, error) {
 	out := reflect.New(t.Config)
 	var md mapstructure.Metadata
+	//nolint:errcheck // Result is a pointer
 	dec, _ := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Metadata:         &md,
 		WeaklyTypedInput: true,

@@ -228,8 +228,10 @@ func reply(
 const ok = `{"data":{"code":200,"message":"jwt updated"}}`
 
 func (s *NatsRevokePublicTestSuite) TestSend() {
-	user, _ := nkeys.CreateUser()
-	userPub, _ := user.PublicKey()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userPub, err := user.PublicKey()
+	s.Require().NoError(err)
 	key := natsrevoke.KVPrefix() + userPub
 	at := []byte("1800000000")
 	errBoom := errors.New("boom")
@@ -410,7 +412,8 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 				kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(entry(s.ctrl, at), nil)
 			},
 			signer: func(nkeys.KeyPair) nkeys.KeyPair {
-				u, _ := nkeys.CreateUser()
+				u, err := nkeys.CreateUser()
+				s.Require().NoError(err)
 
 				return u
 			},
@@ -515,8 +518,10 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 	s.Run("the same revocations send the same JWT, and none after some sends the account", func() {
 		s.dir = s.T().TempDir()
 		signer, _ := s.setup()
-		user, _ := nkeys.CreateUser()
-		userPub, _ := user.PublicKey()
+		user, err := nkeys.CreateUser()
+		s.Require().NoError(err)
+		userPub, err := user.PublicKey()
+		s.Require().NoError(err)
 		kv, store := s.memKV()
 		store.m[natsrevoke.KVPrefix()+userPub] = []byte("1800000000")
 		conn := mocks.NewMockConn(s.ctrl)
@@ -550,8 +555,10 @@ func (s *NatsRevokePublicTestSuite) TestSend() {
 }
 
 func (s *NatsRevokePublicTestSuite) TestRevoke() {
-	user, _ := nkeys.CreateUser()
-	userPub, _ := user.PublicKey()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userPub, err := user.PublicKey()
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name    string

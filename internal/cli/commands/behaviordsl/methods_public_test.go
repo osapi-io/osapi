@@ -459,9 +459,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	s.NotEmpty(got.Files)
 	s.Contains(got.Next[1].Step, "internal/behaviors/scaffoldtesta")
 
-	wd, _ := os.Getwd()
-	s.Require().NoError(os.Chdir(root))
-	defer func() { _ = os.Chdir(wd) }()
+	s.T().Chdir(root)
 	got, err = behaviordsl.Create(context.Background(), s.deps(),
 		behaviordsl.CreateInput{Name: "scaffoldtestb", Description: "The message"})
 	s.Require().NoError(err)

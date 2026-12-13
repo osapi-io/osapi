@@ -248,12 +248,14 @@ func captureStdout(
 	fn func(),
 ) string {
 	old := os.Stdout
+	//nolint:errcheck // no pipe gives no output, which fails the test
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
 	fn()
 
 	_ = w.Close()
+	//nolint:errcheck // a short read fails the test on its output
 	out, _ := io.ReadAll(r)
 	os.Stdout = old
 

@@ -88,7 +88,7 @@ func WriteErrorJSON(
 	w io.Writer,
 	doc ErrorDocument,
 ) {
-	// The document is strings, an int and a string map, so it always marshals.
+	//nolint:errcheck // strings, an int and a string map always marshal
 	out, _ := json.Marshal(doc)
 	_, _ = fmt.Fprintln(w, string(out))
 }
