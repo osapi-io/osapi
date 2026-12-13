@@ -89,13 +89,21 @@ func (t tokensOf) mock(
 func joinRequest(
 	token string,
 ) pki.JoinRequest {
+	return joinRequestWith(token, testEncryptionKey)
+}
+
+// joinRequestWith is joinRequest with the encryption key ekey.
+func joinRequestWith(
+	token string,
+	ekey string,
+) pki.JoinRequest {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	r := pki.JoinRequest{
 		Token:         token,
 		MachineID:     "m-1",
 		Hostname:      "web-01",
 		PublicKey:     pub,
-		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		EncryptionKey: ekey,
 		NATSUserKey:   "UA1",
 	}
 	r.Sign(priv)

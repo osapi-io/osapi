@@ -59,6 +59,8 @@ import (
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/secret/seal"
 )
 
 type NATSJoinPublicTestSuite struct {
@@ -100,8 +102,30 @@ func (s *NATSJoinPublicTestSuite) reply(
 		s.True(req.Verify())
 		s.Equal("m-1", req.MachineID)
 
-		return json.Marshal(r)
+		return sealedReply(r, data)
 	}
+}
+
+// sealedReply is r as JSON, with its password sealed to the encryption key
+// of the join request in data, as the controller seals it.
+func sealedReply(
+	r pki.JoinReply,
+	data []byte,
+) ([]byte, error) {
+	var req pki.JoinRequest
+	if err := json.Unmarshal(data, &req); err != nil {
+		return nil, err
+	}
+	if r.NATS.Password != "" {
+		var err error
+		r.NATS.Password, r.NATS.PasswordFrom, r.NATS.PasswordKey, err = seal.One(
+			pki.JoinPasswordID(req.MachineID), req.EncryptionKey, secret.Value(r.NATS.Password))
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return json.Marshal(r)
 }
 
 var admitted = pki.JoinReply{
@@ -178,7 +202,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			s.T().Cleanup(nc.Close)
 			_, err = nc.Subscribe("osapi.join.request", func(m *nats.Msg) {
 				if answer != nil {
-					data, _ := json.Marshal(answer)
+					data, _ := sealedReply(*answer, m.Data)
 					_ = m.Respond(data)
 				}
 			})
@@ -230,14 +254,14 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	connects := func(
 		auth natsclient.AuthOptions,
 	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
-		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 			s.Equal(&natsclient.Options{
 				URLs: []string{"nats://hub:4222"},
 				Name: "osapi-agent-join",
 				Auth: auth,
 			}, opts)
 
-			return json.Marshal(admitted)
+			return sealedReply(admitted, data)
 		}
 	}
 	// recorder records each span of the row.
@@ -497,10 +521,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 					)
 				use(
 					id,
-					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 						dialed = opts
 
-						return json.Marshal(admitted)
+						return sealedReply(admitted, data)
 					},
 				)
 			},
@@ -530,10 +554,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				s.cfg.Agent.Join = "tls://192.0.2.1:4222?token=t&sn=hub.example.ts.net"
 				use(
 					id,
-					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, _ []byte) ([]byte, error) {
+					func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 						dialed = opts
 
-						return json.Marshal(admitted)
+						return sealedReply(admitted, data)
 					},
 				)
 			},
@@ -680,6 +704,22 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			},
 			validateFunc: func(_ config.Config, err error) {
 				s.ErrorContains(err, "the controller spent the token, so join again with a new one")
+				_, statErr := s.fs.Stat("/pki/" + agent.EnrolledControllerKey)
+				s.ErrorIs(statErr, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the password of the reply is not sealed to the agent, it keeps nothing",
+			setup: func() {
+				use(
+					id,
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+						return json.Marshal(admitted)
+					},
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the password of the join: open the job key")
 				_, statErr := s.fs.Stat("/pki/" + agent.EnrolledControllerKey)
 				s.ErrorIs(statErr, fs.ErrNotExist)
 			},

@@ -227,7 +227,9 @@ hosts in its address, with a comma between them, such as
 `tls://nats-1.example.com:4222,nats-2.example.com:4222?token=...`. The users
 default to the users of `nats.server.auth.users` with the roles `join` and
 `agent`, or set `controller.join.user` and `controller.join.agent` for a server
-that osapi does not run.
+that osapi does not run. In the reply, the controller seals the password of the
+agent's user to the encryption key of the request. Only the agent that sent the
+request can open it.
 
 With `--transport https`, the agent joins over the controller's API in place of
 NATS. The string is
