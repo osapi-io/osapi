@@ -67,11 +67,11 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			behaviors: nil,
 			want: []string{
 				";; Print it with: osapi agent policy get\n",
-				"(type osapi_agent_t)\n", "(typepermissive osapi_agent_t)\n",
+				"(type osapi_agent_t)\n",
 				"(optional osapi_agent_daemon (typeattributeset domain (osapi_agent_t))" +
 					" (typeattributeset daemon (osapi_agent_t)))\n",
 			},
-			wantNot: []string{"osapi_mount_", "osapi_nnp_"},
+			wantNot: []string{"osapi_mount_", "osapi_nnp_", "typepermissive"},
 		},
 		{
 			name:      "a call gets a rule for each type of each path that it binds",
@@ -179,7 +179,7 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 		{
 			name: "the files of the agent and its network",
 			want: []string{
-				"profile osapi-agent flags=(complain,attach_disconnected) {\n",
+				"profile osapi-agent flags=(attach_disconnected) {\n",
 				"  /etc/osapi/agent.yaml{,/**} r,\n",
 				"  /var/lib/osapi/agent{,/**} rwk,\n",
 				"  /run/osapi/root.sock{,/**} rw,\n",

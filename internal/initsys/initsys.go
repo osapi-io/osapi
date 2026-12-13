@@ -147,7 +147,7 @@ func (s Sandbox) Lines() []string {
 // It gets root only through the root broker, on its socket. groups are the
 // groups of the enabled behaviors, which the agent joins. The unit is the
 // same on each host; nothing else changes it. The agent runs in its SELinux
-// domain and its AppArmor profile, both in complain mode. The "-" makes
+// domain and its AppArmor profile, both in enforce mode. The "-" makes
 // systemd start the agent also on a host that has no such domain or
 // profile, such as a host where the install did not load them.
 func AgentSandbox(
