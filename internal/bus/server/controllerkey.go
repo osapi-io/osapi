@@ -22,8 +22,11 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
+
+	"github.com/nats-io/nats.go"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -91,16 +94,44 @@ func (s *Server) followControllerKey(
 	ticker := time.NewTicker(followInterval)
 	defer ticker.Stop()
 	for {
+		s.keyMu.Lock()
 		if err := s.follower.Load(); err != nil {
 			s.log.Warn("failed to read the controller's key",
 				slog.String("error", err.Error()))
 		}
 		s.follower.Follow(ctx)
 		s.certs.Follow(ctx)
+		s.keyMu.Unlock()
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
+	}
+}
+
+// serveControllerKey answers each key that a controller on a different
+// host from NATS sends, with its credential for one use, until ctx ends.
+func (s *Server) serveControllerKey(
+	ctx context.Context,
+) {
+	if !s.followKey {
+		return
+	}
+	subject := bus.ControllerKeySubject(s.cfg.Namespace)
+	if _, err := s.nc.Subscribe(ctx, subject, func(ctx context.Context, msg *nats.Msg) {
+		s.keyMu.Lock()
+		reply, answer := s.taker.Reply(ctx, msg.Data, msg.Reply)
+		s.keyMu.Unlock()
+		if !answer {
+			return
+		}
+		// A reply of two strings always marshals. A reply that does not go
+		// is the timeout of the requester.
+		data, _ := json.Marshal(reply)
+		_ = s.nc.Respond(ctx, msg, data)
+	}); err != nil {
+		s.log.Warn("failed to take the keys of a controller",
+			slog.String("subject", subject), slog.String("error", err.Error()))
 	}
 }

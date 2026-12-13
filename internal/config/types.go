@@ -383,6 +383,10 @@ type ControllerJoin struct {
 	// JoinSigningKeyFile is the signing key of the join's bootstrap users,
 	// when it is not SigningKeyFile.
 	JoinSigningKeyFile string `mapstructure:"join_signing_key_file" doc:"For operator mode: a signing key seed (SA...) of osapi's account for the join's bootstrap users. Empty uses signing_key_file. With scoped, its template is the permissions of the join role." choice:"empty uses signing_key_file"`
+	// ControllerKeySigningKeyFile is the signing key of the credential for
+	// one use with which a controller on another host sends its key to
+	// NATS.
+	ControllerKeySigningKeyFile string `mapstructure:"controller_key_signing_key_file" doc:"For operator mode: a signing key seed (SA...) of osapi's account for the credential for one use with which a controller on a different host from NATS sends its key to NATS. Empty uses signing_key_file. With scoped, its template is the permissions of that credential." choice:"empty uses signing_key_file"`
 	// Scoped is whether the signing keys are scoped: the template of each
 	// sets the permissions, and the JWTs that they sign carry none.
 	Scoped bool `mapstructure:"scoped" doc:"For operator mode: the signing keys are scoped, so the template of each key sets the permissions of the users that it signs: signing_key_file the agent role's, join_signing_key_file the join role's. osapi nats auth operator create makes them so." choice:"false: the JWTs carry the permissions of their role"`

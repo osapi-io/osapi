@@ -83,6 +83,41 @@ func allows(
 }
 
 // refused is each subject that no pattern of patterns allows.
+func (s *PermissionsPublicTestSuite) TestControllerKeyPermissions() {
+	tests := []struct {
+		name      string
+		namespace string
+		user      string
+		want      bus.Permissions
+	}{
+		{
+			name:      "the credential sends the key, and reads its own reply only",
+			namespace: "osapi",
+			user:      "UABC",
+			want: bus.Permissions{
+				Publish:   []string{"osapi.controller.key"},
+				Subscribe: []string{"_INBOX_ck_UABC.>"},
+			},
+		},
+		{
+			name: "when there is no namespace, the subject has no prefix",
+			user: "UABC",
+			want: bus.Permissions{
+				Publish:   []string{"controller.key"},
+				Subscribe: []string{"_INBOX_ck_UABC.>"},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p := bus.ControllerKeyPermissions(tc.namespace, tc.user)
+			s.Equal(tc.want, p)
+			s.Empty(granted(p.Subscribe, "_INBOX.abc", "_INBOX_ck_UOTHER.x"))
+		})
+	}
+}
+
 func refused(
 	patterns []string,
 	subjects ...string,
@@ -272,8 +307,10 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$JS.API.STREAM.DELETE.osapi-JOBS",
 					"$KV.osapi-secrets.x",
 					"osapi.jobs.modify._all",
+					"osapi.controller.key",
 				))
-				s.Empty(refused(p.Subscribe, "_INBOX.abc"))
+				s.Empty(refused(p.Subscribe, "_INBOX.abc", "osapi.controller.key"))
+				s.True(p.Responses)
 			},
 		},
 		{

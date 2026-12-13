@@ -280,28 +280,40 @@ func (f Follower) change(
 // ErrKeySize is a controller key that is not an Ed25519 public key.
 var ErrKeySize = errors.New("the controller key is not an Ed25519 public key")
 
-// Take keeps key as the current controller key, in CurrentFile: the key
-// that a controller on another host sends at its NATS join, which the
-// one-time credential of the join authorizes. The follower then takes the
-// records that key signed. The write has the span and the audit entry
-// controller_key.take, with the fingerprint of the key and never the key.
+// Take keeps key as the only controller key, in CurrentFile: the key that
+// a controller on a different host from NATS sends with its credential for
+// one use, from the host with machineID. It removes the next key of an
+// earlier controller, in NextFile. The follower then takes the records
+// that key signed. The write has the span and the audit entry
+// controller_key.take, with the fingerprint of the key and the machine,
+// and never the key.
 func (f Follower) Take(
 	ctx context.Context,
 	key ed25519.PublicKey,
+	machineID string,
 ) error {
 	if len(key) != ed25519.PublicKeySize {
 		return ErrKeySize
 	}
 	if err := f.Pending.Rewrite(ctx, "controller_key.take", f.CurrentFile,
 		audit.Fingerprint(PEM(key)), "controller_key.take", "controller-key",
-		"file="+f.CurrentFile+" key="+pki.FingerprintOf(key),
+		"file="+f.CurrentFile+" key="+pki.FingerprintOf(key)+" machine="+machineID,
 		func(ctx context.Context) error {
-			return Write(ctx, f.FS, f.CurrentFile, key, f.Mode)
+			if err := Write(ctx, f.FS, f.CurrentFile, key, f.Mode); err != nil {
+				return err
+			}
+			err := f.FS.Remove(f.NextFile)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+
+			return err
 		}); err != nil {
 		return err
 	}
 	f.Pending.Send(ctx, f.Audit)
 	f.Keys.SetControllerPublicKey(key)
+	f.Keys.SetNextControllerPublicKey(nil)
 
 	return nil
 }

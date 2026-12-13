@@ -80,6 +80,8 @@ func (s *Server) StartHeartbeat(
 	hbCtx, cancel := context.WithCancel(ctx)
 	s.hbCancel = cancel
 	s.hbDone = make(chan struct{})
+	// The key of a controller is taken from the return of StartHeartbeat.
+	s.serveControllerKey(hbCtx)
 	go func() {
 		defer close(s.hbDone)
 		followed := make(chan struct{})
