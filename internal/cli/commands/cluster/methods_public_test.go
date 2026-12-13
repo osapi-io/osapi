@@ -97,16 +97,17 @@ const upload = "sudo -n sh -c 'umask 022 && cat > /usr/local/bin/osapi.new && " 
 	"chmod 0755 /usr/local/bin/osapi.new && mv -f /usr/local/bin/osapi.new " +
 	"/usr/local/bin/osapi'"
 
-// thisBuild is the build of the binary of the tests.
-const thisBuild = `{"version":"1.0.0","commit":"abc","platform":"linux/amd64"}`
+// thisSum is what sha256sum prints for the binary of the tests on a host.
+var thisSum = sha256Hex("osapi binary") + "  /usr/local/bin/osapi\n"
 
 // fakeHost is a host of the test: what each command answers, and each
 // command that it got, with its standard input.
 type fakeHost struct {
 	// agent is a host with the config of an agent.
 	agent bool
-	// build is what osapi version --json prints, or "" for no osapi.
-	build string
+	// sum is what sha256sum prints for the binary of osapi, or "" for no
+	// binary.
+	sum string
 	// answers replace the answer of a command that has the key in it.
 	answers map[string]sshexec.Result
 	// fail is the error of the run of a command that has the key in it.
@@ -149,12 +150,12 @@ func (h *fakeHost) run(
 		}
 
 		return sshexec.Result{Code: 1}, nil
-	case strings.Contains(cmd, "version --json"):
-		if h.build == "" {
-			return sshexec.Result{Code: 127}, nil
+	case strings.HasPrefix(cmd, "sha256sum "):
+		if h.sum == "" {
+			return sshexec.Result{Code: 1}, nil
 		}
 
-		return sshexec.Result{Stdout: []byte(h.build)}, nil
+		return sshexec.Result{Stdout: []byte(h.sum)}, nil
 	case cmd == "uname -sm":
 		return sshexec.Result{Stdout: []byte("Linux x86_64\n")}, nil
 	case strings.Contains(cmd, "token generate"):
@@ -215,7 +216,6 @@ func (s *MethodsPublicTestSuite) deps(
 			return nil, errors.New("404 Not Found")
 		},
 		Version:  "1.0.0",
-		Commit:   "abc",
 		Platform: "linux/amd64",
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
@@ -228,8 +228,21 @@ func (s *MethodsPublicTestSuite) deps(
 
 func (s *MethodsPublicTestSuite) TestApply() {
 	errBoom := errors.New("boom")
+	// gets are the URLs that a row that records them downloaded.
+	var gets []string
 	// opened and closed count the SSH agents of a row that counts them.
 	var opened, closed int
+	record := func(d *cluster.Deps) {
+		gets = nil
+		get := d.Get
+		d.Get = func(ctx context.Context, url string) ([]byte, error) {
+			gets = append(gets, url)
+
+			return get(ctx, url)
+		}
+	}
+	const releaseURL = "https://github.com/osapi-io/osapi/releases/download/v1.0.0/"
+	arm := sshexec.Result{Stdout: []byte("Linux aarch64\n")}
 	tests := []struct {
 		name  string
 		hosts map[string]*fakeHost
@@ -341,8 +354,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		{
 			name: "when each host has the config of an agent, a second run installs nothing",
 			hosts: map[string]*fakeHost{
-				"192.0.2.10": {agent: true, build: thisBuild},
-				"192.0.2.11": {agent: true, build: thisBuild},
+				"192.0.2.10": {agent: true},
+				"192.0.2.11": {agent: true},
 			},
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
@@ -357,10 +370,32 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when a host has this build, it gets no copy",
+			// Two builds of one commit with changes have the same version.
+			name: "when the binary of a host has another SHA-256, it gets the copy, also of the same version",
 			hosts: map[string]*fakeHost{
-				"192.0.2.10": {build: thisBuild},
-				"192.0.2.11": {build: thisBuild},
+				"192.0.2.10": {
+					sum: sha256Hex("an older build of v1.0.0") + "  /usr/local/bin/osapi\n",
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi binary", hosts["192.0.2.10"].stdin[upload])
+			},
+		},
+		{
+			name: "when the SHA-256 of the binary of a host cannot be read, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {fail: map[string]error{"sha256sum": errBoom}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the binary of a host has the SHA-256 of this build, it gets no copy",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {sum: thisSum},
+				"192.0.2.11": {sum: thisSum},
 			},
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
@@ -383,6 +418,63 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					"on 192.0.2.10, sudo -n true exited 1: sudo: a password is required",
 				)
 				s.ErrorContains(err, "needs sudo with no password")
+			},
+		},
+		{
+			name: "when a host has the SHA-256 of the release binary, the run downloads only checksums.txt",
+			hosts: map[string]*fakeHost{"192.0.2.11": {
+				answers: map[string]sshexec.Result{"uname -sm": arm},
+				sum:     sha256Hex("arm binary") + "  /usr/local/bin/osapi\n",
+			}},
+			edit: record,
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{releaseURL + "checksums.txt"}, gets)
+				s.Empty(hosts["192.0.2.11"].stdin[upload])
+			},
+		},
+		{
+			name: "when the run downloads, each download has a span with its URL and its size",
+			hosts: map[string]*fakeHost{
+				"192.0.2.11": {answers: map[string]sshexec.Result{"uname -sm": arm}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				var downloads [][]attribute.KeyValue
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.download" {
+						downloads = append(downloads, sp.Attributes())
+					}
+				}
+				sums := releaseURL + "checksums.txt"
+				bin := releaseURL + "osapi_1.0.0_linux_arm64"
+				s.Equal([][]attribute.KeyValue{
+					{
+						attribute.String("osapi.url", sums),
+						attribute.Int("osapi.size", len(release[sums])),
+					},
+					{
+						attribute.String("osapi.url", bin),
+						attribute.Int("osapi.size", len("arm binary")),
+					},
+				}, downloads)
+			},
+		},
+		{
+			name: "when two hosts of one platform need the release binary, the run downloads it once",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: map[string]sshexec.Result{"uname -sm": arm}},
+				"192.0.2.11": {answers: map[string]sshexec.Result{"uname -sm": arm}},
+			},
+			edit: record,
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{
+					releaseURL + "checksums.txt",
+					releaseURL + "osapi_1.0.0_linux_arm64",
+				}, gets)
+				s.Equal("arm binary", hosts["192.0.2.10"].stdin[upload])
+				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
 			},
 		},
 		{
@@ -519,13 +611,6 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		{
 			name:  "when the check of the config of the agent fails, it is the error",
 			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"test -e": errBoom}}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name:  "when the read of the build fails, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{"version": errBoom}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
 			},
@@ -843,10 +928,6 @@ func (s *MethodsPublicTestSuite) TestReset() {
 			name: "when the file has a jump host, each host is reached through it",
 			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
 				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com}}", 1),
-			hosts: map[string]*fakeHost{
-				"192.0.2.10": {build: thisBuild},
-				"192.0.2.11": {build: thisBuild},
-			},
 			validateFunc: func(_ cluster.ResetOutput, _ []string, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				for _, h := range hosts {

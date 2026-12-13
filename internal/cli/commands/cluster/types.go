@@ -156,14 +156,6 @@ func (r Role) Valid() bool {
 	return slices.Contains(r.Values(), r)
 }
 
-// build is the version of a binary of osapi, as osapi version --json
-// gives it.
-type build struct {
-	Version  string `json:"version"`
-	Commit   string `json:"commit"`
-	Platform string `json:"platform"`
-}
-
 // host is the host of the controller, which makes the join token of each
 // other host.
 type host struct {

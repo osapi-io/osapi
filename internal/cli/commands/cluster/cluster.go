@@ -37,19 +37,20 @@ var Group = command.Register(command.Define(
 			"the SSH agent. With ssh.jump, it goes through that jump host to each\n"+
 			"host, as ProxyJump of OpenSSH does. The key of each host, and of the\n"+
 			"jump host, must be in ~/.ssh/known_hosts, and the user needs sudo with\n"+
-			"no password. It copies osapi of this build to a host that does not\n"+
-			"have it: this binary, or for a host of another OS or CPU the\n"+
-			"path of binaries in the file, or else the binary of the release of this\n"+
-			"build. The checksums.txt of the same release finds a damaged download.\n"+
-			"It does not prove who made the release. On the host of the controller\n"+
-			"it runs osapi install\n"+
-			"--url, and makes an admin token. On each other host it runs osapi\n"+
-			"install --agent with a join token of one use, which goes on the\n"+
-			"standard input of the session, never in a file or an argument. Each\n"+
+			"no password. It copies osapi of this build to a host whose binary does\n"+
+			"not have its SHA-256: this binary, or for a host of another OS or CPU\n"+
+			"the path of binaries in the file, or else the binary of the release of\n"+
+			"this build. The checksums.txt of the same release finds a damaged\n"+
+			"download. It does not prove who made the release. A host whose binary\n"+
+			"has the SHA-256 of checksums.txt needs no download, and a run downloads\n"+
+			"the binary of each platform once. On the host of the controller it runs\n"+
+			"osapi install --url, and makes an admin token. On each other host it\n"+
+			"runs osapi install --agent with a join token of one use, which goes on\n"+
+			"the standard input of the session, never in a file or an argument. Each\n"+
 			"install gets the labels and the privileged behaviors of its host, and\n"+
-			"the tracing of the file, with its TLS. A host\n"+
-			"that has the config of an agent is skipped, so a second run installs\n"+
-			"only a new host. It prints the URL and the admin token.").
+			"the tracing of the file, with its TLS. A host that has the config of an\n"+
+			"agent is skipped, so a second run installs only a new host. It prints\n"+
+			"the URL and the admin token.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
 		Fails("no cluster file", ApplyInput{}).
