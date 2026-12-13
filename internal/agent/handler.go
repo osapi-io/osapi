@@ -63,6 +63,12 @@ var (
 	ErrJobSignatureInvalid = errors.New("invalid controller signature on job data")
 )
 
+// The keys of the data of a status event that more than one event has.
+const (
+	eventError      = "error"
+	eventDurationMS = "duration_ms"
+)
+
 // extractChanged parses the processor result JSON and extracts the "changed"
 // boolean field. Returns nil if the field is absent.
 func extractChanged(
@@ -732,8 +738,8 @@ func (a *Agent) handleJobMessage(
 			jobKey,
 			types.AgentJobStatusFailed,
 			map[string]interface{}{
-				"error":       fmt.Sprintf("failed to store job response: %s", err.Error()),
-				"duration_ms": time.Since(startTime).Milliseconds(),
+				eventError:      fmt.Sprintf("failed to store job response: %s", err.Error()),
+				eventDurationMS: time.Since(startTime).Milliseconds(),
 			},
 		); statusErr != nil {
 			a.logger.ErrorContext(
@@ -757,8 +763,8 @@ func (a *Agent) handleJobMessage(
 			jobKey,
 			types.AgentJobStatusPending,
 			map[string]interface{}{
-				"rescue_at":   pj.RescueAt().UTC().Format(time.RFC3339),
-				"duration_ms": time.Since(startTime).Milliseconds(),
+				"rescue_at":     pj.RescueAt().UTC().Format(time.RFC3339),
+				eventDurationMS: time.Since(startTime).Milliseconds(),
 			},
 		); err != nil {
 			a.logger.ErrorContext(
@@ -773,8 +779,8 @@ func (a *Agent) handleJobMessage(
 			jobKey,
 			types.AgentJobStatusFailed,
 			map[string]interface{}{
-				"error":       response.Error,
-				"duration_ms": time.Since(startTime).Milliseconds(),
+				eventError:      response.Error,
+				eventDurationMS: time.Since(startTime).Milliseconds(),
 			},
 		); err != nil {
 			a.logger.ErrorContext(
@@ -789,8 +795,8 @@ func (a *Agent) handleJobMessage(
 			jobKey,
 			response.Status,
 			map[string]interface{}{
-				"error":       response.Error,
-				"duration_ms": time.Since(startTime).Milliseconds(),
+				eventError:      response.Error,
+				eventDurationMS: time.Since(startTime).Milliseconds(),
 			},
 		); err != nil {
 			a.logger.ErrorContext(
@@ -805,8 +811,8 @@ func (a *Agent) handleJobMessage(
 			jobKey,
 			types.AgentJobStatusCompleted,
 			map[string]interface{}{
-				"duration_ms": time.Since(startTime).Milliseconds(),
-				"result_size": len(result),
+				eventDurationMS: time.Since(startTime).Milliseconds(),
+				"result_size":   len(result),
 			},
 		); err != nil {
 			a.logger.ErrorContext(

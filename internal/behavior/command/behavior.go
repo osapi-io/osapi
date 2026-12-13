@@ -239,10 +239,10 @@ func Table(
 	rows := make([]cli.ResultRow, 0, len(r.Results))
 	for _, res := range r.Results {
 		row := cli.ResultRow{
-			Hostname: fmt.Sprint(res["hostname"]),
-			Status:   types.RowStatus(fmt.Sprint(res["status"])),
+			Hostname: fmt.Sprint(res[rowHostname]),
+			Status:   types.RowStatus(fmt.Sprint(res[rowStatus])),
 		}
-		if e, ok := res["error"].(string); ok && e != "" {
+		if e, ok := res[rowError].(string); ok && e != "" {
 			row.Error = &e
 		}
 		if m.Verb == types.VerbWrite {

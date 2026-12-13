@@ -27,6 +27,9 @@ import (
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
+// generatedHint tells how to change a file that a definition generates.
+const generatedHint = "Change the definition, then generate. A generated test that fails is fixed in the definition or in internal/behavior/gen."
+
 // The kinds of term in Spec, in the order that a behavior is written.
 const (
 	KindDefinition = "definition"
@@ -758,7 +761,7 @@ var Spec = guide.Spec{
 			Kind: KindGenerated,
 			Name: "internal/behaviors/<name>/gen/",
 			Does: "The routes, handlers, commands, spec and tests of the behavior, from go generate ./internal/behaviors/all.",
-			When: "Change the definition, then generate. A generated test that fails is fixed in the definition or in internal/behavior/gen.",
+			When: generatedHint,
 		},
 		{
 			Kind: KindGenerated,
@@ -776,13 +779,13 @@ var Spec = guide.Spec{
 			Kind: KindGenerated,
 			Name: "docs/docs/sidebar/usage/cli/",
 			Does: "The CLI pages, from just cli-docs-generate. The help of a behavior command comes from .Describe, .Explain, .Example and .Fails.",
-			When: "Change the definition, then generate. A generated test that fails is fixed in the definition or in internal/behavior/gen.",
+			When: generatedHint,
 		},
 		{
 			Kind: KindGenerated,
 			Name: "internal/controller/api/gen/, pkg/sdk/client/*.gen.go, ui/src/sdk/gen/, docs/docs/gen/",
 			Does: "The full spec, the SDK, the UI client and the API pages, from just generate.",
-			When: "Change the definition, then generate. A generated test that fails is fixed in the definition or in internal/behavior/gen.",
+			When: generatedHint,
 		},
 		{
 			Kind: KindNotYet,

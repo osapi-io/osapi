@@ -34,6 +34,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The keys of a row of a result, as the server writes them.
+const (
+	rowHostname = "hostname"
+	rowStatus   = "status"
+	rowError    = "error"
+)
+
 // exampleHost is the target of each example command, and exampleJobID and
 // exampleTraceID fill the output that a docs page shows for it.
 const (
@@ -182,9 +189,9 @@ func FleetResult(
 		}
 	}
 	out.Results = append(out.Results, map[string]any{
-		"hostname": fleetHosts[2],
-		"status":   "skipped",
-		"error":    behavior.ErrUnsupported.Error(),
+		rowHostname: fleetHosts[2],
+		rowStatus:   string(types.RowStatusSkipped),
+		rowError:    behavior.ErrUnsupported.Error(),
 	})
 
 	return out
@@ -210,8 +217,8 @@ func ExampleResult(
 		rows = []map[string]any{one}
 	}
 	for _, r := range rows {
-		r["hostname"] = exampleHost
-		r["status"] = "ok"
+		r[rowHostname] = exampleHost
+		r[rowStatus] = string(types.RowStatusOK)
 		if _, ok := r["changed"]; !ok && m.Verb == types.VerbWrite {
 			r["changed"] = true
 		}
@@ -457,13 +464,17 @@ func Screen(
 	for _, h := range hosts {
 		name, status, _ := strings.Cut(h, ":")
 		switch status {
-		case "skipped":
+		case string(types.RowStatusSkipped):
 			out.Results = append(out.Results, map[string]any{
-				"hostname": name, "status": "skipped", "error": behavior.ErrUnsupported.Error(),
+				rowHostname: name,
+				rowStatus:   string(types.RowStatusSkipped),
+				rowError:    behavior.ErrUnsupported.Error(),
 			})
-		case "failed":
+		case string(types.RowStatusFailed):
 			out.Results = append(out.Results, map[string]any{
-				"hostname": name, "status": "failed", "error": exampleFailure,
+				rowHostname: name,
+				rowStatus:   string(types.RowStatusFailed),
+				rowError:    exampleFailure,
 			})
 		default:
 			for _, row := range one.Results {
@@ -501,7 +512,7 @@ func rowFor(
 		}
 		out[k] = v
 	}
-	out["hostname"] = host
+	out[rowHostname] = host
 
 	return out
 }

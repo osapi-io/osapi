@@ -21,6 +21,8 @@
 // Package docker is the docker behavior: the Docker containers of the host.
 // It reads them through gohai's docker collector, and changes them with the
 // docker CLI, on each platform where docker answers.
+//
+//nolint:goconst // the example data of the definition
 package docker
 
 import (
