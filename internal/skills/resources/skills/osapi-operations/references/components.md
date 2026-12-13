@@ -41,7 +41,7 @@ of the file there when they differ: the agent applies them at once, with no
 restart. Each host names its agent with `hostname`. Two hosts with one name stop
 the run, and so does an agent that has neither the name nor an address of its
 host. For an https URL, it trusts only the certificate whose fingerprint the
-host of the controller reports over SSH (`osapi pki cert get --name api`), so a
+host of the controller reports (`osapi pki cert get --name api`), so a
 self-signed certificate works. Then it enables `install` on each host, uploads
 the binary of each platform to the object store, and writes the Cluster spec
 with the machine ID of each agent. It prints the URL, an admin token and the
@@ -91,10 +91,12 @@ command goes through to each host, as `ProxyJump` of OpenSSH does:
 and the key of the jump host are those of `ssh` when the file gives none. The
 key of the jump host must also be in `~/.ssh/known_hosts`.
 
-A host of the controller that runs osapi itself, such as a Mac under launchd,
-has `external`. Apply installs nothing there, and the host needs no agent and no
-sudo. Apply makes the tokens with the binary and the config of `external`. Reset
-skips the host:
+A host of the controller that runs osapi itself on the computer that runs apply,
+such as the Mac of a lab under launchd, has `external`. Run apply on that
+computer. Apply installs nothing on the host, and connects to it with no SSH: it
+makes the tokens on this computer, with the binary and the config of `external`.
+Thus the user of `ssh` is the user of the other hosts only. The host needs no
+agent and no sudo. Reset skips the host:
 
 ```yaml
 hosts:
