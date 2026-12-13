@@ -95,10 +95,23 @@ type JoinReply struct {
 // JoinNATS is the NATS user of an agent, which the join gives it.
 type JoinNATS struct {
 	Username string `json:"username,omitempty"`
-	Password string `json:"password,omitempty"`
+	// Password is, in a reply, sealed to the encryption key of the join
+	// request, for JoinPasswordID of the machine. PasswordFrom and
+	// PasswordKey open it.
+	Password     string `json:"password,omitempty"`
+	PasswordFrom string `json:"password_from,omitempty"`
+	PasswordKey  string `json:"password_key,omitempty"`
 	// JWT is, in operator mode, the user JWT of the agent's NATS user key.
 	JWT string `json:"jwt,omitempty"`
 	// Callout is, with a NATS server's auth callout, that the agent
 	// connects with its own NATS user key, which the callout admits.
 	Callout bool `json:"callout,omitempty"`
+}
+
+// JoinPasswordID is the ID that the password of the join of machineID is
+// sealed for, so a sealed password opens only for that machine.
+func JoinPasswordID(
+	machineID string,
+) string {
+	return "join:" + machineID
 }

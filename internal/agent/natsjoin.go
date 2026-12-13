@@ -49,6 +49,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/tlspolicy"
 )
@@ -395,6 +396,16 @@ func joinNow(
 	}
 	if reply.Error != "" {
 		return savedJoin{}, errors.New(reply.Error)
+	}
+	// The controller seals the password of the agent's user to the
+	// encryption key of the request.
+	if n := reply.NATS; n.Password != "" {
+		password, err := seal.OpenOne(pki.JoinPasswordID(id.MachineID), n.Password,
+			n.PasswordFrom, n.PasswordKey, keys.EncryptionKey())
+		if err != nil {
+			return savedJoin{}, fmt.Errorf("the password of the join: %w", err)
+		}
+		reply.NATS.Password = password.Reveal()
 	}
 
 	s, err := keepJoin(ctx, fs, keyDir, j, reply, userSeed, seen)
