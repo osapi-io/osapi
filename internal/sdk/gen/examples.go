@@ -224,9 +224,9 @@ func zeroJSON(
 		return nil
 	}
 	switch t.Name {
-	case "string":
+	case typeString:
 		return ""
-	case "bool":
+	case typeBool:
 		return false
 	}
 
@@ -335,7 +335,7 @@ func literalType(
 
 		return jen.Qual(pkg, t.Name), nil
 	}
-	if t.Kind != sdkmodel.Scalar || t.Name == "time.Time" {
+	if t.Kind != sdkmodel.Scalar || t.Name == typeTime {
 		return nil, fmt.Errorf("a value of %s has no literal", t)
 	}
 
@@ -348,11 +348,11 @@ func scalar(
 	v any,
 ) (jen.Code, error) {
 	switch name {
-	case "string":
+	case typeString:
 		if s, ok := v.(string); ok {
 			return jen.Lit(s), nil
 		}
-	case "bool":
+	case typeBool:
 		if b, ok := v.(bool); ok {
 			return jen.Lit(b), nil
 		}
