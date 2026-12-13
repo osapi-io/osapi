@@ -20,31 +20,31 @@
 
 package integration_test
 
-import "os"
-
 // natsConnScenarios read the NATS server that each process is on, from its
 // heartbeat: of the controller and the NATS server in health status, and of
-// an agent in agent get. The suite runs on the host of the NATS server, in
-// CI and in the lab, and neither config names the server, so its name is
-// the host name of the suite.
+// an agent in agent get. Each one has the name that the NATS server gives
+// in its own heartbeat: the suite can run on a different host from the
+// NATS server, as it does in the lab.
 func natsConnScenarios() []scenario {
-	host, _ := os.Hostname()
-
 	return []scenario{
 		{
 			name:    "each process reports the NATS server that it is on",
 			ownNATS: true,
 			steps: []step{
 				{
-					name: "health status has the NATS server of the controller",
-					cli:  []string{"client", "health", "status", "--json"},
+					name:    "health status has the NATS server of the controller",
+					cli:     []string{"client", "health", "status", "--json"},
+					capture: map[string]string{"server": "registry[type=nats].nats.server_name"},
 					checks: []check{
-						{path: "nats.server_name", op: "==", want: host},
-						{path: "registry[type=controller].nats.server_name", op: "==", want: host},
+						{path: "nats.server_name", op: "==", want: "{server}"},
+						{
+							path: "registry[type=controller].nats.server_name",
+							op:   "==",
+							want: "{server}",
+						},
 						{path: "registry[type=controller].nats.addr", op: "nonempty"},
 						{path: "registry[type=controller].nats.configured", op: "nonempty"},
 						{path: "registry[type=controller].nats.server_id", op: "prefix", want: "N"},
-						{path: "registry[type=nats].nats.server_name", op: "==", want: host},
 					},
 				},
 				{
@@ -57,7 +57,7 @@ func natsConnScenarios() []scenario {
 					name: "agent get has the NATS server of the agent",
 					cli:  []string{"client", "agent", "get", "--hostname", "{agent}", "--json"},
 					checks: []check{
-						{path: "nats.server_name", op: "==", want: host},
+						{path: "nats.server_name", op: "==", want: "{server}"},
 						{path: "nats.addr", op: "nonempty"},
 						{path: "nats.configured", op: "nonempty"},
 						{path: "nats.server_id", op: "prefix", want: "N"},
