@@ -83,11 +83,23 @@ to an interface that DHCP configures keeps DHCP. NetworkManager takes no DNS of
 a family that the profile does not configure. Thus osapi refuses a DNS server of
 such a family, and puts the search domains on IPv6 when IPv4 has no config.
 
-osapi refuses a base that it cannot copy: a type other than ethernet or dummy, a
-port of a bond or a bridge, or 802.1X. It also refuses a DNS or route write to
-an interface with no active profile. Give the interface a config of osapi first,
-with `interface create`: a config part needs no base. A dummy has no base, and
-NetworkManager makes its link.
+The profile of osapi also keeps the settings of the kind of a bridge, a bond or
+a VLAN: the STP and the timers of a bridge, the options of a bond, and the
+parent and the ID of a VLAN. It names the parent of a VLAN by its interface,
+also when the base names it by the UUID of its profile, so a profile of osapi on
+the parent keeps the VLAN.
+
+A port names its bridge or its bond by the interface, or by the UUID of a
+profile. A port that names the UUID of the base leaves the bridge when the
+profile of osapi replaces the base. osapi changes only its own profiles, so it
+refuses such a bridge or bond. The error names the port and the fix, such as
+`nmcli connection modify eth1-port connection.master br0`.
+
+osapi refuses a base that it cannot copy: a type other than ethernet, dummy,
+bridge, bond or VLAN, a port of a bond or a bridge, or 802.1X. It also refuses a
+DNS or route write to an interface with no active profile. Give the interface a
+config of osapi first, with `interface create`: a config part needs no base. A
+dummy has no base, and NetworkManager makes its link.
 
 After the write, the root broker runs `nmcli connection load` on the keyfile and
 `nmcli connection up id osapi-eth0`. If NetworkManager refuses the keyfile,

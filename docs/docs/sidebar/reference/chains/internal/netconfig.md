@@ -53,6 +53,27 @@ The behaviors that netconfig calls, and each call that its examples make.
 | netconfig update      | config=&#123;"addresses":\["198.51.100.5/24"],"type":"dummy"&#125; name=osapi0    | changed=true name=osapi0 part=config                                   |
 | └─ managedfile update | content=&lt;18 lines&gt; metadata=&#123;"domain":"netconfig","interface":"osapi0… | changed=true path=/etc/NetworkManager/system-connections/osapi-osapi0… |
 
+## The dns part of a bridge, with the settings of the bridge kept in the profile of NetworkManager (update)
+
+| CALL                  | SENDS                                                                                  | GETS                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig update      | dns=&#123;"servers":\["192.0.2.53"]&#125; name=br0                                     | changed=true name=br0 part=dns                                         |
+| └─ managedfile update | content=&lt;27 lines&gt; metadata=&#123;"domain":"netconfig","interface":"br0"&#125; … | changed=true path=/etc/NetworkManager/system-connections/osapi-br0.nm… |
+
+## The dns part of a bond, with its options kept in the profile of NetworkManager (update)
+
+| CALL                  | SENDS                                                                             | GETS                                                                   |
+| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig update      | dns=&#123;"servers":\["192.0.2.53"]&#125; name=bond0                              | changed=true name=bond0 part=dns                                       |
+| └─ managedfile update | content=&lt;23 lines&gt; metadata=&#123;"domain":"netconfig","interface":"bond0"… | changed=true path=/etc/NetworkManager/system-connections/osapi-bond0.… |
+
+## The dns part of a VLAN whose base names its parent by UUID, which the profile of NetworkManager names by interface (update)
+
+| CALL                  | SENDS                                                                             | GETS                                                                   |
+| --------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| netconfig update      | dns=&#123;"servers":\["192.0.2.53"]&#125; name=eth0.10                            | changed=true name=eth0.10 part=dns                                     |
+| └─ managedfile update | content=&lt;23 lines&gt; metadata=&#123;"domain":"netconfig","interface":"eth0.1… | changed=true path=/etc/NetworkManager/system-connections/osapi-eth0.1… |
+
 ## The dns part of a bond, in the section that netplan status gives (update)
 
 | CALL                  | SENDS                                                                        | GETS                                                |
