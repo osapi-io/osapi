@@ -22,6 +22,7 @@ package atomicfile_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -491,6 +492,19 @@ func (s *AtomicPublicTestSuite) TestReplace() {
 			},
 		},
 		{
+			name: "when the label of the file cannot be read, it is the error",
+			setupFS: func() avfs.VFS {
+				atomicfile.SetLabelOf(func(avfs.File) ([]byte, error) {
+					return nil, errors.New("no xattr")
+				})
+
+				return withFile()
+			},
+			validateFunc: func(_ avfs.VFS, err error) {
+				s.ErrorContains(err, `read the label of "/etc/app/app.conf": no xattr`)
+			},
+		},
+		{
 			name: "when the owner cannot be set",
 			setupFS: func() avfs.VFS {
 				return failingWith(avfs.FnFileChown, target)
@@ -509,6 +523,11 @@ func (s *AtomicPublicTestSuite) TestReplace() {
 			tt.validateFunc(vfs, err)
 		})
 	}
+}
+
+// TearDownSubTest puts back the read of a label that a row replaced.
+func (s *AtomicPublicTestSuite) TearDownSubTest() {
+	atomicfile.ResetLabelOf()
 }
 
 // assertNoLeftovers checks that a failed write left no temporary file behind.
