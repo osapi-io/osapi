@@ -124,6 +124,10 @@ func Replace(
 	)
 }
 
+// readLabelOf reads the SELinux label of an open file, labelOf of the
+// platform.
+var readLabelOf = labelOf
+
 // readLabel is the SELinux label of path, or nil when it has none.
 func readLabel(
 	vfs avfs.VFS,
@@ -134,7 +138,7 @@ func readLabel(
 		return nil, fmt.Errorf("open %q: %w", path, err)
 	}
 	defer func() { _ = f.Close() }()
-	label, err := labelOf(f)
+	label, err := readLabelOf(f)
 	if err != nil {
 		return nil, fmt.Errorf("read the label of %q: %w", path, err)
 	}
