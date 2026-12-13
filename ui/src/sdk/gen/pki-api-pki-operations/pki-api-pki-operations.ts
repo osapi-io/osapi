@@ -360,7 +360,7 @@ export const getRotatePKINATSCertUrl = () => {
 }
 
 /**
- * Starts the rotation of the NATS server's self-signed certificate, which each joined agent pins, with no restart and no new join. The controller makes the next certificate beside the current one, and signs a record that gives both to the agents. Each agent trusts the next one at its next heartbeat. The controller renames it into place when each admitted agent that reported within controller.pki.rotation_grace_period trusts it, or when the grace period ends, and NATS serves it at its next handshake. A rotation in progress is not started again. It runs on the controller's host, which must hold the NATS server's certificate, and refuses a certificate of the operator's cert_file.
+ * Starts the rotation of the NATS server's self-signed certificate, which each joined agent pins, with no restart and no new join. The controller writes a request that its key signs. NATS makes the next certificate beside the current one and offers it, and the controller writes a record that gives both to the agents. Each agent trusts the next one at its next heartbeat. NATS renames it into place when each admitted agent that reported within controller.pki.rotation_grace_period trusts it, or when the grace period ends, and serves it at its next handshake. A rotation in progress is not started again. It refuses a certificate of the operator's cert_file.
  * @summary Rotate the NATS server's certificate
  */
 export const rotatePKINATSCert = async ( options?: Parameters<typeof apiFetch>[1]): Promise<rotatePKINATSCertResponse> => {

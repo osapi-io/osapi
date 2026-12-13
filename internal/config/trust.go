@@ -100,8 +100,8 @@ func NATSAuthDir(
 
 // NATSTLSDir is the directory of the NATS server's self-signed certificate,
 // nats.crt and nats.key: tls in its key directory. It is apart from
-// NATSAuthDir, because the controller writes it when it rotates the
-// certificate, and must not rename the credentials.
+// NATSAuthDir, because NATS writes it when it rotates its certificate,
+// and must not rename the credentials.
 func NATSTLSDir(
 	keyDir string,
 ) string {

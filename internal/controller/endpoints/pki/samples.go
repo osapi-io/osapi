@@ -68,6 +68,10 @@ var (
 			{Hostname: "web-01", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"},
 		},
 	}
+	sampleCertRotationRequested = CertRotation{
+		Current:     sampleCertRotationStarted.Current,
+		RequestedAt: sampleStarted,
+	}
 	sampleCertRotation = CertRotation{
 		Current:   sampleCertRotationStarted.Current,
 		Next:      sampleCertRotationStarted.Next,
