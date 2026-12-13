@@ -157,6 +157,8 @@ const (
 	skipRescue = "rolls back a pending change of a host, and checks a request that an agent " +
 		"wrote for a netplan change: with none pending it has nothing to check, and the " +
 		"netplan scenario runs it"
+	skipCluster = "connects over SSH to the hosts of a cluster file, which the integration run " +
+		"does not have"
 	skipPrivileged = "writes the enabled list of the root broker, which only root writes: the " +
 		"install of the host sets the list, and a change to it changes what each other " +
 		"test can do"
@@ -177,6 +179,9 @@ const (
 	// and, as root on the CI runner, the real list in a run of their own.
 	privilegedTests = "the unit tests of internal/cli/commands/agentprivileged, and " +
 		"TestPrivileged in privileged_test.go, which the step Privileged of go-int.yml runs"
+	// clusterTests run cluster apply and reset against fake hosts, and the
+	// connection of sshexec against an SSH server in the process.
+	clusterTests = "the unit tests of internal/cli/commands/cluster and internal/sshexec"
 	// scaffoldChecks are the recipes that run a scaffold in a copy.
 	scaffoldChecks = "just behavior-scaffold-check, endpoint-scaffold-check, command-scaffold-check " +
 		"and reconciler-scaffold-check"
@@ -196,6 +201,8 @@ var cliPolicies = map[string]cliPolicy{
 	"uninstall":                {skip: skipService, elsewhere: serverSuite},
 	"agent privileged enable":  {skip: skipPrivileged, elsewhere: privilegedTests},
 	"agent privileged disable": {skip: skipPrivileged, elsewhere: privilegedTests},
+	"cluster apply":            {skip: skipCluster, elsewhere: clusterTests},
+	"cluster reset":            {skip: skipCluster, elsewhere: clusterTests},
 	"dsl behavior create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl endpoint create":      {skip: skipScaffold, elsewhere: scaffoldChecks},
 	"dsl command create":       {skip: skipScaffold, elsewhere: scaffoldChecks},
