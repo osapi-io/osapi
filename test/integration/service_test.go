@@ -150,6 +150,13 @@ func startServer() error {
 				return fmt.Errorf("start %s: %w", c, err)
 			}
 			serverProcesses = append(serverProcesses, cmd)
+			// The cluster's NATS servers are not osapi's, and have no key
+			// directory.
+			if c == "controller" && !natsCluster {
+				if err := trustController(tempDir); err != nil {
+					return err
+				}
+			}
 			// The controller and the agent read the certificate that NATS
 			// makes at its first start (osapi-io/osapi#2142).
 			cert := filepath.Join(keyDirOf(tempDir, "nats"), "tls", "nats.crt")

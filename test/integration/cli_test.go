@@ -152,7 +152,6 @@ func (s *CommandSmokeSuite) TestExamples() {
 				s.Require().Zero(code)
 				var out any
 				if slices.Contains(args, "--json") {
-					s.T().Logf("%s: --json printed no JSON: %s", strings.Join(args, " "), stdout)
 					s.True(jsonDocuments(stdout, &out))
 				}
 				s.fx.after(c)

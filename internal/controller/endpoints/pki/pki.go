@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
+	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 )
@@ -207,22 +208,24 @@ var Group = endpoint.Register(endpoint.Define(
 		Describe("Rotate the NATS server's certificate").
 		Explain("Starts the rotation of the NATS server's self-signed certificate, "+
 			"which each joined agent pins, with no restart and no new join. The "+
-			"controller makes the next certificate beside the current one, and signs a "+
-			"record that gives both to the agents. Each agent trusts the next one at its "+
-			"next heartbeat. The controller renames it into place when each admitted "+
+			"controller writes a request that its key signs. NATS makes the next "+
+			"certificate beside the current one and offers it, and the controller "+
+			"writes a record that gives both to the agents. Each agent trusts the next "+
+			"one at its next heartbeat. NATS renames it into place when each admitted "+
 			"agent that reported within controller.pki.rotation_grace_period trusts it, "+
-			"or when the grace period ends, and NATS serves it at its next handshake. A "+
-			"rotation in progress is not started again. It runs on the controller's host, "+
-			"which must hold the NATS server's certificate, and refuses a certificate of "+
-			"the operator's cert_file.").
-		Returns("The rotation that started, or the one in progress.").
+			"or when the grace period ends, and serves it at its next handshake. A "+
+			"rotation in progress is not started again. It refuses a certificate of the "+
+			"operator's cert_file.").
+		Returns("The request of the rotation, or the rotation in progress.").
 		Command("Rotate the NATS server's certificate",
-			"Starts the rotation of the NATS server's certificate. The agents trust the\n"+
-				"next certificate at their next heartbeat, and the controller switches when\n"+
-				"each one does. osapi client pki nats get shows the progress.").
+			"Starts the rotation of the NATS server's certificate. NATS makes the next\n"+
+				"certificate, the agents trust it at their next heartbeat, and NATS switches\n"+
+				"when each one does. osapi client pki nats get shows the progress.").
 		Example("").
-		Check("client pki nats get", "", "next", "{out.next}").
-		Prints(sampleCertRotationStarted).
+		// NATS answers the request at its next read of the record, and the
+		// controller then takes its offer.
+		Check("client pki nats get", "", "requested_at", command.Absent, "refused", command.Absent).
+		Prints(sampleCertRotationRequested).
 		Errors(endpoint.Conflict(
 			certrotation.ErrOperatorCert,
 			"The NATS server serves a certificate of the operator's cert_file: replace that file.",
