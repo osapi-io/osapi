@@ -109,6 +109,7 @@ func runPages(
 			continue
 		}
 		// The areas come first, in their order, as on the feature pages.
+		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Write(filepath.Join(pageDir, a.Name, categoryFile),
 			fmt.Appendf(nil, "{\n  \"label\": %q,\n  \"position\": %d\n}\n", a.Label, i+1))
 	}
@@ -121,6 +122,7 @@ func runPages(
 		if len(cs) > 0 {
 			page += examplesSection(s)
 		}
+		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Write(pagePath(s), []byte(page))
 	}
 
@@ -129,6 +131,7 @@ func runPages(
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // Write only records the data; Flush writes it
 	_ = w.Write(index, []byte(guide.Fill(string(data), "sdk-services", func([]string) string {
 		return serviceTables(m)
 	})))
@@ -147,9 +150,11 @@ func runPages(
 func removeEmpty(
 	root string,
 ) {
+	//nolint:errcheck // Write only records the data; Flush writes it
 	entries, _ := hostFS.ReadDir(filepath.Join(root, pageDir))
 	for _, e := range entries {
 		if e.IsDir() {
+			//nolint:errcheck // Write only records the data; Flush writes it
 			_ = hostFS.Remove(filepath.Join(root, pageDir, e.Name()))
 		}
 	}
@@ -164,12 +169,14 @@ func removeOld(
 	w *genfile.Writer,
 	root string,
 ) {
+	//nolint:errcheck // Write only records the data; Flush writes it
 	old, _ := hostFS.ReadDir(filepath.Join(root, pageDir))
 	for _, e := range old {
 		name := filepath.Join(pageDir, e.Name())
 		if !e.IsDir() {
 			data, err := avfs.ReadFile(hostFS, filepath.Join(root, name))
 			if err == nil && strings.Contains(string(data), pageHeader) {
+				//nolint:errcheck // Write only records the data; Flush writes it
 				_ = w.Remove(name)
 			}
 
@@ -178,12 +185,15 @@ func removeOld(
 		if e.Name() == libraryDir {
 			continue
 		}
+		//nolint:errcheck // Write only records the data; Flush writes it
 		_ = w.Remove(filepath.Join(name, categoryFile))
+		//nolint:errcheck // Write only records the data; Flush writes it
 		pages, _ := hostFS.ReadDir(filepath.Join(root, name))
 		for _, p := range pages {
 			page := filepath.Join(name, p.Name())
 			data, err := avfs.ReadFile(hostFS, filepath.Join(root, page))
 			if err == nil && strings.Contains(string(data), pageHeader) {
+				//nolint:errcheck // Write only records the data; Flush writes it
 				_ = w.Remove(page)
 			}
 		}

@@ -290,6 +290,7 @@ func Create(
 	in CreateInput,
 ) (CreateOutput, error) {
 	if in.Transport == "nats" {
+		//nolint:errcheck // the input rule refuses a bad duration
 		expires, _ := time.ParseDuration(in.Expires)
 		join, err := natsJoin(ctx, d, d.Now().Add(expires))
 		if err != nil {
@@ -325,6 +326,7 @@ func create(
 	in CreateInput,
 	join func(token string) string,
 ) (CreateOutput, error) {
+	//nolint:errcheck // the input rule refuses a bad duration
 	expires, _ := time.ParseDuration(in.Expires)
 	s, closeKV, err := store(ctx, d)
 	if err != nil {
@@ -417,6 +419,7 @@ func bootstrapCreds(
 	// A scoped key's template sets the permissions of the join role.
 	var perms bus.Permissions
 	if !j.Scoped {
+		//nolint:errcheck // the join role is known
 		perms, _ = bus.RolePermissions(
 			bus.RoleJoin,
 			d.Config.Controller.NATS.Namespace,

@@ -333,6 +333,7 @@ func flagKind(
 	case reflect.Bool:
 		return "Bool", jen.Lit(ok && d == "true")
 	case reflect.Int:
+		//nolint:errcheck // the default tag of an int field is a number
 		n, _ := strconv.Atoi(d)
 
 		return "Int", jen.Lit(n)

@@ -82,7 +82,9 @@ func Outputs(
 		switch {
 		case ex.Output != nil:
 			// An output is a value of a Go type, which always encodes.
+			//nolint:errcheck // a value of a Go type always encodes
 			answer, _ = json.Marshal(ex.Output)
+			//nolint:errcheck // a value of a Go type always encodes
 			body, _ = json.MarshalIndent(ex.Output, "", "  ")
 		case !slices.Contains(strings.Fields(ex.Flags), "--json"):
 			i, done, ok := command.Done(g, m, ex.Flags)
@@ -139,6 +141,7 @@ func logged(
 		r := slog.NewRecord(ExampleNow, l.Level, l.Msg, 0)
 		r.AddAttrs(l.Attrs...)
 		// A handler that writes to a strings.Builder does not fail.
+		//nolint:errcheck // a handler that writes to a strings.Builder does not fail
 		_ = h.Handle(context.Background(), r)
 	}
 

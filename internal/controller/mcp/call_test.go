@@ -68,7 +68,8 @@ func (s *CallTestSuite) TestRequest() {
 			e := echo.New()
 			e.GET("/api/x", func(c *echo.Context) error {
 				query = c.Request().URL.RawQuery
-				data, _ := io.ReadAll(c.Request().Body)
+				data, err := io.ReadAll(c.Request().Body)
+				s.NoError(err)
 				body = string(data)
 
 				return c.String(http.StatusOK, "plain")

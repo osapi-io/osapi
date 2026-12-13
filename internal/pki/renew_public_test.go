@@ -38,8 +38,10 @@ func TestRenewPublicTestSuite(t *testing.T) {
 }
 
 func (s *RenewPublicTestSuite) TestVerify() {
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	other, _, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	other, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 
 	isTrue := func(got bool) { s.True(got) }
 	isFalse := func(got bool) { s.False(got) }

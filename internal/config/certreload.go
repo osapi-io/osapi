@@ -67,7 +67,9 @@ func newCertReloader(
 // read is the content of the two files, or nil for a file that does not
 // read.
 func (r *certReloader) read() ([]byte, []byte) {
+	//nolint:errcheck // a file that does not read is nil
 	certPEM, _ := avfs.ReadFile(hostFS, r.certFile)
+	//nolint:errcheck // a file that does not read is nil
 	keyPEM, _ := avfs.ReadFile(hostFS, r.keyFile)
 
 	return certPEM, keyPEM

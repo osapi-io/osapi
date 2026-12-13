@@ -81,6 +81,7 @@ func UnitRun(
 		in, out, errOut := base+".in", base+".out", base+".err"
 		defer func() {
 			for _, p := range []string{in, out, errOut} {
+				//nolint:errcheck // a file that is not there is gone already
 				_ = hostFS.Remove(p)
 			}
 		}()

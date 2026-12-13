@@ -126,6 +126,7 @@ func readOrMakeSigningKey(
 		return "", fmt.Errorf("make the signing key: %w", err)
 	}
 	tmp := path + "." + hex.EncodeToString(suffix) + ".tmp"
+	//nolint:errcheck // the rename moved tmp, or it is not there
 	defer func() { _ = hostFS.Remove(tmp) }()
 	// 0640: the group of the key directory, osapi-admin, reads it, as
 	// controller token generate signs with it.

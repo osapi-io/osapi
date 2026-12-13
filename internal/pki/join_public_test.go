@@ -52,8 +52,10 @@ func (s *JoinPublicTestSuite) TestJoinPasswordID() {
 }
 
 func (s *JoinPublicTestSuite) TestVerify() {
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	other, _, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	other, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	// signed is a request that priv signed, after change.
 	signed := func(change func(r *pki.JoinRequest)) func() pki.JoinRequest {
 		return func() pki.JoinRequest {

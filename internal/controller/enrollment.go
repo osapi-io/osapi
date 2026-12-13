@@ -235,6 +235,7 @@ func startEnrollment(
 	// A retired key verifies the jobs that it signed for its lifetime only,
 	// so that a leaked old key cannot sign a stored job forever. An empty
 	// or bad lifetime is the default.
+	//nolint:errcheck // an empty or bad lifetime is the default
 	retiredLifetime, _ := time.ParseDuration(cfg.Controller.PKI.RetiredKeyLifetime)
 	rotation := keyrotation.New(keyrotation.Config{
 		KV:                 conn.NATS,
@@ -300,10 +301,12 @@ func joinAgentUser(
 	// carries none.
 	var perms bus.Permissions
 	if !j.Scoped {
+		//nolint:errcheck // the agent role is known
 		perms, _ = bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
 	}
 	// The config's check refuses an agent_ttl that is not a duration; an
 	// empty one is no expiry.
+	//nolint:errcheck // the config check refuses a bad agent_ttl; empty is no expiry
 	ttl, _ := time.ParseDuration(j.AgentTTL)
 	mint := func(userKey string, machineID string) (string, error) {
 		var expires time.Time
@@ -343,12 +346,16 @@ func calloutService(
 	if err != nil {
 		return natscallout.Service{}, fmt.Errorf("the issuer key: %w", err)
 	}
+	//nolint:errcheck // "" fails the check
 	if pub, _ := issuer.PublicKey(); !nkeys.IsValidPublicAccountKey(pub) {
 		return natscallout.Service{}, errors.New("the issuer key is not an account key (SA...)")
 	}
+	//nolint:errcheck // the join role is known
 	join, _ := bus.RolePermissions(bus.RoleJoin, namespace, cfg.NATS)
+	//nolint:errcheck // the agent role is known
 	agent, _ := bus.RolePermissions(bus.RoleAgent, namespace, cfg.NATS)
 	// The config's check refuses an agent_ttl that is not a duration.
+	//nolint:errcheck // the config check refuses a bad agent_ttl
 	ttl, _ := time.ParseDuration(cfg.Controller.Join.AgentTTL)
 
 	return natscallout.Service{
@@ -383,6 +390,7 @@ func startRevocation(
 	if err != nil {
 		return nil, fmt.Errorf("the operator signing key: %w", err)
 	}
+	//nolint:errcheck // "" fails the check
 	if pub, _ := signer.PublicKey(); !nkeys.IsValidPublicOperatorKey(pub) {
 		return nil, errors.New("the operator signing key is not an operator key (SO...)")
 	}
@@ -392,6 +400,7 @@ func startRevocation(
 	}
 	// The config's check refuses an agent_ttl that is not a duration; an
 	// empty one keeps each revocation.
+	//nolint:errcheck // the config check refuses a bad agent_ttl; empty keeps each revocation
 	ttl, _ := time.ParseDuration(cfg.Controller.Join.AgentTTL)
 	revoker := natsrevoke.New(natsrevoke.Config{
 		KV:             conn.NATS,

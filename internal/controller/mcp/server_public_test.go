@@ -390,7 +390,8 @@ func (s *ServerPublicTestSuite) TestMount() {
 			var received []got
 			e := echo.New()
 			record := func(c *echo.Context) error {
-				body, _ := io.ReadAll(c.Request().Body)
+				body, err := io.ReadAll(c.Request().Body)
+				s.NoError(err)
 				r := c.Request()
 				received = append(received, got{
 					method: r.Method, path: r.URL.Path, query: r.URL.RawQuery, body: string(body),
@@ -445,7 +446,7 @@ func (s *ServerPublicTestSuite) TestMount() {
 			parent.End()
 
 			var resp map[string]any
-			_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+			s.Require().NoError(json.Unmarshal(rec.Body.Bytes(), &resp))
 			var calls []sdktrace.ReadOnlySpan
 			for _, sp := range s.recorder.Ended() {
 				if strings.HasPrefix(sp.Name(), "tools/call") {

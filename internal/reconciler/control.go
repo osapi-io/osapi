@@ -86,6 +86,7 @@ func (r *runner) readPause(
 		return
 	}
 	var c control
+	//nolint:errcheck // a value that does not parse is not paused
 	_ = json.Unmarshal(entry.Value(), &c)
 	r.setPaused(c.Paused)
 }
@@ -123,12 +124,14 @@ func (r *runner) follow(
 			switch entry.Key() {
 			case keyControl + r.def.Name + controlPause:
 				var c control
+				//nolint:errcheck // a value that does not parse is not paused
 				_ = json.Unmarshal(entry.Value(), &c)
 				// A delete or a purge has no value: it resumes.
 				r.setPaused(c.Paused)
 			case keyControl + r.def.Name + controlRun:
 				if entry.Revision() > since && entry.Operation() == jetstream.KeyValuePut {
 					var req runRequest
+					//nolint:errcheck // a request that does not parse runs each key
 					_ = json.Unmarshal(entry.Value(), &req)
 					r.runNow(req.Key)
 				}
@@ -189,7 +192,7 @@ func (m *Manager) List(
 	ctx context.Context,
 ) (_ []Status, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "reconciler.list")
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	out := make([]Status, 0, len(m.cfg.Definitions))
 	for _, d := range m.cfg.Definitions {
 		st, err := m.status(ctx, d)
@@ -211,7 +214,7 @@ func (m *Manager) Get(
 ) (_ Details, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "reconciler.get",
 		attribute.String("osapi.reconciler.name", name))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return Details{}, err
@@ -260,11 +263,12 @@ func (m *Manager) Pause(
 	ctx, span := opspan.Start(ctx, tracerName, "reconciler.pause",
 		attribute.String("osapi.reconciler.name", name),
 		attribute.Bool("osapi.reconciler.paused", paused))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // a struct of a bool always marshals
 	data, _ := json.Marshal(control{Paused: paused})
 	if _, err := m.cfg.KV.KVPut(
 		ctx,
@@ -288,11 +292,12 @@ func (m *Manager) Run(
 	ctx, span := opspan.Start(ctx, tracerName, "reconciler.run",
 		attribute.String("osapi.reconciler.name", name),
 		attribute.String("osapi.reconciler.key", key))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	d, err := m.lookup(name)
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // a struct of a string and a time always marshals
 	data, _ := json.Marshal(runRequest{Key: key, At: m.now().UTC()})
 	if _, err := m.cfg.KV.KVPut(ctx, m.cfg.Bucket, keyControl+d.Name+controlRun, data); err != nil {
 		return fmt.Errorf("ask %s to run: %w", name, err)
@@ -333,6 +338,7 @@ func (m *Manager) status(
 			return Status{}, err
 		}
 		if entry != nil {
+			//nolint:errcheck // a status that does not parse is the zero status
 			_ = json.Unmarshal(entry.Value(), &st)
 		}
 	}
@@ -343,6 +349,7 @@ func (m *Manager) status(
 	st.Paused = false
 	if entry != nil {
 		var c control
+		//nolint:errcheck // a value that does not parse is not paused
 		_ = json.Unmarshal(entry.Value(), &c)
 		st.Paused = c.Paused
 	}

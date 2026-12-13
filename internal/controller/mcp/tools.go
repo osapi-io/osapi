@@ -97,6 +97,7 @@ func toolsOf(
 	}
 	var doc map[string]any
 	// data is the JSON of a spec that Marshal wrote, an object.
+	//nolint:errcheck // data is the JSON of a spec that Marshal wrote, an object
 	_ = json.Unmarshal(data, &doc)
 
 	var tools []*Tool

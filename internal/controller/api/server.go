@@ -249,6 +249,7 @@ func errorHandler(
 	c *echo.Context,
 	err error,
 ) {
+	//nolint:errcheck // a response that is not of echo is not committed
 	if r, _ := echo.UnwrapResponse(c.Response()); r != nil && r.Committed {
 		return
 	}
@@ -265,9 +266,11 @@ func errorHandler(
 	}
 
 	if c.Request().Method == http.MethodHead {
+		//nolint:errcheck // the client went away: nothing can tell it
 		_ = c.NoContent(code)
 
 		return
 	}
+	//nolint:errcheck // the client went away: nothing can tell it
 	_ = c.JSON(code, map[string]string{"error": msg, "reason": string(endpoint.ReasonFor(code))})
 }
