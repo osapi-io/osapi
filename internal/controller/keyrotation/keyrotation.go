@@ -99,7 +99,7 @@ func (r *Rotation) write(
 	revision uint64,
 ) error {
 	rec.Sign(priv)
-	// A record of byte slices, a number and times always marshals.
+	//nolint:errcheck // a record of byte slices, a number and times always marshals
 	data, _ := json.Marshal(rec)
 	var err error
 	if revision == 0 {
