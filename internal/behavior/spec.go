@@ -295,7 +295,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHost,
 			Name: "h.Escalator host.Escalator and host.Escalate[Out](ctx, h, behavior, step, in)",
-			Does: "Runs a privileged step of the behavior as root, with in as its input, and decodes its output. The agent sends the request to the root broker, which checks it and runs osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input. The step makes its checks again as root. The tests run the step on the fake host, with a filesystem that writes only the paths of the step. A read escalates only to a read step.",
+			Does: "Runs a privileged step of the behavior as root, with in as its input, and decodes its output. The agent sends the request to the root broker, which checks it and runs osapi agent privileged run <behavior> <step> in a transient unit, with the input as JSON on standard input. The step makes its checks again as root. An error of the step keeps its kind through the broker: the run exits with the code of the kind, and the method gets an error that wraps behavior.ErrInvalid, ErrNotFound, ErrNotManaged, ErrNotInstalled or ErrUnsupported again, so the API answers it as the same error in the method. The tests run the step on the fake host, with a filesystem that writes only the paths of the step. A read escalates only to a read step.",
 			When: "For each change that needs root and that no shape of Root makes safe: a file in a directory that root owns, a signal, a kernel parameter.",
 		},
 		{
