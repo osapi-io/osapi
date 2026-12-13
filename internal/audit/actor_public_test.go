@@ -78,13 +78,55 @@ func (s *ActorPublicTestSuite) TestChange() {
 }
 
 func (s *ActorPublicTestSuite) TestLocalUser() {
-	defer audit.SetCurrentUser(
-		func() (*user.User, error) { return &user.User{Username: "ops"}, nil },
-	)()
-	s.Equal("ops", audit.LocalUser())
+	tests := []struct {
+		name     string
+		user     *user.User
+		err      error
+		sudoUser string
+		want     string
+	}{
+		{
+			name: "when a user runs the command, it is that user",
+			user: &user.User{Username: "ops", Uid: "1000"},
+			want: "ops",
+		},
+		{
+			name:     "when sudo runs it as root, it is the user that sudo names",
+			user:     &user.User{Username: "root", Uid: "0"},
+			sudoUser: "alice",
+			want:     "alice",
+		},
+		{
+			name: "when root runs it with no sudo, it is root",
+			user: &user.User{Username: "root", Uid: "0"},
+			want: "root",
+		},
+		{
+			name:     "when sudo runs it as another user, it is that user",
+			user:     &user.User{Username: "osapi-nats", Uid: "998"},
+			sudoUser: "alice",
+			want:     "osapi-nats",
+		},
+		{
+			name: "when the user cannot be read, it is unknown",
+			err:  errors.New("no passwd"),
+			want: "unknown",
+		},
+	}
 
-	defer audit.SetCurrentUser(func() (*user.User, error) { return nil, errors.New("no passwd") })()
-	s.Equal("unknown", audit.LocalUser())
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer audit.SetCurrentUser(func() (*user.User, error) { return tc.user, tc.err })()
+			defer audit.SetLookupEnv(func(key string) (string, bool) {
+				if key == "SUDO_USER" && tc.sudoUser != "" {
+					return tc.sudoUser, true
+				}
+
+				return "", false
+			})()
+			s.Equal(tc.want, audit.LocalUser())
+		})
+	}
 }
 
 func (s *ActorPublicTestSuite) TestRecordLocal() {

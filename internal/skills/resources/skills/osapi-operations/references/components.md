@@ -102,9 +102,14 @@ hosts:
 ```
 
 The host of the controller also has NATS: the install of the controller reads
-the files that NATS makes on its host. NATS listens on each interface of that
-host on port 4222, so that the agents of the other hosts join it: open the port
-to them. The command copies osapi of this build to a host whose binary does not
+the files that NATS makes on its host. On that host, a new build first signs the
+permissions of the roles of NATS again with `osapi nats auth operator update`,
+with the same keys, so a new subject or bucket of the build is not refused. The
+update runs as root in a directory of its own, and the user of NATS copies its
+files into `/var/lib/osapi/nats/pki/nats-auth`. The file `signed-with` there
+records the build that signed them. NATS listens on each interface of that host
+on port 4222, so that the agents of the other hosts join it: open the port to
+them. The command copies osapi of this build to a host whose binary does not
 have its SHA-256, also a different build of the same version: this binary, or
 for a host of another OS or CPU the path that `binaries` of the file gives, such
 as `binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads

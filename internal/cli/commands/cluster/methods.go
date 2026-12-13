@@ -29,12 +29,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -274,8 +278,17 @@ func apply(
 		return "", err
 	}
 	joined := res.Code == 0
-	if err := put(ctx, st, sh, h.Address); err != nil {
+	sum, err := put(ctx, st, sh, h.Address)
+	if err != nil {
 		return "", err
+	}
+	// The host of the controller signs the permissions of the roles of
+	// NATS again for a new build, before its install restarts NATS.
+	signed := sum
+	if controller == nil {
+		if signed, err = sign(ctx, sh, h.Address, sum); err != nil {
+			return "", err
+		}
 	}
 	args := []string{"sudo", "-n", binary, "install"}
 	var stdin []byte
@@ -314,6 +327,13 @@ func apply(
 	if _, err := run(ctx, sh, h.Address, args, stdin); err != nil {
 		return "", err
 	}
+	if signed != sum {
+		// NATS signed them with this build at its first start, or sign did.
+		if _, err := run(ctx, sh, h.Address, writeFile(asNATS(), signedWith),
+			[]byte(sum+"\n")); err != nil {
+			return "", err
+		}
+	}
 	if joined {
 		return HostUpdated, nil
 	}
@@ -325,32 +345,32 @@ func apply(
 // host does not have its SHA-256: this binary, or for a host of another OS
 // or CPU the binary of binaries in the file, or of the release of this
 // binary. The SHA-256, not the version, tells them apart: two builds of one
-// commit with changes have the same version.
+// commit with changes have the same version. It gives the SHA-256.
 func put(
 	ctx context.Context,
 	st *store,
 	sh Shell,
 	host string,
-) error {
+) (string, error) {
 	res, err := run(ctx, sh, host, []string{"uname", "-sm"}, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	p := platform(string(res.Stdout))
 	want, err := st.sum(ctx, p)
 	if err != nil {
-		return fmt.Errorf("the host %s, %s: %w", host, p, err)
+		return "", fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	res, err = try(ctx, sh, host, []string{"sha256sum", binary}, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if have, _, _ := strings.Cut(string(res.Stdout), " "); res.Code == 0 && have == want {
-		return nil
+		return want, nil
 	}
 	data, err := st.binary(ctx, p)
 	if err != nil {
-		return fmt.Errorf("the host %s, %s: %w", host, p, err)
+		return "", fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	_, err = run(ctx, sh, host, []string{
 		"sudo", "-n", "sh", "-c",
@@ -358,7 +378,158 @@ func put(
 			"mv -f " + binary + ".new " + binary,
 	}, data)
 
-	return err
+	return want, err
+}
+
+// natsAuth is where NATS keeps its keys and the credentials of each role,
+// which it makes at its first start.
+var natsAuth = config.NATSAuthDir(install.NATSKeyDir)
+
+// signedWith is the file in natsAuth of the SHA-256 of the build that
+// signed the permissions of the roles.
+var signedWith = filepath.Join(natsAuth, "signed-with")
+
+// keyFiles are the files in natsAuth that operator update reads. A file of
+// the second half that is not there, the update makes.
+var keyFiles = []string{
+	"operator.nk", "account.nk", "agent-signing.nk", "join-signing.nk", "resolver.conf",
+	natsauth.OperatorSigningKeyFile, natsauth.SystemSigningKeyFile,
+	natsauth.ControllerKeySigningKeyFile,
+}
+
+// asNATS are words that run as the user of NATS, which owns natsAuth.
+func asNATS(
+	words ...string,
+) []string {
+	return append([]string{"sudo", "-n", "-u", initsys.NATSUser}, words...)
+}
+
+// writeFile are the words that write their standard input to path, mode
+// 0600 when the file is new, as the user of who.
+func writeFile(
+	who []string,
+	path string,
+) []string {
+	return append(who, "sh", "-c", `umask 077 && cat > "$1"`, "sh", path)
+}
+
+// maxKeyFile is the most bytes of a file that the sign reads from
+// natsAuth: a key, a credential and resolver.conf are a few KiB.
+const maxKeyFile = 1 << 20
+
+// copyIn is the script that root runs to copy each file of natsAuth that
+// it names into the directory of the sign: the user of NATS reads it, at
+// most maxKeyFile bytes, and a larger file is the error. A file that is
+// not there is not copied. Its arguments are the directory, natsAuth and
+// the names.
+var copyIn = fmt.Sprintf(`set -e
+umask 077
+t=$1 d=$2
+shift 2
+for f in "$@"; do
+  sudo -n -u %[1]s test -e "$d/$f" || continue
+  sudo -n -u %[1]s head -c %[2]d "$d/$f" > "$t/$f"
+  n=$(wc -c < "$t/$f")
+  if [ $n -gt %[3]d ]; then
+    echo "$d/$f has more than %[3]d bytes" >&2
+    exit 1
+  fi
+done`, initsys.NATSUser, maxKeyFile+1, maxKeyFile)
+
+// copyOut is the script that root runs to copy each file of the directory
+// of the sign that it names into natsAuth, which the user of NATS writes,
+// mode 0600 when the file is new. Its arguments are the directory, natsAuth
+// and the names.
+var copyOut = fmt.Sprintf(`set -e
+t=$1 d=$2
+shift 2
+for f in "$@"; do
+  sudo -n -u %s sh -c 'umask 077 && cat > "$1"' sh "$d/$f" < "$t/$f"
+done`, initsys.NATSUser)
+
+// sign signs the account and the credentials of each role of NATS again,
+// with the same keys and the permissions of the build of SHA-256 sum, when
+// natsAuth has keys and signedWith names another build. operator create
+// keeps the permissions of the build that made it, so a build that adds a
+// subject or a bucket to a role needs it. The update runs as root with the
+// config of the controller, so the command writes its audit entry, in a
+// directory of its own that mktemp makes. The files go in and out of it on
+// the host, with copyIn and copyOut, so no key crosses the connection. It
+// gives the SHA-256 in signedWith before the run: sum when it was there.
+func sign(
+	ctx context.Context,
+	sh Shell,
+	host string,
+	sum string,
+) (signed string, err error) {
+	res, err := try(ctx, sh, host, asNATS("cat", signedWith), nil)
+	if err != nil {
+		return "", err
+	}
+	if res.Code == 0 {
+		signed = strings.TrimSpace(string(res.Stdout))
+	}
+	if signed == sum {
+		return signed, nil
+	}
+	res, err = try(ctx, sh, host, asNATS("test", "-e", filepath.Join(natsAuth, "operator.nk")),
+		nil)
+	if err != nil || res.Code != 0 {
+		// With no keys, NATS makes them with this build at its first start.
+		return signed, err
+	}
+	res, err = run(ctx, sh, host, []string{"sudo", "-n", "mktemp", "-d"}, nil)
+	if err != nil {
+		return "", err
+	}
+	dir := strings.TrimSpace(string(res.Stdout))
+	defer func() {
+		if _, rmErr := run(
+			ctx,
+			sh,
+			host,
+			[]string{"sudo", "-n", "rm", "-rf", dir},
+			nil,
+		); err == nil {
+			err = rmErr
+		}
+	}()
+	if _, err := run(ctx, sh, host, append([]string{
+		"sudo", "-n", "sh", "-c", copyIn, "sh", dir,
+		natsAuth,
+	}, keyFiles...), nil); err != nil {
+		return "", err
+	}
+	res, err = run(ctx, sh, host, []string{
+		"sudo", "-n", binary, "-f", install.ControllerConfig,
+		"nats", "auth", "operator", "update", "--out", dir, "--json",
+	}, nil)
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Files []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(res.Stdout, &out); err != nil || len(out.Files) == 0 {
+		return "", fmt.Errorf("on %s, the files of the update: %w", host, errOutput)
+	}
+	names := make([]string, 0, len(out.Files))
+	for _, f := range out.Files {
+		// It names the paths of dir, and NATS does not read it.
+		if name := filepath.Base(f.Path); name != natsauth.OsapiConfig {
+			names = append(names, name)
+		}
+	}
+	if _, err := run(ctx, sh, host, append([]string{
+		"sudo", "-n", "sh", "-c", copyOut, "sh", dir,
+		natsAuth,
+	}, names...), nil); err != nil {
+		return "", err
+	}
+
+	return signed, nil
 }
 
 // store is the binary of osapi of this build for each platform of a run,

@@ -37,6 +37,17 @@ func ResetMarshalJSON() {
 	marshalJSON = json.Marshal
 }
 
+// SetLookupEnv swaps how a variable of the environment is read, and
+// returns a func that puts it back.
+func SetLookupEnv(
+	fn func(key string) (string, bool),
+) func() {
+	old := lookupEnv
+	lookupEnv = fn
+
+	return func() { lookupEnv = old }
+}
+
 // SetCurrentUser swaps how the user of the operating system is read, and
 // returns a func that puts it back.
 func SetCurrentUser(

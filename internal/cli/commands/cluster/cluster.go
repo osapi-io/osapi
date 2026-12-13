@@ -43,8 +43,11 @@ var Group = command.Register(command.Define(
 			"this build. The checksums.txt of the same release finds a damaged\n"+
 			"download. It does not prove who made the release. A host whose binary\n"+
 			"has the SHA-256 of checksums.txt needs no download, and a run downloads\n"+
-			"the binary of each platform once. On the host of the controller it runs\n"+
-			"osapi install --url, and makes an admin token. On each other host it\n"+
+			"the binary of each platform once. On the host of the controller, a new\n"+
+			"build first signs the permissions of the roles of NATS again, with\n"+
+			"osapi nats auth operator update, so a new subject or bucket of the\n"+
+			"build is not refused. Then it runs osapi install --url, and makes an\n"+
+			"admin token. On each other host it\n"+
 			"runs osapi install --agent with a join token of one use, with the\n"+
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+

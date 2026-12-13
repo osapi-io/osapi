@@ -143,7 +143,8 @@ metrics certificate of an agent has its span and no entry, because an agent host
 keeps no audit log.
 
 A local command connects to NATS as the controller does, and writes its entry to
-the audit stream. An entry never has the token or a secret: only its ID. An
+the audit stream. Under sudo, its actor is the user that sudo names in
+`SUDO_USER`, not root. An entry never has the token or a secret: only its ID. An
 entry of a request through the API has no `actor`.
 
 A pending agent asks again at each heartbeat. Only its first request, or one
