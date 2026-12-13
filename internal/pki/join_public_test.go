@@ -35,6 +35,22 @@ type JoinPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *JoinPublicTestSuite) TestJoinPasswordID() {
+	tests := []struct {
+		name      string
+		machineID string
+		want      string
+	}{
+		{name: "the ID names the machine", machineID: "m-1", want: "join:m-1"},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Equal(tt.want, pki.JoinPasswordID(tt.machineID))
+		})
+	}
+}
+
 func (s *JoinPublicTestSuite) TestVerify() {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	other, _, _ := ed25519.GenerateKey(rand.Reader)

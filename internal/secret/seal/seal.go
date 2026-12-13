@@ -227,3 +227,39 @@ func OpenerFrom(
 
 	return o
 }
+
+// One seals the one value v to recipient, the public P-256 key of an
+// agent in pki.EncryptionKeyEncoding, for id, as a job seals each value:
+// the sealed value, the public key that sealed it, and the sealed key.
+func One(
+	id string,
+	recipient string,
+	v secret.Value,
+) (value string, from string, key string, err error) {
+	s, err := New(id)
+	if err != nil {
+		return "", "", "", err
+	}
+	if key, err = s.KeyFor(recipient); err != nil {
+		return "", "", "", err
+	}
+
+	return s.Value(v), s.From(), key, nil
+}
+
+// OpenOne is the value that One sealed for id, with from and key, opened
+// with own, the P-256 key of the agent.
+func OpenOne(
+	id string,
+	value string,
+	from string,
+	key string,
+	own *ecdh.PrivateKey,
+) (secret.Value, error) {
+	o, err := Open(id, key, from, own)
+	if err != nil {
+		return "", err
+	}
+
+	return o.Value(secret.Value(value))
+}

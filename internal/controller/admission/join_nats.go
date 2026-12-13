@@ -36,6 +36,8 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -202,6 +204,9 @@ func (w *Watcher) joinReply(
 	}
 
 	user, err := agent(req)
+	if err == nil && user.Password != "" {
+		user, err = sealPassword(req, user)
+	}
 	if err != nil {
 		w.logger.Warn(
 			"admitted a machine, but could not give it a NATS user",
@@ -215,4 +220,17 @@ func (w *Watcher) joinReply(
 	}
 
 	return req, pki.JoinReply{ControllerPublicKey: key, NATS: user, Labels: labels}
+}
+
+// sealPassword is user with its password sealed to the encryption key of
+// req, which the join checked, so only the agent that sent req opens it.
+func sealPassword(
+	req pki.JoinRequest,
+	user pki.JoinNATS,
+) (pki.JoinNATS, error) {
+	var err error
+	user.Password, user.PasswordFrom, user.PasswordKey, err = seal.One(
+		pki.JoinPasswordID(req.MachineID), req.EncryptionKey, secret.Value(user.Password))
+
+	return user, err
 }

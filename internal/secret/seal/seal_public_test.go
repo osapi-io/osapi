@@ -305,6 +305,101 @@ func (s *SealPublicTestSuite) TestKeyFor() {
 	}
 }
 
+func (s *SealPublicTestSuite) TestOne() {
+	own, _ := ecdh.P256().GenerateKey(rand.Reader)
+	recipient := pki.EncodeEncryptionKey(own.PublicKey())
+	tests := []struct {
+		name         string
+		setup        func()
+		recipient    string
+		validateFunc func(value string, from string, key string, err error)
+	}{
+		{
+			name:      "when the value is sealed, OpenOne opens it for the id only",
+			recipient: recipient,
+			validateFunc: func(value string, from string, key string, err error) {
+				s.Require().NoError(err)
+				s.NotContains(value, "pw")
+				got, err := seal.OpenOne("join:m-1", value, from, key, own)
+				s.Require().NoError(err)
+				s.Equal("pw", got.Reveal())
+				_, err = seal.OpenOne("join:m-2", value, from, key, own)
+				s.ErrorContains(err, "open the job key")
+			},
+		},
+		{
+			name:      "when the recipient is not a key it is the error",
+			recipient: "not-a-key",
+			validateFunc: func(_ string, _ string, _ string, err error) {
+				s.ErrorContains(err, "seal the job key")
+			},
+		},
+		{
+			name: "when the key that seals cannot be made it is the error",
+			setup: func() {
+				seal.SetCreateKey(func() (*ecdh.PrivateKey, error) {
+					return nil, errors.New("no entropy")
+				})
+			},
+			recipient: recipient,
+			validateFunc: func(_ string, _ string, _ string, err error) {
+				s.ErrorContains(err, "no entropy")
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			defer seal.ResetCreateKey()
+			if tt.setup != nil {
+				tt.setup()
+			}
+
+			value, from, key, err := seal.One("join:m-1", tt.recipient, secret.Value("pw"))
+
+			tt.validateFunc(value, from, key, err)
+		})
+	}
+}
+
+func (s *SealPublicTestSuite) TestOpenOne() {
+	own, _ := ecdh.P256().GenerateKey(rand.Reader)
+	value, from, key, err := seal.One(
+		"join:m-1", pki.EncodeEncryptionKey(own.PublicKey()), secret.Value("pw"))
+	s.Require().NoError(err)
+	tests := []struct {
+		name    string
+		value   string
+		wantErr string
+	}{
+		{name: "when the value is sealed it opens"},
+		{
+			name:    "when the value is not sealed it is the error",
+			value:   "pw",
+			wantErr: "a secret of the job is not sealed",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			v := value
+			if tt.value != "" {
+				v = tt.value
+			}
+
+			got, err := seal.OpenOne("join:m-1", v, from, key, own)
+
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal("pw", got.Reveal())
+		})
+	}
+}
+
 func (s *SealPublicTestSuite) TestOpenerContext() {
 	s.Nil(seal.OpenerFrom(context.Background()))
 	_, key, from := s.sealed("job-1", "x")
