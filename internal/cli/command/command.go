@@ -593,6 +593,7 @@ func Output(
 		// A method that answers with no body still says what occurred, so
 		// a script reads it as it reads any answer.
 		if g, m := lookup(group, method); g != nil {
+			//nolint:errcheck // a map of strings always marshals
 			done, _ := json.Marshal(
 				map[string]string{keyName(m): keyOf(g, m, in), "result": said(m)},
 			)

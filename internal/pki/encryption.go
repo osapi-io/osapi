@@ -271,6 +271,7 @@ func ParseEncryptionKeyFile(
 		return nil, errors.New("not a P-256 key")
 	}
 	// A P-256 ecdsa key is always a valid ecdh key.
+	//nolint:errcheck // a P-256 ecdsa key is always a valid ecdh key
 	key, _ := ec.ECDH()
 
 	return key, nil

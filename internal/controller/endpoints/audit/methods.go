@@ -130,6 +130,7 @@ func Export(
 		limit = exportLimit
 	}
 	// The input rule makes After a number of at most 20 digits.
+	//nolint:errcheck // the input rule makes After a number of at most 20 digits
 	after, _ := strconv.ParseUint(in.After, 10, 64)
 
 	entries := make([]auditstore.Entry, 0, limit)

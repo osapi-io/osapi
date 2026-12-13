@@ -1094,7 +1094,7 @@ func (s *WatcherPublicTestSuite) TestOperations() {
 			root: true,
 			call: func(w *admission.Watcher, ctx context.Context) error {
 				user, _ := nkeys.CreateUser()
-				_, err := w.Callout(admission.CalloutRoles{})(ctx, nkeyRequest(user, user))
+				_, err := w.Callout(admission.CalloutRoles{})(ctx, nkeyRequest(s.T(), user, user))
 				return err
 			},
 		},

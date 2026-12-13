@@ -307,6 +307,7 @@ func (c *Client) followRename(
 
 		return
 	}
+	//nolint:errcheck // the timeline is a note: the rename is done
 	_ = c.WriteAgentTimelineEvent(ctx, r.MachineID, out.Name, "hostname_changed",
 		fmt.Sprintf("hostname changed from %s to %s", r.Hostname, out.Name))
 }

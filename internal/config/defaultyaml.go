@@ -72,6 +72,7 @@ func yamlValue(
 	v any,
 	indent string,
 ) string {
+	//nolint:errcheck // a plain value always marshals
 	data, _ := yaml.Marshal(plain(reflect.ValueOf(v)))
 	out := strings.TrimSuffix(string(data), "\n")
 	// A list of one item is one line too, and goes in a block.

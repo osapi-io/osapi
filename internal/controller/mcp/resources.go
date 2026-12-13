@@ -99,6 +99,7 @@ func (s *Server) read(
 		attribute.String("mcp.resource.uri", uri))
 	// The SDK gives a URI that a resource or a template of the server
 	// matched, which parses.
+	//nolint:errcheck // the SDK gives a URI that it matched, which parses
 	u, _ := url.Parse(uri)
 	rec := s.send(ctx, callerOf(ctx), http.MethodGet, &url.URL{
 		Path:     "/api/" + u.Host + u.Path,

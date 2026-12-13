@@ -86,6 +86,7 @@ func (l *lease) step(
 		return false
 	}
 	var v leaseValue
+	//nolint:errcheck // a lease that does not parse has no holder
 	_ = json.Unmarshal(entry.Value(), &v)
 	if v.Holder == l.holder {
 		_, err := l.kv.KVUpdate(ctx, l.bucket, l.key, l.value(v.Count+1), entry.Revision())
@@ -110,6 +111,7 @@ func (l *lease) step(
 func (l *lease) value(
 	count uint64,
 ) []byte {
+	//nolint:errcheck // a lease of strings and a number always marshals
 	data, _ := json.Marshal(leaseValue{Holder: l.holder, Host: l.host, Count: count})
 
 	return data

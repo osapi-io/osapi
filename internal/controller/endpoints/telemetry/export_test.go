@@ -72,6 +72,7 @@ func ExportNATSCalls(
 	spans []TraceSpan,
 ) (int, time.Duration) {
 	t := tree("t", spans, false)
+	//nolint:errcheck // tree writes NATSTime as a duration
 	d, _ := time.ParseDuration(t.NATSTime)
 
 	return t.NATSCalls, d

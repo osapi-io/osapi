@@ -73,7 +73,8 @@ func (s *StorePublicTestSuite) TestDelete() {
 	for _, prefix := range []string{admission.AcceptedKVPrefix, admission.RevokedKVPrefix()} {
 		s.Run("when the "+prefix+" record cannot be deleted returns the error", func() {
 			kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failDelete: prefix}
-			data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+			data, err := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+			s.Require().NoError(err)
 			kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 			w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 

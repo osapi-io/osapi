@@ -323,8 +323,10 @@ func field(
 	out any,
 	name string,
 ) string {
+	//nolint:errcheck // an output always marshals, to an object
 	raw, _ := json.Marshal(out)
 	var fields map[string]any
+	//nolint:errcheck // an output always marshals, to an object
 	_ = json.Unmarshal(raw, &fields)
 
 	return fmt.Sprint(fields[name])

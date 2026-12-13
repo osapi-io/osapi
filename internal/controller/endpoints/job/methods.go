@@ -274,6 +274,7 @@ func decode(
 		return nil
 	}
 	var v any
+	//nolint:errcheck // raw is JSON that the job stored
 	_ = json.Unmarshal(raw, &v)
 
 	return v

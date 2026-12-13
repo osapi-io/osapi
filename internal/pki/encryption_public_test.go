@@ -66,6 +66,7 @@ func failOn(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(base)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		got avfs.FnVFS,
@@ -107,8 +108,10 @@ func (s *EncryptionPublicTestSuite) pemOf(
 }
 
 func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
-	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	_, ed, _ := ed25519.GenerateKey(rand.Reader)
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	s.Require().NoError(err)
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	tests := []struct {
 		name         string
 		fs           func() avfs.VFS
@@ -186,7 +189,8 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 				return base
 			},
 			validateFunc: func(m *pki.Manager, fs avfs.VFS) {
-				want, _ := fs.ReadFile("/keys/first.pub")
+				want, err := fs.ReadFile("/keys/first.pub")
+				s.Require().NoError(err)
 				s.Equal(string(want), m.EncryptionPublicKey())
 			},
 		},
@@ -292,8 +296,10 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 }
 
 func (s *EncryptionPublicTestSuite) TestFingerprintOfKeys() {
-	sig, _, _ := ed25519.GenerateKey(rand.Reader)
-	enc, _ := ecdh.P256().GenerateKey(rand.Reader)
+	sig, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	encPub := pki.EncodeEncryptionKey(enc.PublicKey())
 	h := sha256.New()
 	h.Write(sig)
@@ -375,9 +381,11 @@ func (s *EncryptionPublicTestSuite) TestParseEncryptionPublicKeyFile() {
 }
 
 func (s *EncryptionPublicTestSuite) TestValidEncryptionKey() {
-	enc, _ := ecdh.P256().GenerateKey(rand.Reader)
+	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	var x *ecdh.PrivateKey
-	fips140.WithoutEnforcement(func() { x, _ = ecdh.X25519().GenerateKey(rand.Reader) })
+	fips140.WithoutEnforcement(func() { x, err = ecdh.X25519().GenerateKey(rand.Reader) })
+	s.Require().NoError(err)
 
 	isTrue := func(got bool) { s.True(got) }
 	isFalse := func(got bool) { s.False(got) }

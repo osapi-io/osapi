@@ -84,6 +84,7 @@ func Record(
 		}
 	}
 	if w, err := newSyslog(); err == nil {
+		//nolint:errcheck // syslog is the last record that the entry can go to
 		_, _ = io.WriteString(w, oneLine(line))
 		_ = w.Close()
 

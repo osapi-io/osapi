@@ -32,6 +32,7 @@ func (c *Client) SetMeterProvider(
 	mp *sdkmetric.MeterProvider,
 ) {
 	meter := mp.Meter("osapi-controller")
+	//nolint:errcheck // a counter with a valid name does not fail
 	c.jobsCreated, _ = meter.Int64Counter(
 		instruments.JobsCreated.Name,
 		metric.WithDescription(instruments.JobsCreated.Doc),

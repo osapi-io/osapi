@@ -271,6 +271,7 @@ func declaredTypes(
 		}
 		for _, v := range spec.Values {
 			if lit, ok := v.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				//nolint:errcheck // the parser gives a valid literal
 				text, _ := strconv.Unquote(lit.Value)
 				out[id.Name].Names = append(out[id.Name].Names, text)
 			}
@@ -292,6 +293,7 @@ func fieldNames(
 	for _, f := range st.Fields.List {
 		var tag reflect.StructTag
 		if f.Tag != nil {
+			//nolint:errcheck // the parser gives a valid literal
 			text, _ := strconv.Unquote(f.Tag.Value)
 			tag = reflect.StructTag(text)
 		}

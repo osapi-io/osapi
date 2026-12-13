@@ -62,6 +62,7 @@ func typesDocFile(
 		files = append(files, f)
 	}
 	// NewFromFiles fails only on a file outside fset, and each is in it.
+	//nolint:errcheck // each file is in fset
 	pkg, _ := doc.NewFromFiles(fset, files, "github.com/osapi-io/osapi/"+typesDir)
 
 	f := jen.NewFile("types")

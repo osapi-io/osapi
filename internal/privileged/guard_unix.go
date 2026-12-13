@@ -211,6 +211,7 @@ func openHost(
 		return nil, err
 	}
 	// A regular file does not block; the file of Go is a plain one.
+	//nolint:errcheck // the fd stays usable: a regular file does not block
 	_ = unix.SetNonblock(fd, false)
 
 	return os.NewFile(uintptr(fd), p), nil
@@ -257,6 +258,7 @@ func isDirFd(
 	fd int,
 ) bool {
 	var st unix.Stat_t
+	//nolint:errcheck // a stat that fails is not a directory
 	_ = fstat(fd, &st)
 
 	return uint32(
@@ -394,6 +396,7 @@ func readDirHost(
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck // the fd stays usable: a directory does not block
 	_ = unix.SetNonblock(fd, false)
 	f := os.NewFile(uintptr(fd), p)
 	defer func() { _ = f.Close() }()

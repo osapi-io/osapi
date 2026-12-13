@@ -79,12 +79,17 @@ func (s *CertPublicTestSuite) certPEM(
 }
 
 func (s *CertPublicTestSuite) TestReadCert() {
-	p256, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	p224, _ := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
+	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	s.Require().NoError(err)
+	p224, err := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
+	s.Require().NoError(err)
 	var rsa1024 *rsa.PrivateKey
-	fips140.WithoutEnforcement(func() { rsa1024, _ = rsa.GenerateKey(rand.Reader, 1024) })
-	rsa2048, _ := rsa.GenerateKey(rand.Reader, 2048)
-	_, ed, _ := ed25519.GenerateKey(rand.Reader)
+	fips140.WithoutEnforcement(func() { rsa1024, err = rsa.GenerateKey(rand.Reader, 1024) })
+	s.Require().NoError(err)
+	rsa2048, err := rsa.GenerateKey(rand.Reader, 2048)
+	s.Require().NoError(err)
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	tests := []struct {
 		name string
 		key  crypto.Signer
@@ -122,7 +127,8 @@ func (s *CertPublicTestSuite) TestReadCert() {
 }
 
 func (s *CertPublicTestSuite) TestReadCerts() {
-	p256, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	p256, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	s.Require().NoError(err)
 	fsys := memfs.New()
 	s.Require().NoError(fsys.WriteFile("/api.crt", s.certPEM(p256, x509.ECDSAWithSHA256), 0o644))
 	s.Require().NoError(fsys.WriteFile("/bad.crt", []byte("not a certificate"), 0o644))

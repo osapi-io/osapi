@@ -355,7 +355,9 @@ func Join(
 		return JoinResponse{}, admission.ErrNoJoinTokens
 	}
 	// The input's base64 rule refuses a key or a signature that is not.
+	//nolint:errcheck // the base64 rule of the input refuses one that is not
 	pub, _ := base64.StdEncoding.DecodeString(in.Body.PublicKey)
+	//nolint:errcheck // the base64 rule of the input refuses one that is not
 	sig, _ := base64.StdEncoding.DecodeString(in.Body.Signature)
 	key, err := d.Joiner.Join(ctx, pki.JoinRequest{
 		Token:         string(in.Body.Token),

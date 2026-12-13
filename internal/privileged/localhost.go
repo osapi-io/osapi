@@ -58,9 +58,11 @@ func LocalHost(
 	if err != nil {
 		return host.Host{}, err
 	}
+	//nolint:errcheck // a host with no name gives ""
+	hostname := func() string { name, _ := os.Hostname(); return name }
 	h := host.Host{
 		Platform:        behavior.PlatformName(family.Detect()),
-		Hostname:        func() string { name, _ := os.Hostname(); return name },
+		Hostname:        hostname,
 		MachineID:       func() string { return ident.MachineID },
 		Logger:          log,
 		FS:              fs,

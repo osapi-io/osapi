@@ -421,6 +421,7 @@ func BusRun(
 			return Output{}, err
 		}
 		// The release runs also after ctx ended, so systemd removes the unit.
+		//nolint:errcheck // a unit that is gone is released already
 		release := func() { _ = sd.Release(context.WithoutCancel(ctx), unit) }
 		// A cancel does not stop the start, so the stop after it finds the
 		// unit (osapi-io/osapi#1971).
