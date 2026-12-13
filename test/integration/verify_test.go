@@ -225,7 +225,10 @@ func policyRecords(
 		if m == nil {
 			continue
 		}
+		// auditTime matches only digits.
+		//nolint:errcheck // see above
 		sec, _ := strconv.ParseInt(m[1], 10, 64)
+		//nolint:errcheck // see above
 		ms, _ := strconv.ParseInt(m[2], 10, 64)
 		at := time.Unix(sec, ms*int64(time.Millisecond))
 		if at.Before(since) {

@@ -289,6 +289,7 @@ func text(
 	case bool:
 		return fmt.Sprintf("%t", t)
 	default:
+		//nolint:errcheck // a value that the scenario file decoded marshals
 		b, _ := json.Marshal(t)
 
 		return string(b)

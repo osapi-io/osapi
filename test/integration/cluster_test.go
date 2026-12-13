@@ -279,6 +279,7 @@ func (c *natsClusterRun) stopAll() {
 // printLogs prints the end of the log of each server, for a failure.
 func (c *natsClusterRun) printLogs() {
 	for i, file := range c.logs {
+		//nolint:errcheck // a log that does not read prints empty, in this report of a failure
 		out, _ := os.ReadFile(file)
 		fmt.Fprintf(os.Stderr, "\nthe log of nats-%d:\n%s\n", i+1, tail(string(out), 40))
 	}
@@ -345,7 +346,10 @@ func writeClusterCerts(
 	if err != nil {
 		return "", err
 	}
-	ca, _ := x509.ParseCertificate(caDER)
+	ca, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		return "", err
+	}
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return "", err

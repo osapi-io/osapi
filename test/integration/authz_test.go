@@ -138,7 +138,8 @@ func (s *AuthorizationSuite) sendBody(
 	resp, err := apiClientFor(filepath.Join(keyDirOf(s.dir, "controller"), "api.crt")).Do(req)
 	s.Require().NoError(err)
 	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(resp.Body)
+	s.Require().NoError(err)
 
 	return resp.StatusCode, data
 }

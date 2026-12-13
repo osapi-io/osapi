@@ -322,10 +322,12 @@ func (f *fixtureServer) stopProc(
 		return
 	default:
 	}
+	//nolint:errcheck // a process that ended refuses the signal, and done tells the end
 	_ = p.cmd.Process.Signal(os.Interrupt)
 	select {
 	case <-p.done:
 	case <-time.After(10 * time.Second):
+		//nolint:errcheck // a process that ended refuses the kill, and done tells the end
 		_ = p.cmd.Process.Kill()
 		<-p.done
 	}
