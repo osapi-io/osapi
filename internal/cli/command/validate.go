@@ -56,7 +56,7 @@ var Verbs = map[string]bool{
 // has no flag for a read, so the word decides: a local method with another
 // word, and not a process, declares Audits or NoAudit.
 var ReadVerbs = map[string]bool{
-	"list": true, "get": true, "status": true, "validate": true, "fingerprint": true,
+	"list": true, "get": true, "status": true, verbValidate: true, "fingerprint": true,
 	"liveness": true, "ready": true, "ping": true, "version": true,
 }
 
@@ -70,7 +70,7 @@ var Actions = map[string]bool{
 	"uninstall": true, "upload": true, "deploy": true, "undeploy": true,
 	"pull": true, "signal": true, "reboot": true, "shutdown": true, "ping": true,
 	"status": true, "fingerprint": true, "liveness": true, "ready": true,
-	"generate": true, "validate": true, "setup": true, "rotate": true,
+	"generate": true, verbValidate: true, "setup": true, "rotate": true,
 	"reveal": true, "rescue": true, "pause": true, "resume": true, "run": true,
 	"apply": true, "reset": true,
 }

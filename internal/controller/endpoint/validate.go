@@ -98,7 +98,7 @@ const (
 
 // inValues are the values of the in tag: where a field of a request comes
 // from.
-var inValues = []string{"path", "query", "form", "body"}
+var inValues = []string{inPath, inQuery, inForm, inBody}
 
 // hasField reports whether t, or the type t points to, has a field with the
 // json name name.
@@ -127,7 +127,7 @@ func pagesFields(
 ) bool {
 	in := slices.IndexFunc(fields(m.In), func(f reflect.StructField) bool {
 		return jsontag.Name(f) == after && f.Type.Kind() == reflect.String &&
-			f.Tag.Get("in") == "query"
+			f.Tag.Get("in") == inQuery
 	})
 	out := slices.IndexFunc(fields(m.Out), func(f reflect.StructField) bool {
 		return jsontag.Name(f) == next && f.Type.Kind() == reflect.String
@@ -358,7 +358,7 @@ func Validate(
 			if !secret.Is(f.Type) {
 				continue
 			}
-			if in := f.Tag.Get("in"); in == "path" || in == "query" {
+			if in := f.Tag.Get("in"); in == inPath || in == inQuery {
 				add(m.Name, RuleSecret, fmt.Sprintf(
 					"input field %s is a secret in the %s; a URL goes in logs.",
 					jsontag.Name(f),
@@ -421,7 +421,7 @@ func Validate(
 
 		paths := map[string]reflect.StructField{}
 		for _, f := range fields(m.In) {
-			if f.Tag.Get("in") == "path" {
+			if f.Tag.Get("in") == inPath {
 				paths[jsontag.Name(f)] = f
 			}
 		}
@@ -541,8 +541,8 @@ func bodyFields(
 	var body []reflect.StructField
 	for _, f := range fields(in) {
 		switch f.Tag.Get("in") {
-		case "path", "query", "form":
-		case "body":
+		case inPath, inQuery, inForm:
+		case inBody:
 			t := f.Type
 			for t.Kind() == reflect.Pointer {
 				t = t.Elem()

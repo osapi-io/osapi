@@ -37,6 +37,9 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
+// inBody is the in tag of a field of the body of a request.
+const inBody = "body"
+
 // List is each endpoint group, with the names of its methods.
 func List(
 	_ context.Context,
@@ -197,17 +200,17 @@ func MethodGet(
 	for _, f := range fields(m.In) {
 		in := f.Tag.Get("in")
 		if in == "" {
-			in = "body"
+			in = inBody
 		}
 		where[jsontag.Name(f)] = in
 	}
 	for _, f := range behaviordsl.Fields(input) {
 		// A field tagged in:"body" that is a struct is the whole body, so
 		// its fields are the fields of the request.
-		if body := input.Properties[f.Field]; where[f.Field] == "body" && len(body.Order) > 0 {
+		if body := input.Properties[f.Field]; where[f.Field] == inBody && len(body.Order) > 0 {
 			for _, bf := range behaviordsl.Fields(body) {
 				out.Fields = append(out.Fields, Field{
-					Field: bf.Field, In: "body", Type: bf.Type, Required: bf.Required,
+					Field: bf.Field, In: inBody, Type: bf.Type, Required: bf.Required,
 					Constraints: bf.Constraints, Description: bf.Description,
 				})
 			}
