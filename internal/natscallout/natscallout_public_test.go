@@ -239,7 +239,7 @@ func (s *CalloutPublicTestSuite) TestConnections() {
 			s.Require().NoError(nc.Publish(tt.allowed, nil))
 			s.Require().NoError(nc.Flush())
 			s.Require().NoError(nc.Publish(tt.denied, nil))
-			_ = nc.Flush()
+			s.Require().NoError(nc.Flush())
 			select {
 			case err := <-violations:
 				s.True(errors.Is(err, nats.ErrPermissionViolation) ||

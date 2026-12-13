@@ -55,8 +55,8 @@ func (s *JobPublicTestSuite) job(
 	onBegin func(),
 ) *rescue.Job {
 	fs := memfs.New()
-	_ = fs.MkdirAll("/etc/netplan", 0o755)
-	_ = fs.MkdirAll("/var/lib/osapi", 0o755)
+	s.Require().NoError(fs.MkdirAll("/etc/netplan", 0o755))
+	s.Require().NoError(fs.MkdirAll("/var/lib/osapi", 0o755))
 
 	return &rescue.Job{
 		ID: job, Hostname: "web-1", Delay: 90 * time.Second, OnBegin: onBegin,
@@ -91,7 +91,8 @@ func (s *JobPublicTestSuite) TestBegin() {
 				s.Require().NoError(err)
 				s.Equal(1, told)
 				s.Len(j.Files(), 2)
-				c, _ := j.Store.Get(job)
+				c, err := j.Store.Get(job)
+				s.Require().NoError(err)
 				s.Len(c.Files, 2)
 			},
 		},
@@ -130,7 +131,8 @@ func (s *JobPublicTestSuite) TestBegin() {
 				s.Require().NoError(j.Store.SaveResult(job, nil))
 				s.run.EXPECT().
 					RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).Return("", nil)
-				_, _, _ = j.Store.Confirm(context.Background(), job)
+				_, _, err := j.Store.Confirm(context.Background(), job)
+				s.Require().NoError(err)
 			}
 			if tc.twice || tc.broken {
 				err = j.Begin(context.Background(), "netconfig", "update",
@@ -275,6 +277,7 @@ func (s *JobPublicTestSuite) TestAbort() {
 					Return("", nil)
 				// The rescue unit of the job does the roll back.
 				go func() {
+					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = j.Store.RescueWhenDue(context.Background(), job, func() {})
 				}()
 			}

@@ -84,6 +84,7 @@ func (p *pinger) Ping(
 		return PingResult{}, fmt.Errorf("ping %s: open an ICMP datagram socket: %w; on "+
 			"Linux, the group of the agent must be in net.ipv4.ping_group_range", address, err)
 	}
+	//nolint:errcheck // a close of a socket that is done has nothing to tell
 	defer func() { _ = conn.Close() }()
 
 	r := PingResult{PacketsSent: count}

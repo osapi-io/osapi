@@ -355,6 +355,7 @@ func setFile(
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(f)
 	if err != nil {

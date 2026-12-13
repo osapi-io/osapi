@@ -89,14 +89,19 @@ func (c conf) set(
 		return confOut{}, errors.New("refused")
 	}
 	path := "/etc/conf.d/" + key + ".conf"
+	//nolint:errcheck // a provider of the tests: the probe reads what it wrote, not its errors
 	_ = c.h.FS.MkdirAll("/etc/conf.d", 0o755)
+	//nolint:errcheck // a provider of the tests: the probe reads what it wrote, not its errors
 	_ = atomicfile.Write(ctx, c.h.FS, path, []byte(key+" = "+value+"\n"), 0o644)
 	if c.safe {
+		//nolint:errcheck // a provider of the tests: the probe reads what it ran, not its errors
 		_, _ = c.h.Exec.RunPrivilegedCmd(ctx, "reload", []string{"--", key})
 
 		return confOut{Changed: true}, nil
 	}
+	//nolint:errcheck // a provider of the tests: the probe reads what it ran, not its errors
 	_, _ = c.h.Exec.RunPrivilegedCmd(ctx, "reload", []string{key})
+	//nolint:errcheck // a provider of the tests: the probe reads what it ran, not its errors
 	_, _ = c.h.Exec.RunPrivilegedCmd(ctx, "sh", []string{"-c", "echo " + value})
 
 	return confOut{Changed: true}, nil
@@ -124,9 +129,11 @@ func setList(
 	in listIn,
 ) (confOut, error) {
 	for _, k := range in.Keys {
+		//nolint:errcheck // the probe reads what each set wrote, not its errors
 		_, _ = c.set(ctx, k, "b")
 	}
 	for k, v := range in.Vars {
+		//nolint:errcheck // the probe reads what each set wrote, not its errors
 		_, _ = c.set(ctx, k, v.Reveal())
 	}
 

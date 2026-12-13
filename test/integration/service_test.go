@@ -368,6 +368,7 @@ func stopServers() {
 		fmt.Fprintf(os.Stderr, "osapi uninstall: %s\n", stderr)
 	}
 	for _, f := range []string{install.NATSConfig, install.ControllerConfig, serviceBinary} {
+		//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 		_ = os.Remove(f)
 	}
 }
@@ -516,12 +517,14 @@ func copyFile(
 	if err != nil {
 		return fmt.Errorf("open %s: %w", src, err)
 	}
+	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = in.Close() }()
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dst, err)
 	}
 	if _, err := io.Copy(out, in); err != nil {
+		//nolint:errcheck // best effort: the error of the copy is returned
 		_ = out.Close()
 
 		return fmt.Errorf("copy to %s: %w", dst, err)

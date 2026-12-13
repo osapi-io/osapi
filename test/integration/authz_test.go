@@ -81,6 +81,7 @@ func (s *AuthorizationSuite) routes() []route {
 		filepath.Join(repoRoot(), "internal", "apicontract", "testdata", "joined.golden"),
 	)
 	s.Require().NoError(err)
+	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer f.Close()
 	var out []route
 	scan := bufio.NewScanner(f)
@@ -137,6 +138,7 @@ func (s *AuthorizationSuite) sendBody(
 	}
 	resp, err := apiClientFor(filepath.Join(keyDirOf(s.dir, "controller"), "api.crt")).Do(req)
 	s.Require().NoError(err)
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
 	s.Require().NoError(err)

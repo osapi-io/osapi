@@ -72,6 +72,7 @@ func freePort(
 ) int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
+	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port

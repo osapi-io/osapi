@@ -936,12 +936,14 @@ func run(
 ) int {
 	k, err := parseKnown(list)
 	if err != nil {
+		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, "testshape:", err)
 
 		return 1
 	}
 	found, err := check(root)
 	if err != nil {
+		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, "testshape:", err)
 
 		return 1
@@ -990,6 +992,7 @@ func run(
 		))
 	}
 	for _, wn := range warnings {
+		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, wn)
 	}
 	if len(bad) == 0 {
@@ -997,8 +1000,10 @@ func run(
 	}
 	sort.Strings(bad)
 	for _, b := range bad {
+		//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 		fmt.Fprintln(w, b)
 	}
+	//nolint:errcheck // a write of the report that fails has nothing to tell, and the exit code tells the result
 	fmt.Fprintln(w, "See Test file conventions in CONTRIBUTING.md. A file states an exception "+
 		"with "+strings.TrimSpace(directive)+" <rule> <reason>.")
 
