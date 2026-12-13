@@ -66,7 +66,7 @@ func (s *ToolsPublicTestSuite) TestTools() {
 			behaviors: behavior.All(),
 			validateFunc: func(tools []*mcp.Tool, errs []error) {
 				s.Empty(errs)
-				s.Len(tools, 99)
+				s.Len(tools, 102)
 				for i := 1; i < len(tools); i++ {
 					s.Less(tools[i-1].Tool.Name, tools[i].Tool.Name)
 				}

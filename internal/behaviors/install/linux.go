@@ -27,6 +27,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"strconv"
@@ -103,7 +104,7 @@ var waitFor = time.Minute
 var readFile = safefile.ReadFile
 
 // linux installs osapi with the behaviors that it requires, in this
-// process or through the broker.
+// process, as root: in the privileged step of a method, or in osapi install.
 type linux struct {
 	groups  group.Provider
 	users   user.Provider
@@ -116,10 +117,11 @@ type linux struct {
 	now     func() time.Time
 }
 
-// newLinux is the provider on a Linux host.
-func newLinux(
+// chainOf is the chain of the install on h, whose required providers h
+// has: each step runs in this process.
+func chainOf(
 	h host.Host,
-) (Provider, error) {
+) *linux {
 	return &linux{
 		groups:  host.Require[group.Provider](h, group.Behavior),
 		users:   host.Require[user.Provider](h, user.Behavior),
@@ -130,7 +132,7 @@ func newLinux(
 		exec:    h.Exec,
 		fs:      h.FS,
 		now:     h.Time,
-	}, nil
+	}
 }
 
 // run is one install: the steps that it took, and the services that changed.
@@ -185,11 +187,11 @@ func (l *linux) Install(
 	// run writes the sums only at its end, so a run that failed before it
 	// still restarts each component the next time.
 	sums := l.sums()
-	newBinary := map[Component]bool{}
+	newBinary := map[Part]bool{}
 	for _, c := range in.Components {
 		newBinary[c] = sums[c] != sum
 	}
-	for _, c := range []Component{NATS, Controller, Agent} {
+	for _, c := range []Part{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
 		}
@@ -230,11 +232,11 @@ func (l *linux) Install(
 // Restart.
 func (r *run) restarts(
 	in UpdateInput,
-	newBinary map[Component]bool,
+	newBinary map[Part]bool,
 ) []string {
 	var out []string
-	for _, c := range []Component{NATS, Controller, Agent} {
-		name := map[Component]string{
+	for _, c := range []Part{NATS, Controller, Agent} {
+		name := map[Part]string{
 			NATS: natsUnit, Controller: controllerUnit,
 			Agent: agentUnit,
 		}[c]
@@ -310,12 +312,12 @@ func checkTrust(
 // sums are the sums of the binary of each component from the last install,
 // from the lines "<component> <sum>" of BinarySum. A host with no install
 // has none.
-func (l *linux) sums() map[Component]string {
-	out := map[Component]string{}
+func (l *linux) sums() map[Part]string {
+	out := map[Part]string{}
 	data, _ := l.fs.ReadFile(BinarySum)
 	for _, line := range strings.Split(string(data), "\n") {
 		if c, sum, ok := strings.Cut(line, " "); ok {
-			out[Component(c)] = sum
+			out[Part(c)] = sum
 		}
 	}
 
@@ -325,12 +327,12 @@ func (l *linux) sums() map[Component]string {
 // sumsBody is the content of BinarySum: the sums of last, with sum for each
 // component of components, in the order of the install.
 func sumsBody(
-	last map[Component]string,
-	components []Component,
+	last map[Part]string,
+	components []Part,
 	sum string,
 ) []byte {
 	var b strings.Builder
-	for _, c := range []Component{NATS, Controller, Agent} {
+	for _, c := range []Part{NATS, Controller, Agent} {
 		s := last[c]
 		if has(components, c) {
 			s = sum
@@ -343,11 +345,39 @@ func sumsBody(
 	return []byte(b.String())
 }
 
+// streamer is the guard of a step, which opens a file to read with no
+// limit on its size: a binary has more bytes than a step reads.
+type streamer interface {
+	OpenStream(name string) (avfs.File, error)
+}
+
+// readBinary is the content of the binary at path.
+func (l *linux) readBinary(
+	path string,
+) ([]byte, error) {
+	var f avfs.File
+	var err error
+	if s, ok := l.fs.(streamer); ok {
+		f, err = s.OpenStream(path)
+	} else {
+		f, err = l.fs.Open(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(f)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return nil, err
+	}
+
+	return data, nil
+}
+
 // binarySum is the SHA-256 of the binary at path.
 func (l *linux) binarySum(
 	path string,
 ) (string, error) {
-	data, err := l.fs.ReadFile(path)
+	data, err := l.readBinary(path)
 	if err != nil {
 		return "", fmt.Errorf("read the binary: %w", err)
 	}

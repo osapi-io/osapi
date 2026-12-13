@@ -583,15 +583,20 @@ func (b *builder) method(
 		if err != nil {
 			return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
 		}
-		if t.Kind != Scalar && (t.Kind != Named || b.types[t.Name].Scalar == "") {
+		// A list in the query is the parameter once for each item.
+		item := t
+		if t.Kind == Slice && p.In == openapi3.ParameterInQuery {
+			item = t.Elem
+		}
+		if item.Kind != Scalar && (item.Kind != Named || b.types[item.Name].Scalar == "") {
 			return nil, fmt.Errorf(
-				"parameter %s is a %s, not a string, a number or a bool",
+				"parameter %s is a %s, not a string, a number or a bool, or a list of them in the query",
 				p.Name,
 				t,
 			)
 		}
-		if t.Kind == Named && b.types[t.Name].Doc == "" {
-			b.types[t.Name].Doc = p.Description
+		if item.Kind == Named && b.types[item.Name].Doc == "" {
+			b.types[item.Name].Doc = p.Description
 		}
 		param := &Param{
 			Name:     p.Name,

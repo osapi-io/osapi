@@ -1,0 +1,69 @@
+---
+id: put-node-install
+title: "Install osapi on the host"
+description: "Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, and copies the credentials that the controller uses. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of a component only when the host does not have it. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. An update that restarts the agent of the host can end its job with no result."
+sidebar_label: "Install osapi on the host"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "put api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Install osapi on the host"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"put"}
+  path={"/api/node/{hostname}/install"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, and copies the credentials that the controller uses. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of a component only when the host does not have it. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. An update that restarts the agent of the host can end its job with no result.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./put-node-install.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./put-node-install.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./put-node-install.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

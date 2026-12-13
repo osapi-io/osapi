@@ -24,7 +24,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,38 +43,47 @@ import (
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
-// Plan reads each item of the install of in, and reports each step that
-// the install would change. It takes the steps of Install, in its order,
-// and changes nothing.
+// executable is the path of the binary that runs, which the plan reads:
+// the broker runs the step from the binary of the agent, and osapi install
+// from itself. A test replaces it.
+var executable = os.Executable
+
+// Plan reads each item of the install of in with the binary that runs, and
+// reports each step that the install would change. It takes the steps of
+// Install, in its order, and changes nothing.
 func (l *linux) Plan(
 	ctx context.Context,
 	in GetInput,
 ) (Result, error) {
 	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
-	sum, err := l.binarySum(in.Binary)
+	bin, err := executable()
+	if err != nil {
+		return r.result, fmt.Errorf("find the binary that runs: %w", err)
+	}
+	sum, err := l.binarySum(bin)
 	if err != nil {
 		return r.result, err
 	}
 	sums := l.sums()
-	for _, c := range []Component{NATS, Controller, Agent} {
+	for _, c := range []Part{NATS, Controller, Agent} {
 		if !has(in.Components, c) {
 			continue
 		}
 		var err error
 		switch c {
 		case NATS:
-			err = r.planNATS(ctx, in)
+			err = r.planNATS(ctx, in, bin)
 		case Controller:
-			err = r.planController(ctx, in)
+			err = r.planController(ctx, in, bin)
 		case Agent:
-			err = r.planAgent(ctx, in)
+			err = r.planAgent(ctx, in, bin)
 		}
 		if err != nil {
 			return r.result, err
 		}
 	}
 	// A service that runs starts again as Install restarts it.
-	for _, c := range []Component{NATS, Controller, Agent} {
+	for _, c := range []Part{NATS, Controller, Agent} {
 		name := unitOf[c]
 		if has(in.Components, c) && !r.changed["started:"+name] &&
 			(in.Restart || sums[c] != sum || r.changed[name]) {
@@ -88,12 +99,13 @@ func (l *linux) Plan(
 }
 
 // unitOf is the service of each component.
-var unitOf = map[Component]string{NATS: natsUnit, Controller: controllerUnit, Agent: agentUnit}
+var unitOf = map[Part]string{NATS: natsUnit, Controller: controllerUnit, Agent: agentUnit}
 
-// planNATS is the plan of NATS.
+// planNATS is the plan of NATS, whose unit runs bin.
 func (r *run) planNATS(
 	ctx context.Context,
 	in GetInput,
+	bin string,
 ) error {
 	if err := r.planAccounts(ctx, initsys.NATSUser, Admin); err != nil {
 		return err
@@ -102,14 +114,15 @@ func (r *run) planNATS(
 		return err
 	}
 
-	return r.planService(ctx, natsUnit, natsConfig(in.URL, tracing{}), natsUnits(in.Binary))
+	return r.planService(ctx, natsUnit, natsConfig(in.URL, tracing{}), natsUnits(bin))
 }
 
-// planController is the plan of the controller, with the copy of the
-// credentials of NATS when NATS made them.
+// planController is the plan of the controller, whose unit runs bin, with
+// the copy of the credentials of NATS when NATS made them.
 func (r *run) planController(
 	ctx context.Context,
 	in GetInput,
+	bin string,
 ) error {
 	if err := r.planAccounts(ctx, initsys.ControllerUser, Admin); err != nil {
 		return err
@@ -122,7 +135,7 @@ func (r *run) planController(
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, tracing{}),
-		controllerUnits(in.Binary, statErr == nil)); err != nil {
+		controllerUnits(bin, statErr == nil)); err != nil {
 		return err
 	}
 
@@ -180,10 +193,12 @@ func (r *run) planCredentials(
 }
 
 // planAgent is the plan of the agent: its accounts and directories, the
-// enabled list of the broker, the range of ping, and its service.
+// enabled list of the broker, the range of ping, and its service, whose
+// unit runs bin.
 func (r *run) planAgent(
 	ctx context.Context,
 	in GetInput,
+	bin string,
 ) error {
 	if err := r.planAccounts(ctx, initsys.AgentUser, Admin); err != nil {
 		return err
@@ -200,7 +215,7 @@ func (r *run) planAgent(
 	}
 
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(in.Binary, behavior.GroupsOf(names)))
+		agentUnits(bin, behavior.GroupsOf(names)))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -443,7 +458,7 @@ func (l *linux) Uninstall(
 	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
 	// The agent first, then the controller, then NATS: the reverse of the
 	// install.
-	for _, c := range []Component{Agent, Controller, NATS} {
+	for _, c := range []Part{Agent, Controller, NATS} {
 		if !has(in.Components, c) {
 			continue
 		}
@@ -454,7 +469,7 @@ func (l *linux) Uninstall(
 	// With each component gone, the purge removes the sum of the binary and
 	// then the rest of the state, the local state of each file included.
 	// The host is then new to osapi.
-	if in.Purge && len(in.Components) == len(Component("").Values()) {
+	if in.Purge && len(in.Components) == len(Part("").Values()) {
 		if err := r.removeFile(ctx, BinarySum); err != nil {
 			return r.result, err
 		}
@@ -469,7 +484,7 @@ func (l *linux) Uninstall(
 // remove takes a component away.
 func (r *run) remove(
 	ctx context.Context,
-	c Component,
+	c Part,
 	purge bool,
 ) error {
 	var units []unit

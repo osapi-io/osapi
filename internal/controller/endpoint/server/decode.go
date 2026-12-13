@@ -46,12 +46,35 @@ func Param[T any](
 }
 
 // Query sets *field from the query parameter name, when the request has it.
+// A list is the parameter once for each item, as ?components=nats&components=agent.
 func Query[T any](
 	c *echo.Context,
 	name string,
 	field *T,
 ) (string, bool) {
-	return text(c.QueryParam(name), "query parameter "+name, field)
+	v := reflect.ValueOf(field).Elem()
+	if v.Kind() != reflect.Slice {
+		return text(c.QueryParam(name), "query parameter "+name, field)
+	}
+	values := c.QueryParams()[name]
+	if len(values) == 0 {
+		return "", true
+	}
+	list := reflect.MakeSlice(v.Type(), len(values), len(values))
+	for i, value := range values {
+		item := list.Index(i)
+		if item.Kind() == reflect.String {
+			item.SetString(value)
+
+			continue
+		}
+		if err := json.Unmarshal([]byte(value), item.Addr().Interface()); err != nil {
+			return "invalid query parameter " + name + ": " + err.Error(), false
+		}
+	}
+	v.Set(list)
+
+	return "", true
 }
 
 // Body decodes the JSON body into in. An empty body leaves in as it is, for

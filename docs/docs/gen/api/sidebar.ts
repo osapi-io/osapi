@@ -109,6 +109,38 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Install",
+          key: "software-install",
+          link: {
+            type: "doc",
+            id: "gen/api/install-api-install-operations",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/delete-node-install",
+              label: "Remove osapi from the host",
+              className: "api-method delete",
+              key: "software-install-api-install-operations-gen-api-delete-node-install",
+            },
+            {
+              type: "doc",
+              id: "gen/api/get-node-install",
+              label: "Show what the install would change",
+              className: "api-method get",
+              key: "software-install-api-install-operations-gen-api-get-node-install",
+            },
+            {
+              type: "doc",
+              id: "gen/api/put-node-install",
+              label: "Install osapi on the host",
+              className: "api-method put",
+              key: "software-install-api-install-operations-gen-api-put-node-install",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Package",
           key: "software-package",
           link: {

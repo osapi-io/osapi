@@ -15,6 +15,7 @@ export * from './group-api-group-operations/group-api-group-operations';
 export * from './health-check-api-health/health-check-api-health';
 export * from './hostname-api-hostname-operations/hostname-api-hostname-operations';
 export * from './image-api-image-operations/image-api-image-operations';
+export * from './install-api-install-operations/install-api-install-operations';
 export * from './interface-api-interface-operations/interface-api-interface-operations';
 export * from './job-management-api-job-operations/job-management-api-job-operations';
 export * from './load-api-load-operations/load-api-load-operations';

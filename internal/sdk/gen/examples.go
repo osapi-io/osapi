@@ -323,10 +323,18 @@ func value(
 	return nil, fmt.Errorf("a value of %s has no literal", t)
 }
 
-// literalType is the Go type t, a scalar, as an example writes it.
+// literalType is the Go type t, a scalar or a named type such as an enum,
+// as an example writes it.
 func literalType(
 	t *sdkmodel.TypeRef,
 ) (jen.Code, error) {
+	if t.Kind == sdkmodel.Named {
+		if shared[t.Name] {
+			return jen.Qual(typesPkg, t.Name), nil
+		}
+
+		return jen.Qual(pkg, t.Name), nil
+	}
 	if t.Kind != sdkmodel.Scalar || t.Name == "time.Time" {
 		return nil, fmt.Errorf("a value of %s has no literal", t)
 	}

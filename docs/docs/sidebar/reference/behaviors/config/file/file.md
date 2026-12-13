@@ -31,7 +31,7 @@ examples make.
 | Writes          | \*                                                                                                  |
 | Keeps state     | no                                                                                                  |
 | Uses            | [object](../../internal/object/object.md), [managedfile](../../internal/managedfile/managedfile.md) |
-| Used by         | [install](../../internal/install/install.md)                                                        |
+| Used by         | [install](../../software/install/install.md)                                                        |
 
 ### Methods (3)
 

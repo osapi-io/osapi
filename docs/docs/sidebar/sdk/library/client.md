@@ -69,6 +69,7 @@ the spec.
 
 | Service                                          | Description                                     |
 | ------------------------------------------------ | ----------------------------------------------- |
+| [Install](../software/install.md)                | The install of osapi on a host.                 |
 | [Package](../software/package.md)                | The packages installed on the host.             |
 | [PackageUpdates](../software/package_updates.md) | The updates the package index has for the host. |
 

@@ -487,10 +487,10 @@ func request(
 			switch {
 			case m.InPath(fl.JSON) || fv.IsZero():
 			case fl.Kind == reflect.Slice:
-				// A list is the parameter given once for each value.
-				values, _ := fv.Interface().([]string)
-				for _, value := range values {
-					q.Add(fl.JSON, value)
+				// A list is the parameter given once for each value, also a
+				// list of an enum.
+				for j := range fv.Len() {
+					q.Add(fl.JSON, fmt.Sprint(fv.Index(j).Interface()))
 				}
 			default:
 				q.Set(fl.JSON, fmt.Sprint(fv.Interface()))

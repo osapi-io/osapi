@@ -331,12 +331,12 @@ func (s *ServerPublicTestSuite) TestQuery() {
 		name         string
 		target       string
 		count        int
-		validateFunc func(msg string, ok bool, count int)
+		validateFunc func(msg string, ok bool, count int, names []string, sizes []int)
 	}{
 		{
 			name:   "when the value is not the type of the field it says why",
 			target: "/?count=three",
-			validateFunc: func(msg string, ok bool, _ int) {
+			validateFunc: func(msg string, ok bool, _ int, _ []string, _ []int) {
 				s.False(ok)
 				s.Contains(msg, "invalid query parameter count")
 			},
@@ -344,7 +344,7 @@ func (s *ServerPublicTestSuite) TestQuery() {
 		{
 			name:   "when the value is the type of the field it is read",
 			target: "/?count=3",
-			validateFunc: func(msg string, ok bool, count int) {
+			validateFunc: func(msg string, ok bool, count int, _ []string, _ []int) {
 				s.True(ok, msg)
 				s.Equal(3, count)
 			},
@@ -353,9 +353,28 @@ func (s *ServerPublicTestSuite) TestQuery() {
 			name:   "when the request does not have the value it leaves the field as it is",
 			target: "/",
 			count:  9,
-			validateFunc: func(msg string, ok bool, count int) {
-				s.True(ok, msg)
+			validateFunc: func(_ string, ok bool, count int, names []string, sizes []int) {
+				s.True(ok)
 				s.Equal(9, count)
+				s.Nil(names)
+				s.Nil(sizes)
+			},
+		},
+		{
+			name:   "when a list is the parameter once for each item, each item is read",
+			target: "/?name=nats&name=agent&size=1&size=2",
+			validateFunc: func(_ string, ok bool, _ int, names []string, sizes []int) {
+				s.True(ok)
+				s.Equal([]string{"nats", "agent"}, names)
+				s.Equal([]int{1, 2}, sizes)
+			},
+		},
+		{
+			name:   "when an item of a list is not its type it says why",
+			target: "/?size=1&size=two",
+			validateFunc: func(msg string, ok bool, _ int, _ []string, _ []int) {
+				s.False(ok)
+				s.Contains(msg, "invalid query parameter size")
 			},
 		},
 	}
@@ -363,10 +382,18 @@ func (s *ServerPublicTestSuite) TestQuery() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			count := tt.count
+			var names []string
+			var sizes []int
+			c := newReadContext(tt.target, http.NoBody)
+			msg, ok := server.Query(c, "count", &count)
+			if ok {
+				msg, ok = server.Query(c, "name", &names)
+			}
+			if ok {
+				msg, ok = server.Query(c, "size", &sizes)
+			}
 
-			msg, ok := server.Query(newReadContext(tt.target, http.NoBody), "count", &count)
-
-			tt.validateFunc(msg, ok, count)
+			tt.validateFunc(msg, ok, count, names, sizes)
 		})
 	}
 }

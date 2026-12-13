@@ -23,6 +23,11 @@ tags:
     x-displayName: Service
     x-osapi-area: services
     x-osapi-group: service
+  - description: The install of osapi on a host
+    name: Install_API_install_operations
+    x-displayName: Install
+    x-osapi-area: software
+    x-osapi-group: install
   - description: The packages installed on the host
     name: Package_API_package_operations
     x-displayName: Package
@@ -5973,6 +5978,246 @@ paths:
             hostname: web-01
             image: alpine:3.20
       x-osapi-method: pull
+  /api/node/{hostname}/install:
+    delete:
+      description: 'Stops and removes the units of each component, the agent first, and the range of ping of the agent. With purge it also removes the config files and the state directories, and when it removes each component, all of /var/lib/osapi, so the host is new to osapi. It keeps the users and the groups: a file that a user owns can stay on the host, and a new user with its ID would get it.'
+      operationId: DeleteNodeInstall
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallDeleteRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallDeleteResponse'
+          description: Each target host's result, with whether it changed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - install:write
+      summary: Remove osapi from the host
+      tags:
+        - Install_API_install_operations
+      x-osapi-area: software
+      x-osapi-examples:
+        - doc: Remove an agent that the host does not have
+          input:
+            components:
+              - agent
+            hostname: web-01
+            purge: true
+      x-osapi-method: delete
+    get:
+      description: 'Reads each item that update makes for the components: the groups, the users, the directories, the files with their owners and modes, the copy of the credentials of NATS, the enabled list of the broker, the units and the state of each service, the range of ping of the agent, and the restart of each service that update starts again, with the binary that runs. Each step says whether update would change it. It changes nothing: osapi install --dry-run prints it.'
+      operationId: GetNodeInstall
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+        - description: 'The components to read: nats, controller and agent'
+          in: query
+          name: components
+          required: true
+          schema:
+            items:
+              $ref: '#/components/schemas/Part'
+            minItems: 1
+            type: array
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,dive,enum
+        - description: The behaviors of the enabled list of the root broker; the list stays as it is when empty
+          in: query
+          name: privileged
+          schema:
+            items:
+              maxLength: 64
+              minLength: 1
+              type: string
+            type: array
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,dive,min=1,max=64
+        - description: Restart each component, also when nothing of it changed
+          in: query
+          name: restart
+          schema:
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+        - description: Where a person reaches the API and the UI of the controller, in the new config of the controller
+          in: query
+          name: url
+          schema:
+            format: uri
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,http_url
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallGetResponse'
+          description: Each target host's result.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - install:read
+      summary: Show what the install would change
+      tags:
+        - Install_API_install_operations
+      x-osapi-area: software
+      x-osapi-examples:
+        - doc: What the install of the agent would change on a new host
+          input:
+            components:
+              - agent
+            hostname: web-01
+      x-osapi-method: get
+    put:
+      description: 'Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, and copies the credentials that the controller uses. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of a component only when the host does not have it. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. An update that restarts the agent of the host can end its job with no result.'
+      operationId: PutNodeInstall
+      parameters:
+        - $ref: '#/components/parameters/Hostname'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallUpdateRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallUpdateResponse'
+          description: Each target host's result, with whether it changed.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The host does not have what the request names, such as the object of a deploy.
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+      security:
+        - BearerAuth:
+            - install:write
+      summary: Install osapi on the host
+      tags:
+        - Install_API_install_operations
+      x-osapi-area: software
+      x-osapi-examples:
+        - doc: Install the agent again, on a host that has its config
+          input:
+            binary: /usr/local/bin/osapi
+            components:
+              - agent
+            hostname: web-01
+            labels:
+              group: web
+      x-osapi-method: update
   /api/node/{hostname}/interface:
     get:
       description: 'Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.'
@@ -11731,6 +11976,7 @@ components:
         - DeleteNodeFile
         - DeleteNodeGroup
         - DeleteNodeImage
+        - DeleteNodeInstall
         - DeleteNodeInterface
         - DeleteNodeInterfaceRoute
         - DeleteNodeNtp
@@ -11770,6 +12016,7 @@ components:
         - GetNodeGroupByKey
         - GetNodeHostname
         - GetNodeImage
+        - GetNodeInstall
         - GetNodeInterface
         - GetNodeInterfaceByKey
         - GetNodeInterfaceRoute
@@ -11850,6 +12097,7 @@ components:
         - PutNodeFile
         - PutNodeGroup
         - PutNodeHostname
+        - PutNodeInstall
         - PutNodeInterface
         - PutNodeInterfaceRoute
         - PutNodeNtp
@@ -11900,6 +12148,8 @@ components:
         - image:read
         - image:execute
         - image:write
+        - install:read
+        - install:write
         - interface:read
         - interface:write
         - load:read
@@ -14984,6 +15234,207 @@ components:
         - hostname
         - status
       type: object
+    InstallDeleteRequest:
+      properties:
+        components:
+          description: 'The components to remove: nats, controller and agent'
+          items:
+            $ref: '#/components/schemas/Part'
+          minItems: 1
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,dive,enum
+        purge:
+          description: Also remove the config files and the state directories
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+      required:
+        - components
+      type: object
+    InstallDeleteResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/InstallResult'
+          type: array
+      required:
+        - results
+      type: object
+    InstallGetResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/InstallResult'
+          type: array
+      required:
+        - results
+      type: object
+    InstallResult:
+      properties:
+        changed:
+          description: Whether a step changed the host, or would change it in a read
+          type: boolean
+        error:
+          description: Error message if the agent failed.
+          type: string
+        hostname:
+          description: Hostname of the agent that produced this result.
+          type: string
+        restarted:
+          description: The services that the install started again
+          items:
+            type: string
+          type: array
+        status:
+          $ref: '#/components/schemas/RowStatus'
+        steps:
+          description: Each step, in order
+          items:
+            $ref: '#/components/schemas/InstallStep'
+          type: array
+      required:
+        - hostname
+        - status
+      type: object
+    InstallStep:
+      properties:
+        behavior:
+          description: The behavior, such as service
+          type: string
+        changed:
+          description: Whether the step changed the host, or would change it in a read
+          type: boolean
+        item:
+          description: What the step acts on, such as nats or /etc/osapi/nats.yaml
+          type: string
+        method:
+          description: Its method, such as create
+          type: string
+      required:
+        - behavior
+        - method
+        - item
+        - changed
+      type: object
+    InstallUpdateRequest:
+      properties:
+        binary:
+          description: The absolute path of the osapi binary that each unit runs
+          pattern: ^/
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: required,startswith=/
+        components:
+          description: 'The components to install: nats, controller and agent'
+          items:
+            $ref: '#/components/schemas/Part'
+          minItems: 1
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1,dive,enum
+        join:
+          description: 'The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value.'
+          format: password
+          pattern: ^[^\r\n]*$
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,no_linebreak
+          x-osapi-secret: true
+        labels:
+          additionalProperties:
+            type: string
+          description: The labels of the host, in the new config of the agent
+          type: object
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+        privileged:
+          description: The behaviors of the enabled list of the root broker; the list stays as it is when empty
+          items:
+            maxLength: 64
+            minLength: 1
+            type: string
+          type: array
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,dive,min=1,max=64
+        restart:
+          description: Restart each component, also when nothing of it changed
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+        tracing:
+          description: The OTLP endpoint, host:port, that each component sends its traces to, in its new config
+          maxLength: 255
+          pattern: ^[^\r\n]*$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,no_linebreak
+        tracing_ca_file:
+          description: 'A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of each component'
+          maxLength: 4096
+          pattern: ^[^\r\n]*$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,startswith=/,max=4096,no_linebreak
+        tracing_server_name:
+          description: 'The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the new config of each component'
+          maxLength: 255
+          pattern: ^[^\r\n]*$
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,no_linebreak
+        tracing_tls:
+          description: 'Send the traces with TLS: telemetry.tracing.tls.enabled in the new config of each component'
+          type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+        url:
+          description: Where a person reaches the API and the UI of the controller, in the new config of the controller
+          format: uri
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,http_url
+      required:
+        - components
+        - binary
+      type: object
+    InstallUpdateResponse:
+      properties:
+        job_id:
+          description: The job ID used to process this request.
+          example: 550e8400-e29b-41d4-a716-446655440000
+          format: uuid
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: uuid
+        results:
+          items:
+            $ref: '#/components/schemas/InstallResult'
+          type: array
+      required:
+        - results
+      type: object
+    Part:
+      enum:
+        - nats
+        - controller
+        - agent
+      type: string
     InterfaceCollectionResponse:
       properties:
         job_id:
@@ -17913,6 +18364,7 @@ x-tagGroups:
       - Service_API_service_operations
   - name: Software
     tags:
+      - Install_API_install_operations
       - Package_API_package_operations
       - Updates_API_updates_operations
   - name: Config

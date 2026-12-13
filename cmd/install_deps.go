@@ -163,7 +163,7 @@ func applyGroups(
 		return false, fmt.Errorf("find this binary: %w", err)
 	}
 	r, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
-		Components: []install.Component{install.Agent}, Binary: bin,
+		Components: []install.Part{install.Agent}, Binary: bin,
 	})
 
 	return len(r.Restarted) > 0, err

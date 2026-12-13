@@ -1,0 +1,358 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package install
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/behaviors/directory"
+	"github.com/osapi-io/osapi/internal/behaviors/file"
+	"github.com/osapi-io/osapi/internal/behaviors/group"
+	"github.com/osapi-io/osapi/internal/behaviors/service"
+	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
+	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/secret"
+)
+
+// name is the name of the behavior, which the steps run under.
+const name = "install"
+
+// The privileged steps of install, one for each method.
+const (
+	stepInstall   = "install"
+	stepPlan      = "plan"
+	stepUninstall = "uninstall"
+)
+
+// requires are the behaviors that the chain of the install calls.
+var requires = []*behavior.Behavior{
+	group.Behavior, user.Behavior, directory.Behavior, file.Behavior, service.Behavior,
+	sysctl.Behavior,
+}
+
+// localHost is this host as osapi install has it, with the local state. A
+// test replaces it.
+var localHost = defaultLocalHost
+
+// defaultLocalHost is this host, with the local state.
+var defaultLocalHost = privileged.LocalHost
+
+// steps are the privileged steps of install. Each runs the chain of the
+// install as root: each step of the chain writes a unit, a config or a
+// binary of a service that root starts, so no check makes a step safe.
+// Each step runs each program, and writes each path, that the chain does,
+// with the capabilities that the behaviors of the chain need.
+func steps() []behavior.Option {
+	caps := needs(requires)
+
+	return []behavior.Option{
+		behavior.Privileged(stepInstall, installStep).
+			Describe("Install the components as root, with the chain of the install").
+			Arg("components", "nats|controller|agent").
+			Arg("binary", `/[A-Za-z0-9._/-]+`).
+			Data("join", 8192).Secret().
+			Arg("privileged", `[a-z][a-z0-9_-]{0,63}`).
+			Data("labels", 4096).
+			Arg("restart", "true|false").
+			Data("url", 2048).
+			Data("tracing", 255).
+			Arg("tracing_tls", "true|false").
+			Data("tracing_server_name", 255).
+			Data("tracing_ca_file", 4096).
+			Writes("*").
+			Runs(behavior.AnyProgram).
+			Needs(caps...).
+			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
+				behavior.NoNewPrivileges).
+			MaxRuntime(10 * time.Minute).
+			RootEquivalent(),
+		behavior.Privileged(stepPlan, planStep).
+			Describe("Read each step that the install would take, as root").
+			Arg("components", "nats|controller|agent").
+			Arg("privileged", `[a-z][a-z0-9_-]{0,63}`).
+			Arg("restart", "true|false").
+			Data("url", 2048).
+			Runs(behavior.AnyProgram).
+			Needs(caps...).
+			Read(),
+		behavior.Privileged(stepUninstall, uninstallStep).
+			Describe("Remove the components as root, with the chain of the install").
+			Arg("components", "nats|controller|agent").
+			Arg("purge", "true|false").
+			Writes("*").
+			Runs(behavior.AnyProgram).
+			Needs(caps...).
+			Relaxes(behavior.ProtectSystem, behavior.ProtectKernelTunables,
+				behavior.NoNewPrivileges).
+			MaxRuntime(10 * time.Minute).
+			RootEquivalent(),
+	}
+}
+
+// needs are the capabilities of each step and each root call of bs, the
+// behaviors that the chain calls, and of the ones that they require: the
+// chain runs them all in one unit. apparmor_parser, which the chain runs to
+// load the profile of the agent, needs CAP_MAC_ADMIN.
+func needs(
+	bs []*behavior.Behavior,
+) []string {
+	set := map[string]bool{"CAP_MAC_ADMIN": true}
+	var walk func(bs []*behavior.Behavior)
+	walk = func(bs []*behavior.Behavior) {
+		for _, b := range bs {
+			for _, s := range b.Steps {
+				for _, c := range s.Caps {
+					set[c] = true
+				}
+			}
+			for _, c := range b.EachRootCall() {
+				for _, cp := range c.Caps {
+					set[cp] = true
+				}
+			}
+			walk(b.Requires)
+		}
+	}
+	walk(bs)
+
+	return slices.Sorted(maps.Keys(set))
+}
+
+// UpdateStepInput is UpdateInput as the step install takes it: each label
+// as key=value. A field of a step is a string, a list of strings or a bool.
+type UpdateStepInput struct {
+	Components []string `json:"components"`
+	Binary     string   `json:"binary"`
+	Join       string   `json:"join,omitempty"`
+	Privileged []string `json:"privileged,omitempty"`
+	Labels     []string `json:"labels,omitempty"`
+	Restart    bool     `json:"restart,omitempty"`
+	URL        string   `json:"url,omitempty"`
+	// The tracing of a new config of the agent, as UpdateInput has it.
+	Tracing           string `json:"tracing,omitempty"`
+	TracingTLS        bool   `json:"tracing_tls,omitempty"`
+	TracingServerName string `json:"tracing_server_name,omitempty"`
+	TracingCAFile     string `json:"tracing_ca_file,omitempty"`
+}
+
+// PlanStepInput is GetInput as the step plan takes it.
+type PlanStepInput struct {
+	Components []string `json:"components"`
+	Privileged []string `json:"privileged,omitempty"`
+	Restart    bool     `json:"restart,omitempty"`
+	URL        string   `json:"url,omitempty"`
+}
+
+// UninstallStepInput is DeleteInput as the step uninstall takes it.
+type UninstallStepInput struct {
+	Components []string `json:"components"`
+	Purge      bool     `json:"purge,omitempty"`
+}
+
+// names are the components of cs as text.
+func names(
+	cs []Part,
+) []string {
+	out := make([]string, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, string(c))
+	}
+
+	return out
+}
+
+// components are the components that names name.
+func components(
+	names []string,
+) []Part {
+	out := make([]Part, 0, len(names))
+	for _, n := range names {
+		out = append(out, Part(n))
+	}
+
+	return out
+}
+
+// stepInputOf is in as the step install takes it.
+func stepInputOf(
+	in UpdateInput,
+) UpdateStepInput {
+	out := UpdateStepInput{
+		Components: names(in.Components), Binary: in.Binary, Join: in.Join.Reveal(),
+		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL,
+		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
+		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+	}
+	for _, k := range slices.Sorted(maps.Keys(in.Labels)) {
+		out.Labels = append(out.Labels, k+"="+in.Labels[k])
+	}
+
+	return out
+}
+
+// update is in as the chain takes it.
+func (in UpdateStepInput) update() UpdateInput {
+	out := UpdateInput{
+		Components: components(in.Components), Binary: in.Binary, Join: secret.Value(in.Join),
+		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL,
+		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
+		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+	}
+	for _, l := range in.Labels {
+		k, v, _ := strings.Cut(l, "=")
+		if out.Labels == nil {
+			out.Labels = map[string]string{}
+		}
+		out.Labels[k] = v
+	}
+
+	return out
+}
+
+// installStep installs the components of in as root.
+func installStep(
+	ctx context.Context,
+	h host.Host,
+	in UpdateStepInput,
+) (Result, error) {
+	l, err := chain(h)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return l.Install(ctx, in.update())
+}
+
+// planStep reads each step that installStep would take for in.
+func planStep(
+	ctx context.Context,
+	h host.Host,
+	in PlanStepInput,
+) (Result, error) {
+	l, err := chain(h)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return l.Plan(ctx, GetInput{
+		Components: components(in.Components), Privileged: in.Privileged,
+		Restart: in.Restart, URL: in.URL,
+	})
+}
+
+// uninstallStep removes the components of in as root.
+func uninstallStep(
+	ctx context.Context,
+	h host.Host,
+	in UninstallStepInput,
+) (Result, error) {
+	l, err := chain(h)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return l.Uninstall(ctx, DeleteInput{Components: components(in.Components), Purge: in.Purge})
+}
+
+// chain is the install on h as the chain of the behaviors that it
+// requires, each built for h, whose privileged steps run in this process,
+// with nested: the step runs as root already. The broker runs a step on a host with no
+// state, which gets the local state of this host, as osapi install keeps
+// it, and the machine ID that keys its records.
+func chain(
+	h host.Host,
+) (*linux, error) {
+	if h.FileState == nil {
+		lh, err := localHost(h.Logger)
+		if err != nil {
+			return nil, err
+		}
+		h.MachineID, h.FileState, h.FileStateBucket = lh.MachineID, lh.FileState,
+			lh.FileStateBucket
+	}
+	h.Escalator = nested{h: &h}
+	bd := host.NewBuilder(h)
+	h.Required = make(map[string]any, len(requires))
+	for _, r := range requires {
+		p, err := bd.Build(r)
+		if err != nil || p == nil {
+			return nil, errors.Join(err, fmt.Errorf("%s on %s: %w", r.Name, h.Platform,
+				behavior.ErrUnsupported))
+		}
+		h.Required[r.Name] = p
+	}
+
+	return chainOf(h), nil
+}
+
+// nested runs each privileged step of the chain in this process, on the
+// host of the step that runs the chain, after the checks of the step. Its
+// filesystem is the one of that step, which writes each path, so a step of
+// the chain gets no second guard: a guard of a guard refuses the sync of a
+// directory that atomicfile makes.
+type nested struct {
+	h *host.Host
+}
+
+// Escalate runs the step of the behavior on the host of n, and gives the
+// JSON of its output.
+func (n nested) Escalate(
+	ctx context.Context,
+	behaviorName string,
+	stepName string,
+	in any,
+) ([]byte, error) {
+	b := behavior.Lookup(behaviorName)
+	if b == nil {
+		return nil, fmt.Errorf("no behavior %s", behaviorName)
+	}
+	step := b.PrivilegedStep(stepName)
+	if step == nil {
+		return nil, fmt.Errorf("the behavior %s has no privileged step %s", behaviorName,
+			stepName)
+	}
+	data, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	// Decode makes the checks of the step, as the broker does.
+	decoded, err := step.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	out, err := step.Run(ctx, *n.h, decoded)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(out)
+}

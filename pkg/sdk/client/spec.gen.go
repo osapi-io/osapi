@@ -529,6 +529,35 @@ func Services() []ServiceSpec {
 		Name: "Image",
 		Node: true,
 	}, {
+		Area: "software",
+		Doc:  "The install of osapi on a host",
+		Methods: []MethodSpec{{
+			Doc:        "Show what the install would change",
+			Examples:   1,
+			HTTP:       "GET /api/node/{hostname}/install",
+			Name:       "Get",
+			Permission: "install:read",
+			Result:     "Collection[InstallResult]",
+		}, {
+			Doc:        "Install osapi on the host",
+			Examples:   1,
+			HTTP:       "PUT /api/node/{hostname}/install",
+			Input:      "InstallUpdateInput",
+			Name:       "Update",
+			Permission: "install:write",
+			Result:     "Collection[InstallResult]",
+		}, {
+			Doc:        "Remove osapi from the host",
+			Examples:   1,
+			HTTP:       "DELETE /api/node/{hostname}/install",
+			Input:      "InstallDeleteInput",
+			Name:       "Delete",
+			Permission: "install:write",
+			Result:     "Collection[InstallResult]",
+		}},
+		Name: "Install",
+		Node: true,
+	}, {
 		Area: "networking",
 		Doc:  "The network interfaces of the host",
 		Methods: []MethodSpec{{
