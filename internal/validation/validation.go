@@ -1036,7 +1036,11 @@ func Breaks(
 			name += ":keys"
 		}
 		seen[field] = true
-		out = append(out, name+":"+fe.Tag())
+		// An OR of rules with a parameter, such as
+		// startswith=nats://|startswith=tls://, has its first rule as its
+		// name, as rule.Need.Key names it.
+		tag, _, _ := strings.Cut(fe.Tag(), "=")
+		out = append(out, name+":"+tag)
 	}
 
 	return out
