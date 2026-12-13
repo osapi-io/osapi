@@ -53,10 +53,12 @@ func (s *NatsJWTPublicTestSuite) SetupTest() {
 	s.dir = s.T().TempDir()
 	acct, err := nkeys.CreateAccount()
 	s.Require().NoError(err)
-	s.account, _ = acct.PublicKey()
+	s.account, err = acct.PublicKey()
+	s.Require().NoError(err)
 	signing, err := nkeys.CreateAccount()
 	s.Require().NoError(err)
-	seed, _ := signing.Seed()
+	seed, err := signing.Seed()
+	s.Require().NoError(err)
 	s.keyFile = filepath.Join(s.dir, "signing.nk")
 	s.Require().NoError(os.WriteFile(s.keyFile, append(seed, '\n'), 0o600))
 }
@@ -88,7 +90,8 @@ func (s *NatsJWTPublicTestSuite) TestMint() {
 
 	forever, err := signer.Mint(pub, "m-1", bus.Permissions{}, time.Time{})
 	s.Require().NoError(err)
-	uc, _ = jwt.DecodeUserClaims(forever)
+	uc, err = jwt.DecodeUserClaims(forever)
+	s.Require().NoError(err)
 	s.Zero(uc.Expires)
 	s.Nil(uc.Resp)
 	s.True(uc.HasEmptyPermissions(), "a user of a scoped key has no permission or limit")
@@ -131,7 +134,8 @@ func (s *NatsJWTPublicTestSuite) TestNewCreds() {
 }
 
 func (s *NatsJWTPublicTestSuite) TestNewSigner() {
-	kp, _ := nkeys.CreateAccount()
+	kp, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
 	signer := natsjwt.NewSigner(kp, s.account)
 	_, pub, err := natsjwt.NewUser()
 	s.Require().NoError(err)
@@ -187,8 +191,10 @@ func (s *NatsJWTPublicTestSuite) TestNewUser() {
 }
 
 func (s *NatsJWTPublicTestSuite) TestLoad() {
-	user, _ := nkeys.CreateUser()
-	userSeed, _ := user.Seed()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userSeed, err := user.Seed()
+	s.Require().NoError(err)
 	userFile := filepath.Join(s.dir, "user.nk")
 	s.Require().NoError(os.WriteFile(userFile, userSeed, 0o600))
 	badFile := filepath.Join(s.dir, "bad.nk")
@@ -234,14 +240,17 @@ func (s *NatsJWTPublicTestSuite) TestLoad() {
 
 	// With no account, Load reads account.pub beside the
 	// signing key, which osapi's NATS server writes at its first start.
-	acct, _ := nkeys.CreateAccount()
-	seed, _ := acct.Seed()
-	pub, _ := acct.PublicKey()
+	acct, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
+	seed, err := acct.Seed()
+	s.Require().NoError(err)
+	pub, err := acct.PublicKey()
+	s.Require().NoError(err)
 	dir := s.T().TempDir()
 	file := filepath.Join(dir, "agent-signing.nk")
 	s.Require().NoError(os.WriteFile(file, seed, 0o600))
 
-	_, err := natsjwt.Load(file, "")
+	_, err = natsjwt.Load(file, "")
 	s.ErrorContains(err, "no account.pub beside the signing key")
 
 	s.Require().NoError(os.WriteFile(filepath.Join(dir, "account.pub"), []byte(pub+"\n"), 0o600))

@@ -123,6 +123,7 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")
@@ -141,6 +142,7 @@ func denied(
 	paths ...string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, fp *failfs.FailParam) error {
 		if (got == avfs.FnReadFile || got == avfs.FnOpenFile) && slices.Contains(paths, fp.Path) {
 			return &iofs.PathError{Op: "open", Path: fp.Path, Err: iofs.ErrPermission}
@@ -185,7 +187,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
 			s.Require().NoError(err)
 		}
-		got, _ := pkikey.List(context.Background(), d, pkikey.ListInput{})
+		got, err := pkikey.List(context.Background(), d, pkikey.ListInput{})
+		s.Require().NoError(err)
 		keys := byName(got.Items)
 		ctl := pki.New(s.fs, "/ctl", "controller")
 		s.Require().NoError(ctl.LoadOrGenerate(context.Background()))
@@ -204,7 +207,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 			s.True(k.Approved)
 		}
 		s.Equal(1, keys["vault:default"].Keys)
-		data, _ := s.fs.ReadFile("/nats/js.key")
+		data, err := s.fs.ReadFile("/nats/js.key")
+		s.Require().NoError(err)
 		s.NotContains(keys["jetstream"].KeyID, strings.TrimSpace(string(data))[:16])
 	})
 

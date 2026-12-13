@@ -37,8 +37,11 @@ func SetCreateUser(
 func BrokenSigner(
 	account string,
 ) *Signer {
+	//nolint:errcheck // a new account key does not fail
 	kp, _ := nkeys.CreateAccount()
+	//nolint:errcheck // a new key has its public key
 	pub, _ := kp.PublicKey()
+	//nolint:errcheck // a valid public key parses
 	public, _ := nkeys.FromPublicKey(pub)
 
 	return &Signer{key: public, account: account}

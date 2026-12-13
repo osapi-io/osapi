@@ -149,11 +149,14 @@ func (k Keyring) open(
 }
 
 // newGCM is AES-256-GCM with key, which is keySize bytes, and a random
-// nonce that it makes for each Seal and puts in front of the data.
+// nonce that it makes for each Seal and puts in front of the data. A key of
+// keySize bytes is always a valid AES key.
 func newGCM(
 	key []byte,
 ) cipher.AEAD {
+	//nolint:errcheck // a key of keySize bytes is valid
 	block, _ := aes.NewCipher(key)
+	//nolint:errcheck // AES has a 16-byte block
 	gcm, _ := cipher.NewGCMWithRandomNonce(block)
 
 	return gcm

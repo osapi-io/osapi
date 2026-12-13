@@ -311,6 +311,7 @@ func (v *Vault) write(
 	rec record,
 	revision uint64,
 ) error {
+	//nolint:errcheck // a record is strings, bytes and ints, so it always marshals
 	data, _ := json.Marshal(rec)
 	var err error
 	if revision == 0 {

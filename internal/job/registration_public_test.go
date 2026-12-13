@@ -80,7 +80,8 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		{
 			name: "rejects a signature from another key",
 			build: func() (job.AgentRegistration, ed25519.PublicKey) {
-				other, _, _ := ed25519.GenerateKey(rand.Reader)
+				other, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
 
 				return s.signed(s.base()), other
 			},

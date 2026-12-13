@@ -82,7 +82,9 @@ func (s *SealPublicTestSuite) sealed(
 func gcmOf(
 	key []byte,
 ) cipher.AEAD {
+	//nolint:errcheck // the tests give a valid key
 	block, _ := aes.NewCipher(key)
+	//nolint:errcheck // AES has a 16-byte block
 	aead, _ := cipher.NewGCMWithRandomNonce(block)
 
 	return aead
@@ -306,7 +308,8 @@ func (s *SealPublicTestSuite) TestKeyFor() {
 }
 
 func (s *SealPublicTestSuite) TestOne() {
-	own, _ := ecdh.P256().GenerateKey(rand.Reader)
+	own, err := ecdh.P256().GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	recipient := pki.EncodeEncryptionKey(own.PublicKey())
 	tests := []struct {
 		name         string
@@ -363,7 +366,8 @@ func (s *SealPublicTestSuite) TestOne() {
 }
 
 func (s *SealPublicTestSuite) TestOpenOne() {
-	own, _ := ecdh.P256().GenerateKey(rand.Reader)
+	own, err := ecdh.P256().GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	value, from, key, err := seal.One(
 		"join:m-1", pki.EncodeEncryptionKey(own.PublicKey()), secret.Value("pw"))
 	s.Require().NoError(err)

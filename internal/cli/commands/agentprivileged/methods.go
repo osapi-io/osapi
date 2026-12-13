@@ -109,6 +109,7 @@ func change(
 			slog.String("error", err.Error()))
 	} else {
 		// This runs after the span ends, so the tracer sends it.
+		//nolint:errcheck // the change is done: a flush that fails loses only its span
 		defer func() { _ = stop(ctx) }()
 	}
 	ctx, span := opspan.Root(ctx, "osapi-agent", "agent.privileged."+what)
@@ -133,7 +134,7 @@ func change(
 				TraceID:     span.SpanContext().TraceID().String(),
 			})
 		}
-		_ = opspan.End(span, err)
+		err = opspan.End(span, err)
 	}()
 	before, err := read(d)
 	if err != nil {

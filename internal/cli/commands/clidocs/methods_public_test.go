@@ -134,10 +134,8 @@ func (s *MethodsPublicTestSuite) TestGenerate() {
 		})
 	}
 
-	wd, _ := os.Getwd()
 	work := s.T().TempDir()
-	s.Require().NoError(os.Chdir(work))
-	defer func() { _ = os.Chdir(wd) }()
+	s.T().Chdir(work)
 	_, err := clidocs.Generate(context.Background(), d, clidocs.GenerateInput{})
 	s.Require().NoError(err)
 	s.FileExists(filepath.Join(work, "docs/docs/sidebar/reference/cli/x.md"))
@@ -160,10 +158,8 @@ func (s *MethodsPublicTestSuite) TestWriteCLI() {
 	s.Equal(dir, got.Dir)
 	s.Positive(got.Pages)
 
-	wd, _ := os.Getwd()
 	work := s.T().TempDir()
-	s.Require().NoError(os.Chdir(work))
-	defer func() { _ = os.Chdir(wd) }()
+	s.T().Chdir(work)
 	got, err = clidocs.WriteCLI(context.Background(), d, clidocs.CLIInput{})
 	s.Require().NoError(err)
 	s.Equal("docs/docs/sidebar/usage/cli", got.Dir)
@@ -207,10 +203,8 @@ func (s *MethodsPublicTestSuite) TestWriteDSL() {
 	s.FileExists(mine)
 	s.FileExists(kept)
 
-	wd, _ := os.Getwd()
 	work := s.T().TempDir()
-	s.Require().NoError(os.Chdir(work))
-	defer func() { _ = os.Chdir(wd) }()
+	s.T().Chdir(work)
 	got, err = clidocs.WriteDSL(context.Background(), d, clidocs.DSLInput{})
 	s.Require().NoError(err)
 	s.Equal(
@@ -328,9 +322,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				)
 				s.DirExists(kept)
 
-				wd, _ := os.Getwd()
-				s.Require().NoError(os.Chdir(root))
-				defer func() { _ = os.Chdir(wd) }()
+				s.T().Chdir(root)
 				_, err = clidocs.WriteReference(context.Background(), d, clidocs.ReferenceInput{})
 				s.Require().NoError(err)
 
@@ -391,13 +383,17 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
 
 				s.Require().NoError(err)
-				got, _ := os.ReadFile(metrics)
+				got, err := os.ReadFile(metrics)
+				s.Require().NoError(err)
 				s.Equal("# Metrics\n\n| a | b |\n", string(got))
-				got, _ = os.ReadFile(same)
+				got, err = os.ReadFile(same)
+				s.Require().NoError(err)
 				s.Equal("# Same\n", string(got))
-				got, _ = os.ReadFile(filepath.Join(features, "logo.svg"))
+				got, err = os.ReadFile(filepath.Join(features, "logo.svg"))
+				s.Require().NoError(err)
 				s.Equal("TABLE", string(got))
-				got, _ = os.ReadFile(output)
+				got, err = os.ReadFile(output)
+				s.Require().NoError(err)
 				s.Equal("# Output\n\n| a | b |\n", string(got))
 				s.Equal([]string{root, root, root}, roots)
 
@@ -408,7 +404,7 @@ func (s *MethodsPublicTestSuite) TestWriteReference() {
 				s.ErrorContains(err, "metrics.md: no config")
 
 				s.Require().NoError(os.Chmod(metrics, 0o000))
-				defer func() { _ = os.Chmod(metrics, 0o644) }()
+				defer func() { s.NoError(os.Chmod(metrics, 0o644)) }()
 				_, err = clidocs.WriteReference(context.Background(),
 					clidocs.Deps{Pages: none, Tables: tables}, clidocs.ReferenceInput{Root: root})
 				s.Error(err)
@@ -442,6 +438,7 @@ func renameFails(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(osfs.NewWithNoIdm())
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

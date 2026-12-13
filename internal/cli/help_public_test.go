@@ -56,6 +56,7 @@ func newRoot() (*cobra.Command, *cobra.Command) {
 		RunE:  func(*cobra.Command, []string) error { return nil },
 	}
 	child.Flags().String("key", "", "the key")
+	//nolint:errcheck // the flag is there
 	_ = child.MarkFlagRequired("key")
 	root.AddCommand(child)
 	root.PersistentFlags().BoolP("json", "j", false, "Enable JSON output")
@@ -288,7 +289,7 @@ func (suite *HelpPublicTestSuite) TestHelpJSON() {
 		suite.Run(tc.name, func() {
 			root, child := newRoot()
 			child.Flags().String("hidden", "", "not shown")
-			_ = child.Flags().MarkHidden("hidden")
+			suite.Require().NoError(child.Flags().MarkHidden("hidden"))
 			var out bytes.Buffer
 			root.SetOut(&out)
 			root.SetArgs(tc.args)
@@ -372,7 +373,8 @@ func (suite *HelpPublicTestSuite) TestGuardGroups() {
 			if tc.wantHelp {
 				suite.Contains(out.String(), "A group")
 			}
-			doc, _ := cli.HelpJSON(group, "dev")
+			doc, err := cli.HelpJSON(group, "dev")
+			suite.Require().NoError(err)
 			suite.Contains(string(doc), `"runnable": false`)
 		})
 	}
