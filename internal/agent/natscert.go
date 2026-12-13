@@ -21,21 +21,12 @@
 package agent
 
 import (
-	"bytes"
 	"context"
-	"encoding/pem"
-	"errors"
-	"io/fs"
 	"log/slog"
 	"path/filepath"
-	"strconv"
-	"strings"
 
-	"github.com/avfs/avfs"
-
-	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/natspin"
 )
 
 // natsCertSerial is the file in key_dir of the serial of the last NATS
@@ -80,147 +71,9 @@ func (a *Agent) followNATSCert(
 	if !ok {
 		return
 	}
-	if !rec.SignedWith(a.pkiManager.VerifyWithGrace) {
-		a.pkiLogger.Warn("the NATS certificate record is not signed by a controller key " +
-			"that this agent has: the agent keeps the certificate that it trusts")
-
-		return
-	}
-	serialFile := filepath.Join(a.appConfig.Agent.PKI.KeyDir, natsCertSerial)
-	last, err := readSerial(a.appFs, serialFile)
-	if err != nil {
-		a.pkiLogger.Warn("the serial of the last NATS certificate record does not read: "+
-			"the agent keeps the certificate that it trusts",
-			slog.String("error", err.Error()))
-
-		return
-	}
-	if rec.Serial < last {
-		a.pkiLogger.Warn("the NATS certificate record is older than the last one that "+
-			"this agent took: the agent keeps the certificate that it trusts",
-			slog.Uint64("serial", rec.Serial), slog.Uint64("last", last))
-
-		return
-	}
-	if ca == serverCert {
-		a.keepSerial(ctx, serialFile, last, rec.Serial)
-		if rec.Rotating() {
-			a.natsCertNext = pki.CertFingerprint(rec.Next)
-		}
-
-		return
-	}
-	want := append([]byte{}, rec.Current...)
-	if rec.Rotating() {
-		want = append(want, rec.Next...)
-	}
-	// A file that does not read holds no certificate that the agent trusts:
-	// the agent warns below, and keeps what it has.
-	//nolint:errcheck // see above
-	have, _ := avfs.ReadFile(a.appFs, file)
-	if !holds(have, rec.Current) && !holds(have, rec.Next) {
-		a.pkiLogger.Warn("the NATS certificate record names no certificate that this "+
-			"agent trusts: the agent keeps the certificate that it trusts",
-			slog.String("current", pki.CertFingerprint(rec.Current)),
-			slog.String("next", pki.CertFingerprint(rec.Next)))
-
-		return
-	}
-	if !samePEM(have, want) {
-		if err := atomicfile.Write(ctx, a.appFs, file, want, 0o640); err != nil {
-			a.pkiLogger.Warn(
-				"failed to keep the NATS server's certificates",
-				slog.String("error", err.Error()),
-			)
-
-			return
-		}
-		a.pkiLogger.Info(
-			"the NATS server rotates its certificate: trusting its certificates",
-			slog.String("current", pki.CertFingerprint(rec.Current)),
-			slog.String("next", pki.CertFingerprint(rec.Next)),
-		)
-	}
-	a.keepSerial(ctx, serialFile, last, rec.Serial)
-	if rec.Rotating() {
-		a.natsCertNext = pki.CertFingerprint(rec.Next)
-	}
-}
-
-// readSerial is the serial in file, or 0 when there is no file. A file that
-// does not read or parse is an error: a serial of 0 would let an earlier
-// record in.
-func readSerial(
-	vfs avfs.VFS,
-	file string,
-) (uint64, error) {
-	data, err := avfs.ReadFile(vfs, file)
-	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-
-	return strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
-}
-
-// keepSerial writes serial in file when it is above last. A write that fails
-// is a warning: the next record writes it again.
-func (a *Agent) keepSerial(
-	ctx context.Context,
-	file string,
-	last uint64,
-	serial uint64,
-) {
-	if serial <= last {
-		return
-	}
-	if err := atomicfile.Write(ctx, a.appFs, file,
-		[]byte(strconv.FormatUint(serial, 10)), 0o600); err != nil {
-		a.pkiLogger.Warn("failed to keep the serial of the NATS certificate record",
-			slog.String("error", err.Error()))
-	}
-}
-
-// holds reports whether the PEM data has the first certificate of cert.
-func holds(
-	data []byte,
-	cert []byte,
-) bool {
-	want, _ := pem.Decode(cert)
-	if want == nil {
-		return false
-	}
-	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
-		if bytes.Equal(block.Bytes, want.Bytes) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// samePEM reports whether a and b hold the same certificates, in order.
-func samePEM(
-	a []byte,
-	b []byte,
-) bool {
-	var ab, bb []*pem.Block
-	for block, rest := pem.Decode(a); block != nil; block, rest = pem.Decode(rest) {
-		ab = append(ab, block)
-	}
-	for block, rest := pem.Decode(b); block != nil; block, rest = pem.Decode(rest) {
-		bb = append(bb, block)
-	}
-	if len(ab) != len(bb) {
-		return false
-	}
-	for i := range ab {
-		if !bytes.Equal(ab[i].Bytes, bb[i].Bytes) {
-			return false
-		}
-	}
-
-	return true
+	a.natsCertNext = natspin.Pin{
+		FS: a.appFs, File: ca, Own: ca == serverCert,
+		Serial: filepath.Join(a.appConfig.Agent.PKI.KeyDir, natsCertSerial),
+		Verify: a.pkiManager.VerifyWithGrace, Log: a.pkiLogger,
+	}.Take(ctx, rec)
 }
