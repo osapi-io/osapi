@@ -43,6 +43,7 @@ type HealthPublicTestSuite struct {
 func (s *HealthPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
+	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -78,7 +79,7 @@ func (s *HealthPublicTestSuite) TestHandleHealth() {
 
 				resp, err := http.Get(url) //nolint:gosec
 				s.Require().NoError(err)
-				defer func() { _ = resp.Body.Close() }()
+				defer func() { s.NoError(resp.Body.Close()) }()
 
 				s.Equal(http.StatusOK, resp.StatusCode)
 
@@ -94,7 +95,7 @@ func (s *HealthPublicTestSuite) TestHandleHealth() {
 
 				resp, err := http.Get(url) //nolint:gosec
 				s.Require().NoError(err)
-				defer func() { _ = resp.Body.Close() }()
+				defer func() { s.NoError(resp.Body.Close()) }()
 
 				s.Equal("application/json", resp.Header.Get("Content-Type"))
 			},
@@ -180,7 +181,7 @@ func (s *HealthPublicTestSuite) TestHandleReady() {
 
 			resp, err := http.Get(url) //nolint:gosec
 			s.Require().NoError(err)
-			defer func() { _ = resp.Body.Close() }()
+			defer func() { s.NoError(resp.Body.Close()) }()
 
 			s.Equal(tc.wantStatusCode, resp.StatusCode)
 			s.Equal("application/json", resp.Header.Get("Content-Type"))

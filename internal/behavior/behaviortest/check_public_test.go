@@ -85,7 +85,9 @@ func (n note) set(
 		return noteOut{}, err
 	}
 	if in.Mode != "nowrite" {
+		//nolint:errcheck // a provider of the tests: the row checks what it wrote, not its errors
 		_ = n.h.FS.MkdirAll("/var/lib/osapi/agent", 0o755)
+		//nolint:errcheck // a provider of the tests: the row checks what it wrote, not its errors
 		_ = atomicfile.Write(ctx, n.h.FS, notePath, []byte(in.Text), 0o644)
 	}
 
@@ -110,6 +112,7 @@ func setEtc(
 	if old, err := n.h.FS.ReadFile("/etc/note"); err == nil && string(old) == in.Text {
 		return noteOut{Text: in.Text}, nil
 	}
+	//nolint:errcheck // the write below returns the error
 	_ = n.h.FS.MkdirAll("/etc", 0o755)
 	if err := atomicfile.Write(ctx, n.h.FS, "/etc/note", []byte(in.Text), 0o644); err != nil {
 		return noteOut{}, err
@@ -242,6 +245,7 @@ func installByFile(
 	p pkg,
 	in pkgIn,
 ) (pkgOut, error) {
+	//nolint:errcheck // a package that does not read is not installed
 	if data, _ := p.h.FS.ReadFile("/var/lib/pkg/" + in.Name); string(data) == "installed" {
 		return pkgOut{}, nil
 	}
@@ -278,6 +282,7 @@ func updateItem(
 		case errors.Is(err, fs.ErrNotExist) && how == "":
 			return noteOut{}, fmt.Errorf("item %q: %w", in.Name, behavior.ErrNotFound)
 		case errors.Is(err, fs.ErrNotExist) && how == "touch":
+			//nolint:errcheck // the touch leaves the file, and the call fails with not found either way
 			_ = atomicfile.Write(ctx, n.h.FS, path, []byte(in.Text), 0o644)
 
 			return noteOut{}, behavior.ErrNotFound
@@ -1193,6 +1198,7 @@ func changeFile(
 	in filesIn,
 ) (filesOut, error) {
 	fs := p.h.FS
+	//nolint:errcheck // the op below returns the error of the fake host
 	_ = fs.MkdirAll("/etc/w", 0o755)
 	var err error
 	switch in.Op {
@@ -1200,6 +1206,7 @@ func changeFile(
 		var f interface{ Close() error }
 		f, err = fs.OpenFile(filesPath, os.O_CREATE|os.O_WRONLY, 0o644)
 		if err == nil {
+			//nolint:errcheck // the provider of the tests is done with the file
 			_ = f.Close()
 		}
 	case "rename":

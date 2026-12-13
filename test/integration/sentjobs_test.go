@@ -64,6 +64,7 @@ func (t jobRecorder) RoundTrip(
 		return resp, err
 	}
 	body, err := io.ReadAll(resp.Body)
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	_ = resp.Body.Close()
 	if err != nil {
 		return nil, err

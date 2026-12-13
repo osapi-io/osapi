@@ -202,6 +202,7 @@ func (s *SystemdTestSuite) TestUnitRun() {
 			// directory.
 			dir, err := os.MkdirTemp("/run", "osapi-int-")
 			s.Require().NoError(err)
+			//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 			defer func() { _ = os.RemoveAll(dir) }()
 			unit := privileged.UnitName("int-systemd")
 			run := privileged.UnitRun(dir, privileged.BusRun(s.sd),

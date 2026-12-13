@@ -189,7 +189,8 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			validateFunc: func(err error) {
 				s.NoError(err)
 				s.True(s.store.Announced(pendingJobID))
-				result, _ := s.store.Result(pendingJobID)
+				result, err := s.store.Result(pendingJobID)
+				s.Require().NoError(err)
 				s.JSONEq(`{"changed":true}`, string(result))
 			},
 		},
@@ -241,6 +242,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			},
 			setup: func() {
 				failing := failfs.New(memfs.New())
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, "result.json") {
@@ -362,9 +364,10 @@ func (s *PendingPublicTestSuite) TestHandle() {
 					NoError(j.Begin(ctx, "netconfig", "update", []rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				// The rescue unit of the job rolls the change back.
 				go func() {
+					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
 				}()
-				_ = j.Abort(ctx, "apply failed")
+				s.Require().NoError(j.Abort(ctx, "apply failed"))
 
 				return nil, errors.New("apply failed, so the change was rolled back")
 			},
@@ -404,6 +407,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 						s.Require().NoError(confirmErr)
 						go func() {
 							defer close(done)
+							//nolint:errcheck // the row reads the order of the writes, not this error
 							_ = agent.ExportFinishConfirm(
 								context.Background(), s.agent, holderJobID,
 							)
@@ -471,7 +475,8 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			validateFunc: func(out json.RawMessage, err error) {
 				s.Require().NoError(err)
 				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":true}`, string(out))
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Empty(confirming, "a finished confirm leaves no snapshot")
 			},
 		},
@@ -496,7 +501,8 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			},
 			validateFunc: func(_ json.RawMessage, err error) {
 				s.Require().NoError(err)
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Empty(confirming)
 			},
 		},
@@ -545,7 +551,8 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			},
 			validateFunc: func(_ json.RawMessage, err error) {
 				s.ErrorContains(err, "write the result of "+holderJobID)
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Equal([]string{pendingJobID}, confirming)
 			},
 		},
@@ -559,7 +566,8 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			},
 			validateFunc: func(_ json.RawMessage, err error) {
 				s.ErrorContains(err, "settle the records of "+pendingJobID)
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Equal([]string{pendingJobID}, confirming)
 			},
 		},
@@ -591,13 +599,15 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					Data: json.RawMessage(`{"job_id":"` + pendingJobID + `"}`),
 				})
 				s.ErrorContains(err, "write the result of "+pendingJobID)
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Equal([]string{pendingJobID}, confirming, "the snapshot and the result stay")
 			},
 			validateFunc: func(out json.RawMessage, err error) {
 				s.Require().NoError(err)
 				s.JSONEq(`{"job_id":"`+pendingJobID+`","confirmed":true}`, string(out))
-				confirming, _ := s.store.Confirming()
+				confirming, err := s.store.Confirming()
+				s.Require().NoError(err)
 				s.Empty(confirming)
 			},
 		},
@@ -616,6 +626,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					Store:    store,
 				}
 				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {
@@ -770,7 +781,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
 				s.T().Cleanup(func() {
-					rolled, _ := s.store.RolledBack()
+					rolled, err := s.store.RolledBack()
+					s.Require().NoError(err)
 					s.Empty(rolled)
 				})
 			},
@@ -803,7 +815,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 						return errors.New("down")
 					})
 				s.T().Cleanup(func() {
-					rolled, _ := s.store.RolledBack()
+					rolled, err := s.store.RolledBack()
+					s.Require().NoError(err)
 					s.Len(rolled, 1, "a rollback that was not reported stays")
 				})
 			},
@@ -812,6 +825,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 			name: "when the store cannot be read, the reporter goes on",
 			setup: func() {
 				failing := failfs.New(memfs.New())
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnReadDir {
@@ -841,7 +855,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
 				s.T().Cleanup(func() {
-					confirming, _ := s.store.Confirming()
+					confirming, err := s.store.Confirming()
+					s.Require().NoError(err)
 					s.Empty(confirming)
 				})
 			},
@@ -854,7 +869,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(err)
 				s.settled(errors.New("timeout"))
 				s.T().Cleanup(func() {
-					confirming, _ := s.store.Confirming()
+					confirming, err := s.store.Confirming()
+					s.Require().NoError(err)
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
@@ -864,7 +880,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+".confirm", 0o700))
 				s.T().Cleanup(func() {
-					confirming, _ := s.store.Confirming()
+					confirming, err := s.store.Confirming()
+					s.Require().NoError(err)
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
@@ -885,6 +902,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(j.Begin(context.Background(), "netconfig", "update", nil))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 						if fn == avfs.FnOpenFile && strings.HasSuffix(p.Path, ".reported") {
@@ -920,6 +938,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
 				_, err := store.Rescue(context.Background(), pendingJobID, "")
 				s.Require().NoError(err)
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = failing.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnRemoveAll {
@@ -959,7 +978,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 						types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
 				}
 				s.T().Cleanup(func() {
-					rolled, _ := s.store.RolledBack()
+					rolled, err := s.store.RolledBack()
+					s.Require().NoError(err)
 					s.Empty(rolled)
 				})
 			},

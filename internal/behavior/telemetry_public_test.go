@@ -237,6 +237,7 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.SetupTest()
+			//nolint:errcheck // the row checks the spans and the metrics, of a call that succeeds or fails
 			_, _ = b.Method(tc.method).
 				Invoke(context.Background(), testProvider{}, json.RawMessage(tc.input))
 			tc.validateFunc(s.spans.Ended(), s.metrics())

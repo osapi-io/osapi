@@ -184,6 +184,7 @@ func (s *AgentPublicTestSuite) registryAgent(
 func (s *AgentPublicTestSuite) getFreePort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	s.Require().NoError(err)
+	//nolint:errcheck // the test is done with the listener
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -522,6 +523,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 				// Use failfs to make the key directory creation fail.
 				ffs := failfs.New(memfs.New())
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = ffs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
@@ -826,6 +828,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				read := make(chan struct{})
 				go func() {
 					defer close(read)
+					//nolint:errcheck // the row reads that IsReady ran, not its answer
 					_ = a.IsReady(context.Background())
 				}()
 				s.Require().NoError(a.Start())
@@ -1074,12 +1077,15 @@ func newTestAgent(
 }
 
 // testControllerKey signs the jobs of the tests, as the controller does.
+//
+//nolint:errcheck // a key from crypto/rand does not fail
 var testControllerPub, testControllerPriv, _ = ed25519.GenerateKey(rand.Reader)
 
 // trustedPKI is the keys of an enrolled agent, which trusts
 // testControllerKey.
 func trustedPKI() *pki.Manager {
 	m := pki.New(memfs.New(), keyDir, "agent", pki.WithEncryptionKey())
+	//nolint:errcheck // a new key pair on memfs does not fail
 	_ = m.LoadOrGenerate(context.Background())
 	m.SetControllerPublicKey(testControllerPub)
 
@@ -1091,6 +1097,7 @@ func trustedPKI() *pki.Manager {
 func signedJob(
 	payload string,
 ) []byte {
+	//nolint:errcheck // an envelope of strings and bytes always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     []byte(payload),
 		Signature:   ed25519.Sign(testControllerPriv, []byte(payload)),
@@ -1110,8 +1117,11 @@ func enroll(
 	fs avfs.VFS,
 	jobClient *mocks.MockJobClient,
 ) {
+	//nolint:errcheck // a key from crypto/rand does not fail
 	ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = fs.MkdirAll(keyDir, 0o700)
+	//nolint:errcheck // memfs writes a file with no error
 	_ = fs.WriteFile(keyDir+"/enrolled-controller.pub", pem.EncodeToMemory(&pem.Block{
 		Type:  "ED25519 PUBLIC KEY",
 		Bytes: ctrlPub,

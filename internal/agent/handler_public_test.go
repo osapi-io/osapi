@@ -133,6 +133,7 @@ func (s *HandlerPublicTestSuite) SetupTest() {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err == nil {
 		port := l.Addr().(*net.TCPAddr).Port
+		//nolint:errcheck // the port is free for the server below, and a close that fails changes nothing
 		_ = l.Close()
 		srv, err := metrics.New("127.0.0.1", port, slog.Default())
 		s.Require().NoError(err)
@@ -180,7 +181,7 @@ func (s *HandlerPublicTestSuite) sealedJobData(
 	s.Require().NoError(err)
 	key, err := sealer.KeyFor(k.agentPKI.EncryptionPublicKey())
 	s.Require().NoError(err)
-	payload, _ := json.Marshal(map[string]any{
+	payload, err := json.Marshal(map[string]any{
 		"id": jobID,
 		"operation": map[string]any{
 			"type":        "network.ping.do",
@@ -189,11 +190,13 @@ func (s *HandlerPublicTestSuite) sealedJobData(
 			"sealed_from": sealer.From(),
 		},
 	})
-	envelope, _ := json.Marshal(job.SignedEnvelope{
+	s.Require().NoError(err)
+	envelope, err := json.Marshal(job.SignedEnvelope{
 		Payload:     payload,
 		Signature:   ed25519.Sign(k.controllerPriv, payload),
 		Fingerprint: "SHA256:ctrl",
 	})
+	s.Require().NoError(err)
 
 	return envelope
 }
@@ -1474,11 +1477,12 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				payload := []byte(
 					`{"id":"signed-job-ok","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 				)
-				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
 					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
 					Fingerprint: "SHA256:ctrl",
 				})
+				s.Require().NoError(err)
 
 				s.expectNotAnswered("signed-job-ok")
 				s.mockJobClient.EXPECT().
@@ -1508,7 +1512,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			setupMocks: func() {
 				s.enrolled(sealed.controllerPub)
-				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload: []byte(
 						`{"id":"bad-sig-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 					),
@@ -1517,6 +1521,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					),
 					Fingerprint: "SHA256:bad",
 				})
+				s.Require().NoError(err)
 
 				s.expectNotAnswered("bad-sig-job")
 				s.mockJobClient.EXPECT().
@@ -1541,11 +1546,12 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				payload := []byte(
 					`{"id":"not-enrolled-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 				)
-				envelopeJSON, _ := json.Marshal(job.SignedEnvelope{
+				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
 					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
 					Fingerprint: "SHA256:ctrl",
 				})
+				s.Require().NoError(err)
 
 				s.expectNotAnswered("not-enrolled-job")
 				s.mockJobClient.EXPECT().
@@ -1698,7 +1704,8 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 					Signature:   sig,
 					Fingerprint: "SHA256:controller-fp",
 				}
-				data, _ := json.Marshal(envelope)
+				data, err := json.Marshal(envelope)
+				s.Require().NoError(err)
 				return data
 			},
 			expectError: false,
@@ -1723,7 +1730,8 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 					),
 					Fingerprint: "SHA256:bad-fp",
 				}
-				data, _ := json.Marshal(envelope)
+				data, err := json.Marshal(envelope)
+				s.Require().NoError(err)
 				return data
 			},
 			expectError: true,
@@ -1748,7 +1756,8 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 					Signature:   sig,
 					Fingerprint: "SHA256:controller-fp",
 				}
-				data, _ := json.Marshal(envelope)
+				data, err := json.Marshal(envelope)
+				s.Require().NoError(err)
 				return data
 			},
 			expectError: true,
@@ -1814,7 +1823,8 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 					Signature:   sig,
 					Fingerprint: "SHA256:controller-fp",
 				}
-				data, _ := json.Marshal(envelope)
+				data, err := json.Marshal(envelope)
+				s.Require().NoError(err)
 				return data
 			},
 			expectError: false,
@@ -2250,6 +2260,7 @@ func processedByStatus(
 	reader *sdkmetric.ManualReader,
 ) map[string]int64 {
 	var rm metricdata.ResourceMetrics
+	//nolint:errcheck // a manual reader of the test collects with no error
 	_ = reader.Collect(context.Background(), &rm)
 	out := map[string]int64{}
 	for _, sm := range rm.ScopeMetrics {

@@ -270,7 +270,8 @@ func (s *StorePublicTestSuite) TestExtend() {
 			begin: true,
 			validateFunc: func(st *rescue.Store, err error) {
 				s.Require().NoError(err)
-				got, _ := st.Get(job)
+				got, err := st.Get(job)
+				s.Require().NoError(err)
 				s.Len(got.Files, 3)
 			},
 		},
@@ -334,7 +335,8 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			job: job,
 			validateFunc: func(st *rescue.Store, _ rescue.Change, _ []byte, err error) {
 				s.EqualError(err, "destroy the checkpoint of "+job+": refused")
-				jobs, _ := st.Confirming()
+				jobs, err := st.Confirming()
+				s.Require().NoError(err)
 				s.Equal([]string{job}, jobs)
 			},
 		},
@@ -367,13 +369,15 @@ func (s *StorePublicTestSuite) TestConfirm() {
 				s.JSONEq(`{"changed":true}`, string(result))
 				_, getErr := st.Get(job)
 				s.ErrorIs(getErr, rescue.ErrNotPending)
-				content, _ := s.fs.ReadFile(dnsYML)
+				content, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("new", string(content), "a confirm keeps the change")
 				confirming, err := st.Confirming()
 				s.Require().NoError(err)
 				s.Equal([]string{job}, confirming)
 				s.NoError(st.FinishConfirm(job))
-				confirming, _ = st.Confirming()
+				confirming, err = st.Confirming()
+				s.Require().NoError(err)
 				s.Empty(confirming)
 			},
 		},
@@ -541,7 +545,8 @@ func (s *StorePublicTestSuite) TestConfirm() {
 				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm", 0o700))
 				_, _, err := s.store().Confirmed(job)
 				s.ErrorContains(err, "read the change")
-				jobs, _ := s.store().Confirming()
+				jobs, err := s.store().Confirming()
+				s.Require().NoError(err)
 				s.Equal([]string{job}, jobs)
 			},
 		},
@@ -593,7 +598,8 @@ func (s *StorePublicTestSuite) TestRescue() {
 			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
 				s.Require().NoError(err)
 				s.Empty(o.Errors)
-				old, _ := s.fs.ReadFile(nmFile)
+				old, err := s.fs.ReadFile(nmFile)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
 			},
 		},
@@ -675,15 +681,18 @@ func (s *StorePublicTestSuite) TestRescue() {
 			validateFunc: func(st *rescue.Store, o rescue.Outcome, err error) {
 				s.Require().NoError(err)
 				s.Equal(rescue.Outcome{At: start, Reason: "too late"}, o)
-				old, _ := s.fs.ReadFile(dnsYML)
+				old, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
-				info, _ := s.fs.Stat(dnsYML)
+				info, err := s.fs.Stat(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("-rw-------", info.Mode().Perm().String())
 				_, statErr := s.fs.Stat(newYML)
 				s.Error(statErr, "a file that the change added is removed")
-				tried, _ := s.fs.ReadFile(
+				tried, err := s.fs.ReadFile(
 					RescueDir + "/" + job + "/state/etc/netplan/osapi-eth0.yaml",
 				)
+				s.Require().NoError(err)
 				s.Equal("added", string(tried), "the state is the config that the change tried")
 				rolled, err := st.RolledBack()
 				s.Require().NoError(err)
@@ -706,7 +715,8 @@ func (s *StorePublicTestSuite) TestRescue() {
 					o.Errors[0],
 					"netplan apply --state "+RescueDir+"/"+job+"/state: exit status 1: bad",
 				)
-				old, _ := s.fs.ReadFile(dnsYML)
+				old, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
 			},
 		},
@@ -756,7 +766,8 @@ func (s *StorePublicTestSuite) TestRescue() {
 			validateFunc: func(_ *rescue.Store, o rescue.Outcome, err error) {
 				s.Require().NoError(err)
 				s.Empty(o.Errors)
-				data, _ := s.fs.ReadFile(dnsYML)
+				data, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(data))
 			},
 		},
@@ -1194,17 +1205,20 @@ func (s *StorePublicTestSuite) TestRescue() {
 
 			s.Require().NoError(err)
 			s.True(rolled)
-			data, _ := s.fs.ReadFile(dnsYML)
+			data, err := s.fs.ReadFile(dnsYML)
+			s.Require().NoError(err)
 			s.Equal("old", string(data))
 			_, statErr := s.fs.Stat(newYML)
 			s.Error(statErr)
-			state, _ := s.fs.ReadFile(RescueDir + "/" + job + "/state/etc/netplan/osapi-dns.yaml")
+			state, err := s.fs.ReadFile(RescueDir + "/" + job + "/state/etc/netplan/osapi-dns.yaml")
+			s.Require().NoError(err)
 			s.Equal(tc.tried, string(state))
 			_, statErr = s.fs.Stat(RescueDir + "/" + job + "/state/etc/netplan/stale.yaml")
 			s.Error(statErr)
 			_, statErr = s.fs.Stat(dir + "/" + job + ".rescue")
 			s.Error(statErr)
-			got, _ := st.RolledBack()
+			got, err := st.RolledBack()
+			s.Require().NoError(err)
 			s.Require().Len(got, 1)
 			s.NotEqual("first", got[0].Outcome.Reason)
 		})
@@ -1583,7 +1597,8 @@ func (s *StorePublicTestSuite) TestRescueAll() {
 			name: "when a reboot stopped a rescue, it is finished",
 			setup: func(*rescue.Store) {
 				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rescue", 0o700))
-				data, _ := json.Marshal(rescue.Change{JobID: job, Behavior: "other"})
+				data, err := json.Marshal(rescue.Change{JobID: job, Behavior: "other"})
+				s.Require().NoError(err)
 				s.Require().NoError(s.fs.WriteFile(dir+"/"+job+".rescue/change.json", data, 0o600))
 				s.disarm()
 			},
@@ -1770,7 +1785,8 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			validateFunc: func(rolled bool, err error) {
 				s.Require().NoError(err)
 				s.True(rolled)
-				old, _ := s.fs.ReadFile(dnsYML)
+				old, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
 			},
 		},
@@ -1794,9 +1810,11 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			validateFunc: func(rolled bool, err error) {
 				s.Require().NoError(err)
 				s.True(rolled)
-				data, _ := s.fs.ReadFile(dnsYML)
+				data, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("new", string(data))
-				data, _ = s.fs.ReadFile(newYML)
+				data, err = s.fs.ReadFile(newYML)
+				s.Require().NoError(err)
 				s.Equal("added", string(data))
 			},
 		},
@@ -1833,7 +1851,8 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			validateFunc: func(rolled bool, err error) {
 				s.NoError(err)
 				s.True(rolled)
-				rolledBack, _ := s.store().RolledBack()
+				rolledBack, err := s.store().RolledBack()
+				s.Require().NoError(err)
 				s.Len(rolledBack, 1)
 			},
 		},
@@ -1891,7 +1910,8 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 				s.failFSOnly()
 				s.fail = on(avfs.FnRename, dir+"/"+job)
 				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job, 0o700))
-				data, _ := json.Marshal(change())
+				data, err := json.Marshal(change())
+				s.Require().NoError(err)
 				s.Require().NoError(s.fs.WriteFile(dir+"/"+job+"/change.json", data, 0o600))
 
 				return rescue.NewAt(s.fs, s.run, dir, func() time.Time {
@@ -1917,7 +1937,8 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			validateFunc: func(rolled bool, err error) {
 				s.Require().NoError(err)
 				s.True(rolled)
-				old, _ := s.fs.ReadFile(dnsYML)
+				old, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
 				_, statErr := s.fs.Stat(dir + "/" + job + ".rescue")
 				s.Error(statErr)
@@ -1938,7 +1959,8 @@ func (s *StorePublicTestSuite) TestRescueWhenDue() {
 			validateFunc: func(rolled bool, err error) {
 				s.Require().NoError(err)
 				s.True(rolled)
-				rolledBack, _ := s.store().RolledBack()
+				rolledBack, err := s.store().RolledBack()
+				s.Require().NoError(err)
 				s.Require().Len(rolledBack, 1)
 				s.Equal("apply failed", rolledBack[0].Outcome.Reason)
 			},
@@ -2022,9 +2044,11 @@ func (s *StorePublicTestSuite) TestAbort() {
 			unit:  true,
 			validateFunc: func(st *rescue.Store, err error) {
 				s.Require().NoError(err)
-				rolled, _ := st.RolledBack()
+				rolled, err := st.RolledBack()
+				s.Require().NoError(err)
 				s.Empty(rolled)
-				old, _ := s.fs.ReadFile(dnsYML)
+				old, err := s.fs.ReadFile(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("old", string(old))
 			},
 		},
@@ -2073,6 +2097,7 @@ func (s *StorePublicTestSuite) TestAbort() {
 					RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 					Return("", tc.applyErr)
 				go func() {
+					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = rescue.NewAt(s.fs, s.run, dir, func() time.Time { return start }).
 						OnPlatform("debian").
 						RescueWhenDue(context.Background(), job, func() {})
@@ -2468,8 +2493,11 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/netplan", 0o755)
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/var/lib/osapi", 0o755)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", got)
@@ -2495,6 +2523,7 @@ func (s *StorePublicTestSuite) failFS() {
 func (s *StorePublicTestSuite) failFSOnly() {
 	s.fail = func(avfs.FnVFS, string) bool { return false }
 	f := failfs.New(memfs.New())
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 		if s.fail(fn, p.Path) {
 			return fmt.Errorf("injected %v error", fn)
@@ -2625,7 +2654,8 @@ func (s *StorePublicTestSuite) TestRolledBack() {
 				s.Require().Len(rolled, 1)
 				s.Equal(job, rolled[0].Change.JobID)
 				s.Require().NoError(st.Forget(job))
-				rolled, _ = st.RolledBack()
+				rolled, err = st.RolledBack()
+				s.Require().NoError(err)
 				s.Empty(rolled)
 			},
 		},
@@ -2812,7 +2842,8 @@ func (s *StorePublicTestSuite) TestRealFS() {
 				vfs := osfs.NewWithNoIdm()
 				st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).
 					OnPlatform("debian")
-				data, _ := json.Marshal(change())
+				data, err := json.Marshal(change())
+				s.Require().NoError(err)
 				s.Require().NoError(vfs.MkdirAll(root+"/"+job, 0o700))
 				s.Require().NoError(vfs.WriteFile(root+"/"+job+"/change.json", data, 0o600))
 
@@ -3001,7 +3032,8 @@ func (s *StorePublicTestSuite) TestWalk() {
 			vfs := osfs.NewWithNoIdm()
 			st := rescue.NewAt(vfs, s.run, root, func() time.Time { return start }).
 				OnPlatform("debian")
-			data, _ := json.Marshal(change())
+			data, err := json.Marshal(change())
+			s.Require().NoError(err)
 			s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 			s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
 			if tc.strangers {
@@ -3037,7 +3069,8 @@ func (s *StorePublicTestSuite) TestWalk() {
 			func() time.Time { return start }).OnPlatform("debian")
 		st.SetRescueRoot(s.T().TempDir() + "/rescue")
 		st.SetRootCheck(func(string) error { return nil })
-		data, _ := json.Marshal(change())
+		data, err := json.Marshal(change())
+		s.Require().NoError(err)
 		s.Require().NoError(os.MkdirAll(root+"/"+job, 0o700))
 		s.Require().NoError(os.WriteFile(root+"/"+job+"/change.json", data, 0o600))
 		s.Require().NoError(unix.Mkfifo(root+"/"+job+"/abort", 0o600))
@@ -3121,7 +3154,8 @@ func (s *StorePublicTestSuite) TestReadRegular() {
 				_, err := st.Rescue(context.Background(), job, "test")
 
 				s.Require().NoError(err)
-				info, _ := s.fs.Stat(dnsYML)
+				info, err := s.fs.Stat(dnsYML)
+				s.Require().NoError(err)
 				s.Equal("-rw-------", info.Mode().Perm().String())
 			},
 		},
@@ -3150,16 +3184,19 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 			},
 			validateFunc: func(err error) {
 				s.Require().NoError(err)
-				entries, _ := s.fs.ReadDir(before)
+				entries, err := s.fs.ReadDir(before)
+				s.Require().NoError(err)
 				names := make([]string, 0, len(entries))
 				for _, e := range entries {
 					names = append(names, e.Name())
 				}
 				s.ElementsMatch([]string{"osapi-dns.yaml", "osapi-eth0.yaml"}, names)
-				data, _ := s.fs.ReadFile(before + "/osapi-dns.yaml")
+				data, err := s.fs.ReadFile(before + "/osapi-dns.yaml")
+				s.Require().NoError(err)
 				s.Equal("dns", string(data))
 				for _, name := range names {
-					info, _ := s.fs.Stat(before + "/" + name)
+					info, err := s.fs.Stat(before + "/" + name)
+					s.Require().NoError(err)
 					s.Equal("-rw-------", info.Mode().Perm().String())
 				}
 			},
@@ -3212,7 +3249,7 @@ func (s *StorePublicTestSuite) TestKeepBefore() {
 		{
 			name: "when a file that osapi writes is a link, it is refused",
 			setup: func() {
-				_ = s.fs.Remove(dnsYML)
+				s.Require().NoError(s.fs.Remove(dnsYML))
 				s.Require().NoError(s.fs.Symlink("/etc/hostname", dnsYML))
 			},
 			validateFunc: func(err error) {
@@ -3424,9 +3461,11 @@ func (s *StorePublicTestSuite) TestCheck() {
 			s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
 				[]string{"generate", "--root-dir", tree}).
 				DoAndReturn(func(context.Context, string, []string) (string, error) {
-					copied, _ := s.fs.ReadFile(tree + "/etc/netplan/50-cloud-init.yaml")
+					copied, err := s.fs.ReadFile(tree + "/etc/netplan/50-cloud-init.yaml")
+					s.Require().NoError(err)
 					s.Equal("cloud", string(copied), "the tree has the other files")
-					info, _ := s.fs.Stat(tree + "/etc/netplan/50-cloud-init.yaml")
+					info, err := s.fs.Stat(tree + "/etc/netplan/50-cloud-init.yaml")
+					s.Require().NoError(err)
 					s.Equal("-rw-------", info.Mode().Perm().String())
 					_, statErr := s.fs.Stat(tree + "/etc/netplan/notes.txt")
 					s.Error(statErr, "only the config files are copied")
@@ -3637,7 +3676,8 @@ func (s *StorePublicTestSuite) TestRunCheck() {
 		data, readErr := s.fs.ReadFile(rescue.CheckDir + "/" + job + ".output")
 		s.Require().NoError(readErr, "the output is in the directory of root")
 		s.Equal(64<<10+len("\n[output cut]"), len(data))
-		info, _ := s.fs.Stat(rescue.CheckDir + "/" + job + ".output")
+		info, err := s.fs.Stat(rescue.CheckDir + "/" + job + ".output")
+		s.Require().NoError(err)
 		s.Equal("-rw-r--r--", info.Mode().Perm().String())
 		_, statErr := s.fs.Stat(rescue.RescueDir + "/" + job)
 		s.Error(statErr, "the rescue directory has nothing of a check")

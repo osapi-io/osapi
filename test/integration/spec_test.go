@@ -56,6 +56,7 @@ type specProxy struct {
 // Close stops the proxy's listeners.
 func (p *specProxy) Close() {
 	for _, l := range p.listeners {
+		//nolint:errcheck // the test is done with the listener
 		_ = l.Close()
 	}
 }

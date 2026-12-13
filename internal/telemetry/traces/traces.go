@@ -108,6 +108,7 @@ func (j *Jaeger) read(
 	if err != nil {
 		return nil, fmt.Errorf("read trace %s: %w", id, err)
 	}
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))

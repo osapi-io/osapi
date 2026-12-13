@@ -105,6 +105,7 @@ func (s *ScenarioSuite) runScenario(
 		// The units of an install run the binary as their own users, and the
 		// suite's temporary directory is root's alone.
 		s.Require().NoError(copyFile(binaryPath, serviceBinary, 0o755))
+		//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 		defer func() { _ = os.Remove(serviceBinary) }()
 		r.bin = serviceBinary
 	}

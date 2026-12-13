@@ -493,7 +493,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				root := s.checkout(allGo)
 				dir := filepath.Join(root, "internal", "behaviors")
 				s.Require().NoError(s.fs.Chmod(dir, 0o555))
-				s.T().Cleanup(func() { _ = s.fs.Chmod(dir, 0o755) })
+				s.T().Cleanup(func() { s.NoError(s.fs.Chmod(dir, 0o755)) })
 
 				return root
 			},
@@ -509,7 +509,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				// so the directory, not the file, is what refuses it.
 				dir := filepath.Join(root, "internal", "behaviors", "all")
 				s.Require().NoError(s.fs.Chmod(dir, 0o555))
-				s.T().Cleanup(func() { _ = s.fs.Chmod(dir, 0o755) })
+				s.T().Cleanup(func() { s.NoError(s.fs.Chmod(dir, 0o755)) })
 
 				return root
 			},

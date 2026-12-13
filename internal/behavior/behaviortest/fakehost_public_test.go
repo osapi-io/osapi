@@ -73,6 +73,7 @@ func (p probe) run(
 	case "commands":
 		return fmt.Sprint(p.h.RunsCommands()), nil
 	case "shadow":
+		//nolint:errcheck // the read is what the row checks, not its result
 		_, _ = p.h.FS.ReadFile("/etc/shadow")
 
 		return "", nil
@@ -291,6 +292,7 @@ func save(
 	if in.Text == "fail" {
 		return "", errors.New("the step failed")
 	}
+	//nolint:errcheck // the write below returns the error
 	_ = h.FS.MkdirAll("/etc", 0o755)
 
 	return in.Text, atomicfile.Write(ctx, h.FS, "/etc/esc", []byte(in.Text), 0o644)
@@ -303,6 +305,7 @@ func peek(
 	h host.Host,
 	in saveIn,
 ) (string, error) {
+	//nolint:errcheck // the read is what the row checks, not its result
 	_, _ = h.FS.ReadFile("/etc/shadow")
 
 	return in.Text, nil

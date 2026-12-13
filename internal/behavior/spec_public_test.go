@@ -215,7 +215,8 @@ func (s *SpecPublicTestSuite) TestSpecHasEveryFieldTag() {
 				lit, isLit := call.Args[0].(*ast.BasicLit)
 				if ok && isLit && (sel.Sel.Name == "Get" || sel.Sel.Name == "Lookup") &&
 					get.MatchString("Tag.Get("+lit.Value+")") {
-					tag, _ := strconv.Unquote(lit.Value)
+					tag, err := strconv.Unquote(lit.Value)
+					s.Require().NoError(err)
 					tags = append(tags, tag)
 				}
 
@@ -265,7 +266,8 @@ func (s *SpecPublicTestSuite) TestChecksHaveEveryRule() {
 				for i, n := range vs.Names {
 					if strings.HasPrefix(n.Name, "Rule") && i < len(vs.Values) {
 						if lit, ok := vs.Values[i].(*ast.BasicLit); ok {
-							v, _ := strconv.Unquote(lit.Value)
+							v, err := strconv.Unquote(lit.Value)
+							s.Require().NoError(err)
 							rules = append(rules, v)
 						}
 					}

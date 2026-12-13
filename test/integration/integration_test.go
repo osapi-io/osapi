@@ -101,6 +101,7 @@ func runSuite(
 		fmt.Fprintf(os.Stderr, "create temp dir: %v\n", err)
 		return 1
 	}
+	//nolint:errcheck // a cleanup at the end of the run has nothing to tell
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	storeDir = filepath.Join(tempDir, "jetstream")
@@ -268,6 +269,7 @@ func freePorts(
 		if err != nil {
 			return nil, fmt.Errorf("listen for a free port: %w", err)
 		}
+		//nolint:errcheck // the test is done with the listener
 		defer func() { _ = l.Close() }()
 		addr, ok := l.Addr().(*net.TCPAddr)
 		if !ok {
@@ -412,6 +414,7 @@ func waitForReady(
 		case err != nil:
 			last = err
 		default:
+			//nolint:errcheck // a close of a body that was read has nothing to tell
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return nil
@@ -561,6 +564,7 @@ func runTimed(
 	timer := time.AfterFunc(commandTimeout, func() { _ = cmd.Process.Kill() })
 	err := cmd.Wait()
 	if !timer.Stop() && cmd.Stderr != nil {
+		//nolint:errcheck // a write to stderr that fails has nothing to tell
 		_, _ = fmt.Fprintf(cmd.Stderr, "\nthe suite killed the command after %v: %s\n",
 			commandTimeout, redact(strings.Join(cmd.Args, " ")))
 	}
