@@ -102,7 +102,7 @@ func (r *run) planNATS(
 		return err
 	}
 
-	return r.planService(ctx, natsUnit, natsConfig(in.URL), natsUnits(in.Binary))
+	return r.planService(ctx, natsUnit, natsConfig(in.URL, tracing{}), natsUnits(in.Binary))
 }
 
 // planController is the plan of the controller, with the copy of the
@@ -121,7 +121,7 @@ func (r *run) planController(
 		return err
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
-	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL),
+	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, tracing{}),
 		controllerUnits(in.Binary, statErr == nil)); err != nil {
 		return err
 	}

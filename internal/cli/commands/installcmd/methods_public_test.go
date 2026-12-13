@@ -131,6 +131,27 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the host is new and has a tracing endpoint, NATS, the controller and the agent get it",
+			in: installcmd.InstallInput{
+				Tracing: "hub.example.com:4317", TracingTLS: true,
+				TracingServerName: "hub.example.com", TracingCAFile: "/etc/ssl/ca.pem",
+			},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Times(2).
+					DoAndReturn(func(_ context.Context, in install.UpdateInput) (install.Result, error) {
+						s.Equal("hub.example.com:4317", in.Tracing)
+						s.True(in.TracingTLS)
+						s.Equal("hub.example.com", in.TracingServerName)
+						s.Equal("/etc/ssl/ca.pem", in.TracingCAFile)
+
+						return install.Result{}, nil
+					})
+			},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
 			name: "when the host has the config of the agent, it makes no join token",
 			host: hostOf{agentConf: true, joinErr: errBoom},
 			setup: func(p *mocks.MockProvider) {

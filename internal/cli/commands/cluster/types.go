@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each agent and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -78,8 +78,8 @@ type File struct {
 	SSH SSH `yaml:"ssh"`
 	// Hosts are the hosts of the cluster.
 	Hosts []Host `yaml:"hosts" validate:"required,min=1,dive"`
-	// Tracing is where each new agent sends its traces, with the keys of
-	// telemetry.tracing of the config of an agent. None sends none.
+	// Tracing is where each new component sends its traces, with the keys of
+	// telemetry.tracing of the config of a component. None sends none.
 	Tracing *Tracing `yaml:"tracing"`
 	// Binaries are the binaries of osapi for a host of another OS or CPU
 	// than this binary, by platform, linux/amd64 or linux/arm64, to a
@@ -109,8 +109,9 @@ type Jump struct {
 	Key     string `yaml:"key"`
 }
 
-// Tracing is the OTLP endpoint, host:port, that each new agent sends its
-// traces to, and the TLS of that connection.
+// Tracing is the OTLP endpoint, host:port, that NATS, the controller and
+// each agent of a new install send their traces to, and the TLS of that
+// connection.
 type Tracing struct {
 	OTLPEndpoint string     `yaml:"otlp_endpoint" validate:"required,hostname_port"`
 	TLS          TracingTLS `yaml:"tls"`

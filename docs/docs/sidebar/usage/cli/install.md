@@ -16,10 +16,10 @@ only when the host does not have it, and sets the owner and the mode of each
 config on each run. A second run changes only what drifted, and restarts a
 component only when its unit, its config or this binary changed. To upgrade,
 replace the binary and run it again. --tracing is the OTLP endpoint, host:port,
-that the agent sends its traces to, and --tracing-tls, --tracing-server-name and
---tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls of
-the config of the agent has them. --dry-run prints each step that it would
-change, and changes nothing.
+that NATS, the controller and the agent send their traces to, and --tracing-tls,
+--tracing-server-name and --tracing-ca-file are the TLS of that connection, as
+telemetry.tracing.tls of the config of each component has them. --dry-run prints
+each step that it would change, and changes nothing.
 
 ```bash
 osapi install [flags]
@@ -107,10 +107,10 @@ With `--json`, the command prints:
 | `--labels`              | Labels of the host, as key=value, beside the labels of the join token                                                                                                                                                                                                          |         |
 | `--privileged`          | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                                                                                          |         |
 | `--restart`             | Restart each component, also when nothing changed                                                                                                                                                                                                                              |         |
-| `--tracing`             | The OTLP endpoint, host:port, that the agent sends its traces to, such as collector.example.com:4317. The install writes it only in a new config of the agent                                                                                                                  |         |
+| `--tracing`             | The OTLP endpoint, host:port, that NATS, the controller and the agent send their traces to, such as collector.example.com:4317. The install writes it only in a new config of a component                                                                                      |         |
 | `--tracing-ca-file`     | A PEM certificate on this host to trust for the collector, besides the roots of the system: telemetry.tracing.tls.ca_file                                                                                                                                                      |         |
 | `--tracing-server-name` | The name to check the certificate of the collector against, when it is not the host of --tracing: telemetry.tracing.tls.server_name                                                                                                                                            |         |
-| `--tracing-tls`         | Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of the agent                                                                                                                                                                                          |         |
+| `--tracing-tls`         | Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of each component                                                                                                                                                                                     |         |
 | `--url`                 | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent                                                                                                                                                           |         |
 
 ## Global flags

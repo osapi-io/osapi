@@ -44,8 +44,30 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 		name         string
 		creds        bool
 		url          string
+		in           install.UpdateInput
 		validateFunc func(got string)
 	}{
+		{
+			name: "when a tracing endpoint and its TLS are given, the controller sends its traces there",
+			url:  "https://ops.example.com",
+			in: install.UpdateInput{
+				Tracing: "hub.example.com:4317", TracingTLS: true,
+				TracingServerName: "hub.example.com", TracingCAFile: "/etc/ssl/collector.pem",
+			},
+			validateFunc: func(got string) {
+				s.Contains(got, "telemetry:\n    tracing:\n        enabled: true\n"+
+					"        exporter: otlp\n        otlp_endpoint: hub.example.com:4317\n"+
+					"        tls:\n            ca_file: /etc/ssl/collector.pem\n"+
+					"            enabled: true\n            server_name: hub.example.com\n")
+			},
+		},
+		{
+			name: "when no tracing endpoint is given, the controller has no telemetry",
+			url:  "https://ops.example.com",
+			validateFunc: func(got string) {
+				s.NotContains(got, "telemetry:")
+			},
+		},
 		{
 			name:  "when a URL and the credentials of NATS are given, the join has both",
 			creds: true,
@@ -83,7 +105,7 @@ func (s *LayoutPublicTestSuite) TestControllerConfig() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(install.ControllerConfigBody(tc.creds, tc.url))
+			tc.validateFunc(install.ControllerConfigBody(tc.creds, tc.url, tc.in))
 		})
 	}
 }
@@ -92,8 +114,26 @@ func (s *LayoutPublicTestSuite) TestNATSConfig() {
 	tests := []struct {
 		name         string
 		url          string
+		in           install.UpdateInput
 		validateFunc func(got string)
 	}{
+		{
+			name: "when a tracing endpoint is given, NATS sends its traces there",
+			url:  "https://ops.example.com",
+			in:   install.UpdateInput{Tracing: "hub.example.com:4317"},
+			validateFunc: func(got string) {
+				s.Contains(got, "telemetry:\n    tracing:\n        enabled: true\n"+
+					"        exporter: otlp\n        otlp_endpoint: hub.example.com:4317\n")
+				s.NotContains(got, "        tls:")
+			},
+		},
+		{
+			name: "when no tracing endpoint is given, NATS has no telemetry",
+			url:  "https://ops.example.com",
+			validateFunc: func(got string) {
+				s.NotContains(got, "telemetry:")
+			},
+		},
 		{
 			name: "when a URL is given, NATS has its host on the port of NATS",
 			url:  "https://ops.example.com",
@@ -131,7 +171,7 @@ func (s *LayoutPublicTestSuite) TestNATSConfig() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(install.NATSConfigBody(tc.url))
+			tc.validateFunc(install.NATSConfigBody(tc.url, tc.in))
 		})
 	}
 }
@@ -146,15 +186,32 @@ func (s *LayoutPublicTestSuite) TestConfigsPass() {
 	}{
 		{
 			name: "the config of NATS, with a URL",
-			body: install.NATSConfigBody("https://ops.example.com"),
+			body: install.NATSConfigBody("https://ops.example.com", install.UpdateInput{}),
+		},
+		{
+			name: "the config of NATS, with a tracing endpoint",
+			body: install.NATSConfigBody("https://ops.example.com", install.UpdateInput{
+				Tracing: "collector.example.com:4317",
+			}),
 		},
 		{
 			name: "the config of the controller, with a URL and the credentials of NATS",
-			body: install.ControllerConfigBody(true, "https://ops.example.com"),
+			body: install.ControllerConfigBody(
+				true,
+				"https://ops.example.com",
+				install.UpdateInput{},
+			),
+		},
+		{
+			name: "the config of the controller, with a tracing endpoint and its TLS",
+			body: install.ControllerConfigBody(true, "https://ops.example.com", install.UpdateInput{
+				Tracing: "collector.example.com:4317", TracingTLS: true,
+				TracingServerName: "collector.example.com", TracingCAFile: "/etc/ssl/collector.pem",
+			}),
 		},
 		{
 			name: "the config of the controller, with neither",
-			body: install.ControllerConfigBody(false, ""),
+			body: install.ControllerConfigBody(false, "", install.UpdateInput{}),
 		},
 		{
 			name: "the config of an agent, with labels",
