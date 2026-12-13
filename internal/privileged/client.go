@@ -159,7 +159,7 @@ func (c *Client) Escalate(
 	if resp.Exit != 0 {
 		root.Error = strings.TrimSpace(resp.Stderr)
 
-		return nil, fmt.Errorf("%s %s: %s", behaviorName, step, root.Error)
+		return nil, fmt.Errorf("%s %s: %w", behaviorName, step, withKind(root.Error, resp.Kind))
 	}
 	root.Output = resp.Output
 
@@ -282,6 +282,8 @@ func (c *Client) do(
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return Response{}, fmt.Errorf("decode the response: %w", err)
 	}
+	// The broker names a kind only for a step that ran and exited, which
+	// has no Error.
 	if resp.Error != "" {
 		return resp, errors.New(resp.Error)
 	}

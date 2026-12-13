@@ -21,6 +21,8 @@ package cmd
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +30,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
@@ -59,6 +64,18 @@ func (s *AgentTestSuite) TearDownSubTest() {
 	rootCmd.SetArgs(nil)
 	rootCmd.SetIn(nil)
 }
+
+// refuseIn is the input of the step refuse of the behavior cmdprivtest.
+type refuseIn struct{}
+
+// cmdPrivTest is a behavior of the tests, whose step refuse refuses its
+// input as a provider does, with behavior.ErrInvalid.
+var cmdPrivTest = behavior.Register(behavior.Define("cmdprivtest", "A step that refuses",
+	behavior.Node, behavior.Internal,
+	behavior.Privileged("refuse", func(context.Context, host.Host, refuseIn) (struct{}, error) {
+		return struct{}{}, fmt.Errorf("/etc/x: a directory, not a file: %w", behavior.ErrInvalid)
+	}),
+))
 
 // TestAgentPrivileged: osapi agent privileged serve and run run as root,
 // and only the broker starts them. They read no config file and no
@@ -99,6 +116,20 @@ func (s *AgentTestSuite) TestAgentPrivileged() {
 				// the step: it is the bare error, with no mark.
 				s.ErrorIs(err, clicommand.FailedError{})
 				s.Equal("no behavior nosuch\n", out)
+			},
+		},
+		{
+			name: "when a step refuses its input, run exits with the code of invalid",
+			args: []string{"agent", "privileged", "run", cmdPrivTest.Name, "refuse"},
+			setup: func() *os.File {
+				rootCmd.SetIn(strings.NewReader("{}"))
+
+				return nil
+			},
+			validateFunc: func(err error, out string) {
+				s.ErrorIs(err, clicommand.FailedError{})
+				s.Equal(3, cli.ExitCode(err))
+				s.Equal("/etc/x: a directory, not a file: invalid input\n", out)
 			},
 		},
 		{

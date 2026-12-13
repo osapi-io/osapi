@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -32,10 +33,13 @@ import (
 	"github.com/muesli/termenv"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -310,6 +314,18 @@ func (suite *HelpPublicTestSuite) TestExitCode() {
 
 	assert.Equal(suite.T(), cli.ExitUsage, cli.ExitCode(err))
 	assert.Equal(suite.T(), cli.ExitError, cli.ExitCode(errors.New("boom")))
+	// The end of the run of a privileged step names the code of its kind.
+	assert.Equal(suite.T(), 3, cli.ExitCode(errors.Join(command.Fail(),
+		privileged.StepFailed(fmt.Errorf("x: %w", behavior.ErrInvalid)))))
+	// A program that failed does not give osapi its exit code.
+	exitErr := exec.Command("sh", "-c", "exit 2").Run()
+	var programExit *exec.ExitError
+	require.ErrorAs(suite.T(), exitErr, &programExit)
+	assert.Equal(
+		suite.T(),
+		cli.ExitError,
+		cli.ExitCode(fmt.Errorf("restart the unit: %w", exitErr)),
+	)
 
 	for status, want := range map[int]string{
 		400: string(types.ReasonInvalidRequest),

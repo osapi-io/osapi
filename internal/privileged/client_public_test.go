@@ -400,6 +400,10 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 		wantAttrs map[string]string
 		wantChain []types.Step
 		wantErr   string
+		// wantIs is the error of behavior that the error wraps, and notIs
+		// one that it does not.
+		wantIs error
+		notIs  error
 	}{
 		{
 			name: "when the step runs, its root step holds its secret as a length", step: "note",
@@ -435,6 +439,26 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 				Behavior: "privtest", Method: "note", Error: "refused", Root: true,
 				Requester: "privtest", Target: "hash=(secret, 0 bytes) path=/etc/note text=on",
 			}},
+		},
+		{
+			name: "when the step refuses its input, the error is behavior.ErrInvalid", step: "note",
+			in:      in,
+			out:     privileged.Output{Stderr: "/etc/note: a directory: invalid input\n", Exit: 3},
+			wantErr: "privtest note: /etc/note: a directory: invalid input",
+			wantIs:  behavior.ErrInvalid,
+		},
+		{
+			name: "when the step finds no item, the error is behavior.ErrNotFound", step: "note",
+			in:      in,
+			out:     privileged.Output{Stderr: "user \"x\": not found\n", Exit: 4},
+			wantErr: `privtest note: user "x": not found`,
+			wantIs:  behavior.ErrNotFound,
+		},
+		{
+			name: "when the step fails with no kind, the error has none", step: "note", in: in,
+			out:     privileged.Output{Stderr: "invalid input\n", Exit: 1},
+			wantErr: "privtest note: invalid input",
+			notIs:   behavior.ErrInvalid,
 		},
 		{
 			name: "when the requester grants no such step", step: "nosuch", in: in,
@@ -474,6 +498,12 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			}
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
+				if tc.wantIs != nil {
+					s.ErrorIs(err, tc.wantIs)
+				}
+				if tc.notIs != nil {
+					s.NotErrorIs(err, tc.notIs)
+				}
 
 				return
 			}
