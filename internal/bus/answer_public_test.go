@@ -181,7 +181,8 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 				s.Equal(tc.answered, msgs == 1)
 			}
 			if spied != nil {
-				msgs, _, _ := spied.Pending()
+				msgs, _, err := spied.Pending()
+				s.Require().NoError(err)
 				s.Zero(msgs)
 			}
 		})

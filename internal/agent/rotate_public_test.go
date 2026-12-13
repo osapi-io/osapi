@@ -130,6 +130,7 @@ func failOn(
 	anywhere ...bool,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		match := strings.HasSuffix(fp.Path, suffix)
 		if len(anywhere) > 0 && anywhere[0] {
@@ -167,15 +168,22 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			if ca {
 				join["ca"] = "PEM"
 			}
-			saved, _ := json.Marshal(join)
+			saved, err := json.Marshal(join)
+			s.Require().NoError(err)
 			s.Require().NoError(avfs.WriteFile(fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
 			// The creds of the agent's user, which its inbox names.
-			user, _ := nkeys.CreateUser()
-			userKey, _ := user.PublicKey()
-			seed, _ := user.Seed()
-			account, _ := nkeys.CreateAccount()
-			token, _ := jwt.NewUserClaims(userKey).Encode(account)
-			creds, _ := jwt.FormatUserConfig(token, seed)
+			user, err := nkeys.CreateUser()
+			s.Require().NoError(err)
+			userKey, err := user.PublicKey()
+			s.Require().NoError(err)
+			seed, err := user.Seed()
+			s.Require().NoError(err)
+			account, err := nkeys.CreateAccount()
+			s.Require().NoError(err)
+			token, err := jwt.NewUserClaims(userKey).Encode(account)
+			s.Require().NoError(err)
+			creds, err := jwt.FormatUserConfig(token, seed)
+			s.Require().NoError(err)
 			s.Require().NoError(avfs.WriteFile(fs, "/pki/nats.creds", creds, 0o600))
 		}
 
@@ -400,13 +408,19 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 	// The agent's key and creds, from which its inbox takes its ID.
 	fs := memfs.New()
 	s.Require().NoError(fs.MkdirAll("/pki", 0o700))
-	user, _ := nkeys.CreateUser()
-	userKey, _ := user.PublicKey()
-	seed, _ := user.Seed()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userKey, err := user.PublicKey()
+	s.Require().NoError(err)
+	seed, err := user.Seed()
+	s.Require().NoError(err)
 	s.Require().NoError(avfs.WriteFile(fs, "/pki/agent.nk", seed, 0o600))
-	account, _ := nkeys.CreateAccount()
-	token, _ := jwt.NewUserClaims(userKey).Encode(account)
-	creds, _ := jwt.FormatUserConfig(token, seed)
+	account, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
+	token, err := jwt.NewUserClaims(userKey).Encode(account)
+	s.Require().NoError(err)
+	creds, err := jwt.FormatUserConfig(token, seed)
+	s.Require().NoError(err)
 	s.Require().NoError(avfs.WriteFile(fs, "/pki/nats.creds", creds, 0o600))
 	tests := []struct {
 		name         string
