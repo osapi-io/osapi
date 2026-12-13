@@ -27,6 +27,15 @@ import (
 	secretvalue "github.com/osapi-io/osapi/internal/secret"
 )
 
+// The names of the samples: a vault, a key, the user who set it, and a
+// name that is not letters, digits, - or _.
+const (
+	sampleVault = "default"
+	sampleKey   = "registry-token"
+	sampleBy    = "ops@example.com"
+	invalidName = "a.b"
+)
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them. The docs generator fixes the time at
 // 2026-01-15 10:00 UTC.
@@ -36,17 +45,17 @@ var (
 	sampleVaults = VaultListResponse{
 		TotalItems: 2,
 		Items: []VaultInfo{
-			{Name: "default", Type: "nats", Targets: []string{}, Answers: true},
+			{Name: sampleVault, Type: "nats", Targets: []string{}, Answers: true},
 			{Name: "prod", Type: "nats", Targets: []string{"group:prod"}, Answers: true},
 		},
 	}
 
 	sampleInfo = Info{
-		Vault:   "default",
-		Key:     "registry-token",
+		Vault:   sampleVault,
+		Key:     sampleKey,
 		Version: 3,
 		Changed: sampleChanged,
-		By:      "ops@example.com",
+		By:      sampleBy,
 	}
 
 	sampleList = ListResponse{
@@ -54,7 +63,7 @@ var (
 		Items: []Info{
 			sampleInfo,
 			{
-				Vault:   "default",
+				Vault:   sampleVault,
 				Key:     "db-password",
 				Version: 1,
 				Changed: time.Date(2026, 1, 12, 16, 40, 0, 0, time.UTC),
@@ -66,19 +75,19 @@ var (
 	sampleValue = Value{Value: "glpat-xxxxxxxxxxxxxxxxxxxx"}
 
 	sampleCreate = Info{
-		Vault:   "default",
-		Key:     "registry-token",
+		Vault:   sampleVault,
+		Key:     sampleKey,
 		Version: 1,
 		Changed: time.Date(2026, 1, 15, 10, 0, 0, 0, time.UTC),
-		By:      "ops@example.com",
+		By:      sampleBy,
 	}
 
 	sampleUpdate = Info{
-		Vault:   "default",
-		Key:     "registry-token",
+		Vault:   sampleVault,
+		Key:     sampleKey,
 		Version: 4,
 		Changed: time.Date(2026, 1, 15, 10, 0, 0, 0, time.UTC),
-		By:      "ops@example.com",
+		By:      sampleBy,
 	}
 )
 

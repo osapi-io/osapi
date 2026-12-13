@@ -22,6 +22,12 @@ package reconcilers
 
 import "time"
 
+// The names of the samples: a reconciler, and the controller that leads.
+const (
+	sampleReconciler = "hostname"
+	sampleController = "controller-01"
+)
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them. Their times are relative to the time that
 // the docs generator fixes, 2026-01-15 10:00 UTC.
@@ -31,10 +37,10 @@ var (
 	sampleList = ListResponse{
 		TotalItems: 1,
 		Items: []Reconciler{{
-			Name:    "hostname",
+			Name:    sampleReconciler,
 			Kind:    "AgentHostname",
 			Mode:    "leader",
-			Leader:  "controller-01",
+			Leader:  sampleController,
 			Queue:   0,
 			Keys:    3,
 			LastRun: &sampleTime,
@@ -42,18 +48,18 @@ var (
 	}
 
 	sampleDetail = Detail{
-		Name:    "hostname",
+		Name:    sampleReconciler,
 		Kind:    "AgentHostname",
 		Mode:    "leader",
-		Leader:  "controller-01",
+		Leader:  sampleController,
 		Queue:   0,
 		Keys:    2,
 		LastRun: &sampleTime,
 		Results: []KeyResult{
-			{Key: "agents.web-01", Controller: "controller-01", Outcome: "done", Time: sampleTime},
+			{Key: "agents.web-01", Controller: sampleController, Outcome: "done", Time: sampleTime},
 			{
 				Key:        "agents.web-02",
-				Controller: "controller-01",
+				Controller: sampleController,
 				Outcome:    "ended",
 				Error:      "the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held",
 				Time:       sampleTime,
@@ -72,7 +78,7 @@ var (
 		LastRun:   &sampleTime,
 		LastError: "controller-02: read the account: file does not exist",
 		Controllers: []Controller{
-			{Host: "controller-01", Keys: 1, LastRun: &sampleTime},
+			{Host: sampleController, Keys: 1, LastRun: &sampleTime},
 			{
 				Host:      "controller-02",
 				Keys:      1,
@@ -81,7 +87,7 @@ var (
 			},
 		},
 		Results: []KeyResult{
-			{Key: "tick", Controller: "controller-01", Outcome: "done", Time: sampleTime},
+			{Key: "tick", Controller: sampleController, Outcome: "done", Time: sampleTime},
 			{
 				Key:        "tick",
 				Controller: "controller-02",
