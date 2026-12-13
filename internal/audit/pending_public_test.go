@@ -520,6 +520,22 @@ func (s *PendingPublicTestSuite) TestSend() {
 			},
 		},
 		{
+			name: "when the pending file does not go, the log says that its entries are sent again",
+			setup: func(store string) {
+				s.pending(store, "made", true)
+				s.Require().NoError(os.Chmod(store, 0o555))
+				s.T().Cleanup(func() { s.NoError(os.Chmod(store, 0o755)) })
+			},
+			writer: func(w *mocks.MockWriter) audit.Writer {
+				w.EXPECT().Write(gomock.Any(), gomock.Any()).Return(nil)
+				return w
+			},
+			validateFunc: func(store string, logs string) {
+				s.FileExists(pendingIn(store).File())
+				s.Contains(logs, "the pending audit file stays, so its entries are sent again")
+			},
+		},
+		{
 			name: "when a write stopped before its mark and its file is there, its entry is sent",
 			setup: func(store string) {
 				path := filepath.Join(store, "stopped")

@@ -89,7 +89,8 @@ func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
 		defer nc.Close()
 		bucket := bus.RegistryKV("test", cfg.NATS.Registry).Bucket
 		s.Eventually(func() bool {
-			keys, _ := nc.KVKeys(context.Background(), bucket)
+			keys, err := nc.KVKeys(context.Background(), bucket)
+			s.Require().NoError(err)
 			return slices.Contains(keys, "controller.unknown")
 		}, 5*time.Second, 50*time.Millisecond)
 

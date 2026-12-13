@@ -65,12 +65,14 @@ func (s *VaultsPublicTestSuite) TestMakeVaultKeys() {
 		file := filepath.Join(s.T().TempDir(), "secrets.key")
 		ring, err := natsvault.CreateKey(ctx, vfs, file)
 		s.Require().NoError(err)
-		before, _ := os.ReadFile(file)
+		before, err := os.ReadFile(file)
+		s.Require().NoError(err)
 		var log bytes.Buffer
 		s.Require().NoError(controller.ExportMakeVaultKeys(ctx,
 			slog.New(slog.NewTextHandler(&log, nil)), vfs,
 			[]vault.Spec{{Name: "default", Type: "nats", KeyFile: file}}))
-		after, _ := os.ReadFile(file)
+		after, err := os.ReadFile(file)
+		s.Require().NoError(err)
 		s.Equal(before, after, "the key "+ring.ID()+" stays")
 		s.Empty(log.String())
 	})
@@ -90,7 +92,8 @@ func (s *VaultsPublicTestSuite) TestMakeVaultKeys() {
 					{Name: "other", Type: "vault", KeyFile: filepath.Join(dir, "other.key")},
 					{Name: "none", Type: "nats"},
 				}))
-			entries, _ := os.ReadDir(dir)
+			entries, err := os.ReadDir(dir)
+			s.Require().NoError(err)
 			s.Empty(entries)
 		},
 	)

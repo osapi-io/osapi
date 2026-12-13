@@ -580,7 +580,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 // TestSpecEnums: the spec's AgentState and ConditionType have each value
 // of their type, so a client checks a value when it compiles.
 func (s *MethodsPublicTestSuite) TestJoin() {
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	in := agent.JoinInput{Body: agent.JoinRequest{
 		Token:         "osapi_jt_t1.secret",
 		MachineID:     "m-1",

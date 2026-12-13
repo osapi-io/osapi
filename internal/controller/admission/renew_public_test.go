@@ -88,21 +88,24 @@ func (s *StorePublicTestSuite) TestRenew() {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	admission.SetNowFn(func() time.Time { return now })
 	defer admission.ResetNowFn()
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
 	})
 	request := func(machineID string, at time.Time, key ed25519.PrivateKey) []byte {
 		r := pki.RenewRequest{MachineID: machineID, NATSUserKey: "UA1", At: at.Unix()}
 		r.Sign(key)
-		data, _ := json.Marshal(r)
+		data, err := json.Marshal(r)
+		s.Require().NoError(err)
 
 		return data
 	}
 	mint := func(userKey string, machineID string) (string, error) {
 		return "jwt-for-" + userKey + "-" + machineID, nil
 	}
-	_, other, _ := ed25519.GenerateKey(rand.Reader)
+	_, other, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name    string
@@ -152,7 +155,8 @@ func (s *StorePublicTestSuite) TestRenew() {
 			data: func() []byte {
 				r := pki.RenewRequest{MachineID: "m-1", At: now.Unix()}
 				r.Sign(priv)
-				data, _ := json.Marshal(r)
+				data, err := json.Marshal(r)
+				s.Require().NoError(err)
 
 				return data
 			}(),
@@ -229,7 +233,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 	cancel()
 	s.Empty(log.entries)
 
-	err := s.watcher.ServeRenew(
+	err = s.watcher.ServeRenew(
 		context.Background(),
 		func(context.Context, string, string, natsclient.MsgHandler) (*nats.Subscription, error) {
 			return nil, errors.New("no permission")

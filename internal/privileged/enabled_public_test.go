@@ -70,7 +70,8 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when root owns the list and only root writes it",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = os.WriteFile(p, privileged.FormatEnabled([]string{"b", "a", "a"}), 0o644)
+				s.Require().
+					NoError(os.WriteFile(p, privileged.FormatEnabled([]string{"b", "a", "a"}), 0o644))
 
 				return p
 			},
@@ -90,7 +91,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when a user that is not root owns it",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = os.WriteFile(p, nil, 0o644)
+				s.Require().NoError(os.WriteFile(p, nil, 0o644))
 
 				return p
 			},
@@ -100,7 +101,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when the owner is not known",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = os.WriteFile(p, nil, 0o644)
+				s.Require().NoError(os.WriteFile(p, nil, 0o644))
 
 				return p
 			},
@@ -115,8 +116,8 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when a group or others may write it",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = os.WriteFile(p, nil, 0o644)
-				_ = os.Chmod(p, 0o664)
+				s.Require().NoError(os.WriteFile(p, nil, 0o644))
+				s.Require().NoError(os.Chmod(p, 0o664))
 
 				return p
 			},
@@ -126,7 +127,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when it is not a regular file",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = unix.Mkfifo(p, 0o644)
+				s.Require().NoError(unix.Mkfifo(p, 0o644))
 
 				return p
 			},
@@ -136,7 +137,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when it is a directory, it does not read",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "enabled")
-				_ = os.Mkdir(p, 0o755)
+				s.Require().NoError(os.Mkdir(p, 0o755))
 
 				return p
 			},
@@ -146,7 +147,7 @@ func (s *EnabledPublicTestSuite) TestReadEnabled() {
 			name: "when its directory is a file",
 			setup: func(dir string) string {
 				p := filepath.Join(dir, "file")
-				_ = os.WriteFile(p, nil, 0o644)
+				s.Require().NoError(os.WriteFile(p, nil, 0o644))
 
 				return filepath.Join(p, "enabled")
 			},

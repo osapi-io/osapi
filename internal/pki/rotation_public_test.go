@@ -55,7 +55,8 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when signed with current controller key returns true",
 			setup: func(m *pki.Manager) ([]byte, []byte) {
-				pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(pub)
 				data := []byte("test data")
 				sig := ed25519.Sign(priv, data)
@@ -68,8 +69,10 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when signed with previous controller key returns true",
 			setup: func(m *pki.Manager) ([]byte, []byte) {
-				oldPub, oldPriv, _ := ed25519.GenerateKey(rand.Reader)
-				newPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				oldPub, oldPriv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				newPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(oldPub)
 				m.RotateControllerKey(newPub)
 				data := []byte("test data")
@@ -83,8 +86,10 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when signed with both keys set and current key matches returns true",
 			setup: func(m *pki.Manager) ([]byte, []byte) {
-				oldPub, _, _ := ed25519.GenerateKey(rand.Reader)
-				newPub, newPriv, _ := ed25519.GenerateKey(rand.Reader)
+				oldPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				newPub, newPriv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(oldPub)
 				m.RotateControllerKey(newPub)
 				data := []byte("test data")
@@ -98,7 +103,8 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when neither key is set returns false",
 			setup: func(_ *pki.Manager) ([]byte, []byte) {
-				_, priv, _ := ed25519.GenerateKey(rand.Reader)
+				_, priv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				data := []byte("test data")
 				sig := ed25519.Sign(priv, data)
 				return data, sig
@@ -110,9 +116,12 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when signature does not match any key returns false",
 			setup: func(m *pki.Manager) ([]byte, []byte) {
-				pub1, _, _ := ed25519.GenerateKey(rand.Reader)
-				pub2, _, _ := ed25519.GenerateKey(rand.Reader)
-				_, unrelatedPriv, _ := ed25519.GenerateKey(rand.Reader)
+				pub1, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				pub2, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				_, unrelatedPriv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(pub1)
 				m.RotateControllerKey(pub2)
 				data := []byte("test data")
@@ -126,8 +135,10 @@ func (suite *RotationPublicTestSuite) TestVerifyWithGrace() {
 		{
 			name: "when only current key is set and signature does not match returns false",
 			setup: func(m *pki.Manager) ([]byte, []byte) {
-				pub, _, _ := ed25519.GenerateKey(rand.Reader)
-				_, wrongPriv, _ := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				_, wrongPriv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(pub)
 				data := []byte("test data")
 				sig := ed25519.Sign(wrongPriv, data)
@@ -251,8 +262,10 @@ func (suite *RotationPublicTestSuite) TestRotateControllerKey() {
 			fs := memfs.New()
 			m := pki.New(fs, "/keys", "agent")
 
-			oldPub, _, _ := ed25519.GenerateKey(rand.Reader)
-			newPub, _, _ := ed25519.GenerateKey(rand.Reader)
+			oldPub, _, err := ed25519.GenerateKey(rand.Reader)
+			suite.Require().NoError(err)
+			newPub, _, err := ed25519.GenerateKey(rand.Reader)
+			suite.Require().NoError(err)
 
 			m.SetControllerPublicKey(oldPub)
 			m.RotateControllerKey(newPub)
@@ -289,9 +302,12 @@ func (suite *RotationPublicTestSuite) TestRotateControllerKey() {
 			fs := memfs.New()
 			m := pki.New(fs, "/keys", "agent")
 
-			key1, _, _ := ed25519.GenerateKey(rand.Reader)
-			key2, _, _ := ed25519.GenerateKey(rand.Reader)
-			key3, _, _ := ed25519.GenerateKey(rand.Reader)
+			key1, _, err := ed25519.GenerateKey(rand.Reader)
+			suite.Require().NoError(err)
+			key2, _, err := ed25519.GenerateKey(rand.Reader)
+			suite.Require().NoError(err)
+			key3, _, err := ed25519.GenerateKey(rand.Reader)
+			suite.Require().NoError(err)
 
 			m.SetControllerPublicKey(key1)
 			m.RotateControllerKey(key2)
@@ -318,7 +334,8 @@ func (suite *RotationPublicTestSuite) TestPreviousControllerPublicKey() {
 		{
 			name: "when controller key set but not rotated returns nil",
 			setup: func(m *pki.Manager) {
-				pub, _, _ := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(pub)
 			},
 			validateFunc: func(m *pki.Manager) {
@@ -328,8 +345,10 @@ func (suite *RotationPublicTestSuite) TestPreviousControllerPublicKey() {
 		{
 			name: "when rotated returns previous key",
 			setup: func(m *pki.Manager) {
-				pub1, _, _ := ed25519.GenerateKey(rand.Reader)
-				pub2, _, _ := ed25519.GenerateKey(rand.Reader)
+				pub1, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				pub2, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				m.SetControllerPublicKey(pub1)
 				m.RotateControllerKey(pub2)
 			},

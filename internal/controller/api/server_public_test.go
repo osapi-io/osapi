@@ -602,7 +602,7 @@ func (s *ServerPublicTestSuite) TestErrorBody() {
 			name:   "when the route already answered, the error changes nothing",
 			method: http.MethodGet,
 			route: func(c *echo.Context) error {
-				_ = c.NoContent(http.StatusAccepted)
+				s.Require().NoError(c.NoContent(http.StatusAccepted))
 
 				return errors.New("after the answer")
 			},

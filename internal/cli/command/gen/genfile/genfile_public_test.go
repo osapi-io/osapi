@@ -212,7 +212,7 @@ func (s *GenfilePublicTestSuite) TestRun() {
 			run: func(w *genfile.Writer) error {
 				dir := filepath.Join(s.root, "pkg/gen")
 				s.Require().NoError(os.Chmod(dir, 0o555))
-				s.T().Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+				s.T().Cleanup(func() { s.NoError(os.Chmod(dir, 0o755)) })
 				if err := w.Write("pkg/gen/new.go", []byte("x")); err != nil {
 					return err
 				}

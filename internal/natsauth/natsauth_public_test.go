@@ -75,7 +75,8 @@ func (s *NatsAuthPublicTestSuite) TestPassword() {
 		s.Equal("-rw-------", s.mode(f.Path), f.Path)
 	}
 	s.ElementsMatch(natsauth.PasswordFiles, names)
-	y, _ := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	y, err := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	s.Require().NoError(err)
 	for _, role := range []string{"setup", "controller", "agent", "join"} {
 		s.Contains(string(y), "role: "+role)
 	}
@@ -103,7 +104,8 @@ func (s *NatsAuthPublicTestSuite) TestOperator() {
 	s.Require().NoError(err, "a NATS server reads the resolver file")
 	s.Len(opts.TrustedOperators, 1)
 
-	creds, _ := os.ReadFile(filepath.Join(s.dir, "agent.creds"))
+	creds, err := os.ReadFile(filepath.Join(s.dir, "agent.creds"))
+	s.Require().NoError(err)
 	userJWT, err := jwt.ParseDecoratedJWT(creds)
 	s.Require().NoError(err)
 	uc, err := jwt.DecodeUserClaims(userJWT)
@@ -111,7 +113,8 @@ func (s *NatsAuthPublicTestSuite) TestOperator() {
 	s.Contains(uc.Pub.Allow, "osapi.enroll.request")
 	s.Zero(uc.Expires)
 
-	y, _ := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	y, err := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	s.Require().NoError(err)
 	s.Contains(string(y), "signing_key_file: "+filepath.Join(s.dir, "agent-signing.nk"))
 	s.Contains(string(y), "join_signing_key_file: "+filepath.Join(s.dir, "join-signing.nk"))
 	s.Contains(string(y), "scoped: true")
@@ -131,10 +134,12 @@ func (s *NatsAuthPublicTestSuite) TestOperator() {
 	s.Equal("osapi", ac.Name)
 	roles := map[string]jwt.StringList{}
 	for _, file := range []string{"agent-signing.nk", "join-signing.nk"} {
-		seed, _ := os.ReadFile(filepath.Join(s.dir, file))
+		seed, err := os.ReadFile(filepath.Join(s.dir, file))
+		s.Require().NoError(err)
 		kp, err := nkeys.FromSeed(seed)
 		s.Require().NoError(err)
-		pub, _ := kp.PublicKey()
+		pub, err := kp.PublicKey()
+		s.Require().NoError(err)
 		scope, ok := ac.SigningKeys.GetScope(pub)
 		s.Require().True(ok, file)
 		us := scope.(*jwt.UserScope)
@@ -312,7 +317,8 @@ func (s *NatsAuthPublicTestSuite) TestUpdateOperator() {
 		_, err = natsserver.ProcessConfigFile(filepath.Join(s.dir, "resolver.conf"))
 		s.Require().NoError(err, "a NATS server reads the new resolver file")
 
-		creds, _ := os.ReadFile(filepath.Join(s.dir, "controller.creds"))
+		creds, err := os.ReadFile(filepath.Join(s.dir, "controller.creds"))
+		s.Require().NoError(err)
 		userJWT, err := jwt.ParseDecoratedJWT(creds)
 		s.Require().NoError(err)
 		uc, err := jwt.DecodeUserClaims(userJWT)
@@ -404,11 +410,14 @@ func (s *NatsAuthPublicTestSuite) TestNKey() {
 		s.Equal("-rw-------", s.mode(f.Path), f.Path)
 	}
 	s.ElementsMatch(natsauth.NKeyFiles, names)
-	seed, _ := os.ReadFile(filepath.Join(s.dir, "agent.nk"))
+	seed, err := os.ReadFile(filepath.Join(s.dir, "agent.nk"))
+	s.Require().NoError(err)
 	kp, err := nkeys.FromSeed(seed)
 	s.Require().NoError(err)
-	pub, _ := kp.PublicKey()
-	y, _ := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	pub, err := kp.PublicKey()
+	s.Require().NoError(err)
+	y, err := os.ReadFile(filepath.Join(s.dir, natsauth.OsapiConfig))
+	s.Require().NoError(err)
 	s.Contains(string(y), pub+": agent", "the nkey's role")
 	s.Contains(string(y), "type: nkey")
 	s.Contains(r.Server, pub)
@@ -690,7 +699,9 @@ func wiped(
 func publicOnly(
 	kp nkeys.KeyPair,
 ) nkeys.KeyPair {
+	//nolint:errcheck // a key pair has its public key
 	pub, _ := kp.PublicKey()
+	//nolint:errcheck // a public key of a key pair parses
 	out, _ := nkeys.FromPublicKey(pub)
 
 	return out

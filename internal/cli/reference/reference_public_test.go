@@ -78,8 +78,11 @@ func tree() *cobra.Command {
 	leaf.Flags().Bool("force", false, "Replace the key | always")
 	leaf.Flags().Int("count", 3, "Count")
 	leaf.Flags().String("secret", "", "hidden")
+	//nolint:errcheck // the flag is there
 	_ = leaf.Flags().MarkHidden("secret")
+	//nolint:errcheck // the flag is there
 	_ = leaf.MarkFlagRequired("required-one")
+	//nolint:errcheck // the flag is there
 	_ = leaf.MarkFlagRequired("already")
 
 	plain := &cobra.Command{Use: "dns", Short: "Get DNS", Run: func(*cobra.Command, []string) {}}
@@ -215,7 +218,7 @@ func (s *ReferencePublicTestSuite) TestWrite() {
 				s.Require().NoError(os.MkdirAll(locked, 0o755))
 				s.Require().NoError(os.WriteFile(filepath.Join(locked, "stale.md"), nil, 0o644))
 				s.Require().NoError(os.Chmod(locked, 0o500))
-				s.T().Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+				s.T().Cleanup(func() { s.NoError(os.Chmod(locked, 0o755)) })
 
 				_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
 
@@ -229,7 +232,7 @@ func (s *ReferencePublicTestSuite) TestWrite() {
 				closed := filepath.Join(dir, "closed")
 				s.Require().NoError(os.MkdirAll(closed, 0o755))
 				s.Require().NoError(os.Chmod(closed, 0o000))
-				s.T().Cleanup(func() { _ = os.Chmod(closed, 0o755) })
+				s.T().Cleanup(func() { s.NoError(os.Chmod(closed, 0o755)) })
 
 				_, err := reference.Write(context.Background(), &cobra.Command{Use: "osapi"}, dir)
 

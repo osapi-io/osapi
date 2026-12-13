@@ -25,6 +25,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -246,7 +247,11 @@ var noPending = audit.Pending{Log: slog.New(slog.DiscardHandler)}
 func (s *TLSPublicTestSuite) pending(
 	dir string,
 ) string {
-	b, _ := os.ReadFile(filepath.Join(dir, "state", "audit.pending"))
+	b, err := os.ReadFile(filepath.Join(dir, "state", "audit.pending"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	s.Require().NoError(err)
 
 	return string(b)
 }

@@ -73,9 +73,10 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the unit runs, its output is the files",
 			argv: argv,
 			run: func(in, out, errOut string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
-				data, _ := os.ReadFile(in)
-				_ = os.WriteFile(out, data, 0o600)
-				_ = os.WriteFile(errOut, []byte("e\n"), 0o600)
+				data, err := os.ReadFile(in)
+				s.Require().NoError(err)
+				s.Require().NoError(os.WriteFile(out, data, 0o600))
+				s.Require().NoError(os.WriteFile(errOut, []byte("e\n"), 0o600))
 
 				return privileged.Output{Exit: 3}, nil
 			},
@@ -96,7 +97,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the unit writes no standard error, it has only the output",
 			argv: argv,
 			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
-				_ = os.WriteFile(out, []byte("o"), 0o600)
+				s.Require().NoError(os.WriteFile(out, []byte("o"), 0o600))
 
 				return privileged.Output{}, nil
 			},
@@ -105,7 +106,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name:   "when an output file holds old output, the broker empties it first",
 			argv:   argv,
-			before: func(out string) { _ = os.WriteFile(out, []byte("old"), 0o600) },
+			before: func(out string) { s.Require().NoError(os.WriteFile(out, []byte("old"), 0o600)) },
 			run: func(_, _, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				return privileged.Output{}, nil
 			},
@@ -116,7 +117,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			argv:         argv,
 			tickAfterRun: true,
 			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
-				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+5)), 0o600)
+				s.Require().
+					NoError(os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+5)), 0o600))
 
 				return privileged.Output{}, nil
 			},
@@ -129,7 +131,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the unit writes more than the limit while it runs, the broker stops it",
 			argv: argv,
 			run: func(_, out, _ string, tick func(), stopped <-chan struct{}) (privileged.Output, error) {
-				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
+				s.Require().
+					NoError(os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600))
 				tick()
 				<-stopped
 
@@ -144,7 +147,8 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the broker cannot stop a unit that writes more than the limit, the run fails",
 			argv: argv,
 			run: func(_, out, _ string, tick func(), stopped <-chan struct{}) (privileged.Output, error) {
-				_ = os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600)
+				s.Require().
+					NoError(os.WriteFile(out, []byte(strings.Repeat("x", privileged.MaxOutput+1)), 0o600))
 				tick()
 				<-stopped
 
@@ -158,7 +162,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			name: "when the unit writes less than the limit while it runs, the broker leaves it",
 			argv: argv,
 			run: func(_, out, _ string, tick func(), _ <-chan struct{}) (privileged.Output, error) {
-				_ = os.WriteFile(out, []byte("small"), 0o600)
+				s.Require().NoError(os.WriteFile(out, []byte("small"), 0o600))
 				tick()
 				tick()
 
@@ -171,7 +175,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 			argv: argv,
 			run: func(_, out, _ string, _ func(), _ <-chan struct{}) (privileged.Output, error) {
 				_ = os.Remove(out)
-				_ = os.Mkdir(out, 0o700)
+				s.Require().NoError(os.Mkdir(out, 0o700))
 
 				return privileged.Output{}, nil
 			},
@@ -216,7 +220,7 @@ func (s *UnitRunPublicTestSuite) TestUnitRun() {
 		{
 			name:    "when an output file cannot be emptied, it fails",
 			argv:    argv,
-			before:  func(out string) { _ = os.Mkdir(out, 0o700) },
+			before:  func(out string) { s.Require().NoError(os.Mkdir(out, 0o700)) },
 			wantErr: "the output of osapi-privileged-x-1-1.service",
 		},
 	}

@@ -29,3 +29,6 @@ func ExportTargetsOf(
 
 	return t.byHostname, t.byMachineID
 }
+
+// ExportRegister is register.
+var ExportRegister = register

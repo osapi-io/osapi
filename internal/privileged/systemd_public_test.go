@@ -859,7 +859,9 @@ func (s *SystemdPublicTestSuite) pair() (*dbus.Conn, *dbus.Conn) {
 	for range 4 {
 		s.Require().NoError(<-errs)
 	}
+	//nolint:errcheck // the copy ends when the test closes the pipe
 	go func() { _, _ = io.Copy(ends[1], readers[0]) }()
+	//nolint:errcheck // the copy ends when the test closes the pipe
 	go func() { _, _ = io.Copy(ends[0], readers[1]) }()
 
 	return conns[0], conns[1]
@@ -979,7 +981,9 @@ func (s *SystemdPublicTestSuite) TestDialSystemd() {
 						return
 					}
 					defer func() { _ = c.Close() }()
+					//nolint:errcheck // the test reads the answer of serve on the other end
 					_ = serve(bufio.NewReader(c), c, true, tc.reject)
+					//nolint:errcheck // the copy ends when the test closes the pipe
 					_, _ = io.Copy(io.Discard, c)
 				}()
 			}

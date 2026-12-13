@@ -121,7 +121,8 @@ func (s *AgentSeenPublicTestSuite) TestAgentsLastSeen() {
 			s.nc.EXPECT().KVKeys(gomock.Any(), "state", "seen.>").
 				Return([]string{"seen.m-1", "seen.bad", "seen.gone"}, nil)
 			good := jobmocks.NewMockKeyValueEntry(s.ctrl)
-			text, _ := at.MarshalText()
+			text, err := at.MarshalText()
+			s.Require().NoError(err)
 			good.EXPECT().Value().Return(text)
 			s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(good, nil)
 			bad := jobmocks.NewMockKeyValueEntry(s.ctrl)
@@ -168,7 +169,8 @@ func (s *AgentSeenPublicTestSuite) TestAgentLastSeen() {
 			stateBucket: "state",
 			setup: func() {
 				entry := jobmocks.NewMockKeyValueEntry(s.ctrl)
-				text, _ := at.MarshalText()
+				text, err := at.MarshalText()
+				s.Require().NoError(err)
 				entry.EXPECT().Value().Return(text)
 				s.nc.EXPECT().KVGet(gomock.Any(), "state", "seen.m-1").Return(entry, nil)
 			},

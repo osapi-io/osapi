@@ -54,11 +54,13 @@ func (w *Watcher) ServeRotate(
 		bus.Answer(w.logger, bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
 			ctx, span := opspan.Root(ctx, tracerName, "join.rotate")
 			var err error
+			//nolint:errcheck // End returns err, which the handler does not return
 			defer func() { _ = opspan.End(span, err) }()
 			reply := w.rotateReply(ctx, msg.Data)
 			if reply.Error != "" {
 				span.SetAttributes(attribute.String("osapi.rotate.refused", reply.Error))
 			}
+			//nolint:errcheck // a reply always marshals
 			data, _ := json.Marshal(reply)
 			if err = w.nc.Respond(ctx, msg, data); err != nil {
 				w.logger.Warn("failed to reply to a rotation", slog.String("error", err.Error()))

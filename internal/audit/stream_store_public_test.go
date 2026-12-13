@@ -178,7 +178,8 @@ func (s *StreamStorePublicTestSuite) TestWrite() {
 
 func (s *StreamStorePublicTestSuite) TestGet() {
 	entry := s.newEntry("entry-1")
-	data, _ := json.Marshal(entry)
+	data, err := json.Marshal(entry)
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name         string
@@ -256,7 +257,8 @@ func (s *StreamStorePublicTestSuite) TestGet() {
 
 func (s *StreamStorePublicTestSuite) TestList() {
 	data := func(id string) []byte {
-		b, _ := json.Marshal(s.newEntry(id))
+		b, err := json.Marshal(s.newEntry(id))
+		s.Require().NoError(err)
 
 		return b
 	}
@@ -500,7 +502,8 @@ func (s *StreamStorePublicTestSuite) TestList() {
 
 func (s *StreamStorePublicTestSuite) TestScan() {
 	data := func(id string) []byte {
-		b, _ := json.Marshal(s.newEntry(id))
+		b, err := json.Marshal(s.newEntry(id))
+		s.Require().NoError(err)
 
 		return b
 	}

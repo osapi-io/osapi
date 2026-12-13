@@ -180,7 +180,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 			setupMock: func() {
 				other := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 				other.EXPECT().Value().Return(func() []byte {
-					b, _ := json.Marshal(admission.AcceptedAgent{
+					b, err := json.Marshal(admission.AcceptedAgent{
 						MachineID: "machine-001",
 						PublicKey: []byte("victim-pubkey"),
 						Fingerprint: pki.FingerprintOfKeys(
@@ -188,6 +188,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 							testEncryptionKey,
 						),
 					})
+					s.Require().NoError(err)
 
 					return b
 				}())
@@ -322,7 +323,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 			setupMock: func() {
 				other := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 				other.EXPECT().Value().Return(func() []byte {
-					b, _ := json.Marshal(admission.AcceptedAgent{
+					b, err := json.Marshal(admission.AcceptedAgent{
 						MachineID: "machine-001",
 						PublicKey: []byte("victim-pubkey"),
 						Fingerprint: pki.FingerprintOfKeys(
@@ -330,6 +331,7 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 							testEncryptionKey,
 						),
 					})
+					s.Require().NoError(err)
 
 					return b
 				}())
@@ -1111,8 +1113,9 @@ func (s *WatcherPublicTestSuite) TestOperations() {
 			span: "admission.callout",
 			root: true,
 			call: func(w *admission.Watcher, ctx context.Context) error {
-				user, _ := nkeys.CreateUser()
-				_, err := w.Callout(admission.CalloutRoles{})(ctx, nkeyRequest(s.T(), user, user))
+				user, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				_, err = w.Callout(admission.CalloutRoles{})(ctx, nkeyRequest(s.T(), user, user))
 				return err
 			},
 		},

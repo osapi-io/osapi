@@ -98,7 +98,7 @@ func setLabel(
 ) (err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.agent.labels",
 		attribute.String("osapi.host", h.Address), attribute.String("osapi.agent", name))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	var info client.AgentInfo
 	// The install restarts the controller after a new build: ask again
 	// until it answers.

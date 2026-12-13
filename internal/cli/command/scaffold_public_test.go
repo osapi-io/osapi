@@ -257,7 +257,8 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				s.Require().
 					NoError(os.Chmod(filepath.Join(root, "internal", "cli", "commands"), 0o555))
 				s.T().Cleanup(func() {
-					_ = os.Chmod(filepath.Join(root, "internal", "cli", "commands"), 0o755)
+					s.Require().
+						NoError(os.Chmod(filepath.Join(root, "internal", "cli", "commands"), 0o755))
 				})
 
 				return root
@@ -306,6 +307,7 @@ func renameFails(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(osfs.NewWithNoIdm())
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

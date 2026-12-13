@@ -22,6 +22,7 @@ package validation_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -1789,6 +1791,35 @@ func (s *ValidationPublicTestSuite) TestInstance() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.validateFunc(validation.Instance())
+		})
+	}
+}
+
+func (s *ValidationPublicTestSuite) TestRegister() {
+	tests := []struct {
+		name    string
+		err     error
+		wantErr string
+	}{
+		{name: "when the registration works it reports nothing"},
+		{
+			name:    "when the registration fails wiring reports it",
+			err:     errors.New("function cannot be empty"),
+			wantErr: "register a validator: function cannot be empty",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Require().NoError(wiring.Take())
+			validation.ExportRegister(tt.err)
+			err := wiring.Take()
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+
+				return
+			}
+			s.NoError(err)
 		})
 	}
 }
