@@ -87,6 +87,7 @@ func (s *VaultPublicTestSuite) SetupTest() {
 }
 
 func (s *VaultPublicTestSuite) TestRegister() {
+	//nolint:errcheck // it clears the errors of SetupTest
 	_ = wiring.Take()
 	vault.Register(vault.Define[struct{}]("test", "", nil, nil))
 	s.EqualError(wiring.Take(), `vault: type "test" registered twice`)

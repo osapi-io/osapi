@@ -49,6 +49,7 @@ func failing(
 ) avfs.VFS {
 	vfs := failfs.New(fs)
 	calls := 0
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 		if fn != op {
 			return nil

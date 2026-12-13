@@ -183,10 +183,12 @@ func (s *AllPublicTestSuite) TestEachPackageRegistered() {
 		if !d.IsDir() || d.Name() == "all" {
 			continue
 		}
-		files, _ := filepath.Glob(filepath.Join("..", d.Name(), "*.go"))
+		files, err := filepath.Glob(filepath.Join("..", d.Name(), "*.go"))
+		s.Require().NoError(err)
 		registers := false
 		for _, f := range files {
-			data, _ := os.ReadFile(f)
+			data, err := os.ReadFile(f)
+			s.Require().NoError(err)
 			if !strings.HasSuffix(f, "_test.go") &&
 				strings.Contains(string(data), "command.Register(") {
 				registers = true

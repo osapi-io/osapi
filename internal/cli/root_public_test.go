@@ -49,6 +49,7 @@ func TestRootPublicTestSuite(
 
 func (s *RootPublicTestSuite) TearDownSubTest() {
 	cli.ResetErrOut()
+	//nolint:errcheck // it clears the errors of a row, which checks its own
 	_ = wiring.Take()
 }
 
@@ -200,6 +201,7 @@ func (s *RootPublicTestSuite) TestExecute() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			//nolint:errcheck // it clears the errors of an earlier row
 			_ = wiring.Take()
 			if tc.setup != nil {
 				tc.setup()

@@ -105,7 +105,9 @@ var createKey = func() (*ecdh.PrivateKey, error) {
 func gcm(
 	key []byte,
 ) cipher.AEAD {
+	//nolint:errcheck // a key of keySize bytes is valid
 	block, _ := aes.NewCipher(key)
+	//nolint:errcheck // AES has a 16-byte block
 	aead, _ := cipher.NewGCMWithRandomNonce(block)
 
 	return aead
@@ -149,8 +151,10 @@ func wrapKey(
 	recipient *ecdh.PublicKey,
 	peer *ecdh.PublicKey,
 ) []byte {
+	//nolint:errcheck // two valid P-256 keys do not fail
 	shared, _ := own.ECDH(peer)
 	info := kdfInfo + string(sender.Bytes()) + string(recipient.Bytes())
+	//nolint:errcheck // keySize bytes do not fail
 	kek, _ := hkdf.Key(sha256.New, shared, nil, info, keySize)
 
 	return kek

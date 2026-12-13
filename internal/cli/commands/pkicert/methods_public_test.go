@@ -193,12 +193,20 @@ func (s *MethodsPublicTestSuite) writeCert(
 }
 
 func (s *MethodsPublicTestSuite) TestAlgorithms() {
-	var rsa1024 *rsa.PrivateKey
-	fips140.WithoutEnforcement(func() { rsa1024, _ = rsa.GenerateKey(rand.Reader, 1024) })
-	rsa2048, _ := rsa.GenerateKey(rand.Reader, 2048)
-	p224, _ := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
-	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	_, ed, _ := ed25519.GenerateKey(rand.Reader)
+	var (
+		rsa1024 *rsa.PrivateKey
+		err     error
+	)
+	fips140.WithoutEnforcement(func() { rsa1024, err = rsa.GenerateKey(rand.Reader, 1024) })
+	s.Require().NoError(err)
+	rsa2048, err := rsa.GenerateKey(rand.Reader, 2048)
+	s.Require().NoError(err)
+	p224, err := ecdsa.GenerateKey(elliptic.P224(), rand.Reader)
+	s.Require().NoError(err)
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	s.Require().NoError(err)
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	tests := []struct {
 		name string
 		key  crypto.Signer
@@ -230,7 +238,8 @@ func (s *MethodsPublicTestSuite) TestAlgorithms() {
 
 func (s *MethodsPublicTestSuite) TestRotate() {
 	s.Run("a self-signed certificate is made again, and audited", func() {
-		before, _ := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "api"})
+		before, err := pkicert.Get(context.Background(), s.deps(), pkicert.GetInput{Name: "api"})
+		s.Require().NoError(err)
 		got, err := pkicert.Rotate(
 			context.Background(),
 			s.deps(),
@@ -261,7 +270,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 	})
 	s.Run("the NATS certificate asks NATS for a rotation that the agents follow", func() {
 		d := s.natsDeps()
-		before, _ := pkicert.Get(context.Background(), d, pkicert.GetInput{Name: "nats"})
+		before, err := pkicert.Get(context.Background(), d, pkicert.GetInput{Name: "nats"})
+		s.Require().NoError(err)
 		served, err := d.Served(context.Background())
 		s.Require().NoError(err)
 		ctrl := gomock.NewController(s.T())
@@ -391,7 +401,7 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 	})
 	s.Run("a directory that cannot be removed from", func() {
 		s.Require().NoError(os.Chmod(s.dir, 0o500))
-		defer func() { _ = os.Chmod(s.dir, 0o700) }()
+		defer func() { s.NoError(os.Chmod(s.dir, 0o700)) }()
 		_, err := pkicert.Rotate(
 			context.Background(),
 			s.deps(),
