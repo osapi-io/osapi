@@ -33,6 +33,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -77,9 +78,10 @@ func (w *Watcher) ServeJoin(
 	agent AgentUser,
 ) error {
 	subject := enrollSubject(w.namespace, pki.JoinRequestSuffix)
-	if _, err := listen(ctx, subject, joinQueue, func(ctx context.Context, msg *nats.Msg) {
-		w.respondJoin(ctx, msg, agent)
-	}); err != nil {
+	if _, err := listen(ctx, subject, joinQueue, bus.Answer(w.logger, nats.InboxPrefix,
+		func(ctx context.Context, msg *nats.Msg) {
+			w.respondJoin(ctx, msg, agent)
+		})); err != nil {
 		return subscribeError(ctx, "join requests", err)
 	}
 	w.logger.Info("join over NATS started", slog.String("subject", subject))

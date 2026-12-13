@@ -31,6 +31,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -51,18 +52,23 @@ func (w *Watcher) ServeRenew(
 	mint Mint,
 ) error {
 	subject := enrollSubject(w.namespace, pki.RenewRequestSuffix)
-	_, err := listen(ctx, subject, joinQueue, func(ctx context.Context, msg *nats.Msg) {
-		ctx, span := opspan.Root(ctx, tracerName, "join.renew")
-		defer span.End()
-		reply := w.renewReply(ctx, msg.Data, mint)
-		if reply.Error != "" {
-			span.SetAttributes(attribute.String("osapi.renew.refused", reply.Error))
-		}
-		data, _ := json.Marshal(reply)
-		if err := w.nc.Respond(ctx, msg, data); err != nil {
-			w.logger.Warn("failed to reply to a renewal", slog.String("error", err.Error()))
-		}
-	})
+	_, err := listen(
+		ctx,
+		subject,
+		joinQueue,
+		bus.Answer(w.logger, nats.InboxPrefix, func(ctx context.Context, msg *nats.Msg) {
+			ctx, span := opspan.Root(ctx, tracerName, "join.renew")
+			defer span.End()
+			reply := w.renewReply(ctx, msg.Data, mint)
+			if reply.Error != "" {
+				span.SetAttributes(attribute.String("osapi.renew.refused", reply.Error))
+			}
+			data, _ := json.Marshal(reply)
+			if err := w.nc.Respond(ctx, msg, data); err != nil {
+				w.logger.Warn("failed to reply to a renewal", slog.String("error", err.Error()))
+			}
+		}),
+	)
 	if err != nil {
 		return subscribeError(ctx, "renewals", err)
 	}
