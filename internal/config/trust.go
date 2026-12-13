@@ -65,6 +65,7 @@ func TrustLocal(
 			j.Scoped = true
 			j.SigningKeyFile = filepath.Join(dir, "agent-signing.nk")
 			j.JoinSigningKeyFile = filepath.Join(dir, "join-signing.nk")
+			j.ControllerKeySigningKeyFile = filepath.Join(dir, "controller-key-signing.nk")
 		}
 		if r := &c.Controller.Join.Revocation; r.AccountJWTFile == "" &&
 			c.Controller.Join.Callout.IssuerKeyFile == "" {

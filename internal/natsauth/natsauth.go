@@ -47,6 +47,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/natsrevoke"
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 // OsapiConfig is the file of the osapi config that a create writes: the
@@ -85,6 +86,12 @@ const (
 	SystemCredsFile        = "system.creds"
 )
 
+// ControllerKeySigningKeyFile is the scoped signing key of the credential
+// for one use with which a controller on a different host from NATS sends
+// its key to NATS: its template is bus.ControllerKeyPermissions of the
+// user that it signs.
+const ControllerKeySigningKeyFile = "controller-key-signing.nk"
+
 // The names of the files that Password, NKey and Operator write to their
 // directory. A create of the CLI refuses a directory that has one of them,
 // because the files of a setup that agents use would be replaced.
@@ -100,7 +107,8 @@ var (
 	OperatorFiles = []string{
 		"setup.creds", "controller.creds", "agent.creds", SystemCredsFile, "resolver.conf",
 		"operator.nk", "account.nk", AccountPubFile, "agent-signing.nk", "join-signing.nk",
-		AccountJWTFile, OperatorSigningKeyFile, SystemSigningKeyFile, OsapiConfig,
+		ControllerKeySigningKeyFile, AccountJWTFile, OperatorSigningKeyFile,
+		SystemSigningKeyFile, OsapiConfig,
 	}
 )
 
@@ -253,6 +261,10 @@ func Operator(
 	if err != nil {
 		return Result{}, err
 	}
+	ckSigning, err := createAccount()
+	if err != nil {
+		return Result{}, err
+	}
 	sysPub, err := keys[1].PublicKey()
 	if err != nil {
 		return Result{}, fmt.Errorf("the public key of the system account: %w", err)
@@ -260,14 +272,15 @@ func Operator(
 
 	return writeOperator(ctx, fs, dir, namespace, cfg, operatorKeys{
 		operator: keys[0], systemPub: sysPub, account: keys[2], agent: keys[3], join: keys[4],
-		systemSigning: keys[5], operatorSigning: opSigning,
+		systemSigning: keys[5], operatorSigning: opSigning, controllerKey: ckSigning,
 	})
 }
 
 // operatorKeys are the keys of an operator setup: the operator, the public
 // key of its system account, the account of osapi, the two scoped signing
-// keys of a join, and the signing keys of the operator and of the system
-// account that the revocation of an agent's NATS user needs.
+// keys of a join, the scoped signing key of the credential of a controller
+// key, and the signing keys of the operator and of the system account that
+// the revocation of an agent's NATS user needs.
 type operatorKeys struct {
 	operator        nkeys.KeyPair
 	systemPub       string
@@ -276,6 +289,7 @@ type operatorKeys struct {
 	join            nkeys.KeyPair
 	operatorSigning nkeys.KeyPair
 	systemSigning   nkeys.KeyPair
+	controllerKey   nkeys.KeyPair
 }
 
 // UpdateOperator signs the account of osapi and the credentials of each
@@ -326,6 +340,7 @@ func UpdateOperator(
 	}{
 		{OperatorSigningKeyFile, &k.operatorSigning, createOperator},
 		{SystemSigningKeyFile, &k.systemSigning, createAccount},
+		{ControllerKeySigningKeyFile, &k.controllerKey, createAccount},
 	} {
 		kp, err := readOrMake(fs, filepath.Join(dir, f.name), f.make)
 		if err != nil {
@@ -380,7 +395,7 @@ func writeOperator(
 	pubs, err := publicKeys(map[string]nkeys.KeyPair{
 		"operator": operator, "account": account, "agent signing": agentKey,
 		"join signing": joinKey, "operator signing": k.operatorSigning,
-		"system signing": k.systemSigning,
+		"system signing": k.systemSigning, "controller key signing": k.controllerKey,
 	})
 	if err != nil {
 		return Result{}, err
@@ -411,13 +426,23 @@ func writeOperator(
 		MemoryStorage: jwt.NoLimit, DiskStorage: jwt.NoLimit,
 		Streams: jwt.NoLimit, Consumer: jwt.NoLimit,
 	}
-	// The controller keeps only two scoped signing keys: the template of
-	// each is the permissions of its role, so the controller cannot mint a
-	// user with more than an agent or a join user has.
+	// The controller keeps only scoped signing keys: the template of each
+	// is the permissions of its role, so the controller cannot mint a user
+	// with more than an agent, a join user or the credential of a
+	// controller key has. That credential reads only its own inbox, which
+	// the template names by the public key of the user.
+	perms[bus.Role(pki.ControllerKeyUser)] = bus.ControllerKeyPermissions(
+		namespace,
+		"{{subject()}}",
+	)
 	for _, k := range []struct {
 		key  string
 		role bus.Role
-	}{{pubs["agent signing"], bus.RoleAgent}, {pubs["join signing"], bus.RoleJoin}} {
+	}{
+		{pubs["agent signing"], bus.RoleAgent},
+		{pubs["join signing"], bus.RoleJoin},
+		{pubs["controller key signing"], bus.Role(pki.ControllerKeyUser)},
+	} {
 		p := perms[k.role]
 		scope := jwt.NewUserScope()
 		scope.Key = k.key
@@ -478,7 +503,7 @@ func writeOperator(
 	seeds, err := seedsOf(map[string]nkeys.KeyPair{
 		"operator.nk": operator, "account.nk": account, "agent-signing.nk": agentKey,
 		"join-signing.nk": joinKey, OperatorSigningKeyFile: k.operatorSigning,
-		SystemSigningKeyFile: k.systemSigning,
+		SystemSigningKeyFile: k.systemSigning, ControllerKeySigningKeyFile: k.controllerKey,
 	})
 	if err != nil {
 		return Result{}, err
@@ -495,6 +520,7 @@ func writeOperator(
 		{"controller", AccountPubFile, []byte(acctPub)},
 		{"controller", "agent-signing.nk", seeds["agent-signing.nk"]},
 		{"controller", "join-signing.nk", seeds["join-signing.nk"]},
+		{"controller", ControllerKeySigningKeyFile, seeds[ControllerKeySigningKeyFile]},
 		{"controller", AccountJWTFile, []byte(acctJWT)},
 		{"controller", OperatorSigningKeyFile, seeds[OperatorSigningKeyFile]},
 		{"operator", SystemSigningKeyFile, seeds[SystemSigningKeyFile]},
@@ -508,12 +534,14 @@ func writeOperator(
 		"# The NATS auth of osapi in operator mode. Merge it into osapi.yaml.\n"+
 			"nats:\n  server:\n    auth:\n      type: operator\n      resolver_file: %s\n      creds_file: %s\n"+
 			"controller:\n  nats:\n    auth:\n      type: creds\n      creds_file: %s\n"+
-			"  join:\n    scoped: true\n    signing_key_file: %s\n    join_signing_key_file: %s\n    account: %s\n"+
+			"  join:\n    scoped: true\n    signing_key_file: %s\n    join_signing_key_file: %s\n"+
+			"    controller_key_signing_key_file: %s\n    account: %s\n"+
 			"    revocation:\n      account_jwt_file: %s\n      operator_signing_key_file: %s\n      system_creds_file: %s\n"+
 			"agent:\n  nats:\n    auth:\n      type: creds\n      creds_file: %s\n",
 		filepath.Join(dir, "resolver.conf"), filepath.Join(dir, "setup.creds"),
 		filepath.Join(dir, "controller.creds"), filepath.Join(dir, "agent-signing.nk"),
-		filepath.Join(dir, "join-signing.nk"), acctPub,
+		filepath.Join(dir, "join-signing.nk"), filepath.Join(dir, ControllerKeySigningKeyFile),
+		acctPub,
 		filepath.Join(dir, AccountJWTFile), filepath.Join(dir, OperatorSigningKeyFile),
 		filepath.Join(dir, SystemCredsFile),
 		filepath.Join(dir, "agent.creds"),

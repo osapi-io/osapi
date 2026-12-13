@@ -139,6 +139,7 @@ const (
 	systemCreds     = "system.creds"
 	agentSigning    = "agent-signing.nk"
 	joinSigning     = "join-signing.nk"
+	ckSigning       = "controller-key-signing.nk"
 	operatorSigning = "operator-signing.nk"
 	accountJWT      = "account.jwt"
 	accountPub      = "account.pub"
@@ -146,8 +147,8 @@ const (
 
 // credentials are the files that the install copies, in order.
 var credentials = []string{
-	controllerCreds, systemCreds, agentSigning, joinSigning, accountPub, operatorSigning,
-	accountJWT,
+	controllerCreds, systemCreds, agentSigning, joinSigning, ckSigning, accountPub,
+	operatorSigning, accountJWT,
 }
 
 // natsTLS is the directory of the certificate of NATS, which NATS rotates
@@ -297,6 +298,7 @@ func controllerConfig(
 		join["scoped"] = true
 		join["signing_key_file"] = path(agentSigning)
 		join["join_signing_key_file"] = path(joinSigning)
+		join["controller_key_signing_key_file"] = path(ckSigning)
 		join["revocation"] = map[string]any{
 			"account_jwt_file":          path(accountJWT),
 			"operator_signing_key_file": path(operatorSigning),

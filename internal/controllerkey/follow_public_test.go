@@ -492,8 +492,11 @@ func (s *FollowPublicTestSuite) TestTake() {
 	tests := []struct {
 		name string
 		// key is the key that the controller sends, or nil for a new one.
-		key          ed25519.PublicKey
-		failFS       bool
+		key ed25519.PublicKey
+		// failFS is the call of the file system that fails, or 0.
+		failFS avfs.FnVFS
+		// next is whether an earlier controller left a next key.
+		next         bool
 		validateFunc func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry)
 	}{
 		{
@@ -513,7 +516,28 @@ func (s *FollowPublicTestSuite) TestTake() {
 				s.Equal("nats", e.User)
 				s.Equal("controller_key.take", e.Action)
 				s.Equal("controller-key", e.Target)
-				s.Equal("file="+f.CurrentFile+" key="+pki.FingerprintOf(key), e.RequestSummary)
+				s.Equal("file="+f.CurrentFile+" key="+pki.FingerprintOf(key)+" machine=m-2",
+					e.RequestSummary)
+			},
+		},
+		{
+			name: "when an earlier controller left a next key, it goes",
+			next: true,
+			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+				s.Require().NoError(err)
+				s.Equal(key, f.Keys.ControllerPublicKey())
+				s.Nil(f.Keys.NextControllerPublicKey())
+				s.NoFileExists(f.NextFile)
+			},
+		},
+		{
+			name:   "when the next key does not go, the key is not taken",
+			next:   true,
+			failFS: avfs.FnRemove,
+			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
+				s.Error(err)
+				s.Nil(f.Keys.ControllerPublicKey())
+				s.Empty(entries)
 			},
 		},
 		{
@@ -528,7 +552,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		},
 		{
 			name:   "when the file does not write, the key is not taken",
-			failFS: true,
+			failFS: avfs.FnRename,
 			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
 				s.Error(err)
 				s.Nil(f.Keys.ControllerPublicKey())
@@ -544,8 +568,8 @@ func (s *FollowPublicTestSuite) TestTake() {
 			dir := s.T().TempDir()
 			f := s.follower(pki.New(osfs.NewWithNoIdm(), dir, "nats"))
 			f.FS = osfs.NewWithNoIdm()
-			if tc.failFS {
-				f.FS = failing(f.FS, avfs.FnRename)
+			if tc.failFS != 0 {
+				f.FS = failing(f.FS, tc.failFS)
 			}
 			f.CurrentFile = filepath.Join(dir, "controller.pub")
 			f.Pending.Dir = dir
@@ -562,7 +586,14 @@ func (s *FollowPublicTestSuite) TestTake() {
 			if key == nil {
 				key, _ = s.key()
 			}
-			err := f.Take(context.Background(), key)
+			// The next key of an earlier controller, which the take removes.
+			f.NextFile = filepath.Join(dir, "controller.next.pub")
+			if tc.next {
+				old, _ := s.key()
+				s.Require().NoError(os.WriteFile(f.NextFile, pemOf(old), 0o644))
+				f.Keys.SetNextControllerPublicKey(old)
+			}
+			err := f.Take(context.Background(), key, "m-2")
 			tc.validateFunc(err, f, key, entries)
 		})
 	}

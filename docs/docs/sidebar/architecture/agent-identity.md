@@ -466,6 +466,28 @@ It keeps the controller's key as `controller.pub` and the next key as
 files has a span and an audit entry of the actor `system` and the user `nats`,
 with the file and no key.
 
+A controller on a different host from NATS sends its key to NATS one time, as a
+request on `<namespace>.controller.key`, with a credential for one use that
+expires after 10 minutes. The controller mints the credential with
+`controller.join.controller_key_signing_key_file`. The credential can only send
+that request, and read the reply in its own inbox, `_INBOX_ck_<user>`. NATS
+takes the key only in operator mode, and only when these are true:
+
+- The JWT of the credential is of an account of NATS. The account's scoped
+  signing key of a controller key signed it, or a key of the account signed it
+  with those permissions and no other.
+- The JWT expires, and has not expired.
+- The user nkey of the credential signed the request.
+- The credential has not sent a key before. NATS keeps the ID of each used
+  credential in `controller-key.used` in `nats.server.key_dir` until it expires.
+  It keeps the ID before it takes the key, and refuses when it cannot keep it.
+
+NATS then keeps the key as `controller.pub`, and removes a `controller.next.pub`
+of an earlier controller. The audit entry `controller_key.take` has the
+fingerprint of the key and the machine of the controller. NATS refuses each
+other sender, and its reply says why. It answers only on the inbox of the user
+of the credential, and answers nothing to a request with no credential.
+
 `osapi client pki key get` (`GET /api/pki/key`) shows the rotation: the current
 key, the next key, when the controller switches at the latest, and each agent
 that the switch waits for, with `has_next`. `agent get` shows the

@@ -383,6 +383,26 @@ func (s *NatsAuthPublicTestSuite) TestFailures() {
 			wantErr: "boom",
 		},
 		{
+			name: "the signing key of the credential of a controller key that cannot be made",
+			run: func() error {
+				calls := 0
+				defer natsauth.SetKeyMakers(
+					nkeys.CreateOperator,
+					func() (nkeys.KeyPair, error) {
+						// newKeys makes five account keys first.
+						if calls++; calls > 5 {
+							return nil, boom
+						}
+
+						return nkeys.CreateAccount()
+					},
+				)()
+				_, err := natsauth.Operator(ctx, osfs.New(), s.dir, "osapi", s.cfg)
+				return err
+			},
+			wantErr: "boom",
+		},
+		{
 			name: "system credentials that cannot be minted",
 			run: func() error {
 				mint := natsauth.RealNewCreds()
