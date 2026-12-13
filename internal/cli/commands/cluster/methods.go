@@ -80,6 +80,7 @@ func Apply(
 	st := newStore(d, f)
 	// The host of the controller is first: each other host joins it.
 	var controller *host
+	var updated []joined
 	for _, h := range f.ordered() {
 		sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 		if err != nil {
@@ -98,7 +99,13 @@ func Apply(
 			}
 			out.Token = token
 		}
+		if state == HostUpdated {
+			updated = append(updated, joined{Host: h, sh: sh})
+		}
 		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
+	}
+	if err := setLabels(ctx, d, f, out.Token, controller, updated); err != nil {
+		return out, err
 	}
 
 	return out, nil
@@ -279,7 +286,7 @@ func apply(
 		// The agent has its keys: the install refuses a join string.
 		args = append(args, "--agent")
 	default:
-		join, err := joinToken(ctx, controller)
+		join, err := joinToken(ctx, controller, h.Labels)
 		if err != nil {
 			return "", err
 		}
@@ -560,10 +567,15 @@ func adminToken(
 func joinToken(
 	ctx context.Context,
 	c *host,
+	l map[string]string,
 ) (string, error) {
-	res, err := run(ctx, c.sh, c.address, append(slices.Clone(c.osapi),
-		"controller", "join", "token", "create", "--uses", "1", "--expires", "10m", "--json"),
-		nil)
+	words := append(slices.Clone(c.osapi),
+		"controller", "join", "token", "create", "--uses", "1", "--expires", "10m", "--json")
+	if len(l) > 0 {
+		// The agent that joins with the token gets its labels.
+		words = append(words, "--labels", labels(l))
+	}
+	res, err := run(ctx, c.sh, c.address, words, nil)
 	if err != nil {
 		return "", err
 	}

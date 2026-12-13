@@ -22,11 +22,13 @@ package cluster
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/avfs/avfs"
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/sshexec"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // Deps is what osapi cluster apply uses. The CLI gives it with
@@ -60,6 +62,10 @@ type Deps struct {
 	Platform string
 	// Get downloads the file at url, such as a binary of a release.
 	Get func(ctx context.Context, url string) ([]byte, error)
+	// Client is the SDK client of the controller at url, with token, over
+	// t, which trusts the certificate that the host of the controller
+	// reports.
+	Client func(url string, token string, t http.RoundTripper) *client.Client
 	// Tracer starts the tracer of the service name, and returns what stops
 	// it.
 	Tracer func(ctx context.Context, name string) (func(context.Context) error, error)
