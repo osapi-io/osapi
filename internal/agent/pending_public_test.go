@@ -21,9 +21,11 @@
 package agent_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -152,6 +154,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 		mu    sync.Mutex
 		order []string
 		done  chan struct{}
+		logs  *bytes.Buffer
 	)
 	record := func(what string) {
 		mu.Lock()
@@ -188,6 +191,28 @@ func (s *PendingPublicTestSuite) TestHandle() {
 				s.True(s.store.Announced(pendingJobID))
 				result, _ := s.store.Result(pendingJobID)
 				s.JSONEq(`{"changed":true}`, string(result))
+			},
+		},
+		{
+			name: "when the pending change cannot be marked, the agent logs it",
+			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
+				s.Require().
+					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
+				// A mark that is a directory does not write.
+				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+"/handled", 0o700))
+
+				return json.RawMessage(`{"changed":true}`), nil
+			},
+			setup: func() {
+				logs = &bytes.Buffer{}
+				agent.SetAgentLogger(s.agent, slog.New(slog.NewTextHandler(logs, nil)))
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusPending, gomock.Any(), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				s.Contains(logs.String(), "the pending change was not marked")
 			},
 		},
 		{
@@ -473,6 +498,32 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				s.Require().NoError(err)
 				confirming, _ := s.store.Confirming()
 				s.Empty(confirming)
+			},
+		},
+		{
+			name: "when the event of a repeat cannot be written, the agent logs it",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, nil))
+				s.settled(jetstream.ErrKeyNotFound)
+				logs := &bytes.Buffer{}
+				agent.SetAgentLogger(s.agent, slog.New(slog.NewTextHandler(logs, nil)))
+				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), gomock.Any(), gomock.Any(),
+					gomock.Any(), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
+					gomock.Any(), gomock.Any()).Return(nil).Times(2)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
+				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), holderJobID,
+					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
+					Return(errors.New("down"))
+				s.T().Cleanup(func() {
+					s.Contains(logs.String(), "failed to write the confirmed event of a repeat")
+				})
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.Require().NoError(err)
 			},
 		},
 		{
@@ -910,6 +961,34 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.T().Cleanup(func() {
 					rolled, _ := s.store.RolledBack()
 					s.Empty(rolled)
+				})
+			},
+		},
+		{
+			name: "when the events of a rollback cannot be written, the agent logs them",
+			setup: func() {
+				s.begin()
+				s.Require().NoError(s.store.Follow(pendingJobID, holderJobID, nil))
+				_, err := s.store.Rescue(context.Background(), pendingJobID, "")
+				s.Require().NoError(err)
+				s.settled(jetstream.ErrKeyNotFound)
+				logs := &bytes.Buffer{}
+				agent.SetAgentLogger(s.agent, slog.New(slog.NewTextHandler(logs, nil)))
+				for _, id := range []string{pendingJobID, holderJobID} {
+					s.jobs.EXPECT().
+						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(),
+							types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
+							gomock.Any(), gomock.Any()).
+						Return(nil)
+					s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), id,
+						types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).
+						Return(errors.New("down"))
+				}
+				s.T().Cleanup(func() {
+					s.Equal(
+						2,
+						strings.Count(logs.String(), "failed to write the rolled back event"),
+					)
 				})
 			},
 		},

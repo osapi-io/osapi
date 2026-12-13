@@ -609,7 +609,12 @@ func (s *Store) confirmed(
 		return Change{}, nil, ErrNotPending
 	}
 	c, err := s.readChange(p)
-	result, _ := s.fs.ReadFile(filepath.Join(p, resultFile))
+	// A change with no result has none yet. A result that is there and does
+	// not read is lost, so the confirm says so.
+	result, rerr := s.fs.ReadFile(filepath.Join(p, resultFile))
+	if rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+		err = errors.Join(err, fmt.Errorf("read the result: %w", rerr))
+	}
 
 	return c, result, err
 }
@@ -1082,7 +1087,10 @@ func (s *Store) outcome(
 ) Outcome {
 	var o Outcome
 	if data, err := s.fs.ReadFile(filepath.Join(s.rescueDir(job), outcomeFile)); err == nil {
-		_ = json.Unmarshal(data, &o)
+		// An outcome that does not parse does not show a clean roll back.
+		if err := json.Unmarshal(data, &o); err != nil {
+			o.Errors = append(o.Errors, fmt.Sprintf("read the outcome of the rescue: %v", err))
+		}
 	}
 
 	return o

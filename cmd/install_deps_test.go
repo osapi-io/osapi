@@ -21,10 +21,13 @@
 package cmd
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/config"
 )
 
 // InstallDepsTestSuite checks what installDeps wires: osapi install reads
@@ -66,6 +69,50 @@ func (s *InstallDepsTestSuite) TestInstallDeps() {
 			appFs = fs
 
 			s.Equal(tc.want, installDeps().Exists(tc.path))
+		})
+	}
+}
+
+// TestUIURL: the URL of the UI that osapi install prints.
+func (s *InstallDepsTestSuite) TestUIURL() {
+	named := func() (string, error) { return "hub", nil }
+	tests := []struct {
+		name     string
+		config   func(*config.Config)
+		hostname func() (string, error)
+		want     string
+	}{
+		{
+			name:     "when the config has the URL of the UI, it is that URL",
+			config:   func(c *config.Config) { c.Controller.UI.URL = "https://ops.example.com" },
+			hostname: named,
+			want:     "https://ops.example.com",
+		},
+		{
+			name:     "when the API has TLS, it is https on the host and the port of the API",
+			config:   func(c *config.Config) { c.Controller.API.TLS.Enabled = true },
+			hostname: named,
+			want:     "https://hub:8080",
+		},
+		{
+			name:     "when the API has no TLS, it is http",
+			config:   func(*config.Config) {},
+			hostname: named,
+			want:     "http://hub:8080",
+		},
+		{
+			name:     "when the name of the host does not read, there is no URL",
+			config:   func(*config.Config) {},
+			hostname: func() (string, error) { return "", errors.New("no name") },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var c config.Config
+			c.Controller.API.Port = 8080
+			tc.config(&c)
+			s.Equal(tc.want, uiURL(c, tc.hostname))
 		})
 	}
 }

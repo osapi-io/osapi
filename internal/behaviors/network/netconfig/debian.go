@@ -166,7 +166,11 @@ func (d *debian) Remove(
 	path := pathOf(name, part)
 	dummy := false
 	if part == PartConfig {
-		data, _, _ := ReadFile(ctx, d.h, path)
+		// A file that is not there has nothing to remove.
+		data, _, err := ReadFile(ctx, d.h, path)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return false, fmt.Errorf("read %s: %w", path, err)
+		}
 		dummy = strings.Contains(string(data), "\n  "+dummySection+":\n")
 	}
 	changed, err := d.files.Remove(ctx, path)
