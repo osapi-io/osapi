@@ -43,6 +43,10 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
+// sudoProgram is the program that runs each command of a host as root,
+// with -n so that it never asks for a password.
+const sudoProgram = "sudo"
+
 // tracerName names the spans of the cluster commands.
 const tracerName = "osapi-cluster"
 
@@ -174,10 +178,10 @@ func reset(
 		return "", err
 	}
 	defer func() { _ = sh.Close() }()
-	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
+	if _, err := run(ctx, sh, h.Address, []string{sudoProgram, "-n", "true"}, nil); err != nil {
 		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
 	}
-	res, err := try(ctx, sh, h.Address, []string{"sudo", "-n", "test", "-x", binary}, nil)
+	res, err := try(ctx, sh, h.Address, []string{sudoProgram, "-n", "test", "-x", binary}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -185,7 +189,7 @@ func reset(
 		return HostSkipped, nil
 	}
 	if _, err := run(ctx, sh, h.Address,
-		[]string{"sudo", "-n", binary, "uninstall", "--purge"}, nil); err != nil {
+		[]string{sudoProgram, "-n", binary, "uninstall", "--purge"}, nil); err != nil {
 		return "", err
 	}
 
@@ -272,14 +276,14 @@ func apply(
 	if h.External != nil {
 		return HostSkipped, nil
 	}
-	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
+	if _, err := run(ctx, sh, h.Address, []string{sudoProgram, "-n", "true"}, nil); err != nil {
 		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
 	}
 	res, err := try(
 		ctx,
 		sh,
 		h.Address,
-		[]string{"sudo", "-n", "test", "-e", install.AgentConfig},
+		[]string{sudoProgram, "-n", "test", "-e", install.AgentConfig},
 		nil,
 	)
 	if err != nil {
@@ -298,7 +302,7 @@ func apply(
 			return "", err
 		}
 	}
-	args := []string{"sudo", "-n", binary, "install"}
+	args := []string{sudoProgram, "-n", binary, "install"}
 	var stdin []byte
 	switch {
 	case controller == nil:
@@ -381,7 +385,7 @@ func put(
 		return "", fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	_, err = run(ctx, sh, host, []string{
-		"sudo", "-n", "sh", "-c",
+		sudoProgram, "-n", "sh", "-c",
 		"umask 022 && cat > " + binary + ".new && chmod 0755 " + binary + ".new && " +
 			"mv -f " + binary + ".new " + binary,
 	}, data)
@@ -409,7 +413,7 @@ var keyFiles = []string{
 func asNATS(
 	words ...string,
 ) []string {
-	return append([]string{"sudo", "-n", "-u", initsys.NATSUser}, words...)
+	return append([]string{sudoProgram, "-n", "-u", initsys.NATSUser}, words...)
 }
 
 // writeFile are the words that write their standard input to path, mode
@@ -486,7 +490,7 @@ func sign(
 		// With no keys, NATS makes them with this build at its first start.
 		return signed, err
 	}
-	res, err = run(ctx, sh, host, []string{"sudo", "-n", "mktemp", "-d"}, nil)
+	res, err = run(ctx, sh, host, []string{sudoProgram, "-n", "mktemp", "-d"}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -496,20 +500,20 @@ func sign(
 			ctx,
 			sh,
 			host,
-			[]string{"sudo", "-n", "rm", "-rf", dir},
+			[]string{sudoProgram, "-n", "rm", "-rf", dir},
 			nil,
 		); err == nil {
 			err = rmErr
 		}
 	}()
 	if _, err := run(ctx, sh, host, append([]string{
-		"sudo", "-n", "sh", "-c", copyIn, "sh", dir,
+		sudoProgram, "-n", "sh", "-c", copyIn, "sh", dir,
 		natsAuth,
 	}, keyFiles...), nil); err != nil {
 		return "", err
 	}
 	res, err = run(ctx, sh, host, []string{
-		"sudo", "-n", binary, "-f", install.ControllerConfig,
+		sudoProgram, "-n", binary, "-f", install.ControllerConfig,
 		"nats", "auth", "operator", "update", "--out", dir, "--json",
 	}, nil)
 	if err != nil {
@@ -531,7 +535,7 @@ func sign(
 		}
 	}
 	if _, err := run(ctx, sh, host, append([]string{
-		"sudo", "-n", "sh", "-c", copyOut, "sh", dir,
+		sudoProgram, "-n", "sh", "-c", copyOut, "sh", dir,
 		natsAuth,
 	}, names...), nil); err != nil {
 		return "", err
@@ -716,7 +720,7 @@ func osapiOf(
 		return []string{h.External.Binary, "-f", h.External.Config}
 	}
 
-	return []string{"sudo", "-n", binary, "-f", install.ControllerConfig}
+	return []string{sudoProgram, "-n", binary, "-f", install.ControllerConfig}
 }
 
 // adminToken makes an admin token with the keys of the controller, on its
