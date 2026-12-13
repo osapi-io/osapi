@@ -198,6 +198,7 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")
@@ -654,7 +655,8 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.Equal(200, e.ResponseCode)
 				s.Equal("previous="+pki.FingerprintOf(old)+
 					" controller_key="+pki.FingerprintOf(s.keys.PublicKey()), e.RequestSummary)
-				data, _ := json.Marshal(e)
+				data, err := json.Marshal(e)
+				s.Require().NoError(err)
 				for _, k := range [][]byte{old, s.keys.PublicKey(), s.keys.PrivateKey()} {
 					s.NotContains(string(data), base64.StdEncoding.EncodeToString(k))
 				}

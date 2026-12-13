@@ -64,6 +64,7 @@ func (s *ReconcilersPublicTestSuite) TearDownSubTest() {
 func token(
 	role types.Role,
 ) string {
+	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().Generate(signingKey, []types.Role{role}, "test", nil, nil)
 
 	return t
