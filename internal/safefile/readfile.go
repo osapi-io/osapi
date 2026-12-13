@@ -82,6 +82,7 @@ func OpenDir(
 	path := "/"
 	for _, name := range strings.Split(filepath.Clean(dir), "/")[1:] {
 		next, err := openStep(fd, path, name)
+		//nolint:errcheck // a close of a directory that was only opened has nothing to tell
 		_ = unix.Close(fd)
 		if err != nil {
 			return nil, err
@@ -141,6 +142,7 @@ func ReadFile(
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck // a close of a directory that was only read has nothing to tell
 	defer func() { _ = d.Close() }()
 	// O_NONBLOCK keeps a FIFO in the place of name from holding the open.
 	fd, err := unix.Openat(int(d.Fd()), name,
@@ -149,6 +151,7 @@ func ReadFile(
 		return nil, fmt.Errorf("open %s: it must be a file, not a link: %w", path, err)
 	}
 	f := os.NewFile(uintptr(fd), path)
+	//nolint:errcheck // a close of a file that was only read has nothing to tell
 	defer func() { _ = f.Close() }()
 	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("open %s: it must be a regular file", path)
@@ -177,6 +180,7 @@ func Rename(
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // a close of a directory that was only read has nothing to tell
 	defer func() { _ = d.Close() }()
 	fd := int(d.Fd())
 	if err := unix.Renameat(fd, from, fd, to); err != nil {
@@ -205,6 +209,7 @@ func WriteFile(
 	if err != nil {
 		return err
 	}
+	//nolint:errcheck // a close of a directory that was only read has nothing to tell
 	defer func() { _ = d.Close() }()
 	dfd := int(d.Fd())
 	tmp := "." + name + ".tmp"

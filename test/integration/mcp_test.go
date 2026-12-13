@@ -126,6 +126,7 @@ func (s *MCPSuite) TestTools() {
 
 				return
 			}
+			//nolint:errcheck // the test is done with the session
 			defer session.Close()
 			var tools []*mcp.Tool
 			for t, err := range session.Tools(s.T().Context(), nil) {
@@ -165,6 +166,7 @@ func (s *MCPSuite) TestCall() {
 		s.Run(tc.name, func() {
 			session, err := s.connect(controllerURL, token, apiClient())
 			s.Require().NoError(err)
+			//nolint:errcheck // the test is done with the session
 			defer session.Close()
 			res, err := session.CallTool(s.T().Context(), &mcp.CallToolParams{
 				Name: tc.tool, Arguments: tc.args,
@@ -190,6 +192,7 @@ func (s *MCPSuite) deleteJob(
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := apiClient().Do(req)
 	s.Require().NoError(err)
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer resp.Body.Close()
 	s.Less(resp.StatusCode, http.StatusBadRequest)
 }

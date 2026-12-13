@@ -85,6 +85,7 @@ func (s *SecurityDefaultsSuite) get(
 	}
 	resp, err := client.Do(req)
 	s.Require().NoError(err)
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer resp.Body.Close()
 
 	return resp.StatusCode
@@ -254,6 +255,7 @@ func (s *SecurityDefaultsSuite) TestNATS() {
 					func(_ *nats.Conn, _ *nats.Subscription, err error) { errs <- err },
 				)
 				s.Require().NoError(nc.Publish("jobs.query._any", []byte("{}")))
+				//nolint:errcheck // the error handler, not the flush, tells whether the server refused it
 				_ = nc.Flush()
 				select {
 				case err := <-errs:
@@ -291,6 +293,7 @@ func (s *SecurityDefaultsSuite) violates(
 		}
 	})
 	s.Require().NoError(do(nc))
+	//nolint:errcheck // the error handler, not the flush, tells whether the server refused it
 	_ = nc.Flush()
 	select {
 	case err := <-errs:

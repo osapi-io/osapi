@@ -87,10 +87,11 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when controller public key exists loads and marks enrolled",
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PRIVATE KEY",
 					Bytes: priv.Seed(),
@@ -99,16 +100,18 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pub,
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write controller public key.
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				ctrlPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: ctrlPub,
 				})
-				_ = fs.WriteFile("/keys/enrolled-controller.pub", ctrlPEM, 0o644)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/enrolled-controller.pub", ctrlPEM, 0o644))
 
 				return fs
 			},
@@ -123,16 +126,17 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when the agent saved the controller's key under its own name, it is enrolled",
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
-				_ = fs.WriteFile(
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				suite.Require().NoError(fs.WriteFile(
 					"/keys/"+agent.EnrolledControllerKey,
 					pem.EncodeToMemory(&pem.Block{
 						Type:  "ED25519 PUBLIC KEY",
 						Bytes: ctrlPub,
 					}),
 					0o644,
-				)
+				))
 
 				return fs
 			},
@@ -146,16 +150,19 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when the key_dir is the controller's own, its controller.pub is not an enrollment",
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				ctrlPub, ctrlPriv, _ := ed25519.GenerateKey(rand.Reader)
-				_ = fs.WriteFile("/keys/controller.pub", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: ctrlPub,
-				}), 0o644)
-				_ = fs.WriteFile("/keys/controller.key", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: ctrlPriv.Seed(),
-				}), 0o600)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				ctrlPub, ctrlPriv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/controller.pub", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PUBLIC KEY",
+						Bytes: ctrlPub,
+					}), 0o644))
+				suite.Require().
+					NoError(fs.WriteFile("/keys/controller.key", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PRIVATE KEY",
+						Bytes: ctrlPriv.Seed(),
+					}), 0o600))
 
 				return fs
 			},
@@ -169,10 +176,11 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when controller public key PEM is corrupted returns error",
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PRIVATE KEY",
 					Bytes: priv.Seed(),
@@ -181,11 +189,12 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pub,
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write corrupted controller public key.
-				_ = fs.WriteFile("/keys/enrolled-controller.pub", []byte("not valid pem"), 0o644)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/enrolled-controller.pub", []byte("not valid pem"), 0o644))
 
 				return fs
 			},
@@ -196,10 +205,11 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when controller public key PEM has wrong block type returns error",
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PRIVATE KEY",
 					Bytes: priv.Seed(),
@@ -208,16 +218,18 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pub,
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write controller key with wrong block type.
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				ctrlPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "RSA PUBLIC KEY",
 					Bytes: ctrlPub,
 				})
-				_ = fs.WriteFile("/keys/enrolled-controller.pub", ctrlPEM, 0o644)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/enrolled-controller.pub", ctrlPEM, 0o644))
 
 				return fs
 			},
@@ -228,6 +240,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			name: "when keypair generation fails returns error",
 			setupFS: func() avfs.VFS {
 				vfs := failfs.New(memfs.New())
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
@@ -797,7 +810,8 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 					Accepted:            true,
 					ControllerPublicKey: []byte("short"),
 				}
-				data, _ := json.Marshal(resp)
+				data, err := json.Marshal(resp)
+				suite.Require().NoError(err)
 
 				return &nats.Msg{Data: data}
 			}(),
@@ -853,11 +867,13 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
-				data, _ := json.Marshal(pki.EnrollmentResponse{
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				data, err := json.Marshal(pki.EnrollmentResponse{
 					Accepted:            true,
 					ControllerPublicKey: ctrlPub,
 				})
+				suite.Require().NoError(err)
 
 				return &nats.Msg{Data: data}
 			}(),
@@ -880,7 +896,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 					AnyTimes()
 
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				logger := slog.Default()
 				cfg := config.Config{
@@ -914,12 +930,14 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				resp := pki.EnrollmentResponse{
 					Accepted:            true,
 					ControllerPublicKey: ctrlPub,
 				}
-				data, _ := json.Marshal(resp)
+				data, err := json.Marshal(resp)
+				suite.Require().NoError(err)
 
 				return &nats.Msg{Data: data}
 			}(),
@@ -935,13 +953,14 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 			name: "when accepted but file write fails logs error and returns",
 			setupAgent: func() *agent.Agent {
 				baseFs := memfs.New()
-				_ = baseFs.MkdirAll("/keys", 0o700)
+				suite.Require().NoError(baseFs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys on the base fs before wrapping.
 				m := pki.New(baseFs, "/keys", "agent")
 				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
 
 				vfs := failfs.New(baseFs)
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
@@ -976,12 +995,14 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				resp := pki.EnrollmentResponse{
 					Accepted:            true,
 					ControllerPublicKey: ctrlPub,
 				}
-				data, _ := json.Marshal(resp)
+				data, err := json.Marshal(resp)
+				suite.Require().NoError(err)
 
 				return &nats.Msg{Data: data}
 			}(),

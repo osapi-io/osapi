@@ -210,6 +210,7 @@ func (c *natsClusterRun) start(
 		return fmt.Errorf("open %s: %w", c.logs[i], err)
 	}
 	// The server writes to its own copy of the file.
+	//nolint:errcheck // the log of the test is only for the report of a failure
 	defer func() { _ = log.Close() }()
 	cmd := exec.Command("go", "tool", "nats-server", "-c", c.confs[i])
 	cmd.Dir = repoRoot()
@@ -222,6 +223,7 @@ func (c *natsClusterRun) start(
 	if !waitFor(60*time.Second, func() bool {
 		conn, err := net.DialTimeout("tcp", addr, time.Second)
 		if err == nil {
+			//nolint:errcheck // a dial that answers is all that the wait needs
 			_ = conn.Close()
 		}
 
