@@ -39,6 +39,12 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
 
+// componentController is the component of the controller, and its name.
+const componentController = "controller"
+
+// unknownHost is the name of a host that does not tell its name.
+const unknownHost = "unknown"
+
 // hostnameFn returns the name of the host (injectable for testing).
 var hostnameFn = os.Hostname
 
@@ -54,7 +60,7 @@ func heartbeatHost(
 			slog.String("error", err.Error()),
 		)
 
-		return "unknown"
+		return unknownHost
 	}
 
 	return hostname
@@ -78,7 +84,7 @@ func startHeartbeat(
 		RegistryBucket: registryBucket,
 		Hostname:       hostname,
 		Version:        version,
-		Component:      "controller",
+		Component:      componentController,
 		Process:        process.New(),
 		Interval:       10 * time.Second,
 		Thresholds: process.ConditionThresholds{
@@ -173,7 +179,11 @@ func enabledOrDisabled(
 func controllerCrypto(
 	cfg config.Config,
 ) *cryptoreport.Report {
-	certs := pki.ReadCerts(osfs.NewWithNoIdm(), config.CertSourcesOf(cfg, "controller"), time.Now())
+	certs := pki.ReadCerts(
+		osfs.NewWithNoIdm(),
+		config.CertSourcesOf(cfg, componentController),
+		time.Now(),
+	)
 	r := cryptoreport.Controller(cfg, certs)
 
 	return &r

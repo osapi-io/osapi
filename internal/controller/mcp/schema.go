@@ -78,7 +78,7 @@ func inputSchema(
 
 	if rb, ok := op["requestBody"].(map[string]any); ok {
 		content, _ := rb["content"].(map[string]any)
-		media, ok := content["application/json"].(map[string]any)
+		media, ok := content[mimeJSON].(map[string]any)
 		if !ok {
 			return input{}, errors.New("the body is not JSON")
 		}

@@ -22,36 +22,43 @@ package chain
 
 import "github.com/osapi-io/osapi/internal/guide"
 
+// The behaviors of the samples.
+const (
+	sampleDNS         = "dns"
+	sampleNetconfig   = "netconfig"
+	sampleManagedfile = "managedfile"
+)
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
 	sampleList = ListOutput{Items: []Summary{
 		{
-			Behavior: "dns",
+			Behavior: sampleDNS,
 			Chain:    "dns → netconfig → managedfile",
-			Calls:    []string{"netconfig"},
+			Calls:    []string{sampleNetconfig},
 			UsedBy:   []string{},
 		},
 		{
-			Behavior: "netconfig",
+			Behavior: sampleNetconfig,
 			Internal: true,
 			Chain:    "netconfig → managedfile",
-			Calls:    []string{"managedfile"},
-			UsedBy:   []string{"dns", "interface", "route"},
+			Calls:    []string{sampleManagedfile},
+			UsedBy:   []string{sampleDNS, "interface", "route"},
 		},
 		{
-			Behavior: "managedfile",
+			Behavior: sampleManagedfile,
 			Internal: true,
-			Chain:    "managedfile",
+			Chain:    sampleManagedfile,
 			Calls:    []string{},
-			UsedBy:   []string{"certificate", "file", "netconfig"},
+			UsedBy:   []string{"certificate", "file", sampleNetconfig},
 		},
 	}}
 
 	sampleGet = GetOutput{
-		Behavior: "dns",
+		Behavior: sampleDNS,
 		Chain:    "dns → netconfig → managedfile",
-		Calls:    []string{"netconfig"},
+		Calls:    []string{sampleNetconfig},
 		UsedBy:   []string{},
 		Examples: []ExampleCalls{{
 			Example: "Set the servers of an interface (update)",

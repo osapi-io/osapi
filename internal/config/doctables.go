@@ -29,6 +29,9 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 )
 
+// textNone is the text of a key with no environment variable or default.
+const textNone = "none"
+
 // DocTables is page with each generated config table written again, from
 // Keys: a table goes between <!-- osapi:config prefixes --> and
 // <!-- /osapi:config -->. A page with no markers is as it is.
@@ -50,7 +53,7 @@ func DocTable(
 		if !under(k.Name, prefixes) {
 			continue
 		}
-		env := "none"
+		env := textNone
 		if k.Env != "" {
 			env = "`" + k.Env + "`"
 		}
@@ -100,7 +103,7 @@ func defaultText(
 		return "none: " + k.Choice
 	}
 
-	return "none"
+	return textNone
 }
 
 // table is rows as a markdown table, the first row its header, each column

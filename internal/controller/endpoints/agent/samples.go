@@ -28,6 +28,9 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// sampleHostname is the agent of the samples.
+const sampleHostname = "web-01"
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them. Their times are relative to the time that
 // the docs generator fixes, 2026-01-15 10:00 UTC.
@@ -36,7 +39,7 @@ var (
 	sampleSeen    = time.Date(2026, time.January, 15, 9, 59, 52, 0, time.UTC)
 
 	sampleWeb01 = Info{
-		Hostname:     "web-01",
+		Hostname:     sampleHostname,
 		MachineID:    "d530664edc1c431eb5ef1e9dfd6617a5",
 		State:        types.AgentReady,
 		Labels:       map[string]string{"group": "web"},

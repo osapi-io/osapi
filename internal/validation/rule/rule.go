@@ -36,6 +36,17 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
+// The rules of a validate tag that the reads of rule look at, and the
+// format of a URI.
+const (
+	tagRequired = "required"
+	tagDive     = "dive"
+	tagKeys     = "keys"
+	tagEndKeys  = "endkeys"
+	tagMin      = "min"
+	formatURI   = "uri"
+)
+
 // Extension is the OpenAPI extension that carries a field's whole validate
 // tag. oapi-codegen copies it onto the generated field, so a Go client made
 // from the spec validates as the server does.
@@ -150,8 +161,8 @@ var flags = map[string]bool{
 	"omitempty": true,
 	// omitnil skips only an absent value: a list that is given is checked,
 	// also when it is empty.
-	"omitnil":  true,
-	"required": true,
+	"omitnil":   true,
+	tagRequired: true,
 }
 
 // formats maps the standard validate tags to JSON Schema formats.
@@ -159,8 +170,8 @@ var formats = map[string]string{
 	"ip":       "ip",
 	"ipv4":     "ipv4",
 	"ipv6":     "ipv6",
-	"url":      "uri",
-	"uri":      "uri",
+	"url":      formatURI,
+	formatURI:  formatURI,
 	"email":    "email",
 	"hostname": "hostname",
 	"uuid":     "uuid",
@@ -226,7 +237,7 @@ func Apply(
 		name, param, _ := strings.Cut(r, "=")
 		values, closed := Values(typ)
 		switch {
-		case name == "dive":
+		case name == tagDive:
 			// The rules after dive are each item's, not the array's.
 			for typ.Kind() == reflect.Pointer {
 				typ = typ.Elem()
@@ -240,13 +251,13 @@ func Apply(
 				m, mtyp = t, typ
 			}
 			t, typ = t.Items(), typ.Elem()
-		case name == "keys" && (m == nil || prev != "dive"):
+		case name == tagKeys && (m == nil || prev != tagDive):
 			return false, fmt.Errorf("validate keys on %s: it must follow dive on a map", typ)
-		case name == "keys":
+		case name == tagKeys:
 			t, typ, keyed, km, kmtyp = m.Keys(), mtyp.Key(), true, m, mtyp
-		case name == "endkeys" && !keyed:
+		case name == tagEndKeys && !keyed:
 			return false, fmt.Errorf("validate endkeys on %s: it must follow keys", typ)
-		case name == "endkeys":
+		case name == tagEndKeys:
 			t, typ, keyed = km.Items(), kmtyp.Elem(), false
 		case name == Enum && !closed:
 			return false, fmt.Errorf(
@@ -257,11 +268,11 @@ func Apply(
 			return false, fmt.Errorf(
 				"validate oneof on %s: the type has Values; use validate enum", typ)
 		case flags[name]:
-		case (name == "min" || name == "max" || name == "len") && !bounded(typ):
+		case (name == tagMin || name == "max" || name == "len") && !bounded(typ):
 			return false, fmt.Errorf(
 				"validate %s on %s: it must be on a string, a number, a slice, an array or a map",
 				name, typ)
-		case name == "min" || name == "max" || name == "len":
+		case name == tagMin || name == "max" || name == "len":
 			n, err := strconv.ParseFloat(param, 64)
 			if err != nil {
 				return false, fmt.Errorf("validate %s=%s: not a number", name, param)
@@ -302,7 +313,7 @@ func Apply(
 		prev = name
 	}
 
-	return Has(tag, "required"), nil
+	return Has(tag, tagRequired), nil
 }
 
 // bounded reports whether the validator can check min, max and len on a
@@ -574,20 +585,20 @@ func Needs(
 		for _, r := range strings.Split(tag, ",") {
 			name, param, _ := strings.Cut(r, "=")
 			switch {
-			case name == "keys", name == "endkeys":
-				keyed = name == "keys"
+			case name == tagKeys, name == tagEndKeys:
+				keyed = name == tagKeys
 				continue
-			case r == "", name == "omitempty", name == "omitnil", name == "dive",
+			case r == "", name == "omitempty", name == "omitnil", name == tagDive,
 				emptyOnly(f, tag, name, param):
 				continue
 			case keyed:
 				out = append(out, Need{Field: f.Name, Rule: "keys:" + r})
 				continue
-			case name == "required" && (!withRequired || f.Tag.Get("in") == "path"):
+			case name == tagRequired && (!withRequired || f.Tag.Get("in") == "path"):
 				continue
 			// The validator does not check required on a struct value; the
 			// rules of its fields are what refuse an empty body.
-			case name == "required" && f.Type.Kind() == reflect.Struct:
+			case name == tagRequired && f.Type.Kind() == reflect.Struct:
 				continue
 			}
 			out = append(out, Need{Field: f.Name, Rule: r})
@@ -612,11 +623,11 @@ func emptyOnly(
 	name string,
 	param string,
 ) bool {
-	if name != "min" || f.Type.Kind() != reflect.String {
+	if name != tagMin || f.Type.Kind() != reflect.String {
 		return false
 	}
 	n, err := strconv.ParseFloat(param, 64)
 
 	return err == nil && n <= 1 &&
-		(Has(tag, "omitempty") || Has(tag, "required") || f.Tag.Get("in") == "path")
+		(Has(tag, "omitempty") || Has(tag, tagRequired) || f.Tag.Get("in") == "path")
 }

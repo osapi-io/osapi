@@ -41,7 +41,7 @@ var Group = command.Register(command.Define(
 	command.SubDoc("password", "A user and a password for each osapi role"),
 	command.SubDoc("nkey", "An nkey for each osapi role"),
 	command.SubDoc(
-		"operator",
+		nameOperator,
 		"An operator, an account and a credentials file for each osapi role",
 	),
 	command.Method[CreateInput, CreateOutput]("create").
@@ -60,7 +60,7 @@ var Group = command.Register(command.Define(
 		Audits("natsauth.create").
 		Handle(Password),
 	command.Method[CreateInput, CreateOutput]("create").
-		Sub("operator").
+		Sub(nameOperator).
 		Short("Make an operator, an account, and a credentials file for each osapi role").
 		Long("It makes an operator, its system account, and an account for osapi with\n"+
 			"JetStream. It writes the server's resolver file (`resolver.conf`), a\n"+
@@ -87,7 +87,7 @@ var Group = command.Register(command.Define(
 		Audits("natsauth.create").
 		Handle(Operator),
 	command.Method[UpdateInput, CreateOutput]("update").
-		Sub("operator").
+		Sub(nameOperator).
 		Short("Sign the account and each role's credentials again, with the same keys").
 		Long("It reads the keys that `operator create` wrote to the directory, and writes\n"+
 			"`resolver.conf` and the credentials file of each osapi role again, with the\n"+

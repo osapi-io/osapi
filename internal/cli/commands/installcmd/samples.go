@@ -22,6 +22,13 @@ package installcmd
 
 import "github.com/osapi-io/osapi/internal/behaviors/install"
 
+// The behavior of the samples, and its methods.
+const (
+	sampleBehavior = "service"
+	methodStart    = "start"
+	methodDelete   = "delete"
+)
+
 // The sample outputs of the examples, which the docs pages show.
 var (
 	sampleInstall = InstallOutput{
@@ -30,9 +37,9 @@ var (
 		Steps: []install.Step{
 			{Behavior: "group", Method: "create", Item: "osapi-nats", Changed: true},
 			{Behavior: "user", Method: "create", Item: "osapi-nats", Changed: true},
-			{Behavior: "service", Method: "start", Item: "nats", Changed: true},
-			{Behavior: "service", Method: "start", Item: "controller", Changed: true},
-			{Behavior: "service", Method: "start", Item: "agent", Changed: true},
+			{Behavior: sampleBehavior, Method: methodStart, Item: "nats", Changed: true},
+			{Behavior: sampleBehavior, Method: methodStart, Item: "controller", Changed: true},
+			{Behavior: sampleBehavior, Method: methodStart, Item: "agent", Changed: true},
 		},
 		UI:   "https://hub.example.com:8080",
 		Next: adminToken,
@@ -40,9 +47,9 @@ var (
 	sampleUninstall = UninstallOutput{
 		Changed: true,
 		Steps: []install.Step{
-			{Behavior: "service", Method: "delete", Item: "agent", Changed: true},
-			{Behavior: "service", Method: "delete", Item: "controller", Changed: true},
-			{Behavior: "service", Method: "delete", Item: "nats", Changed: true},
+			{Behavior: sampleBehavior, Method: methodDelete, Item: "agent", Changed: true},
+			{Behavior: sampleBehavior, Method: methodDelete, Item: "controller", Changed: true},
+			{Behavior: sampleBehavior, Method: methodDelete, Item: "nats", Changed: true},
 		},
 	}
 )

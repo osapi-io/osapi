@@ -37,6 +37,13 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
+// The verbs of output whose past tense said gives, which validate names too.
+const (
+	verbInstall   = "install"
+	verbUninstall = "uninstall"
+	verbValidate  = "validate"
+)
+
 // Printer is how the output of a method prints: the headings, blocks and
 // tables of the CLI, and the formats of its values. The CLI gives the
 // helpers of internal/cli, which has the one theme, through Deps.
@@ -552,10 +559,10 @@ var pastTense = map[string]string{
 	"drain": "drained", "undrain": "undrained", "retry": "retried",
 	"export": "exported", "start": "started", "stop": "stopped",
 	"restart": "restarted", "enable": "enabled", "disable": "disabled",
-	"install": "installed", "uninstall": "uninstalled", "upload": "uploaded",
+	verbInstall: "installed", verbUninstall: "uninstalled", "upload": "uploaded",
 	"deploy": "deployed", "undeploy": "undeployed", "pull": "pulled",
 	"signal": "signaled", "reboot": "rebooted", "shutdown": "shut down",
-	"generate": "generated", "validate": "validated", "rescue": "rescued",
+	"generate": "generated", verbValidate: "validated", "rescue": "rescued",
 	"pause": "paused", "resume": "resumed",
 }
 

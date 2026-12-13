@@ -35,6 +35,10 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 )
 
+// nameOperator is the NATS operator: its command, and the role of its
+// files.
+const nameOperator = "operator"
+
 // Password makes a user and a password for each osapi role.
 func Password(
 	ctx context.Context,
@@ -51,7 +55,7 @@ func Operator(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	return create(ctx, d, in, "operator", natsauth.OperatorFiles, natsauth.Operator)
+	return create(ctx, d, in, nameOperator, natsauth.OperatorFiles, natsauth.Operator)
 }
 
 // OperatorUpdate signs the account and the credentials of each osapi role
@@ -62,7 +66,7 @@ func OperatorUpdate(
 	d Deps,
 	in UpdateInput,
 ) (CreateOutput, error) {
-	return write(ctx, d, in.Out, in.Print, "natsauth.update", "operator", natsauth.UpdateOperator)
+	return write(ctx, d, in.Out, in.Print, "natsauth.update", nameOperator, natsauth.UpdateOperator)
 }
 
 // NKey makes an nkey for each osapi role.

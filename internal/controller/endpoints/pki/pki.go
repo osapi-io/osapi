@@ -141,7 +141,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(endpoint.NotFound(ErrNotFound, "The host has no certificate with that name.")).
 		Fails("a name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}).
 		Fails("a hostname over 255 characters",
-			GetInput{Name: "api", Hostname: strings.Repeat("a", 256)}),
+			GetInput{Name: sampleCertName, Hostname: strings.Repeat("a", 256)}),
 	endpoint.Get[RotationInput, Rotation]("rotation").
 		Handle(KeyRotation).
 		Sub("key").

@@ -29,6 +29,15 @@ import (
 	"time"
 )
 
+// The attributes of a span that the tree reads, and the status of a span
+// that failed.
+const (
+	attrStatusCode = "http.response.status_code"
+	attrJobID      = "job.id"
+	attrMachineID  = "osapi.agent.machine_id"
+	statusError    = "error"
+)
+
 // tree is the answer of a trace from its spans: each span under its
 // parent, in start order, with what ran it, its status and what it acted
 // on, and the summary of the trace. Without all, it leaves out the spans of
@@ -59,7 +68,7 @@ func tree(
 		if e := s.StartTime.Add(duration(s)); e.After(end) {
 			end = e
 		}
-		if s.Status == "error" {
+		if s.Status == statusError {
 			out.FailedSpans++
 		}
 		if s.Service != "" && !contains(out.Services, s.Service) {
@@ -223,26 +232,26 @@ var traceDetail = []string{
 	"nats.object.name",
 	"messaging.destination.name",
 	"db.namespace",
-	"http.response.status_code",
+	attrStatusCode,
 }
 
 // opDetail is the attribute that a store or client operation's DETAIL shows,
 // by span name: what it acted on. Its first attribute that is set wins.
 var opDetail = map[string][]string{
-	"job.get":          {"job.id"},
-	"job.retry":        {"job.id"},
-	"job.delete":       {"job.id"},
-	"agent.get":        {"osapi.target"},
+	"job.get":          {attrJobID},
+	"job.retry":        {attrJobID},
+	"job.delete":       {attrJobID},
+	"agent.get":        {targetAttr},
 	"agent.timeline":   {"osapi.agent.hostname"},
-	"admission.get":    {"osapi.agent.machine_id"},
-	"admission.admit":  {"osapi.agent.machine_id"},
-	"admission.reject": {"osapi.agent.machine_id"},
-	"admission.revoke": {"osapi.agent.machine_id"},
-	"admission.delete": {"osapi.agent.machine_id"},
+	"admission.get":    {attrMachineID},
+	"admission.admit":  {attrMachineID},
+	"admission.reject": {attrMachineID},
+	"admission.revoke": {attrMachineID},
+	"admission.delete": {attrMachineID},
 	"audit.get":        {"osapi.audit.id"},
 	"traces.read":      {"osapi.trace.id"},
-	"validate.target":  {"osapi.target"},
-	"target.resolve":   {"osapi.target"},
+	"validate.target":  {targetAttr},
+	"target.resolve":   {targetAttr},
 }
 
 // opCounts are the attributes that count what an operation read, and the
@@ -262,8 +271,8 @@ func spanStatus(
 	if st := s.Attributes["job.status"]; s.Name == "job.process" && st != "" {
 		return st
 	}
-	if s.Status == "error" {
-		return "error"
+	if s.Status == statusError {
+		return statusError
 	}
 	// A behavior write says whether it changed the host.
 	switch s.Attributes["osapi.behavior.changed"] {
@@ -293,8 +302,8 @@ func spanDetail(
 	s TraceSpan,
 ) string {
 	var pairs [][2]string
-	if s.Status == "error" && s.StatusMessage != "" {
-		pairs = append(pairs, [2]string{"error", s.StatusMessage})
+	if s.Status == statusError && s.StatusMessage != "" {
+		pairs = append(pairs, [2]string{statusError, s.StatusMessage})
 	}
 	pairs = append(pairs, actedOn(s)...)
 
@@ -343,7 +352,7 @@ func actedOn(
 	}
 	// A job's subject names a host by its machine ID; the operation and the
 	// target that the caller gave say the same thing in words.
-	if op, target := a["job.type"], a["osapi.target"]; op != "" && target != "" {
+	if op, target := a["job.type"], a[targetAttr]; op != "" && target != "" {
 		return [][2]string{{"op", op}, {"target", target}}
 	}
 	for _, k := range traceDetail {
@@ -362,12 +371,12 @@ var attrKeys = map[string]string{
 	"nats.object.name":           "object",
 	"messaging.destination.name": "subject",
 	"db.namespace":               "bucket",
-	"http.response.status_code":  "status",
-	"job.id":                     "job",
-	"osapi.target":               "target",
+	attrStatusCode:               "status",
+	attrJobID:                    "job",
+	targetAttr:                   "target",
 	"osapi.agent.hostname":       "host",
 	"osapi.agent.fingerprint":    "fingerprint",
-	"osapi.agent.machine_id":     "machine",
+	attrMachineID:                "machine",
 	"osapi.audit.id":             "entry",
 	"osapi.trace.id":             "trace",
 }

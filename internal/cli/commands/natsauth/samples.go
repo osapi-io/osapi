@@ -20,34 +20,42 @@
 
 package natsauth
 
+// The roles of the files of the samples, and the config of osapi.
+const (
+	roleOSAPI      = "osapi"
+	roleServer     = "server"
+	roleController = "controller"
+	sampleConfig   = "/etc/osapi/nats/osapi-nats.yaml"
+)
+
 // The sample outputs of the examples, which the docs pages show as the CLI
 // prints them.
 var (
 	samplePassword = CreateOutput{Files: []Written{
-		{Role: "osapi", Path: "/etc/osapi/nats/osapi-nats.yaml"},
-		{Role: "server", Path: "/etc/osapi/nats/nats-server.conf"},
+		{Role: roleOSAPI, Path: sampleConfig},
+		{Role: roleServer, Path: "/etc/osapi/nats/nats-server.conf"},
 	}}
 	sampleNKey = CreateOutput{Files: []Written{
 		{Role: "setup", Path: "/etc/osapi/nats/setup.nk"},
-		{Role: "controller", Path: "/etc/osapi/nats/controller.nk"},
+		{Role: roleController, Path: "/etc/osapi/nats/controller.nk"},
 		{Role: "agent", Path: "/etc/osapi/nats/agent.nk"},
-		{Role: "osapi", Path: "/etc/osapi/nats/osapi-nats.yaml"},
-		{Role: "server", Path: "/etc/osapi/nats/nats-server.conf"},
+		{Role: roleOSAPI, Path: sampleConfig},
+		{Role: roleServer, Path: "/etc/osapi/nats/nats-server.conf"},
 	}}
 	sampleOperator = CreateOutput{Files: []Written{
-		{Role: "controller", Path: "/etc/osapi/nats/account.jwt"},
-		{Role: "operator", Path: "/etc/osapi/nats/account.nk"},
-		{Role: "controller", Path: "/etc/osapi/nats/account.pub"},
-		{Role: "controller", Path: "/etc/osapi/nats/agent-signing.nk"},
+		{Role: roleController, Path: "/etc/osapi/nats/account.jwt"},
+		{Role: nameOperator, Path: "/etc/osapi/nats/account.nk"},
+		{Role: roleController, Path: "/etc/osapi/nats/account.pub"},
+		{Role: roleController, Path: "/etc/osapi/nats/agent-signing.nk"},
 		{Role: "agent", Path: "/etc/osapi/nats/agent.creds"},
-		{Role: "controller", Path: "/etc/osapi/nats/controller.creds"},
-		{Role: "controller", Path: "/etc/osapi/nats/join-signing.nk"},
-		{Role: "controller", Path: "/etc/osapi/nats/operator-signing.nk"},
-		{Role: "operator", Path: "/etc/osapi/nats/operator.nk"},
-		{Role: "osapi", Path: "/etc/osapi/nats/osapi-nats.yaml"},
-		{Role: "server", Path: "/etc/osapi/nats/resolver.conf"},
+		{Role: roleController, Path: "/etc/osapi/nats/controller.creds"},
+		{Role: roleController, Path: "/etc/osapi/nats/join-signing.nk"},
+		{Role: roleController, Path: "/etc/osapi/nats/operator-signing.nk"},
+		{Role: nameOperator, Path: "/etc/osapi/nats/operator.nk"},
+		{Role: roleOSAPI, Path: sampleConfig},
+		{Role: roleServer, Path: "/etc/osapi/nats/resolver.conf"},
 		{Role: "setup", Path: "/etc/osapi/nats/setup.creds"},
-		{Role: "operator", Path: "/etc/osapi/nats/system-signing.nk"},
-		{Role: "controller", Path: "/etc/osapi/nats/system.creds"},
+		{Role: nameOperator, Path: "/etc/osapi/nats/system-signing.nk"},
+		{Role: roleController, Path: "/etc/osapi/nats/system.creds"},
 	}}
 )
