@@ -133,6 +133,7 @@ func describe(
 		}
 	}
 	s.Description = strings.TrimSpace(front.Description)
+	//nolint:errcheck // a file that the walk cannot read is not a reference
 	_ = fs.WalkDir(fsys, name, func(p string, d fs.DirEntry, _ error) error {
 		if d != nil && !d.IsDir() && p != path.Join(name, "SKILL.md") {
 			s.References = append(s.References, strings.TrimPrefix(p, name+"/"))

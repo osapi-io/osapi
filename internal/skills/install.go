@@ -188,6 +188,7 @@ func removeStale(
 			if err != nil || d.IsDir() {
 				return err
 			}
+			//nolint:errcheck // p is under root, which the walk starts at
 			rel, _ := filepath.Rel(root, p)
 			rel = filepath.ToSlash(rel)
 			if shipped[rel] {

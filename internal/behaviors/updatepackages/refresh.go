@@ -59,8 +59,10 @@ func snapshot(
 	pattern string,
 ) string {
 	var sb strings.Builder
+	//nolint:errcheck // the pattern is fixed and valid
 	names, _ := fs.Glob(pattern)
 	for _, name := range names {
+		//nolint:errcheck // a file that does not read is left out
 		data, _ := fs.ReadFile(name)
 		sb.WriteString(name + "\n" + string(data) + "\n")
 	}

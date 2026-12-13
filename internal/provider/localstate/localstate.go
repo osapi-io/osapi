@@ -159,6 +159,7 @@ func (s *Store) KVPut(
 		return 0, fmt.Errorf("make the directory of %s: %w", p, err)
 	}
 	next := record{Value: value, Revision: r.Revision + 1, Created: s.now().UTC()}
+	//nolint:errcheck // a record of a byte slice, an int and a time marshals with no error
 	data, _ := json.Marshal(next)
 	if err := atomicfile.Write(ctx, s.fs, p, data, fileMode); err != nil {
 		return 0, fmt.Errorf("write the record %s: %w", p, err)

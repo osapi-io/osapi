@@ -110,6 +110,7 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedDeploy() {
 		name        string
 		written     bool
 		reload      error
+		markErr     error
 		wantChanged bool
 		wantError   string
 	}{
@@ -118,6 +119,13 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedDeploy() {
 			written:   true,
 			reload:    errors.New("bus is down"),
 			wantError: "systemctl daemon-reload: bus is down",
+		},
+		{
+			name:      "when the reload fails and the record cannot be marked, it is both errors",
+			written:   true,
+			reload:    errors.New("bus is down"),
+			markErr:   errors.New("store down"),
+			wantError: "systemctl daemon-reload: bus is down\nstore down",
 		},
 		{
 			name:        "when the retry's write changes the marked record, it reloads",
@@ -144,7 +152,7 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedDeploy() {
 					Return("", tc.reload)
 			}
 			if tc.reload != nil {
-				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
+				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, tc.markErr)
 			}
 
 			changed, err := s.provider().Deploy(
@@ -661,14 +669,14 @@ func (s *LinuxPublicTestSuite) TestRemove() {
 			fsys := s.fs
 			if tc.unreadable != "" {
 				broken := failfs.New(s.fs)
-				_ = broken.SetFailFunc(
+				s.Require().NoError(broken.SetFailFunc(
 					func(_ avfs.VFSBase, f avfs.FnVFS, p *failfs.FailParam) error {
 						if f == avfs.FnReadDir && p.Path == tc.unreadable {
 							return errors.New("permission denied")
 						}
 
 						return nil
-					})
+					}))
 				fsys = broken
 			}
 			s.files.EXPECT().Read(gomock.Any(), path).
@@ -713,12 +721,19 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRemove() {
 	tests := []struct {
 		name      string
 		onDisk    bool
+		markErr   error
 		wantError string
 	}{
 		{
 			name:      "when the file is there, it is put back",
 			onDisk:    true,
 			wantError: "systemctl daemon-reload: bus is down, so " + unitPath + " was put back",
+		},
+		{
+			name:      "when the file is there and cannot be put back, it is both errors",
+			onDisk:    true,
+			markErr:   errors.New("store down"),
+			wantError: "systemctl daemon-reload: bus is down\nstore down",
 		},
 		{
 			name:      "when the file cannot be read, it is not put back",
@@ -742,7 +757,7 @@ func (s *LinuxPublicTestSuite) TestRetryAfterAFailedRemove() {
 			s.exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", []string{"daemon-reload"}).
 				Return("", errors.New("bus is down"))
 			if tc.onDisk {
-				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
+				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, tc.markErr)
 			}
 
 			changed, err := s.provider().Remove(context.Background(), "app")

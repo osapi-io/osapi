@@ -177,6 +177,7 @@ func addStep(
 	if in.GID != "" {
 		// The pattern of gid permits only digits, at most 10, so Atoi
 		// cannot fail.
+		//nolint:errcheck // see above
 		gid, _ := strconv.Atoi(in.GID)
 		if err := CheckGID(info, gid); err != nil {
 			return struct{}{}, err

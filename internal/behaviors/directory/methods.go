@@ -41,6 +41,7 @@ func Update(
 	in UpdateInput,
 ) (Result, error) {
 	// file_mode holds it to three or four octal digits.
+	//nolint:errcheck // see above
 	mode, _ := strconv.ParseUint(in.Mode, 8, 32)
 	changed, err := p.Set(ctx, Dir{
 		Path: in.Path, Mode: uint32(mode), Owner: in.Owner, Group: in.Group,

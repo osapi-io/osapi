@@ -119,6 +119,7 @@ func inspectStep(
 			in.Image, err, strings.TrimSpace(out))
 	}
 	id, size, _ := strings.Cut(strings.TrimSpace(out), " ")
+	//nolint:errcheck // a size that is not a number is 0
 	n, _ := strconv.ParseInt(size, 10, 64)
 
 	return InspectResult{ID: id, Size: n}, nil

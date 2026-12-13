@@ -146,6 +146,7 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedDeploy() {
 		name        string
 		written     bool
 		rebuild     error
+		markErr     error
 		wantChanged bool
 		wantError   string
 	}{
@@ -154,6 +155,13 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedDeploy() {
 			written:   true,
 			rebuild:   errors.New("cannot link"),
 			wantError: "update-ca-certificates: cannot link",
+		},
+		{
+			name:      "when the rebuild fails and the record cannot be marked, it is both errors",
+			written:   true,
+			rebuild:   errors.New("cannot link"),
+			markErr:   errors.New("store down"),
+			wantError: "update-ca-certificates: cannot link\nstore down",
 		},
 		{
 			name:        "when the retry's write changes the marked record, it rebuilds",
@@ -180,7 +188,7 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedDeploy() {
 					Return([]byte("{}"), tc.rebuild)
 			}
 			if tc.rebuild != nil {
-				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
+				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, tc.markErr)
 			}
 
 			changed, err := s.writer().Deploy(
@@ -204,12 +212,19 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRemove() {
 	tests := []struct {
 		name      string
 		onDisk    bool
+		markErr   error
 		wantError string
 	}{
 		{
 			name:      "when the file is there, it is put back",
 			onDisk:    true,
 			wantError: "update-ca-certificates: cannot link, so " + caPath + " was put back",
+		},
+		{
+			name:      "when the file is there and cannot be put back, it is both errors",
+			onDisk:    true,
+			markErr:   errors.New("store down"),
+			wantError: "update-ca-certificates: cannot link\nstore down",
 		},
 		{
 			name:      "when the file cannot be read, it is not put back",
@@ -231,7 +246,7 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRemove() {
 				certificate.UpdateStepInput{Fresh: true},
 			).Return(nil, errors.New("cannot link"))
 			if tc.onDisk {
-				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, nil)
+				s.files.EXPECT().Write(gomock.Any(), marked()).Return(true, tc.markErr)
 			}
 
 			changed, err := s.writer().Remove(context.Background(), "internal-ca")
@@ -282,6 +297,7 @@ func (s *WriterPublicTestSuite) TestRetryAfterAFailedRecord() {
 			s.esc.EXPECT().Escalate(gomock.Any(), "certificate", "write", gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
 					w := in.(managedfile.WriteInput)
+					//nolint:errcheck // a file that is not there yet reads as empty
 					old, _ := s.fs.ReadFile(w.Path)
 					if string(old) == string(w.Content) {
 						return []byte(`{"changed":false}`), nil

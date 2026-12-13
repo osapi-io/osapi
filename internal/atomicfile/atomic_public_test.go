@@ -56,7 +56,7 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 	var job trace.Span
 	newFS := func() avfs.VFS {
 		vfs := memfs.New()
-		_ = vfs.MkdirAll("/etc/app", 0o755)
+		s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
 
 		return vfs
 	}
@@ -114,7 +114,7 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 			name: "a new file is written with the requested mode",
 			setupFS: func() avfs.VFS {
 				vfs := memfs.New()
-				_ = vfs.MkdirAll("/etc/app", 0o755)
+				s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
 
 				return vfs
 			},
@@ -135,8 +135,8 @@ func (s *AtomicPublicTestSuite) TestWrite() {
 			name: "an existing file is replaced rather than truncated",
 			setupFS: func() avfs.VFS {
 				vfs := memfs.New()
-				_ = vfs.MkdirAll("/etc/app", 0o755)
-				_ = vfs.WriteFile(target, []byte("listen 8080\n"), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
+				s.Require().NoError(vfs.WriteFile(target, []byte("listen 8080\n"), 0o644))
 
 				return vfs
 			},
@@ -306,7 +306,9 @@ const target = "/etc/app/app.conf"
 // withFile is a file system that has target.
 func withFile() avfs.VFS {
 	vfs := memfs.New()
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
+	//nolint:errcheck // memfs writes a file with no error
 	_ = vfs.WriteFile(target, []byte("x"), 0o644)
 
 	return vfs
@@ -435,9 +437,9 @@ func (s *AtomicPublicTestSuite) TestReplace() {
 			name: "when the file is there, it keeps its mode, owner and group",
 			setupFS: func() avfs.VFS {
 				vfs := memfs.New()
-				_ = vfs.MkdirAll("/etc/app", 0o755)
-				_ = vfs.WriteFile(target, []byte("listen 8080\n"), 0o640)
-				_ = vfs.Chown(target, 42, 43)
+				s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
+				s.Require().NoError(vfs.WriteFile(target, []byte("listen 8080\n"), 0o640))
+				s.Require().NoError(vfs.Chown(target, 42, 43))
 
 				return vfs
 			},
@@ -459,7 +461,7 @@ func (s *AtomicPublicTestSuite) TestReplace() {
 			name: "when the file is not there",
 			setupFS: func() avfs.VFS {
 				vfs := memfs.New()
-				_ = vfs.MkdirAll("/etc/app", 0o755)
+				s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
 
 				return vfs
 			},
@@ -471,7 +473,7 @@ func (s *AtomicPublicTestSuite) TestReplace() {
 			name: "when the path is a directory",
 			setupFS: func() avfs.VFS {
 				vfs := memfs.New()
-				_ = vfs.MkdirAll(target, 0o755)
+				s.Require().NoError(vfs.MkdirAll(target, 0o755))
 
 				return vfs
 			},
@@ -527,8 +529,10 @@ func failfsFailing(
 	failing avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
 
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,
@@ -551,7 +555,7 @@ func (s *AtomicPublicTestSuite) syncingFS(
 	err error,
 ) avfs.VFS {
 	vfs := memfs.New()
-	_ = vfs.MkdirAll("/etc/app", 0o755)
+	s.Require().NoError(vfs.MkdirAll("/etc/app", 0o755))
 	syncer := mocks.NewMockDirSyncer(gomock.NewController(s.T()))
 	syncer.EXPECT().SyncDir("/etc/app").Return(err)
 
@@ -570,8 +574,10 @@ func failfsWhen(
 	fails func(avfs.FnVFS, *failfs.FailParam) bool,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll("/etc/app", 0o755)
 
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,
@@ -594,9 +600,12 @@ func failingWith(
 	path string,
 ) avfs.VFS {
 	base := memfs.New()
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = base.MkdirAll("/etc/app", 0o755)
+	//nolint:errcheck // memfs writes a file with no error
 	_ = base.WriteFile(path, []byte("x\n"), 0o644)
 	vfs := failfs.New(base)
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		fn avfs.FnVFS,

@@ -101,6 +101,7 @@ func (s *SpanPublicTestSuite) TestRunCmd() {
 			s.SetupTest()
 			e := exec.New(slog.Default())
 
+			//nolint:errcheck // the row checks the span, with an error or with none
 			_, _ = e.RunCmd(context.Background(), tc.program, tc.args)
 
 			s.Require().Len(s.recorder.Ended(), 1)

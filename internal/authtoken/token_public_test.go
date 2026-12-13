@@ -129,13 +129,14 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "valid token",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.signingKey,
 					[]types.Role{types.RoleAdmin},
 					"test-subject",
 					nil,
 					nil,
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: s.keys,
@@ -150,13 +151,14 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "when an older key of the list signed the token, its key verifies it",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.oldKey,
 					[]types.Role{types.RoleRead},
 					"test-subject",
 					nil,
 					nil,
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: s.keys,
@@ -168,13 +170,14 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "when the key of the token is no longer in the list, the token is refused",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.oldKey,
 					[]types.Role{types.RoleRead},
 					"test-subject",
 					nil,
 					nil,
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: authtoken.Keys{s.signingKey},
@@ -190,8 +193,10 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 						ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 					},
 				}
-				t, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).
+				t, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).
 					SignedString([]byte(s.signingKey.Secret))
+				s.Require().NoError(err)
+
 				return t
 			},
 			signingKeys: s.keys,
@@ -201,10 +206,11 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "when the token has a target scope, it is in the claims",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.signingKey, []types.Role{types.RoleOperator}, "team-web", nil,
 					[]string{"group:web", "web-01"},
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: s.keys,
@@ -215,13 +221,14 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "when a target of the scope is _all, the token is refused",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.signingKey,
 					[]types.Role{types.RoleOperator},
 					"team-web",
 					nil,
 					[]string{"_all"},
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: s.keys,
@@ -231,13 +238,14 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 		{
 			name: "wrong signing key",
 			tokenFunc: func() string {
-				t, _ := s.token.Generate(
+				t, err := s.token.Generate(
 					s.signingKey,
 					[]types.Role{types.RoleRead},
 					"test-subject",
 					nil,
 					nil,
 				)
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: authtoken.Keys{
@@ -293,7 +301,8 @@ func (s *AuthTokenPublicTestSuite) TestValidate() {
 				}
 				token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 				token.Header["kid"] = s.signingKey.ID
-				t, _ := token.SignedString([]byte(s.signingKey.Secret))
+				t, err := token.SignedString([]byte(s.signingKey.Secret))
+				s.Require().NoError(err)
 				return t
 			},
 			signingKeys: s.keys,

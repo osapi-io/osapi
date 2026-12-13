@@ -52,7 +52,9 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // memfs makes a directory with no error
 	_ = vfs.MkdirAll(dir+"/"+bucket, 0o700)
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return fmt.Errorf("injected %v error", fn)
@@ -172,8 +174,10 @@ func (s *LocalStatePublicTestSuite) TestKVGet() {
 		{
 			name: "when the key has a record, it is the record",
 			setup: func(_ avfs.VFS, st *localstate.Store) {
-				_, _ = st.KVPut(context.Background(), bucket, "web-01.abc", []byte("one"))
-				_, _ = st.KVPut(context.Background(), bucket, "web-01.abc", []byte("two"))
+				_, err := st.KVPut(context.Background(), bucket, "web-01.abc", []byte("one"))
+				s.Require().NoError(err)
+				_, err = st.KVPut(context.Background(), bucket, "web-01.abc", []byte("two"))
+				s.Require().NoError(err)
 			},
 			key: "web-01.abc",
 			validateFunc: func(e jetstream.KeyValueEntry, err error) {
@@ -206,8 +210,8 @@ func (s *LocalStatePublicTestSuite) TestKVGet() {
 		{
 			name: "when the record is not JSON, it is an error",
 			setup: func(vfs avfs.VFS, _ *localstate.Store) {
-				_ = vfs.MkdirAll(dir+"/"+bucket, 0o700)
-				_ = vfs.WriteFile(dir+"/"+bucket+"/bad", []byte("nope"), 0o600)
+				s.Require().NoError(vfs.MkdirAll(dir+"/"+bucket, 0o700))
+				s.Require().NoError(vfs.WriteFile(dir+"/"+bucket+"/bad", []byte("nope"), 0o600))
 			},
 			key: "bad",
 			validateFunc: func(_ jetstream.KeyValueEntry, err error) {

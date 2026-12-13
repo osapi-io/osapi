@@ -22,6 +22,7 @@ package certificate
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -184,8 +185,10 @@ func (w *writer) Deploy(
 	if err := w.rebuild(ctx, nil); err != nil {
 		// The file stays as it was asked, and its record is marked: a retry
 		// with the same input then changes and rebuilds again.
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, w.files,
-			managedfile.MarkUnapplied(in))
+		if _, markErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, w.files,
+			managedfile.MarkUnapplied(in)); markErr != nil {
+			return false, errors.Join(err, markErr)
+		}
 
 		return false, err
 	}
@@ -224,7 +227,7 @@ func (w *writer) Remove(
 		}
 		// The file is put back with its record marked, so a retry removes
 		// it and rebuilds again.
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, w.files,
+		if _, markErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, w.files,
 			managedfile.MarkUnapplied(managedfile.UpdateInput{
 				Path:         path,
 				Content:      string(previous),
@@ -232,7 +235,9 @@ func (w *writer) Remove(
 				Metadata:     rec.Metadata,
 				Object:       rec.Metadata["object"],
 				ObjectSHA256: rec.ObjectSHA256,
-			}))
+			})); markErr != nil {
+			return false, errors.Join(err, markErr)
+		}
 
 		return false, fmt.Errorf("%w, so %s was put back", err, path)
 	}

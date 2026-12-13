@@ -62,6 +62,7 @@ func (r *reader) SetTimezone(
 	}
 	// gohai's timezone collector returns no error: a zone that it cannot
 	// read is empty, and an empty zone never matches a valid name.
+	//nolint:errcheck // see above
 	if current, _ := read(ctx, r.src); current.Timezone == name {
 		return false, nil
 	}

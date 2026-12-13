@@ -122,7 +122,9 @@ func checkRefused(
 	key string,
 ) error {
 	for _, r := range refused {
-		if ok, _ := path.Match(r, key); ok {
+		// A pattern that does not parse refuses the key: refused is a deny
+		// list, so an error must not let a key through.
+		if ok, err := path.Match(r, key); ok || err != nil {
 			return fmt.Errorf("%s: %w", key, errRefused)
 		}
 	}

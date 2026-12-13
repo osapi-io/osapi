@@ -165,6 +165,7 @@ func (s *ConfigPublicTestSuite) TestFromConfig() {
 				context.Background(), tc.cfg, keyDir, "agent.pki.key_dir", "metrics", p,
 			)
 			s.pendingFile = p.File()
+			//nolint:errcheck // a row with no pending entry has no file, which reads as empty
 			pending, _ := os.ReadFile(p.File())
 			tc.validateFunc(got, err, string(pending))
 		})
@@ -223,7 +224,10 @@ func writeCert(
 	t *testing.T,
 ) (string, string) {
 	t.Helper()
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tmpl := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject:      pkix.Name{CommonName: "localhost"},
@@ -238,8 +242,14 @@ func writeCert(
 		IsCA:                  true,
 		DNSNames:              []string{"localhost"},
 	}
-	der, _ := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
-	keyDER, _ := x509.MarshalPKCS8PrivateKey(key)
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	cert, keyFile := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
 	if err := os.WriteFile(
