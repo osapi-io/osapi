@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, and, for a host of the controller that runs osapi itself, external with the paths of its binary and its config; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, and, for a host of the controller that runs osapi itself, external with the paths of its binary and its config on the computer that runs apply; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -144,10 +144,11 @@ type Host struct {
 	External   *External         `yaml:"external"`
 }
 
-// External is the osapi of a host that the command does not install: the
-// absolute paths of its binary and of the config of its controller. The
-// command runs the token commands of the controller with them, with no
-// sudo.
+// External is the osapi of a host that the command does not install, which
+// runs on the computer that runs the command: the absolute paths of its
+// binary and of the config of its controller there. The command runs the
+// token commands of the controller with them on this computer, with no SSH
+// and no sudo.
 type External struct {
 	Binary string `yaml:"binary" validate:"required,startswith=/"`
 	Config string `yaml:"config" validate:"required,startswith=/"`

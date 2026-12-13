@@ -61,7 +61,8 @@ const adminSubject = "osapi-cluster-apply"
 // with a join token of one use on each other host. A host that has the
 // config of an agent gets the install again, with no join token: the build
 // of this run, and the values of the file. A host with external gets no
-// install. It gives the URL and a new admin token.
+// install and no SSH: its osapi runs on this computer. It gives the URL and
+// a new admin token.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -91,11 +92,15 @@ func Apply(
 	var controller *host
 	var updated, hosts []joined
 	for _, h := range f.ordered() {
-		sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
-		if err != nil {
-			return out, err
+		// osapi of an external host runs on this computer: apply runs there,
+		// and reaches it with no SSH.
+		sh := local
+		if h.External == nil {
+			if sh, err = dial(ctx, d, h.Address, f.SSH.User, key, via); err != nil {
+				return out, err
+			}
+			defer func() { _ = sh.Close() }()
 		}
-		defer func() { _ = sh.Close() }()
 		state, err := apply(ctx, f, st, h, sh, controller)
 		if err != nil {
 			return out, err

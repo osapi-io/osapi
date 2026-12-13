@@ -22,7 +22,10 @@ package cluster
 
 import (
 	"context"
+	"log/slog"
 	"time"
+
+	"github.com/osapi-io/osapi/internal/exec"
 )
 
 // SetWait sets how many times, and how often, a command asks again.
@@ -75,3 +78,26 @@ var (
 
 // Quote is quote, the command line of words, for a test.
 var Quote = quote
+
+// Local is the shell of this computer.
+var Local = local
+
+// NewLocal is the shell of this computer, with the logs of internal/exec
+// in logger.
+func NewLocal(
+	logger *slog.Logger,
+) Shell {
+	return localShell{exec: exec.New(logger)}
+}
+
+// SetLocal sets the shell of this computer.
+func SetLocal(
+	sh Shell,
+) {
+	local = sh
+}
+
+// ResetLocal puts back the shell of this computer.
+func ResetLocal() {
+	local = defaultLocal
+}
