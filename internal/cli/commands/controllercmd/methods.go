@@ -66,6 +66,7 @@ func Start(
 		return command.Running{}, err
 	}
 
+	//nolint:errcheck // the process stops: a flush that fails loses only its spans
 	return command.Then(r, func(ctx context.Context) { _ = stop(ctx) }), nil
 }
 

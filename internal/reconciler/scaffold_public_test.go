@@ -232,7 +232,7 @@ func (s *ScaffoldPublicTestSuite) TestScaffold() {
 				root := s.checkout(allGo)
 				dir := filepath.Join(root, "internal", "reconcilers")
 				s.Require().NoError(os.Chmod(dir, 0o555))
-				s.T().Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+				s.T().Cleanup(func() { s.NoError(os.Chmod(dir, 0o755)) })
 
 				return root
 			},
@@ -272,6 +272,7 @@ func renameFails(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(osfs.NewWithNoIdm())
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, p *failfs.FailParam) error {
 		if fn == avfs.FnRename && strings.HasSuffix(p.NewPath, suffix) {
 			return errors.New("injected rename error")

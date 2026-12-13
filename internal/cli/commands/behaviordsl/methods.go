@@ -395,6 +395,7 @@ func constraints(
 func pairs(
 	v any,
 ) string {
+	//nolint:errcheck // v is an output of a method, which always marshals
 	raw, _ := json.Marshal(v)
 	var list []json.RawMessage
 	if json.Unmarshal(raw, &list) == nil {
@@ -403,6 +404,7 @@ func pairs(
 			var x any
 			d := json.NewDecoder(strings.NewReader(string(item)))
 			d.UseNumber()
+			//nolint:errcheck // item is an element of JSON that Marshal wrote
 			_ = d.Decode(&x)
 			parts = append(parts, "["+pairs(x)+"]")
 		}
@@ -418,8 +420,10 @@ func pairs(
 	}
 	var parts []string
 	for dec.More() {
+		//nolint:errcheck // More said that the object has a next key
 		key, _ := dec.Token()
 		var val any
+		//nolint:errcheck // the value after a key of JSON that Marshal wrote decodes
 		_ = dec.Decode(&val)
 		parts = append(parts, fmt.Sprintf("%v=%v", key, val))
 	}
@@ -501,12 +505,15 @@ func OpenAPIGet(
 		return OpenAPIOutput{}, fmt.Errorf("the spec of %s does not build: %w", b.Name, err)
 	}
 	// The spec goes through JSON, so its keys are its json names.
+	//nolint:errcheck // a spec always marshals
 	raw, _ := json.Marshal(doc)
 	var tree any
+	//nolint:errcheck // raw is JSON that Marshal wrote
 	_ = json.Unmarshal(raw, &tree)
 	var out strings.Builder
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)
+	//nolint:errcheck // a tree of JSON values encodes to a strings.Builder
 	_ = enc.Encode(tree)
 
 	return OpenAPIOutput{Name: b.Name, YAML: out.String()}, nil

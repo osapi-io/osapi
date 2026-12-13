@@ -140,6 +140,7 @@ func (c *Client) WriteJobResponse(
 	}
 
 	// Marshal response (Response fields are always marshalable)
+	//nolint:errcheck // a response always marshals
 	responseJSON, _ := json.Marshal(response)
 
 	// Sign the response with the key of the agent.
@@ -315,6 +316,7 @@ func (c *Client) getAgent(
 		c.mergeFacts(ctx, &info)
 		c.overlayDrainState(ctx, &info)
 
+		//nolint:errcheck // an agent whose timeline does not read shows none
 		timeline, _ := c.GetAgentTimeline(ctx, reg.MachineID, reg.Hostname)
 		if len(timeline) > 0 {
 			info.Timeline = timeline
@@ -331,6 +333,7 @@ func (c *Client) getAgent(
 
 	for i := range agents {
 		if agents[i].Hostname == target {
+			//nolint:errcheck // an agent whose timeline does not read shows none
 			timeline, _ := c.GetAgentTimeline(ctx, agents[i].MachineID, target)
 			if len(timeline) > 0 {
 				agents[i].Timeline = timeline
@@ -568,6 +571,7 @@ func (c *Client) followHostname(
 		slog.String("old_hostname", was),
 		slog.String("new_hostname", reg.Hostname),
 	)
+	//nolint:errcheck // the timeline is a note: the rename is done
 	_ = c.WriteAgentTimelineEvent(ctx, reg.MachineID, reg.Hostname, "hostname_changed",
 		fmt.Sprintf("hostname changed from %s to %s", was, reg.Hostname))
 	// No request made this rename: the agent reported it, such as after a

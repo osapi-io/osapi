@@ -197,6 +197,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	ctx, span := opspan.Start(ctx, tracerName, "admission.enroll")
 	// failed is why the request is not stored, for the span.
 	var failed error
+	//nolint:errcheck // End returns failed, which the handler does not return
 	defer func() { _ = opspan.End(span, failed) }()
 	var req pki.EnrollmentRequest
 	if err := unmarshalFn(msg.Data, &req); err != nil {

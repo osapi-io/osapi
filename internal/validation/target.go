@@ -154,6 +154,7 @@ func RegisterTargetValidator(
 ) {
 	registerOnce.Do(func() {
 		// Cannot error: tag is non-empty and function is non-nil.
+		//nolint:errcheck // the tag is not empty and the function is not nil
 		_ = instance.RegisterValidationCtx("valid_target", validTarget)
 	})
 	// Reset cache so the new lister is used immediately.

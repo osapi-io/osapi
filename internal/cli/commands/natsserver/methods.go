@@ -68,11 +68,13 @@ func Start(
 
 	r, err := Components(ctx, d)
 	if err != nil {
+		//nolint:errcheck // the start failed: a flush that fails loses only its spans
 		_ = stop(ctx)
 
 		return command.Running{}, err
 	}
 
+	//nolint:errcheck // the process stops: a flush that fails loses only its spans
 	return command.Then(r, func(ctx context.Context) { _ = stop(ctx) }), nil
 }
 
