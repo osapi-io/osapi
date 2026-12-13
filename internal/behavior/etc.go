@@ -128,6 +128,7 @@ func opensEtc(
 	c *RootCall,
 ) bool {
 	for _, d := range c.ReadPaths {
+		//nolint:errcheck // a pattern that does not parse opens nothing: the unit keeps the allowlist of /etc
 		if ok, _ := path.Match(d, "/etc"); ok || d == "*" {
 			return true
 		}

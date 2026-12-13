@@ -446,10 +446,12 @@ func (a *Agent) handleJobMessage(
 
 	// Convert operation data to job.Request
 	// operationData came from json.Unmarshal, so Marshal always succeeds.
+	//nolint:errcheck // see above
 	operationJSON, _ := json.Marshal(operationData)
 
 	var jobRequest job.Request
 	// operationJSON is valid JSON, Unmarshal into a struct always succeeds.
+	//nolint:errcheck // see above
 	_ = json.Unmarshal(operationJSON, &jobRequest)
 
 	// Set the job ID and extract category/operation from operation data
@@ -747,6 +749,7 @@ func (a *Agent) handleJobMessage(
 	switch response.Status {
 	case types.AgentJobStatusPending:
 		if pj.Follows() == "" {
+			//nolint:errcheck // a change that is not marked is announced again by the reporter, which changes nothing
 			_ = a.pending.MarkAnnounced(jobKey)
 		}
 		if err := a.writeStatusEvent(

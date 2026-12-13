@@ -410,11 +410,13 @@ func (d *files) Interface(
 	ctx context.Context,
 	name string,
 ) definition {
+	//nolint:errcheck // see above
 	out, _ := d.exec.RunCmd(ctx, "netplan", []string{"status", "--format", "json"})
 	var status map[string]struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
 	}
+	//nolint:errcheck // see above
 	_ = json.Unmarshal([]byte(out), &status)
 	s := status[name]
 	// A definition that matches several interfaces, such as cloud-init's

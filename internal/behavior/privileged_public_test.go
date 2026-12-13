@@ -41,6 +41,10 @@ func TestPrivilegedPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(PrivilegedPublicTestSuite))
 }
 
+func (s *PrivilegedPublicTestSuite) TearDownSubTest() {
+	behavior.ResetRootOnlyReads()
+}
+
 // signalIn is the input of a step that signals a process.
 type signalIn struct {
 	PID    int    `json:"pid"`
@@ -389,8 +393,10 @@ type leakOut struct {
 func (s *PrivilegedPublicTestSuite) TestRootOnly() {
 	tests := []struct {
 		name string
-		path string
-		want bool
+		// rootOnly, when set, replaces RootOnlyReads.
+		rootOnly []string
+		path     string
+		want     bool
 	}{
 		{name: "when the path is the shadow file", path: "/etc/shadow", want: true},
 		{name: "when the path is the shadow file of the groups", path: "/etc/gshadow", want: true},
@@ -424,10 +430,19 @@ func (s *PrivilegedPublicTestSuite) TestRootOnly() {
 		{name: "when the path is a certificate of TLS", path: "/etc/ssl/certs/web.pem"},
 		{name: "when the path only starts with /root", path: "/rootfs/etc"},
 		{name: "when everyone can read the path", path: "/etc/passwd"},
+		{
+			name:     "when an entry does not parse, each path is refused",
+			rootOnly: []string{"/etc/[bad"},
+			path:     "/etc/passwd",
+			want:     true,
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.rootOnly != nil {
+				behavior.SetRootOnlyReads(tc.rootOnly)
+			}
 			s.Equal(tc.want, behavior.RootOnly(tc.path))
 		})
 	}

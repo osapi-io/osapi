@@ -101,6 +101,7 @@ func (a *Agent) applyConfig(
 	if cfg.LogLevel != "" {
 		// The controller refuses any other text, so a level that does not
 		// parse keeps the file's.
+		//nolint:errcheck // see above
 		_ = level.UnmarshalText([]byte(string(cfg.LogLevel)))
 	}
 

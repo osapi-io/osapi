@@ -147,6 +147,7 @@ func Digest(
 		var b strings.Builder
 		enc := json.NewEncoder(&b)
 		enc.SetEscapeHTML(false)
+		//nolint:errcheck // v is a value of JSON, and a write to a strings.Builder does not fail
 		_ = enc.Encode(v)
 		text = strings.TrimSuffix(b.String(), "\n")
 	}

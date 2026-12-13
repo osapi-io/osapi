@@ -52,7 +52,7 @@ func ServedCert(
 	conn config.NATSConnection,
 ) (cert []byte, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "pki.nats_cert.served")
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	opts, err := ConnectionOptions(conn, "osapi-nats-cert")
 	if err != nil {
 		return nil, err

@@ -104,7 +104,9 @@ func init() {
 	rootCmd.PersistentFlags().
 		StringP("osapi-file", "f", config.DefaultFile, "Path to config file; without one at the default path, osapi runs on the defaults")
 
+	//nolint:errcheck // the lines above make the flag
 	_ = viper.BindPFlag("debug", rootCmd.PersistentFlags().Lookup("debug"))
+	//nolint:errcheck // the lines above make the flag
 	_ = viper.BindPFlag("osapiFile", rootCmd.PersistentFlags().Lookup("osapi-file"))
 
 	// The environment is read before any command resolves its config file, so

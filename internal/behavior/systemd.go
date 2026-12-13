@@ -336,6 +336,7 @@ func declares(
 ) bool {
 	for _, list := range lists {
 		for _, d := range list {
+			//nolint:errcheck // a pattern that does not parse declares nothing: the path stays hidden
 			if ok, _ := path.Match(d, p); ok || d == "*" || d == p ||
 				strings.HasPrefix(d, p+"/") {
 				return true

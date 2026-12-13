@@ -56,23 +56,30 @@ func (s *AgentPublicTestSuite) renewSetup(
 	s.Require().NoError(m.LoadOrGenerate(context.Background()))
 	agent.SetAgentPKIManager(a, m)
 
-	acct, _ := nkeys.CreateAccount()
-	user, _ := nkeys.CreateUser()
-	userKey, _ := user.PublicKey()
-	seed, _ := user.Seed()
+	acct, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userKey, err := user.PublicKey()
+	s.Require().NoError(err)
+	seed, err := user.Seed()
+	s.Require().NoError(err)
 	uc := jwt.NewUserClaims(userKey)
 	if expiresIn > 0 {
 		uc.Expires = time.Now().Unix() + expiresIn
 	}
-	token, _ := uc.Encode(acct)
-	creds, _ := jwt.FormatUserConfig(token, seed)
+	token, err := uc.Encode(acct)
+	s.Require().NoError(err)
+	creds, err := jwt.FormatUserConfig(token, seed)
+	s.Require().NoError(err)
 	s.Require().NoError(avfs.WriteFile(s.appFs, "/pki/nats.creds", creds, 0o600))
 	fields := map[string]any{
 		"urls": []string{scheme + "://hub:4222"}, "namespace": "osapi",
 		"creds_file": "/pki/nats.creds",
 	}
 	maps.Copy(fields, join)
-	saved, _ := json.Marshal(fields)
+	saved, err := json.Marshal(fields)
+	s.Require().NoError(err)
 	s.Require().NoError(avfs.WriteFile(s.appFs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
 
 	return a, acct, userKey, m
@@ -89,7 +96,10 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 		if mod != nil {
 			mod(uc)
 		}
-		token, _ := uc.Encode(acct)
+		token, err := uc.Encode(acct)
+		if err != nil {
+			return nil, err
+		}
 
 		return json.Marshal(pki.JoinReply{NATS: pki.JoinNATS{JWT: token}})
 	}
@@ -139,16 +149,20 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 				// file.
 				s.Equal(natsclient.CredsAuth, calls[0].opts.Auth.AuthType)
 				s.Empty(calls[0].opts.Auth.CredsFile)
-				old, _ := jwt.ParseDecoratedJWT(calls[0].opts.Auth.Creds)
+				old, err := jwt.ParseDecoratedJWT(calls[0].opts.Auth.Creds)
+				s.Require().NoError(err)
 				oldClaims, err := jwt.DecodeUserClaims(old)
 				s.Require().NoError(err)
 				s.Equal(userKey, oldClaims.Subject)
 				s.Equal(userKey, calls[0].req.NATSUserKey)
 				s.Equal("m-1", calls[0].req.MachineID)
 				s.True(calls[0].req.Verify(m.PublicKey()))
-				creds, _ := avfs.ReadFile(s.appFs, "/pki/nats.creds")
-				token, _ := jwt.ParseDecoratedJWT(creds)
-				uc, _ := jwt.DecodeUserClaims(token)
+				creds, err := avfs.ReadFile(s.appFs, "/pki/nats.creds")
+				s.Require().NoError(err)
+				token, err := jwt.ParseDecoratedJWT(creds)
+				s.Require().NoError(err)
+				uc, err := jwt.DecodeUserClaims(token)
+				s.Require().NoError(err)
 				s.Equal("renewed", uc.Name)
 			},
 		},
@@ -237,8 +251,14 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			scheme:    "nats",
 			expiresIn: 60,
 			reply: func(acct nkeys.KeyPair, _ string) ([]byte, error) {
-				other, _ := nkeys.CreateUser()
-				pub, _ := other.PublicKey()
+				other, err := nkeys.CreateUser()
+				if err != nil {
+					return nil, err
+				}
+				pub, err := other.PublicKey()
+				if err != nil {
+					return nil, err
+				}
 
 				return signed(acct, pub, nil)
 			},
@@ -311,7 +331,8 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			if tt.seedless {
 				uc := jwt.NewUserClaims(userKey)
 				uc.Expires = time.Now().Unix() + 60
-				token, _ := uc.Encode(acct)
+				token, err := uc.Encode(acct)
+				s.Require().NoError(err)
 				creds = []byte(
 					"-----BEGIN NATS USER JWT-----\n" + token + "\n------END NATS USER JWT------\n",
 				)
@@ -327,7 +348,9 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 				nil,
 				func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, subject string, data []byte) ([]byte, error) {
 					call := renewCall{opts: opts, subject: subject}
-					_ = json.Unmarshal(data, &call.req)
+					if err := json.Unmarshal(data, &call.req); err != nil {
+						return nil, err
+					}
 					calls = append(calls, call)
 					if tt.reply == nil {
 						return nil, errors.New("no reply")

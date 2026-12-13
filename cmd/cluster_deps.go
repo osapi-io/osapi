@@ -56,6 +56,7 @@ func download(
 	if err != nil {
 		return nil, err
 	}
+	//nolint:errcheck // a close of a body that was read has nothing to tell
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", url, resp.Status)
@@ -67,6 +68,7 @@ func download(
 // clusterDeps are the Deps of osapi cluster apply: SSH to the hosts of the
 // file, with the known_hosts of the user.
 func clusterDeps() cluster.Deps {
+	//nolint:errcheck // with no home, a path under ~/ reads from /, and its read fails with that path
 	home, _ := os.UserHomeDir()
 
 	return cluster.Deps{

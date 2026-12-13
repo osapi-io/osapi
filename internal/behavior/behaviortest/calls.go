@@ -56,6 +56,7 @@ func directCalls(
 		return nil
 	}
 
+	//nolint:errcheck // the pattern is constant, which parses
 	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 	fset := token.NewFileSet()
 	var problems []string
@@ -70,6 +71,7 @@ func directCalls(
 		}
 		imports := map[string]string{}
 		for _, imp := range f.Imports {
+			//nolint:errcheck // the parser gives a quoted import path
 			p, _ := strconv.Unquote(imp.Path.Value)
 			local := path.Base(p)
 			if imp.Name != nil {

@@ -275,8 +275,10 @@ func Redact(
 	if t == nil || len(secret.Fields(t)) == 0 {
 		return in
 	}
+	//nolint:errcheck // an input of a method is a JSON type, which marshals and unmarshals again
 	data, _ := json.Marshal(in)
 	var fields any
+	//nolint:errcheck // an input of a method is a JSON type, which marshals and unmarshals again
 	_ = json.Unmarshal(data, &fields)
 
 	return fields

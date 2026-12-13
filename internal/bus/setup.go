@@ -130,6 +130,7 @@ func Setup(
 		return err
 	}
 	streamName := job.ApplyNamespaceToInfraName(namespace, cfg.Stream.Name)
+	//nolint:errcheck // checkDurations above parsed it
 	streamMaxAge, _ := time.ParseDuration(cfg.Stream.MaxAge)
 
 	discard := jetstream.DiscardOld
@@ -187,6 +188,7 @@ func Setup(
 		}
 	}
 
+	//nolint:errcheck // checkDurations above parsed it
 	dlqMaxAge, _ := time.ParseDuration(cfg.DLQ.MaxAge)
 	if err := nc.StreamCreateOrUpdate(ctx, jetstream.StreamConfig{
 		Name: streamName + "-DLQ",

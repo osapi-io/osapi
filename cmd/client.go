@@ -55,6 +55,7 @@ func endCommandTrace() {
 		commandSpan.End()
 	}
 	if tracerShutdown != nil {
+		//nolint:errcheck // the command ends, so spans that do not go have no caller to tell
 		_ = tracerShutdown(context.Background())
 	}
 }
