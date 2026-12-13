@@ -70,8 +70,8 @@ func (c *Client) WriteAgentTimelineEvent(
 
 	c.logger.Debug(
 		"wrote agent timeline event",
-		slog.String("hostname", hostname),
-		slog.String("event", event),
+		slog.String(keyHostname, hostname),
+		slog.String(keyEvent, event),
 		slog.String("key", key),
 	)
 

@@ -113,7 +113,7 @@ func exampleInputs(
 		}
 	}
 	for _, f := range fields(in) {
-		if f.Tag.Get("in") == "body" && f.Type.Kind() == reflect.Struct {
+		if f.Tag.Get("in") == inBody && f.Type.Kind() == reflect.Struct {
 			for _, bf := range fields(f.Type) {
 				add(bf)
 			}

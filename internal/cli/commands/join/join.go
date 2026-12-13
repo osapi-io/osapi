@@ -58,9 +58,9 @@ var Group = command.Register(command.Define(
 			"items.[id={out.id}].uses_left", 10, "items.[id={out.id}].labels.group", "web").
 		Example("--transport https").
 		Check("controller join token list", "", "items.[id={out.id}].uses_left", 1).
-		Fails("no expiry", CreateInput{Uses: 1, Transport: "nats"}).
-		Fails("a duration that is not one", CreateInput{Expires: "soon", Uses: 1, Transport: "nats"}).
-		Fails("no use", CreateInput{Expires: "1h", Uses: 0, Transport: "nats"}).
+		Fails("no expiry", CreateInput{Uses: 1, Transport: transportNATS}).
+		Fails("a duration that is not one", CreateInput{Expires: "soon", Uses: 1, Transport: transportNATS}).
+		Fails("no use", CreateInput{Expires: "1h", Uses: 0, Transport: transportNATS}).
 		Fails("no transport", CreateInput{Expires: "1h", Uses: 1}).
 		Fails("a transport that osapi does not have", CreateInput{Expires: "1h", Uses: 1, Transport: "ssh"}).
 		Audits("jointoken.create").

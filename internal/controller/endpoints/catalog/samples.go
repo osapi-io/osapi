@@ -24,6 +24,12 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The platforms of the samples.
+const (
+	platformDebian = "debian"
+	platformLinux  = "linux"
+)
+
 // sampleCatalog is the sample answer of the example, which the docs page of
 // the command shows as the CLI prints it: one behavior with one method, and
 // one of each other part.
@@ -33,7 +39,7 @@ var sampleCatalog = Response{
 		Title:     "Hostname",
 		Area:      "node",
 		Doc:       "The hostname of a host.",
-		Platforms: []string{"debian", "linux"},
+		Platforms: []string{platformDebian, platformLinux},
 		Uses:      []string{},
 		UsedBy:    []string{},
 		Methods: []Method{{
@@ -43,8 +49,8 @@ var sampleCatalog = Response{
 			HTTPMethod: "GET",
 			Path:       "/api/node/{hostname}/hostname",
 			Permission: types.PermHostnameRead,
-			Platforms:  []string{"debian", "linux"},
-			RunsOn:     []string{"debian", "linux"},
+			Platforms:  []string{platformDebian, platformLinux},
+			RunsOn:     []string{platformDebian, platformLinux},
 			Input:      "GetInput {}",
 			Output:     "GetOutput { hostname }",
 			Fields:     []Field{},
@@ -67,5 +73,5 @@ var sampleCatalog = Response{
 	},
 	StatusTones:  map[string]string{"ok": "ok", "failed": "err"},
 	CountTones:   map[string]string{"failed": "err"},
-	HostFamilies: []string{"debian", "rhel"},
+	HostFamilies: []string{platformDebian, "rhel"},
 }

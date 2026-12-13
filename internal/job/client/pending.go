@@ -80,7 +80,7 @@ func sendConfirm(
 		machineID,
 		job.PendingCategory,
 		job.OperationType(job.PendingCategory+"."+job.PendingConfirm),
-		map[string]string{"job_id": jobID},
+		map[string]string{keyJobID: jobID},
 	)
 
 	return err
@@ -215,8 +215,8 @@ func (c *Client) confirm(
 	err = opspan.End(span, err)
 	if err != nil {
 		c.logger.WarnContext(ctx, "a pending change was not confirmed",
-			slog.String("job_id", jobID),
-			slog.String("hostname", hostname),
+			slog.String(keyJobID, jobID),
+			slog.String(keyHostname, hostname),
 			slog.String("machine_id", resp.MachineID),
 			slog.String("error", err.Error()))
 		//nolint:errcheck // recordChange logs a failure
@@ -226,7 +226,7 @@ func (c *Client) confirm(
 		return
 	}
 	c.logger.InfoContext(ctx, "pending change confirmed",
-		slog.String("job_id", jobID), slog.String("hostname", hostname))
+		slog.String(keyJobID, jobID), slog.String(keyHostname, hostname))
 	//nolint:errcheck // recordChange logs a failure
 	_ = c.recordChange(ctx, audit.ActorSystem, "controller", "pending.confirm", jobID,
 		http.StatusOK, "the confirm of "+hostname+" was sent")

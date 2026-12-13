@@ -37,6 +37,14 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The values of the in tag of an input field: where the field comes from.
+const (
+	inPath  = "path"
+	inQuery = "query"
+	inForm  = "form"
+	inBody  = "body"
+)
+
 // bearer is the security scheme of every endpoint that is not public.
 const bearer = "BearerAuth"
 
@@ -207,7 +215,7 @@ func (b *builder) operation(
 	form := false
 	for _, f := range fields(m.In) {
 		switch in := f.Tag.Get("in"); in {
-		case "path", "query":
+		case inPath, inQuery:
 			s, err := b.ref(f.Type)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", f.Name, err)
@@ -215,7 +223,7 @@ func (b *builder) operation(
 			p := &openapi3.Parameter{
 				Name:        jsontag.Name(f),
 				In:          in,
-				Required:    in == "path" || validates(f, "required"),
+				Required:    in == inPath || validates(f, "required"),
 				Description: f.Tag.Get("doc"),
 			}
 			if p.Schema, err = constrained(s, f, false); err != nil {
@@ -237,7 +245,7 @@ func (b *builder) operation(
 			}
 			op.Parameters = append(op.Parameters, &openapi3.ParameterRef{Value: p})
 		default:
-			form = form || in == "form"
+			form = form || in == inForm
 			body = append(body, f)
 		}
 	}
@@ -318,7 +326,7 @@ func (b *builder) fail(
 func (b *builder) body(
 	fs []reflect.StructField,
 ) (*openapi3.SchemaRef, bool, error) {
-	if len(fs) == 1 && fs[0].Tag.Get("in") == "body" {
+	if len(fs) == 1 && fs[0].Tag.Get("in") == inBody {
 		s, err := b.ref(fs[0].Type)
 
 		return s, validates(fs[0], "required"), err
@@ -566,7 +574,7 @@ func (b *builder) field(
 		return b.ref(f.Type)
 	}
 	bytes := openapi3.NewBytesSchema()
-	if f.Tag.Get("in") == "form" {
+	if f.Tag.Get("in") == inForm {
 		bytes.Format = "binary"
 	}
 
@@ -597,7 +605,7 @@ func constrained(
 	}
 	// A path parameter is always given, so a default means nothing there:
 	// the CLI's default of a flag comes from the tag itself.
-	if d, ok := f.Tag.Lookup("default"); ok && f.Tag.Get("in") != "path" {
+	if d, ok := f.Tag.Lookup("default"); ok && f.Tag.Get("in") != inPath {
 		s.Value.Default = example(s.Value, d)
 	}
 	if _, err := rule.Apply(v, f.Type, target{s.Value}); err != nil {

@@ -22,10 +22,13 @@ package join
 
 import "time"
 
+// sampleID is the ID of the join token of the samples.
+const sampleID = "1a2b3c4d"
+
 // The outputs that the docs pages show.
 var (
 	sampleCreate = CreateOutput{
-		ID:        "1a2b3c4d",
+		ID:        sampleID,
 		Token:     "osapi_jt_1a2b3c4d.vC3m9...",
 		Join:      "tls://nats.example.com:4222?fp=SHA256%3A9f86d08...&ns=osapi&pass=...&token=osapi_jt_1a2b3c4d.vC3m9...&user=join",
 		ExpiresAt: time.Date(2026, 11, 25, 13, 0, 0, 0, time.UTC),
@@ -33,12 +36,12 @@ var (
 	}
 
 	sampleList = ListOutput{Items: []Row{{
-		ID:        "1a2b3c4d",
+		ID:        sampleID,
 		CreatedAt: time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC),
 		ExpiresAt: time.Date(2026, 11, 25, 13, 0, 0, 0, time.UTC),
 		UsesLeft:  1,
 		Labels:    map[string]string{"group": "web"},
 	}}}
 
-	sampleRevoke = RevokeOutput{ID: "1a2b3c4d"}
+	sampleRevoke = RevokeOutput{ID: sampleID}
 )

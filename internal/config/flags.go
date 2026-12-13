@@ -31,6 +31,12 @@ import (
 	"github.com/osapi-io/osapi/internal/wiring"
 )
 
+// The kinds of a key that take a number.
+const (
+	kindInt   = "int"
+	kindFloat = "float"
+)
+
 // FlagName is the flag that sets key: the key with its dots and
 // underscores as dashes, such as --agent-max-jobs for agent.max_jobs, as
 // OSAPI_AGENT_MAX_JOBS is its environment variable.
@@ -82,13 +88,13 @@ func AddFlag(
 ) {
 	usage := fmt.Sprintf("%s (%s)", strings.TrimSuffix(k.Doc, "."), k.Name)
 	switch k.Type {
-	case "int":
+	case kindInt:
 		d, _ := k.Default.(int)
 		fs.Int(name, d, usage)
 	case "bool":
 		d, _ := k.Default.(bool)
 		fs.Bool(name, d, usage)
-	case "float":
+	case kindFloat:
 		d, _ := k.Default.(float64)
 		fs.Float64(name, d, usage)
 	case "list":

@@ -349,7 +349,7 @@ func newMetricsProvider(
 						entry.MemBytes = reg.Process.RSSBytes
 					}
 					entry.SubComponents = convertSubComponents(reg.SubComponents)
-				case "controller", "nats":
+				case componentController, "nats":
 					var reg job.ComponentRegistration
 					if err := json.Unmarshal(kvEntry.Value(), &reg); err != nil {
 						skipped[key] = err

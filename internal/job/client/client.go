@@ -340,12 +340,12 @@ func (c *Client) publishAndWait(
 
 	// Store immutable job data in KV (same structure as CreateJob)
 	jobData := map[string]interface{}{
-		"id":        jobID,
-		"status":    types.JobStatusSubmitted,
-		"created":   createdTime,
-		"subject":   subject,
-		"target":    target,
-		"operation": operationData,
+		"id":         jobID,
+		keyStatus:    types.JobStatusSubmitted,
+		keyCreated:   createdTime,
+		keySubject:   subject,
+		keyTarget:    target,
+		keyOperation: operationData,
 	}
 
 	//nolint:errcheck // the data of a job is JSON values
@@ -362,7 +362,7 @@ func (c *Client) publishAndWait(
 	c.logger.DebugContext(
 		ctx, "kv.put",
 		slog.String("key", kvKey),
-		slog.String("job_id", jobID),
+		slog.String(keyJobID, jobID),
 	)
 
 	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
@@ -371,8 +371,8 @@ func (c *Client) publishAndWait(
 
 	c.logger.InfoContext(
 		ctx, "publishing job request",
-		slog.String("job_id", jobID),
-		slog.String("subject", subject),
+		slog.String(keyJobID, jobID),
+		slog.String(keySubject, subject),
 		slog.String("type", string(req.Type)),
 	)
 
@@ -437,8 +437,8 @@ func (c *Client) publishAndWait(
 
 			c.logger.InfoContext(
 				ctx, "received job response",
-				slog.String("job_id", jobID),
-				slog.String("status", string(response.Status)),
+				slog.String(keyJobID, jobID),
+				slog.String(keyStatus, string(response.Status)),
 			)
 			c.followRename(ctx, req, response)
 
@@ -480,12 +480,12 @@ func (c *Client) publishAndCollect(
 
 	// Store immutable job data in KV
 	jobData := map[string]interface{}{
-		"id":        jobID,
-		"status":    types.JobStatusSubmitted,
-		"created":   createdTime,
-		"subject":   subject,
-		"target":    target,
-		"operation": operationData,
+		"id":         jobID,
+		keyStatus:    types.JobStatusSubmitted,
+		keyCreated:   createdTime,
+		keySubject:   subject,
+		keyTarget:    target,
+		keyOperation: operationData,
 	}
 
 	//nolint:errcheck // the data of a job is JSON values
@@ -502,7 +502,7 @@ func (c *Client) publishAndCollect(
 	c.logger.DebugContext(
 		ctx, "kv.put",
 		slog.String("key", kvKey),
-		slog.String("job_id", jobID),
+		slog.String(keyJobID, jobID),
 	)
 
 	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
@@ -528,15 +528,15 @@ func (c *Client) publishAndCollect(
 		expectedHostnames = job.ExpectedAgentHostnames(agents, target)
 		c.logger.DebugContext(
 			ctx, "broadcast expected agent count",
-			slog.String("target", target),
+			slog.String(keyTarget, target),
 			slog.Int("expected_count", len(expectedHostnames)),
 		)
 	}
 
 	c.logger.InfoContext(
 		ctx, "publishing broadcast job request",
-		slog.String("job_id", jobID),
-		slog.String("subject", subject),
+		slog.String(keyJobID, jobID),
+		slog.String(keySubject, subject),
 		slog.String("type", string(req.Type)),
 	)
 
@@ -620,7 +620,7 @@ func (c *Client) publishAndCollect(
 			if verifyErr != nil {
 				c.logger.WarnContext(
 					ctx, "broadcast response verification failed",
-					slog.String("job_id", jobID),
+					slog.String(keyJobID, jobID),
 					slog.String("error", verifyErr.Error()),
 				)
 				// A refusal is the host's answer: it is a row, not a
@@ -639,9 +639,9 @@ func (c *Client) publishAndCollect(
 
 			c.logger.InfoContext(
 				ctx, "received broadcast response",
-				slog.String("job_id", jobID),
-				slog.String("hostname", hostname),
-				slog.String("status", string(response.Status)),
+				slog.String(keyJobID, jobID),
+				slog.String(keyHostname, hostname),
+				slog.String(keyStatus, string(response.Status)),
 			)
 			c.followRename(ctx, req, response)
 
@@ -684,8 +684,8 @@ func operation(
 	req *job.Request,
 ) map[string]interface{} {
 	op := map[string]interface{}{
-		"type": req.Operation,
-		"data": req.Data,
+		"type":  req.Operation,
+		keyData: req.Data,
 	}
 	if req.RequestedBy != "" {
 		op["requested_by"] = req.RequestedBy
@@ -759,7 +759,7 @@ func (c *Client) request(
 			// The agent reports the job as not sealed to it, and does
 			// not run it.
 			c.logger.WarnContext(ctx, "the job is not sealed to an agent with no encryption key",
-				slog.String("job_id", req.JobID),
+				slog.String(keyJobID, req.JobID),
 				slog.String("machine_id", a.MachineID))
 
 			continue

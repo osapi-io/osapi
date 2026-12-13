@@ -154,7 +154,7 @@ func (c *Client) refused(
 	if err := c.WriteStatusEvent(ctx, jobID, types.AgentJobStatusRefused, r.Hostname,
 		map[string]interface{}{"error": msg}); err != nil {
 		c.logger.WarnContext(ctx, "failed to record a refused result",
-			slog.String("job_id", jobID), slog.String("error", err.Error()))
+			slog.String(keyJobID, jobID), slog.String("error", err.Error()))
 	}
 	if _, seen := c.refusedSeen.LoadOrStore(r.MachineID, struct{}{}); !seen {
 		c.firstRefusal(ctx, r, msg)
@@ -175,7 +175,7 @@ func (c *Client) firstRefusal(
 ) {
 	if err := c.WriteAgentTimelineEvent(ctx, r.MachineID, r.Hostname, "refused", msg); err != nil {
 		c.logger.WarnContext(ctx, "failed to write a timeline event",
-			slog.String("event", "refused"), slog.String("error", err.Error()))
+			slog.String(keyEvent, "refused"), slog.String("error", err.Error()))
 	}
 	if c.auditLog == nil {
 		return
@@ -301,7 +301,7 @@ func (c *Client) followRename(
 	if err := c.agentKeyStore.RenameAgentKey(ctx, r.MachineID, out.Name); err != nil {
 		c.logger.WarnContext(ctx, "record the new hostname of a renamed host",
 			slog.String("machine_id", r.MachineID),
-			slog.String("hostname", out.Name),
+			slog.String(keyHostname, out.Name),
 			slog.String("error", err.Error()),
 		)
 

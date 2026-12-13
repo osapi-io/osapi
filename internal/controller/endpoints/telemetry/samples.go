@@ -22,30 +22,33 @@ package telemetry
 
 import "time"
 
+// sampleService is the service of the samples.
+const sampleService = "osapi-controller"
+
 // sampleTrace is the sample answer of the get example, which the docs page
 // of the command shows as the CLI prints it.
 var sampleTrace = TraceResponse{
 	TraceID:   "26e448c9dbe1c4a8d216a98c675079c9",
 	Started:   time.Date(2026, time.January, 15, 9, 58, 12, 0, time.UTC),
 	Duration:  "186ms",
-	Services:  []string{"osapi-controller", "osapi-agent"},
+	Services:  []string{sampleService, "osapi-agent"},
 	NATSCalls: 2,
 	NATSTime:  "4ms",
 	Spans: []TraceNode{
 		{
 			Name:     "PUT /api/node/{hostname}/sysctl/{key}",
-			On:       "osapi-controller",
+			On:       sampleService,
 			Duration: "186ms",
 			Status:   "ok",
 			Span: TraceSpan{
 				SpanID:     "a1b2c3d4e5f60718",
 				Name:       "PUT /api/node/{hostname}/sysctl/{key}",
-				Service:    "osapi-controller",
+				Service:    sampleService,
 				Kind:       "server",
 				StartTime:  time.Date(2026, time.January, 15, 9, 58, 12, 0, time.UTC),
 				DurationMs: 186,
 				Status:     "ok",
-				Attributes: map[string]string{"http.response.status_code": "200"},
+				Attributes: map[string]string{attrStatusCode: "200"},
 			},
 			Children: []TraceNode{{
 				Name: "behavior.sysctl.update", On: "web-01", Duration: "171ms", Status: "ok",

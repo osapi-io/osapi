@@ -57,7 +57,7 @@ func recordPrivilegedRoles(
 		if len(priv) == 0 {
 			continue
 		}
-		e := audit.Change(ctx, audit.ActorSystem, "controller", "role.load", string(name),
+		e := audit.Change(ctx, audit.ActorSystem, componentController, "role.load", string(name),
 			http.StatusOK, fmt.Sprintf("privileged=%v", priv))
 		if err := store.Write(ctx, e); err != nil {
 			log.WarnContext(ctx, "the audit entry of a privileged role was not written",

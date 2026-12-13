@@ -22,6 +22,13 @@ package health
 
 import "github.com/osapi-io/osapi/internal/natsconn"
 
+// The version, the uptime and the host of the samples.
+const (
+	sampleVersion = "v1.4.0"
+	sampleUptime  = "51h3m"
+	sampleHost    = "osapi-01"
+)
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
@@ -30,8 +37,8 @@ var (
 
 	sampleStatus = StatusResponse{
 		Status:  "ok",
-		Version: "v1.4.0",
-		Uptime:  "51h3m",
+		Version: sampleVersion,
+		Uptime:  sampleUptime,
 		Checks: []Check{
 			{Name: "nats", Status: "ok"},
 			{Name: "kv", Status: "ok"},
@@ -39,21 +46,21 @@ var (
 		Registry: []ComponentEntry{
 			{
 				Type:       "controller",
-				Hostname:   "osapi-01",
+				Hostname:   sampleHost,
 				Status:     "ok",
-				Age:        "51h3m",
+				Age:        sampleUptime,
 				CPUPercent: 1.2,
 				MemBytes:   52428800,
-				Version:    "v1.4.0",
+				Version:    sampleVersion,
 				Address:    "0.0.0.0:8080",
 				FIPS:       "off",
 				NATS:       &sampleNATS,
 			},
 			{
 				Type:     "nats",
-				Hostname: "osapi-01",
+				Hostname: sampleHost,
 				Status:   "ok",
-				Age:      "51h3m",
+				Age:      sampleUptime,
 				Version:  "2.11.4",
 				URL:      "nats://localhost:4222",
 				FIPS:     "off",
@@ -65,9 +72,9 @@ var (
 				Age:        "51h2m",
 				CPUPercent: 0.4,
 				MemBytes:   31457280,
-				Version:    "v1.4.0",
+				Version:    sampleVersion,
 				NATS: &natsconn.Connection{
-					ServerName: "osapi-01",
+					ServerName: sampleHost,
 					Addr:       "192.0.2.10:4222",
 				},
 			},
@@ -95,7 +102,7 @@ var (
 	sampleNATS = natsconn.Connection{
 		Configured: []string{"tls://localhost:4222"},
 		URL:        "tls://localhost:4222",
-		ServerName: "osapi-01",
+		ServerName: sampleHost,
 		ServerID:   "NAIW73FSLTWVL7QVSBFSL3JY6R5FOOLCAB2ZLOATNGI2BEGHKZAFB267",
 		Addr:       "127.0.0.1:4222",
 		Version:    "2.15.3",
