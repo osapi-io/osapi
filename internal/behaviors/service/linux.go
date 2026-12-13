@@ -68,7 +68,7 @@ func key(
 	name string,
 	kind string,
 ) string {
-	if kind == "socket" || kind == "timer" {
+	if kind == kindSocket || kind == kindTimer {
 		return name + "." + kind
 	}
 
@@ -78,6 +78,28 @@ func key(
 // Name is the name of this behavior, the behavior of a unit whose record
 // has no MetaBehavior.
 const Name = "service"
+
+// The kinds of a unit.
+const (
+	kindService = "service"
+	kindSocket  = "socket"
+	kindTimer   = "timer"
+)
+
+// The states of a unit that does not run.
+const (
+	stateDead   = "dead"
+	stateFailed = "failed"
+)
+
+// The actions on a unit, as systemctl takes them.
+const (
+	actStart   = "start"
+	actStop    = "stop"
+	actRestart = "restart"
+	actEnable  = "enable"
+	actDisable = "disable"
+)
 
 // MetaBehavior is the key of a unit's record that names the behavior that
 // deployed the unit, such as schedule. A record with no key is service's.
@@ -366,7 +388,7 @@ func (d *linux) stop(
 		return d.run(ctx, initsys.SystemdDisable(unit)[0])
 	}
 	if d.enabled(unit) {
-		if err := d.run(ctx, initsys.SystemdAct("disable", unit)); err != nil {
+		if err := d.run(ctx, initsys.SystemdAct(actDisable, unit)); err != nil {
 			return err
 		}
 	}
@@ -376,8 +398,8 @@ func (d *linux) stop(
 	}
 	for _, s := range list {
 		if s.Kind == kind && strings.HasPrefix(s.Name, base) && s.Name != base &&
-			s.State != "dead" && s.State != "failed" {
-			if err := d.run(ctx, initsys.SystemdAct("stop", s.Name+"."+kind)); err != nil {
+			s.State != stateDead && s.State != stateFailed {
+			if err := d.run(ctx, initsys.SystemdAct(actStop, s.Name+"."+kind)); err != nil {
 				return err
 			}
 		}
@@ -410,7 +432,7 @@ func (d *linux) Act(
 		return false, err
 	}
 
-	return action == "restart" || done(action, d.state(ctx, unit)), nil
+	return action == actRestart || done(action, d.state(ctx, unit)), nil
 }
 
 // done reports whether the service s is where action puts it. restart is
@@ -419,13 +441,13 @@ func done(
 	action string,
 	s Entry,
 ) bool {
-	active := s.State != "dead" && s.State != "failed"
+	active := s.State != stateDead && s.State != stateFailed
 
 	return map[string]bool{
-		"start":   active,
-		"stop":    !active,
-		"enable":  s.Enabled,
-		"disable": !s.Enabled,
+		actStart:   active,
+		actStop:    !active,
+		actEnable:  s.Enabled,
+		actDisable: !s.Enabled,
 	}[action]
 }
 
@@ -534,7 +556,7 @@ func (d *linux) running(
 		return true
 	}
 
-	return s.State != "dead" && s.State != "failed"
+	return s.State != stateDead && s.State != stateFailed
 }
 
 // run runs argv, a command of initsys, as root.

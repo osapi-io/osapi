@@ -20,6 +20,8 @@
 
 // Package ntp is the ntp behavior: the NTP servers that chrony uses, and
 // its sync status.
+//
+//nolint:goconst // the example data of the definition
 package ntp
 
 import (

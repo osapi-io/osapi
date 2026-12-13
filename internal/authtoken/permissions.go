@@ -53,6 +53,12 @@ func PermissionsOf(
 	return out
 }
 
+// healthRead is the permission to read the health of the controller.
+const healthRead Permission = "health:read"
+
+// verbRead is the verb of a permission that only reads.
+const verbRead = "read"
+
 // builtinPermissions are the permissions that no method declares:
 // health:read and trace:read, which endpoint groups name with Permission,
 // secret:use, which a request needs for each secret://<vault>/<key>
@@ -60,7 +66,7 @@ func PermissionsOf(
 // and marks AdminOnly: the one method that gives the value of a secret. An endpoint group's own permissions and a
 // behavior's come from their definitions.
 var builtinPermissions = []Permission{
-	"health:read",
+	healthRead,
 	"trace:read",
 	"secret:use",
 	"secret:reveal",
@@ -166,9 +172,9 @@ func Roles() []Role {
 // defines, not a verb: what an auditor and an observer read.
 var (
 	auditorPermissions = []Permission{
-		"audit:read", "trace:read", "job:read", "health:read", "catalog:read",
+		"audit:read", "trace:read", "job:read", healthRead, "catalog:read",
 	}
-	observerPermissions = []Permission{"health:read", "status:read", "agent:read", "catalog:read"}
+	observerPermissions = []Permission{healthRead, "status:read", "agent:read", "catalog:read"}
 )
 
 // Privileged are the permissions of perms that only the admin role grants
@@ -226,16 +232,16 @@ func RolePermissions(
 		return AllPermissions(), true
 	case types.RoleOperator:
 		grants = func(p Permission, verb string) bool {
-			return (verb == "read" || verb == "execute" || slices.Contains(operatorWrites, p)) &&
+			return (verb == verbRead || verb == "execute" || slices.Contains(operatorWrites, p)) &&
 				!AdminOnly(p)
 		}
 	case types.RoleAutomation:
 		// A secret goes into a write, so the role that writes uses one.
 		grants = func(p Permission, verb string) bool {
-			return (verb == "read" || verb == "write" || verb == "use") && !AdminOnly(p)
+			return (verb == verbRead || verb == "write" || verb == "use") && !AdminOnly(p)
 		}
 	case types.RoleRead:
-		grants = func(p Permission, verb string) bool { return verb == "read" && !AdminOnly(p) }
+		grants = func(p Permission, verb string) bool { return verb == verbRead && !AdminOnly(p) }
 	case types.RoleAuditor:
 		grants = func(p Permission, _ string) bool { return slices.Contains(auditorPermissions, p) }
 	case types.RoleObserver:

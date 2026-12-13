@@ -21,6 +21,8 @@
 // Package image is the image behavior: the Docker images of the host. It
 // reads them through gohai's docker collector, and pulls and removes them
 // with the docker CLI, on each platform where docker answers.
+//
+//nolint:goconst // the example data of the definition
 package image
 
 import (

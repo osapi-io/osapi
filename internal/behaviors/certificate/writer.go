@@ -80,10 +80,10 @@ func newWriter(
 			dir = d.Path
 		}
 	}
-	update := "update-ca-trust"
+	update := updateCATrust
 	switch h.Platform {
 	case behavior.PlatformDebian, behavior.PlatformSUSE:
-		update = "update-ca-certificates"
+		update = updateCACertificates
 	}
 
 	return &writer{
@@ -218,7 +218,7 @@ func (w *writer) Remove(
 	// links in /etc/ssl/certs of a local CA that is gone: Debian cleans them
 	// only when a CA was added or a system one turned off.
 	var args []string
-	if w.update == "update-ca-certificates" {
+	if w.update == updateCACertificates {
 		args = []string{"--fresh"}
 	}
 	if err := w.rebuild(ctx, args); err != nil {

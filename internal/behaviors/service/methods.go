@@ -92,7 +92,7 @@ func Start(
 	p Provider,
 	in StartInput,
 ) (Result, error) {
-	return act(ctx, p, "start", in.Name)
+	return act(ctx, p, actStart, in.Name)
 }
 
 // Stop stops a service that osapi manages.
@@ -101,7 +101,7 @@ func Stop(
 	p Provider,
 	in StopInput,
 ) (Result, error) {
-	return act(ctx, p, "stop", in.Name)
+	return act(ctx, p, actStop, in.Name)
 }
 
 // Restart restarts a service that osapi manages.
@@ -110,7 +110,7 @@ func Restart(
 	p Provider,
 	in RestartInput,
 ) (Result, error) {
-	return act(ctx, p, "restart", in.Name)
+	return act(ctx, p, actRestart, in.Name)
 }
 
 // Enable makes a service that osapi manages start at boot.
@@ -119,7 +119,7 @@ func Enable(
 	p Provider,
 	in EnableInput,
 ) (Result, error) {
-	return act(ctx, p, "enable", in.Name)
+	return act(ctx, p, actEnable, in.Name)
 }
 
 // Disable makes a service that osapi manages not start at boot.
@@ -128,5 +128,5 @@ func Disable(
 	p Provider,
 	in DisableInput,
 ) (Result, error) {
-	return act(ctx, p, "disable", in.Name)
+	return act(ctx, p, actDisable, in.Name)
 }
