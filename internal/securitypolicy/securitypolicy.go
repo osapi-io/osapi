@@ -23,7 +23,7 @@
 // the units of the root broker, the domain transitions of the programs that
 // osapi runs under NoNewPrivileges, and the domain and the profile of the
 // agent. One model of what the agent does gives both, so that the two
-// policies let the agent do the same things. Both are in complain mode.
+// policies let the agent do the same things. Both are in enforce mode.
 package securitypolicy
 
 import (
@@ -165,8 +165,8 @@ func SELinux(
 	if err != nil {
 		return "", err
 	}
-	b.WriteString("\n;; The domain of the agent, in complain mode: the kernel records each\n")
-	b.WriteString(";; access that the domain does not allow, and does not stop it.\n")
+	b.WriteString("\n;; The domain of the agent: the kernel refuses each access that the\n")
+	b.WriteString(";; domain does not allow, and records it.\n")
 	for _, l := range domain {
 		b.WriteString(l + "\n")
 	}
@@ -174,9 +174,9 @@ func SELinux(
 	return b.String(), nil
 }
 
-// AppArmor is the AppArmor profile of the agent for behaviors, in complain
-// mode: the kernel records each access that the profile does not allow,
-// and does not stop it.
+// AppArmor is the AppArmor profile of the agent for behaviors, in enforce
+// mode: the kernel refuses each access that the profile does not allow,
+// and records it.
 func AppArmor(
 	behaviors []*behavior.Behavior,
 	specs []collectors.Spec,
@@ -192,9 +192,9 @@ func AppArmor(
 	b.WriteString("abi <abi/3.0>,\n\ninclude <tunables/global>\n\n")
 	// attach_disconnected: the unit gives the agent its own mount
 	// namespace, where the path of a file of the host, such as the socket
-	// of the broker, is disconnected. AppArmor refuses such a path, also
-	// in complain mode, unless the profile attaches it to the root.
-	b.WriteString("profile " + Profile + " flags=(complain,attach_disconnected) {\n")
+	// of the broker, is disconnected. AppArmor refuses such a path, unless
+	// the profile attaches it to the root.
+	b.WriteString("profile " + Profile + " flags=(attach_disconnected) {\n")
 	b.WriteString("  include <abstractions/base>\n\n")
 	for _, l := range lines {
 		b.WriteString("  " + l + "\n")

@@ -462,15 +462,13 @@ func selinuxAgent(
 	}
 	slices.Sort(blocks)
 
-	// typepermissive lets the agent do what the domain does not allow, but
-	// not what other domains do to it. The domain and daemon attributes
-	// give systemd the signals to stop the agent and the journal the read
-	// of its /proc, as for each service of the policy.
-	lines := make([]string, 0, 5+len(blocks))
+	// The domain and daemon attributes give systemd the signals to stop
+	// the agent and the journal the read of its /proc, as for each service
+	// of the policy.
+	lines := make([]string, 0, 4+len(blocks))
 	lines = append(lines,
 		"(type osapi_agent_t)",
 		"(roletype system_r osapi_agent_t)",
-		"(typepermissive osapi_agent_t)",
 		"(optional osapi_agent_daemon"+
 			" (typeattributeset domain (osapi_agent_t))"+
 			" (typeattributeset daemon (osapi_agent_t)))",

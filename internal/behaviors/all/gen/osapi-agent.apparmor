@@ -5,7 +5,7 @@ abi <abi/3.0>,
 
 include <tunables/global>
 
-profile osapi-agent flags=(complain,attach_disconnected) {
+profile osapi-agent flags=(attach_disconnected) {
   include <abstractions/base>
 
   /**/.ssh/authorized_keys r,

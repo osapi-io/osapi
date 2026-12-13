@@ -73,7 +73,7 @@ const readProperties = "interface=org.freedesktop.DBus.Properties member={Get,Ge
 
 // busMethods are the methods of each service of D-Bus that the agent calls,
 // past its properties: the status reads of systemctl and the Describe of
-// networkctl. A call that is not here is a record in complain mode.
+// networkctl. The profile refuses a call that is not here.
 var busMethods = map[string][]string{
 	"org.freedesktop.network1": {"interface=org.freedesktop.network1.Manager member=Describe"},
 	"org.freedesktop.systemd1": {

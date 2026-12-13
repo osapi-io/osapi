@@ -12,8 +12,8 @@ the same release.
 
 The module also has the domain of the agent, and the AppArmor profile of the
 agent lets it do the same things. osapi writes both from the reads of its
-collectors and the programs of its behaviors. Both are in complain mode: the
-kernel records each access that they do not allow, and does not stop it.
+collectors and the programs of its behaviors. Both are in enforce mode: the
+kernel refuses each access that they do not allow, and records it.
 [The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi)
 tells more.
 

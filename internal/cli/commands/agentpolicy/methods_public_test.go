@@ -93,7 +93,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			name:     "the profile of the agent",
 			kind:     "apparmor",
 			wantName: "osapi-agent",
-			want:     "profile osapi-agent flags=(complain,attach_disconnected)",
+			want:     "profile osapi-agent flags=(attach_disconnected)",
 		},
 		{
 			name:     "the collectors fail",
