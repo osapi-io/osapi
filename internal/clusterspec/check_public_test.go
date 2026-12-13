@@ -110,13 +110,26 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			},
 		},
 		{
-			name: "when a host has no agent, and nats is not with the controller",
+			name: "when nats and the controller are on two hosts, it is valid",
+			change: func(sp *clusterspec.Spec) {
+				sp.Hosts[0].Roles = []clusterspec.HostRole{
+					clusterspec.RoleNATS,
+					clusterspec.RoleAgent,
+				}
+				sp.Hosts[1].Roles = []clusterspec.HostRole{
+					clusterspec.RoleController, clusterspec.RoleAgent,
+				}
+			},
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name: "when a host has no agent, and two hosts have nats",
 			change: func(sp *clusterspec.Spec) {
 				sp.Hosts[1].Roles = []clusterspec.HostRole{clusterspec.RoleNATS}
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "192.0.2.11 has no role agent")
-				s.ErrorContains(err, "192.0.2.11 has one of nats and controller")
+				s.ErrorContains(err, "2 hosts have the role nats, not one")
 			},
 		},
 		{
@@ -142,6 +155,24 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					"controller, and no agent")
 				s.ErrorContains(err, "192.0.2.10 is external, so it has no machine ID and no "+
 					"enabled list")
+			},
+		},
+		{
+			name: "when an external host has the controller and no nats, it needs nats",
+			change: func(sp *clusterspec.Spec) {
+				sp.Hosts[0] = clusterspec.Host{
+					Address: "hub.example.com", External: true,
+					Roles: []clusterspec.HostRole{clusterspec.RoleController},
+				}
+				sp.Hosts[1].Roles = []clusterspec.HostRole{
+					clusterspec.RoleNATS,
+					clusterspec.RoleAgent,
+				}
+				sp.Config.NATS, sp.Config.Controller = nil, nil
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "hub.example.com is external, so it has the roles nats and "+
+					"controller, and no agent")
 			},
 		},
 		{

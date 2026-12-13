@@ -55,7 +55,7 @@ func Check(
 	var problems []string
 	addresses := map[string]bool{}
 	machines := map[string]bool{}
-	controllers := 0
+	controllers, servers := 0, 0
 	platforms := map[Platform]bool{}
 	for _, b := range s.Binaries {
 		if !hex64.MatchString(b.SHA256) {
@@ -83,10 +83,8 @@ func Check(
 		if controller {
 			controllers++
 		}
-		if controller != slices.Contains(h.Roles, RoleNATS) {
-			problems = append(problems, fmt.Sprintf(
-				"hosts: %s has one of nats and controller: they are on one host "+
-					"until osapi-io/osapi#1991", h.Address))
+		if slices.Contains(h.Roles, RoleNATS) {
+			servers++
 		}
 		for _, n := range h.Enabled {
 			if behavior.Lookup(n) == nil {
@@ -95,9 +93,14 @@ func Check(
 			}
 		}
 	}
+	// One NATS server and one controller, on one host or on two.
 	if controllers != 1 {
 		problems = append(problems,
 			fmt.Sprintf("hosts: %d hosts have the role controller, not one", controllers))
+	}
+	if servers != 1 {
+		problems = append(problems,
+			fmt.Sprintf("hosts: %d hosts have the role nats, not one", servers))
 	}
 	// Nothing writes the config of a component that runs with no agent.
 	if external && len(s.Config.Controller)+len(s.Config.NATS) > 0 {
@@ -154,7 +157,7 @@ func externalProblems(
 	controller bool,
 ) []string {
 	var problems []string
-	if !controller || slices.Contains(h.Roles, RoleAgent) {
+	if !controller || !slices.Contains(h.Roles, RoleNATS) || slices.Contains(h.Roles, RoleAgent) {
 		problems = append(problems, fmt.Sprintf("hosts: %s is external, so it has the roles "+
 			"nats and controller, and no agent", h.Address))
 	}

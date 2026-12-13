@@ -25,6 +25,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -55,6 +56,7 @@ import (
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/safefile"
+	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // pingRange is the parameter that names the groups that may open an ICMP
@@ -574,10 +576,30 @@ func (r *run) controller(
 	if err != nil {
 		return err
 	}
+	// A host with no NATS gets the secrets of the controller in the input,
+	// which the job sealed to the key of its agent.
+	if !creds && !in.NATSAuth.IsZero() {
+		if err := r.remoteCredentials(ctx, in.NATSAuth.Reveal()); err != nil {
+			return err
+		}
+		creds = true
+	}
+	if err := r.secretFile(ctx, config.DefaultVaultKeyFile, in.VaultKey); err != nil {
+		return err
+	}
+	if err := r.secretFile(ctx, filepath.Join(ControllerKeyDir, config.SigningKeyFile),
+		in.SigningKey); err != nil {
+		return err
+	}
+	fresh := controllerConfig(creds, in.URL, in.tracing())
+	if in.NATSURL != "" {
+		if fresh, err = r.remoteNATS(ctx, fresh, in.NATSURL, in.NATSCA); err != nil {
+			return err
+		}
+	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
-	cfg, err := r.l.managed(ctx, in, Controller, controllerConfig(creds, in.URL, in.tracing()),
-		in.ControllerKeys, "controller.nats")
+	cfg, err := r.l.managed(ctx, in, Controller, fresh, in.ControllerKeys, "controller.nats")
 	if err != nil {
 		return err
 	}
@@ -586,6 +608,97 @@ func (r *run) controller(
 	}
 
 	return r.controllerKey(ctx)
+}
+
+// remoteCredentials writes each file of text, a JSON object of each file of
+// nats-auth and its content, in the copy of the credentials of NATS that
+// the controller uses, as credentials copies them on the host of NATS. A
+// file that is not one of nats-auth, and an object with no credentials of
+// the controller, are an invalid input.
+func (r *run) remoteCredentials(
+	ctx context.Context,
+	text string,
+) error {
+	var files map[string]string
+	if err := json.Unmarshal([]byte(text), &files); err != nil {
+		return fmt.Errorf("%w: nats_auth is not a JSON object of files: %w",
+			behavior.ErrInvalid, err)
+	}
+	for name := range files {
+		if !slices.Contains(credentials, name) {
+			return fmt.Errorf("%w: nats_auth has %s, which is no file of nats-auth",
+				behavior.ErrInvalid, name)
+		}
+	}
+	if files[controllerCreds] == "" {
+		return fmt.Errorf("%w: nats_auth has no %s", behavior.ErrInvalid, controllerCreds)
+	}
+	for _, name := range credentials {
+		if err := r.secretFile(ctx, filepath.Join(controllerAuth, name),
+			secret.Value(files[name])); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// secretFile writes v, a secret, at path, as the copy of the credentials of
+// NATS: mode 0640, the controller its owner and the admin group its group.
+// Its step has the fingerprint of v, and no record has v. An empty v
+// writes nothing.
+func (r *run) secretFile(
+	ctx context.Context,
+	path string,
+	v secret.Value,
+) error {
+	if v.IsZero() {
+		return nil
+	}
+	data := []byte(v.Reveal())
+	if _, err := r.file(ctx, fileItem{
+		path: path, body: data, mode: "0640", owner: initsys.ControllerUser, group: Admin,
+	}); err != nil {
+		return err
+	}
+	sum := sha256.Sum256(data)
+	r.result.Steps[len(r.result.Steps)-1].Fingerprint = hex.EncodeToString(sum[:])[:16]
+
+	return nil
+}
+
+// natsCAFile is where a controller on a host with no NATS keeps the
+// certificate of NATS that it trusts, its ca_file.
+var natsCAFile = filepath.Join(ControllerKeyDir, "nats-ca.pem")
+
+// remoteNATS is f, the config of the controller, with its connection to the
+// NATS of url, on another host: url as its one URL, TLS for tls://, and as
+// its ca_file the certificate ca, which it writes, when there is one.
+func (r *run) remoteNATS(
+	ctx context.Context,
+	f fileItem,
+	url string,
+	ca string,
+) (fileItem, error) {
+	tls := map[string]any{"enabled": strings.HasPrefix(url, "tls://")}
+	if ca != "" {
+		if _, err := r.file(ctx, fileItem{
+			path: natsCAFile, body: []byte(ca), mode: "0644",
+			owner: initsys.ControllerUser, group: initsys.ControllerUser,
+		}); err != nil {
+			return f, err
+		}
+		tls["ca_file"] = natsCAFile
+	}
+	out := map[string]any{}
+	// A new config marshals with no error, and parses again.
+	_ = yaml.Unmarshal(f.body, &out)
+	setKey(out, []string{"controller", "nats", "urls"}, []any{url})
+	setKey(out, []string{"controller", "nats", "tls"}, tls)
+	body, _ := yaml.Marshal(out)
+	f.body = comment(body)
+
+	return f, nil
 }
 
 // controllerKey copies the public key of the controller to the key

@@ -100,9 +100,22 @@ type InstallUpdateInput struct {
 	// not only when the host has none.
 	Managed bool `json:"managed,omitempty"`
 
+	// For a host of the controller with no NATS: the credentials of NATS that the
+	// controller uses, as a JSON object of each file of nats-auth and its content.
+	// A secret: a reference, secret://<vault>/<key>, or the value.
+	NATSAuth string `json:"nats_auth,omitempty"`
+
+	// For a host of the controller with no NATS: the PEM certificate of NATS that
+	// the controller trusts.
+	NATSCa string `json:"nats_ca,omitempty"`
+
 	// With managed, the keys of the config of NATS, by their names in osapi
 	// config, each with its value as text.
 	NATSKeys map[string]string `json:"nats_keys,omitempty"`
+
+	// For a host of the controller with no NATS: where the controller reaches
+	// NATS, such as tls://nats.example.com:4222.
+	NATSURL string `json:"nats_url,omitempty"`
 
 	// The object of the new osapi binary, from osapi client file upload, which the
 	// install copies to binary first.
@@ -118,6 +131,11 @@ type InstallUpdateInput struct {
 	// The SHA-256 of the object, which the install checks as root before the copy;
 	// give it with object.
 	SHA256 string `json:"sha256,omitempty"`
+
+	// For a host of the controller with no NATS: the key that signs and checks
+	// each token of the API. A secret: a reference, secret://<vault>/<key>, or the
+	// value.
+	SigningKey string `json:"signing_key,omitempty"`
 
 	// The OTLP endpoint, host:port, that each component sends its traces to, in
 	// the new config of NATS and of the controller and in the config of the agent.
@@ -139,6 +157,10 @@ type InstallUpdateInput struct {
 	// Where a person reaches the API and the UI of the controller, in the new
 	// config of the controller.
 	URL string `json:"url,omitempty"`
+
+	// For a host of the controller with no NATS: the key of the default vault of
+	// the controller. A secret: a reference, secret://<vault>/<key>, or the value.
+	VaultKey string `json:"vault_key,omitempty"`
 }
 
 // Update is the operation PutNodeInstall: install osapi on the host.

@@ -327,6 +327,21 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
 			AgentKeys: manyKeys(),
 		}, "max").
+		Fails("A NATS URL that is not a URL", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", NATSURL: "nats",
+		}, "url").
+		Fails("A NATS URL that is not nats:// or tls://", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
+			NATSURL: "https://nats.example.com",
+		}, "startswith").
+		Fails("A NATS URL over 2048 characters", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
+			NATSURL: "tls://nats.example.com/" + strings.Repeat("a", 2048),
+		}, "max").
+		Fails("A certificate of NATS over 16 KiB", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
+			NATSCA: strings.Repeat("a", 16385),
+		}, "max").
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Object: strings.Repeat("a", 256), SHA256: newSum,
