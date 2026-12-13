@@ -55,7 +55,7 @@ func networkManager(
 	e host.Exec,
 ) program {
 	load := step{"nmcli connection load", func(ctx context.Context, path string) (string, error) {
-		out, err := e.RunPrivilegedCmd(ctx, "nmcli", []string{"connection", "load", path})
+		out, err := e.RunPrivilegedCmd(ctx, "nmcli", []string{nmcliConnection, "load", path})
 		// nmcli exits 0 when NetworkManager refuses the keyfile, and says so.
 		if err == nil && strings.Contains(out, "Could not load file") {
 			err = errNotLoaded
@@ -68,7 +68,7 @@ func networkManager(
 			ctx,
 			"nmcli",
 			[]string{
-				"connection",
+				nmcliConnection,
 				"up",
 				"id",
 				strings.TrimSuffix(filepath.Base(path), ".nmconnection"),
@@ -116,9 +116,9 @@ func KeyfileOf(
 // dummyBase is the base of a dummy that osapi makes, which has no profile
 // before osapi's.
 var dummyBase = base{
-	Type: "dummy",
+	Type: kindDummy,
 	IPv4: ipConfig{Method: "disabled"},
-	IPv6: ipConfig{Method: "ignore"},
+	IPv6: ipConfig{Method: methodIgnore},
 }
 
 // DummyKeyfile is the keyfile of osapi of a dummy that osapi made, with the
@@ -297,7 +297,7 @@ func (d *linux) base(
 	out, err := d.exec.RunCmd(
 		ctx,
 		"nmcli",
-		[]string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", name},
+		[]string{"-t", "-f", "GENERAL.CON-UUID", "device", nmcliShow, name},
 	)
 	id := fieldsOf(out)["GENERAL.CON-UUID"]
 	if err != nil || id == "" {
@@ -345,7 +345,7 @@ func (d *linux) base(
 		}
 		*c = ipConfig{
 			Method: f[0], Addresses: list(f[1], ", "), Gateway: f[2],
-			DNS: list(f[3], ","), DNSSearch: list(f[4], ","), IgnoreAutoDNS: f[5] == "yes",
+			DNS: list(f[3], ","), DNSSearch: list(f[4], ","), IgnoreAutoDNS: f[5] == nmcliYes,
 			Routes: routes,
 		}
 	}
@@ -357,22 +357,22 @@ func (d *linux) base(
 // nmcli gives it.
 var kinds = map[string]string{
 	"802-3-ethernet": "ethernet",
-	"dummy":          "dummy",
-	"bridge":         "bridge",
-	"bond":           "bond",
-	"vlan":           "vlan",
+	kindDummy:        kindDummy,
+	kindBridge:       kindBridge,
+	kindBond:         kindBond,
+	kindVLAN:         kindVLAN,
 }
 
 // kindFields are the settings of a bridge, a bond and a VLAN that the
 // profile of osapi keeps: it replaces the base on the interface, so it takes
 // the settings of the kind with the IP config.
 var kindFields = map[string][]string{
-	"bridge": {
+	kindBridge: {
 		"bridge.stp", "bridge.priority", "bridge.forward-delay", "bridge.hello-time",
 		"bridge.max-age", "bridge.ageing-time",
 	},
-	"bond": {"bond.options"},
-	"vlan": {"vlan.parent", "vlan.id"},
+	kindBond: {"bond.options"},
+	kindVLAN: {"vlan.parent", "vlan.id"},
 }
 
 // values are the values of fields of the profile id, one for each field.
@@ -385,7 +385,7 @@ func (d *linux) values(
 	fields []string,
 ) ([]string, error) {
 	out, err := d.exec.RunCmd(ctx, "nmcli",
-		[]string{"-t", "-f", strings.Join(fields, ","), "connection", "show", "uuid", id})
+		[]string{"-t", "-f", strings.Join(fields, ","), nmcliConnection, nmcliShow, "uuid", id})
 	if err != nil {
 		return nil, err
 	}
@@ -432,7 +432,7 @@ func (d *linux) settings(
 	}
 	out := map[string]string{}
 	switch t {
-	case "bond":
+	case kindBond:
 		// An option can hold a list, such as the addresses of
 		// arp_ip_target: an item with no = goes on with the option before.
 		key := ""
@@ -446,7 +446,7 @@ func (d *linux) settings(
 			key = k
 			out[key] = val
 		}
-	case "vlan":
+	case kindVLAN:
 		parent := v[0]
 		// A parent that the base names by the UUID of its profile goes by
 		// its interface name: a profile of osapi on the parent then keeps
@@ -465,13 +465,13 @@ func (d *linux) settings(
 		for i, f := range fields {
 			if v[i] != "" {
 				out[strings.TrimPrefix(f, "bridge.")] = cmp.Or(
-					map[string]string{"yes": "true", "no": "false"}[v[i]],
+					map[string]string{nmcliYes: "true", "no": "false"}[v[i]],
 					v[i],
 				)
 			}
 		}
 	}
-	if t == "bridge" || t == "bond" {
+	if t == kindBridge || t == kindBond {
 		if err := d.portsByName(ctx, name, id, t); err != nil {
 			return nil, err
 		}
@@ -493,7 +493,7 @@ func (d *linux) portsByName(
 	out, err := d.exec.RunCmd(
 		ctx,
 		"nmcli",
-		[]string{"-t", "-f", "UUID", "connection", "show", "--active"},
+		[]string{"-t", "-f", "UUID", nmcliConnection, nmcliShow, "--active"},
 	)
 	if err != nil {
 		return fmt.Errorf("read the active profiles: %w", err)
@@ -601,7 +601,7 @@ func typeOf(
 	t types.InterfaceType,
 ) string {
 	if t == types.InterfaceDummy {
-		return "dummy"
+		return kindDummy
 	}
 
 	return "ethernet"
@@ -644,7 +644,7 @@ func parseKeyfile(
 
 // noDNS are the methods of a family that NetworkManager does not configure:
 // it refuses a profile with a DNS server or a search domain of that family.
-var noDNS = map[string]bool{"disabled": true, "ignore": true}
+var noDNS = map[string]bool{"disabled": true, methodIgnore: true}
 
 // render is the keyfile of the profile of the interface name: the base, then
 // each part over it. Its UUID comes from its name, so the same parts give the
@@ -658,11 +658,11 @@ func (p profile) render(
 	if c := p.Config; c != nil {
 		// ethernet is an interface that the host has: a bridge stays a bridge.
 		if c.Type == types.InterfaceDummy {
-			t = "dummy"
+			t = kindDummy
 		}
 		a4, a6 := byFamily(c.Addresses)
 		v4.Method, v4.Addresses, v4.Gateway = methodOf(c.DHCP4, a4, "disabled"), a4, c.Gateway4
-		v6.Method, v6.Addresses, v6.Gateway = methodOf(c.DHCP6, a6, "ignore"), a6, c.Gateway6
+		v6.Method, v6.Addresses, v6.Gateway = methodOf(c.DHCP6, a6, methodIgnore), a6, c.Gateway6
 		mtu, mac, wol = cmp.Or(c.MTU, mtu), cmp.Or(c.MACAddress, mac), c.WakeOnLAN
 	}
 	if dns := p.DNS; dns != nil {

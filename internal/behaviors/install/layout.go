@@ -86,6 +86,29 @@ const Admin = "osapi-admin"
 // header is the comment at the top of each file that the install writes.
 var header = []string{"Written by osapi install."}
 
+// The words of the osapi command that a unit of the install runs.
+const (
+	cmdNATS       = "nats"
+	cmdController = "controller"
+	cmdAgent      = "agent"
+	cmdStart      = "start"
+	cmdRescue     = "rescue"
+)
+
+// The keys of the configs that the install writes, which more than one
+// config has.
+const (
+	cfgKeyDir  = "key_dir"
+	cfgEnabled = "enabled"
+	cfgAgent   = "agent"
+)
+
+// The kinds of a unit of the install, as the service behavior lists them.
+const (
+	unitService = "service"
+	unitSocket  = "socket"
+)
+
 // The names of the services, as the service behavior takes them: without
 // the prefix osapi-.
 const (
@@ -176,8 +199,11 @@ const controllerPub = "controller.pub"
 // controller uses.
 var controllerAuth = filepath.Join(ControllerDir, "nats-auth")
 
+// superuser is the owner and the group of what only root changes.
+const superuser = "root"
+
 // root is the directory above the state of each component.
-var root = dir{path: StateDir, mode: "0755", owner: "root", group: "root"}
+var root = dir{path: StateDir, mode: "0755", owner: superuser, group: superuser}
 
 // natsDirs are the directories of NATS. A client on this host passes
 // through the state, the key directory and the directory of the
@@ -224,8 +250,8 @@ func agentDirs() []dir {
 		root,
 		{AgentDir, "0711", u, u},
 		{AgentKeyDir, "2750", u, Admin},
-		{filepath.Dir(rescue.RescueDir), "0711", "root", "root"},
-		{filepath.Dir(privileged.EnabledPath), "0755", "root", "root"},
+		{filepath.Dir(rescue.RescueDir), "0711", superuser, superuser},
+		{filepath.Dir(privileged.EnabledPath), "0755", superuser, superuser},
 	}
 }
 
@@ -238,7 +264,7 @@ func natsConfig(
 	url string,
 	t tracing,
 ) fileItem {
-	server := map[string]any{"store_dir": NATSStoreDir, "key_dir": NATSKeyDir}
+	server := map[string]any{"store_dir": NATSStoreDir, cfgKeyDir: NATSKeyDir}
 	if u := natsURL(url); u != "" {
 		server["url"] = u
 		server["host"] = "0.0.0.0"
@@ -278,13 +304,13 @@ func controllerConfig(
 	t tracing,
 ) fileItem {
 	join := map[string]any{}
-	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
+	controller := map[string]any{"pki": map[string]any{cfgKeyDir: ControllerKeyDir}}
 	if url != "" {
 		// An https URL turns on TLS: the controller makes its self-signed
 		// certificate with the host of the URL as a name.
 		api := map[string]any{"url": url}
 		if strings.HasPrefix(url, "https://") {
-			api["tls"] = map[string]any{"enabled": true}
+			api["tls"] = map[string]any{cfgEnabled: true}
 		}
 		controller["api"] = api
 		controller["ui"] = map[string]any{"url": url}
@@ -345,9 +371,9 @@ func (t tracing) into(
 	if t.endpoint == "" {
 		return cfg
 	}
-	trace := map[string]any{"enabled": true, "exporter": "otlp", "otlp_endpoint": t.endpoint}
+	trace := map[string]any{cfgEnabled: true, "exporter": "otlp", "otlp_endpoint": t.endpoint}
 	if t.tls || t.serverName != "" || t.caFile != "" {
-		tls := map[string]any{"enabled": t.tls}
+		tls := map[string]any{cfgEnabled: t.tls}
 		if t.serverName != "" {
 			tls["server_name"] = t.serverName
 		}
@@ -370,11 +396,11 @@ func agentConfig(
 	labels map[string]string,
 	t tracing,
 ) fileItem {
-	agent := map[string]any{"join": join, "pki": map[string]any{"key_dir": AgentKeyDir}}
+	agent := map[string]any{"join": join, "pki": map[string]any{cfgKeyDir: AgentKeyDir}}
 	if len(labels) > 0 {
 		agent["labels"] = labels
 	}
-	cfg := t.into(map[string]any{"agent": agent})
+	cfg := t.into(map[string]any{cfgAgent: agent})
 	out, _ := yaml.Marshal(cfg)
 
 	return fileItem{
@@ -387,7 +413,7 @@ func agentConfig(
 // its input. In a config that the host has, each key gets the value of a new
 // config, or goes away when a new config has none. The other keys stay,
 // such as the join string, the key directory and the NATS settings.
-var owned = [][]string{{"agent", "labels"}, {"telemetry", "tracing"}}
+var owned = [][]string{{cfgAgent, "labels"}, {"telemetry", "tracing"}}
 
 // valueAt is the value at path in m, or nil.
 func valueAt(
@@ -442,7 +468,7 @@ func natsUnits(
 ) []unit {
 	return []unit{{natsUnit, initsys.SystemdUnit(initsys.Service{
 		Name: "osapi-" + natsUnit, Description: "osapi NATS server",
-		Args:    []string{bin, "-f", NATSConfig, "nats", "start"},
+		Args:    []string{bin, "-f", NATSConfig, cmdNATS, cmdStart},
 		Header:  header,
 		Sandbox: initsys.NATSSandbox(),
 	})}}
@@ -456,7 +482,7 @@ func controllerUnits(
 ) []unit {
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
-		Args:    []string{bin, "-f", ControllerConfig, "controller", "start"},
+		Args:    []string{bin, "-f", ControllerConfig, cmdController, cmdStart},
 		Header:  header,
 		Sandbox: initsys.ControllerSandbox(),
 	}
@@ -476,7 +502,7 @@ func agentUnits(
 ) []unit {
 	agent := initsys.Service{
 		Name: "osapi-" + agentUnit, Description: "osapi agent",
-		Args:   []string{bin, "-f", AgentConfig, "agent", "start"},
+		Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdStart},
 		Header: header,
 	}
 	agent.Sandbox = initsys.AgentSandbox(groups)
@@ -492,17 +518,17 @@ func agentUnits(
 		{rescueBootUnit, initsys.SystemdOneshot(initsys.Service{
 			Name:        "osapi-" + rescueBootUnit,
 			Description: "osapi rescue of the pending changes at boot",
-			Args:        []string{bin, "-f", AgentConfig, "agent", "rescue", "--all"},
+			Args:        []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--all"},
 			Header:      header,
 		}, "osapi-"+agentUnit)},
 		{unitName(rescue.TemplateUnit), initsys.SystemdInstance(initsys.Service{
 			Name: rescue.TemplateUnit, Description: "osapi rescue of job",
-			Args:   []string{bin, "-f", AgentConfig, "agent", "rescue", "--wait"},
+			Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--wait"},
 			Header: header,
 		}, "--job", "Type=notify", "Restart=on-failure")},
 		{unitName(rescue.CheckTemplate), initsys.SystemdInstance(initsys.Service{
 			Name: rescue.CheckTemplate, Description: "osapi check of the config of job",
-			Args:   []string{bin, "-f", AgentConfig, "agent", "rescue", "--check"},
+			Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdRescue, "--check"},
 			Header: header,
 		}, "--job", "Type=oneshot")},
 		{agentUnit, initsys.SystemdUnit(agent)},
@@ -515,6 +541,6 @@ func enabledList(
 ) fileItem {
 	return fileItem{
 		path: privileged.EnabledPath, body: privileged.FormatEnabled(names), mode: "0644",
-		owner: "root", group: "root",
+		owner: superuser, group: superuser,
 	}
 }

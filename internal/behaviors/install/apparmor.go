@@ -56,7 +56,7 @@ func profileItem(
 	text string,
 ) fileItem {
 	return fileItem{
-		path: ProfileFile, body: []byte(text), mode: "0644", owner: "root", group: "root",
+		path: ProfileFile, body: []byte(text), mode: "0644", owner: superuser, group: superuser,
 	}
 }
 
@@ -88,7 +88,7 @@ func (r *run) apparmor(
 			return err
 		}
 	}
-	r.step("apparmor", "update", securitypolicy.Profile, load)
+	r.step("apparmor", methodUpdate, securitypolicy.Profile, load)
 
 	return nil
 }
@@ -112,7 +112,7 @@ func (r *run) planAppArmor(
 		return err
 	}
 	data, err := r.l.fs.ReadFile(ProfileFile)
-	r.step("apparmor", "update", securitypolicy.Profile,
+	r.step("apparmor", methodUpdate, securitypolicy.Profile,
 		!loaded || err != nil || !bytes.Equal(data, []byte(text)))
 
 	return nil
@@ -135,7 +135,7 @@ func (r *run) unapparmor(
 			return err
 		}
 	}
-	r.step("apparmor", "delete", securitypolicy.Profile, loaded)
+	r.step("apparmor", methodDelete, securitypolicy.Profile, loaded)
 
 	return r.removeFile(ctx, ProfileFile)
 }

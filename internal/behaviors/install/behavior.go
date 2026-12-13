@@ -22,6 +22,8 @@
 // osapi install runs in its own process to put NATS, the controller and the
 // agent on a host as services, and that osapi uninstall runs to take them
 // away.
+//
+//nolint:goconst // the example data of the definition
 package install
 
 import (
