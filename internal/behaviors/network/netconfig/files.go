@@ -23,6 +23,7 @@ package netconfig
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -192,16 +193,22 @@ func (d *files) Apply(
 			err = fmt.Errorf("%w: %s", err, msg)
 		}
 		if readErr == nil {
-			_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+			if _, putErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
 				managedfile.UpdateInput{
 					Path: in.Path, Content: string(previous), Mode: "0600", Metadata: in.Metadata,
-				})
+				}); putErr != nil {
+				return false, fmt.Errorf("%s refused %s, and its content was not put back: %w",
+					d.p.load.name, in.Path, errors.Join(err, putErr))
+			}
 
 			return false, fmt.Errorf(
 				"%s refused %s, so its content was put back: %w", d.p.load.name, in.Path, err)
 		}
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
-			managedfile.DeleteInput{Path: in.Path})
+		if _, delErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Delete, d.files,
+			managedfile.DeleteInput{Path: in.Path}); delErr != nil {
+			return false, fmt.Errorf("%s refused %s, and it was not removed: %w",
+				d.p.load.name, in.Path, errors.Join(err, delErr))
+		}
 
 		return false, fmt.Errorf(
 			"%s refused %s, so it was removed: %w",
@@ -213,10 +220,13 @@ func (d *files) Apply(
 	if _, err := d.p.apply.run(ctx, in.Path); err != nil {
 		// The file stays as it was asked, and its record is marked: a retry
 		// with the same input then changes and applies again.
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+		if _, markErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
 			managedfile.MarkUnapplied(managedfile.UpdateInput{
 				Path: in.Path, Content: in.Content, Mode: "0600", Metadata: in.Metadata,
-			}))
+			})); markErr != nil {
+			return false, fmt.Errorf("%s: %w, and its record was not marked, so a retry "+
+				"with the same input does not apply it again: %w", d.p.apply.name, err, markErr)
+		}
 
 		return false, fmt.Errorf("%s: %w", d.p.apply.name, err)
 	}
@@ -262,10 +272,13 @@ func (d *files) Remove(
 		rec, recErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Get, d.files,
 			managedfile.GetInput{Path: path})
 		if readErr == nil && recErr == nil {
-			_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+			if _, putErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
 				managedfile.MarkUnapplied(managedfile.UpdateInput{
 					Path: path, Content: string(previous), Mode: "0600", Metadata: rec.Metadata,
-				}))
+				})); putErr != nil {
+				return false, fmt.Errorf("%s: %w, and %s was not put back: %w",
+					d.p.drop.name, err, path, putErr)
+			}
 
 			return false, fmt.Errorf("%s: %w, so %s was put back", d.p.drop.name, err, path)
 		}

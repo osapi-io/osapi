@@ -129,13 +129,23 @@ func installJoin(
 	}
 }
 
-// installUI is where a person opens the UI of the controller of this host:
-// controller.ui.url, or the hostname and the port of the API.
+// installUI is where a person opens the UI of the controller of this host.
 func installUI() string {
 	c, err := installConfig()
 	if err != nil {
 		return ""
 	}
+
+	return uiURL(c, os.Hostname)
+}
+
+// uiURL is where a person opens the UI of the controller of c:
+// controller.ui.url, or the hostname and the port of the API. A host whose
+// name does not read has no URL to give.
+func uiURL(
+	c config.Config,
+	hostname func() (string, error),
+) string {
 	if c.Controller.UI.URL != "" {
 		return c.Controller.UI.URL
 	}
@@ -143,9 +153,12 @@ func installUI() string {
 	if c.Controller.API.TLS.Enabled {
 		scheme = "https"
 	}
-	hostname, _ := os.Hostname()
+	name, err := hostname()
+	if err != nil {
+		return ""
+	}
 
-	return scheme + "://" + hostname + ":" + strconv.Itoa(c.Controller.API.Port)
+	return scheme + "://" + name + ":" + strconv.Itoa(c.Controller.API.Port)
 }
 
 // applyGroups runs the install of the agent again, so that the unit of the

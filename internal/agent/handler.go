@@ -703,7 +703,14 @@ func (a *Agent) handleJobMessage(
 	if response.Status == types.AgentJobStatusPending && pj.Follows() == "" {
 		// The reporter writes the pending result again only after this
 		// write was tried, so it does not write a second one beside it.
-		_ = a.pending.MarkHandled(jobKey)
+		if markErr := a.pending.MarkHandled(jobKey); markErr != nil {
+			a.logger.ErrorContext(
+				ctx,
+				"the pending change was not marked, so the reporter does not write its result again",
+				slog.String("job_id", jobKey),
+				slog.String("error", markErr.Error()),
+			)
+		}
 	}
 	if err != nil {
 		// The operation already ran. Returning an error here would leave

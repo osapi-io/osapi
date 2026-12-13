@@ -93,6 +93,7 @@ func failing(
 	s.Require().NoError(base.MkdirAll(netconfig.NetplanDir, 0o755))
 	s.Require().NoError(base.WriteFile(ownFile, []byte("x"), 0o600))
 	broken := failfs.New(base)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = broken.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
 		if f == fn {
 			return errors.New("denied")

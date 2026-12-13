@@ -178,6 +178,7 @@ func kindKeyfile(
 	t string,
 	settings map[string]string,
 ) string {
+	//nolint:errcheck // render refuses only DNS of a family with no method, and this DNS is of IPv4, which is manual
 	content, _ := profile{
 		Base: base{
 			Type: t, IPv4: ipConfig{Method: "manual", Addresses: []string{"192.0.2.10/24"}},

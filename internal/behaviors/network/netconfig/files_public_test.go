@@ -138,6 +138,24 @@ func (s *FilesPublicTestSuite) TestRefusedFileIsRolledBack() {
 			},
 			wantError: "so it was removed",
 		},
+		{
+			name:     "when the content cannot be put back, it says so",
+			previous: "network:\n  version: 2\n",
+			expect: func(files *managedfilemocks.MockProvider) {
+				files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil)
+				files.EXPECT().Write(gomock.Any(), gomock.Any()).
+					Return(false, errors.New("disk full"))
+			},
+			wantError: "and its content was not put back",
+		},
+		{
+			name: "when the new file cannot be removed, it says so",
+			expect: func(files *managedfilemocks.MockProvider) {
+				files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil)
+				files.EXPECT().Remove(gomock.Any(), path).Return(false, errors.New("busy"))
+			},
+			wantError: "and it was not removed",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
@@ -352,6 +370,19 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedApply() {
 			wantError: "netplan apply: link is busy",
 		},
 		{
+			name: "when the record cannot be marked, it says so",
+			expect: func(files *managedfilemocks.MockProvider, exec *hostmocks.MockExec) {
+				files.EXPECT().Write(gomock.Any(), gomock.Any()).Return(true, nil)
+				exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", []string{"generate"})
+				exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", []string{"apply"}).
+					Return("", failed)
+				files.EXPECT().Write(gomock.Any(), marked(content, meta)).
+					Return(false, errors.New("disk full"))
+			},
+			wantError: "netplan apply: link is busy, and its record was not marked, so a retry " +
+				"with the same input does not apply it again: disk full",
+		},
+		{
 			name: "when the retry's write changes the marked record, it applies",
 			expect: func(files *managedfilemocks.MockProvider, exec *hostmocks.MockExec) {
 				files.EXPECT().Write(gomock.Any(), gomock.Cond(func(f managedfile.File) bool {
@@ -412,6 +443,7 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 		onDisk    bool
 		recErr    error
 		putBack   bool
+		putErr    error
 		wantError string
 	}{
 		{
@@ -419,6 +451,13 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 			onDisk:    true,
 			putBack:   true,
 			wantError: "netplan apply: link is busy, so " + path + " was put back",
+		},
+		{
+			name:      "when the file cannot be put back, it says so",
+			onDisk:    true,
+			putBack:   true,
+			putErr:    errors.New("disk full"),
+			wantError: "netplan apply: link is busy, and " + path + " was not put back: disk full",
 		},
 		{
 			name:      "when the file cannot be read, it is not put back",
@@ -447,7 +486,8 @@ func (s *FilesPublicTestSuite) TestRetryAfterAFailedRemove() {
 			exec.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", []string{"apply"}).
 				Return("", errors.New("link is busy"))
 			if tc.putBack {
-				files.EXPECT().Write(gomock.Any(), marked(content, meta)).Return(true, nil)
+				files.EXPECT().Write(gomock.Any(), marked(content, meta)).
+					Return(tc.putErr == nil, tc.putErr)
 			}
 			p, err := netconfig.ExportNewFiles(host.Host{
 				Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -555,9 +595,11 @@ func (s *FilesPublicTestSuite) generate(
 	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan",
 		[]string{"generate", "--root-dir", tree}).
 		DoAndReturn(func(context.Context, string, []string) (string, error) {
-			copied, _ := s.fs.ReadFile(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
+			copied, readErr := s.fs.ReadFile(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
+			s.Require().NoError(readErr)
 			s.Equal("cloud", string(copied))
-			info, _ := s.fs.Stat(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
+			info, statErr := s.fs.Stat(tree + netconfig.NetplanDir + "/50-cloud-init.yaml")
+			s.Require().NoError(statErr)
 			s.Equal("-rw-------", info.Mode().Perm().String())
 
 			return tree + netconfig.NetplanDir + "/osapi-dns.yaml:1:1: refused key", err
@@ -581,6 +623,7 @@ func (s *FilesPublicTestSuite) arm(
 				s.unit.Add(1)
 				go func() {
 					defer s.unit.Done()
+					//nolint:errcheck // the unit runs until the test ends its ctx, and the rows read what it did
 					_, _ = store.RescueWhenDue(s.unitCtx, pendingJob, func() {})
 				}()
 			}
@@ -686,6 +729,7 @@ func (s *FilesPublicTestSuite) TestPendingConflict() {
 			}
 			if tc.listFails {
 				broken := failfs.New(memfs.New())
+				//nolint:errcheck // SetFailFunc always returns nil
 				_ = broken.SetFailFunc(
 					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
 						if fn == avfs.FnReadDir {
@@ -712,6 +756,7 @@ func (s *FilesPublicTestSuite) TestPendingConflict() {
 				return
 			}
 			s.ErrorContains(err, tc.want)
+			//nolint:errcheck // a file that is not there reads as empty, as a row with no file wants
 			content, _ := s.fs.ReadFile(path)
 			s.Equal(tc.onDisk, string(content))
 		})
@@ -741,7 +786,8 @@ func (s *FilesPublicTestSuite) TestApply() {
 				s.True(changed)
 				s.True(j.Began())
 				s.Equal(1, s.told)
-				c, _ := j.Store.Get(pendingJob)
+				c, err := j.Store.Get(pendingJob)
+				s.Require().NoError(err)
 				s.Equal([]rescue.File{{Path: path}}, c.Files)
 				s.Equal("update "+path, c.Summary)
 				_, statErr := s.fs.Stat(rescue.CheckDir + "/" + pendingJob)
@@ -761,7 +807,8 @@ func (s *FilesPublicTestSuite) TestApply() {
 			},
 			validateFunc: func(j *rescue.Job, _ bool, err error) {
 				s.Require().NoError(err)
-				c, _ := j.Store.Get(pendingJob)
+				c, err := j.Store.Get(pendingJob)
+				s.Require().NoError(err)
 				s.Equal([]rescue.File{{Path: path, Existed: true}}, c.Files)
 			},
 		},
@@ -874,7 +921,8 @@ func (s *FilesPublicTestSuite) TestRemove() {
 			validateFunc: func(j *rescue.Job, changed bool, err error) {
 				s.Require().NoError(err)
 				s.True(changed)
-				c, _ := j.Store.Get(pendingJob)
+				c, err := j.Store.Get(pendingJob)
+				s.Require().NoError(err)
 				s.Equal("delete "+path, c.Summary)
 				s.Equal([]rescue.File{{Path: path, Existed: true}}, c.Files)
 			},

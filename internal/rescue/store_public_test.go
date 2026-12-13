@@ -523,6 +523,19 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			},
 		},
 		{
+			name: "when the result of a confirm does not read, Confirmed says so",
+			validateFunc: func() {
+				st := s.begun()
+				s.disarm()
+				_, _, err := st.Confirm(context.Background(), job)
+				s.Require().NoError(err)
+				// A result that is a directory does not read.
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm/result.json", 0o700))
+				_, _, err = st.Confirmed(job)
+				s.ErrorContains(err, "read the result")
+			},
+		},
+		{
 			name: "when the confirm has no change, Confirmed says so and still gives the job",
 			validateFunc: func() {
 				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".confirm", 0o700))
@@ -2586,6 +2599,20 @@ func (s *StorePublicTestSuite) TestRolledBack() {
 				rolled, err := s.store().RolledBack()
 				s.Require().NoError(err)
 				s.Empty(rolled)
+			},
+		},
+		{
+			name: "when the outcome of a rescue does not parse, the rescue has its error",
+			validateFunc: func() {
+				s.Require().NoError(s.fs.MkdirAll(dir+"/"+job+".rolled-back", 0o700))
+				s.Require().NoError(s.fs.MkdirAll(RescueDir+"/"+job, 0o700))
+				s.Require().
+					NoError(s.fs.WriteFile(RescueDir+"/"+job+"/rolled-back.json", []byte("{"), 0o600))
+				rolled, err := s.store().RolledBack()
+				s.Require().NoError(err)
+				s.Require().Len(rolled, 1)
+				s.Require().Len(rolled[0].Outcome.Errors, 1)
+				s.Contains(rolled[0].Outcome.Errors[0], "read the outcome of the rescue")
 			},
 		},
 		{
