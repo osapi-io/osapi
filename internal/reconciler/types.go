@@ -53,6 +53,8 @@ const (
 	BucketState Bucket = "state"
 	// BucketJobs is the bucket of the jobs and their answers.
 	BucketJobs Bucket = "jobs"
+	// BucketCluster is the bucket of the Cluster spec.
+	BucketCluster Bucket = "cluster"
 )
 
 // Outcome is how a reconcile of a key ended.
@@ -77,6 +79,11 @@ type Result struct {
 	// RequeueAfter puts the key in the queue again after this time. Zero
 	// is done.
 	RequeueAfter time.Duration
+	// Forget drops the key: the desired state no longer names it. The
+	// framework forgets it and removes its result, so the resync does not
+	// run it again. A source that puts it in the queue again brings it
+	// back.
+	Forget bool
 }
 
 // Request is one reconcile: the key, and the reconciler that runs it.
@@ -94,6 +101,11 @@ type Source struct {
 	// goes in the queue.
 	Bucket  Bucket `json:"bucket,omitempty"`
 	Pattern string `json:"pattern,omitempty"`
+	// Keys maps a key of the bucket that changed, with its value, or nil
+	// for a delete, to the keys that go in the queue in its place. Mapped
+	// says that it has one, for dsl reconciler get.
+	Keys   func(key string, value []byte) []string `json:"-"`
+	Mapped bool                                    `json:"mapped,omitempty"`
 	// Every puts the key Tick in the queue at this interval.
 	Every time.Duration `json:"every,omitempty"`
 }

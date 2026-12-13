@@ -25,15 +25,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
@@ -61,6 +64,7 @@ func provide(
 	cond conditions.Deps,
 	pending pendingconfirm.Deps,
 	keys keycache.Deps,
+	spec cluster.Deps,
 ) error {
 	return errors.Join(
 		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
@@ -74,13 +78,15 @@ func provide(
 			func() pendingconfirm.Deps { return pending },
 		),
 		reconciler.Provide(keycache.Reconciler, func() keycache.Deps { return keys }),
+		reconciler.Provide(cluster.Reconciler, func() cluster.Deps { return spec }),
 	)
 }
 
 // startReconcilers makes the reconcile bucket, gives each reconciler its
 // deps, and starts the manager, which runs the reconcilers until ctx ends.
 // The controller does not start when the bucket does not open: the API's
-// reconciler group reads it.
+// reconciler group reads it. With no store of the Cluster spec, the Cluster
+// reconciler does not run.
 func startReconcilers(
 	ctx context.Context,
 	log *slog.Logger,
@@ -89,6 +95,7 @@ func startReconcilers(
 	cfg config.Config,
 	auditLog audit.Writer,
 	enrolled enrollment,
+	clusterStore *clusterspec.Store,
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
@@ -119,6 +126,12 @@ func startReconcilers(
 	// The key cache of this controller follows the enrollment bucket, so a
 	// change that another controller makes reaches it.
 	keys := keycache.Deps{Keys: enrolled.watcher, Audit: auditLog}
+	// The Cluster reconciler runs install update on the agent of each host
+	// of the spec, through reconciler.Fix.
+	spec := cluster.Deps{Agents: conn.Jobs, Install: cluster.Install{}}
+	if clusterStore != nil {
+		spec.Spec = clusterStore
+	}
 	if err := provideFn(
 		hostname.Deps{Jobs: conn.Jobs},
 		revoke,
@@ -128,6 +141,7 @@ func startReconcilers(
 		cond,
 		pending,
 		keys,
+		spec,
 	); err != nil {
 		return nil, err
 	}
@@ -141,14 +155,23 @@ func startReconcilers(
 		reconciler.BucketJobs:       conn.JobsBucket,
 		reconciler.BucketEnrollment: bus.EnrollmentKV(namespace, cfg.NATS.Enrollment).Bucket,
 	}
+	defs := reconciler.All()
+	if clusterStore == nil {
+		defs = slices.DeleteFunc(slices.Clone(defs), func(d *reconciler.Definition) bool {
+			return d == cluster.Reconciler
+		})
+	} else {
+		buckets[reconciler.BucketCluster] = bus.ClusterKV(namespace, cfg.NATS.Cluster).Bucket
+	}
 	m, err := newManagerFn(reconciler.Config{
-		KV:      conn.NATS,
-		Bucket:  kv.Bucket,
-		Buckets: buckets,
-		Jobs:    conn.Jobs,
-		Audit:   auditLog,
-		Log:     log,
-		Host:    host,
+		Definitions: defs,
+		KV:          conn.NATS,
+		Bucket:      kv.Bucket,
+		Buckets:     buckets,
+		Jobs:        conn.Jobs,
+		Audit:       auditLog,
+		Log:         log,
+		Host:        host,
 	})
 	if err != nil {
 		return nil, err

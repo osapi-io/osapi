@@ -127,7 +127,14 @@ a 409: get the spec again. Only an admin can update it.
 ```sh
 osapi client cluster get --json                                     # the spec and its revision
 osapi client cluster update --file cluster.yaml --revision 3 --json # the new revision
+osapi client reconciler get --name cluster --json                   # the result of each host
 ```
+
+The Cluster reconciler runs `install update` on the agent of each host of the
+spec: its roles, its labels, its enabled list, and the binary of its platform
+when the agent reports another version. A host runs it only after
+`sudo osapi agent privileged enable --name install`. A host whose agent is not
+admitted waits one minute and runs again.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

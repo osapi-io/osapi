@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
@@ -79,10 +80,11 @@ func (s *EnrollmentPublicTestSuite) revocationDeps() *revocation.Deps {
 		cond conditions.Deps,
 		pending pendingconfirm.Deps,
 		keys keycache.Deps,
+		spec cluster.Deps,
 	) error {
 		got = revoke
 
-		return controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys)
+		return controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys, spec)
 	})
 
 	return &got

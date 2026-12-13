@@ -388,3 +388,4 @@ reconciler.Status.LastErr string	boundary	a record that a check or a chain print
 reconciler.Status.Leader string	boundary	a record that a check or a chain prints
 reconciler.Status.Name string	boundary	a record that a check or a chain prints
 reconciler.Watch(pattern string)	path pattern	a path or a path.Match pattern
+reconciler.WatchKeys(pattern string)	path pattern	a path or a path.Match pattern

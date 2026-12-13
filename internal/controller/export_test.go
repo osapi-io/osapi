@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
@@ -232,6 +233,7 @@ func SetProvideFn(
 		conditions.Deps,
 		pendingconfirm.Deps,
 		keycache.Deps,
+		cluster.Deps,
 	) error,
 ) {
 	provideFn = fn
@@ -247,8 +249,9 @@ func ExportProvide(
 	cond conditions.Deps,
 	pending pendingconfirm.Deps,
 	keys keycache.Deps,
+	spec cluster.Deps,
 ) error {
-	return provide(host, revoke, stale, key, cert, cond, pending, keys)
+	return provide(host, revoke, stale, key, cert, cond, pending, keys, spec)
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler
