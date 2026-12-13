@@ -96,23 +96,33 @@ func keyfile(
 		"\ninterface-name=" + name + "\nautoconnect-priority=999\n\n" + groups
 }
 
-// nmValues is what nmcli --get-values prints for values, one on each line.
-func nmValues(
+// nmFields is what nmcli --terse prints for fields of a profile: each with
+// its value, and no line for a field with no value, as nmcli prints none for
+// a setting that the type of the profile cannot have.
+func nmFields(
+	fields []string,
 	values ...string,
 ) string {
-	return strings.Join(values, "\n") + "\n"
+	var b strings.Builder
+	for i, v := range values {
+		if v != "" {
+			b.WriteString(fields[i] + ":" + v + "\n")
+		}
+	}
+
+	return b.String()
 }
 
 // eth0Base is the profile of NetworkManager that DHCP configures on eth0:
 // the base of the first write of osapi.
 var eth0Base = []behavior.HostOption{
 	behavior.Prints(
-		"nmcli -g GENERAL.CON-UUID device show eth0",
-		"0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60\n",
+		"nmcli -t -f GENERAL.CON-UUID device show eth0",
+		"GENERAL.CON-UUID:0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60\n",
 	),
-	behavior.Prints("nmcli -g "+strings.Join(baseFields, ",")+
+	behavior.Prints("nmcli -t -f "+strings.Join(baseFields, ",")+
 		" connection show uuid 0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60",
-		nmValues("802-3-ethernet", "", "", "auto", "", "", "", "", "no", "",
+		nmFields(baseFields, "802-3-ethernet", "", "", "auto", "", "", "", "", "no", "",
 			"auto", "", "", "", "", "no", "", "auto", "")),
 }
 
@@ -121,6 +131,63 @@ var eth0DNSKeyfile = keyfile("eth0", "ethernet", "[ipv4]\nmethod=auto\ndns=192.0
 	"[ipv6]\nmethod=auto\n\n[user]\norg.freedesktop.NetworkManager.origin=osapi\n"+
 	`osapi.base={"type":"ethernet","ipv4":{"method":"auto"},"ipv6":{"method":"auto"}}`+"\n"+
 	`osapi.dns={"servers":["192.0.2.53"]}`+"\n")
+
+// The UUIDs of the base profiles of the examples of each kind.
+const (
+	br0ID  = "3b1e7c2a-5d4f-4e8b-9a6c-1f2e3d4c5b6a"
+	bondID = "4c2f8d3b-6e5a-4f9c-8b7d-2a3f4e5d6c7b"
+	vlanID = "5d3a9e4c-7f6b-4a0d-9c8e-3b4a5f6e7d8c"
+	eth0ID = "6e4b0f5d-8a7c-4b1e-8d9f-4c5b6a7f8e9d"
+)
+
+// kindHost is a host where the interface name has a base profile id of
+// the type that nmcli calls t, with a static IPv4 address and no IPv6, and
+// the settings of its kind, fields, with kindValues. A bridge or a
+// bond has no active port. It runs the load and the activation of the
+// keyfile of osapi.
+func kindHost(
+	name string,
+	t string,
+	id string,
+	fields []string,
+	kindValues []string,
+	more ...behavior.HostOption,
+) []behavior.HostOption {
+	return append([]behavior.HostOption{
+		onLinux,
+		behavior.Prints(
+			"nmcli -t -f GENERAL.CON-UUID device show "+name,
+			"GENERAL.CON-UUID:"+id+"\n",
+		),
+		behavior.Prints("nmcli -t -f "+strings.Join(baseFields, ",")+" connection show uuid "+id,
+			nmFields(baseFields, t, "", "", "manual", "192.0.2.10/24", "", "", "", "no", "",
+				"ignore", "", "", "", "", "no", "", "", "")),
+		behavior.Prints("nmcli -t -f "+strings.Join(fields, ",")+" connection show uuid "+id,
+			nmFields(fields, kindValues...)),
+		behavior.Prints("nmcli -t -f UUID connection show --active", id+"\n"),
+		behavior.Ran("nmcli", "connection", "load", KeyfileOf(name)),
+		behavior.Ran("nmcli", "connection", "up", "id", "osapi-"+name),
+	}, more...)
+}
+
+// kindKeyfile is the keyfile of osapi of name, over a base of type t with
+// the static IPv4 address of kindHost and the settings of its kind, with the
+// dns part of eth0DNSIn.
+func kindKeyfile(
+	name string,
+	t string,
+	settings map[string]string,
+) string {
+	content, _ := profile{
+		Base: base{
+			Type: t, IPv4: ipConfig{Method: "manual", Addresses: []string{"192.0.2.10/24"}},
+			IPv6: ipConfig{Method: "ignore"}, Settings: settings,
+		},
+		DNS: eth0DNSIn.DNS,
+	}.render(name)
+
+	return content
+}
 
 // netplanRuns is what a write runs on a host with status: netplan status for
 // the definition, then netplan generate and apply.
@@ -239,8 +306,11 @@ var Behavior = behavior.Register(behavior.Define(
 			eth0Keyfile+" for eth0, with mode 0600, loads it with nmcli "+
 			"connection load, and activates it with nmcli connection up. At the first write, "+
 			"the profile that is active on the interface is the base that each part goes over, "+
-			"and a base of a type other than ethernet or dummy, a port, or 802.1X is refused: "+
-			"a config part needs no base. When NetworkManager refuses the keyfile, the file gets "+
+			"and a base of a type other than ethernet, dummy, bridge, bond or VLAN, a port, or "+
+			"802.1X is refused: a config part needs no base. The profile of osapi keeps the settings "+
+			"of a bridge, of a bond and of a VLAN, and names the parent of a VLAN by its interface. "+
+			"A bridge or a bond that an active port names by the UUID of its profile is refused, "+
+			"because the port would leave it. When NetworkManager refuses the keyfile, the file gets "+
 			"back the content it had, or a new file is removed. A part that is already as given "+
 			"changes nothing.").
 		Example("The dns part of an interface", eth0DNSIn,
@@ -277,6 +347,51 @@ var Behavior = behavior.Register(behavior.Define(
 					`osapi.config={"type":"dummy","addresses":["198.51.100.5/24"]}`+"\n")),
 			behavior.Ran("nmcli", "connection", "load", osapi0Keyfile),
 			behavior.Ran("nmcli", "connection", "up", "id", "osapi-osapi0"),
+		).
+		Example("The dns part of a bridge, with the settings of the bridge kept in the profile of NetworkManager",
+			UpdateInput{Name: "br0", DNS: eth0DNSIn.DNS},
+			Result{Name: "br0", Part: PartDNS, Changed: true},
+			kindHost(
+				"br0",
+				"bridge",
+				br0ID,
+				kindFields["bridge"],
+				[]string{"yes", "32768", "15", "2", "20", "300"},
+				behavior.Wrote(KeyfileOf("br0"), kindKeyfile("br0", "bridge", map[string]string{
+					"stp": "true", "priority": "32768", "forward-delay": "15", "hello-time": "2",
+					"max-age": "20", "ageing-time": "300",
+				})),
+			)...,
+		).
+		Example("The dns part of a bond, with its options kept in the profile of NetworkManager",
+			UpdateInput{Name: "bond0", DNS: eth0DNSIn.DNS},
+			Result{Name: "bond0", Part: PartDNS, Changed: true},
+			kindHost(
+				"bond0",
+				"bond",
+				bondID,
+				kindFields["bond"],
+				[]string{"mode=active-backup,miimon=100"},
+				behavior.Wrote(KeyfileOf("bond0"), kindKeyfile("bond0", "bond", map[string]string{
+					"mode": "active-backup", "miimon": "100",
+				})),
+			)...,
+		).
+		Example("The dns part of a VLAN whose base names its parent by UUID, which the profile of NetworkManager names by interface",
+			UpdateInput{Name: "eth0.10", DNS: eth0DNSIn.DNS},
+			Result{Name: "eth0.10", Part: PartDNS, Changed: true},
+			kindHost(
+				"eth0.10",
+				"vlan",
+				vlanID,
+				kindFields["vlan"],
+				[]string{eth0ID, "10"},
+				behavior.Prints("nmcli -t -f connection.interface-name connection show uuid "+eth0ID,
+					"connection.interface-name:eth0\n"),
+				behavior.Wrote(KeyfileOf("eth0.10"), kindKeyfile("eth0.10", "vlan", map[string]string{
+					"parent": "eth0", "id": "10",
+				})),
+			)...,
 		).
 		Example("The dns part of a bond, in the section that netplan status gives",
 			UpdateInput{Name: "bond0", DNS: &DNS{Servers: []string{"192.0.2.53"}}},
@@ -361,10 +476,24 @@ var Behavior = behavior.Register(behavior.Define(
 				DNS:  &DNS{Servers: []string{"192.0.2.53"}},
 			}, "a port of bond0",
 			onLinux,
-			behavior.Prints("nmcli -g GENERAL.CON-UUID device show eth1", "7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b\n"),
-			behavior.Prints("nmcli -g "+strings.Join(baseFields, ",")+
+			behavior.Prints("nmcli -t -f GENERAL.CON-UUID device show eth1",
+				"GENERAL.CON-UUID:7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b\n"),
+			behavior.Prints("nmcli -t -f "+strings.Join(baseFields, ",")+
 				" connection show uuid 7a1e2b3c-4d5e-4f60-8a1b-2c3d4e5f6a7b",
-				nmValues("802-3-ethernet", "bond0"))).
+				nmFields(baseFields, "802-3-ethernet", "bond0"))).
+		Fails("The dns part of a bridge whose port names it by the UUID of its profile",
+			UpdateInput{Name: "br0", DNS: eth0DNSIn.DNS},
+			"nmcli connection modify eth1-port connection.master br0",
+			onLinux,
+			behavior.Prints("nmcli -t -f GENERAL.CON-UUID device show br0", "GENERAL.CON-UUID:"+br0ID+"\n"),
+			behavior.Prints("nmcli -t -f "+strings.Join(baseFields, ",")+" connection show uuid "+br0ID,
+				nmFields(baseFields, "bridge")),
+			behavior.Prints("nmcli -t -f "+strings.Join(kindFields["bridge"], ",")+" connection show uuid "+br0ID,
+				nmFields(kindFields["bridge"], "no")),
+			behavior.Prints("nmcli -t -f UUID connection show --active", br0ID+"\n"+vlanID+"\n"),
+			behavior.Prints("nmcli -t -f connection.master,connection.id connection show uuid "+vlanID,
+				"connection.master:"+br0ID+"\nconnection.id:eth1-port\n"),
+		).
 		Fails("The dns part of an interface with no profile of NetworkManager",
 			UpdateInput{
 				Name: "eth2",

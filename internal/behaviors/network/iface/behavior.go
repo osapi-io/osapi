@@ -245,8 +245,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"On the families with NetworkManager, the config goes in a profile of osapi of the "+
 			"interface, such as osapi-osapi0 in "+netconfig.KeyfileOf("osapi0")+" for osapi0, "+
 			"which nmcli connection load reads and nmcli connection up activates: "+
-			"NetworkManager makes a dummy. An ethernet with a profile of type bond, bridge or "+
-			"VLAN, or a port, is refused. "+
+			"NetworkManager makes a dummy. A bridge, a bond and a VLAN keep the settings of "+
+			"their kind. A profile of another type, or a port, is refused. "+
 			"An interface osapi already configures does not change: update replaces its "+
 			"config. In a container it reports skipped.").
 		Example("A dummy interface with a static address", osapi0Static,

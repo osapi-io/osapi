@@ -50,5 +50,5 @@ func ExportOthers(
 // ExportNewLinux exposes newLinux for testing.
 var ExportNewLinux = newLinux
 
-// ExportNMValues exposes nmValues for testing.
-var ExportNMValues = nmValues
+// ExportNMFields exposes nmFields for testing.
+var ExportNMFields = nmFields

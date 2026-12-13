@@ -102,10 +102,10 @@ type InterfaceCreateInput struct {
 // of osapi of the interface, such as osapi-osapi0 in
 // /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0,
 // which nmcli connection load reads and nmcli connection up activates:
-// NetworkManager makes a dummy. An ethernet with a profile of type bond,
-// bridge or VLAN, or a port, is refused. An interface osapi already configures
-// does not change: update replaces its config. In a container it reports
-// skipped.
+// NetworkManager makes a dummy. A bridge, a bond and a VLAN keep the settings
+// of their kind. A profile of another type, or a port, is refused. An
+// interface osapi already configures does not change: update replaces its
+// config. In a container it reports skipped.
 //
 // It sends POST /api/node/{hostname}/interface/{name}, and needs the
 // permission interface:write.

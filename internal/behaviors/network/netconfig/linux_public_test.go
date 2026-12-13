@@ -56,10 +56,15 @@ type LinuxPublicTestSuite struct {
 	wrote []string
 }
 
-// eth0 is the keyfile of eth0, and baseID the UUID of its base profile.
+// eth0 is the keyfile of eth0, baseID the UUID of its base profile, and
+// portID the UUID of a port of it.
 const (
 	eth0   = netconfig.NetworkManagerDir + "/osapi-eth0.nmconnection"
 	baseID = "0f6d5a3e-8b1c-4e2a-9d7f-3c5b1a2e4f60"
+	portID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
+	// bridgeFields are the settings of a bridge, as the provider reads them.
+	bridgeFields = "bridge.stp,bridge.priority,bridge.forward-delay,bridge.hello-time," +
+		"bridge.max-age,bridge.ageing-time"
 )
 
 // fields are the fields of a base profile, as the provider reads them.
@@ -95,11 +100,45 @@ func (s *LinuxPublicTestSuite) base(
 	values ...string,
 ) {
 	s.exec.EXPECT().
-		RunCmd(gomock.Any(), "nmcli", []string{"-g", "GENERAL.CON-UUID", "device", "show", "eth0"}).
-		Return(baseID+"\n", nil)
+		RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", "eth0"}).
+		Return("GENERAL.CON-UUID:"+baseID+"\n", nil)
 	s.exec.EXPECT().
-		RunCmd(gomock.Any(), "nmcli", []string{"-g", fields, "connection", "show", "uuid", baseID}).
-		Return(netconfig.ExportNMValues(values...), nil)
+		RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", fields, "connection", "show", "uuid", baseID}).
+		Return(netconfig.ExportNMFields(strings.Split(fields, ","), values...), nil)
+}
+
+// kind expects the read of fields of the base profile, with the value of
+// each on a line of values. nmcli prints a field with no value on no line.
+func (s *LinuxPublicTestSuite) kind(
+	fields string,
+	values string,
+	err error,
+) {
+	s.exec.EXPECT().
+		RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", fields, "connection", "show", "uuid", baseID}).
+		Return(netconfig.ExportNMFields(strings.Split(fields, ","),
+			strings.Split(strings.TrimSuffix(values, "\n"), "\n")...), err)
+}
+
+// ports expects the read of the active profiles, and of the master of the
+// one port, which prints master.
+func (s *LinuxPublicTestSuite) ports(
+	master string,
+) {
+	s.exec.EXPECT().
+		RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "UUID", "connection", "show", "--active"}).
+		Return(baseID+"\n"+portID+"\n", nil)
+	s.exec.EXPECT().RunCmd(gomock.Any(), "nmcli",
+		[]string{
+			"-t",
+			"-f",
+			"connection.master,connection.id",
+			"connection",
+			"show",
+			"uuid",
+			portID,
+		}).
+		Return("connection.master:"+master+"\nconnection.id:eth1-port\n", nil)
 }
 
 // writes expects each write of a keyfile, and keeps its content.
@@ -200,6 +239,8 @@ func (s *LinuxPublicTestSuite) TestSet() {
 		setup func()
 		// wantLines are lines of the keyfile that the provider writes.
 		wantLines []string
+		// notLines are text that the keyfile does not have.
+		notLines  []string
 		wantErrIs error
 		wantErr   string
 	}{
@@ -239,7 +280,7 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				MTU: 9000, MACAddress: "52:54:00:aa:bb:cc", WakeOnLAN: true,
 			}},
 			setup: func() {
-				s.base("bond")
+				s.base("802-11-wireless")
 				s.writes()
 				s.applies()
 			},
@@ -296,6 +337,251 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				"which takes none: give the interface an IPv4 address or DHCP first",
 		},
 		{
+			name: "when the base is a bridge, the keyfile keeps its settings and its port stays",
+			in: netconfig.UpdateInput{
+				Name: "eth0",
+				DNS:  &netconfig.DNS{Servers: []string{"192.0.2.53"}},
+			},
+			setup: func() {
+				s.base("bridge", "", "", "manual", "192.0.2.10/24")
+				s.kind(bridgeFields, "no\n32768\n15\n\n20\n300\n", nil)
+				s.ports("eth0")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{
+				"type=bridge\n",
+				"[bridge]\nageing-time=300\nforward-delay=15\nmax-age=20\npriority=32768\nstp=false\n",
+				`"settings":{"ageing-time":"300"`,
+			},
+		},
+		{
+			name: "when the base is a bond, the keyfile keeps its options, also a list",
+			in: netconfig.UpdateInput{
+				Name: "eth0",
+				DNS:  &netconfig.DNS{Servers: []string{"192.0.2.53"}},
+			},
+			setup: func() {
+				s.base("bond", "", "", "manual", "192.0.2.10/24")
+				s.kind(
+					"bond.options",
+					"mode=active-backup,arp_interval=100,arp_ip_target=192.0.2.1,192.0.2.2\n",
+					nil,
+				)
+				s.ports("bond0")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{
+				"type=bond\n",
+				"[bond]\narp_interval=100\narp_ip_target=192.0.2.1,192.0.2.2\nmode=active-backup\n",
+			},
+		},
+		{
+			name: "when the base is a VLAN on a parent by UUID, the keyfile names the parent by interface",
+			in: netconfig.UpdateInput{
+				Name: "eth0",
+				DNS:  &netconfig.DNS{Servers: []string{"192.0.2.53"}},
+			},
+			setup: func() {
+				s.base("vlan", "", "", "manual", "192.0.2.10/24")
+				s.kind("vlan.parent,vlan.id", portID+"\n10\n", nil)
+				s.exec.EXPECT().RunCmd(gomock.Any(), "nmcli",
+					[]string{
+						"-t", "-f",
+						"connection.interface-name",
+						"connection",
+						"show",
+						"uuid",
+						portID,
+					}).
+					Return("connection.interface-name:eth1\n", nil)
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{"type=vlan\n", "[vlan]\nid=10\nparent=eth1\n"},
+		},
+		{
+			name: "when the parent of a VLAN has no interface name, it is refused",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.base("vlan")
+				s.kind("vlan.parent,vlan.id", portID+"\n10\n", nil)
+				s.exec.EXPECT().RunCmd(gomock.Any(), "nmcli",
+					[]string{
+						"-t", "-f",
+						"connection.interface-name",
+						"connection",
+						"show",
+						"uuid",
+						portID,
+					}).
+					Return("", nil)
+			},
+			wantErr: "has a parent profile " + portID + " with no interface name",
+		},
+		{
+			name: "when a port names the bridge by the UUID of its profile, it is refused with the fix",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.base("bridge")
+				s.kind(bridgeFields, "\n", nil)
+				s.ports(baseID)
+			},
+			wantErr: `interface "eth0" has the port "eth1-port", which names the bridge by the UUID of its ` +
+				"profile: the port would leave it when the profile of osapi replaces that profile. Name the " +
+				"bridge by its interface first, with nmcli connection modify eth1-port connection.master eth0",
+		},
+		{
+			name: "when a port names the bridge by UUID, a config part is refused too",
+			in: netconfig.UpdateInput{
+				Name:   "eth0",
+				Config: &netconfig.Config{Addresses: []string{"192.0.2.5/24"}},
+			},
+			setup: func() {
+				s.base("bridge")
+				s.kind(bridgeFields, "\n", nil)
+				s.ports(baseID)
+			},
+			wantErr: "nmcli connection modify eth1-port connection.master eth0",
+		},
+		{
+			name: "when the base profile cannot be read, a config part fails too",
+			in:   netconfig.UpdateInput{Name: "eth0", Config: &netconfig.Config{DHCP4: true}},
+			setup: func() {
+				s.exec.EXPECT().
+					RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", "eth0"}).
+					Return("GENERAL.CON-UUID:"+baseID+"\n", nil)
+				s.exec.EXPECT().
+					RunCmd(gomock.Any(), "nmcli", gomock.Any()).
+					Return("", errors.New("exit status 8"))
+			},
+			wantErr: `read the profile of interface "eth0": exit status 8`,
+		},
+		{
+			name: "when the base is a port, a config part goes on without it",
+			in:   netconfig.UpdateInput{Name: "eth0", Config: &netconfig.Config{DHCP4: true}},
+			setup: func() {
+				s.base("802-3-ethernet", "bond0")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{
+				"type=ethernet\n",
+				`osapi.base={"type":"ethernet","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}`,
+			},
+		},
+		{
+			name: "when the base has 802.1X, a config part goes on without it",
+			in:   netconfig.UpdateInput{Name: "eth0", Config: &netconfig.Config{DHCP4: true}},
+			setup: func() {
+				s.base("802-3-ethernet", "", "peap")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{
+				"type=ethernet\n",
+				`osapi.base={"type":"ethernet","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}`,
+			},
+		},
+		{
+			name: "when the base has a route with an attribute, a config part goes on without it",
+			in:   netconfig.UpdateInput{Name: "eth0", Config: &netconfig.Config{DHCP4: true}},
+			setup: func() {
+				s.base(
+					"802-3-ethernet",
+					"",
+					"",
+					"auto",
+					"",
+					"",
+					"",
+					"",
+					"no",
+					"203.0.113.0/24 192.0.2.1 100 table=10",
+				)
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{
+				"type=ethernet\n",
+				`osapi.base={"type":"ethernet","ipv4":{"method":"disabled"},"ipv6":{"method":"ignore"}}`,
+			},
+		},
+		{
+			name: "when a config part makes a bridge a dummy, the keyfile has no group of the bridge",
+			in: netconfig.UpdateInput{Name: "eth0", Config: &netconfig.Config{
+				Type: types.InterfaceDummy, Addresses: []string{"192.0.2.5/24"},
+			}},
+			setup: func() {
+				s.base("bridge")
+				s.kind(bridgeFields, "yes\n", nil)
+				s.ports("eth0")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{"type=dummy\n"},
+			notLines:  []string{"[bridge]", "stp="},
+		},
+		{
+			name: "when the settings of the kind cannot be read, it fails",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.base("bond")
+				s.kind("bond.options", "", errors.New("exit status 8"))
+			},
+			wantErr: `read the profile of interface "eth0": exit status 8`,
+		},
+		{
+			name: "when the active profiles cannot be read, it fails",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.base("bond")
+				s.kind("bond.options", "mode=802.3ad\n", nil)
+				s.exec.EXPECT().
+					RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "UUID", "connection", "show", "--active"}).
+					Return("", errors.New("exit status 8"))
+			},
+			wantErr: "read the active profiles: exit status 8",
+		},
+		{
+			name: "when a port cannot be read, it fails",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.base("bond")
+				s.kind("bond.options", "mode=802.3ad\n", nil)
+				s.exec.EXPECT().
+					RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "UUID", "connection", "show", "--active"}).
+					Return(portID+"\n", nil)
+				s.exec.EXPECT().RunCmd(gomock.Any(), "nmcli",
+					[]string{
+						"-t", "-f",
+						"connection.master,connection.id",
+						"connection",
+						"show",
+						"uuid",
+						portID,
+					}).
+					Return("", errors.New("exit status 10"))
+			},
+			wantErr: "read the profile " + portID + ": exit status 10",
+		},
+		{
+			name: "when a config part of type ethernet goes on a bridge, the bridge stays a bridge",
+			in: netconfig.UpdateInput{
+				Name:   "eth0",
+				Config: &netconfig.Config{Type: types.InterfaceEthernet, DHCP4: true},
+			},
+			setup: func() {
+				s.base("bridge")
+				s.kind(bridgeFields, "yes\n", nil)
+				s.ports("eth0")
+				s.writes()
+				s.applies()
+			},
+			wantLines: []string{"type=bridge\n", "[bridge]\nstp=true\n"},
+		},
+		{
 			name:      "when the input has no part, it is invalid",
 			in:        netconfig.UpdateInput{Name: "eth0"},
 			setup:     func() {},
@@ -317,10 +603,20 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			wantErr: `interface "eth0" has no active profile of NetworkManager: give the interface a config of osapi first`,
 		},
 		{
-			name:    "when the base is a bond, a dns part is refused",
+			name: "when nmcli prints no profile of the device, a dns part is refused",
+			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
+			setup: func() {
+				s.exec.EXPECT().
+					RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", "eth0"}).
+					Return("", nil)
+			},
+			wantErr: `interface "eth0" has no active profile of NetworkManager`,
+		},
+		{
+			name:    "when the base is Wi-Fi, a dns part is refused",
 			in:      netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
-			setup:   func() { s.base("bond") },
-			wantErr: "has a profile of type bond, which osapi does not copy",
+			setup:   func() { s.base("802-11-wireless") },
+			wantErr: "has a profile of type 802-11-wireless, which osapi does not copy",
 		},
 		{
 			name:    "when the base has 802.1X, a dns part is refused",
@@ -352,8 +648,8 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			in:   netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
 			setup: func() {
 				s.exec.EXPECT().
-					RunCmd(gomock.Any(), "nmcli", []string{"-g", "GENERAL.CON-UUID", "device", "show", "eth0"}).
-					Return(baseID+"\n", nil)
+					RunCmd(gomock.Any(), "nmcli", []string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", "eth0"}).
+					Return("GENERAL.CON-UUID:"+baseID+"\n", nil)
 				s.exec.EXPECT().
 					RunCmd(gomock.Any(), "nmcli", gomock.Any()).
 					Return("", errors.New("exit status 8"))
@@ -390,6 +686,9 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				s.Require().Len(s.wrote, 1)
 				for _, line := range tc.wantLines {
 					s.Contains(s.wrote[0], line)
+				}
+				for _, line := range tc.notLines {
+					s.NotContains(s.wrote[0], line)
 				}
 			}
 		})
