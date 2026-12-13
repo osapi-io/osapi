@@ -24,6 +24,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
 	"os/user"
 	"time"
 
@@ -91,15 +92,23 @@ func Change(
 	return e
 }
 
-// currentUser is the user of the operating system. Tests swap it.
-var currentUser = user.Current
+// currentUser is the user of the operating system, and lookupEnv reads a
+// variable of the environment. Tests swap them.
+var (
+	currentUser = user.Current
+	lookupEnv   = os.LookupEnv
+)
 
 // LocalUser is the name of the user of the operating system who runs a
-// local command, or "unknown".
+// local command, or "unknown". Under sudo the process is root, so it is
+// the user that sudo names in SUDO_USER: the person who ran the command.
 func LocalUser() string {
 	u, err := currentUser()
 	if err != nil || u.Username == "" {
 		return "unknown"
+	}
+	if name, ok := lookupEnv("SUDO_USER"); ok && name != "" && u.Uid == "0" {
+		return name
 	}
 
 	return u.Username
