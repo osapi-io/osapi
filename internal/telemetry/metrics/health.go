@@ -26,12 +26,15 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
+// statusKey is the key of the status in the answer of a health check.
+const statusKey = "status"
+
 // handleHealth handles GET /health and always returns 200 with {"status":"ok"}.
 func (s *Server) handleHealth(
 	c *echo.Context,
 ) error {
 	return c.JSON(http.StatusOK, map[string]string{
-		"status": "ok",
+		statusKey: "ok",
 	})
 }
 
@@ -43,19 +46,19 @@ func (s *Server) handleReady(
 ) error {
 	if s.readinessFunc == nil {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"status": "not_ready",
-			"error":  "readiness check not configured",
+			statusKey: "not_ready",
+			"error":   "readiness check not configured",
 		})
 	}
 
 	if err := s.readinessFunc(); err != nil {
 		return c.JSON(http.StatusServiceUnavailable, map[string]string{
-			"status": "not_ready",
-			"error":  err.Error(),
+			statusKey: "not_ready",
+			"error":   err.Error(),
 		})
 	}
 
 	return c.JSON(http.StatusOK, map[string]string{
-		"status": "ready",
+		statusKey: "ready",
 	})
 }

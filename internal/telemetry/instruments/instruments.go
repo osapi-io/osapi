@@ -62,67 +62,84 @@ func (i Instrument) Exported() string {
 	return Namespace + "_" + i.Name
 }
 
+// The components that an instrument belongs to.
+const (
+	componentAgent      = "agent"
+	componentController = "controller"
+	componentAll        = "all"
+)
+
+// The labels of a call of a behavior.
+const (
+	labelBehaviorName   = "osapi_behavior_name"
+	labelBehaviorMethod = "osapi_behavior_method"
+	labelBehaviorVerb   = "osapi_behavior_verb"
+)
+
 // The instruments, in the order the reference lists them.
 var (
 	ComponentUp = Instrument{
-		Name: "component_up", Kind: KindGauge, Component: "all",
+		Name: "component_up", Kind: KindGauge, Component: componentAll,
 		Doc: "Whether the component is ready (1) or not (0).",
 	}
 	SubsystemUp = Instrument{
-		Name: "subsystem_up", Kind: KindGauge, Component: "all",
+		Name: "subsystem_up", Kind: KindGauge, Component: componentAll,
 		Labels: []string{"subsystem"},
 		Doc:    "Whether the config turns a subsystem on (1) or off (0).",
 	}
 	HeartbeatAge = Instrument{
-		Name: "heartbeat_age_seconds", Kind: KindGauge, Unit: "s", Component: "agent",
+		Name: "heartbeat_age_seconds", Kind: KindGauge, Unit: "s", Component: componentAgent,
 		Doc: "Seconds since last successful heartbeat write.",
 	}
 	JobStoreBytes = Instrument{
-		Name: "job_store_bytes", Kind: KindGauge, Unit: "By", Component: "controller",
+		Name: "job_store_bytes", Kind: KindGauge, Unit: "By", Component: componentController,
 		Doc: "Bytes that the jobs bucket holds.",
 	}
 	JobStoreMaxBytes = Instrument{
 		Name:      "job_store_max_bytes",
 		Kind:      KindGauge,
 		Unit:      "By",
-		Component: "controller",
+		Component: componentController,
 		Doc:       "The max_bytes of the jobs bucket: at this size the controller removes the oldest finished jobs.",
 	}
 	JobsCreated = Instrument{
-		Name: "jobs_created_total", Kind: KindCounter, Component: "controller",
+		Name: "jobs_created_total", Kind: KindCounter, Component: componentController,
 		Doc: "Total jobs submitted via API.",
 	}
 	JobsProcessed = Instrument{
-		Name: "jobs_processed_total", Kind: KindCounter, Component: "agent",
+		Name: "jobs_processed_total", Kind: KindCounter, Component: componentAgent,
 		Labels: []string{"status"},
 		Doc: "Total jobs processed, by the status of the response: completed, failed, " +
 			"skipped, not_found or pending.",
 	}
 	JobsActive = Instrument{
-		Name: "jobs_active", Kind: KindGauge, Component: "agent",
+		Name: "jobs_active", Kind: KindGauge, Component: componentAgent,
 		Doc: "Currently executing jobs.",
 	}
 	JobDuration = Instrument{
-		Name: "job_duration_seconds", Kind: KindHistogram, Unit: "s", Component: "agent",
+		Name: "job_duration_seconds", Kind: KindHistogram, Unit: "s", Component: componentAgent,
 		Doc: "Job execution duration in seconds.",
 	}
 	BehaviorCalls = Instrument{
-		Name: "behavior_calls_total", Kind: KindCounter, Component: "agent",
+		Name: "behavior_calls_total", Kind: KindCounter, Component: componentAgent,
 		Labels: []string{
-			"osapi_behavior_name", "osapi_behavior_method", "osapi_behavior_verb",
+			labelBehaviorName, labelBehaviorMethod, labelBehaviorVerb,
 			"osapi_behavior_outcome",
 		},
 		Doc: "Behavior method calls, by behavior, method and outcome: ok, error, or " +
 			"not_found for a read that finds no item.",
 	}
 	BehaviorDuration = Instrument{
-		Name: "behavior_duration_seconds", Kind: KindHistogram, Unit: "s", Component: "agent",
-		Labels: []string{"osapi_behavior_name", "osapi_behavior_method", "osapi_behavior_verb"},
-		Doc:    "Behavior method duration in seconds.",
+		Name:      "behavior_duration_seconds",
+		Kind:      KindHistogram,
+		Unit:      "s",
+		Component: componentAgent,
+		Labels:    []string{labelBehaviorName, labelBehaviorMethod, labelBehaviorVerb},
+		Doc:       "Behavior method duration in seconds.",
 	}
 	BehaviorChanges = Instrument{
-		Name: "behavior_changes_total", Kind: KindCounter, Component: "agent",
-		Labels: []string{"osapi_behavior_name", "osapi_behavior_method", "osapi_behavior_verb"},
+		Name: "behavior_changes_total", Kind: KindCounter, Component: componentAgent,
+		Labels: []string{labelBehaviorName, labelBehaviorMethod, labelBehaviorVerb},
 		Doc:    "Behavior writes that changed the host.",
 	}
 )

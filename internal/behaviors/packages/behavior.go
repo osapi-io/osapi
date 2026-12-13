@@ -20,6 +20,8 @@
 
 // Package packages is the package behavior: the packages installed on the
 // host.
+//
+//nolint:goconst // the example data of the definition
 package packages
 
 import (
@@ -94,7 +96,7 @@ func zypper(
 	command string,
 	opts ...any,
 ) *behavior.RootCall {
-	args := append([]any{"--non-interactive", command}, opts...)
+	args := append([]any{zypperNoAsk, command}, opts...)
 
 	return behavior.RootOnPlatform(behavior.PlatformSUSE, "zypper",
 		append(args, "--", packageArg)...).
@@ -143,14 +145,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints(dpkg, installed+"tree\t2.1.1-2\tamd64\tdeinstall\tdisplays an indented directory tree\t100\n"),
 		).
 		Example("A Fedora host", ListInput{}, []Installed{{
-			Name: "curl", Version: "8.6.0-7.fc40", Architecture: "x86_64", Manager: "rpm",
+			Name: "curl", Version: "8.6.0-7.fc40", Architecture: archX86, Manager: "rpm",
 			Description: "A utility for getting files from remote servers", Size: 790000,
 		}},
 			behavior.OnPlatform(behavior.PlatformLinux),
 			behavior.Prints(rpm, "curl\t8.6.0-7.fc40\tx86_64\tA utility for getting files from remote servers\t790000\n"),
 		).
 		Example("A SUSE host", ListInput{}, []Installed{{
-			Name: "curl", Version: "8.14.1-160000.9.1", Architecture: "aarch64", Manager: "rpm",
+			Name: "curl", Version: "8.14.1-160000.9.1", Architecture: archARM, Manager: "rpm",
 			Description: "A Tool for Transferring Data from URLs", Size: 450000,
 		}},
 			behavior.OnPlatform(behavior.PlatformSUSE),
@@ -168,7 +170,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Installed{
 				Name:         "curl",
 				Version:      "8.6.0-7.fc40",
-				Architecture: "x86_64",
+				Architecture: archX86,
 				Manager:      "rpm",
 			},
 			behavior.OnPlatform(behavior.PlatformLinux),
@@ -178,7 +180,7 @@ var Behavior = behavior.Register(behavior.Define(
 			Installed{
 				Name:         "curl",
 				Version:      "8.14.1-160000.9.1",
-				Architecture: "aarch64",
+				Architecture: archARM,
 				Manager:      "rpm",
 			},
 			behavior.OnPlatform(behavior.PlatformSUSE),
@@ -190,9 +192,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 255 characters",
 			GetInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
 	behavior.Write("create", Create).AdminOnly().
-		RootCall(aptGet("install", "--allow-downgrades")).
-		RootCall(zypper("install", "--oldpackage", "--name")).
-		RootCall(dnfCall("install")).
+		RootCall(aptGet(cmdInstall, "--allow-downgrades")).
+		RootCall(zypper(cmdInstall, "--oldpackage", "--name")).
+		RootCall(dnfCall(cmdInstall)).
 		Describe("Install a package").
 		Explain("Installs the package, at the version when one is given: with apt-get "+
 			"install on the Debian family, zypper install on SUSE, and dnf install on "+
@@ -251,9 +253,9 @@ var Behavior = behavior.Register(behavior.Define(
 				Version: strings.Repeat("1", 256),
 			}, "not a valid package version"),
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
-		RootCall(aptGet("remove")).
-		RootCall(zypper("remove")).
-		RootCall(dnfCall("remove")).
+		RootCall(aptGet(cmdRemove)).
+		RootCall(zypper(cmdRemove)).
+		RootCall(dnfCall(cmdRemove)).
 		Describe("Remove a package").
 		Explain("Removes the package: with apt-get remove on the Debian family, zypper "+
 			"remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that "+

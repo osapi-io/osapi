@@ -20,6 +20,8 @@
 
 // Package group is the group behavior: the groups of the host. It reads them
 // through gohai, and adds, changes and removes them, on each Linux family.
+//
+//nolint:goconst // the example data of the definition
 package group
 
 import (

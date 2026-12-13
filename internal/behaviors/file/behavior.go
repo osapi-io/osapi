@@ -22,6 +22,8 @@
 // store to a host, through the object and managedfile building blocks, and
 // reads how a deployed file is against what osapi wrote. The controller's
 // file endpoints upload, list and delete the objects.
+//
+//nolint:goconst // the example data of the definition
 package file
 
 import (

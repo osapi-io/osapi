@@ -20,6 +20,8 @@
 
 // Package updatepackages is the updates behavior: the updates that the
 // package index has for the host.
+//
+//nolint:goconst // the example data of the definition
 package updatepackages
 
 import (

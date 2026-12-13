@@ -123,7 +123,7 @@ func (r *reader) state(
 ) Entry {
 	s, err := r.Service(ctx, name)
 	if err != nil {
-		return Entry{Name: name, State: "dead"}
+		return Entry{Name: name, State: stateDead}
 	}
 
 	return s
@@ -134,11 +134,11 @@ func (r *reader) state(
 func split(
 	name string,
 ) (string, string) {
-	for _, kind := range []string{"socket", "timer"} {
+	for _, kind := range []string{kindSocket, kindTimer} {
 		if base, ok := strings.CutSuffix(name, "."+kind); ok {
 			return base, kind
 		}
 	}
 
-	return strings.TrimSuffix(name, ".service"), "service"
+	return strings.TrimSuffix(name, ".service"), kindService
 }

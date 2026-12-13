@@ -61,9 +61,16 @@ func steps() []behavior.Option {
 			// The trust store that each family's program writes.
 			Writes("/etc/ssl/certs/*", "/etc/pki/ca-trust/extracted/*",
 				"/var/lib/ca-certificates/*").
-			Runs("update-ca-certificates", "update-ca-trust").
+			Runs(updateCACertificates, updateCATrust).
 			RootEquivalent())
 }
+
+// The programs that rebuild the trust store: update-ca-certificates of the
+// Debian family and SUSE, and update-ca-trust of the others.
+const (
+	updateCACertificates = "update-ca-certificates"
+	updateCATrust        = "update-ca-trust"
+)
 
 // updateStep runs the program of the family that rebuilds the trust store,
 // as root: update-ca-certificates on the Debian family and SUSE, and
@@ -73,10 +80,10 @@ func updateStep(
 	h host.Host,
 	in UpdateStepInput,
 ) (struct{}, error) {
-	program, args := "update-ca-trust", []string(nil)
+	program, args := updateCATrust, []string(nil)
 	switch h.Platform {
 	case behavior.PlatformDebian, behavior.PlatformSUSE:
-		program = "update-ca-certificates"
+		program = updateCACertificates
 		if in.Fresh {
 			args = []string{"--fresh"}
 		}

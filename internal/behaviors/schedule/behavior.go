@@ -20,6 +20,8 @@
 
 // Package schedule is the schedule behavior: the commands that osapi runs
 // at the times of a calendar, with systemd timers.
+//
+//nolint:goconst // the example data of the definition
 package schedule
 
 import (

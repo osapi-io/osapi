@@ -59,6 +59,16 @@ type manager struct {
 // lock".
 const lockTimeout = "DPkg::Lock::Timeout=300"
 
+// The commands of a package manager that install and remove a package,
+// which apt-get, zypper and dnf name the same.
+const (
+	cmdInstall = "install"
+	cmdRemove  = "remove"
+)
+
+// zypperNoAsk makes zypper never ask.
+const zypperNoAsk = "--non-interactive"
+
 // apt installs and removes with apt-get, which waits for the lock of dpkg
 // and never asks. --allow-downgrades installs a version below the installed
 // one, which apt-get refuses with -y otherwise: a create makes the version
@@ -67,10 +77,10 @@ var apt = manager{
 	program: "apt-get",
 	target:  func(name string, version string) string { return name + "=" + version },
 	install: func(target string) []string {
-		return []string{"install", "-y", "-o", lockTimeout, "--allow-downgrades", "--", target}
+		return []string{cmdInstall, "-y", "-o", lockTimeout, "--allow-downgrades", "--", target}
 	},
 	remove: func(name string) []string {
-		return []string{"remove", "-y", "-o", lockTimeout, "--", name}
+		return []string{cmdRemove, "-y", "-o", lockTimeout, "--", name}
 	},
 }
 
@@ -83,10 +93,10 @@ var zypp = manager{
 	program: "zypper",
 	target:  func(name string, version string) string { return name + "=" + version },
 	install: func(target string) []string {
-		return []string{"--non-interactive", "install", "--oldpackage", "--name", "--", target}
+		return []string{zypperNoAsk, cmdInstall, "--oldpackage", "--name", "--", target}
 	},
 	remove: func(name string) []string {
-		return []string{"--non-interactive", "remove", "--", name}
+		return []string{zypperNoAsk, cmdRemove, "--", name}
 	},
 }
 
@@ -99,8 +109,8 @@ var zypp = manager{
 var dnf = manager{
 	program: "dnf",
 	target:  func(name string, version string) string { return name + "-" + version },
-	install: func(target string) []string { return []string{"-y", "install", target} },
-	remove:  func(name string) []string { return []string{"-y", "remove", name} },
+	install: func(target string) []string { return []string{"-y", cmdInstall, target} },
+	remove:  func(name string) []string { return []string{"-y", cmdRemove, name} },
 }
 
 func newDebian(
@@ -211,10 +221,16 @@ func has(
 	})
 }
 
+// The architectures of an rpm package for x86 and ARM, in 64 bits.
+const (
+	archX86 = "x86_64"
+	archARM = "aarch64"
+)
+
 // arches are the architectures that a package name can end with: name:arch
 // for apt-get and name.arch for dnf and zypper.
 var arches = []string{
-	"amd64", "arm64", "armhf", "i386", "x86_64", "aarch64", "i686", "noarch", "ppc64le",
+	"amd64", "arm64", "armhf", "i386", archX86, archARM, "i686", "noarch", "ppc64le",
 	"s390x",
 }
 

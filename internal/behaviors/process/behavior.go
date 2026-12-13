@@ -105,18 +105,18 @@ var Behavior = behavior.Register(behavior.Define(
 			"is the power of the operation, thus it is not safe: when process is "+
 			"enabled, a caller can stop each process that the osapi user does not own, "+
 			"such as sshd, journald or dbus.").
-		Example("Stop a process", SignalInput{PID: 1234, Signal: "TERM"},
-			Result{PID: 1234, Signal: "TERM", Changed: true},
+		Example("Stop a process", SignalInput{PID: 1234, Signal: sigTerm},
+			Result{PID: 1234, Signal: sigTerm, Changed: true},
 			append(running,
 				behavior.Ran("osapi", "agent", "privileged", "run", "process", "signal"),
 				behavior.NotLive("no method of process starts a process for the signal to stop"),
 			)...,
 		).
 		Fails("A process that the host does not have",
-			SignalInput{PID: 99999, Signal: "TERM"}, "not found").
-		Fails("A process ID below 1", SignalInput{PID: -1, Signal: "TERM"}, "min").
-		Fails("The init process", SignalInput{PID: 1, Signal: "TERM"}, "min").
+			SignalInput{PID: 99999, Signal: sigTerm}, "not found").
+		Fails("A process ID below 1", SignalInput{PID: -1, Signal: sigTerm}, "min").
+		Fails("The init process", SignalInput{PID: 1, Signal: sigTerm}, "min").
 		Fails("A process ID above the largest of Linux",
-			SignalInput{PID: 4194305, Signal: "TERM"}, "max").
+			SignalInput{PID: 4194305, Signal: sigTerm}, "max").
 		Fails("A signal that osapi does not send", SignalInput{PID: 1234, Signal: "STOP"}, "enum"),
 ))

@@ -36,12 +36,16 @@ import (
 // Name is the name of the behavior, which its privileged steps name.
 const Name = "sysctl"
 
+// coreDumpPattern is the key of the program that the kernel runs as root
+// for a core dump.
+const coreDumpPattern = "kernel.core_pattern"
+
 // refused are the kernel parameters that the steps refuse to set, as
 // path.Match patterns: each makes the kernel run a program as root, or
 // weakens a defense that the host relies on. This is a second defense, not
 // what makes the behavior safe: sysctl is root equivalent.
 var refused = []string{
-	"kernel.core_pattern", "kernel.modprobe", "kernel.usermodehelper.*",
+	coreDumpPattern, "kernel.modprobe", "kernel.usermodehelper.*",
 	"kernel.poweroff_cmd", "kernel.hotplug", "fs.binfmt_misc.*",
 	"kernel.yama.ptrace_scope", "kernel.randomize_va_space", "vm.mmap_min_addr",
 	"fs.protected_*", "fs.suid_dumpable",

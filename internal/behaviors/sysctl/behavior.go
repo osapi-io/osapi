@@ -25,6 +25,8 @@
 // development/behaviors.md): behavior.go is the definition, types.go the
 // input and output types, methods.go the methods, provider.go the interface
 // each platform implements, and gen/ what osapi generates from them.
+//
+//nolint:goconst // the example data of the definition
 package sysctl
 
 import (
@@ -160,7 +162,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A value on two lines",
 			CreateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value").
 		Fails("A parameter that makes the kernel run a program as root",
-			CreateInput{Key: "kernel.core_pattern", Value: "core"},
+			CreateInput{Key: coreDumpPattern, Value: "core"},
 			"sysctl_settable").
 		Fails("A key over 128 characters",
 			CreateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
@@ -198,7 +200,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A key over 128 characters",
 			UpdateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A parameter that makes the kernel run a program as root",
-			UpdateInput{Key: "kernel.core_pattern", Value: "core"}, "sysctl_settable").
+			UpdateInput{Key: coreDumpPattern, Value: "core"}, "sysctl_settable").
 		Fails("A value on two lines",
 			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").
