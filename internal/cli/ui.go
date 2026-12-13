@@ -52,6 +52,14 @@ type Section struct {
 	Empty string
 }
 
+// The statuses of a row, as the STATUS column and the details show them.
+const (
+	statusChanged = "changed"
+	statusErr     = "err"
+	statusFailed  = "failed"
+	statusSkipped = "skipped"
+)
+
 // ResultRow is a per-host result used by BuildBroadcastTable and
 // BuildMutationTable.
 type ResultRow struct {
@@ -95,11 +103,11 @@ func resolveStatus(
 	}
 
 	if r.Error != nil {
-		return "err"
+		return statusErr
 	}
 
 	if r.Changed != nil && *r.Changed {
-		return "changed"
+		return statusChanged
 	}
 
 	return "ok"
@@ -146,7 +154,7 @@ func buildTable(
 		// A host that was skipped or failed has no data to show, so it is
 		// listed once under Details with its reason rather than as a row of
 		// empty columns.
-		if r.Error != nil || status == string(types.RowStatusSkipped) || status == "err" {
+		if r.Error != nil || status == string(types.RowStatusSkipped) || status == statusErr {
 			msg := ""
 			if r.Error != nil {
 				msg = *r.Error
@@ -364,7 +372,7 @@ func printSummary(
 			if status != string(types.RowStatusSkipped) &&
 				status != string(types.RowStatusNotFound) &&
 				status != string(types.RowStatusTimeout) {
-				status = "err"
+				status = statusErr
 			}
 			hostStatuses[e.Hostname] = status
 		}
@@ -384,7 +392,7 @@ func printSummary(
 	if n := counts["ok"]; n > 0 {
 		parts = append(parts, OKStyle.Render(fmt.Sprintf("%d ok", n)))
 	}
-	if n := counts["changed"]; n > 0 {
+	if n := counts[statusChanged]; n > 0 {
 		parts = append(parts, OKStyle.Render(fmt.Sprintf("%d changed", n)))
 	}
 	if n := counts[string(types.RowStatusSkipped)]; n > 0 {
@@ -396,7 +404,7 @@ func printSummary(
 	if n := counts[string(types.RowStatusTimeout)]; n > 0 {
 		parts = append(parts, ErrStyle.Render(fmt.Sprintf("%d timeout", n)))
 	}
-	if n := counts["err"]; n > 0 {
+	if n := counts[statusErr]; n > 0 {
 		parts = append(parts, ErrStyle.Render(fmt.Sprintf("%d failed", n)))
 	}
 
@@ -500,13 +508,13 @@ func statusWeight(
 	switch status {
 	case "ok":
 		return 0
-	case "changed":
+	case statusChanged:
 		return 1
 	case string(types.RowStatusSkipped), string(types.RowStatusNotFound):
 		return 2
 	case string(types.RowStatusTimeout):
 		return 3
-	case "err":
+	case statusErr:
 		return 4
 	default:
 		return 0
@@ -536,10 +544,10 @@ func PrintErrors(
 	// green, so it never matches the entries under it.
 	printHeading(titleStyleAbove("warn", "ok"), "Details")
 	for _, e := range errors {
-		outcome, style := "failed", ErrStyle
+		outcome, style := statusFailed, ErrStyle
 		switch e.Status {
 		case string(types.RowStatusSkipped):
-			outcome, style = "skipped", WarnStyle
+			outcome, style = statusSkipped, WarnStyle
 		case string(types.RowStatusNotFound):
 			outcome, style = "not found", WarnStyle
 		case string(types.RowStatusTimeout):

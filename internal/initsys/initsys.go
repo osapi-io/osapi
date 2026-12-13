@@ -35,6 +35,13 @@ import (
 	"strings"
 )
 
+// systemctl is the program of systemd, and daemonReload its command that
+// reads each unit file again.
+const (
+	systemctl    = "systemctl"
+	daemonReload = "daemon-reload"
+)
+
 // SystemdDir is the directory of the unit files.
 const SystemdDir = "/etc/systemd/system"
 
@@ -388,15 +395,15 @@ func SystemdEnable(
 	name string,
 ) [][]string {
 	return [][]string{
-		{"systemctl", "daemon-reload"},
-		{"systemctl", "enable", "--now", name},
+		{systemctl, daemonReload},
+		{systemctl, "enable", "--now", name},
 	}
 }
 
 // SystemdReload is the command that makes systemd read the unit files
 // again, after one of them changed.
 func SystemdReload() []string {
-	return []string{"systemctl", "daemon-reload"}
+	return []string{systemctl, daemonReload}
 }
 
 // SystemdDisable are the commands that stop the service name and keep it from
@@ -406,8 +413,8 @@ func SystemdDisable(
 	name string,
 ) [][]string {
 	return [][]string{
-		{"systemctl", "disable", "--now", name},
-		{"systemctl", "daemon-reload"},
+		{systemctl, "disable", "--now", name},
+		{systemctl, daemonReload},
 	}
 }
 
@@ -417,7 +424,7 @@ func SystemdAct(
 	action string,
 	name string,
 ) []string {
-	return []string{"systemctl", action, name}
+	return []string{systemctl, action, name}
 }
 
 // Notify tells systemd the state of this process, such as READY=1, through

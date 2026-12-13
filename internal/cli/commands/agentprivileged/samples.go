@@ -20,14 +20,17 @@
 
 package agentprivileged
 
+// sampleBehavior is the behavior that the samples enable.
+const sampleBehavior = "hostname"
+
 // The sample outputs of the examples, which the docs pages show.
 var (
 	sampleEnable = ListOutput{
-		Enabled: []string{"hostname", "sysctl"},
-		Granted: []string{"hostname", "sysctl"},
+		Enabled: []string{sampleBehavior, "sysctl"},
+		Granted: []string{sampleBehavior, "sysctl"},
 	}
 	sampleDisable = ListOutput{
-		Enabled: []string{"hostname"},
-		Granted: []string{"hostname"},
+		Enabled: []string{sampleBehavior},
+		Granted: []string{sampleBehavior},
 	}
 )

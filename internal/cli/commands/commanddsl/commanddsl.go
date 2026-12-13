@@ -81,7 +81,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleMethod).
 		Example(`--name "controller token" --method generate --json`).
 		Fails("no name", MethodInput{Method: "list"}).
-		Fails("no method", MethodInput{Name: "controller token"}).
+		Fails("no method", MethodInput{Name: sampleGroup}).
 		Handle(MethodGet),
 	command.Method[CreateInput, CreateOutput]("create").
 		Short("Write a new local group that builds and passes its tests").

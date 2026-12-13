@@ -48,7 +48,7 @@ var Group = command.Register(command.Define(
 	),
 	command.SubDoc("openapi", "Print the OpenAPI spec of an endpoint group"),
 	command.SubDoc("method", "Show one method of an endpoint group in full"),
-	command.Method[ListInput, ListOutput]("list").
+	command.Method[ListInput, ListOutput](methodList).
 		Short("List the endpoint groups this binary has").
 		Example("").
 		Prints(sampleList).
@@ -73,8 +73,8 @@ var Group = command.Register(command.Define(
 		Example("--name agent --method drain").
 		Prints(sampleMethod).
 		Example("--name agent --method drain --json").
-		Fails("no name", MethodInput{Method: "list"}).
-		Fails("no method", MethodInput{Name: "agent"}).
+		Fails("no name", MethodInput{Method: methodList}).
+		Fails("no method", MethodInput{Name: sampleGroup}).
 		Handle(MethodGet),
 	command.Method[GetInput, OpenAPIOutput]("get").
 		Sub("openapi").

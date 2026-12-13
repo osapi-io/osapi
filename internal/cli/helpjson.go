@@ -23,6 +23,7 @@ package cli
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -113,7 +114,7 @@ func HelpJSON(
 	required := map[string]bool{}
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if ann, ok := f.Annotations[cobra.BashCompOneRequiredFlag]; ok &&
-			len(ann) > 0 && ann[0] == "true" {
+			len(ann) > 0 && ann[0] == strconv.FormatBool(true) {
 			required[f.Name] = true
 		}
 	})
@@ -160,5 +161,5 @@ func wantsJSON(
 ) bool {
 	f := c.Root().PersistentFlags().Lookup("json")
 
-	return f != nil && f.Value.String() == "true"
+	return f != nil && f.Value.String() == strconv.FormatBool(true)
 }
