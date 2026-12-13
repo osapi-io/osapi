@@ -50,8 +50,9 @@ var Group = command.Register(command.Define(
 			"install gets the labels and the privileged behaviors of its host, and\n"+
 			"the tracing of the file, with its TLS. On a host that has the config of\n"+
 			"an agent, it runs the install again with no join token. Thus a second\n"+
-			"run gives each host the build of this run, and the install restarts\n"+
-			"each component whose binary changed.\n"+
+			"run gives each host the build of this run and the labels of the file,\n"+
+			"and the install restarts each component whose binary or config\n"+
+			"changed.\n"+
 			"It prints the URL and the admin token.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).

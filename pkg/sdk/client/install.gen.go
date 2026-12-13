@@ -40,8 +40,9 @@ type InstallGetParams struct {
 // credentials of NATS, the enabled list of the broker, the units and the state
 // of each service, the range of ping of the agent, and the restart of each
 // service that update starts again, with the binary that runs. Each step says
-// whether update would change it. It changes nothing: osapi install --dry-run
-// prints it.
+// whether update would change it. It does not read the labels, so it shows a
+// config of the agent that the host has as it is. It changes nothing: osapi
+// install --dry-run prints it.
 //
 // It sends GET /api/node/{hostname}/install, and needs the permission
 // install:read.
@@ -82,7 +83,8 @@ type InstallUpdateInput struct {
 	// value.
 	Join string `json:"join,omitempty"`
 
-	// The labels of the host, in the new config of the agent.
+	// The labels of the host in the config of the agent, at most five; the install
+	// removes each other label.
 	Labels map[string]string `json:"labels,omitempty"`
 
 	// The object of the new osapi binary, from osapi client file upload, which the
@@ -101,19 +103,20 @@ type InstallUpdateInput struct {
 	SHA256 string `json:"sha256,omitempty"`
 
 	// The OTLP endpoint, host:port, that each component sends its traces to, in
-	// its new config.
+	// the new config of NATS and of the controller and in the config of the agent.
 	Tracing string `json:"tracing,omitempty"`
 
 	// A PEM certificate on the host to trust for the collector:
-	// telemetry.tracing.tls.ca_file in the new config of each component.
+	// telemetry.tracing.tls.ca_file in the config of each component, as tracing.
 	TracingCaFile string `json:"tracing_ca_file,omitempty"`
 
 	// The name to check the certificate of the collector against:
-	// telemetry.tracing.tls.server_name in the new config of each component.
+	// telemetry.tracing.tls.server_name in the config of each component, as
+	// tracing.
 	TracingServerName string `json:"tracing_server_name,omitempty"`
 
-	// Send the traces with TLS: telemetry.tracing.tls.enabled in the new config of
-	// each component.
+	// Send the traces with TLS: telemetry.tracing.tls.enabled in the config of
+	// each component, as tracing.
 	TracingTls bool `json:"tracing_tls,omitempty"`
 
 	// Where a person reaches the API and the UI of the controller, in the new
@@ -130,11 +133,13 @@ type InstallUpdateInput struct {
 // certificate and its credentials, and copies the credentials that the
 // controller uses. It waits for the controller to make its key, and copies its
 // public key, controller.pub, to the key directory of NATS on the same host.
-// It writes the config of a component only when the host does not have it. It
-// refuses a join string when the host has the config of the agent. It refuses
-// a join string that is not a NATS join string (nats:// or tls://), and a
-// config of the agent with no NATS join string and no NATS of its own: an
-// osapi:// join gives the agent no NATS settings, and such an agent cannot
+// It writes the config of NATS and of the controller only when the host does
+// not have it. In the config of the agent that the host has, it sets the
+// labels, removes each other label, and keeps each other key, such as the join
+// string. It refuses a join string when the host has the config of the agent.
+// It refuses a join string that is not a NATS join string (nats:// or tls://),
+// and a config of the agent with no NATS join string and no NATS of its own:
+// an osapi:// join gives the agent no NATS settings, and such an agent cannot
 // read the certificate and the credentials of the NATS server of the host. It
 // restarts a service whose unit or config changed, each one when the binary
 // changed, and each one with restart. It runs the chain as root, in the

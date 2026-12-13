@@ -16,15 +16,17 @@ sudo osapi install --dry-run --json    # each step that it would change
 sudo osapi uninstall --purge --json    # also the configs and the state
 ```
 
-The install writes a config only when the host does not have it, so a second run
-keeps an edit. It restarts a component only when its unit, its config or the
-binary changed; `--restart` restarts each one. When NATS makes no certificate in
-a minute, the install fails: read its log (`journalctl -u osapi-nats`). The
-install copies the NATS credentials that the controller uses from
-`/var/lib/osapi/nats/pki/nats-auth` into `/var/lib/osapi/controller/nats-auth`
-at each run. It then copies `controller.pub`, the key of the controller, into
-the key directory of NATS. Install each other agent with a join string
-([join.md](join.md)).
+The install writes the config of NATS and of the controller only when the host
+does not have it, so a second run keeps an edit. In the config of the agent that
+the host has, it sets the labels of `--labels`, removes each other label, and
+keeps each other key. It restarts a component only when its unit, its config or
+the binary changed; `--restart` restarts each one. When NATS makes no
+certificate in a minute, the install fails: read its log
+(`journalctl -u osapi-nats`). The install copies the NATS credentials that the
+controller uses from `/var/lib/osapi/nats/pki/nats-auth` into
+`/var/lib/osapi/controller/nats-auth` at each run. It then copies
+`controller.pub`, the key of the controller, into the key directory of NATS.
+Install each other agent with a join string ([join.md](join.md)).
 
 `osapi cluster apply` installs each host of a cluster file from your computer,
 over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
@@ -32,8 +34,8 @@ the file needs sudo with no password. It runs `osapi install --url` on the host
 of the controller, and `osapi install --agent` with a join token of one use on
 each other host. On a host with the config of an agent, it runs the install
 again with no join token. Thus a second run gives each host the build of this
-run, and restarts each component whose binary changed. It prints the URL and an
-admin token:
+run and the labels of the file, and restarts each component whose binary or
+config changed. It prints the URL and an admin token:
 
 ```yaml
 url: https://ops.example.com
@@ -55,9 +57,10 @@ with no osapi.
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as
 `privileged: [sysctl, hostname]`. `tracing` of the file is where NATS, the
-controller and each agent send their traces, in a new config of each, with the
-keys of `telemetry.tracing` of the config of a component: `otlp_endpoint`, and
-`tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate on each
+controller and each agent send their traces: in a new config of NATS and of the
+controller, and in the config of each agent, also one that the host has. It has
+the keys of `telemetry.tracing` of the config of a component: `otlp_endpoint`,
+and `tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate on each
 host to trust besides the roots of the system:
 
 ```yaml

@@ -7,7 +7,9 @@ directories, the files with their owners and modes, the copy of the credentials
 of NATS, the enabled list of the broker, the units and the state of each
 service, the range of ping of the agent, and the restart of each service that
 update starts again, with the binary that runs. Each step says whether update
-would change it. It changes nothing: osapi install --dry-run prints it.
+would change it. It does not read the labels, so it shows a config of the agent
+that the host has as it is. It changes nothing: osapi install --dry-run prints
+it.
 
 ```bash
 osapi client node install get [flags]

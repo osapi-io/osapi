@@ -161,7 +161,7 @@ type UpdateStepInput struct {
 	Labels     []string `json:"labels,omitempty"`
 	Restart    bool     `json:"restart,omitempty"`
 	URL        string   `json:"url,omitempty"`
-	// The tracing of a new config of the agent, as UpdateInput has it.
+	// The tracing of the config of the agent, as UpdateInput has it.
 	Tracing           string `json:"tracing,omitempty"`
 	TracingTLS        bool   `json:"tracing_tls,omitempty"`
 	TracingServerName string `json:"tracing_server_name,omitempty"`

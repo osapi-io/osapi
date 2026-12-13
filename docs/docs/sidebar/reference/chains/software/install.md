@@ -37,8 +37,8 @@ The behaviors that install calls, and each call that its examples make.
 | └─ group get            | name=osapi                                                                        | gid=999 name=osapi                                                            |
 | └─ sysctl get           | key=net.ipv4.ping_group_range                                                     | key=net.ipv4.ping_group_range managed=false value="0 2147483647"              |
 | · └─ managedfile status | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf                           | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-ne…   |
-| └─ file update          | content="agent: &#123;join: \"tls://nats.example.com:4222?token=t\"&#125;\n" gr…  | changed=true path=/etc/osapi/osapi.yaml sha256=7c7ea5fe32bd9fd5a08f8c…        |
-| · └─ managedfile update | content="agent: &#123;join: \"tls://nats.example.com:4222?token=t\"&#125;\n" co…  | changed=true path=/etc/osapi/osapi.yaml                                       |
+| └─ file update          | content=&lt;5 lines&gt; group=osapi mode=0600 owner=osapi path=/etc/osapi/o…      | changed=true path=/etc/osapi/osapi.yaml sha256=3a6f20d9c3de9cd007314a…        |
+| · └─ managedfile update | content=&lt;5 lines&gt; content_type=raw group=osapi mode=0600 owner=osapi …      | changed=true path=/etc/osapi/osapi.yaml                                       |
 | └─ service create       | content=&lt;16 lines&gt; name=privileged.socket                                   | changed=true name=privileged.socket                                           |
 | · └─ managedfile status | path=/etc/systemd/system/osapi-privileged.socket                                  | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…   |
 | · └─ managedfile update | content=&lt;16 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege…      | changed=true path=/etc/systemd/system/osapi-privileged.socket                 |

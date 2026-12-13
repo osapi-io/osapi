@@ -49,8 +49,10 @@ var Group = command.Register(command.Define(
 			"of other hosts join it. With no --url, it listens on loopback. With\n"+
 			"--agent it installs only the agent, with the join string that --join -\n"+
 			"reads from standard input, so ps does not show it. It\n"+
-			"writes the content of a config only when the host does not have it,\n"+
-			"and sets the owner and the mode of each config on each run. A second run\n"+
+			"writes the content of the config of NATS and of the controller only\n"+
+			"when the host does not have it. In the config of the agent that the\n"+
+			"host has, it sets the labels of --labels and removes each other label.\n"+
+			"It sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
 			"and run it again. --tracing is the OTLP endpoint, host:port, that NATS,\n"+
@@ -102,6 +104,11 @@ var Group = command.Register(command.Define(
 		}).
 		Fails("a --tracing-ca-file on two lines", InstallInput{
 			Agent: true, TracingCAFile: "/etc/ssl/ca.pem\nx",
+		}).
+		Fails("six labels, more than the agent takes", InstallInput{
+			Agent: true, Labels: map[string]string{
+				"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6",
+			},
 		}).
 		NoAudit("installs the controller, which writes the audit log, before it runs, as root on its host").
 		Handle(Install),

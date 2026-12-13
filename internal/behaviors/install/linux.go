@@ -30,6 +30,7 @@ import (
 	"io"
 	"io/fs"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -625,9 +626,39 @@ func (r *run) agent(
 	if err := r.apparmor(ctx); err != nil {
 		return err
 	}
-	cfg := agentConfig(in.Join.Reveal(), in.Labels, in.tracing())
+	return r.component(ctx, agentUnit, r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing()),
+		agentUnits(in.Binary, behavior.GroupsOf(names)))
+}
 
-	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
+// agentConfigOf is the config of the agent that the install writes: a new
+// config with join, labels and t, or the config that the host has with each
+// key of owned set as the new config has it. A config whose keys of owned
+// have those values already stays as it is. A config that is not a YAML
+// map stays as it is too: the update refuses it, in checkJoin.
+func (l *linux) agentConfigOf(
+	join string,
+	labels map[string]string,
+	t tracing,
+) fileItem {
+	f := agentConfig(join, labels, t)
+	data, err := l.fs.ReadFile(AgentConfig)
+	have, fresh := map[string]any{}, map[string]any{}
+	if err != nil || yaml.Unmarshal(data, &have) != nil {
+		// The write reads it again: it keeps the new config for a host with
+		// none, and the config that the host has, and gives each other error.
+		return f
+	}
+	_ = yaml.Unmarshal(f.body, &fresh)
+	f.body, f.config = data, false
+	for _, path := range owned {
+		if v := valueAt(fresh, path); !reflect.DeepEqual(valueAt(have, path), v) {
+			setKey(have, path, v)
+			out, _ := yaml.Marshal(have)
+			f.body = comment(out)
+		}
+	}
+
+	return f
 }
 
 // account makes the group and the system user of a component, with no home

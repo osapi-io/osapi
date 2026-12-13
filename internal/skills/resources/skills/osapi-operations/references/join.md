@@ -18,9 +18,10 @@ the join string, installs the agent and its root broker as services that start
 at boot under systemd, and starts them. `--privileged` names the behaviors that
 may run work as root through the broker. `--tracing host:port` sends the traces
 of the agent to that OTLP endpoint, and `--tracing-tls`, `--tracing-server-name`
-and `--tracing-ca-file` are the TLS of that connection. The install writes them
-only in a new config. `--join -` reads the join string from standard input, so
-`ps` does not show it. The agent itself never runs as root:
+and `--tracing-ca-file` are the TLS of that connection. The install sets them in
+the config of the agent, also in a config that the host has. `--join -` reads
+the join string from standard input, so `ps` does not show it. The agent itself
+never runs as root:
 
 ```sh
 sudo osapi install --agent --join - --labels group=web --privileged sysctl,service --json < join.txt
