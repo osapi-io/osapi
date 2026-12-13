@@ -22,13 +22,13 @@ package pkikey
 
 var (
 	sampleController = Key{
-		Name: "controller", Kind: KindSigning, Component: "controller", State: StateOK,
-		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: "Ed25519", Approved: true,
+		Name: controllerName, Kind: KindSigning, Component: componentController, State: StateOK,
+		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: algEd25519, Approved: true,
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	}
 	sampleAgent = Key{
-		Name: "agent", Kind: KindSigning, Component: "agent", State: StateOK,
-		File: "/var/lib/osapi/agent/pki/agent.key", Algorithm: "Ed25519", Approved: true,
+		Name: agentName, Kind: KindSigning, Component: componentAgent, State: StateOK,
+		File: "/var/lib/osapi/agent/pki/agent.key", Algorithm: algEd25519, Approved: true,
 		Fingerprint: "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
 		Admit: "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 " +
 			"--fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
@@ -39,7 +39,7 @@ var (
 		Component: "nats",
 		State:     StateOK,
 		File:      "/var/lib/osapi/nats/pki/jetstream/jetstream.key",
-		Algorithm: "AES-256-GCM",
+		Algorithm: algAES256GCM,
 		Approved:  true,
 		KeyID:     "7f3a9c1e5b2d8f40",
 	}
@@ -49,7 +49,7 @@ var (
 		Component: "vault",
 		State:     StateOK,
 		File:      "/var/lib/osapi/controller/secrets.key",
-		Algorithm: "AES-256-GCM", Approved: true,
+		Algorithm: algAES256GCM, Approved: true,
 		KeyID: "b8e14a2c9d3f6071",
 		Keys:  1,
 	}
@@ -59,7 +59,7 @@ var (
 		{
 			Name:      agentEncryptionName,
 			Kind:      KindEncryption,
-			Component: "agent",
+			Component: componentAgent,
 			State:     StateOK,
 			File:      "/var/lib/osapi/agent/pki/agent.ekey",
 			Algorithm: "ECDH P-256",

@@ -25,38 +25,45 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 )
 
+// The names of the samples: a group, and its methods.
+const (
+	sampleGroup = "agent"
+	methodList  = "list"
+	methodDrain = "drain"
+)
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
 	sampleList = ListOutput{Items: []Summary{
 		{
-			Name:    "agent",
+			Name:    sampleGroup,
 			Area:    area.Fleet,
-			Methods: []string{"status", "list", "get", "drain", "undrain"},
+			Methods: []string{"status", methodList, "get", methodDrain, "undrain"},
 			Doc:     "Manage the agents in the fleet: discovery, drain and PKI enrollment",
 		},
 		{
 			Name:    "audit",
 			Area:    area.Audit,
-			Methods: []string{"list", "export", "get"},
+			Methods: []string{methodList, "export", "get"},
 			Doc:     "Read the audit log",
 		},
 	}}
 
 	sampleGet = GetOutput{
-		Name: "agent",
+		Name: sampleGroup,
 		Doc:  "Manage the agents in the fleet: discovery, drain and PKI enrollment",
 		Area: area.Fleet,
 		Methods: []Method{
 			{
-				Name:        "list",
+				Name:        methodList,
 				Verb:        "GET",
 				Path:        "/api/agent",
 				Permission:  "agent:read",
 				OperationID: "GetAgents",
 			},
 			{
-				Name:        "drain",
+				Name:        methodDrain,
 				Verb:        "POST",
 				Path:        "/api/agent/{hostname}/drain",
 				Permission:  "agent:write",
@@ -64,13 +71,17 @@ var (
 			},
 		},
 		Types: []Type{
-			{Name: "list", Input: "ListInput", Output: "ListAgentsResponse { items, total_items }"},
-			{Name: "drain", Input: "DrainInput { hostname* }"},
+			{
+				Name:   methodList,
+				Input:  "ListInput",
+				Output: "ListAgentsResponse { items, total_items }",
+			},
+			{Name: methodDrain, Input: "DrainInput { hostname* }"},
 		},
 	}
 
 	sampleMethod = MethodOutput{
-		Name:        "drain",
+		Name:        methodDrain,
 		Doc:         "Drain an agent",
 		HTTPMethod:  "POST",
 		Route:       "/api/agent/{hostname}/drain",
@@ -97,7 +108,7 @@ var (
 	}
 
 	sampleOpenAPI = OpenAPIOutput{
-		Name: "agent",
+		Name: sampleGroup,
 		YAML: "paths:\n" +
 			"  /api/agent/{hostname}/drain:\n" +
 			"    post:\n" +
