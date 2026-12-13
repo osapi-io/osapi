@@ -53,10 +53,9 @@ type Deps struct {
 	Agent func() (agent.Agent, func() error)
 	// Binary is the path of this binary.
 	Binary func() (string, error)
-	// Version is the version of this binary, its commit and its platform,
-	// such as linux/amd64.
+	// Version is the version of this binary, whose release has the binary
+	// of another platform.
 	Version string
-	Commit  string
 	// Platform is the OS and the CPU of this binary, such as linux/amd64.
 	Platform string
 	// Get downloads the file at url, such as a binary of a release.

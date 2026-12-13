@@ -76,6 +76,7 @@ func Apply(
 	}
 
 	out = ApplyOutput{URL: f.URL, Hosts: []HostResult{}}
+	st := newStore(d, f)
 	// The host of the controller is first: each other host joins it.
 	var controller *host
 	for _, h := range f.ordered() {
@@ -84,7 +85,7 @@ func Apply(
 			return out, err
 		}
 		defer func() { _ = sh.Close() }()
-		state, err := apply(ctx, d, f, h, sh, controller)
+		state, err := apply(ctx, f, st, h, sh, controller)
 		if err != nil {
 			return out, err
 		}
@@ -242,8 +243,8 @@ func keys(
 // with a join token from controller, nil for the host of the controller.
 func apply(
 	ctx context.Context,
-	d Deps,
 	f File,
+	st *store,
 	h Host,
 	sh Shell,
 	controller *host,
@@ -259,7 +260,7 @@ func apply(
 	if res.Code == 0 {
 		return HostSkipped, nil
 	}
-	if err := put(ctx, d, f, sh, h.Address); err != nil {
+	if err := put(ctx, st, sh, h.Address); err != nil {
 		return "", err
 	}
 	args := []string{"sudo", "-n", binary, "install"}
@@ -299,26 +300,36 @@ func apply(
 	return HostInstalled, nil
 }
 
-// put copies osapi of this build to h, through sh, when the host does not
-// have it: this binary, or for a host of another OS or CPU the binary of
-// binaries in the file, or of the release of this binary.
+// put copies osapi of this build to h, through sh, when the binary of the
+// host does not have its SHA-256: this binary, or for a host of another OS
+// or CPU the binary of binaries in the file, or of the release of this
+// binary. The SHA-256, not the version, tells them apart: two builds of one
+// commit with changes have the same version.
 func put(
 	ctx context.Context,
-	d Deps,
-	f File,
+	st *store,
 	sh Shell,
 	host string,
 ) error {
-	have, err := hostBuild(ctx, sh, host)
+	res, err := run(ctx, sh, host, []string{"uname", "-sm"}, nil)
 	if err != nil {
 		return err
 	}
-	if have.Version == d.Version && have.Commit == d.Commit {
+	p := platform(string(res.Stdout))
+	want, err := st.sum(ctx, p)
+	if err != nil {
+		return fmt.Errorf("the host %s, %s: %w", host, p, err)
+	}
+	res, err = try(ctx, sh, host, []string{"sha256sum", binary}, nil)
+	if err != nil {
+		return err
+	}
+	if have, _, _ := strings.Cut(string(res.Stdout), " "); res.Code == 0 && have == want {
 		return nil
 	}
-	data, err := binaryFor(ctx, d, f, have.Platform)
+	data, err := st.binary(ctx, p)
 	if err != nil {
-		return fmt.Errorf("the host %s, %s: %w", host, have.Platform, err)
+		return fmt.Errorf("the host %s, %s: %w", host, p, err)
 	}
 	_, err = run(ctx, sh, host, []string{
 		"sudo", "-n", "sh", "-c",
@@ -329,104 +340,155 @@ func put(
 	return err
 }
 
-// binaryFor is the binary of osapi of this build for platform: the path of
-// binaries in the file, this binary on its own platform, or else the
-// binary of the release of this binary, with the checksum of the release.
-func binaryFor(
-	ctx context.Context,
+// store is the binary of osapi of this build for each platform of a run,
+// and its SHA-256: the path of binaries in the file, this binary on its own
+// platform, or else the binary of the release of this binary. It reads or
+// downloads each binary, and checksums.txt of the release, at most one
+// time in a run. A host whose binary has the SHA-256 of checksums.txt needs
+// no download of the binary.
+type store struct {
+	d Deps
+	f File
+	// sums are the SHA-256 of the binary of each platform, as hex.
+	sums map[string]string
+	// data are the binaries that the run read or downloaded, by platform.
+	data map[string][]byte
+	// checksums is checksums.txt of the release, when the run got it.
+	checksums []byte
+}
+
+// newStore is the store of a run with the deps d and the file f.
+func newStore(
 	d Deps,
 	f File,
+) *store {
+	return &store{d: d, f: f, sums: map[string]string{}, data: map[string][]byte{}}
+}
+
+// local is the path of the binary of platform on this computer, what it
+// is, and whether there is one: the path of binaries, or this binary.
+func (s *store) local(
+	platform string,
+) (path string, what string, ok bool, err error) {
+	if path, ok := s.f.Binaries[platform]; ok {
+		return expand(path, s.d.Home), "the binary of binaries", true, nil
+	}
+	if platform != s.d.Platform {
+		return "", "", false, nil
+	}
+	if path, err = s.d.Binary(); err != nil {
+		return "", "", false, fmt.Errorf("find this binary: %w", err)
+	}
+
+	return path, "this binary", true, nil
+}
+
+// sum is the SHA-256 of the binary of platform, as hex: of a binary on
+// this computer, or from checksums.txt of the release.
+func (s *store) sum(
+	ctx context.Context,
+	platform string,
+) (string, error) {
+	if sum, ok := s.sums[platform]; ok {
+		return sum, nil
+	}
+	path, what, ok, err := s.local(platform)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		data, err := s.d.FS.ReadFile(path)
+		if err != nil {
+			return "", fmt.Errorf("read %s: %w", what, err)
+		}
+		s.data[platform] = data
+		sum := sha256.Sum256(data)
+		s.sums[platform] = hex.EncodeToString(sum[:])
+
+		return s.sums[platform], nil
+	}
+	if s.checksums == nil {
+		sums, err := s.get(ctx, s.release()+"checksums.txt")
+		if err != nil {
+			return "", fmt.Errorf("download the checksums of the release %s: %w: "+
+				"give the binary of %s in binaries of the cluster file", s.d.Version, err, platform)
+		}
+		s.checksums = sums
+	}
+	name := s.name(platform)
+	for line := range strings.SplitSeq(string(s.checksums), "\n") {
+		if sum, file, ok := strings.Cut(strings.TrimSpace(line), "  "); ok && file == name {
+			s.sums[platform] = sum
+
+			return sum, nil
+		}
+	}
+
+	return "", fmt.Errorf("the release %s has no %s: give the binary of %s in binaries "+
+		"of the cluster file", s.d.Version, name, platform)
+}
+
+// binary is the binary of platform, after sum of it: read from this
+// computer, or downloaded from the release when its SHA-256 is the one of
+// checksums.txt. The check finds a damaged or a cut download. It does not
+// prove who made the release: checksums.txt comes from the same release,
+// with no signature.
+func (s *store) binary(
+	ctx context.Context,
 	platform string,
 ) ([]byte, error) {
-	if path, ok := f.Binaries[platform]; ok {
-		data, err := d.FS.ReadFile(expand(path, d.Home))
-		if err != nil {
-			return nil, fmt.Errorf("read the binary of binaries: %w", err)
-		}
-
+	if data, ok := s.data[platform]; ok {
 		return data, nil
 	}
-	if platform == d.Platform {
-		path, err := d.Binary()
-		if err != nil {
-			return nil, fmt.Errorf("find this binary: %w", err)
-		}
-		data, err := d.FS.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("read this binary: %w", err)
-		}
-
-		return data, nil
+	want, name := s.sums[platform], s.name(platform)
+	data, err := s.get(ctx, s.release()+name)
+	if err != nil {
+		return nil, fmt.Errorf("download %s: %w", name, err)
 	}
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != want {
+		return nil, fmt.Errorf("%s does not have the SHA-256 of checksums.txt of the release %s",
+			name, s.d.Version)
+	}
+	s.data[platform] = data
 
-	return download(ctx, d, platform)
+	return data, nil
+}
+
+// get downloads the file at url. Its span has the URL and the size of the
+// file.
+func (s *store) get(
+	ctx context.Context,
+	url string,
+) (data []byte, err error) {
+	ctx, span := opspan.Start(
+		ctx,
+		tracerName,
+		"cluster.download",
+		attribute.String("osapi.url", url),
+	)
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.size", len(data)))
+		_ = opspan.End(span, err)
+	}()
+
+	return s.d.Get(ctx, url)
 }
 
 // releases is where the binaries of each release of osapi are.
 const releases = "https://github.com/osapi-io/osapi/releases/download/"
 
-// download is the binary of platform from the release of this binary, when
-// its SHA-256 is the one that checksums.txt of the release gives. The check
-// finds a damaged or a cut download. It does not prove who made the release:
-// checksums.txt comes from the same release, with no signature.
-func download(
-	ctx context.Context,
-	d Deps,
-	platform string,
-) ([]byte, error) {
-	// The tag of a release has a v, and the version of its binary has none.
-	version := strings.TrimPrefix(d.Version, "v")
-	name := "osapi_" + version + "_" + strings.ReplaceAll(platform, "/", "_")
-	base := releases + "v" + version + "/"
-	sums, err := d.Get(ctx, base+"checksums.txt")
-	if err != nil {
-		return nil, fmt.Errorf("download the checksums of the release %s: %w: "+
-			"give the binary of %s in binaries of the cluster file", d.Version, err, platform)
-	}
-	want := ""
-	for line := range strings.SplitSeq(string(sums), "\n") {
-		if sum, file, ok := strings.Cut(strings.TrimSpace(line), "  "); ok && file == name {
-			want = sum
-		}
-	}
-	if want == "" {
-		return nil, fmt.Errorf("the release %s has no %s: give the binary of %s in binaries "+
-			"of the cluster file", d.Version, name, platform)
-	}
-	data, err := d.Get(ctx, base+name)
-	if err != nil {
-		return nil, fmt.Errorf("download %s: %w", name, err)
-	}
-	sum := sha256.Sum256(data)
-	if hex.EncodeToString(sum[:]) != want {
-		return nil, fmt.Errorf("%s does not have the SHA-256 of checksums.txt of the release %s",
-			name, d.Version)
-	}
-
-	return data, nil
+// release is the URL of the release of this binary. The tag of a release
+// has a v, and the version of its binary has none.
+func (s *store) release() string {
+	return releases + "v" + strings.TrimPrefix(s.d.Version, "v") + "/"
 }
 
-// hostBuild is the build of osapi on the host, or only its platform, from
-// uname, when the host has no osapi.
-func hostBuild(
-	ctx context.Context,
-	sh Shell,
-	host string,
-) (build, error) {
-	res, err := try(ctx, sh, host, []string{binary, "version", "--json"}, nil)
-	if err != nil {
-		return build{}, err
-	}
-	var b build
-	if res.Code == 0 && json.Unmarshal(res.Stdout, &b) == nil {
-		return b, nil
-	}
-	res, err = run(ctx, sh, host, []string{"uname", "-sm"}, nil)
-	if err != nil {
-		return build{}, err
-	}
-
-	return build{Platform: platform(string(res.Stdout))}, nil
+// name is the name of the binary of platform in the release.
+func (s *store) name(
+	platform string,
+) string {
+	return "osapi_" + strings.TrimPrefix(s.d.Version, "v") + "_" +
+		strings.ReplaceAll(platform, "/", "_")
 }
 
 // platform is the OS and the CPU of uname -sm, such as linux/amd64.

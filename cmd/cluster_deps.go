@@ -88,7 +88,6 @@ func clusterDeps() cluster.Deps {
 		Binary:   os.Executable,
 		Get:      download,
 		Version:  appVersion(),
-		Commit:   commit,
 		Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		Tracer:   startTracer,
 	}
