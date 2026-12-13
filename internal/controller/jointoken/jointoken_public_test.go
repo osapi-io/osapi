@@ -25,6 +25,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,14 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 )
+
+// errReplicatedConflict is the error of an update at a revision that is not
+// the last one on a replicated bucket while another write of the key is in
+// progress: the server's error 10164 and jetstream.ErrKeyRevisionMismatch,
+// with no ErrKeyExists.
+var errReplicatedConflict = fmt.Errorf("%w: %w",
+	&jetstream.APIError{Code: 400, ErrorCode: 10164, Description: "wrong last sequence"},
+	jetstream.ErrKeyRevisionMismatch)
 
 // entry is a value of the bucket and its revision.
 type entry struct {
@@ -58,6 +67,10 @@ type bucket struct {
 	getErr, createErr, updateErr, delErr, keysErr error
 	// beforeUpdate runs before each update, for a test of a race.
 	beforeUpdate func()
+	// conflictErr is the error of an update at a revision that is not the
+	// last one: jetstream.ErrKeyExists when it is nil, as a bucket with one
+	// replica gives it.
+	conflictErr error
 	// gone are keys that KVKeys lists and that are not there, as after a
 	// revoke between the keys and the read.
 	gone []string
@@ -98,6 +111,10 @@ func (b *bucket) KVUpdate(
 		b.beforeUpdate()
 	}
 	if b.data[key].rev != rev {
+		if b.conflictErr != nil {
+			return 0, b.conflictErr
+		}
+
 		return 0, jetstream.ErrKeyExists
 	}
 	b.data[key] = entry{value: value, rev: rev + 1}
@@ -384,6 +401,12 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 			races: 1,
 		},
 		{
+			name:  "when a join loses the swap on a replicated bucket, it takes the next use",
+			setup: func() { s.kv.conflictErr = errReplicatedConflict },
+			uses:  2,
+			races: 1,
+		},
+		{
 			name:    "when a join loses the swap for the last use, it is ErrUsed",
 			uses:    1,
 			races:   1,
@@ -401,6 +424,7 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 			now := s.now
 			defer func() {
 				s.kv.getErr, s.kv.updateErr, s.kv.beforeUpdate, s.now = nil, nil, nil, now
+				s.kv.conflictErr = nil
 			}()
 			if tc.setup != nil {
 				tc.setup()
@@ -506,6 +530,12 @@ func (s *JoinTokenPublicTestSuite) TestRelease() {
 			errText: "give back a use of the join token: kv down",
 		},
 		{
+			name:     "when a join takes a use during the give back on a replicated bucket, the use still comes back",
+			setup:    func(string) { s.kv.conflictErr = errReplicatedConflict },
+			races:    1,
+			wantLeft: 1,
+		},
+		{
 			name:    "when the token changes each time, it is an error",
 			races:   100,
 			errText: "changed 5 times",
@@ -513,7 +543,10 @@ func (s *JoinTokenPublicTestSuite) TestRelease() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			defer func() { s.kv.getErr, s.kv.updateErr, s.kv.beforeUpdate = nil, nil, nil }()
+			defer func() {
+				s.kv.getErr, s.kv.updateErr, s.kv.beforeUpdate = nil, nil, nil
+				s.kv.conflictErr = nil
+			}()
 			token, made, err := s.store.Create(ctx, time.Hour, 2, nil)
 			s.Require().NoError(err)
 			key := "jointoken." + made.ID

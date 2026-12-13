@@ -639,6 +639,26 @@ func (s *NATSVaultPublicTestSuite) TestRotate() {
 			want: 1,
 		},
 		{
+			name: "when a Put changes the key during the rotation on a replicated bucket reads it again",
+			setup: func(kv *mocks.MockKV, data []byte) {
+				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").
+					Return(s.entry(data, 1), nil).Times(2)
+				gomock.InOrder(
+					kv.EXPECT().
+						KVUpdate(gomock.Any(), testBucket, "default.token", gomock.Any(), uint64(1)).
+						Return(uint64(0), fmt.Errorf("%w: %w",
+							&jetstream.APIError{
+								Code: 400, ErrorCode: 10164, Description: "wrong last sequence",
+							},
+							jetstream.ErrKeyRevisionMismatch)),
+					kv.EXPECT().
+						KVUpdate(gomock.Any(), testBucket, "default.token", gomock.Any(), uint64(1)).
+						Return(uint64(2), nil),
+				)
+			},
+			want: 1,
+		},
+		{
 			name: "when the key changes three times stops",
 			setup: func(kv *mocks.MockKV, data []byte) {
 				kv.EXPECT().KVGet(gomock.Any(), testBucket, "default.token").

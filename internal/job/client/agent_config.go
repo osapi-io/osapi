@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
@@ -205,7 +206,7 @@ func (c *Client) nextConfigVersion(
 		if err == nil {
 			return version + 1, nil
 		}
-		if !errors.Is(err, jetstream.ErrKeyExists) {
+		if !kvconflict.Is(err) {
 			return 0, fmt.Errorf("write the config version of %s: %w", machineID, err)
 		}
 	}

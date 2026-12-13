@@ -25,6 +25,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -44,6 +45,14 @@ type AgentConfigPublicTestSuite struct {
 	ctrl *gomock.Controller
 	nc   *jobmocks.MockNATSClient
 }
+
+// errReplicatedConflict is the error of an update at a revision that is not
+// the last one on a replicated bucket while another write of the key is in
+// progress: the server's error 10164 and jetstream.ErrKeyRevisionMismatch,
+// with no ErrKeyExists.
+var errReplicatedConflict = fmt.Errorf("%w: %w",
+	&jetstream.APIError{Code: 400, ErrorCode: 10164, Description: "wrong last sequence"},
+	jetstream.ErrKeyRevisionMismatch)
 
 func TestAgentConfigPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(AgentConfigPublicTestSuite))
@@ -269,6 +278,24 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 						Return(s.entry([]byte("2")), nil),
 					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
 						[]byte("3"), uint64(7)).Return(uint64(0), jetstream.ErrKeyExists),
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+						Return(s.entry([]byte("3")), nil),
+					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+						[]byte("4"), uint64(7)).Return(uint64(9), nil),
+				)
+				putConfig(4)
+			},
+			want: 4,
+		},
+		{
+			name:   "when a write of the version loses to another on a replicated bucket, it reads again and takes the version after it",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				gomock.InOrder(
+					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
+						Return(s.entry([]byte("2")), nil),
+					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
+						[]byte("3"), uint64(7)).Return(uint64(0), errReplicatedConflict),
 					s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config-version.m-1").
 						Return(s.entry([]byte("3")), nil),
 					s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", "agent-config-version.m-1",
