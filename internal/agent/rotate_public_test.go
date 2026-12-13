@@ -31,7 +31,9 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
@@ -167,6 +169,14 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			}
 			saved, _ := json.Marshal(join)
 			s.Require().NoError(avfs.WriteFile(fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
+			// The creds of the agent's user, which its inbox names.
+			user, _ := nkeys.CreateUser()
+			userKey, _ := user.PublicKey()
+			seed, _ := user.Seed()
+			account, _ := nkeys.CreateAccount()
+			token, _ := jwt.NewUserClaims(userKey).Encode(account)
+			creds, _ := jwt.FormatUserConfig(token, seed)
+			s.Require().NoError(avfs.WriteFile(fs, "/pki/nats.creds", creds, 0o600))
 		}
 
 		return fs, m
@@ -387,6 +397,17 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 }
 
 func (s *RotatePublicTestSuite) TestNATSDialOptions() {
+	// The agent's key and creds, from which its inbox takes its ID.
+	fs := memfs.New()
+	s.Require().NoError(fs.MkdirAll("/pki", 0o700))
+	user, _ := nkeys.CreateUser()
+	userKey, _ := user.PublicKey()
+	seed, _ := user.Seed()
+	s.Require().NoError(avfs.WriteFile(fs, "/pki/agent.nk", seed, 0o600))
+	account, _ := nkeys.CreateAccount()
+	token, _ := jwt.NewUserClaims(userKey).Encode(account)
+	creds, _ := jwt.FormatUserConfig(token, seed)
+	s.Require().NoError(avfs.WriteFile(fs, "/pki/nats.creds", creds, 0o600))
 	tests := []struct {
 		name         string
 		conn         config.NATSConnection
@@ -399,9 +420,10 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 				s.Require().NoError(err)
 				s.Equal("nats://[::1]:4222", url)
 				s.Equal(&natsclient.Options{
-					URLs: []string{"nats://[::1]:4222"},
-					Name: "osapi-agent-rotate",
-					Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+					URLs:        []string{"nats://[::1]:4222"},
+					Name:        "osapi-agent-rotate",
+					Auth:        natsclient.AuthOptions{AuthType: natsclient.NoAuth},
+					InboxPrefix: "_INBOX_agent_",
 				}, opts)
 			},
 		},
@@ -420,6 +442,7 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 					Username: "agent",
 					Password: "pw",
 				}, opts.Auth)
+				s.Equal("_INBOX_agent_agent", opts.InboxPrefix)
 			},
 		},
 		{
@@ -438,6 +461,7 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 					},
 					opts.Auth,
 				)
+				s.Equal("_INBOX_agent_"+userKey, opts.InboxPrefix)
 			},
 		},
 		{
@@ -456,6 +480,17 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 					},
 					opts.Auth,
 				)
+				s.Equal("_INBOX_agent_"+userKey, opts.InboxPrefix)
+			},
+		},
+		{
+			name: "an nkey file that is not there",
+			conn: config.NATSConnection{
+				URLs: []string{"nats://hub:4222"},
+				Auth: config.NATSAuth{Type: "nkey", NKeyFile: "/pki/none.nk"},
+			},
+			validateFunc: func(_ string, _ *natsclient.Options, err error) {
+				s.ErrorContains(err, "the ID of the NATS user")
 			},
 		},
 		{
@@ -471,7 +506,7 @@ func (s *RotatePublicTestSuite) TestNATSDialOptions() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(agent.ExportNATSDialOptions(tt.conn))
+			tt.validateFunc(agent.ExportNATSDialOptions(fs, tt.conn))
 		})
 	}
 }

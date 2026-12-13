@@ -80,7 +80,7 @@ func (w *Watcher) ServeJoin(
 	agent AgentUser,
 ) error {
 	subject := enrollSubject(w.namespace, pki.JoinRequestSuffix)
-	if _, err := listen(ctx, subject, joinQueue, bus.Answer(w.logger, nats.InboxPrefix,
+	if _, err := listen(ctx, subject, joinQueue, bus.Answer(w.logger, bus.Inbox(bus.RoleJoin),
 		func(ctx context.Context, msg *nats.Msg) {
 			w.respondJoin(ctx, msg, agent)
 		})); err != nil {

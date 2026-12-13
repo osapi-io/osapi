@@ -103,6 +103,7 @@ func New(
 		ctx,
 		log,
 		cfg.Controller.NATS,
+		bus.RoleController,
 		cfg.NATS,
 		timeout,
 		validation.ResolveTarget,

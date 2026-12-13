@@ -21,6 +21,7 @@
 package client_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,6 +38,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job/client"
@@ -170,8 +172,11 @@ func (s *ConnectPublicTestSuite) fill(
 func (s *ConnectPublicTestSuite) TestConnect() {
 	var recorder *tracetest.SpanRecorder
 	tests := []struct {
-		name      string
-		setup     func() (config.NATS, config.NATSConnection)
+		name  string
+		setup func() (config.NATS, config.NATSConnection)
+		// role is the role of the user of the connection, the controller
+		// for "".
+		role      bus.Role
 		wantFacts bool
 		wantErr   string
 		validate  func(c *client.Connection)
@@ -223,6 +228,17 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				}
 			},
 			wantErr: "nats tls: ",
+		},
+		{
+			name: "when the nkey of an agent does not load returns the error",
+			setup: func() (config.NATS, config.NATSConnection) {
+				return natsConfig(config.NATSServer{}), config.NATSConnection{
+					URLs: []string{fmt.Sprintf("nats://127.0.0.1:%d", s.freePort())},
+					Auth: config.NATSAuth{Type: "nkey", NKeyFile: "/no/such/agent.nk"},
+				}
+			},
+			role:    bus.RoleAgent,
+			wantErr: "the ID of the NATS user",
 		},
 		{
 			name: "when the job client fails returns the error",
@@ -354,6 +370,7 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				context.Background(),
 				slog.Default(),
 				conn,
+				cmp.Or(tc.role, bus.RoleController),
 				cfg,
 				time.Second,
 				nil,
@@ -386,7 +403,16 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 	cfg, conn := s.startServer()
 	cfg.KV.TTL = "1h"
 	cfg.Facts.Bucket = "new-facts"
-	c, err := client.Connect(context.Background(), slog.Default(), conn, cfg, time.Second, nil, nil)
+	c, err := client.Connect(
+		context.Background(),
+		slog.Default(),
+		conn,
+		bus.RoleController,
+		cfg,
+		time.Second,
+		nil,
+		nil,
+	)
 	s.Require().NoError(err)
 	defer c.NATS.Close()
 

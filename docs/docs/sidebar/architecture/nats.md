@@ -17,6 +17,11 @@ has no JetStream admin, cannot read the secrets, the enrollment records or the
 `reconcile` bucket of the reconcilers, and cannot send a job.
 `osapi nats permissions get --role <role>` prints each set.
 
+An agent and a join user each read only their own inbox, `_INBOX_<role>_<id>`.
+The ID is the username, the public key of the nkey or of the JWT, or the ID of
+the join token. Each client of osapi starts its inbox with it. The controller
+answers a request of an agent or of a join user only in an inbox of that role.
+
 ```mermaid
 flowchart LR
     J[join user] -->|publish| JR(osapi.join.request)

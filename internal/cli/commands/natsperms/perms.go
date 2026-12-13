@@ -37,7 +37,10 @@ var Group = command.Register(command.Define(
 			"Give these to the NATS user of the role on a NATS server that osapi does\n"+
 			"not run. `nsc` is the flags of `nsc add user` or `nsc edit user`, for a\n"+
 			"server in operator mode. The embedded server applies them itself to a user\n"+
-			"with a `role` in `nats.server.auth.users`.").
+			"with a `role` in `nats.server.auth.users`. An agent and a join user each\n"+
+			"subscribe only to their own inbox: `{{subject()}}` is the ID of the user.\n"+
+			"For a user of a scoped signing key, the server puts in its public key. For\n"+
+			"another user, put in its username or its public key.").
 		Example("--role agent").
 		Prints(sampleGet).
 		Example("--role controller --json").

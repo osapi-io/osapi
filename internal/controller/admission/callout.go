@@ -139,14 +139,14 @@ func (w *Watcher) callout(
 		}
 
 		return natscallout.Decision{
-			Name: "join:" + t.ID, Permissions: r.Join, Expires: expires,
+			Name: "join:" + t.ID, Permissions: r.Join.ForUser(t.ID), Expires: expires,
 		}, audit.ActorJoinToken, t.ID, nil
 	case o.Nkey != "":
 		machineID, err := w.calloutAgent(ctx, req)
 		if err != nil {
 			return natscallout.Decision{}, audit.ActorAgent, o.Nkey, err
 		}
-		d := natscallout.Decision{Name: "agent:" + machineID, Permissions: r.Agent}
+		d := natscallout.Decision{Name: "agent:" + machineID, Permissions: r.Agent.ForUser(o.Nkey)}
 		if r.AgentTTL > 0 {
 			d.Expires = nowFn().Add(r.AgentTTL)
 		}

@@ -46,11 +46,12 @@ func TestAnswerPublicTestSuite(t *testing.T) {
 }
 
 // answerServer is a NATS server with the users of the roles that answer
-// and ask, and an observer with each subject, and its URL.
+// and ask, two agents, and an observer with each subject, and its URL.
 func (s *AnswerPublicTestSuite) answerServer() string {
 	auth := config.NATSServerAuth{Type: "user_pass", Users: []config.NATSServerUser{
 		{Username: "controller", Password: "c", Role: string(bus.RoleController)},
 		{Username: "agent", Password: "a", Role: string(bus.RoleAgent)},
+		{Username: "agent2", Password: "a2", Role: string(bus.RoleAgent)},
 		{Username: "observer", Password: "o"},
 	}}
 	opts := natstest.DefaultTestOptions
@@ -74,11 +75,28 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 		reply string
 		// answered is whether the responder answers on reply.
 		answered bool
+		// spy is whether a second agent tries to read the inbox of the
+		// first.
+		spy bool
 	}{
-		{name: "a reply subject in the inbox gets the answer", reply: "_INBOX.r1", answered: true},
+		{
+			name:     "a reply subject in the inbox of the agent gets the answer",
+			reply:    "_INBOX_agent_agent.r1",
+			answered: true,
+		},
+		{
+			name:     "a second agent cannot read the inbox of the first",
+			reply:    "_INBOX_agent_agent.r2",
+			answered: true,
+			spy:      true,
+		},
 		{name: "a reply subject outside the inbox gets nothing", reply: "outside.subject.a"},
 		{name: "another reply subject outside the inbox gets nothing", reply: "outside.subject.b"},
-		{name: "a reply subject that looks like the inbox gets nothing", reply: "_INBOXX.r1"},
+		{name: "a reply subject in the inbox of nats.go gets nothing", reply: "_INBOX.r1"},
+		{
+			name:  "a reply subject in the inbox of another role gets nothing",
+			reply: "_INBOX_join_j1.r1",
+		},
 		{name: "no reply subject gets nothing"},
 	}
 
@@ -98,16 +116,25 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 		ctx,
 		"osapi.join.renew",
 		bus.Answer(slog.New(slog.DiscardHandler),
-			nats.InboxPrefix, func(ctx context.Context, msg *nats.Msg) {
+			bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
 				calls.Add(1)
 				//nolint:errcheck // the row checks the answer that comes
 				_ = controller.Respond(ctx, msg, []byte("answer"))
 			}),
 	)
 	s.Require().NoError(err)
-	agent, err := nats.Connect(url, nats.UserInfo("agent", "a"))
+	agent, err := nats.Connect(url, nats.UserInfo("agent", "a"),
+		nats.CustomInboxPrefix(bus.Inbox(bus.RoleAgent)+"agent"))
 	s.Require().NoError(err)
 	defer agent.Close()
+	refusals := make(chan error, 1)
+	agent2, err := nats.Connect(url, nats.UserInfo("agent2", "a2"),
+		nats.CustomInboxPrefix(bus.Inbox(bus.RoleAgent)+"agent2"),
+		nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+			refusals <- err
+		}))
+	s.Require().NoError(err)
+	defer agent2.Close()
 	observer, err := nats.Connect(url, nats.UserInfo("observer", "o"))
 	s.Require().NoError(err)
 	defer observer.Close()
@@ -115,12 +142,23 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			calls.Store(0)
-			var got *nats.Subscription
+			var got, spied *nats.Subscription
 			if tc.reply != "" {
 				got, err = observer.SubscribeSync(tc.reply)
 				s.Require().NoError(err)
 				defer func() { s.NoError(got.Unsubscribe()) }()
 				s.Require().NoError(observer.Flush())
+			}
+			if tc.spy {
+				spied, err = agent2.SubscribeSync("_INBOX_agent_agent.>")
+				s.Require().NoError(err)
+				s.Require().NoError(agent2.Flush())
+				select {
+				case err := <-refusals:
+					s.ErrorContains(err, "Permissions Violation for Subscription")
+				case <-time.After(5 * time.Second):
+					s.Fail("the server did not refuse the subscription")
+				}
 			}
 			s.Require().NoError(agent.PublishMsg(
 				&nats.Msg{Subject: "osapi.join.renew", Reply: tc.reply, Data: []byte("request")},
@@ -141,6 +179,10 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 				msgs, _, err := got.Pending()
 				s.Require().NoError(err)
 				s.Equal(tc.answered, msgs == 1)
+			}
+			if spied != nil {
+				msgs, _, _ := spied.Pending()
+				s.Zero(msgs)
 			}
 		})
 	}

@@ -1212,9 +1212,10 @@ func SendFactsReset(
 
 // ExportNATSDialOptions calls natsDialOptions with the name of a rotation.
 func ExportNATSDialOptions(
+	fs avfs.VFS,
 	conn config.NATSConnection,
 ) (string, *natsclient.Options, error) {
-	return natsDialOptions("osapi-agent-rotate", conn)
+	return natsDialOptions(fs, "osapi-agent-rotate", conn)
 }
 
 // ExportOpenJob calls openJob.

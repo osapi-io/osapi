@@ -86,7 +86,7 @@ func RotateKey(
 			return "", err
 		}
 	}
-	addr, opts, err := natsDialOptions("osapi-agent-rotate", cfg.Agent.NATS)
+	addr, opts, err := natsDialOptions(fs, "osapi-agent-rotate", cfg.Agent.NATS)
 	if err != nil {
 		return "", err
 	}
@@ -153,13 +153,18 @@ func loadAgentKeys(
 }
 
 // natsDialOptions is the URLs, for a message, and the options of a
-// connection named name to NATS from conn.
+// connection named name to NATS from conn, with the inbox of the agent's
+// user, whose key or creds file it reads through fs.
 func natsDialOptions(
+	fs avfs.VFS,
 	name string,
 	conn config.NATSConnection,
 ) (string, *natsclient.Options, error) {
 	opts, err := bus.ConnectionOptions(conn, name)
 	if err != nil {
+		return "", nil, err
+	}
+	if err := bus.SetInbox(fs, opts, bus.RoleAgent); err != nil {
 		return "", nil, err
 	}
 

@@ -56,7 +56,7 @@ func (w *Watcher) ServeRenew(
 		ctx,
 		subject,
 		joinQueue,
-		bus.Answer(w.logger, nats.InboxPrefix, func(ctx context.Context, msg *nats.Msg) {
+		bus.Answer(w.logger, bus.Inbox(bus.RoleAgent), func(ctx context.Context, msg *nats.Msg) {
 			ctx, span := opspan.Root(ctx, tracerName, "join.renew")
 			var err error
 			defer func() { _ = opspan.End(span, err) }()

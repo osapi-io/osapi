@@ -110,7 +110,7 @@ func (s *StorePublicTestSuite) serveJoin(
 	<-ready
 	handler(
 		trace.ContextWithSpanContext(ctx, messageSpan),
-		&nats.Msg{Subject: "osapi.join.request", Reply: "_INBOX.r1", Data: data},
+		&nats.Msg{Subject: "osapi.join.request", Reply: "_INBOX_join_t1.r1", Data: data},
 	)
 	cancel()
 	s.Require().NoError(<-done)
@@ -224,7 +224,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 						})
 				}()
 				<-ready
-				handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: data})
+				handler(ctx, &nats.Msg{Reply: "_INBOX_join_t1.r1", Data: data})
 				cancel()
 				s.Require().NoError(<-done)
 				var reply pki.JoinReply
@@ -283,7 +283,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 					Respond(gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nats.ErrMsgNoReply)
 				s.NotPanics(
-					func() { handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: []byte("{")}) },
+					func() { handler(ctx, &nats.Msg{Reply: "_INBOX_join_t1.r1", Data: []byte("{")}) },
 				)
 				cancel()
 				s.NoError(<-done)
@@ -325,7 +325,9 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		s.Run(tc.name, tc.validateFunc)
 	}
 
-	for _, reply := range []string{"", "outside.subject.a", "outside.subject.b"} {
+	for _, reply := range []string{
+		"", "outside.subject.a", "outside.subject.b", "_INBOX.r1", "_INBOX_agent_UA1.r1",
+	} {
 		s.Run(
 			"a request whose reply subject is "+reply+" is dropped: no answer and no use",
 			func() {

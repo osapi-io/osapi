@@ -72,12 +72,12 @@ func (s *NatsJWTPublicTestSuite) TestMint() {
 		validateFunc func()
 	}{
 		{
-			name: "when the claims expire, the token has the subject, the name, the permissions and the expiry",
+			name: "when the claims expire, the token has the subject, the name, the permissions with its own inbox and the expiry",
 			validateFunc: func() {
 				expires := time.Now().Add(time.Hour).Truncate(time.Second)
 				token, err := signer.Mint(pub, "m-1", bus.Permissions{
 					Publish:   []string{"osapi.join.request"},
-					Subscribe: []string{"_INBOX.>"},
+					Subscribe: []string{"_INBOX_join_{{subject()}}.>"},
 					Responses: true,
 				}, expires)
 				s.Require().NoError(err)
@@ -88,7 +88,8 @@ func (s *NatsJWTPublicTestSuite) TestMint() {
 				s.Equal("m-1", uc.Name)
 				s.Equal(s.account, uc.IssuerAccount)
 				s.Equal(jwt.StringList{"osapi.join.request"}, uc.Pub.Allow)
-				s.Equal(jwt.StringList{"_INBOX.>"}, uc.Sub.Allow)
+				// The inbox of the user names its public key.
+				s.Equal(jwt.StringList{"_INBOX_join_" + pub + ".>"}, uc.Sub.Allow)
 				s.NotNil(uc.Resp)
 				s.Equal(expires.Unix(), uc.Expires)
 			},

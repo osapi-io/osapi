@@ -62,7 +62,11 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			}
 			s.Require().NoError(err)
 			s.Equal("osapi", got.Namespace)
-			s.Contains(got.Subscribe, "_INBOX.>")
+			inbox := "_INBOX.>"
+			if tt.role == "agent" || tt.role == "join" {
+				inbox = "_INBOX_" + tt.role + "_{{subject()}}.>"
+			}
+			s.Contains(got.Subscribe, inbox)
 			s.Contains(got.NSC, "--allow-pub \"")
 			s.Equal(tt.role == "controller", got.Responses)
 			s.Equal(tt.role == "controller", strings.Contains(got.NSC, "--allow-pub-response 1"))
