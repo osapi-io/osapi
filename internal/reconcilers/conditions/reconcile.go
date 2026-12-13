@@ -337,7 +337,7 @@ func resolveDisplayName(
 	identifier string,
 	value []byte,
 ) string {
-	if componentType != "agent" {
+	if componentType != componentAgent {
 		return identifier
 	}
 
@@ -351,6 +351,10 @@ func resolveDisplayName(
 	return identifier
 }
 
+// componentAgent is the component type of an agent, which its
+// registration names by its machine ID.
+const componentAgent = "agent"
+
 // extractConditions parses a registration value into its conditions, by
 // the component type.
 func extractConditions(
@@ -358,7 +362,7 @@ func extractConditions(
 	value []byte,
 ) ([]job.Condition, error) {
 	switch componentType {
-	case "agent":
+	case componentAgent:
 		var reg job.AgentRegistration
 		if err := json.Unmarshal(value, &reg); err != nil {
 			return nil, err
@@ -392,7 +396,7 @@ func parseRegistryKey(
 	case "agents":
 		// For agents, the identifier is the machine ID (not hostname).
 		// The hostname is extracted from the registration value by the caller.
-		return "agent", identifier, true
+		return componentAgent, identifier, true
 	case "controller":
 		return "controller", identifier, true
 	case "nats":

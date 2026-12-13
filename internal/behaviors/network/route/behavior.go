@@ -19,6 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package route is the route behavior: the routes of an interface.
+//
+//nolint:goconst // the example data of the definition
 package route
 
 import (
