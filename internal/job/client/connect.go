@@ -58,8 +58,8 @@ type Connection struct {
 	StateBucket string
 }
 
-// Connect connects to NATS as conn tells, opens the buckets that cfg names,
-// and makes a job client on them. A job waits for its answers for at most
+// Connect connects to NATS as conn tells, as a user of role, opens the
+// buckets that cfg names, and makes a job client on them. A job waits for its answers for at most
 // timeout. resolve gives the value that a target has in a subject. The
 // metrics of each call to NATS go to mp, the meter provider of the
 // component, which can be nil.
@@ -67,6 +67,7 @@ func Connect(
 	ctx context.Context,
 	log *slog.Logger,
 	conn config.NATSConnection,
+	role bus.Role,
 	cfg config.NATS,
 	timeout time.Duration,
 	resolve func(ctx context.Context, target string) string,
@@ -76,6 +77,9 @@ func Connect(
 
 	opts, err := bus.ConnectionOptions(conn, conn.ClientName)
 	if err != nil {
+		return nil, err
+	}
+	if err := bus.SetInbox(nil, opts, role); err != nil {
 		return nil, err
 	}
 	nc, err := bus.Dial(ctx, log, bus.Telemetry(opts, mp))

@@ -7,7 +7,10 @@ and buckets of the config and the namespace of `controller.nats`. Give these to
 the NATS user of the role on a NATS server that osapi does not run. `nsc` is the
 flags of `nsc add user` or `nsc edit user`, for a server in operator mode. The
 embedded server applies them itself to a user with a `role` in
-`nats.server.auth.users`.
+`nats.server.auth.users`. An agent and a join user each subscribe only to their
+own inbox: `{{subject()}}` is the ID of the user. For a user of a scoped signing
+key, the server puts in its public key. For another user, put in its username or
+its public key.
 
 ```bash
 osapi nats permissions get [flags]
@@ -30,9 +33,9 @@ $ osapi nats permissions get --role agent
   [38;2;10;143;176mRole:[0m              agent
   [38;2;10;143;176mNamespace:[0m         osapi
   [38;2;10;143;176mPublish:[0m           $JS.API.INFO, $KV.osapi-agent-registry.>, osapi.enroll.request
-  [38;2;10;143;176mSubscribe:[0m         _INBOX.>, osapi.enroll.response.>
+  [38;2;10;143;176mSubscribe:[0m         _INBOX_agent_{{subject()}}.>, osapi.enroll.response.>
   [38;2;10;143;176mAnswers requests:[0m  no
-  [38;2;10;143;176mnsc:[0m               --allow-pub "$JS.API.INFO,$KV.osapi-agent-registry.>,osapi.enroll.request" --allow-sub "_INBOX.>,osapi.enroll.response.>"
+  [38;2;10;143;176mnsc:[0m               --allow-pub "$JS.API.INFO,$KV.osapi-agent-registry.>,osapi.enroll.request" --allow-sub "_INBOX_agent_{{subject()}}.>,osapi.enroll.response.>"
 ```
 
 With `--json`, the command prints:
@@ -46,9 +49,12 @@ With `--json`, the command prints:
     "$KV.osapi-agent-registry.\u003e",
     "osapi.enroll.request"
   ],
-  "subscribe": ["_INBOX.\u003e", "osapi.enroll.response.\u003e"],
+  "subscribe": [
+    "_INBOX_agent_{{subject()}}.\u003e",
+    "osapi.enroll.response.\u003e"
+  ],
   "responses": false,
-  "nsc": "--allow-pub \"$JS.API.INFO,$KV.osapi-agent-registry.\u003e,osapi.enroll.request\" --allow-sub \"_INBOX.\u003e,osapi.enroll.response.\u003e\""
+  "nsc": "--allow-pub \"$JS.API.INFO,$KV.osapi-agent-registry.\u003e,osapi.enroll.request\" --allow-sub \"_INBOX_agent_{{subject()}}.\u003e,osapi.enroll.response.\u003e\""
 }
 ```
 

@@ -216,7 +216,10 @@ Your server needs:
 - **JetStream**, on the account of osapi.
 - **A user for each role**, with the subjects of the role.
   `osapi nats permissions get --role <role>` prints them for your config and
-  namespace, and the flags of `nsc add user`.
+  namespace, and the flags of `nsc add user`. The inbox of an agent and of a
+  join user has `{{subject()}}`, the ID of the user. A scoped signing key puts
+  in the public key of the user. For another user, put in its username or its
+  public key.
 - **The streams and buckets of osapi.** `osapi nats setup` makes them, or
   changes them to match the config. Run it one time, and again after an upgrade
   that changes a stream or a bucket. On a cluster, set `nats.replicas` first,
@@ -486,9 +489,16 @@ agent reconnected.
 
 The credentials of `operator create` have the subjects of the version that made
 them, and so has the template of the agents' signing key in `resolver.conf`.
-After an upgrade that adds a subject, such as `join.rotate` for the rotation of
-an agent's keys, or the `reconcile` bucket of the reconcilers, sign them again
-with the same keys:
+osapi's NATS server compares the templates of the scoped signing keys in
+`account.jwt` with the ones of its version at each start. When they are not the
+same, it signs the account and the credentials again with the same keys, before
+it reads `resolver.conf`. It writes the audit entry `natsauth.update` and the
+span `nats.operator.update`. Restart the controller after that, for its new
+credentials.
+
+For a server that osapi does not run, sign them again after an upgrade that
+changes a subject, such as `join.rotate` for the rotation of an agent's keys,
+the `reconcile` bucket of the reconcilers, or the inbox of each user:
 
 ```bash
 osapi nats auth operator update --out /etc/osapi/nats

@@ -108,6 +108,7 @@ func (s *Signer) Mint(
 	if !nkeys.IsValidPublicUserKey(userKey) {
 		return "", fmt.Errorf("%q is not a user public key (U...)", userKey)
 	}
+	p = p.ForUser(userKey)
 	uc := jwt.NewUserClaims(userKey)
 	uc.Name = name
 	uc.IssuerAccount = s.account

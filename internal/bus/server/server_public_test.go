@@ -45,6 +45,8 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/nats-io/jwt/v2"
+	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -156,6 +158,45 @@ func (s *ServerPublicTestSuite) operatorFromBefore(
 	}
 }
 
+// stopAfterResign runs a start of the server of cfg that stops after it
+// signed its operator again, before it marks the audit entry of the write,
+// as a crash stops it there.
+func (s *ServerPublicTestSuite) stopAfterResign(
+	cfg config.NATS,
+) {
+	stop := errors.New("stop")
+	server.SetResigned(func() { panic(stop) })
+	defer server.ResetResigned()
+	defer func() { s.Equal(stop, recover()) }()
+	_, _ = server.New(context.Background(), slog.New(slog.DiscardHandler), cfg, nil)
+}
+
+// operatorWithOldInbox writes the operator credentials of a server with its
+// keys in dir, as an older version made them: the template of the agents'
+// signing key gives them the inbox of nats.go.
+func (s *ServerPublicTestSuite) operatorWithOldInbox(
+	dir string,
+) {
+	c := operatorNATS(s.T(), dir)
+	auth := config.NATSAuthDir(dir)
+	s.Require().NoError(os.MkdirAll(auth, 0o700))
+	_, err := natsauth.Operator(context.Background(), osfs.New(), auth, c.Server.Namespace, c)
+	s.Require().NoError(err)
+	path := filepath.Join(auth, natsauth.AccountJWTFile)
+	ac, err := jwt.DecodeAccountClaims(fileText(s.T(), path))
+	s.Require().NoError(err)
+	for _, scope := range ac.SigningKeys {
+		if us, ok := scope.(*jwt.UserScope); ok && us.Role == string(bus.RoleAgent) {
+			us.Template.Sub.Allow = jwt.StringList{"_INBOX.>"}
+		}
+	}
+	operator, err := nkeys.FromSeed([]byte(fileText(s.T(), filepath.Join(auth, "operator.nk"))))
+	s.Require().NoError(err)
+	token, err := ac.Encode(operator)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(path, []byte(token), 0o600))
+}
+
 // jsKey writes a JetStream key in dir, and returns its path.
 func (s *ServerPublicTestSuite) jsKey(
 	dir string,
@@ -191,6 +232,8 @@ func (s *ServerPublicTestSuite) TearDownSubTest() {
 	server.ResetDialFn()
 	server.ResetNatsauthOperator()
 	server.ResetNatsauthUpdateOperator()
+	server.ResetNatsauthSignUpdate()
+	server.ResetResigned()
 }
 
 func (s *ServerPublicTestSuite) TestNew() {
@@ -226,7 +269,12 @@ func (s *ServerPublicTestSuite) TestNew() {
 		dial           func(context.Context, *slog.Logger, *natsclient.Options) (*natsclient.Client, error)
 		operator       func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error)
 		updateOperator func(context.Context, avfs.VFS, string, string, config.NATS) (natsauth.Result, error)
-		validateFunc   func(r newResult)
+		signUpdate     func(avfs.VFS, string, string, config.NATS) (natsauth.Signed, error)
+		// stopAfterResign stops a first start after it signed the operator
+		// again and before the mark of its audit entry, as at a crash. The
+		// row checks the start after it.
+		stopAfterResign bool
+		validateFunc    func(r newResult)
 	}{
 		{
 			name:         "when the server starts makes the streams and buckets",
@@ -309,6 +357,108 @@ func (s *ServerPublicTestSuite) TestNew() {
 				s.Equal(accountKey, after)
 				s.firstStart(r, controllerConn(r.dir), "nats.operator.update",
 					"natsauth.update", auth, strings.TrimSpace(string(after)))
+			},
+		},
+		{
+			name: "when the templates of the account are the ones of this version, it is not signed again",
+			before: func(dir string) {
+				c := operatorNATS(s.T(), dir)
+				auth := config.NATSAuthDir(dir)
+				s.Require().NoError(os.MkdirAll(auth, 0o700))
+				_, err := natsauth.Operator(
+					context.Background(),
+					osfs.New(),
+					auth,
+					c.Server.Namespace,
+					c,
+				)
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			signUpdate: func(avfs.VFS, string, string, config.NATS) (natsauth.Signed, error) {
+				return natsauth.Signed{}, errors.New("signed again")
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+			},
+		},
+		{
+			name: "when the templates of the account are from an older version, it signs them again with the same keys",
+			before: func(dir string) {
+				s.operatorWithOldInbox(dir)
+				var err error
+				accountKey, err = os.ReadFile(
+					filepath.Join(config.NATSAuthDir(dir), "account.nk"),
+				)
+				s.Require().NoError(err)
+			},
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				auth := config.NATSAuthDir(r.dir)
+				s.True(natsauth.Current(osfs.New(), auth, r.cfg.Server.Namespace, r.cfg))
+				after, err := os.ReadFile(filepath.Join(auth, "account.nk"))
+				s.Require().NoError(err)
+				s.Equal(accountKey, after)
+				s.firstStart(r, controllerConn(r.dir), "nats.operator.update",
+					"natsauth.update", auth, strings.TrimSpace(string(after)))
+			},
+		},
+		{
+			name:   "when the account of an older version cannot be signed again returns the error",
+			before: s.operatorWithOldInbox,
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			signUpdate: func(avfs.VFS, string, string, config.NATS) (natsauth.Signed, error) {
+				return natsauth.Signed{}, errors.New("no keys")
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(
+					r.err,
+					"sign the operator again with the templates of this version: no keys",
+				)
+				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when the account of an older version cannot be written again returns the error",
+			before: func(dir string) {
+				s.operatorWithOldInbox(dir)
+				auth := config.NATSAuthDir(dir)
+				s.Require().NoError(os.Chmod(auth, 0o500))
+				s.T().Cleanup(func() { _ = os.Chmod(auth, 0o700) })
+			},
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorContains(r.err, "sign the operator again with the templates of this version")
+				s.Nil(r.srv)
+			},
+		},
+		{
+			name:   "when a start stops after it signed the account again, the next start sends its audit entry",
+			before: s.operatorWithOldInbox,
+			cfg: func(dir string) config.NATS {
+				return operatorNATS(s.T(), dir)
+			},
+			stopAfterResign: true,
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				auth := config.NATSAuthDir(r.dir)
+				s.True(natsauth.Current(osfs.New(), auth, r.cfg.Server.Namespace, r.cfg))
+				// The first start made the span. This start sends the entry
+				// that it did not mark, as the account has its fingerprint.
+				entries := auditEntries(s.T(), r.cfg, controllerConn(r.dir))
+				s.True(slices.ContainsFunc(entries, func(e audit.Entry) bool {
+					return e.Action == "natsauth.update" && e.Target == auth &&
+						e.Actor == audit.ActorSystem
+				}))
 			},
 		},
 		{
@@ -772,7 +922,13 @@ func (s *ServerPublicTestSuite) TestNew() {
 			if tc.updateOperator != nil {
 				server.SetNatsauthUpdateOperator(tc.updateOperator)
 			}
+			if tc.signUpdate != nil {
+				server.SetNatsauthSignUpdate(tc.signUpdate)
+			}
 			cfg := tc.cfg(dir)
+			if tc.stopAfterResign {
+				s.stopAfterResign(cfg)
+			}
 			// The server's goroutines write the log while the test reads
 			// it, also as their connections close after Stop.
 			var buf lockedBuffer

@@ -108,12 +108,29 @@ func nkeyRequest(
 }
 
 func (s *StorePublicTestSuite) TestCallout() {
-	join := bus.Permissions{Publish: []string{"osapi.join.request"}}
-	agent := bus.Permissions{Publish: []string{"osapi.jobs.>"}}
+	// The inbox of each user names the user.
+	join := bus.Permissions{
+		Publish:   []string{"osapi.join.request"},
+		Subscribe: []string{bus.Inbox(bus.RoleJoin) + bus.UserTemplate + ".>"},
+	}
+	agent := bus.Permissions{
+		Publish:   []string{"osapi.jobs.>"},
+		Subscribe: []string{bus.Inbox(bus.RoleAgent) + bus.UserTemplate + ".>"},
+	}
 	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userKey, err := user.PublicKey()
 	s.Require().NoError(err)
 	other, err := nkeys.CreateUser()
 	s.Require().NoError(err)
+	joinT1 := bus.Permissions{
+		Publish:   join.Publish,
+		Subscribe: []string{"_INBOX_join_t1.>"},
+	}
+	agentUser := bus.Permissions{
+		Publish:   agent.Publish,
+		Subscribe: []string{"_INBOX_agent_" + userKey + ".>"},
+	}
 	roles := func(expires time.Time, ttl time.Duration) admission.CalloutRoles {
 		return admission.CalloutRoles{
 			Join: join, Agent: agent, AgentTTL: ttl, Tokens: s.tokens(expires, nil),
@@ -140,7 +157,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			},
 			want: natscallout.Decision{
 				Name:        "join:t1",
-				Permissions: join,
+				Permissions: joinT1,
 				Expires:     s.at.Add(10 * time.Minute),
 			},
 			actor: audit.ActorJoinToken,
@@ -155,7 +172,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			},
 			want: natscallout.Decision{
 				Name:        "join:t1",
-				Permissions: join,
+				Permissions: joinT1,
 				Expires:     s.at.Add(time.Minute),
 			},
 			actor: audit.ActorJoinToken,
@@ -192,7 +209,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			want: natscallout.Decision{
 				Name:        "agent:m-1",
-				Permissions: agent,
+				Permissions: agentUser,
 				Expires:     s.at.Add(time.Hour),
 			},
 			actor: audit.ActorAgent,
@@ -202,7 +219,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			setup: func() { s.joinWithUserKey(user) },
 			roles: func() admission.CalloutRoles { return roles(time.Time{}, 0) },
 			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
-			want:  natscallout.Decision{Name: "agent:m-1", Permissions: agent},
+			want:  natscallout.Decision{Name: "agent:m-1", Permissions: agentUser},
 			actor: audit.ActorAgent,
 		},
 		{

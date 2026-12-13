@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
@@ -58,6 +59,56 @@ const (
 // Roles are each role, in order.
 var Roles = []Role{RoleController, RoleAgent, RoleSetup, RoleJoin}
 
+// UserTemplate is the ID of a user in its permissions: its username, the
+// public key of its nkey or of its JWT, or the ID of its join token. The
+// NATS server puts the ID in place of it for a user of a scoped signing
+// key, and ForUser does for each other user.
+const UserTemplate = "{{subject()}}"
+
+// ownInbox are the roles whose users each subscribe only to their own
+// inbox, Inbox(role) and the ID of the user.
+var ownInbox = map[Role]bool{RoleAgent: true, RoleJoin: true}
+
+// Inbox is the start of the inbox of each user of role, _INBOX_<role>_,
+// for the roles of ownInbox. The inbox of a user adds its ID.
+func Inbox(
+	role Role,
+) string {
+	return "_INBOX_" + string(role) + "_"
+}
+
+// inboxOf is the subscribe permission of the inbox of a user of role.
+func inboxOf(
+	role Role,
+) string {
+	if ownInbox[role] {
+		return Inbox(role) + UserTemplate + ".>"
+	}
+
+	return "_INBOX.>"
+}
+
+// ForUser is p for the user with the ID id, with id in place of
+// UserTemplate.
+func (p Permissions) ForUser(
+	id string,
+) Permissions {
+	fill := func(subjects []string) []string {
+		if len(subjects) == 0 {
+			return subjects
+		}
+		out := make([]string, 0, len(subjects))
+		for _, s := range subjects {
+			out = append(out, strings.ReplaceAll(s, UserTemplate, id))
+		}
+
+		return out
+	}
+	p.Publish, p.Subscribe = fill(p.Publish), fill(p.Subscribe)
+
+	return p
+}
+
 // Permissions are the subjects that a role may publish and subscribe to, as
 // NATS user permissions take them.
 type Permissions struct {
@@ -79,7 +130,10 @@ func RolePermissions(
 	cfg config.NATS,
 ) (Permissions, error) {
 	n := names(namespace, cfg)
-	p := perms{pub: map[string]bool{"$JS.API.INFO": true}, sub: map[string]bool{"_INBOX.>": true}}
+	p := perms{
+		pub: map[string]bool{"$JS.API.INFO": true},
+		sub: map[string]bool{inboxOf(role): true},
+	}
 	switch role {
 	case RoleAgent:
 		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState} {
@@ -133,7 +187,7 @@ func RolePermissions(
 	case RoleJoin:
 		return Permissions{
 			Publish:   []string{subject(namespace, pki.JoinRequestSuffix)},
-			Subscribe: []string{"_INBOX.>"},
+			Subscribe: []string{inboxOf(role)},
 		}, nil
 	case RoleSetup:
 		for _, s := range n.allStreams() {
@@ -424,7 +478,7 @@ func ApplyRoles(
 		if !ok {
 			continue
 		}
-		perms, err := serverPermissions(Role(role), namespace, cfg)
+		perms, err := serverPermissions(Role(role), namespace, cfg, u.Username)
 		if err != nil {
 			return fmt.Errorf("user %s: %w", u.Username, err)
 		}
@@ -435,7 +489,7 @@ func ApplyRoles(
 		if !ok {
 			continue
 		}
-		perms, err := serverPermissions(Role(role), namespace, cfg)
+		perms, err := serverPermissions(Role(role), namespace, cfg, nk.Nkey)
 		if err != nil {
 			return fmt.Errorf("nkey %s: %w", nk.Nkey, err)
 		}
@@ -445,17 +499,19 @@ func ApplyRoles(
 	return nil
 }
 
-// serverPermissions are the permissions of role, as the embedded server
-// takes them.
+// serverPermissions are the permissions of role for the user with the ID
+// id, as the embedded server takes them.
 func serverPermissions(
 	role Role,
 	namespace string,
 	cfg config.NATS,
+	id string,
 ) (*natsserver.Permissions, error) {
 	p, err := RolePermissions(role, namespace, cfg)
 	if err != nil {
 		return nil, err
 	}
+	p = p.ForUser(id)
 	out := &natsserver.Permissions{
 		Publish:   &natsserver.SubjectPermission{Allow: p.Publish},
 		Subscribe: &natsserver.SubjectPermission{Allow: p.Subscribe},

@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
+	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/job"
@@ -114,6 +115,7 @@ func Setup(
 		ctx,
 		log,
 		cfg.Agent.NATS,
+		bus.RoleAgent,
 		cfg.NATS,
 		timeout,
 		validation.ResolveTarget,

@@ -74,7 +74,7 @@ func (s *StorePublicTestSuite) renew(
 	<-ready
 	handler(
 		trace.ContextWithSpanContext(ctx, messageSpan),
-		&nats.Msg{Reply: "_INBOX.r1", Data: data},
+		&nats.Msg{Reply: "_INBOX_agent_UA1.r1", Data: data},
 	)
 	cancel()
 	s.Require().NoError(<-done)

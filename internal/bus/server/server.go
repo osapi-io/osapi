@@ -279,7 +279,9 @@ func registryBucket(
 
 // selfMadeOperator is the operator auth of the credentials in
 // config.NATSAuthDir, which it makes when they do not exist, as a first-start
-// write of p.
+// write of p. It signs them again with their keys when the account has no
+// JWT, or when the templates of its scoped signing keys are not the ones of
+// this version.
 func selfMadeOperator(
 	ctx context.Context,
 	p audit.Pending,
@@ -316,6 +318,18 @@ func selfMadeOperator(
 				err,
 			)
 		}
+	} else if !natsauth.Current(hostFS, dir, cfg.Server.Namespace, cfg) {
+		// The templates of the scoped signing keys changed, such as in an
+		// upgrade: the account is signed again with the keys that it has,
+		// so each agent keeps its user. The entry names the fingerprint of
+		// the new account JWT, so a stop between the write and the mark
+		// still sends it at the next start.
+		if err := resign(ctx, p, dir, accountJWT, cfg); err != nil {
+			return config.NATSServerAuth{}, fmt.Errorf(
+				"sign the operator again with the templates of this version: %w",
+				err,
+			)
+		}
 	}
 
 	return config.NATSServerAuth{
@@ -324,6 +338,42 @@ func selfMadeOperator(
 		CredsFile:    filepath.Join(dir, "setup.creds"),
 	}, nil
 }
+
+// resign signs the operator credentials in dir again with their keys, in
+// memory, and writes them as a write of p whose fingerprint is of the new
+// account JWT at accountJWT.
+func resign(
+	ctx context.Context,
+	p audit.Pending,
+	dir string,
+	accountJWT string,
+	cfg config.NATS,
+) error {
+	signed, err := natsauthSignUpdate(hostFS, dir, cfg.Server.Namespace, cfg)
+	if err != nil {
+		return err
+	}
+
+	return p.Rewrite(ctx, "nats.operator.update", accountJWT,
+		audit.Fingerprint(signed.AccountJWT()), "natsauth.update", dir, "type=operator templates",
+		func(ctx context.Context) error {
+			if _, err := signed.Write(ctx, hostFS, dir); err != nil {
+				return err
+			}
+			resigned()
+
+			return nil
+		},
+	)
+}
+
+// resigned runs after resign wrote the files, before the entry of the write
+// is marked. Tests stop there.
+var resigned = func() {}
+
+// natsauthSignUpdate signs the operator credentials again in memory. Tests
+// swap it.
+var natsauthSignUpdate = natsauth.SignUpdate
 
 // natsauthOperator makes the operator credentials, and
 // natsauthUpdateOperator signs them again with the keys that they have.

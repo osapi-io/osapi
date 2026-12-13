@@ -251,12 +251,14 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	)
 	connects := func(
 		auth natsclient.AuthOptions,
+		inbox string,
 	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 			s.Equal(&natsclient.Options{
-				URLs: []string{"nats://hub:4222"},
-				Name: "osapi-agent-join",
-				Auth: auth,
+				URLs:        []string{"nats://hub:4222"},
+				Name:        "osapi-agent-join",
+				Auth:        auth,
+				InboxPrefix: inbox,
 			}, opts)
 
 			return sealedReply(admitted, data)
@@ -369,6 +371,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 							Username: "join",
 							Password: "jp",
 						},
+						"_INBOX_join_join",
 					),
 				)
 			},
@@ -387,6 +390,7 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 							AuthType: natsclient.TokenAuth,
 							Token:    "osapi_jt_t1.secret",
 						},
+						"_INBOX_join_t1",
 					),
 				)
 			},
@@ -397,21 +401,42 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		{
 			name: "when the string has a user and creds it connects with the creds",
 			setup: func() {
-				s.cfg.Agent.Join += "&creds=" + base64.RawURLEncoding.EncodeToString(
-					[]byte("boot-creds"),
-				)
+				user, _ := nkeys.CreateUser()
+				userKey, _ := user.PublicKey()
+				seed, _ := user.Seed()
+				account, _ := nkeys.CreateAccount()
+				token, _ := jwt.NewUserClaims(userKey).Encode(account)
+				creds, _ := jwt.FormatUserConfig(token, seed)
+				s.cfg.Agent.Join += "&creds=" + base64.RawURLEncoding.EncodeToString(creds)
 				use(
 					id,
 					connects(
-						natsclient.AuthOptions{
-							AuthType: natsclient.CredsAuth,
-							Creds:    []byte("boot-creds"),
-						},
+						natsclient.AuthOptions{AuthType: natsclient.CredsAuth, Creds: creds},
+						"_INBOX_join_"+userKey,
 					),
 				)
 			},
 			validateFunc: func(_ config.Config, err error) {
 				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when the creds of the string are not creds it sends no join",
+			setup: func() {
+				s.cfg.Agent.Join += "&creds=" + base64.RawURLEncoding.EncodeToString(
+					[]byte("not creds"),
+				)
+				use(
+					id,
+					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+						s.Fail("no join is sent")
+
+						return nil, nil
+					},
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the ID of the NATS user")
 			},
 		},
 		{

@@ -33,6 +33,7 @@ import (
 	"fmt"
 	iofs "io/fs"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -286,10 +287,15 @@ func Operator(
 		return Result{}, fmt.Errorf("the public key of the system account: %w", err)
 	}
 
-	return writeOperator(ctx, fs, dir, namespace, cfg, operatorKeys{
+	signed, err := signOperator(dir, namespace, cfg, operatorKeys{
 		operator: keys[0], systemPub: sysPub, account: keys[2], agent: keys[3], join: keys[4],
 		systemSigning: keys[5], operatorSigning: opSigning, controllerKey: ckSigning,
 	})
+	if err != nil {
+		return Result{}, err
+	}
+
+	return signed.Write(ctx, fs, dir)
 }
 
 // operatorKeys are the keys of an operator setup: the operator, the public
@@ -325,6 +331,23 @@ func UpdateOperator(
 	namespace string,
 	cfg config.NATS,
 ) (Result, error) {
+	signed, err := SignUpdate(fs, dir, namespace, cfg)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return signed.Write(ctx, fs, dir)
+}
+
+// SignUpdate is the files that UpdateOperator writes, signed and not yet
+// written, so a caller can take the fingerprint of the new account JWT
+// before the write.
+func SignUpdate(
+	fs avfs.VFS,
+	dir string,
+	namespace string,
+	cfg config.NATS,
+) (Signed, error) {
 	var k operatorKeys
 	for _, f := range []struct {
 		name string
@@ -337,7 +360,7 @@ func UpdateOperator(
 	} {
 		seed, err := fs.ReadFile(filepath.Join(dir, f.name))
 		if err != nil {
-			return Result{}, fmt.Errorf(
+			return Signed{}, fmt.Errorf(
 				"read %s: %w; update needs the keys that operator create made",
 				f.name,
 				err,
@@ -345,7 +368,7 @@ func UpdateOperator(
 		}
 		kp, err := nkeys.FromSeed(bytes.TrimSpace(seed))
 		if err != nil {
-			return Result{}, fmt.Errorf("%s: %w", f.name, err)
+			return Signed{}, fmt.Errorf("%s: %w", f.name, err)
 		}
 		*f.to = kp
 	}
@@ -360,21 +383,21 @@ func UpdateOperator(
 	} {
 		kp, err := readOrMake(fs, filepath.Join(dir, f.name), f.make)
 		if err != nil {
-			return Result{}, fmt.Errorf("%s: %w", f.name, err)
+			return Signed{}, fmt.Errorf("%s: %w", f.name, err)
 		}
 		*f.to = kp
 	}
 	resolver, err := fs.ReadFile(filepath.Join(dir, "resolver.conf"))
 	if err != nil {
-		return Result{}, fmt.Errorf("read resolver.conf: %w", err)
+		return Signed{}, fmt.Errorf("read resolver.conf: %w", err)
 	}
 	m := systemAccount.FindSubmatch(resolver)
 	if m == nil {
-		return Result{}, errors.New("resolver.conf names no system_account")
+		return Signed{}, errors.New("resolver.conf names no system_account")
 	}
 	k.systemPub = string(m[1])
 
-	return writeOperator(ctx, fs, dir, namespace, cfg, k)
+	return signOperator(dir, namespace, cfg, k)
 }
 
 // readOrMake is the key of the seed in path, or a new key from newKey when
@@ -398,15 +421,52 @@ func readOrMake(
 // systemAccount is the system account's line of a resolver file.
 var systemAccount = pattern.New(`(?m)^system_account: (A[A-Z0-9]+)$`)
 
-// writeOperator writes the files of an operator setup with k to dir.
-func writeOperator(
+// Signed is the files of an operator setup, signed and not yet written:
+// Write writes them.
+type Signed struct {
+	files   []signedFile
+	server  string
+	account []byte
+}
+
+// signedFile is a file of Signed: the role that reads it, its name in the
+// directory, and its content.
+type signedFile struct {
+	role string
+	name string
+	data []byte
+}
+
+// AccountJWT is the account JWT of s, which Write writes to AccountJWTFile.
+func (s Signed) AccountJWT() []byte {
+	return s.account
+}
+
+// Write writes the files of s to dir, each with mode 0600.
+func (s Signed) Write(
 	ctx context.Context,
 	fs avfs.VFS,
+	dir string,
+) (Result, error) {
+	var r Result
+	for _, f := range s.files {
+		if err := r.write(ctx, fs, dir, f.role, f.name, f.data); err != nil {
+			return Result{}, err
+		}
+	}
+	sort.SliceStable(r.Files, func(i, j int) bool { return r.Files[i].Path < r.Files[j].Path })
+	r.Server = s.server
+
+	return r, nil
+}
+
+// signOperator signs the files of an operator setup with k, for dir.
+func signOperator(
 	dir string,
 	namespace string,
 	cfg config.NATS,
 	k operatorKeys,
-) (Result, error) {
+) (Signed, error) {
 	operator, account, agentKey, joinKey := k.operator, k.account, k.agent, k.join
 	pubs, err := publicKeys(map[string]nkeys.KeyPair{
 		nameOperator: operator, "account": account, "agent signing": agentKey,
@@ -414,14 +474,14 @@ func writeOperator(
 		"system signing": k.systemSigning, "controller key signing": k.controllerKey,
 	})
 	if err != nil {
-		return Result{}, err
+		return Signed{}, err
 	}
 	opPub, acctPub := pubs[nameOperator], pubs["account"]
 	sysPub := k.systemPub
 	perms, err := rolePermissions(
 		append([]bus.Role{bus.RoleJoin}, staticRoles...), namespace, cfg)
 	if err != nil {
-		return Result{}, err
+		return Signed{}, err
 	}
 
 	oc := jwt.NewOperatorClaims(opPub)
@@ -445,12 +505,8 @@ func writeOperator(
 	// The controller keeps only scoped signing keys: the template of each
 	// is the permissions of its role, so the controller cannot mint a user
 	// with more than an agent, a join user or the credential of a
-	// controller key has. That credential reads only its own inbox, which
-	// the template names by the public key of the user.
-	perms[bus.Role(pki.ControllerKeyUser)] = bus.ControllerKeyPermissions(
-		namespace,
-		"{{subject()}}",
-	)
+	// controller key has.
+	scopes := scopeTemplates(namespace, perms)
 	for _, k := range []struct {
 		key  string
 		role bus.Role
@@ -459,7 +515,7 @@ func writeOperator(
 		{pubs["join signing"], bus.RoleJoin},
 		{pubs["controller key signing"], bus.Role(pki.ControllerKeyUser)},
 	} {
-		p := perms[k.role]
+		p := scopes[k.role]
 		scope := jwt.NewUserScope()
 		scope.Key = k.key
 		scope.Role = string(k.role)
@@ -474,7 +530,7 @@ func writeOperator(
 	}{{nameOperator, oc}, {"system account", sc}, {"account", ac}} {
 		token, err := c.claims.Encode(operator)
 		if err != nil {
-			return Result{}, fmt.Errorf("sign the JWT of the %s: %w", c.name, err)
+			return Signed{}, fmt.Errorf("sign the JWT of the %s: %w", c.name, err)
 		}
 		jwts[c.name] = token
 	}
@@ -486,18 +542,19 @@ func writeOperator(
 		opJWT, sysPub, sysPub, sysJWT, acctPub, acctJWT,
 	)
 
-	var r Result
+	var out Signed
+	add := func(role string, name string, data []byte) {
+		out.files = append(out.files, signedFile{role: role, name: name, data: data})
+	}
 	// The static users are signed with the account's own key, which the
 	// controller does not get.
 	signer := natsjwt.NewSigner(account, acctPub)
 	for _, role := range staticRoles {
 		creds, err := newCreds(signer, "osapi-"+string(role), perms[role], time.Time{})
 		if err != nil {
-			return Result{}, err
+			return Signed{}, err
 		}
-		if err := r.write(ctx, fs, dir, string(role), string(role)+".creds", creds); err != nil {
-			return Result{}, err
-		}
+		add(string(role), string(role)+".creds", creds)
 	}
 	// The system account's user of the controller can send only the new
 	// JWT of osapi's account, and take the reply.
@@ -511,18 +568,16 @@ func writeOperator(
 		time.Time{},
 	)
 	if err != nil {
-		return Result{}, err
+		return Signed{}, err
 	}
-	if err := r.write(ctx, fs, dir, nameController, SystemCredsFile, sysCreds); err != nil {
-		return Result{}, err
-	}
+	add(nameController, SystemCredsFile, sysCreds)
 	seeds, err := seedsOf(map[string]nkeys.KeyPair{
 		operatorSeedFile: operator, accountSeedFile: account, agentSigningFile: agentKey,
 		joinSigningFile: joinKey, OperatorSigningKeyFile: k.operatorSigning,
 		SystemSigningKeyFile: k.systemSigning, ControllerKeySigningKeyFile: k.controllerKey,
 	})
 	if err != nil {
-		return Result{}, err
+		return Signed{}, err
 	}
 	for _, f := range []struct {
 		role, name string
@@ -541,9 +596,7 @@ func writeOperator(
 		{nameController, OperatorSigningKeyFile, seeds[OperatorSigningKeyFile]},
 		{nameOperator, SystemSigningKeyFile, seeds[SystemSigningKeyFile]},
 	} {
-		if err := r.write(ctx, fs, dir, f.role, f.name, f.data); err != nil {
-			return Result{}, err
-		}
+		add(f.role, f.name, f.data)
 	}
 
 	y := fmt.Sprintf(
@@ -562,13 +615,10 @@ func writeOperator(
 		filepath.Join(dir, SystemCredsFile),
 		filepath.Join(dir, "agent.creds"),
 	)
-	if err := r.write(ctx, fs, dir, "osapi", OsapiConfig, []byte(y)); err != nil {
-		return Result{}, err
-	}
-	sort.SliceStable(r.Files, func(i, j int) bool { return r.Files[i].Path < r.Files[j].Path })
-	r.Server = resolver
+	add("osapi", OsapiConfig, []byte(y))
+	out.server, out.account = resolver, []byte(acctJWT)
 
-	return r, nil
+	return out, nil
 }
 
 // newCreds mints a user's credentials. Tests swap it.
@@ -652,6 +702,68 @@ func rolePermissions(
 	}
 
 	return out, nil
+}
+
+// scopeTemplates are the templates of the scoped signing keys of the
+// account, by role: the permissions of the agent and the join in perms, and
+// those of the credential of a controller key. Each user of those keys
+// reads only its own inbox, which the template names by the public key of
+// the user.
+func scopeTemplates(
+	namespace string,
+	perms map[bus.Role]bus.Permissions,
+) map[bus.Role]bus.Permissions {
+	return map[bus.Role]bus.Permissions{
+		bus.RoleAgent: perms[bus.RoleAgent],
+		bus.RoleJoin:  perms[bus.RoleJoin],
+		bus.Role(pki.ControllerKeyUser): bus.ControllerKeyPermissions(
+			namespace,
+			bus.UserTemplate,
+		),
+	}
+}
+
+// Current is whether the account JWT in dir has a scoped signing key for
+// each role of scopeTemplates, with the template that this version gives
+// for namespace and cfg. A JWT that does not read or decode is not.
+// UpdateOperator signs a JWT that is not current again.
+func Current(
+	fs avfs.VFS,
+	dir string,
+	namespace string,
+	cfg config.NATS,
+) bool {
+	data, err := fs.ReadFile(filepath.Join(dir, AccountJWTFile))
+	if err != nil {
+		return false
+	}
+	ac, err := jwt.DecodeAccountClaims(string(bytes.TrimSpace(data)))
+	if err != nil {
+		return false
+	}
+	perms, err := rolePermissions([]bus.Role{bus.RoleAgent, bus.RoleJoin}, namespace, cfg)
+	if err != nil {
+		return false
+	}
+	want := scopeTemplates(namespace, perms)
+	got := map[string]*jwt.UserScope{}
+	for _, scope := range ac.SigningKeys {
+		if us, ok := scope.(*jwt.UserScope); ok {
+			got[us.Role] = us
+		}
+	}
+	same := func(a jwt.StringList, b []string) bool {
+		return slices.Equal(slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b)))
+	}
+	for role, p := range want {
+		us, ok := got[string(role)]
+		if !ok || !same(us.Template.Pub.Allow, p.Publish) ||
+			!same(us.Template.Sub.Allow, p.Subscribe) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // createUser makes an nkey of a user. Tests swap it.
