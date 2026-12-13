@@ -26,24 +26,41 @@ import (
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 )
 
+// The values of the samples: a certificate, an agent, the controller, a
+// source and a key.
+const (
+	sampleCertName   = "api"
+	sampleHostname   = "web-01"
+	sampleController = "osapi-controller"
+	sampleMachineID  = "d530664edc1c431eb5ef1e9dfd6617a5"
+	sourceSelfSigned = "self-signed"
+	keyP256          = "ECDSA P-256"
+)
+
 var (
 	sampleDays     = 78
 	sampleApproved = true
 	sampleCert     = Cert{
-		Hostname: "web-01", Name: "agent-metrics", State: "ok", Component: "agent",
-		Source: "self-signed", File: "/var/lib/osapi/agent/pki/agent-metrics.crt",
-		Names:       []string{"web-01", "192.0.2.11"},
+		Hostname: sampleHostname, Name: "agent-metrics", State: "ok", Component: "agent",
+		Source: sourceSelfSigned, File: "/var/lib/osapi/agent/pki/agent-metrics.crt",
+		Names:       []string{sampleHostname, "192.0.2.11"},
 		Expires:     time.Date(2027, 2, 12, 19, 40, 1, 0, time.UTC),
 		DaysLeft:    &sampleDays,
 		Fingerprint: "SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
-		Key:         "ECDSA P-256", Signature: "ECDSA-SHA256", FIPS: &sampleApproved,
+		Key:         keyP256, Signature: "ECDSA-SHA256", FIPS: &sampleApproved,
 	}
 	sampleList = CertList{
 		Items: []Cert{
 			{
-				Hostname: "osapi-controller", Name: "api", State: "ok", Component: "controller",
-				Source: "self-signed", Expires: sampleCert.Expires, DaysLeft: &sampleDays,
-				Key: "ECDSA P-256", FIPS: &sampleApproved,
+				Hostname:  sampleController,
+				Name:      sampleCertName,
+				State:     "ok",
+				Component: "controller",
+				Source:    sourceSelfSigned,
+				Expires:   sampleCert.Expires,
+				DaysLeft:  &sampleDays,
+				Key:       keyP256,
+				FIPS:      &sampleApproved,
 			},
 			sampleCert,
 		},
@@ -56,7 +73,7 @@ var (
 		StartedAt: sampleStarted,
 		SwitchBy:  sampleStarted.Add(24 * time.Hour),
 		Agents: []RotationAgent{
-			{Hostname: "web-01", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"},
+			{Hostname: sampleHostname, MachineID: sampleMachineID},
 		},
 	}
 	sampleCertRotationStarted = CertRotation{
@@ -65,7 +82,7 @@ var (
 		StartedAt: sampleStarted,
 		SwitchBy:  sampleStarted.Add(24 * time.Hour),
 		Agents: []CertRotationAgent{
-			{Hostname: "web-01", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"},
+			{Hostname: sampleHostname, MachineID: sampleMachineID},
 		},
 	}
 	sampleCertRotationRequested = CertRotation{
@@ -78,7 +95,7 @@ var (
 		StartedAt: sampleStarted,
 		SwitchBy:  sampleCertRotationStarted.SwitchBy,
 		Agents: []CertRotationAgent{
-			{Hostname: "web-01", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5", HasNext: true},
+			{Hostname: sampleHostname, MachineID: sampleMachineID, HasNext: true},
 		},
 	}
 	sampleRotation = Rotation{
@@ -87,7 +104,7 @@ var (
 		StartedAt: sampleStarted,
 		SwitchBy:  sampleRotationStarted.SwitchBy,
 		Agents: []RotationAgent{
-			{Hostname: "web-01", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5", HasNext: true},
+			{Hostname: sampleHostname, MachineID: sampleMachineID, HasNext: true},
 		},
 	}
 )
@@ -96,19 +113,19 @@ var (
 var sampleTLS = TLSList{
 	Items: []TLS{
 		{
-			Component: ComponentController, Hostname: "osapi-controller",
+			Component: ComponentController, Hostname: sampleController,
 			Summary: "FIPS off · cert 78d", FIPS: "off", Expiry: ExpiryOK,
 			Reasons: []string{"FIPS 140-3 mode is off: set GODEBUG=fips140=on"},
 			Certificates: []TLSCert{{
-				Name: "api", State: "ok", Subject: "CN=osapi-controller",
-				Names: []string{"osapi-controller", "127.0.0.1"}, Issuer: "CN=osapi-controller",
-				Source: "self-signed", NotBefore: sampleCert.Expires.AddDate(-1, 0, 0),
+				Name: sampleCertName, State: "ok", Subject: "CN=osapi-controller",
+				Names: []string{sampleController, "127.0.0.1"}, Issuer: "CN=osapi-controller",
+				Source: sourceSelfSigned, NotBefore: sampleCert.Expires.AddDate(-1, 0, 0),
 				Expires: sampleCert.Expires, DaysLeft: &sampleDays, Expiry: ExpiryOK,
-				Key: "ECDSA P-256", FIPS: &sampleApproved,
+				Key: keyP256, FIPS: &sampleApproved,
 			}},
 			Listeners: []cryptoreport.Listener{
 				{
-					Name:       "api",
+					Name:       sampleCertName,
 					TLS:        true,
 					MinVersion: "TLS 1.2",
 					Approved:   true,

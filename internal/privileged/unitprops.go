@@ -29,6 +29,9 @@ import (
 	"time"
 )
 
+// filePrefix is the prefix of a standard stream of a unit that is a file.
+const filePrefix = "file:"
+
 // UnitProperties is the name and the D-Bus properties of the transient
 // unit that argv describes, in the syntax of UnitArgv: --unit=,
 // --service-type=, a --property= for each setting, then -- and the
@@ -126,9 +129,9 @@ var (
 		"Environment", "InaccessiblePaths", "ReadOnlyPaths", "ReadWritePaths",
 	}
 	fileSettings = map[string]struct{ prefix, name string }{
-		"StandardInput":  {"file:", "StandardInputFile"},
-		"StandardOutput": {"file:", "StandardOutputFile"},
-		"StandardError":  {"file:", "StandardErrorFile"},
+		"StandardInput":  {filePrefix, "StandardInputFile"},
+		"StandardOutput": {filePrefix, "StandardOutputFile"},
+		"StandardError":  {filePrefix, "StandardErrorFile"},
 	}
 )
 

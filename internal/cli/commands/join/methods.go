@@ -50,6 +50,9 @@ import (
 	"github.com/osapi-io/osapi/internal/tlspolicy"
 )
 
+// transportNATS is the transport of a join over NATS.
+const transportNATS = "nats"
+
 // errNoTLS is the error of create on a controller that does not serve
 // HTTPS: a join pins the controller's certificate.
 var errNoTLS = errors.New(
@@ -289,7 +292,7 @@ func Create(
 	d Deps,
 	in CreateInput,
 ) (CreateOutput, error) {
-	if in.Transport == "nats" {
+	if in.Transport == transportNATS {
 		//nolint:errcheck // the input rule refuses a bad duration
 		expires, _ := time.ParseDuration(in.Expires)
 		join, err := natsJoin(ctx, d, d.Now().Add(expires))

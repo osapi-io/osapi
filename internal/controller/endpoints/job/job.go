@@ -105,7 +105,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleDeadLetters).
 		Example("--limit 5"),
 	endpoint.Get[GetInput, DetailResponse]("get").
-		Fails("an ID that is not a UUID", GetInput{ID: "not-a-uuid"}).
+		Fails("an ID that is not a UUID", GetInput{ID: invalidID}).
 		Handle(Get).
 		ID("GetJobByID").
 		Describe("Get job detail").
@@ -118,11 +118,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--id 550e8400-e29b-41d4-a716-446655440000").
 		Prints(sampleDetail).
 		Check("client job get", "--id 550e8400-e29b-41d4-a716-446655440000",
-			"id", "550e8400-e29b-41d4-a716-446655440000", "status", "completed").
+			"id", "550e8400-e29b-41d4-a716-446655440000", "status", sampleStatus).
 		Errors(endpoint.NotFound(ErrNotFound,
 			"Job not found, or its target is outside the token's target scope.")),
 	endpoint.Delete[DeleteInput, struct{}]("delete").
-		Fails("an ID that is not a UUID", DeleteInput{ID: "not-a-uuid"}).
+		Fails("an ID that is not a UUID", DeleteInput{ID: invalidID}).
 		Handle(Delete).
 		ID("DeleteJobByID").
 		Describe("Delete a job").
@@ -136,7 +136,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(endpoint.NotFound(ErrNotFound,
 			"Job not found, or its target is outside the token's target scope.")),
 	endpoint.Post[RetryInput, CreateJobResponse]("retry").
-		Fails("an ID that is not a UUID", RetryInput{ID: "not-a-uuid"}).
+		Fails("an ID that is not a UUID", RetryInput{ID: invalidID}).
 		Fails("a target that is not a hostname, a label or _any or _all", RetryInput{ID: "7c9e6679-7425-40de-944b-e07fc1f90ae7", Body: RetryJobRequest{TargetHostname: "web 01!"}}).
 		Handle(Retry).
 		Action("retry").

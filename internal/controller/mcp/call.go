@@ -40,6 +40,9 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
+// mimeJSON is the media type of a JSON body.
+const mimeJSON = "application/json"
+
 // tracerName names the spans of the MCP server.
 const tracerName = "osapi-mcp"
 
@@ -132,7 +135,7 @@ func (s *Server) request(
 		res.Content = append(res.Content, &mcp.ResourceLink{
 			URI:      "osapi://job/" + job.JobID,
 			Name:     "job " + job.JobID,
-			MIMEType: "application/json",
+			MIMEType: mimeJSON,
 		})
 	}
 
@@ -155,7 +158,7 @@ func (s *Server) send(
 	req.RemoteAddr = c.req.RemoteAddr
 	req.Header.Set("Authorization", c.req.Header.Get("Authorization"))
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", mimeJSON)
 	}
 	for _, h := range forwarded {
 		for _, v := range c.req.Header.Values(h) {

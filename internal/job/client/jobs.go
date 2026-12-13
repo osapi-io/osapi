@@ -41,6 +41,23 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The keys of the JSON of a job and of its events, which the log names
+// too, and the host of an event that the API wrote.
+const (
+	keyJobID     = "job_id"
+	keyEvent     = "event"
+	keyHostname  = "hostname"
+	keyTimestamp = "timestamp"
+	keyUnixNano  = "unix_nano"
+	keyStatus    = "status"
+	keyCreated   = "created"
+	keySubject   = "subject"
+	keyTarget    = "target"
+	keyOperation = "operation"
+	keyData      = "data"
+	apiHost      = "_api"
+)
+
 // CreateJob creates a new job of jobType from operation data and stores it
 // in the KV bucket. The type picks the queue: a query or a modify.
 func (c *Client) CreateJob(
@@ -80,16 +97,16 @@ func (c *Client) CreateJob(
 	// Create job with status metadata
 	createdTime := time.Now().Format(time.RFC3339)
 	jobWithStatus := map[string]interface{}{
-		"id":        jobID,
-		"status":    types.JobStatusSubmitted,
-		"created":   createdTime,
-		"subject":   notificationSubject,
-		"target":    targetHostname,
-		"operation": operationData,
+		"id":         jobID,
+		keyStatus:    types.JobStatusSubmitted,
+		keyCreated:   createdTime,
+		keySubject:   notificationSubject,
+		keyTarget:    targetHostname,
+		keyOperation: operationData,
 		"status_history": []interface{}{
 			map[string]interface{}{
-				"status":    types.JobStatusSubmitted,
-				"timestamp": createdTime,
+				keyStatus:    types.JobStatusSubmitted,
+				keyTimestamp: createdTime,
 			},
 		},
 	}
@@ -111,8 +128,8 @@ func (c *Client) CreateJob(
 		ctx, "storing job and sending notification",
 		slog.String("kv_bucket", c.jobsBucket),
 		slog.String("key", kvKey),
-		slog.String("subject", notificationSubject),
-		slog.String("job_id", jobID),
+		slog.String(keySubject, notificationSubject),
+		slog.String(keyJobID, jobID),
 	)
 
 	revision, err := c.putJob(ctx, kvKey, kvPayload)
@@ -123,12 +140,12 @@ func (c *Client) CreateJob(
 	// Write initial submitted status event
 	statusKey := fmt.Sprintf("status.%s.submitted._api.%d", jobID, time.Now().UnixNano())
 	statusEvent := map[string]interface{}{
-		"job_id":    jobID,
-		"event":     types.AgentJobStatusSubmitted,
-		"hostname":  "_api", // API server hostname could be added here
-		"timestamp": createdTime,
-		"unix_nano": time.Now().UnixNano(),
-		"data": map[string]interface{}{
+		keyJobID:     jobID,
+		keyEvent:     types.AgentJobStatusSubmitted,
+		keyHostname:  apiHost, // API server hostname could be added here
+		keyTimestamp: createdTime,
+		keyUnixNano:  time.Now().UnixNano(),
+		keyData: map[string]interface{}{
 			"target_hostname": targetHostname,
 			"operation_type":  operationType,
 		},
@@ -152,9 +169,9 @@ func (c *Client) CreateJob(
 
 	c.logger.DebugContext(
 		ctx, "job created successfully",
-		slog.String("job_id", jobID),
+		slog.String(keyJobID, jobID),
 		slog.Uint64("revision", revision),
-		slog.String("subject", notificationSubject),
+		slog.String(keySubject, notificationSubject),
 		slog.String("target_hostname", targetHostname),
 	)
 
@@ -264,9 +281,9 @@ func (c *Client) jobStatus(
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
 		Status:      computedStatus.Status,
-		Created:     getStringField(jobData, "created"),
-		Subject:     getStringField(jobData, "subject"),
-		Target:      getStringField(jobData, "target"),
+		Created:     getStringField(jobData, keyCreated),
+		Subject:     getStringField(jobData, keySubject),
+		Target:      getStringField(jobData, keyTarget),
 		Hostname:    computedStatus.Hostname,
 		Error:       computedStatus.Error,
 		UpdatedAt:   computedStatus.UpdatedAt,
@@ -275,7 +292,7 @@ func (c *Client) jobStatus(
 		Responses:   responses,
 	}
 
-	if operation, ok := jobData["operation"].(map[string]interface{}); ok {
+	if operation, ok := jobData[keyOperation].(map[string]interface{}); ok {
 		queuedJob.Operation = operation
 	}
 
@@ -328,7 +345,7 @@ func (c *Client) listJobs(
 
 	c.logger.Debug(
 		"kv.keys",
-		slog.String("operation", "list_jobs"),
+		slog.String(keyOperation, "list_jobs"),
 		slog.String("status_filter", string(statusFilter)),
 		slog.Int("limit", limit),
 		slog.Int("offset", offset),
@@ -405,7 +422,7 @@ func (c *Client) listJobs(
 			// reason, so it can be seen and deleted.
 			c.logger.Warn(
 				"failed to read a job for the list",
-				slog.String("job_id", id),
+				slog.String(keyJobID, id),
 				slog.String("error", err.Error()),
 			)
 			jobInfo = unreadableJob(id, jobStatuses, err)
@@ -437,7 +454,7 @@ func (c *Client) keepJobs(
 		if err != nil {
 			continue
 		}
-		if keep(getStringField(jobData, "target")) {
+		if keep(getStringField(jobData, keyTarget)) {
 			kept = append(kept, id)
 		}
 	}
@@ -468,9 +485,9 @@ func (c *Client) getJobStatusFromKeys(
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
 		Status:      computedStatus.Status,
-		Created:     getStringField(jobData, "created"),
-		Subject:     getStringField(jobData, "subject"),
-		Target:      getStringField(jobData, "target"),
+		Created:     getStringField(jobData, keyCreated),
+		Subject:     getStringField(jobData, keySubject),
+		Target:      getStringField(jobData, keyTarget),
 		Hostname:    computedStatus.Hostname,
 		Error:       computedStatus.Error,
 		UpdatedAt:   computedStatus.UpdatedAt,
@@ -479,7 +496,7 @@ func (c *Client) getJobStatusFromKeys(
 		Responses:   responses,
 	}
 
-	if operation, ok := jobData["operation"].(map[string]interface{}); ok {
+	if operation, ok := jobData[keyOperation].(map[string]interface{}); ok {
 		queuedJob.Operation = operation
 	}
 
@@ -553,9 +570,9 @@ func (c *Client) computeStatusFromEvents(
 			continue
 		}
 
-		hostname := getStringField(event, "hostname")
-		eventType := types.AgentJobStatus(getStringField(event, "event"))
-		timestamp := getStringField(event, "timestamp")
+		hostname := getStringField(event, keyHostname)
+		eventType := types.AgentJobStatus(getStringField(event, keyEvent))
+		timestamp := getStringField(event, keyTimestamp)
 
 		// Parse timestamp (supports both RFC3339 and RFC3339Nano)
 		t, timestampErr := time.Parse(time.RFC3339Nano, timestamp)
@@ -585,7 +602,7 @@ func (c *Client) computeStatusFromEvents(
 				"Job skipped on %s (unsupported OS family)",
 				hostname,
 			)
-			if data, ok := event["data"].(map[string]interface{}); ok {
+			if data, ok := event[keyData].(map[string]interface{}); ok {
 				if errMsg, ok := data["error"].(string); ok {
 					timelineEvent.Error = errMsg
 					agentErrors[hostname] = errMsg
@@ -597,7 +614,7 @@ func (c *Client) computeStatusFromEvents(
 			if eventType == types.AgentJobStatusNotFound {
 				timelineEvent.Message = fmt.Sprintf("Not found on %s", hostname)
 			}
-			if data, ok := event["data"].(map[string]interface{}); ok {
+			if data, ok := event[keyData].(map[string]interface{}); ok {
 				if errMsg, ok := data["error"].(string); ok {
 					timelineEvent.Error = errMsg
 					agentErrors[hostname] = errMsg
@@ -605,7 +622,7 @@ func (c *Client) computeStatusFromEvents(
 				}
 			}
 		case types.AgentJobStatusRetried:
-			if data, ok := event["data"].(map[string]interface{}); ok {
+			if data, ok := event[keyData].(map[string]interface{}); ok {
 				if newJobID, ok := data["new_job_id"].(string); ok {
 					timelineEvent.Message = fmt.Sprintf("Job retried as %s", newJobID)
 				}
@@ -618,7 +635,7 @@ func (c *Client) computeStatusFromEvents(
 		timeline = append(timeline, timelineEvent)
 
 		// Track agent state. Only upgrade to higher-priority events.
-		if hostname != "" && hostname != "_api" {
+		if hostname != "" && hostname != apiHost {
 			cur, exists := agentStates[hostname]
 			if !exists || job.StatusPriority[eventType] > job.StatusPriority[cur] {
 				agentStates[hostname] = eventType
@@ -700,7 +717,7 @@ func (c *Client) retryJob(
 	c.logger.Debug(
 		"kv.get",
 		slog.String("key", jobKey),
-		slog.String("operation", "retry_job"),
+		slog.String(keyOperation, "retry_job"),
 	)
 
 	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, jobKey)
@@ -714,7 +731,7 @@ func (c *Client) retryJob(
 	}
 
 	// Extract operation data
-	operationData, ok := jobData["operation"].(map[string]interface{})
+	operationData, ok := jobData[keyOperation].(map[string]interface{})
 	if !ok {
 		return nil, fmt.Errorf("job %s: %w", jobID, job.ErrNoOperationData)
 	}
@@ -726,7 +743,7 @@ func (c *Client) retryJob(
 	}
 	// The new job goes to the queue of the old one, which its subject
 	// names, not to a queue that the operation's name suggests.
-	jobType, err := queueOf(getStringField(jobData, "subject"))
+	jobType, err := queueOf(getStringField(jobData, keySubject))
 	if err != nil {
 		return nil, fmt.Errorf("job %s: %w", jobID, err)
 	}
@@ -740,12 +757,12 @@ func (c *Client) retryJob(
 	// Write "retried" status event on the original job's timeline
 	retriedKey := fmt.Sprintf("status.%s.retried._api.%d", jobID, time.Now().UnixNano())
 	retriedEvent := map[string]interface{}{
-		"job_id":    jobID,
-		"event":     types.AgentJobStatusRetried,
-		"hostname":  "_api",
-		"timestamp": time.Now().Format(time.RFC3339Nano),
-		"unix_nano": time.Now().UnixNano(),
-		"data": map[string]interface{}{
+		keyJobID:     jobID,
+		keyEvent:     types.AgentJobStatusRetried,
+		keyHostname:  apiHost,
+		keyTimestamp: time.Now().Format(time.RFC3339Nano),
+		keyUnixNano:  time.Now().UnixNano(),
+		keyData: map[string]interface{}{
 			"new_job_id":      result.JobID,
 			"target_hostname": targetHostname,
 		},
@@ -901,7 +918,7 @@ func jobStatusOf(
 	n := map[types.AgentJobStatus]int{}
 	total := 0
 	for host, s := range hosts {
-		if host == "_api" {
+		if host == apiHost {
 			continue
 		}
 		n[s]++

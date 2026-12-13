@@ -107,7 +107,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"This command reads the agent heartbeat registry directly. It makes no job.\nThe data comes from the last heartbeat of the agent. `node status` runs a\nfull inspection through the job system, with disk usage and more metrics.").
 		Example("--hostname web-01").
 		Prints(sampleWeb01).
-		Check("client agent get", "--hostname web-01", "hostname", "web-01", "state", types.AgentReady).
+		Check("client agent get", "--hostname web-01", "hostname", sampleHostname, "state", types.AgentReady).
 		Handle(Get).
 		ID("GetAgentDetails").
 		Describe("Get agent details").
@@ -216,16 +216,16 @@ var Group = endpoint.Register(endpoint.Define(
 			"labels.group", "web", "labels.dc", "east", "config_behind", command.Absent).
 		Fails("a hostname over 255 characters", ConfigSetInput{Hostname: long}).
 		Fails("max jobs below 1", ConfigSetInput{
-			Hostname: "web-01", Body: ConfigRequest{MaxJobs: -1},
+			Hostname: sampleHostname, Body: ConfigRequest{MaxJobs: -1},
 		}).
 		Fails("max jobs over 1000", ConfigSetInput{
-			Hostname: "web-01", Body: ConfigRequest{MaxJobs: 1001},
+			Hostname: sampleHostname, Body: ConfigRequest{MaxJobs: 1001},
 		}).
 		Fails("a facts interval that is not a Go duration", ConfigSetInput{
-			Hostname: "web-01", Body: ConfigRequest{FactsInterval: "7d"},
+			Hostname: sampleHostname, Body: ConfigRequest{FactsInterval: "7d"},
 		}).
 		Fails("a log level that is not one", ConfigSetInput{
-			Hostname: "web-01", Body: ConfigRequest{LogLevel: types.LogLevel("verbose")},
+			Hostname: sampleHostname, Body: ConfigRequest{LogLevel: types.LogLevel("verbose")},
 		}).
 		Errors(endpoint.NotFound(ErrNotFound, "Agent not found.")),
 	endpoint.Post[UndrainInput, struct{}]("undrain").
@@ -260,7 +260,7 @@ func joinWith(
 	r := JoinRequest{
 		Token:         "osapi_jt_1a2b3c4d.secret",
 		MachineID:     "d530664edc1c431eb5ef1e9dfd6617a5",
-		Hostname:      "web-01",
+		Hostname:      sampleHostname,
 		PublicKey:     "MCowBQYDK2VwAyEA",
 		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
 		Signature:     "c2lnbmF0dXJl",

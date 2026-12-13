@@ -26,6 +26,15 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The values of the samples: a status, a time and an agent, and an ID that
+// is not a UUID, which the refusals give.
+const (
+	sampleStatus   = "completed"
+	sampleCreated  = "2026-01-15T09:58:12Z"
+	sampleHostname = "web-01"
+	invalidID      = "not-a-uuid"
+)
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
@@ -34,29 +43,31 @@ var (
 
 	sampleDetail = DetailResponse{
 		ID:      sampleID,
-		Status:  "completed",
-		Created: "2026-01-15T09:58:12Z",
-		Target:  "web-01",
+		Status:  sampleStatus,
+		Created: sampleCreated,
+		Target:  sampleHostname,
 		Operation: &Operation{
 			Type: "node.sysctl.update",
 			Data: map[string]any{"key": "net.ipv4.ip_forward", "value": "1"},
 		},
-		Hostname:  "web-01",
+		Hostname:  sampleHostname,
 		UpdatedAt: "2026-01-15T09:58:13Z",
 		Changed:   &sampleChanged,
 		Responses: []Response{{
-			Hostname: "web-01", Status: "completed", Changed: &sampleChanged,
+			Hostname: sampleHostname, Status: sampleStatus, Changed: &sampleChanged,
 			Data: map[string]any{"key": "net.ipv4.ip_forward", "changed": true},
 			Steps: []types.Step{{
 				Behavior: "managedfile", Method: "update", Changed: &sampleChanged, DurationMS: 1,
 			}},
 		}},
-		Chain:       []string{"web-01: managedfile update (changed)"},
-		AgentStates: []AgentState{{Hostname: "web-01", Status: "completed", Duration: "184ms"}},
+		Chain: []string{"web-01: managedfile update (changed)"},
+		AgentStates: []AgentState{
+			{Hostname: sampleHostname, Status: sampleStatus, Duration: "184ms"},
+		},
 		Timeline: []TimelineEvent{
-			{Timestamp: "2026-01-15T09:58:12Z", Event: "submitted", Message: "job created"},
-			{Timestamp: "2026-01-15T09:58:12Z", Event: "acknowledged", Hostname: "web-01"},
-			{Timestamp: "2026-01-15T09:58:13Z", Event: "completed", Hostname: "web-01"},
+			{Timestamp: sampleCreated, Event: "submitted", Message: "job created"},
+			{Timestamp: sampleCreated, Event: "acknowledged", Hostname: sampleHostname},
+			{Timestamp: "2026-01-15T09:58:13Z", Event: sampleStatus, Hostname: sampleHostname},
 		},
 	}
 

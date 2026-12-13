@@ -74,13 +74,13 @@ func (s *Server) addResources(
 		}
 		if r.template {
 			srv.AddResourceTemplate(&mcp.ResourceTemplate{
-				URITemplate: r.uri, Name: r.name, Title: r.title, MIMEType: "application/json",
+				URITemplate: r.uri, Name: r.name, Title: r.title, MIMEType: mimeJSON,
 			}, s.read)
 
 			continue
 		}
 		srv.AddResource(&mcp.Resource{
-			URI: r.uri, Name: r.name, Title: r.title, MIMEType: "application/json",
+			URI: r.uri, Name: r.name, Title: r.title, MIMEType: mimeJSON,
 		}, s.read)
 	}
 }
@@ -116,6 +116,6 @@ func (s *Server) read(
 	}
 
 	return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
-		URI: uri, MIMEType: "application/json", Text: rec.Body.String(),
+		URI: uri, MIMEType: mimeJSON, Text: rec.Body.String(),
 	}}}, opspan.End(span, nil)
 }
