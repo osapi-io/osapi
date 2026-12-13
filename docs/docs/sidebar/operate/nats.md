@@ -305,7 +305,10 @@ To use an account that you have already, add two scoped signing keys to it with
 `nsc edit signing-key`. Give them the subjects that
 `osapi nats permissions get --role agent` and `--role join` print. Then set
 `controller.join.scoped: true`, `signing_key_file` (the key of the agents) and
-`join_signing_key_file`.
+`join_signing_key_file`. For a controller on a different host from NATS, add a
+third scoped key with the role `controller-key`, which may publish
+`<namespace>.controller.key` and subscribe `_INBOX_ck_{{subject()}}.>`, and set
+`controller_key_signing_key_file`.
 
 ### Static users
 

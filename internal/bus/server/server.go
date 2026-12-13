@@ -33,6 +33,7 @@ import (
 	"net"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -76,7 +77,12 @@ type Server struct {
 	// followKey is true.
 	follower  controllerkey.Follower
 	followKey bool
-	certs     CertFollower
+	// taker takes the key that a controller on a different host sends,
+	// while the heartbeat runs, when followKey is true. keyMu keeps one
+	// pass of the followers or one take at a time.
+	taker controllerkey.Taker
+	keyMu sync.Mutex
+	certs CertFollower
 }
 
 // New starts the embedded NATS server that cfg.Server describes, connects to
@@ -180,7 +186,17 @@ func New(
 
 	follower, keys, followKey := keyFollower(log, sc, cfg, nc, w)
 	var certs CertFollower
+	var taker controllerkey.Taker
 	if followKey {
+		taker = controllerkey.Taker{
+			Log: log, Follower: follower, Namespace: sc.Namespace,
+			UsedFile: filepath.Join(sc.KeyDir, "controller-key.used"),
+		}
+		// In operator mode the server's resolver holds the JWT of each
+		// account; out of it the server has none, and takes no key.
+		if opts.AccountResolver != nil {
+			taker.Accounts = opts.AccountResolver
+		}
 		certs = CertFollower{
 			Log: log, KV: nc, Bucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
 			Verify: keys.VerifyWithGrace, TLS: sc.TLS,
@@ -197,6 +213,7 @@ func New(
 		follower:       follower,
 		followKey:      followKey,
 		certs:          certs,
+		taker:          taker,
 	}, nil
 }
 

@@ -29,9 +29,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/nats-io/jwt/v2"
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
 
@@ -39,6 +43,8 @@ import (
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/internal/natsauth"
+	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -176,6 +182,216 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 				data, err := os.ReadFile(nextFile)
 				return err == nil && string(data) == string(keyPEM(next))
 			}, 5*time.Second, 20*time.Millisecond)
+		})
+	}
+}
+
+// credential is a credential for one use of a controller key, which the
+// scoped signing key of the server in keyDir signs: the user nkey and the
+// path of its creds file.
+func (s *ControllerKeyPublicTestSuite) credential(
+	keyDir string,
+) (nkeys.KeyPair, string) {
+	signer, err := natsjwt.Load(
+		filepath.Join(config.NATSAuthDir(keyDir), natsauth.ControllerKeySigningKeyFile), "")
+	s.Require().NoError(err)
+	// A scoped key's template sets the permissions.
+	creds, err := signer.NewCreds(pki.ControllerKeyUser, bus.Permissions{},
+		time.Now().Add(10*time.Minute))
+	s.Require().NoError(err)
+	file := filepath.Join(s.T().TempDir(), "controller-key.creds")
+	s.Require().NoError(os.WriteFile(file, creds, 0o600))
+	user, err := jwt.ParseDecoratedUserNKey(creds)
+	s.Require().NoError(err)
+
+	return user, file
+}
+
+// send sends key as the user of the creds file, from the inbox of the
+// user, and returns the reply.
+func (s *ControllerKeyPublicTestSuite) send(
+	cfg config.NATS,
+	user nkeys.KeyPair,
+	file string,
+	key ed25519.PublicKey,
+) pki.ControllerKeyReply {
+	pub, err := user.PublicKey()
+	s.Require().NoError(err)
+	opts := []nats.Option{nats.CustomInboxPrefix(pki.ControllerKeyInbox(pub))}
+	if file != "" {
+		opts = append(opts, nats.UserCredentials(file))
+	}
+	nc, err := nats.Connect(fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port), opts...)
+	s.Require().NoError(err)
+	defer nc.Close()
+	msg, err := nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace),
+		s.request(user, file, key), 5*time.Second)
+	s.Require().NoError(err)
+	var reply pki.ControllerKeyReply
+	s.Require().NoError(json.Unmarshal(msg.Data, &reply))
+
+	return reply
+}
+
+// request is the request of key by user, with the JWT of the creds file,
+// or a JWT that a new account signs when file is "".
+func (s *ControllerKeyPublicTestSuite) request(
+	user nkeys.KeyPair,
+	file string,
+	key ed25519.PublicKey,
+) []byte {
+	req := pki.ControllerKeyRequest{Key: key, MachineID: "m-2"}
+	if file != "" {
+		data, err := os.ReadFile(file)
+		s.Require().NoError(err)
+		req.JWT, err = jwt.ParseDecoratedJWT(data)
+		s.Require().NoError(err)
+	} else {
+		account, err := nkeys.CreateAccount()
+		s.Require().NoError(err)
+		pub, err := user.PublicKey()
+		s.Require().NoError(err)
+		req.JWT, err = jwt.NewUserClaims(pub).Encode(account)
+		s.Require().NoError(err)
+	}
+	s.Require().NoError(req.Sign(user))
+	data, err := json.Marshal(req)
+	s.Require().NoError(err)
+
+	return data
+}
+
+func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
+	key, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+
+	tests := []struct {
+		name string
+		// operator is whether the server runs in operator mode.
+		operator bool
+		// ended starts the heartbeat with a context that ended.
+		ended        bool
+		validateFunc func(cfg config.NATS, keyDir string)
+	}{
+		{
+			name:     "when the credential of a controller key sends it, NATS keeps it, one time",
+			operator: true,
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				user, file := s.credential(keyDir)
+				reply := s.send(cfg, user, file, key)
+				s.Empty(reply.Error)
+				s.Equal(pki.FingerprintOf(key), reply.Fingerprint)
+				data, err := os.ReadFile(config.NATSControllerKey(keyDir))
+				s.Require().NoError(err)
+				s.Equal(keyPEM(key), data)
+				s.Equal("the credential sent a key already", s.send(cfg, user, file, key).Error)
+			},
+		},
+		{
+			name:     "when the credential reads another inbox, NATS refuses the connection's subscribe",
+			operator: true,
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				_, file := s.credential(keyDir)
+				errs := make(chan error, 1)
+				nc, err := nats.Connect(
+					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port),
+					nats.UserCredentials(file),
+					nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+						errs <- err
+					}),
+				)
+				s.Require().NoError(err)
+				defer nc.Close()
+				_, err = nc.SubscribeSync("_INBOX.>")
+				s.Require().NoError(err)
+				s.Require().NoError(nc.Flush())
+				select {
+				case err := <-errs:
+					s.ErrorContains(err, "Permissions Violation")
+				case <-time.After(5 * time.Second):
+					s.Fail("the server took the subscribe")
+				}
+			},
+		},
+		{
+			name: "when a key comes with no reply subject, NATS answers nothing and takes nothing",
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				nc, err := nats.Connect(
+					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port))
+				s.Require().NoError(err)
+				defer nc.Close()
+				s.Require().
+					NoError(nc.Publish(bus.ControllerKeySubject(cfg.Server.Namespace), []byte("{}")))
+				s.Require().NoError(nc.Flush())
+				s.Never(func() bool {
+					_, err := os.Stat(config.NATSControllerKey(keyDir))
+					return err == nil
+				}, 300*time.Millisecond, 20*time.Millisecond)
+			},
+		},
+		{
+			name:  "when the heartbeat starts with a context that ended, NATS takes no key",
+			ended: true,
+			validateFunc: func(cfg config.NATS, _ string) {
+				nc, err := nats.Connect(
+					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port))
+				s.Require().NoError(err)
+				defer nc.Close()
+				_, err = nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace), []byte("{}"),
+					time.Second)
+				s.ErrorIs(err, nats.ErrNoResponders)
+			},
+		},
+		{
+			name: "when the reply subject is not the inbox of the credential, NATS publishes nothing there",
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				user, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				nc, err := nats.Connect(
+					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port))
+				s.Require().NoError(err)
+				defer nc.Close()
+				foreign := "$KV.test-agent-state.pki.controller"
+				sub, err := nc.SubscribeSync(foreign)
+				s.Require().NoError(err)
+				s.Require().
+					NoError(nc.PublishRequest(bus.ControllerKeySubject(cfg.Server.Namespace),
+						foreign, s.request(user, "", key)))
+				s.Require().NoError(nc.Flush())
+				_, err = sub.NextMsg(300 * time.Millisecond)
+				s.ErrorIs(err, nats.ErrTimeout)
+				s.NoFileExists(config.NATSControllerKey(keyDir))
+			},
+		},
+		{
+			name: "when NATS is not in operator mode, it refuses",
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				user, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				s.Equal("the server takes a controller key only in operator mode",
+					s.send(cfg, user, "", key).Error)
+				s.NoFileExists(config.NATSControllerKey(keyDir))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			keyDir := s.T().TempDir()
+			cfg := serverNATS(s.T())
+			if tc.operator {
+				cfg = operatorNATS(s.T(), keyDir)
+			}
+			cfg.Server.KeyDir = keyDir
+			srv := startServer(s.T(), cfg)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.ended {
+				cancel()
+			}
+			srv.StartHeartbeat(ctx, "v1.2.3-test", config.ProcessConditions{},
+				&cryptoreport.Report{Go: "go1.27.3"})
+			tc.validateFunc(cfg, keyDir)
 		})
 	}
 }

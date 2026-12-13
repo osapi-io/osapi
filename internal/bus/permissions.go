@@ -149,11 +149,42 @@ func RolePermissions(
 		// that it makes at its first start, and of each key file that it
 		// keeps.
 		p.add("", n.auditSubject, ".>")
+		// It takes the key that a controller on another host sends, and
+		// answers it.
+		p.sub[ControllerKeySubject(namespace)] = true
+		out := p.sorted()
+		out.Responses = true
+
+		return out, nil
 	default:
 		return Permissions{}, fmt.Errorf("%w: %q", ErrRole, role)
 	}
 
 	return p.sorted(), nil
+}
+
+// ControllerKeyPermissions are the permissions of the credential for one
+// use, of the user with public key user, with which a controller on a
+// different host from NATS sends its key to NATS: the publish of the
+// subject of the key, and the subscribe of the inbox of its own reply, and
+// nothing else. The user's own inbox keeps it from the replies to other
+// users of the account.
+func ControllerKeyPermissions(
+	namespace string,
+	user string,
+) Permissions {
+	return Permissions{
+		Publish:   []string{ControllerKeySubject(namespace)},
+		Subscribe: []string{pki.ControllerKeyInbox(user) + ".>"},
+	}
+}
+
+// ControllerKeySubject is the subject where a controller on a different
+// host from NATS sends its key to NATS, under namespace.
+func ControllerKeySubject(
+	namespace string,
+) string {
+	return subject(namespace, pki.ControllerKeySuffix)
 }
 
 // ErrRole is a role that osapi does not have.
