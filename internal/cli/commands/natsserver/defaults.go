@@ -75,4 +75,5 @@ var Defaults = config.NATS{
 	Secrets:    config.NATSSecrets{Bucket: "secrets", History: 10, Storage: "file"},
 	Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment", Storage: "file"},
 	Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "file"},
+	Cluster:    config.NATSCluster{Bucket: "cluster", Storage: "file"},
 }

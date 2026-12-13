@@ -184,6 +184,11 @@ func newController(
 		return nil, err
 	}
 
+	clusterStore, err := openCluster(ctx, conn, namespace, cfg.NATS.Cluster)
+	if err != nil {
+		return nil, err
+	}
+
 	vaults, err := openVaults(ctx, log, conn, cfg)
 	if err != nil {
 		return nil, err
@@ -237,6 +242,7 @@ func newController(
 		version:         o.version,
 		health:          reporter,
 		reconcilers:     reconcilers,
+		cluster:         clusterStore,
 	}))
 	// A route whose deps the controller did not give is reported when the
 	// routes are made. The controller stops before it serves.

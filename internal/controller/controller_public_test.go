@@ -112,6 +112,7 @@ func natsConfig() config.NATS {
 		Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment"},
 		Secrets:    config.NATSSecrets{Bucket: "secrets", History: 5},
 		Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "memory", Replicas: 1},
+		Cluster:    config.NATSCluster{Bucket: "cluster", Storage: "memory", Replicas: 1},
 	}
 }
 
@@ -409,6 +410,23 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				return cfg
 			},
 			wantErr: "create the reconcile KV bucket",
+		},
+		{
+			name: "when the cluster bucket fails does not start",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.NATS.Cluster.Bucket = "bad name"
+				return cfg
+			},
+			wantErr: "create the cluster KV bucket",
+		},
+		{
+			name: "when no cluster bucket is named starts with no Cluster spec",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				cfg.NATS.Cluster.Bucket = ""
+				return cfg
+			},
 		},
 		{
 			name: "when a reconciler takes other deps does not start",

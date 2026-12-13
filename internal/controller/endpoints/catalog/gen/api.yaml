@@ -497,6 +497,7 @@ components:
         - GetAuditLogByID
         - GetAuditLogs
         - GetCatalog
+        - GetCluster
         - GetFileByName
         - GetFileStale
         - GetFiles
@@ -589,6 +590,7 @@ components:
         - PostNodeUserSshkey
         - PostSecret
         - PutAgentConfig
+        - PutCluster
         - PutFileByName
         - PutNodeCertificate
         - PutNodeDirectory
@@ -682,6 +684,8 @@ components:
         - agent:write
         - audit:read
         - catalog:read
+        - cluster:read
+        - cluster:write
         - job:read
         - job:write
         - pki:read

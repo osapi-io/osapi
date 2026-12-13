@@ -152,7 +152,7 @@ func RolePermissions(
 	case RoleController:
 		// Only the controller reads and writes the reconcile bucket: an
 		// agent that could write a lease could stop each reconciler.
-		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState, n.enrollment, n.secrets, n.reconcile} {
+		for _, b := range []string{n.jobs, n.registry, n.facts, n.state, n.fileState, n.enrollment, n.secrets, n.reconcile, n.cluster} {
 			p.kv(b)
 		}
 		p.readObjects(n.objects)
@@ -165,7 +165,7 @@ func RolePermissions(
 		for _, s := range []string{n.audit, n.dlq, n.stream} {
 			p.add("$JS.API.STREAM.MSG.GET.", s, "")
 		}
-		for _, s := range []string{n.audit, kvStream(n.enrollment), kvStream(n.reconcile), objStream(n.objects)} {
+		for _, s := range []string{n.audit, kvStream(n.enrollment), kvStream(n.reconcile), kvStream(n.cluster), objStream(n.objects)} {
 			p.admin(s)
 		}
 		p.add("$JS.API.STREAM.PURGE.", objStream(n.objects), "")
@@ -246,8 +246,8 @@ var ErrRole = errors.New("no such role")
 
 // infra is the name of each stream and bucket of osapi under a namespace.
 type infra struct {
-	stream, dlq, audit, auditSubject                                                 string
-	jobs, registry, facts, state, fileState, enrollment, secrets, reconcile, objects string
+	stream, dlq, audit, auditSubject                                                          string
+	jobs, registry, facts, state, fileState, enrollment, secrets, reconcile, cluster, objects string
 }
 
 // names are the streams and buckets of cfg under namespace.
@@ -282,6 +282,7 @@ func names(
 		enrollment: named(cfg.Enrollment.Bucket, EnrollmentKV(namespace, cfg.Enrollment).Bucket),
 		secrets:    named(cfg.Secrets.Bucket, SecretsKV(namespace, cfg.Secrets).Bucket),
 		reconcile:  named(cfg.Reconcile.Bucket, ReconcileKV(namespace, cfg.Reconcile).Bucket),
+		cluster:    named(cfg.Cluster.Bucket, ClusterKV(namespace, cfg.Cluster).Bucket),
 		objects:    named(cfg.Objects.Bucket, ObjectStore(namespace, cfg.Objects).Bucket),
 	}
 }
@@ -298,6 +299,7 @@ func (n infra) allStreams() []string {
 		n.enrollment,
 		n.secrets,
 		n.reconcile,
+		n.cluster,
 	}
 	out := make([]string, 0, 4+len(buckets))
 	out = append(out, n.stream, n.dlq, n.audit, objStream(n.objects))

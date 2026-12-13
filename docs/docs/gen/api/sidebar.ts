@@ -1555,6 +1555,31 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Cluster",
+          key: "fleet-cluster",
+          link: {
+            type: "doc",
+            id: "gen/api/cluster-api-cluster",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-cluster",
+              label: "Get the Cluster spec",
+              className: "api-method get",
+              key: "fleet-cluster-api-cluster-gen-api-get-cluster",
+            },
+            {
+              type: "doc",
+              id: "gen/api/put-cluster",
+              label: "Write the Cluster spec",
+              className: "api-method put",
+              key: "fleet-cluster-api-cluster-gen-api-put-cluster",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {

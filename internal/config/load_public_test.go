@@ -134,12 +134,12 @@ func (s *LoadPublicTestSuite) TestLoad() {
 				s.Equal(config.SourceEnv, config.Source(v, "nats.registry.replicas"))
 				n := c.NATS
 				s.Equal(
-					[]int{3, 3, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3},
+					[]int{3, 3, 3, 3, 1, 3, 3, 3, 3, 3, 3, 3, 3},
 					[]int{
 						n.Stream.Replicas, n.KV.Replicas, n.DLQ.Replicas, n.Audit.Replicas,
 						n.Registry.Replicas, n.Facts.Replicas, n.State.Replicas,
 						n.Objects.Replicas, n.FileState.Replicas, n.Secrets.Replicas,
-						n.Enrollment.Replicas, n.Reconcile.Replicas,
+						n.Enrollment.Replicas, n.Reconcile.Replicas, n.Cluster.Replicas,
 					},
 				)
 			},
