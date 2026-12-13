@@ -31,6 +31,18 @@ import (
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
+// The JSON Schema types that more than one Go type has.
+const (
+	schemaObject = "object"
+	schemaString = "string"
+)
+
+// The bounds of a validate rule that Bound sets.
+const (
+	boundMin = "min"
+	boundMax = "max"
+)
+
 // Schema is a JSON Schema for one type, as much of the draft as osapi's
 // inputs and outputs use.
 type Schema struct {
@@ -81,12 +93,12 @@ func schemaFor(
 		t = t.Elem()
 	}
 	if t == reflect.TypeFor[secret.Value]() {
-		return &Schema{Type: "string", Format: "password", WriteOnly: true, Secret: true}, nil
+		return &Schema{Type: schemaString, Format: "password", WriteOnly: true, Secret: true}, nil
 	}
 
 	switch t.Kind() {
 	case reflect.String:
-		return &Schema{Type: "string"}, nil
+		return &Schema{Type: schemaString}, nil
 	case reflect.Bool:
 		return &Schema{Type: "boolean"}, nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -107,10 +119,10 @@ func schemaFor(
 			return nil, err
 		}
 
-		return &Schema{Type: "object", AdditionalProperties: values}, nil
+		return &Schema{Type: schemaObject, AdditionalProperties: values}, nil
 	case reflect.Struct:
 		if open[t] {
-			return &Schema{Type: "object", Description: "a " + t.Name() + ", as above"}, nil
+			return &Schema{Type: schemaObject, Description: "a " + t.Name() + ", as above"}, nil
 		}
 		open[t] = true
 		defer delete(open, t)
@@ -125,7 +137,7 @@ func structSchema(
 	t reflect.Type,
 	open map[reflect.Type]bool,
 ) (*Schema, error) {
-	s := &Schema{Type: "object", Properties: map[string]*Schema{}}
+	s := &Schema{Type: schemaObject, Properties: map[string]*Schema{}}
 
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
@@ -224,7 +236,7 @@ func (t target) Items() rule.Target {
 // Keys is the target of each key of the map, its propertyNames.
 func (t target) Keys() rule.Target {
 	if t.s.PropertyNames == nil {
-		t.s.PropertyNames = &Schema{Type: "string"}
+		t.s.PropertyNames = &Schema{Type: schemaString}
 	}
 
 	return target{t.s.PropertyNames}
@@ -238,25 +250,25 @@ func (t target) Bound(
 ) {
 	i := int(n)
 	switch t.s.Type {
-	case "string":
-		if r != "max" {
+	case schemaString:
+		if r != boundMax {
 			t.s.MinLength = &i
 		}
-		if r != "min" {
+		if r != boundMin {
 			t.s.MaxLength = &i
 		}
 	case "array":
-		if r != "max" {
+		if r != boundMax {
 			t.s.MinItems = &i
 		}
-		if r != "min" {
+		if r != boundMin {
 			t.s.MaxItems = &i
 		}
 	default:
-		if r != "max" {
+		if r != boundMax {
 			t.s.Minimum = &n
 		}
-		if r != "min" {
+		if r != boundMin {
 			t.s.Maximum = &n
 		}
 	}

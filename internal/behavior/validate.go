@@ -160,7 +160,7 @@ func tagProblems(
 				)
 			}
 		}
-		if v, ok := f.Tag.Lookup("telemetry"); ok && v != "attr" {
+		if v, ok := f.Tag.Lookup("telemetry"); ok && v != telemetryAttr {
 			out = append(
 				out,
 				fmt.Sprintf("field %s is tagged telemetry:%q; the only value is \"attr\"", name, v),
@@ -186,27 +186,37 @@ func tagProblems(
 	return out
 }
 
+// The standard verbs of a method name.
+const (
+	verbCreate = "create"
+	verbGet    = "get"
+	verbList   = "list"
+	verbStatus = "status"
+	verbUpdate = "update"
+	verbDelete = "delete"
+)
+
 // synonyms are method names that mean a standard verb, and the verb to use.
 // A behavior's method names become its commands, so they follow the CLI's
 // one-verb-per-meaning rule.
 var synonyms = map[string]string{
-	"remove":   "delete",
-	"rm":       "delete",
-	"destroy":  "delete",
-	"add":      "create",
-	"new":      "create",
-	"describe": "get",
-	"show":     "get",
-	"ls":       "list",
+	"remove":   verbDelete,
+	"rm":       verbDelete,
+	"destroy":  verbDelete,
+	"add":      verbCreate,
+	"new":      verbCreate,
+	"describe": verbGet,
+	"show":     verbGet,
+	"ls":       verbList,
 }
 
 // readVerbs are the names a read method may have.
-var readVerbs = map[string]bool{"list": true, "get": true, "status": true}
+var readVerbs = map[string]bool{verbList: true, verbGet: true, verbStatus: true}
 
 // writeVerbs are the names a write method may have. A write named for what
 // it does, such as restart, is an action: Action declares it, and its name is
 // one of the CLI's actions.
-var writeVerbs = map[string]bool{"create": true, "update": true, "delete": true}
+var writeVerbs = map[string]bool{verbCreate: true, verbUpdate: true, verbDelete: true}
 
 var namePattern = pattern.New(`^[a-z][a-z0-9]*$`)
 
@@ -516,7 +526,7 @@ func ValidateBehavior(
 		if m.Disruptive && strings.TrimSpace(m.Disruption) == "" {
 			add(m.Name, RuleVerb, ".Disrupts has no reason; say why a run takes the host down")
 		}
-		if m.AlwaysChanges && !m.Action && m.Name != "update" {
+		if m.AlwaysChanges && !m.Action && m.Name != verbUpdate {
 			add(m.Name, RuleVerb, ".Always is for an action, such as restart, or an update whose "+
 				"input the host cannot compare with what it has, such as a password hash; a create "+
 				"or delete compares the host with its input and changes nothing when they agree")
@@ -583,7 +593,7 @@ func ValidateBehavior(
 			recordable := false
 			for i := range m.In.NumField() {
 				f := m.In.Field(i)
-				if Secret(f) && f.Tag.Get("telemetry") == "attr" {
+				if Secret(f) && f.Tag.Get("telemetry") == telemetryAttr {
 					add(
 						m.Name,
 						RuleSecret,

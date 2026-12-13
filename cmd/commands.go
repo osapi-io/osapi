@@ -245,13 +245,23 @@ func (tokenConfig) CustomRoles() (authtoken.CustomRoles, error) {
 	return out, nil
 }
 
+// The slugs of the DSL pages, which the parts of the reference name as
+// their groups.
+const (
+	dslBehavior   = "behavior"
+	dslChain      = "chain"
+	dslEndpoint   = "endpoint"
+	dslReconciler = "reconciler"
+	dslCommand    = "command"
+)
+
 // dslPages are the DSLs of the binary as pages of the docs site, each from the
 // spec that its spec get command prints. osapi dsl docs generate writes
 // them.
 func dslPages() []clidocs.DSL {
 	return []clidocs.DSL{
 		{
-			Slug:     "behavior",
+			Slug:     dslBehavior,
 			Title:    "Behavior DSL",
 			Position: 2,
 			Intro: "Each part of a behavior definition: what it makes osapi do, and when to use it. " +
@@ -260,21 +270,21 @@ func dslPages() []clidocs.DSL {
 			Spec: sdktypes.Append(collectors.Append(behavior.CurrentSpec(job.FactKeys()...))),
 		},
 		{
-			Slug: "chain", Title: "Chains", Position: 3,
+			Slug: dslChain, Title: "Chains", Position: 3,
 			Intro: "How a behavior builds on others and calls them on the same host, what occurs " +
 				"when a step fails, and the building blocks of this build. " +
 				"`osapi dsl chain spec get` prints the same list.",
 			Spec: behavior.CurrentChainSpec(),
 		},
 		{
-			Slug: "endpoint", Title: "Endpoint DSL", Position: 4,
+			Slug: dslEndpoint, Title: "Endpoint DSL", Position: 4,
 			Intro: "Each part of an endpoint group: a route of the controller, its spec and its " +
 				"commands. `osapi dsl endpoint spec get` prints the same list from this build. " +
 				"[Building an endpoint](../endpoints.md) tells how to write one.",
 			Spec: sdktypes.Append(endpoint.Spec),
 		},
 		{
-			Slug: "reconciler", Title: "Reconciler DSL", Position: 6,
+			Slug: dslReconciler, Title: "Reconciler DSL", Position: 6,
 			Intro: "Each part of a reconciler: a loop of the controller that makes the observed " +
 				"state of osapi equal to a desired state. `osapi dsl reconciler spec get` prints " +
 				"the same list from this build. [Building a reconciler](../reconcilers.md) tells " +
@@ -282,7 +292,7 @@ func dslPages() []clidocs.DSL {
 			Spec: reconciler.Spec,
 		},
 		{
-			Slug: "command", Title: "Command DSL", Position: 5,
+			Slug: dslCommand, Title: "Command DSL", Position: 5,
 			Intro: "Each part of a local group: a command that runs in the CLI and calls no API. " +
 				"`osapi dsl command spec get` prints the same list from this build. " +
 				"[Building a command](../commands.md) tells how to write one.",

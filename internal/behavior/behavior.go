@@ -783,9 +783,9 @@ func (m *Method) HTTPMethod() string {
 	}
 
 	switch m.Name {
-	case "update":
+	case verbUpdate:
 		return "PUT"
-	case "delete":
+	case verbDelete:
 		return "DELETE"
 	default:
 		return "POST"

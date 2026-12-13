@@ -60,7 +60,7 @@ func referencePages() ([]clidocs.Page, error) {
 		Path:    referenceDir + "behaviors/_catalog.mdx",
 		Partial: true,
 		Parts: []clidocs.Part{
-			{Group: "behavior", Out: bl, Link: column("NAME", behaviorPage)},
+			{Group: dslBehavior, Out: bl, Link: column("NAME", behaviorPage)},
 		},
 	})
 	pages = append(pages, behaviorFolders("behaviors/", func(*behavior.Behavior) bool {
@@ -87,7 +87,7 @@ func referencePages() ([]clidocs.Page, error) {
 
 			return uses(h, cell)
 		}
-		parts := []clidocs.Part{{Group: "behavior", Out: got, Link: toBehavior}}
+		parts := []clidocs.Part{{Group: dslBehavior, Out: got, Link: toBehavior}}
 		for _, m := range b.Methods {
 			mg, err := behaviordsl.MethodGet(
 				ctx,
@@ -98,7 +98,7 @@ func referencePages() ([]clidocs.Page, error) {
 				return nil, err
 			}
 			parts = append(parts, clidocs.Part{
-				Group: "behavior", Out: mg, Heading: "Method " + m.Name, Link: toBehavior,
+				Group: dslBehavior, Out: mg, Heading: "Method " + m.Name, Link: toBehavior,
 			})
 		}
 		pages = append(pages, clidocs.Page{
@@ -119,7 +119,7 @@ func referencePages() ([]clidocs.Page, error) {
 		Path:    referenceDir + "chains/_catalog.mdx",
 		Partial: true,
 		Parts: []clidocs.Part{
-			{Group: "chain", Out: cl, Link: func(header string, cell string) string {
+			{Group: dslChain, Out: cl, Link: func(header string, cell string) string {
 				switch header {
 				case "BEHAVIOR":
 					if b := behavior.Lookup(cell); b != nil && len(b.Requires) > 0 {
@@ -154,7 +154,7 @@ func referencePages() ([]clidocs.Page, error) {
 			Intro: "The behaviors that " + b.Name + " calls, and each call that its examples make. " +
 				"`osapi dsl chain get --name " + b.Name + "` shows the same.",
 			Parts: []clidocs.Part{
-				{Group: "chain", Out: got, Link: columns(func(name string) string {
+				{Group: dslChain, Out: got, Link: columns(func(name string) string {
 					return "../../behaviors/" + behaviorPage(name)
 				}, "Behavior", "Calls", "Used by")},
 			},
@@ -170,7 +170,7 @@ func referencePages() ([]clidocs.Page, error) {
 		Path:    referenceDir + "endpoints/_catalog.mdx",
 		Partial: true,
 		Parts: []clidocs.Part{
-			{Group: "endpoint", Out: el, Link: column("NAME", endpointPage)},
+			{Group: dslEndpoint, Out: el, Link: column("NAME", endpointPage)},
 		},
 	})
 	pages = append(pages, endpointFolders()...)
@@ -183,7 +183,7 @@ func referencePages() ([]clidocs.Page, error) {
 			Path:  referenceDir + "endpoints/" + endpointPage(g.Name),
 			Title: endpointTitle(g),
 			Intro: g.Doc + ". `osapi dsl endpoint get --name " + g.Name + "` shows the same.",
-			Parts: []clidocs.Part{{Group: "endpoint", Out: got}},
+			Parts: []clidocs.Part{{Group: dslEndpoint, Out: got}},
 		})
 	}
 
@@ -194,7 +194,7 @@ func referencePages() ([]clidocs.Page, error) {
 	}
 	pages = append(pages, clidocs.Page{
 		Path: referenceDir + "cli/_catalog.mdx", Partial: true,
-		Parts: []clidocs.Part{{Group: "command", Out: ml, Link: column("COMMAND", cliPage)}},
+		Parts: []clidocs.Part{{Group: dslCommand, Out: ml, Link: column("COMMAND", cliPage)}},
 	})
 	for _, g := range command.All() {
 		// A flat group at the root, such as version, has no command of its
@@ -221,7 +221,7 @@ func referencePages() ([]clidocs.Page, error) {
 			Title: "osapi " + name,
 			Intro: g.Doc + ". `osapi dsl command get --name " + g.Path() + "` shows the same.",
 			Parts: []clidocs.Part{
-				{Group: "command", Out: got, Link: func(h string, cell string) string {
+				{Group: dslCommand, Out: got, Link: func(h string, cell string) string {
 					if h == cli.HeadingLink || h == "COMMAND" {
 						return cliPage(cell)
 					}

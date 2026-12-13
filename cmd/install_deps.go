@@ -44,6 +44,9 @@ import (
 // agent: the controller makes the bucket of the tokens at its first start.
 var joinWait = time.Minute
 
+// joinTransport is how the agent of an install joins: over the NATS server.
+const joinTransport = "nats"
+
 // installDeps are the Deps of osapi install and osapi uninstall: the
 // install behavior runs in this process, with no broker, as root.
 func installDeps() installcmd.Deps {
@@ -109,7 +112,7 @@ func installJoin(
 	deadline := time.Now().Add(joinWait)
 	for {
 		out, err := join.Create(ctx, d, join.CreateInput{
-			Expires: "10m", Uses: 1, Transport: "nats",
+			Expires: "10m", Uses: 1, Transport: joinTransport,
 		})
 		if err == nil {
 			return out.Join, nil
