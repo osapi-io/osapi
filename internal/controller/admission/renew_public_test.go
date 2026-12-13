@@ -68,7 +68,10 @@ func (s *StorePublicTestSuite) renew(
 		}, mint)
 	}()
 	<-ready
-	handler(trace.ContextWithSpanContext(ctx, messageSpan), &nats.Msg{Data: data})
+	handler(
+		trace.ContextWithSpanContext(ctx, messageSpan),
+		&nats.Msg{Reply: "_INBOX.r1", Data: data},
+	)
 	cancel()
 	s.Require().NoError(<-done)
 	var reply pki.JoinReply
@@ -181,6 +184,24 @@ func (s *StorePublicTestSuite) TestRenew() {
 	// The renewal continues the trace of its message.
 	s.Equal(messageSpan.TraceID().String(), log.entries[0].TraceID)
 	s.Equal("renewed its NATS user", log.entries[0].RequestSummary)
+
+	// A request whose reply subject is not an inbox gets no answer and no
+	// audit entry: the mock of the connection fails on a Respond.
+	log.entries = nil
+	var handler natsclient.MsgHandler
+	ctx, cancel := context.WithCancel(context.Background())
+	s.Require().NoError(s.watcher.ServeRenew(
+		ctx,
+		func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+			handler = h
+
+			return &nats.Subscription{}, nil
+		},
+		mint,
+	))
+	handler(ctx, &nats.Msg{Reply: "outside.subject.a", Data: request("m-1", now, priv)})
+	cancel()
+	s.Empty(log.entries)
 
 	err := s.watcher.ServeRenew(
 		context.Background(),
