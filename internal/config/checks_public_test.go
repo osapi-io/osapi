@@ -66,7 +66,8 @@ func (s *ChecksPublicTestSuite) TestChecksHaveEveryRule() {
 						continue
 					}
 					if lit, ok := vs.Values[i].(*ast.BasicLit); ok {
-						v, _ := strconv.Unquote(lit.Value)
+						v, err := strconv.Unquote(lit.Value)
+						s.Require().NoError(err)
 						rules = append(rules, v)
 					}
 				}

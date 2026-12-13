@@ -95,10 +95,12 @@ func signedConfig(
 	cfg job.AgentConfig,
 	priv ed25519.PrivateKey,
 ) []byte {
+	//nolint:errcheck // a struct of strings and a config always marshals
 	payload, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`
 	}{machine, cfg})
+	//nolint:errcheck // a struct of strings and a config always marshals
 	data, _ := json.Marshal(struct {
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`
@@ -111,7 +113,8 @@ func signedConfig(
 func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 	ctx := context.Background()
 	web := job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}}
-	_, otherPriv, _ := ed25519.GenerateKey(rand.Reader)
+	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	tests := []struct {
 		name     string
 		bucket   string
@@ -148,10 +151,11 @@ func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 			name:   "when the config has no signature, it is refused",
 			bucket: "reconcile",
 			setup: func() {
-				unsigned, _ := json.Marshal(struct {
+				unsigned, err := json.Marshal(struct {
 					MachineID string          `json:"machine_id"`
 					Config    job.AgentConfig `json:"config"`
 				}{"m-1", web})
+				s.Require().NoError(err)
 				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
 					Return(s.entry(unsigned), nil)
 			},
@@ -401,7 +405,8 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 func (s *AgentConfigPublicTestSuite) TestControllerKey() {
 	ctx := context.Background()
 	rec := pki.ControllerKeyRecord{Serial: 3, Current: []byte{1}, Next: []byte{2}}
-	stored, _ := json.Marshal(rec)
+	stored, err := json.Marshal(rec)
+	s.Require().NoError(err)
 	tests := []struct {
 		name    string
 		state   string
@@ -452,7 +457,8 @@ func (s *AgentConfigPublicTestSuite) TestControllerKey() {
 func (s *AgentConfigPublicTestSuite) TestNATSCert() {
 	ctx := context.Background()
 	rec := pki.CertRecord{Serial: 3, Name: "nats", Current: []byte("a"), Next: []byte("b")}
-	stored, _ := json.Marshal(rec)
+	stored, err := json.Marshal(rec)
+	s.Require().NoError(err)
 	tests := []struct {
 		name    string
 		state   string

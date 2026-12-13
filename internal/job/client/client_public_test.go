@@ -443,9 +443,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					}, nil)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -461,7 +462,8 @@ func (s *ClientPublicTestSuite) TestQuery() {
 
 				// The stored record holds a different key, so the signature
 				// does not verify.
-				otherPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
 					Return(&client.AgentKey{
@@ -471,9 +473,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					}, nil)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -488,9 +491,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					Return(nil, client.ErrResponseKeyUnknown)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -1654,9 +1658,10 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 					}, nil)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -1669,7 +1674,8 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			name: "a response that the admitted key did not sign is a refused row",
 			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
 				signer, _ := newSigner(s.mockCtrl)
-				otherPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
 					Return(&client.AgentKey{
@@ -1678,7 +1684,8 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						PublicKey: otherPub,
 					}, nil)
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(signer, "machine-001", inner)
+				wrapped, err := client.ExportWrapInSignedEnvelope(signer, "machine-001", inner)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -1704,9 +1711,10 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 					}, nil)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-evil", inner,
 				)
+				s.Require().NoError(err)
 
 				return wrapped
 			},
@@ -2245,7 +2253,8 @@ func (s *ClientPublicTestSuite) registry(
 	keys := make([]string, 0, len(regs))
 	for _, reg := range regs {
 		keys = append(keys, "agents."+reg.MachineID)
-		data, _ := json.Marshal(reg)
+		data, err := json.Marshal(reg)
+		s.Require().NoError(err)
 		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 		entry.EXPECT().Value().Return(data)
 		s.mockNC.EXPECT().

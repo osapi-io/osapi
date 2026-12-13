@@ -123,13 +123,18 @@ func (s *FilesPublicTestSuite) TestFileDeps() {
 	nc.EXPECT().KVKeys(ctx, "state").Return([]string{"k"}, nil)
 	nc.EXPECT().KVGet(ctx, "state", "k").Return(nil, nil)
 
-	_, _ = d.Objects.Put(ctx, jetstream.ObjectMeta{Name: "a"}, nil)
-	_, _ = d.Objects.Info(ctx, "a")
+	_, err := d.Objects.Put(ctx, jetstream.ObjectMeta{Name: "a"}, nil)
+	s.Require().NoError(err)
+	_, err = d.Objects.Info(ctx, "a")
+	s.Require().NoError(err)
 	s.NoError(d.Objects.Delete(ctx, "a"))
-	_, _ = d.Objects.List(ctx)
-	keys, _ := d.States.Keys(ctx)
+	_, err = d.Objects.List(ctx)
+	s.Require().NoError(err)
+	keys, err := d.States.Keys(ctx)
+	s.Require().NoError(err)
 	s.Equal([]string{"k"}, keys)
-	_, _ = d.States.Get(ctx, "k")
+	_, err = d.States.Get(ctx, "k")
+	s.Require().NoError(err)
 }
 
 func (s *FilesPublicTestSuite) TearDownSubTest() {

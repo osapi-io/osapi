@@ -112,15 +112,18 @@ func newControllerAPI() *controllerAPI {
 			if !ok {
 				info = client.AgentInfo{Hostname: name}
 			}
+			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(info)
 
 			return
 		}
 		if r.Method == http.MethodPut {
 			var in client.AgentSetconfigInput
+			//nolint:errcheck // a request of the test is JSON
 			_ = json.NewDecoder(r.Body).Decode(&in)
 			a.puts[name] = in
 		}
+		//nolint:errcheck // the client of the test reads what arrives
 		_ = json.NewEncoder(w).Encode(a.configs[name])
 	})
 	a.tls, a.plain = httptest.NewTLSServer(h), httptest.NewServer(h)

@@ -70,7 +70,8 @@ func (s *RescuePublicTestSuite) pending(
 	s.Require().NoError(s.fs.MkdirAll("/etc/netplan", 0o755))
 	s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "netplan", gomock.Any()).
 		Return("", nil).AnyTimes()
-	data, _ := json.Marshal(rescue.Change{JobID: rescueJob, Behavior: "netconfig", RescueAt: due})
+	data, err := json.Marshal(rescue.Change{JobID: rescueJob, Behavior: "netconfig", RescueAt: due})
+	s.Require().NoError(err)
 	s.Require().NoError(s.fs.WriteFile(rescue.Dir+"/"+rescueJob+"/change.json", data, 0o600))
 	if stops {
 		s.run.EXPECT().RunPrivilegedCmd(gomock.Any(), "systemctl", gomock.Any()).Return("", nil)

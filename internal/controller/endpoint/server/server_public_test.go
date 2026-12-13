@@ -128,6 +128,7 @@ var group = endpoint.Define("thing", "Things",
 func token(
 	perms ...string,
 ) string {
+	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().
 		Generate(signingKey, []types.Role{types.RoleRead}, "test", perms, nil)
 
@@ -316,7 +317,7 @@ func (s *ServerPublicTestSuite) TestServe() {
 		s.Run(tc.name, func() {
 			if tc.wantWiring != "" {
 				srv := server.New(slog.Default(), authtoken.Keys{signingKey}, nil, deps{})
-				_ = wiring.Take()
+				s.Require().NoError(wiring.Take())
 				server.Serve(
 					srv,
 					group,
@@ -676,7 +677,7 @@ func (s *ServerPublicTestSuite) TestDeps() {
 		{
 			name: "when the server has no deps of the type, it is a wiring error",
 			validateFunc: func() {
-				_ = wiring.Take()
+				s.Require().NoError(wiring.Take())
 				s.Empty(server.Deps[string](srv))
 				s.EqualError(wiring.Take(), "endpoint: no string given to the server")
 			},
@@ -684,7 +685,7 @@ func (s *ServerPublicTestSuite) TestDeps() {
 		{
 			name: "when the server has no deps, it is a wiring error",
 			validateFunc: func() {
-				_ = wiring.Take()
+				s.Require().NoError(wiring.Take())
 				server.Deps[deps](server.New(slog.Default(), authtoken.Keys{signingKey}, nil))
 				s.EqualError(wiring.Take(), "endpoint: no server_test.deps given to the server")
 			},

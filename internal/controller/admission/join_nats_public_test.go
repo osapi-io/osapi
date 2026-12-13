@@ -135,13 +135,15 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 				defer s.watcher.SetAudit(nil)
 				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-				ekey, _ := ecdh.P256().GenerateKey(rand.Reader)
-				data, _ := json.Marshal(
+				ekey, err := ecdh.P256().GenerateKey(rand.Reader)
+				s.Require().NoError(err)
+				data, err := json.Marshal(
 					joinRequestWith(
 						"osapi_jt_t1.secret",
 						pki.EncodeEncryptionKey(ekey.PublicKey()),
 					),
 				)
+				s.Require().NoError(err)
 
 				reply := s.serveJoin(data, nil)
 
@@ -184,7 +186,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.watcher.SetJoinTokens(
 					tokensOf{err: jointoken.ErrExpired}.mock(gomock.NewController(s.T())),
 				)
-				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				s.Require().NoError(err)
 
 				reply := s.serveJoin(data, errors.New("no reply subject"))
 
@@ -199,7 +202,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 			name: "a machine that is admitted but gets no user is told why",
 			validateFunc: func() {
 				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				s.Require().NoError(err)
 				var handler natsclient.MsgHandler
 				ready := make(chan struct{})
 				var got []byte
@@ -240,7 +244,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
 				req := joinRequest("osapi_jt_t1.c2VjcmV0")
 				req.NATSUserKey = ""
-				data, _ := json.Marshal(req)
+				data, err := json.Marshal(req)
+				s.Require().NoError(err)
 
 				reply := s.serveJoin(data, nil)
 
@@ -348,7 +353,8 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 					},
 					admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}),
 				))
-				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				s.Require().NoError(err)
 				// The mock of the connection fails on a Respond.
 				handler(ctx, &nats.Msg{Subject: "osapi.join.request", Reply: reply, Data: data})
 				s.Equal(0, calls)

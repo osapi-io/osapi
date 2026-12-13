@@ -39,6 +39,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/config"
@@ -195,7 +196,9 @@ func handshake(
 		if err != nil {
 			return
 		}
+		//nolint:errcheck // a conn that Accept just gave takes a deadline
 		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		//nolint:errcheck // the client reports the handshake
 		_ = c.(*tls.Conn).Handshake()
 		_ = c.Close()
 	}()
@@ -797,7 +800,8 @@ func writeCertFor(
 	ips []net.IP,
 ) (string, string) {
 	t.Helper()
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	tmpl := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject:      pkix.Name{CommonName: "localhost"},
@@ -813,8 +817,10 @@ func writeCertFor(
 		DNSNames:              names,
 		IPAddresses:           ips,
 	}
-	der, _ := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
-	keyDER, _ := x509.MarshalPKCS8PrivateKey(key)
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
+	require.NoError(t, err)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
 	dir := t.TempDir()
 	cert, keyFile := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
 	if err := os.WriteFile(
@@ -844,9 +850,12 @@ func (s *TLSPublicTestSuite) TestCACerts() {
 		{
 			name: "when ca_file has certificates and a key, it is each certificate",
 			file: func(f tlsFixture) string {
-				cert, _ := os.ReadFile(f.cert)
-				next, _ := os.ReadFile(f.next)
-				key, _ := os.ReadFile(f.key)
+				cert, err := os.ReadFile(f.cert)
+				s.Require().NoError(err)
+				next, err := os.ReadFile(f.next)
+				s.Require().NoError(err)
+				key, err := os.ReadFile(f.key)
+				s.Require().NoError(err)
 				file := filepath.Join(s.T().TempDir(), "both.crt")
 				s.Require().NoError(os.WriteFile(file, slices.Concat(cert, key, next), 0o600))
 

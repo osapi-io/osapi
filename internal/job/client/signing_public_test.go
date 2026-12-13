@@ -44,6 +44,7 @@ import (
 func newSigner(
 	ctrl *gomock.Controller,
 ) (*jobmocks.MockPKISigner, ed25519.PublicKey) {
+	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 
 	m := jobmocks.NewMockPKISigner(ctrl)
@@ -66,6 +67,7 @@ func newSigner(
 func newSignerWithControllerKey(
 	ctrl *gomock.Controller,
 ) (*jobmocks.MockPKISigner, ed25519.PublicKey) {
+	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 
 	m := jobmocks.NewMockPKISigner(ctrl)
@@ -167,8 +169,10 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 
 func (s *SigningPublicTestSuite) TestUnwrapSignedEnvelope() {
 	signer, pubKey := newSigner(gomock.NewController(s.T()))
-	wrapped, _ := client.ExportWrapInSignedEnvelope(signer, "", []byte(`{"id":"test"}`))
-	otherPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	wrapped, err := client.ExportWrapInSignedEnvelope(signer, "", []byte(`{"id":"test"}`))
+	s.Require().NoError(err)
+	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name    string
@@ -334,7 +338,8 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 
 				// The stored record holds a different key entirely: this is
 				// the forged response the advisory describes.
-				otherPub, _, _ := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
 				s.store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
 					Return(&client.AgentKey{
@@ -537,7 +542,8 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 
 			// The agent still signs with the key the rotation replaced.
 			oldSigner, oldPub := newSigner(s.mockCtrl)
-			currentPub, _, _ := ed25519.GenerateKey(rand.Reader)
+			currentPub, _, err := ed25519.GenerateKey(rand.Reader)
+			s.Require().NoError(err)
 
 			s.store.EXPECT().
 				LookupAgentKey(gomock.Any(), "machine-001").
@@ -564,8 +570,10 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 // may be signed with, and when the replaced one stops counting.
 func (s *SigningPublicTestSuite) TestAcceptableKeys() {
 	now := time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
-	current, _, _ := ed25519.GenerateKey(rand.Reader)
-	old, _, _ := ed25519.GenerateKey(rand.Reader)
+	current, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	old, _, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name         string

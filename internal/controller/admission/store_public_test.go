@@ -148,7 +148,9 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 		false,
 		"osapi",
 	)
-	s.key, _, _ = ed25519.GenerateKey(nil)
+	var err error
+	s.key, _, err = ed25519.GenerateKey(nil)
+	s.Require().NoError(err)
 	s.fp = pki.FingerprintOfKeys(
 		s.key,
 		"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
@@ -605,7 +607,8 @@ func (s *StorePublicTestSuite) TestWriteFailures() {
 					data:       map[string][]byte{},
 					failDelete: admission.AcceptedKVPrefix,
 				}
-				data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				data, err := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				s.Require().NoError(err)
 				kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 				w := admission.NewWatcher(
 					slog.Default(),
@@ -624,7 +627,8 @@ func (s *StorePublicTestSuite) TestWriteFailures() {
 			name: "when the revoked record cannot be stored revoke returns the error",
 			validateFunc: func() {
 				kv := &fakeKV{ctrl: s.ctrl, data: map[string][]byte{}, failPut: "revoked."}
-				data, _ := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				data, err := json.Marshal(admission.AcceptedAgent{MachineID: "m-1"})
+				s.Require().NoError(err)
 				kv.data[admission.AcceptedKVPrefix+"m-1"] = data
 				w := admission.NewWatcher(
 					slog.Default(),
@@ -687,10 +691,11 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 						s.Require().NoError(s.watcher.RemoveAgentKey(ctx, "m-1"))
 					}
 				}
-				_, _ = s.watcher.LookupAgentKey(ctx, "m-1")
+				_, err := s.watcher.LookupAgentKey(ctx, "m-1")
+				s.Require().NoError(err)
 				s.kv.beforeGet = nil
 
-				_, err := s.watcher.LookupAgentKey(ctx, "m-1")
+				_, err = s.watcher.LookupAgentKey(ctx, "m-1")
 				s.Error(err, "the removed key must not verify")
 			},
 		},

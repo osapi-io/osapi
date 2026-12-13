@@ -266,7 +266,7 @@ func (s *LocalPublicTestSuite) TestRegistry() {
 		}
 	}
 	s.Less(ix, iy)
-	_ = wiring.Take()
+	s.Require().NoError(wiring.Take())
 	command.Register(command.Define("zzregb", "B again"))
 	s.EqualError(wiring.Take(), `command: group "zzregb" registered twice`)
 }
@@ -298,7 +298,7 @@ func (s *LocalPublicTestSuite) TestProvide() {
 	}
 
 	for _, tc := range tests {
-		_ = wiring.Take()
+		s.Require().NoError(wiring.Take())
 		s.Run(tc.name, tc.validateFunc)
 	}
 }
@@ -700,7 +700,7 @@ func (s *LocalPublicTestSuite) TestReadBack() {
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			_ = wiring.Take()
+			s.Require().NoError(wiring.Take())
 			s.Equal(tt.want, command.Fields(tt.pairs...))
 			s.EqualError(wiring.Take(), tt.err)
 		})

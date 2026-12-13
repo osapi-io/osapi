@@ -247,7 +247,8 @@ func (s *CommandPublicTestSuite) TestBuild() {
 				s.NotContains(form.Value, "note")
 				f, err := form.File["file"][0].Open()
 				s.Require().NoError(err)
-				data, _ := io.ReadAll(f)
+				data, err := io.ReadAll(f)
+				s.Require().NoError(err)
 				s.Equal(tc.wantForm["file"], string(data))
 
 				return
@@ -266,12 +267,14 @@ func (s *CommandPublicTestSuite) TestBuild() {
 func capture(
 	f func(),
 ) string {
+	//nolint:errcheck // no pipe gives no output, which fails the test
 	r, w, _ := os.Pipe()
 	stdout := os.Stdout
 	os.Stdout = w
 	f()
 	_ = w.Close()
 	os.Stdout = stdout
+	//nolint:errcheck // a short read fails the test on its output
 	out, _ := io.ReadAll(r)
 
 	return string(out)
