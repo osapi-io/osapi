@@ -703,6 +703,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent six labels, more than the agent takes, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"a":"1","b":"2","c":"3","d":"4","e":"5","f":"6"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an object with no SHA-256, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,

@@ -117,7 +117,8 @@ type dir struct {
 
 // fileItem is a file of the install. The content of a config is written
 // only when the host does not have it: after that it is the file of the
-// admin. Its owner and its mode are set on each run.
+// admin. A config of the agent that the host has gets the keys of owned,
+// from agentConfigOf. Its owner and its mode are set on each run.
 type fileItem struct {
 	path   string
 	body   []byte
@@ -328,7 +329,7 @@ type tracing struct {
 	caFile     string
 }
 
-// tracing is the tracing of the new config of each component of in.
+// tracing is the tracing of the config of each component of in.
 func (in UpdateInput) tracing() tracing {
 	return tracing{
 		endpoint: in.Tracing, tls: in.TracingTLS,
@@ -380,6 +381,52 @@ func agentConfig(
 		path: AgentConfig, body: comment(out), mode: "0600",
 		owner: initsys.AgentUser, group: initsys.AgentUser, config: true,
 	}
+}
+
+// owned are the keys of the config of the agent that the install sets from
+// its input. In a config that the host has, each key gets the value of a new
+// config, or goes away when a new config has none. The other keys stay,
+// such as the join string, the key directory and the NATS settings.
+var owned = [][]string{{"agent", "labels"}, {"telemetry", "tracing"}}
+
+// valueAt is the value at path in m, or nil.
+func valueAt(
+	m map[string]any,
+	path []string,
+) any {
+	var v any = m
+	for _, k := range path {
+		next, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		v = next[k]
+	}
+
+	return v
+}
+
+// setKey sets the value at path in m to v, and removes it when v is nil.
+func setKey(
+	m map[string]any,
+	path []string,
+	v any,
+) {
+	last := len(path) - 1
+	for _, k := range path[:last] {
+		next, ok := m[k].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			m[k] = next
+		}
+		m = next
+	}
+	if v == nil {
+		delete(m, path[last])
+
+		return
+	}
+	m[path[last]] = v
 }
 
 // comment is body with the header of the install above it.

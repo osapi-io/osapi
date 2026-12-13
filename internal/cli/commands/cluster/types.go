@@ -136,7 +136,7 @@ type TracingTLS struct {
 type Host struct {
 	Address    string            `yaml:"address"    validate:"required"`
 	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
-	Labels     map[string]string `yaml:"labels"`
+	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
 	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,resource_name"`
 }
 

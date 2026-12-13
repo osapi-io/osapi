@@ -70,6 +70,9 @@ var installHost = append(slices.Clone(exampleHost),
 // install takes it.
 const sumPattern = `^[0-9a-f]{64}$`
 
+// sixLabels are more labels than the config of an agent takes.
+var sixLabels = map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6"}
+
 // newSum is the SHA-256 of the binary of the example of an upgrade.
 const newSum = "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"
 
@@ -94,7 +97,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"credentials of NATS, the enabled list of the broker, the units and the state of "+
 			"each service, the range of ping of the agent, and the restart of each service "+
 			"that update starts again, with the binary that runs. Each step says whether "+
-			"update would change it. It changes nothing: osapi install --dry-run prints it.").
+			"update would change it. It does not read the labels, so it shows a config of "+
+			"the agent that the host has as it is. It changes nothing: osapi install "+
+			"--dry-run prints it.").
 		Example("What the install of the agent would change on a new host",
 			GetInput{Components: []Part{Agent}},
 			Result{Changed: true, Steps: []Step{
@@ -169,7 +174,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"and its credentials, and copies the credentials that the controller uses. It "+
 			"waits for the controller to make its key, and copies its public key, "+
 			"controller.pub, to the key directory of NATS on the same host. It "+
-			"writes the config of a component only when the host does not have it. It "+
+			"writes the config of NATS and of the controller only when the host does not have "+
+			"it. In the config of the agent that the host has, it sets the labels, removes "+
+			"each other label, and keeps each other key, such as the join string. It "+
 			"refuses a join string when the host has the config of the agent. It refuses a "+
 			"join string that is not a NATS join string (nats:// or tls://), and a config of "+
 			"the agent with no NATS join string and no NATS of its own: an osapi:// join gives "+
@@ -294,6 +301,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Object: strings.Repeat("a", 256), SHA256: newSum,
+		}, "max").
+		Fails("Six labels, more than the agent takes", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Labels: sixLabels,
 		}, "max").
 		Fails("An object with no SHA-256", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",

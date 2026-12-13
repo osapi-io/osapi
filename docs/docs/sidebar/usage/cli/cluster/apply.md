@@ -20,8 +20,9 @@ of one use, which goes on the standard input of the session, never in a file or
 an argument. Each install gets the labels and the privileged behaviors of its
 host, and the tracing of the file, with its TLS. On a host that has the config
 of an agent, it runs the install again with no join token. Thus a second run
-gives each host the build of this run, and the install restarts each component
-whose binary changed. It prints the URL and the admin token.
+gives each host the build of this run and the labels of the file, and the
+install restarts each component whose binary or config changed. It prints the
+URL and the admin token.
 
 ```bash
 osapi cluster apply [flags]
