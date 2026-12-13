@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -39,6 +40,16 @@ import (
 // followInterval is the time between two reads of the record of the
 // controller's key, as each agent reads it at each heartbeat.
 var followInterval = 10 * time.Second
+
+// respondFn sends the reply of a request of a controller key.
+var respondFn = func(
+	ctx context.Context,
+	nc *natsclient.Client,
+	msg *nats.Msg,
+	data []byte,
+) error {
+	return nc.Respond(ctx, msg, data)
+}
 
 // controllerKeyMode is the mode of each controller key file of the server:
 // a public key, which a client on the host may read.
@@ -60,6 +71,7 @@ func keyFollower(
 		return controllerkey.Follower{}, nil, false
 	}
 	// The record needs only the state bucket of the client.
+	//nolint:errcheck // the options give both buckets, so New gives no error
 	record, _ := jobclient.New(log, nc, &jobclient.Options{
 		JobsBucket:  bus.JobKV(sc.Namespace, cfg.KV).Bucket,
 		StateBucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
@@ -126,10 +138,13 @@ func (s *Server) serveControllerKey(
 		if !answer {
 			return
 		}
-		// A reply of two strings always marshals. A reply that does not go
-		// is the timeout of the requester.
+		// A reply of two strings always marshals.
+		//nolint:errcheck // see above
 		data, _ := json.Marshal(reply)
-		_ = s.nc.Respond(ctx, msg, data)
+		if err := respondFn(ctx, s.nc, msg, data); err != nil {
+			s.log.Warn("failed to reply with the keys of a controller",
+				slog.String("error", err.Error()))
+		}
 	}); err != nil {
 		s.log.Warn("failed to take the keys of a controller",
 			slog.String("subject", subject), slog.String("error", err.Error()))

@@ -139,7 +139,8 @@ func (s *DispatchPublicTestSuite) TestRun() {
 					kvIn{},
 				)
 				s.Require().NoError(err)
-				data, _ := json.Marshal(got)
+				data, err := json.Marshal(got)
+				s.Require().NoError(err)
 				if i == 0 {
 					want = sortedBody(data)
 				}
@@ -163,7 +164,8 @@ func (s *DispatchPublicTestSuite) TestRun() {
 		got, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
 			kv, tc.method, "_all", kvIn{})
 		s.Require().NoError(err)
-		data, _ := json.Marshal(got)
+		data, err := json.Marshal(got)
+		s.Require().NoError(err)
 		s.JSONEq(tc.wantBody, string(data))
 	}
 
@@ -556,7 +558,8 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				return
 			}
 			s.Require().NoError(err)
-			data, _ := json.Marshal(got)
+			data, err := json.Marshal(got)
+			s.Require().NoError(err)
 			s.JSONEq(tc.wantBody, sortedBody(data))
 		})
 	}
@@ -568,10 +571,12 @@ func sortedBody(
 	data []byte,
 ) string {
 	var a answer
+	//nolint:errcheck // the body is the JSON that the server answered, which the row checks
 	_ = json.Unmarshal(data, &a)
 	sort.SliceStable(a.Results, func(i, j int) bool {
 		return fmt.Sprint(a.Results[i]["hostname"]) < fmt.Sprint(a.Results[j]["hostname"])
 	})
+	//nolint:errcheck // the rows came from JSON, so they encode again
 	out, _ := json.Marshal(a)
 
 	return string(out)

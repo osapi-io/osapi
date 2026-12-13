@@ -98,6 +98,7 @@ func reply(
 	if v6 {
 		typ = ipv6.ICMPTypeEchoReply
 	}
+	//nolint:errcheck // an echo reply of the ICMP types marshals with no error
 	b, _ := (&icmp.Message{Type: typ, Body: &icmp.Echo{Seq: seq}}).Marshal(nil)
 
 	return b

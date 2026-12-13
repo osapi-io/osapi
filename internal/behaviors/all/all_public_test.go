@@ -254,10 +254,12 @@ func (s *AllPublicTestSuite) programsAroundExec(
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(dir, p)
+		rel, err := filepath.Rel(dir, p)
+		s.Require().NoError(err)
 		names := map[string]string{}
 		for _, imp := range f.Imports {
-			ip, _ := strconv.Unquote(imp.Path.Value)
+			ip, err := strconv.Unquote(imp.Path.Value)
+			s.Require().NoError(err)
 			name := path.Base(ip)
 			if imp.Name != nil {
 				name = imp.Name.Name

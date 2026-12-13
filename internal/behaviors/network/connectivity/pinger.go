@@ -126,6 +126,7 @@ func (p *pinger) echo(
 	reply icmp.Type,
 	seq int,
 ) (time.Duration, bool, error) {
+	//nolint:errcheck // an echo message of the ICMP types marshals with no error
 	msg, _ := (&icmp.Message{
 		Type: request,
 		Body: &icmp.Echo{Seq: seq, Data: []byte("osapi connectivity ping")},

@@ -112,6 +112,7 @@ func (s *CertFollowerPublicTestSuite) write(
 func (s *CertFollowerPublicTestSuite) read(
 	name string,
 ) []byte {
+	//nolint:errcheck // a file that is not there reads as empty, which a row checks
 	data, _ := os.ReadFile(filepath.Join(s.dir, name))
 
 	return data
@@ -122,7 +123,9 @@ func (s *CertFollowerPublicTestSuite) record(
 	rec pki.CertRecord,
 ) {
 	rec.Sign(s.priv)
-	s.store[pki.NATSCertStateKey], _ = json.Marshal(rec)
+	data, err := json.Marshal(rec)
+	s.Require().NoError(err)
+	s.store[pki.NATSCertStateKey] = data
 }
 
 // offer is the offer in the bucket.
@@ -266,8 +269,9 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.write("nats.next.crt", s.next)
 				s.write("nats.next.key", s.nextKey)
 				s.record(request())
-				s.store[pki.NATSCertOfferKey], _ = json.Marshal(
-					pki.CertOffer{Serial: 4, Next: s.next})
+				data, err := json.Marshal(pki.CertOffer{Serial: 4, Next: s.next})
+				s.Require().NoError(err)
+				s.store[pki.NATSCertOfferKey] = data
 			},
 			validateFunc: func() {
 				s.Empty(s.offer().Signature)
@@ -293,7 +297,9 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.Require().NoError(err)
 				rec := request()
 				rec.Sign(other)
-				s.store[pki.NATSCertStateKey], _ = json.Marshal(rec)
+				data, err := json.Marshal(rec)
+				s.Require().NoError(err)
+				s.store[pki.NATSCertStateKey] = data
 			},
 			validateFunc: func() {
 				s.Empty(s.read("nats.next.crt"))
