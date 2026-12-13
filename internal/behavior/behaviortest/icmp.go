@@ -62,6 +62,7 @@ func (c *echoConn) WriteTo(
 		return 0, err
 	}
 	if udp, ok := addr.(*net.UDPAddr); ok && udp.IP.IsLoopback() {
+		//nolint:errcheck // an echo reply always marshals
 		out, _ := (&icmp.Message{Type: reply, Body: m.Body}).Marshal(nil)
 		c.replies = append(c.replies, out)
 		c.from = append(c.from, addr)

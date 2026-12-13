@@ -100,6 +100,7 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 		bus.Answer(slog.New(slog.DiscardHandler),
 			nats.InboxPrefix, func(ctx context.Context, msg *nats.Msg) {
 				calls.Add(1)
+				//nolint:errcheck // the row checks the answer that comes
 				_ = controller.Respond(ctx, msg, []byte("answer"))
 			}),
 	)
@@ -118,7 +119,7 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 			if tc.reply != "" {
 				got, err = observer.SubscribeSync(tc.reply)
 				s.Require().NoError(err)
-				defer func() { _ = got.Unsubscribe() }()
+				defer func() { s.NoError(got.Unsubscribe()) }()
 				s.Require().NoError(observer.Flush())
 			}
 			s.Require().NoError(agent.PublishMsg(
@@ -137,7 +138,8 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 			s.Equal(wantCalls, calls.Load())
 			if got != nil {
 				s.Require().NoError(observer.Flush())
-				msgs, _, _ := got.Pending()
+				msgs, _, err := got.Pending()
+				s.Require().NoError(err)
 				s.Equal(tc.answered, msgs == 1)
 			}
 		})

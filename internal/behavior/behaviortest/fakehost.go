@@ -351,6 +351,7 @@ func (h *fakeHost) checkWrite(
 				"write it in a privileged step, such as the steps of managedfile.Steps", p)))
 	}
 	for _, pattern := range h.writes {
+		//nolint:errcheck // validate refuses a Writes pattern that does not parse
 		if ok, _ := path.Match(pattern, p); ok || pattern == "*" {
 			return
 		}
@@ -365,6 +366,7 @@ func (h *fakeHost) checkWrite(
 // collector and /etc/shadow, the ssh collector and the authorized_keys of
 // other users. A list of the collectors that does not read declares none.
 var privilegedCollectors = sync.OnceValue(func() []string {
+	//nolint:errcheck // see above
 	specs, _ := collectors.List()
 	var out []string
 	for _, s := range specs {
@@ -488,6 +490,7 @@ func (h *fakeHost) next() error {
 // commands and the store's.
 func (h *fakeHost) filesystem() avfs.VFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, fp *failfs.FailParam) error {
 		switch fn {
 		case avfs.FnOpenFile:

@@ -106,7 +106,10 @@ func (s *ChainPublicTestSuite) TestRecord() {
 		ctx := behavior.Record(context.Background(), root)
 		var wg sync.WaitGroup
 		for range 20 {
-			wg.Go(func() { _, _ = behavior.Call(ctx, b, get, testProvider{}, getIn{Key: "k"}) })
+			wg.Go(func() {
+				_, err := behavior.Call(ctx, b, get, testProvider{}, getIn{Key: "k"})
+				s.NoError(err)
+			})
 		}
 		wg.Wait()
 		s.Len(root.Steps, 20)

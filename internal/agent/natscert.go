@@ -114,6 +114,9 @@ func (a *Agent) followNATSCert(
 	if rec.Rotating() {
 		want = append(want, rec.Next...)
 	}
+	// A file that does not read holds no certificate that the agent trusts:
+	// the agent warns below, and keeps what it has.
+	//nolint:errcheck // see above
 	have, _ := avfs.ReadFile(a.appFs, file)
 	if !holds(have, rec.Current) && !holds(have, rec.Next) {
 		a.pkiLogger.Warn("the NATS certificate record names no certificate that this "+

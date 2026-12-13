@@ -118,6 +118,7 @@ func (l *linux) load(
 	if err := l.fs.MkdirAll(stageDir, 0o700); err != nil {
 		return fmt.Errorf("make %s: %w", stageDir, err)
 	}
+	//nolint:errcheck // the next install stages again over what stays
 	defer func() { _ = l.fs.RemoveAll(stageDir) }()
 	staged := filepath.Join(stageDir, securitypolicy.Module+".cil")
 	if err := l.fs.WriteFile(staged, text, 0o600); err != nil {

@@ -75,6 +75,7 @@ func checkProbes(
 		return nil
 	}
 	before := files(h)
+	//nolint:errcheck // the probe reads what the call wrote, not its result
 	_, _ = call(m, p, ex.Input)
 	dirs := map[string]bool{}
 	for path := range changed(before, files(h)) {
@@ -137,11 +138,13 @@ func programPlaces(
 			input := reflect.New(in.Type()).Elem()
 			input.Set(in)
 			input.Field(i).Set(marked[j].field)
+			//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
 			data, _ := json.Marshal(secret.Plain(input.Interface()))
 			if m.Check(context.Background(), data) != nil {
 				continue
 			}
 			h, p, _ := prepare(b, platform, ex)
+			//nolint:errcheck // the probe reads what the call wrote, not its result
 			_, _ = call(m, p, input.Interface())
 			for _, line := range h.ran {
 				if args := strings.Fields(line); len(args) > 0 && args[0] == probeMark {
@@ -247,6 +250,7 @@ func probe(
 ) string {
 	// The API, the agent and behavior.Call refuse an input that breaks its
 	// rules, so no probe can reach the host with one.
+	//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
 	data, _ := json.Marshal(secret.Plain(input))
 	if m.Check(context.Background(), data) != nil {
 		return ""
@@ -299,8 +303,10 @@ func files(
 	h *fakeHost,
 ) map[string]string {
 	out := map[string]string{}
+	//nolint:errcheck // the walk func returns no error, so WalkDir returns none
 	_ = h.FS.WalkDir("/", func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
+			//nolint:errcheck // the probe arms no fault, so each file in memory reads
 			data, _ := h.FS.ReadFile(path)
 			out[path] = string(data)
 		}

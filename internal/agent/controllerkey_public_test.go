@@ -42,6 +42,7 @@ func failingOn(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")

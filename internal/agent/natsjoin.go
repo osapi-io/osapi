@@ -330,6 +330,7 @@ func joinNow(
 		NATSUserKey:   userKey,
 	}
 	req.Sign(keys.PrivateKey())
+	//nolint:errcheck // a request of strings and keys always marshals
 	data, _ := json.Marshal(req)
 
 	var seen []*x509.Certificate
@@ -450,6 +451,7 @@ func keepJoin(
 	) error {
 		if err := atomicfile.Write(ctx, fs, path, data, mode); err != nil {
 			for _, w := range written {
+				//nolint:errcheck // best effort: the error of the write is returned
 				_ = fs.Remove(w)
 			}
 
@@ -492,6 +494,7 @@ func keepJoin(
 			s.CA += string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}))
 		}
 	}
+	//nolint:errcheck // a saved join of strings always marshals
 	out, _ := json.Marshal(s)
 	if err := write(filepath.Join(keyDir, NATSJoinFile), out, 0o600); err != nil {
 		return savedJoin{}, err

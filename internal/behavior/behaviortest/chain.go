@@ -64,6 +64,7 @@ func Chains(
 				continue
 			}
 			root := behavior.NewStep(b.Name, m.Name, ex.Input)
+			//nolint:errcheck // an input that JSON cannot encode has no schema, which behavior validate refuses first
 			data, _ := json.Marshal(secret.Plain(ex.Input))
 			out, err := m.Invoke(
 				behavior.Quiet(behavior.Record(context.Background(), root)),

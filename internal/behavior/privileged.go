@@ -282,7 +282,8 @@ func RootOnly(
 	p string,
 ) bool {
 	for _, r := range RootOnlyReads {
-		if ok, _ := path.Match(r, p); ok || strings.HasPrefix(p, r+"/") {
+		// An entry that does not parse keeps each path from the agent.
+		if ok, err := path.Match(r, p); err != nil || ok || strings.HasPrefix(p, r+"/") {
 			return true
 		}
 	}
@@ -371,6 +372,7 @@ func (s *PrivilegedStep) Check(
 				return err
 			}
 			for _, r := range s.Refused {
+				//nolint:errcheck // the check of the step refuses a pattern that does not parse
 				if ok, _ := path.Match(r, value); ok && !arg.Data {
 					return fmt.Errorf("%s: the step refuses %s", f.name, value)
 				}

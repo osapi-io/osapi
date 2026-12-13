@@ -127,6 +127,7 @@ func Output(
 		}
 		args := exampleArgs(ex.Input)
 		// one is decoded JSON, which always encodes again.
+		//nolint:errcheck // see above
 		body, _ := json.MarshalIndent(one, "", "  ")
 		sections = append(sections, fmt.Sprintf(
 			"%s, on one host:\n\n%s\n\nOn each host, where one cannot run it:\n\n%s\n\n"+
@@ -198,6 +199,7 @@ func ExampleResult(
 	output any,
 ) (Result, bool) {
 	// An example's output is the method's output type, which encodes.
+	//nolint:errcheck // see above
 	raw, _ := json.Marshal(output)
 	var rows []map[string]any
 	if err := json.Unmarshal(raw, &rows); err != nil {
@@ -477,6 +479,7 @@ func Screen(
 	line := b.Command(m) + " --target " + target + exampleArgs(ex.Input)
 	if asJSON {
 		// The body as the API sends it: compact, and with no color.
+		//nolint:errcheck // an example's output is the method's output type, which encodes
 		body, _ := json.Marshal(out)
 
 		return "```ansi\n$ " + line + " --json\n" + string(body) + "\n```"

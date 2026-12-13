@@ -109,14 +109,17 @@ func (a *Agent) SetMeterProvider(
 	mp *sdkmetric.MeterProvider,
 ) {
 	meter := mp.Meter("osapi-agent")
+	//nolint:errcheck // an instrument with a valid name does not fail
 	a.jobsProcessed, _ = meter.Int64Counter(
 		instruments.JobsProcessed.Name,
 		metric.WithDescription(instruments.JobsProcessed.Doc),
 	)
+	//nolint:errcheck // an instrument with a valid name does not fail
 	a.jobsActive, _ = meter.Int64UpDownCounter(
 		instruments.JobsActive.Name,
 		metric.WithDescription(instruments.JobsActive.Doc),
 	)
+	//nolint:errcheck // an instrument with a valid name does not fail
 	a.jobDuration, _ = meter.Float64Histogram(
 		instruments.JobDuration.Name,
 		metric.WithDescription(instruments.JobDuration.Doc),

@@ -86,6 +86,7 @@ var agentPrivilegedServeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		//nolint:errcheck // the command ends after it, so a close that fails changes nothing
 		defer func() { _ = closeSystemd() }()
 		stop := privileged.StopUnit(sd, privileged.Record)
 		run := privileged.UnitRun(os.Getenv("RUNTIME_DIRECTORY"), privileged.BusRun(sd), stop)
@@ -122,6 +123,7 @@ var agentPrivilegedRunCmd = &cobra.Command{
 		err := privileged.Main(cmd.Context(), args[0], args[1], cmd.InOrStdin(),
 			cmd.OutOrStdout(), host.Host{
 				Platform: behavior.PlatformName(family.Detect()),
+				//nolint:errcheck // a host whose name does not read has the empty name
 				Hostname: func() string { name, _ := os.Hostname(); return name },
 				Logger:   log,
 				FS:       osfs.New(),
@@ -135,6 +137,7 @@ var agentPrivilegedRunCmd = &cobra.Command{
 		// The broker passes the standard error to the agent as the error of
 		// the step, so it is the bare error, with no mark of the terminal,
 		// and the exit code to the agent as the kind of the error.
+		//nolint:errcheck // the error is returned below too, and a write to stderr that fails has nothing to tell
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
 
 		return errors.Join(clicommand.Fail(), privileged.StepFailed(err))

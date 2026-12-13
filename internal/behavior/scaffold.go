@@ -153,6 +153,7 @@ func Scaffold(
 			err = atomicfile.Write(ctx, hostFS, p, f.data, 0o644)
 		}
 		if err != nil {
+			//nolint:errcheck // best effort: the error of the write is returned
 			_ = hostFS.RemoveAll(filepath.Join(root, dir))
 
 			return nil, err
