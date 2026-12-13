@@ -152,7 +152,9 @@ func (s *AllPublicTestSuite) TestHandlersRunFromRoutes() {
 	}
 	s.Require().NotEmpty(handlers)
 
-	s.Empty(directCalls(root, handlers, dirs))
+	calls, err := directCalls(root, handlers, dirs)
+	s.Require().NoError(err)
+	s.Empty(calls)
 }
 
 // module is the import path of the repository, and root its directory from
@@ -163,18 +165,20 @@ const (
 )
 
 // directCalls is each call, in the Go files under root that are not tests
-// and not in a group's own package, of a function that handlers names.
+// and not in a group's own package, of a function that handlers names, and
+// the error of the walk.
 func directCalls(
 	root string,
 	handlers map[string]string,
 	own map[string]string,
-) []string {
+) ([]string, error) {
 	var problems []string
 	fset := token.NewFileSet()
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
+		//nolint:errcheck // the walk gives a path under root
 		rel, _ := filepath.Rel(root, p)
 		if d.IsDir() {
 			if strings.HasPrefix(d.Name(), ".") && rel != "." || d.Name() == "node_modules" {
@@ -195,6 +199,7 @@ func directCalls(
 		}
 		imports := map[string]string{}
 		for _, imp := range f.Imports {
+			//nolint:errcheck // the parser gives a valid import path
 			ip, _ := strconv.Unquote(imp.Path.Value)
 			local := path.Base(ip)
 			if imp.Name != nil {
@@ -227,7 +232,7 @@ func directCalls(
 		return nil
 	})
 
-	return problems
+	return problems, err
 }
 
 // repoRoot is the repository root, from this package's directory.

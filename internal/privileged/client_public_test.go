@@ -96,6 +96,7 @@ func (s *ClientPublicTestSuite) SetupTest() {
 			if err != nil {
 				return
 			}
+			//nolint:errcheck // the test ends the server, which then returns
 			_ = srv.Serve(context.Background(), conn, uint32(os.Getuid()))
 			_ = conn.Close()
 		}
@@ -558,7 +559,8 @@ func (s *ClientPublicTestSuite) TestDo() {
 			answer: func(conn net.Conn) {
 				// Read the request line first, as the broker does, so the
 				// client's write does not meet a closed socket.
-				_, _ = bufio.NewReader(conn).ReadString('\n')
+				_, err := bufio.NewReader(conn).ReadString('\n')
+				s.NoError(err)
 				_, _ = io.WriteString(conn, "not json")
 			},
 			wantSpan: "privileged ping",

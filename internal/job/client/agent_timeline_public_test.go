@@ -218,24 +218,26 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 						"timeline.machine_001.undrain.2000000000",
 					}, nil)
 
-				drainEvent, _ := json.Marshal(job.TimelineEvent{
+				drainEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: later,
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "state", "timeline.machine_001.drain.1000000000").
 					Return(entry1, nil)
 
-				undrainEvent, _ := json.Marshal(job.TimelineEvent{
+				undrainEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: earlier,
 					Event:     "undrain",
 					Hostname:  "server1",
 					Message:   "undrain requested",
 				})
+				s.Require().NoError(err)
 				entry2 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry2.EXPECT().Value().Return(undrainEvent)
 				s.mockNATSClient.EXPECT().
@@ -293,12 +295,13 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 						"timeline.machine_001.undrain.2000000000",
 					}, nil)
 
-				drainEvent, _ := json.Marshal(job.TimelineEvent{
+				drainEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: now,
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
@@ -326,12 +329,13 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 						"timeline.machine_001.undrain.2000000000",
 					}, nil)
 
-				drainEvent, _ := json.Marshal(job.TimelineEvent{
+				drainEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: now,
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().
@@ -360,12 +364,13 @@ func (s *AgentTimelinePublicTestSuite) TestGetAgentTimeline() {
 						"timeline.machine_001.drain.1000000000",
 					}, nil)
 
-				drainEvent, _ := json.Marshal(job.TimelineEvent{
+				drainEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: now,
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				entry1 := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				entry1.EXPECT().Value().Return(drainEvent)
 				s.mockNATSClient.EXPECT().

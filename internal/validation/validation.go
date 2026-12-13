@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
+	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -245,51 +246,51 @@ func init() {
 	// before the controller starts, as the validate command needs. With no
 	// AgentLister it passes only _any and _all; RegisterTargetValidator gives
 	// it the agents.
-	_ = instance.RegisterValidationCtx("valid_target", validTarget)
+	register(instance.RegisterValidationCtx("valid_target", validTarget))
 
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
-	_ = instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
 			return facts.IsKnownKey(v[len(facts.Prefix):])
 		}
 		return instance.Var(v, "alphanum") == nil
-	})
+	}))
 
 	// interface_name accepts a Linux interface name, or an @fact. reference
 	// with a known fact key, which the agent resolves to one.
-	_ = instance.RegisterValidation("interface_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("interface_name", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
 			return facts.IsKnownKey(v[len(facts.Prefix):])
 		}
 		return interfaceName(v)
-	})
+	}))
 
 	// ip_or_fact accepts IP addresses (v4/v6) or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
-	_ = instance.RegisterValidation("ip_or_fact", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("ip_or_fact", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		if strings.HasPrefix(v, facts.Prefix) {
 			return facts.IsKnownKey(v[len(facts.Prefix):])
 		}
 		return instance.Var(v, "ip") == nil
-	})
+	}))
 
 	// go_duration validates a Go time.Duration string (e.g., "30s", "5m",
 	// "1h", "720h") of zero or more. A negative one is refused: the code
 	// reads a duration of zero or less as "no expiry" or "the default", so
 	// agent_ttl: -1h would be a JWT that never expires.
-	_ = instance.RegisterValidation("go_duration", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("go_duration", func(fl validator.FieldLevel) bool {
 		d, err := time.ParseDuration(fl.Field().String())
 		return err == nil && d >= 0
-	})
+	}))
 
 	// file_mode validates a file permission mode as three or four octal digits,
 	// which is what a provider can actually apply. An unparsable mode used to
 	// become 0644 further down, quietly granting more than was asked for.
-	_ = instance.RegisterValidation("file_mode", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("file_mode", func(fl validator.FieldLevel) bool {
 		mode := fl.Field().String()
 		if len(mode) < 3 || len(mode) > 4 {
 			return false
@@ -298,13 +299,13 @@ func init() {
 		_, err := strconv.ParseUint(mode, 8, 32)
 
 		return err == nil
-	})
+	}))
 
 	// jsonmax=N refuses a value whose JSON, as encoding/json writes it, is
 	// over N bytes: each <, > and & is 6 bytes. The input of a privileged
 	// step is at most 64 KiB of JSON, so a field that goes to a step gets a
 	// limit, and a request past it gets 400, not a failure at the broker.
-	_ = instance.RegisterValidation("jsonmax", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("jsonmax", func(fl validator.FieldLevel) bool {
 		limit, err := strconv.Atoi(fl.Param())
 		if err != nil {
 			return false
@@ -312,109 +313,109 @@ func init() {
 		b, err := json.Marshal(fl.Field().Interface())
 
 		return err == nil && len(b) <= limit
-	})
+	}))
 
 	// calendar validates a calendar of systemd's OnCalendar=; CalendarPattern
 	// says what it permits. The agent checks it with systemd-analyze too.
-	_ = instance.RegisterValidation("calendar", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("calendar", func(fl validator.FieldLevel) bool {
 		return CalendarPattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// package_version validates a package version; PackageVersionPattern
 	// says what it permits.
-	_ = instance.RegisterValidation("package_version", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("package_version", func(fl validator.FieldLevel) bool {
 		return PackageVersionPattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// timezone_name validates an IANA timezone name; TimezonePattern says
 	// what it permits.
-	_ = instance.RegisterValidation("timezone_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("timezone_name", func(fl validator.FieldLevel) bool {
 		return TimezonePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// resource_name validates a name osapi writes as a file name, rejecting
 	// path separators, dots, and anything else that could escape the
 	// directory. The same pattern is enforced again in the provider, which is
 	// the contract; this one exists so the caller is told their input was
 	// wrong rather than told the host failed.
-	_ = instance.RegisterValidation("resource_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("resource_name", func(fl validator.FieldLevel) bool {
 		return resourceNamePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// nats_name validates a NATS bucket name or the namespace that prefixes
 	// one.
-	_ = instance.RegisterValidation("nats_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("nats_name", func(fl validator.FieldLevel) bool {
 		return natsNamePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// container_id validates a container name or ID.
-	_ = instance.RegisterValidation("container_id", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("container_id", func(fl validator.FieldLevel) bool {
 		return containerIDPattern.MatchString(fl.Field().String())
-	})
-	_ = instance.RegisterValidation("image_ref", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("image_ref", func(fl validator.FieldLevel) bool {
 		return imageRefPattern.MatchString(fl.Field().String())
-	})
-	_ = instance.RegisterValidation("dns_name", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("dns_name", func(fl validator.FieldLevel) bool {
 		return dnsName(fl.Field().String())
-	})
-	_ = instance.RegisterValidation("port_mapping", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("port_mapping", func(fl validator.FieldLevel) bool {
 		return portMapping(fl.Field().String())
-	})
-	_ = instance.RegisterValidation("volume_mapping", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("volume_mapping", func(fl validator.FieldLevel) bool {
 		return volumeMapping(fl.Field().String())
-	})
+	}))
 
 	// service_name, unit_name and ssh_fingerprint validate what a path
 	// names: a service, a systemd unit, an SSH key.
-	_ = instance.RegisterValidation("service_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("service_name", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 
 		return serviceNamePattern.MatchString(v) && !strings.HasPrefix(v, "-")
-	})
-	_ = instance.RegisterValidation("unit_name", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("unit_name", func(fl validator.FieldLevel) bool {
 		return unitName(fl.Field().String())
-	})
-	_ = instance.RegisterValidation("ssh_fingerprint", func(fl validator.FieldLevel) bool {
+	}))
+	register(instance.RegisterValidation("ssh_fingerprint", func(fl validator.FieldLevel) bool {
 		return sshFingerprintPattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// package_name validates a package name, which reaches the package
 	// manager's command line as root.
-	_ = instance.RegisterValidation("package_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("package_name", func(fl validator.FieldLevel) bool {
 		return PackageNamePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// no_option refuses a value that starts with a dash, which a program
 	// reads as an option when the value becomes its argument.
-	_ = instance.RegisterValidation("no_option", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("no_option", func(fl validator.FieldLevel) bool {
 		return !strings.HasPrefix(fl.Field().String(), "-")
-	})
+	}))
 
 	// dir_mode refuses the mode of a directory with a setuid (4000) or a
 	// sticky (1000) bit: a directory takes only the setgid bit (2000).
-	_ = instance.RegisterValidation("dir_mode", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("dir_mode", func(fl validator.FieldLevel) bool {
 		return dirModePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// clean_path refuses a path that is not absolute and clean: with a . or
 	// .. part, a // or a / at its end.
-	_ = instance.RegisterValidation("clean_path", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("clean_path", func(fl validator.FieldLevel) bool {
 		p := fl.Field().String()
 
 		return path.IsAbs(p) && path.Clean(p) == p
-	})
+	}))
 
 	// env_name is the name of an environment variable that an env file takes
 	// as one: letters, digits and _, not starting with a digit.
-	_ = instance.RegisterValidation("env_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("env_name", func(fl validator.FieldLevel) bool {
 		return envNamePattern.MatchString(fl.Field().String())
-	})
+	}))
 
 	// no_linebreak rejects values containing a carriage return or line feed,
 	// which would let the value inject additional lines into a config file.
-	_ = instance.RegisterValidation("no_linebreak", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("no_linebreak", func(fl validator.FieldLevel) bool {
 		return !strings.ContainsAny(fl.Field().String(), "\r\n")
-	})
+	}))
 
 	// The JSON Schema each custom validator means, so a behavior's generated
 	// spec validates what the server does. A tag without one fails schema
@@ -498,26 +499,26 @@ func init() {
 	// leading hyphen, path separators, colons, whitespace, and control
 	// characters, so the value cannot be mistaken for a command-line option
 	// or used for path traversal when passed to a user/group provider.
-	_ = instance.RegisterValidation("account_name", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("account_name", func(fl validator.FieldLevel) bool {
 		v := fl.Field().String()
 		return len(v) <= accountNameMaxLength && accountNamePattern.MatchString(v)
-	})
+	}))
 
 	// enum accepts a value of a closed set that its type knows: Valid of the
 	// type, such as types.ContentType, says. rule.Apply puts the type's
 	// Values in the spec.
-	_ = instance.RegisterValidation(rule.Enum, func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation(rule.Enum, func(fl validator.FieldLevel) bool {
 		v, ok := fl.Field().Interface().(interface{ Valid() bool })
 
 		return ok && v.Valid()
-	})
+	}))
 
 	// signing_key rejects a JWT signing key shorter than MinSigningKeyLen,
 	// so a weak or placeholder value is caught at startup instead of
 	// silently signing tokens with a brute-forceable secret.
-	_ = instance.RegisterValidation("signing_key", func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation("signing_key", func(fl validator.FieldLevel) bool {
 		return len(fl.Field().String()) >= MinSigningKeyLen
-	})
+	}))
 }
 
 // customHints maps validator tags to a hint appended to the default error.
@@ -970,14 +971,25 @@ func Instance() *validator.Validate {
 	return instance
 }
 
+// register reports the error of a registration of a validator to wiring,
+// which the start of the process gives. RegisterValidation fails only for
+// an empty tag or a nil function.
+func register(
+	err error,
+) {
+	if err != nil {
+		wiring.Report(fmt.Errorf("register a validator: %w", err))
+	}
+}
+
 // registerRule adds a rule a behavior declared to the validator, and its
 // message to the hints a failure reads.
 func registerRule(
 	r rule.Custom,
 ) {
-	_ = instance.RegisterValidation(r.Tag, func(fl validator.FieldLevel) bool {
+	register(instance.RegisterValidation(r.Tag, func(fl validator.FieldLevel) bool {
 		return r.Check(fl.Field().String())
-	})
+	}))
 	hintsMu.Lock()
 	defer hintsMu.Unlock()
 	customHints[r.Tag] = func(_ context.Context, fe validator.FieldError) string {

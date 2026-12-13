@@ -249,11 +249,14 @@ func formPart(
 		return
 	}
 	if data, ok := value.Interface().([]byte); ok {
+		//nolint:errcheck // a part of a form in a bytes.Buffer does not fail
 		file, _ := parts.CreateFormFile(name, name)
+		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		_, _ = file.Write(data)
 
 		return
 	}
+	//nolint:errcheck // a part of a form in a bytes.Buffer does not fail
 	_ = parts.WriteField(name, fmt.Sprint(value.Interface()))
 }
 

@@ -138,7 +138,7 @@ func (s *FlagsPublicTestSuite) TestBindFlags() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_ = wiring.Take()
+			s.Require().NoError(wiring.Take())
 			fs := pflag.NewFlagSet("t", pflag.ContinueOnError)
 			config.BindFlags(fs, tc.key)
 			tc.validateFunc(fs, wiring.Take())
@@ -177,7 +177,7 @@ func (s *FlagsPublicTestSuite) TestBindFlagAs() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_ = wiring.Take()
+			s.Require().NoError(wiring.Take())
 			fs := pflag.NewFlagSet("client", pflag.ContinueOnError)
 			config.BindFlagAs(fs, tc.key, tc.flag)
 			tc.validateFunc(fs, wiring.Take())

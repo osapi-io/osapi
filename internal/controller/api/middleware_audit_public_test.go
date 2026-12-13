@@ -199,9 +199,10 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			roles:     []types.Role{types.RoleAdmin},
 			wantWrite: true,
 			setupReq: func(req *http.Request) *http.Request {
-				traceID, _ := trace.TraceIDFromHex(
+				traceID, err := trace.TraceIDFromHex(
 					"4bf92f3577b34da6a3ce929d0e0e4736",
 				)
+				s.Require().NoError(err)
 				spanCtx := trace.NewSpanContext(trace.SpanContextConfig{
 					TraceID:    traceID,
 					SpanID:     trace.SpanID{1},
@@ -493,6 +494,7 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 				}
 
 				if c.Request().Body != nil {
+					//nolint:errcheck // a body that cannot be read gives what it read, which a row checks
 					read, _ := io.ReadAll(c.Request().Body)
 					seenBody = string(read)
 				}

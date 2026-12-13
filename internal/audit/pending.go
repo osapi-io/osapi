@@ -322,6 +322,11 @@ func (p Pending) Send(
 		//nolint:errcheck // End returns the nil that it gets
 		_ = opspan.End(span, nil)
 	}
-	//nolint:errcheck // a file that is not there is gone already
-	_ = hostFS.Remove(p.File())
+	// A file that stays has the entries that were sent, so the next start
+	// sends them again.
+	if err := hostFS.Remove(p.File()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		p.Log.Warn("the pending audit file stays, so its entries are sent again",
+			slog.String("path", p.File()),
+			slog.String("error", err.Error()))
+	}
 }

@@ -89,7 +89,8 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				out := s.T().TempDir()
 				_, err := natsauth.Operator(ctx, d, natsauth.CreateInput{Out: out})
 				s.Require().NoError(err)
-				seed, _ := os.ReadFile(filepath.Join(out, "account.nk"))
+				seed, err := os.ReadFile(filepath.Join(out, "account.nk"))
+				s.Require().NoError(err)
 
 				got, err := natsauth.OperatorUpdate(
 					ctx,
@@ -99,7 +100,8 @@ func (s *MethodsPublicTestSuite) TestOperatorUpdate() {
 				s.Require().NoError(err)
 				s.Len(got.Files, 15)
 				s.Contains(got.Server, "resolver_preload")
-				after, _ := os.ReadFile(filepath.Join(out, "account.nk"))
+				after, err := os.ReadFile(filepath.Join(out, "account.nk"))
+				s.Require().NoError(err)
 				s.Equal(seed, after)
 				s.Require().Len(entries, 2)
 				s.Equal("natsauth.update", entries[1].Action)
@@ -231,14 +233,16 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				dir := s.T().TempDir()
 				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
 				s.Require().NoError(err)
-				before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				before, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.Require().NoError(err)
 
 				_, err = natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
 
 				s.ErrorContains(err, dir+" has a setup (setup.nk, controller.nk, agent.nk, "+
 					"osapi-nats.yaml, nats-server.conf)")
 				s.ErrorContains(err, "Give --force to replace it")
-				after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				after, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.Require().NoError(err)
 				s.Equal(before, after)
 			},
 		},
@@ -259,7 +263,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				dir := s.T().TempDir()
 				_, err := natsauth.NKey(ctx, s.deps(), natsauth.CreateInput{Out: dir})
 				s.Require().NoError(err)
-				before, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				before, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.Require().NoError(err)
 
 				got, err := natsauth.NKey(
 					ctx,
@@ -269,7 +274,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 
 				s.Require().NoError(err)
 				s.Len(got.Files, 5)
-				after, _ := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				after, err := os.ReadFile(filepath.Join(dir, "agent.nk"))
+				s.Require().NoError(err)
 				s.NotEqual(before, after)
 			},
 		},

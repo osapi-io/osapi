@@ -174,7 +174,8 @@ func (s *RequestPublicTestSuite) TestRequest() {
 			if tc.handler != nil {
 				srv := httptest.NewServer(
 					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-						raw, _ := io.ReadAll(r.Body)
+						raw, err := io.ReadAll(r.Body)
+						s.Require().NoError(err)
 						seen, body = r, string(raw)
 						tc.handler(w, r)
 					}),
@@ -210,7 +211,8 @@ func (s *RequestPublicTestSuite) serve(
 	body *string,
 ) *client.Client {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		data, _ := io.ReadAll(r.Body)
+		data, err := io.ReadAll(r.Body)
+		s.Require().NoError(err)
 		*seen = *r
 		*body = string(data)
 		handler(w, r)

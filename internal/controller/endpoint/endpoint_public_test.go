@@ -460,7 +460,7 @@ func (s *EndpointPublicTestSuite) TestRegistry() {
 		{
 			name: "when a group is registered twice, it is a wiring error, and the first stays",
 			validateFunc: func() {
-				_ = wiring.Take()
+				s.Require().NoError(wiring.Take())
 				endpoint.Register(endpoint.Define("zzregistry", "Again"))
 				s.EqualError(wiring.Take(), `endpoint: group "zzregistry" registered twice`)
 				s.Same(g, endpoint.Lookup("zzregistry"), "the first group stays")

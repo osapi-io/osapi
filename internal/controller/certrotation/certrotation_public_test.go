@@ -129,7 +129,8 @@ func (s *CertRotationPublicTestSuite) SetupTest() {
 		if s.serialWriteErr != nil {
 			return 0, s.serialWriteErr
 		}
-		s.serial, _ = strconv.ParseUint(string(data), 10, 64)
+		s.serial, err = strconv.ParseUint(string(data), 10, 64)
+		s.Require().NoError(err)
 
 		return s.serial, nil
 	}

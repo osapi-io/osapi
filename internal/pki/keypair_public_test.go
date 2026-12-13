@@ -161,14 +161,15 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when private key PEM is invalid",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				_ = fs.WriteFile("/keys/agent.key", []byte("not a pem"), 0o600)
-				pubKey, _, _ := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", []byte("not a pem"), 0o600))
+				pubKey, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				pubPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pubKey,
 				})
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -178,14 +179,15 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when public key PEM is invalid",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				_, privKey, _ := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				_, privKey, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PRIVATE KEY",
 					Bytes: privKey.Seed(),
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", []byte("not a pem"), 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", []byte("not a pem"), 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -195,16 +197,19 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when the private key is not a seed of 32 bytes",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				pubKey, _, _ := ed25519.GenerateKey(rand.Reader)
-				_ = fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: []byte("short"),
-				}), 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pubKey,
-				}), 0o644)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				pubKey, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PRIVATE KEY",
+						Bytes: []byte("short"),
+					}), 0o600))
+				suite.Require().
+					NoError(fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PUBLIC KEY",
+						Bytes: pubKey,
+					}), 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -214,16 +219,19 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when the public key is not 32 bytes",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				_, privKey, _ := ed25519.GenerateKey(rand.Reader)
-				_ = fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: privKey.Seed(),
-				}), 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: []byte("short"),
-				}), 0o644)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				_, privKey, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
+				suite.Require().
+					NoError(fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PRIVATE KEY",
+						Bytes: privKey.Seed(),
+					}), 0o600))
+				suite.Require().
+					NoError(fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
+						Type:  "ED25519 PUBLIC KEY",
+						Bytes: []byte("short"),
+					}), 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -233,8 +241,9 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when private key PEM has wrong block type",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				_, privKey, _ := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				_, privKey, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "RSA PRIVATE KEY",
 					Bytes: privKey.Seed(),
@@ -244,8 +253,8 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pubKey,
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -255,8 +264,9 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when public key PEM has wrong block type",
 			setup: func(m *pki.Manager) {
 				fs := memfs.New()
-				_ = fs.MkdirAll("/keys", 0o700)
-				_, privKey, _ := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				_, privKey, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				privPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PRIVATE KEY",
 					Bytes: privKey.Seed(),
@@ -266,8 +276,8 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 					Type:  "RSA PUBLIC KEY",
 					Bytes: pubKey,
 				})
-				_ = fs.WriteFile("/keys/agent.key", privPEM, 0o600)
-				_ = fs.WriteFile("/keys/agent.pub", pubPEM, 0o644)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 				*m = *pki.New(fs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -283,7 +293,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 				seed := pki.New(base, "/keys", "agent")
 				require.NoError(suite.T(), seed.LoadOrGenerate(context.Background()))
 				vfs := failfs.New(base)
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					fp *failfs.FailParam,
@@ -292,7 +302,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 						return errors.New("permission denied")
 					}
 					return nil
-				})
+				}))
 				*m = *pki.New(vfs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -314,7 +324,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when key directory creation fails",
 			setup: func(m *pki.Manager) {
 				vfs := failfs.New(memfs.New())
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					_ *failfs.FailParam,
@@ -323,7 +333,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 						return errors.New("permission denied")
 					}
 					return nil
-				})
+				}))
 				*m = *pki.New(vfs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -333,7 +343,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when writing private key fails",
 			setup: func(m *pki.Manager) {
 				vfs := failfs.New(memfs.New())
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					fp *failfs.FailParam,
@@ -342,7 +352,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 						return errors.New("disk full")
 					}
 					return nil
-				})
+				}))
 				*m = *pki.New(vfs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -352,7 +362,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name: "when writing public key fails",
 			setup: func(m *pki.Manager) {
 				vfs := failfs.New(memfs.New())
-				_ = vfs.SetFailFunc(func(
+				suite.Require().NoError(vfs.SetFailFunc(func(
 					_ avfs.VFSBase,
 					fn avfs.FnVFS,
 					fp *failfs.FailParam,
@@ -365,7 +375,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 						}
 					}
 					return nil
-				})
+				}))
 				*m = *pki.New(vfs, "/keys", "agent")
 			},
 			wantErr:      true,
@@ -487,7 +497,7 @@ func (suite *KeypairPublicTestSuite) TestFingerprint() {
 			setup: func() *pki.Manager {
 				fs := memfs.New()
 				m := pki.New(fs, "/keys", "agent")
-				_ = m.LoadOrGenerate(context.Background())
+				suite.Require().NoError(m.LoadOrGenerate(context.Background()))
 				return m
 			},
 			wantPrefix: "SHA256:",
@@ -537,7 +547,8 @@ func (suite *KeypairPublicTestSuite) TestControllerPublicKey() {
 		{
 			name: "when controller key is set returns the key",
 			setKey: func() ed25519.PublicKey {
-				pub, _, _ := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				return pub
 			}(),
 			validateFunc: func(m *pki.Manager) {
@@ -571,7 +582,8 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 		{
 			name: "when valid PEM parses successfully",
 			pemData: func() []byte {
-				pub, _, _ := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				return pem.EncodeToMemory(&pem.Block{
 					Type:  "ED25519 PUBLIC KEY",
 					Bytes: pub,
@@ -590,7 +602,8 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 		{
 			name: "when PEM has wrong block type returns error",
 			pemData: func() []byte {
-				pub, _, _ := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				suite.Require().NoError(err)
 				return pem.EncodeToMemory(&pem.Block{
 					Type:  "RSA PUBLIC KEY",
 					Bytes: pub,

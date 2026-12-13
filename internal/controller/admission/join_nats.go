@@ -143,8 +143,10 @@ func (w *Watcher) respondJoin(
 	// traces; else it is the root of the join's trace.
 	ctx, span := opspan.Root(ctx, tracerName, "join.receive")
 	var err error
+	//nolint:errcheck // End returns err, which the handler does not return
 	defer func() { _ = opspan.End(span, err) }()
 	req, reply := w.joinReply(ctx, msg.Data, agent)
+	//nolint:errcheck // a reply always marshals
 	data, _ := json.Marshal(reply)
 	if err = w.nc.Respond(ctx, msg, data); err != nil {
 		w.logger.Warn("failed to reply to a join", slog.String("error", err.Error()))

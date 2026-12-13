@@ -212,10 +212,11 @@ func (s *MiddlewarePublicTestSuite) TestScopeMiddleware() {
 		{
 			name: "when the key of the token is not in the list it is a 401",
 			header: func() string {
-				t, _ := s.tokenManager.Generate(
+				t, err := s.tokenManager.Generate(
 					authtoken.Key{ID: "removed", Secret: "a-key-that-the-controller-dropped"},
 					[]types.Role{types.RoleAdmin}, "test-subject", nil, nil,
 				)
+				s.Require().NoError(err)
 
 				return "Bearer " + t
 			},
@@ -398,7 +399,8 @@ func (s *MiddlewarePublicTestSuite) TestScopeMiddleware() {
 				contextKey,
 				tt.customRoles,
 			)
-			_, _ = wrapped(ctx, nil)
+			_, err := wrapped(ctx, nil)
+			s.Require().NoError(err)
 
 			tt.validateFunc(got)
 		})

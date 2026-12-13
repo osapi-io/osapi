@@ -50,6 +50,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -301,7 +302,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				)
 				got, err := join.Create(ctx, natsDeps("tls://hub:4222"), in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				sum := sha256.Sum256(leaf.Raw)
 				s.Equal("SHA256:"+hex.EncodeToString(sum[:]), u.Query().Get("fp"))
 			},
@@ -326,7 +328,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
 				)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.Equal(base64.RawURLEncoding.EncodeToString(ca.Raw), u.Query().Get("ca"))
 				s.False(u.Query().Has("fp"))
 				s.False(u.Query().Has("sn"))
@@ -357,7 +360,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
 				)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.Equal("hub.example.ts.net", u.Query().Get("sn"))
 				// The string carries no intermediate.
 				s.False(u.Query().Has("ca"))
@@ -413,7 +417,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 					join.CreateInput{Expires: "1h", Uses: 1, Transport: "nats"},
 				)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.True(u.Query().Has("fp"))
 				s.False(u.Query().Has("ca"))
 			},
@@ -587,7 +592,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.Empty(u.Query().Get("user"))
 				s.Empty(u.Query().Get("pass"))
 				s.Equal(got.Token, u.Query().Get("token"))
@@ -645,7 +651,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				)
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.Empty(u.Query().Get("user"))
 				creds, err := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
 				s.Require().NoError(err)
@@ -684,15 +691,21 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.Controller.Join.Scoped = true
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
-				creds, _ := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
-				userJWT, _ := jwt.ParseDecoratedJWT(creds)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
+				creds, err := base64.RawURLEncoding.DecodeString(u.Query().Get("creds"))
+				s.Require().NoError(err)
+				userJWT, err := jwt.ParseDecoratedJWT(creds)
+				s.Require().NoError(err)
 				uc, err := jwt.DecodeUserClaims(userJWT)
 				s.Require().NoError(err)
 				s.True(uc.HasEmptyPermissions())
-				seed, _ := os.ReadFile(joinFile)
-				kp, _ := nkeys.FromSeed(seed)
-				joinPub, _ := kp.PublicKey()
+				seed, err := os.ReadFile(joinFile)
+				s.Require().NoError(err)
+				kp, err := nkeys.FromSeed(seed)
+				s.Require().NoError(err)
+				joinPub, err := kp.PublicKey()
+				s.Require().NoError(err)
 				s.Equal(joinPub, uc.Issuer)
 			},
 		},
@@ -780,7 +793,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				d.Config.NATS.Server.Auth.Users = nil
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
 			},
 		},
@@ -800,7 +814,8 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 				}
 				got, err := join.Create(ctx, d, in)
 				s.Require().NoError(err)
-				u, _ := url.Parse(got.Join)
+				u, err := url.Parse(got.Join)
+				s.Require().NoError(err)
 				s.True(strings.HasPrefix(u.Query().Get("fp"), "SHA256:"))
 				s.Zero(seen.n.Load())
 			},
@@ -1045,9 +1060,12 @@ func signingKey(
 	t *testing.T,
 ) (string, string) {
 	t.Helper()
-	acct, _ := nkeys.CreateAccount()
-	pub, _ := acct.PublicKey()
-	seed, _ := acct.Seed()
+	acct, err := nkeys.CreateAccount()
+	require.NoError(t, err)
+	pub, err := acct.PublicKey()
+	require.NoError(t, err)
+	seed, err := acct.Seed()
+	require.NoError(t, err)
 	file := filepath.Join(t.TempDir(), "signing.nk")
 	if err := os.WriteFile(file, seed, 0o600); err != nil {
 		t.Fatal(err)
@@ -1058,13 +1076,16 @@ func signingKey(
 
 // leaf is a self-signed certificate, as the embedded NATS server's.
 var leaf = func() *x509.Certificate {
+	//nolint:errcheck // a key from crypto/rand does not fail
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		NotAfter:     time.Now().Add(time.Hour),
 		DNSNames:     []string{"localhost"},
 	}
+	//nolint:errcheck // a template of a serial, a time and a name signs
 	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	//nolint:errcheck // the DER that CreateCertificate made parses
 	cert, _ := x509.ParseCertificate(der)
 
 	return cert
@@ -1076,7 +1097,8 @@ func caChain(
 	name string,
 ) (string, *x509.Certificate, *x509.Certificate) {
 	t.Helper()
-	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	caTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(2),
 		NotBefore:             time.Now().Add(-time.Hour),
@@ -1089,8 +1111,10 @@ func caChain(
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca, _ := x509.ParseCertificate(caDER)
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ca, err := x509.ParseCertificate(caDER)
+	require.NoError(t, err)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(3),
 		NotBefore:    time.Now().Add(-time.Hour),
@@ -1102,7 +1126,8 @@ func caChain(
 	if err != nil {
 		t.Fatal(err)
 	}
-	issued, _ := x509.ParseCertificate(der)
+	issued, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
 
 	return pemFile(t, ca), ca, issued
 }
@@ -1127,7 +1152,8 @@ func newRoot(
 	t *testing.T,
 ) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	tmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(10),
 		Subject:               pkix.Name{CommonName: "root"},
@@ -1141,7 +1167,8 @@ func newRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, _ := x509.ParseCertificate(der)
+	root, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
 
 	return root, key
 }
@@ -1155,7 +1182,8 @@ func underRoot(
 	name string,
 ) (*x509.Certificate, *x509.Certificate) {
 	t.Helper()
-	interKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	interKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	interTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
 		Subject:               pkix.Name{CommonName: "intermediate"},
@@ -1175,8 +1203,10 @@ func underRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	inter, _ := x509.ParseCertificate(interDER)
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	inter, err := x509.ParseCertificate(interDER)
+	require.NoError(t, err)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()),
 		NotBefore:    time.Now().Add(-time.Hour),
@@ -1188,7 +1218,8 @@ func underRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf, _ := x509.ParseCertificate(der)
+	leaf, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
 
 	return inter, leaf
 }

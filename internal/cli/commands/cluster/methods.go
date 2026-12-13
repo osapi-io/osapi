@@ -67,9 +67,10 @@ func Apply(
 	if err != nil {
 		return ApplyOutput{}, err
 	}
+	//nolint:errcheck // the apply is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 
 	f, err := Load(ctx, d.FS, in.File)
 	if err != nil {
@@ -128,9 +129,10 @@ func Reset(
 	if err != nil {
 		return ResetOutput{}, err
 	}
+	//nolint:errcheck // the reset is done: a flush that fails loses only its spans
 	defer func() { _ = stop(context.WithoutCancel(ctx)) }()
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.reset")
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 
 	f, err := Load(ctx, d.FS, in.File)
 	if err != nil {
@@ -208,8 +210,9 @@ func dial(
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.dial",
 		attribute.String("osapi.host", address),
 		attribute.StringSlice("osapi.jump_hosts", jumps))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	ag, closeAgent := d.Agent()
+	//nolint:errcheck // the dial is done with the agent, and its close drops no key
 	defer func() { _ = closeAgent() }()
 	// An SSH agent that gives no keys, such as a locked one or one at a
 	// socket that nothing listens at, is not used.
@@ -272,8 +275,13 @@ func apply(
 	if _, err := run(ctx, sh, h.Address, []string{"sudo", "-n", "true"}, nil); err != nil {
 		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
 	}
-	res, err := try(ctx, sh, h.Address, []string{"sudo", "-n", "test", "-e", install.AgentConfig},
-		nil)
+	res, err := try(
+		ctx,
+		sh,
+		h.Address,
+		[]string{"sudo", "-n", "test", "-e", install.AgentConfig},
+		nil,
+	)
 	if err != nil {
 		return "", err
 	}
@@ -660,7 +668,7 @@ func (s *store) get(
 	)
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.size", len(data)))
-		_ = opspan.End(span, err)
+		err = opspan.End(span, err)
 	}()
 
 	return s.d.Get(ctx, url)
@@ -800,7 +808,7 @@ func try(
 		attribute.String("osapi.command", strings.Join(words, " ")))
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.exit_code", res.Code))
-		_ = opspan.End(span, err)
+		err = opspan.End(span, err)
 	}()
 
 	return sh.Run(ctx, quote(words), stdin)

@@ -83,15 +83,19 @@ func (s *StorePublicTestSuite) rotate(
 
 // encryptionKey is a new public P-256 key in pki.EncryptionKeyEncoding.
 func encryptionKey() string {
+	//nolint:errcheck // a key from crypto/rand does not fail
 	k, _ := ecdh.P256().GenerateKey(rand.Reader)
 
 	return pki.EncodeEncryptionKey(k.PublicKey())
 }
 
 func (s *StorePublicTestSuite) TestRotate() {
-	oldPub, oldPriv, _ := ed25519.GenerateKey(rand.Reader)
-	newPub, newPriv, _ := ed25519.GenerateKey(rand.Reader)
-	_, otherPriv, _ := ed25519.GenerateKey(rand.Reader)
+	oldPub, oldPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	newPub, newPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	oldEkey, newEkey := encryptionKey(), encryptionKey()
 	newFP := pki.FingerprintOfKeys(newPub, newEkey)
 
@@ -103,7 +107,8 @@ func (s *StorePublicTestSuite) TestRotate() {
 			edit(&r)
 		}
 		r.Sign(current, next)
-		data, _ := json.Marshal(r)
+		data, err := json.Marshal(r)
+		s.Require().NoError(err)
 
 		return data
 	}

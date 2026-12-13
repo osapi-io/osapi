@@ -445,7 +445,8 @@ func (s *JoinTokenPublicTestSuite) TestConsume() {
 					var t jointoken.Token
 					s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &t))
 					t.UsesLeft--
-					data, _ := json.Marshal(t)
+					data, err := json.Marshal(t)
+					s.Require().NoError(err)
 					s.kv.data[key] = entry{value: data, rev: s.kv.data[key].rev + 1}
 				}
 			}
@@ -504,9 +505,10 @@ func (s *JoinTokenPublicTestSuite) TestRelease() {
 				e := s.kv.data[key]
 				s.Require().NoError(json.Unmarshal(e.value, &t))
 				t.UsesLeft = 0
-				data, _ := json.Marshal(t)
+				data, err := json.Marshal(t)
+				s.Require().NoError(err)
 				s.kv.data[key] = entry{value: data, rev: e.rev + 1}
-				_, err := s.store.List(ctx)
+				_, err = s.store.List(ctx)
 				s.Require().NoError(err)
 			},
 			wantLeft: 1,
@@ -563,7 +565,8 @@ func (s *JoinTokenPublicTestSuite) TestRelease() {
 				var t jointoken.Token
 				s.Require().NoError(json.Unmarshal(s.kv.data[key].value, &t))
 				t.UsesLeft--
-				data, _ := json.Marshal(t)
+				data, err := json.Marshal(t)
+				s.Require().NoError(err)
 				s.kv.data[key] = entry{value: data, rev: s.kv.data[key].rev + 1}
 			}
 			if tc.setup != nil {

@@ -330,7 +330,8 @@ func (s *SigningKeyPublicTestSuite) keyFileConfig(
 func (s *SigningKeyPublicTestSuite) noTempFile(
 	keyDir string,
 ) {
-	entries, _ := s.fs.ReadDir(keyDir)
+	entries, err := s.fs.ReadDir(keyDir)
+	s.Require().NoError(err)
 	for _, e := range entries {
 		s.NotContains(e.Name(), ".tmp")
 	}

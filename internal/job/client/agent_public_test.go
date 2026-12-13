@@ -991,6 +991,7 @@ func factsRegistrationJSON() []byte {
 		PrimaryInterface: "eth0",
 		Facts:            map[string]any{"os_family": "debian"},
 	}
+	//nolint:errcheck // facts always marshal
 	data, _ := json.Marshal(facts)
 	return data
 }
@@ -1238,7 +1239,8 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			name: "a registration signed by another key is not authoritative",
 			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				other, _, _ := ed25519.GenerateKey(rand.Reader)
+				other, _, err := ed25519.GenerateKey(rand.Reader)
+				s.Require().NoError(err)
 				st.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
 					Return(&client.AgentKey{
@@ -1487,12 +1489,13 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 
-				timelineEvent, _ := json.Marshal(job.TimelineEvent{
+				timelineEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: time.Now(),
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				timelineEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				timelineEntry.EXPECT().Value().Return(timelineEvent)
 
@@ -1592,12 +1595,13 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 					KVGet(gomock.Any(), "registry", "agents.abc123").
 					Return(entry, nil)
 
-				timelineEvent, _ := json.Marshal(job.TimelineEvent{
+				timelineEvent, err := json.Marshal(job.TimelineEvent{
 					Timestamp: time.Now(),
 					Event:     "drain",
 					Hostname:  "server1",
 					Message:   "drain requested",
 				})
+				s.Require().NoError(err)
 				timelineEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				timelineEntry.EXPECT().Value().Return(timelineEvent)
 
@@ -1762,8 +1766,10 @@ func TestAgentPublicTestSuite(t *testing.T) {
 // The keys of the tests: the controller's, which signs each job record,
 // and the agents', which signs each response.
 var (
+	//nolint:errcheck // a key from crypto/rand does not fail
 	testControllerPub, testControllerPriv, _ = ed25519.GenerateKey(rand.Reader)
-	testAgentPub, testAgentPriv, _           = ed25519.GenerateKey(rand.Reader)
+	//nolint:errcheck // a key from crypto/rand does not fail
+	testAgentPub, testAgentPriv, _ = ed25519.GenerateKey(rand.Reader)
 )
 
 // testSigner signs with the controller's key, and verifies a record with
@@ -1821,6 +1827,7 @@ func envelope(
 	machineID string,
 	payload []byte,
 ) []byte {
+	//nolint:errcheck // an envelope always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     payload,
 		Signature:   ed25519.Sign(priv, payload),
@@ -1839,6 +1846,7 @@ func agentSigned(
 	var r struct {
 		Hostname string `json:"hostname"`
 	}
+	//nolint:errcheck // resp is JSON that the agent wrote
 	_ = json.Unmarshal(resp, &r)
 
 	return envelope(testAgentPriv, "m-"+r.Hostname, resp)

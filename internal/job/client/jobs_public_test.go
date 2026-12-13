@@ -1253,9 +1253,10 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				inner := []byte(
 					`{"status":"completed","hostname":"server1","data":{"hostname":"web-01"}}`,
 				)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				respEntry.EXPECT().Value().Return(wrapped)
@@ -1283,9 +1284,10 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 					Return(nil, client.ErrResponseKeyUnknown)
 
 				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, _ := client.ExportWrapInSignedEnvelope(
+				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
 				)
+				s.Require().NoError(err)
 
 				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				respEntry.EXPECT().Value().Return(wrapped)
@@ -3338,7 +3340,8 @@ func (s *JobsPublicTestSuite) TestSignedJobRecord() {
 	var envelope job.SignedEnvelope
 	s.Require().NoError(json.Unmarshal(signed, &envelope))
 	envelope.Signature[0] ^= 0xFF
-	tampered, _ := json.Marshal(envelope)
+	tampered, err := json.Marshal(envelope)
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name         string

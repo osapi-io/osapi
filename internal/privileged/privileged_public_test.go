@@ -151,7 +151,7 @@ func (s *PrivilegedPublicTestSuite) TestMain() {
 		s.Run(tc.name, func() {
 			var out bytes.Buffer
 			fs := memfs.New()
-			_ = fs.MkdirAll("/etc", 0o755)
+			s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 			err := privileged.Main(
 				context.Background(),
 				tc.behavior,
@@ -172,7 +172,8 @@ func (s *PrivilegedPublicTestSuite) TestMain() {
 			}
 			s.NoError(err)
 			s.Equal(tc.want, out.String())
-			got, _ := fs.ReadFile("/etc/note")
+			got, err := fs.ReadFile("/etc/note")
+			s.Require().NoError(err)
 			s.Equal("on", string(got))
 		})
 	}
@@ -219,7 +220,7 @@ func (s *PrivilegedPublicTestSuite) TestLocalEscalate() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			fs := memfs.New()
-			_ = fs.MkdirAll("/etc", 0o755)
+			s.Require().NoError(fs.MkdirAll("/etc", 0o755))
 			out, err := privileged.Local{Host: host.Host{FS: fs}}.Escalate(
 				context.Background(), tc.behavior, tc.step, tc.input)
 			if tc.wantErr != "" {
@@ -229,7 +230,8 @@ func (s *PrivilegedPublicTestSuite) TestLocalEscalate() {
 			}
 			s.NoError(err)
 			s.Equal(tc.want, string(out))
-			got, _ := fs.ReadFile("/etc/note")
+			got, err := fs.ReadFile("/etc/note")
+			s.Require().NoError(err)
 			s.Equal("on", string(got))
 		})
 	}
