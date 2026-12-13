@@ -151,7 +151,8 @@ func (s *DebianPublicTestSuite) TestNewDebian() {
 // check compares, and a secret's record keeps none.
 func (s *DebianPublicTestSuite) TestWrite() {
 	record := func(st managedfile.State) []byte {
-		data, _ := json.Marshal(st)
+		data, err := json.Marshal(st)
+		s.Require().NoError(err)
 
 		return data
 	}
@@ -656,7 +657,8 @@ func (s *DebianPublicTestSuite) TestRead() {
 		{
 			name: "the record gives the checksum of the object",
 			validateFunc: func() {
-				record, _ := json.Marshal(managedfile.State{Path: path, ObjectSHA256: "abc"})
+				record, err := json.Marshal(managedfile.State{Path: path, ObjectSHA256: "abc"})
+				s.Require().NoError(err)
 				ctrl := gomock.NewController(s.T())
 				state := providermocks.NewMockFileState(ctrl)
 				entry := jobmocks.NewMockKeyValueEntry(ctrl)
@@ -721,14 +723,14 @@ func (s *DebianPublicTestSuite) TestExists() {
 			var vfs avfs.VFS = fs
 			if tc.broken {
 				broken := failfs.New(fs)
-				_ = broken.SetFailFunc(
+				s.Require().NoError(broken.SetFailFunc(
 					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
 						if f == avfs.FnLstat {
 							return errors.New("permission denied")
 						}
 
 						return nil
-					})
+					}))
 				vfs = broken
 			}
 			p := managedfile.NewDebian(vfs, s.state, "file-state", nil, machine)
@@ -773,7 +775,9 @@ func (s *DebianPublicTestSuite) TestRemove() {
 			s.Require().NoError(fs.WriteFile(path, []byte("on\n"), 0o644))
 			record := tc.record
 			if record == nil {
-				record, _ = json.Marshal(managedfile.State{Path: path})
+				var err error
+				record, err = json.Marshal(managedfile.State{Path: path})
+				s.Require().NoError(err)
 			}
 			var entry *jobmocks.MockKeyValueEntry
 			if tc.getErr == nil {
@@ -956,7 +960,8 @@ func (s *DebianPublicTestSuite) TestPendingWrite() {
 			changed, err := p.Write(ctx, managedfile.File{Path: path, Content: []byte("new\n")})
 			s.Require().NoError(err)
 			s.True(changed)
-			onDisk, _ := fs.ReadFile(path)
+			onDisk, err := fs.ReadFile(path)
+			s.Require().NoError(err)
 			s.Equal("new\n", string(onDisk))
 			r, err := p.Read(context.Background(), path)
 			s.Require().NoError(err)
@@ -984,7 +989,8 @@ func (s *DebianPublicTestSuite) TestPendingRemove() {
 				changed, err := p.Remove(rescue.WithJob(context.Background(), s.pendingJob()), path)
 				s.Require().NoError(err)
 				s.True(changed)
-				r, _ := p.Read(context.Background(), path)
+				r, err := p.Read(context.Background(), path)
+				s.Require().NoError(err)
 				s.False(r.Undeployed)
 				s.True(r.PendingRemoval)
 			},

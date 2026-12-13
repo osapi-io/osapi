@@ -53,6 +53,7 @@ func Go() string {
 		"func (p Permission) Valid() bool {\n\treturn slices.Contains(p.Values(), p)\n}\n",
 	)
 	// The source is a const block of names and strings, which formats.
+	//nolint:errcheck // see above
 	out, _ := format.Source([]byte(sb.String()))
 
 	return string(out)

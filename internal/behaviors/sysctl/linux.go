@@ -265,7 +265,12 @@ func (d *Linux) Delete(
 	// The file names the value from before osapi set the key. The delete
 	// puts it back before the file goes, so that a restore that fails
 	// leaves the file for the next delete to try again.
-	conf, _ := d.fs.ReadFile(confPath)
+	// No file has no value from before. Another error of the read stops the
+	// delete: the restore would skip the value and lose it.
+	conf, err := d.fs.ReadFile(confPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("sysctl delete: read %s: %w", confPath, err)
+	}
 	if err := d.restore(ctx, key, confPath, parseBefore(conf)); err != nil {
 		return nil, fmt.Errorf("sysctl delete: %w", err)
 	}

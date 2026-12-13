@@ -81,6 +81,7 @@ func failing(
 	match string,
 ) avfs.VFS {
 	vfs := failfs.New(base)
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(
 		_ avfs.VFSBase,
 		got avfs.FnVFS,
@@ -132,7 +133,8 @@ func (s *InstallPublicTestSuite) TestInstall() {
 					".agents/skills/osapi/references/a.md": skills.Created,
 					"AGENTS.md":                            skills.Created,
 				}, got)
-				data, _ := vfs.ReadFile("/repo/CLAUDE.md")
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
 				assert.True(s.T(), strings.HasPrefix(string(data), "<!-- osapi:begin -->"))
 				assert.Contains(s.T(), string(data), "version 1.2.3")
 			},
@@ -140,7 +142,8 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when run again nothing changes",
 			setup: func(vfs avfs.VFS) {
-				_, _ = skills.Install(vfs, "/repo", []skills.Tool{claude}, source(), "1.2.3")
+				_, err := skills.Install(vfs, "/repo", []skills.Tool{claude}, source(), "1.2.3")
+				s.Require().NoError(err)
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(_ avfs.VFS, got map[string]skills.Status) {
@@ -152,8 +155,9 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when a skill file differs it is updated",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo/.claude/skills/osapi", 0o755)
-				_ = vfs.WriteFile("/repo/.claude/skills/osapi/SKILL.md", []byte("old\n"), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/repo/.claude/skills/osapi", 0o755))
+				s.Require().
+					NoError(vfs.WriteFile("/repo/.claude/skills/osapi/SKILL.md", []byte("old\n"), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(_ avfs.VFS, got map[string]skills.Status) {
@@ -163,14 +167,15 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when an older version left a file it is removed, and other skills are kept",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo/.claude/skills/osapi/references", 0o755)
-				_ = vfs.WriteFile(
+				s.Require().NoError(vfs.MkdirAll("/repo/.claude/skills/osapi/references", 0o755))
+				s.Require().NoError(vfs.WriteFile(
 					"/repo/.claude/skills/osapi/references/gone.md",
 					[]byte("x"),
 					0o644,
-				)
-				_ = vfs.MkdirAll("/repo/.claude/skills/mine", 0o755)
-				_ = vfs.WriteFile("/repo/.claude/skills/mine/SKILL.md", []byte("x"), 0o644)
+				))
+				s.Require().NoError(vfs.MkdirAll("/repo/.claude/skills/mine", 0o755))
+				s.Require().
+					NoError(vfs.WriteFile("/repo/.claude/skills/mine/SKILL.md", []byte("x"), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(vfs avfs.VFS, got map[string]skills.Status) {
@@ -184,13 +189,14 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file has no section one is appended",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte("# Mine"), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte("# Mine"), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(vfs avfs.VFS, got map[string]skills.Status) {
 				assert.Equal(s.T(), skills.Updated, got["CLAUDE.md"])
-				data, _ := vfs.ReadFile("/repo/CLAUDE.md")
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
 				assert.True(
 					s.T(),
 					strings.HasPrefix(string(data), "# Mine\n\n<!-- osapi:begin -->"),
@@ -200,12 +206,13 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file ends in a newline the section follows a blank line",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte("# Mine\n"), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte("# Mine\n"), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(vfs avfs.VFS, _ map[string]skills.Status) {
-				data, _ := vfs.ReadFile("/repo/CLAUDE.md")
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
 				assert.True(
 					s.T(),
 					strings.HasPrefix(string(data), "# Mine\n\n<!-- osapi:begin -->"),
@@ -215,26 +222,28 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file is empty it gets the section alone",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(""), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte(""), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(vfs avfs.VFS, _ map[string]skills.Status) {
-				data, _ := vfs.ReadFile("/repo/CLAUDE.md")
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
 				assert.True(s.T(), strings.HasPrefix(string(data), "<!-- osapi:begin -->"))
 			},
 		},
 		{
 			name: "when the section exists only it is replaced",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte(
 					"before\n<!-- osapi:begin -->\nold\n<!-- osapi:end -->\nafter\n",
-				), 0o644)
+				), 0o644))
 			},
 			tools: []skills.Tool{claude},
 			validateFunc: func(vfs avfs.VFS, _ map[string]skills.Status) {
-				data, _ := vfs.ReadFile("/repo/CLAUDE.md")
+				data, err := vfs.ReadFile("/repo/CLAUDE.md")
+				s.Require().NoError(err)
 				text := string(data)
 				assert.True(s.T(), strings.HasPrefix(text, "before\n<!-- osapi:begin -->"))
 				assert.True(s.T(), strings.HasSuffix(text, "<!-- osapi:end -->\nafter\n"))
@@ -244,10 +253,10 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file has only the begin marker it is an error",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte(
 					"before\n<!-- osapi:begin -->\nold\n",
-				), 0o644)
+				), 0o644))
 			},
 			tools:   []skills.Tool{claude},
 			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
@@ -255,10 +264,10 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file has only the end marker it is an error",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte(
 					"before\nold\n<!-- osapi:end -->\n",
-				), 0o644)
+				), 0o644))
 			},
 			tools:   []skills.Tool{claude},
 			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
@@ -266,10 +275,10 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when the instructions file has the end marker before the begin marker it is an error",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo", 0o755)
-				_ = vfs.WriteFile("/repo/CLAUDE.md", []byte(
+				s.Require().NoError(vfs.MkdirAll("/repo", 0o755))
+				s.Require().NoError(vfs.WriteFile("/repo/CLAUDE.md", []byte(
 					"<!-- osapi:end -->\nold\n<!-- osapi:begin -->\n",
-				), 0o644)
+				), 0o644))
 			},
 			tools:   []skills.Tool{claude},
 			wantErr: "the osapi markers in /repo/CLAUDE.md are not a pair",
@@ -299,8 +308,9 @@ func (s *InstallPublicTestSuite) TestInstall() {
 		{
 			name: "when a stale file cannot be removed",
 			setup: func(vfs avfs.VFS) {
-				_ = vfs.MkdirAll("/repo/.claude/skills/osapi", 0o755)
-				_ = vfs.WriteFile("/repo/.claude/skills/osapi/gone.md", []byte("x"), 0o644)
+				s.Require().NoError(vfs.MkdirAll("/repo/.claude/skills/osapi", 0o755))
+				s.Require().
+					NoError(vfs.WriteFile("/repo/.claude/skills/osapi/gone.md", []byte("x"), 0o644))
 			},
 			vfs: func(base avfs.VFS) avfs.VFS {
 				return failing(base, avfs.FnRemove, "gone.md")

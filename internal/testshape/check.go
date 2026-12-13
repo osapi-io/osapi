@@ -245,6 +245,7 @@ func checkDir(
 	}
 	for i := range out {
 		// Each path is under root, so it has a relative path.
+		//nolint:errcheck // see above
 		rel, _ := filepath.Rel(root, out[i].pos.Filename)
 		out[i].pos.Filename = filepath.ToSlash(rel)
 	}

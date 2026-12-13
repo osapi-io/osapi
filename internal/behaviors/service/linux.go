@@ -273,8 +273,10 @@ func (d *linux) Deploy(
 	if err := d.run(ctx, initsys.SystemdReload()); err != nil {
 		// The unit file stays as it was asked, and its record is marked: a
 		// retry with the same input then changes and reloads again.
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
-			managedfile.MarkUnapplied(in))
+		if _, markErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+			managedfile.MarkUnapplied(in)); markErr != nil {
+			return false, errors.Join(err, markErr)
+		}
 
 		return false, err
 	}
@@ -322,7 +324,7 @@ func (d *linux) Remove(
 		}
 		// The unit file is put back with its record marked, so a retry
 		// removes it and reloads again.
-		_, _ = behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+		if _, markErr := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
 			managedfile.MarkUnapplied(managedfile.UpdateInput{
 				Path:         path,
 				Content:      string(previous),
@@ -330,7 +332,9 @@ func (d *linux) Remove(
 				Metadata:     rec.Metadata,
 				Object:       rec.Metadata["object"],
 				ObjectSHA256: rec.ObjectSHA256,
-			}))
+			})); markErr != nil {
+			return false, errors.Join(err, markErr)
+		}
 
 		return false, fmt.Errorf("%w, so %s was put back", err, path)
 	}

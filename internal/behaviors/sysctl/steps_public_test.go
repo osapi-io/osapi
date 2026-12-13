@@ -159,6 +159,31 @@ func (s *StepsPublicTestSuite) TestApply() {
 			in:      sysctl.ApplyInput{Key: "fs.binfmt_misc.register", Value: "x"},
 			wantErr: "fs.binfmt_misc.register",
 		},
+		{
+			name:    "when the key is under kernel.usermodehelper",
+			in:      sysctl.ApplyInput{Key: "kernel.usermodehelper.bset", Value: "x"},
+			wantErr: "kernel.usermodehelper.bset",
+		},
+		{
+			name:    "when the key is kernel.yama.ptrace_scope",
+			in:      sysctl.ApplyInput{Key: "kernel.yama.ptrace_scope", Value: "0"},
+			wantErr: "kernel.yama.ptrace_scope",
+		},
+		{
+			name:    "when the key is kernel.randomize_va_space",
+			in:      sysctl.ApplyInput{Key: "kernel.randomize_va_space", Value: "0"},
+			wantErr: "kernel.randomize_va_space",
+		},
+		{
+			name:    "when the key starts with fs.protected_",
+			in:      sysctl.ApplyInput{Key: "fs.protected_symlinks", Value: "0"},
+			wantErr: "fs.protected_symlinks",
+		},
+		{
+			name:    "when the key is fs.suid_dumpable",
+			in:      sysctl.ApplyInput{Key: "fs.suid_dumpable", Value: "2"},
+			wantErr: "fs.suid_dumpable",
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

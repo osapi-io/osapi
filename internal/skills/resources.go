@@ -36,6 +36,7 @@ var resources embed.FS
 // Installed returns the skills that osapi skill install installs, one directory for each
 // skill.
 func Installed() fs.FS {
+	//nolint:errcheck // a valid path of the embed
 	sub, _ := fs.Sub(resources, "resources/skills")
 
 	return sub
@@ -44,6 +45,7 @@ func Installed() fs.FS {
 // Dev returns the skills for a person who changes osapi itself. osapi skill install does
 // not install them. osapi skill serves them.
 func Dev() fs.FS {
+	//nolint:errcheck // a valid path of the embed
 	sub, _ := fs.Sub(resources, "resources/dev-skills")
 
 	return sub

@@ -309,6 +309,7 @@ func (s *ReadFilePublicTestSuite) TestReadFile() {
 				s.Require().NoError(os.WriteFile(filepath.Join(state, "tls",
 					"controller.creds"), []byte("creds"), 0o600))
 				s.Require().NoError(os.Chmod(state, 0o311))
+				//nolint:errcheck // best effort, so that the temp dir can go
 				s.T().Cleanup(func() { _ = os.Chmod(state, 0o700) })
 
 				return filepath.Join(state, "tls")

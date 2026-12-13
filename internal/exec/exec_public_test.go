@@ -56,6 +56,7 @@ func (s *ExecPublicTestSuite) TestRunCmdImpl() {
 			cwd:     dir,
 			validateFunc: func(output string, err error) {
 				s.Require().NoError(err)
+				//nolint:errcheck // a dir that is not a link reads as empty, and the row takes each form
 				resolved, _ := os.Readlink(dir)
 				s.Contains([]string{dir + "\n", resolved + "\n", "/private" + dir + "\n"}, output)
 			},

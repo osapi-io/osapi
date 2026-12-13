@@ -81,6 +81,7 @@ func New(
 	}
 
 	meter := mp.Meter("osapi")
+	//nolint:errcheck // a valid name gives no error
 	_, _ = meter.Float64ObservableGauge(
 		instruments.ComponentUp.Name,
 		metric.WithDescription(instruments.ComponentUp.Doc),
@@ -140,6 +141,7 @@ func (s *Server) RegisterSubsystems(
 	subsystems []SubsystemStatus,
 ) {
 	meter := s.meterProvider.Meter("osapi")
+	//nolint:errcheck // a valid name gives no error
 	_, _ = meter.Float64ObservableGauge(
 		instruments.SubsystemUp.Name,
 		metric.WithDescription(instruments.SubsystemUp.Doc),
@@ -165,6 +167,7 @@ func (s *Server) RegisterHeartbeatAge(
 	timeFn func() time.Time,
 ) {
 	meter := s.meterProvider.Meter("osapi")
+	//nolint:errcheck // a valid name gives no error
 	_, _ = meter.Float64ObservableGauge(
 		instruments.HeartbeatAge.Name,
 		metric.WithDescription(instruments.HeartbeatAge.Doc),

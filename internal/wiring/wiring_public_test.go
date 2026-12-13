@@ -53,6 +53,7 @@ func (s *WiringPublicTestSuite) TestTake() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			//nolint:errcheck // it clears the errors of an earlier row
 			_ = wiring.Take()
 			for _, err := range tt.reports {
 				wiring.Report(err)

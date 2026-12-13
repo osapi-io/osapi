@@ -67,6 +67,7 @@ func managedStateJSON(
 		},
 	}
 
+	//nolint:errcheck // a State marshals with no error
 	b, _ := json.Marshal(state)
 
 	return b
@@ -1309,11 +1310,12 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 					[]byte("# Before: 60\nvm.swappiness = 10\n"),
 					0o644,
 				))
-				state, _ := json.Marshal(managedfile.State{
+				state, err := json.Marshal(managedfile.State{
 					Path:         "/etc/sysctl.d/osapi-vm.swappiness.conf",
 					SHA256:       "abc123",
 					UndeployedAt: "2026-01-02T00:00:00Z",
 				})
+				suite.Require().NoError(err)
 				entry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				entry.EXPECT().Value().Return(state).AnyTimes()
 				suite.mockStateKV.EXPECT().
@@ -1498,7 +1500,8 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 						"value": "1",
 					},
 				}
-				stateBytes, _ := json.Marshal(state)
+				stateBytes, err := json.Marshal(state)
+				suite.Require().NoError(err)
 				mockEntry := jobmocks.NewMockKeyValueEntry(suite.ctrl)
 				mockEntry.EXPECT().Value().Return(stateBytes)
 
@@ -1540,6 +1543,51 @@ func (suite *LinuxPublicTestSuite) TestDelete() {
 			) {
 				suite.NoError(err)
 				suite.False(result.Changed)
+			},
+		},
+		{
+			name: "when the config file cannot be read, the delete stops and restores nothing",
+			key:  "net.ipv4.ip_forward",
+			setup: func() {
+				baseFs := memfs.New()
+				suite.Require().NoError(baseFs.MkdirAll("/etc/sysctl.d", 0o755))
+				suite.Require().NoError(baseFs.WriteFile(
+					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf",
+					[]byte("# before: 0\nnet.ipv4.ip_forward = 1\n"),
+					0o644,
+				))
+				vfs := failfs.New(baseFs)
+				suite.Require().NoError(vfs.SetFailFunc(func(
+					_ avfs.VFSBase,
+					fn avfs.FnVFS,
+					fp *failfs.FailParam,
+				) error {
+					if fn == avfs.FnOpenFile && strings.HasPrefix(fp.Path, "/etc/sysctl.d/") {
+						return errors.New("permission denied")
+					}
+
+					return nil
+				}))
+				suite.provider = sysctl.NewLinuxProvider(
+					suite.logger,
+					vfs,
+					managedfile.NewDebian(
+						vfs,
+						suite.mockStateKV,
+						"file-state",
+						suite.mockExec,
+						testMachineID,
+					),
+					suite.mockExec,
+				).WithHost(host.Host{Escalator: suite.mockEsc})
+			},
+			validateFunc: func(
+				result *sysctl.DeleteResult,
+				err error,
+			) {
+				suite.Nil(result)
+				suite.ErrorContains(err, "sysctl delete: read "+
+					"/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf: permission denied")
 			},
 		},
 		{
