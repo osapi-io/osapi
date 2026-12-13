@@ -267,6 +267,7 @@ func (c *Client) do(
 	}
 	defer func() { _ = conn.Close() }()
 	if deadline, ok := ctx.Deadline(); ok {
+		//nolint:errcheck // SetDeadline fails only on a closed conn, and this one just opened
 		_ = conn.SetDeadline(deadline)
 	}
 	// One line of JSON. The connection stays open until the response:

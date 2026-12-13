@@ -101,6 +101,7 @@ func Full(
 		params   = &part{what: "parameter"}
 	)
 	// The first entry has nothing to conflict with.
+	//nolint:errcheck // the first entry has nothing to conflict with
 	_ = schemas.put("ErrorResponse", errorResponse, ordered(shared), "the shared ErrorResponse")
 	for _, doc := range docs {
 		tree, err := toTree(doc)
@@ -311,6 +312,7 @@ func node(
 	}
 	n := &yaml.Node{}
 	// A value from JSON, or a string, always encodes.
+	//nolint:errcheck // a value from JSON, or a string, always encodes
 	_ = n.Encode(v)
 
 	return n
@@ -372,6 +374,7 @@ func numbers(
 		if n, err := v.Int64(); err == nil {
 			return n
 		}
+		//nolint:errcheck // a JSON number that is not an int is a float
 		f, _ := v.Float64()
 
 		return f

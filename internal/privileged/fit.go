@@ -74,6 +74,7 @@ func keep(
 ) string {
 	dropped := 0
 	if m := notKept.FindStringSubmatchIndex(s); m != nil {
+		//nolint:errcheck // the pattern holds digits only
 		dropped, _ = strconv.Atoi(s[m[2]:m[3]])
 		s = s[:m[0]]
 	}

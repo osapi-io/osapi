@@ -436,6 +436,7 @@ func registerJobStoreMetrics(
 			return nil
 		}
 	}
+	//nolint:errcheck // a gauge with a valid name does not fail
 	_, _ = meter.Int64ObservableGauge(
 		instruments.JobStoreBytes.Name,
 		metric.WithDescription(instruments.JobStoreBytes.Doc),
@@ -444,6 +445,7 @@ func registerJobStoreMetrics(
 			return int64(s.Bytes()) //nolint:gosec // a bucket's size fits an int64
 		})),
 	)
+	//nolint:errcheck // a gauge with a valid name does not fail
 	_, _ = meter.Int64ObservableGauge(
 		instruments.JobStoreMaxBytes.Name,
 		metric.WithDescription(instruments.JobStoreMaxBytes.Doc),

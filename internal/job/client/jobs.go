@@ -133,6 +133,7 @@ func (c *Client) CreateJob(
 			"operation_type":  operationType,
 		},
 	}
+	//nolint:errcheck // an event of strings and a time always marshals
 	statusEventJSON, _ := json.Marshal(statusEvent)
 	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, statusKey, statusEventJSON); err != nil {
 		c.logger.ErrorContext(
@@ -749,6 +750,7 @@ func (c *Client) retryJob(
 			"target_hostname": targetHostname,
 		},
 	}
+	//nolint:errcheck // an event of strings and a time always marshals
 	retriedEventJSON, _ := json.Marshal(retriedEvent)
 	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, retriedKey, retriedEventJSON); err != nil {
 		c.logger.Error(
@@ -970,6 +972,7 @@ func (c *Client) getJobResponses(
 		if len(keyParts) >= 3 {
 			var at int64
 			if len(keyParts) >= 4 {
+				//nolint:errcheck // a key that osapi writes has the time there
 				at, _ = strconv.ParseInt(keyParts[3], 10, 64)
 			}
 			byHost[keyParts[2]] = append(byHost[keyParts[2]], keyed{at, *response})

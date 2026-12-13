@@ -123,10 +123,12 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 		// auditErr fails a write of the audit log; errNoLog is no log.
 		auditErr error
 		// claim is a rollback that claims its audit entry, with claimErr as
-		// the answer of the create; claimBack is a claim that is given back.
+		// the answer of the create; claimBack is a claim that is given back,
+		// with claimBackErr as the answer of the delete.
 		claim        bool
 		claimErr     error
 		claimBack    bool
+		claimBackErr error
 		putErr       error
 		deleteErr    error
 		validateFunc func(r settled)
@@ -356,6 +358,20 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 			},
 		},
 		{
+			name:         "when the claim of a rollback whose entry is not written cannot be given back, the error says that it stays",
+			marker:       "{}",
+			results:      map[string]string{"responses.job-2.web-1.4": rolledBack},
+			auditErr:     errors.New("stream down"),
+			claim:        true,
+			claimBack:    true,
+			claimBackErr: errDown,
+			validateFunc: func(r settled) {
+				s.EqualError(r.err, "audit the rollback of job-2: stream down\n"+
+					"give back the claim audited.job-2.web-1, which stays: nats down")
+				s.False(r.deleted)
+			},
+		},
+		{
 			name:     "when the controller keeps no audit log, a rollback claims nothing and the marker is deleted",
 			marker:   "{}",
 			results:  map[string]string{"responses.job-2.web-1.4": rolledBack},
@@ -547,7 +563,9 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 					Return(uint64(1), tc.claimErr)
 			}
 			if tc.claimBack {
-				s.nc.EXPECT().KVDelete(gomock.Any(), "jobs", "audited.job-2.web-1").Return(nil)
+				s.nc.EXPECT().
+					KVDelete(gomock.Any(), "jobs", "audited.job-2.web-1").
+					Return(tc.claimBackErr)
 			}
 			// The manager runs the settle in the span of the reconcile.
 			ctx, reconcile := otel.Tracer("test").

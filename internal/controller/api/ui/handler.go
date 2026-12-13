@@ -63,6 +63,7 @@ func Register(
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		//nolint:errcheck // the client went away: nothing can tell it
 		_, _ = w.Write(index)
 	}
 

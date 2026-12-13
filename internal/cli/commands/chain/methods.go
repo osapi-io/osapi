@@ -165,6 +165,7 @@ func names(
 func fields(
 	v any,
 ) string {
+	//nolint:errcheck // the output of a method always marshals
 	data, _ := json.Marshal(v)
 	var m map[string]any
 	if err := json.Unmarshal(data, &m); err != nil {
@@ -215,6 +216,7 @@ func value(
 		if len(t) == 0 {
 			return ""
 		}
+		//nolint:errcheck // the output of a method always marshals
 		data, _ := json.Marshal(t)
 
 		return string(data)

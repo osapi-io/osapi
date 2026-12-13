@@ -25,10 +25,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"testing"
 	"time"
 
 	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nkeys"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -68,8 +70,10 @@ func (s *StorePublicTestSuite) joinWithUserKey(
 	user nkeys.KeyPair,
 ) {
 	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	userPub, _ := user.PublicKey()
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	userPub, err := user.PublicKey()
+	s.Require().NoError(err)
 	r := pki.JoinRequest{
 		Token:         "osapi_jt_t1.secret",
 		MachineID:     "m-1",
@@ -79,18 +83,21 @@ func (s *StorePublicTestSuite) joinWithUserKey(
 		NATSUserKey:   userPub,
 	}
 	r.Sign(priv)
-	_, err := s.watcher.Join(context.Background(), r)
+	_, err = s.watcher.Join(context.Background(), r)
 	s.Require().NoError(err)
 }
 
 // nkeyRequest is the authorization request of a connection that offers
 // key and signs the server's nonce with signer.
 func nkeyRequest(
+	t *testing.T,
 	key nkeys.KeyPair,
 	signer nkeys.KeyPair,
 ) *jwt.AuthorizationRequest {
-	pub, _ := key.PublicKey()
-	sig, _ := signer.Sign([]byte("nonce-1"))
+	pub, err := key.PublicKey()
+	require.NoError(t, err)
+	sig, err := signer.Sign([]byte("nonce-1"))
+	require.NoError(t, err)
 
 	return &jwt.AuthorizationRequest{
 		ClientInformation: jwt.ClientInformation{Nonce: "nonce-1"},
@@ -103,8 +110,10 @@ func nkeyRequest(
 func (s *StorePublicTestSuite) TestCallout() {
 	join := bus.Permissions{Publish: []string{"osapi.join.request"}}
 	agent := bus.Permissions{Publish: []string{"osapi.jobs.>"}}
-	user, _ := nkeys.CreateUser()
-	other, _ := nkeys.CreateUser()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	other, err := nkeys.CreateUser()
+	s.Require().NoError(err)
 	roles := func(expires time.Time, ttl time.Duration) admission.CalloutRoles {
 		return admission.CalloutRoles{
 			Join: join, Agent: agent, AgentTTL: ttl, Tokens: s.tokens(expires, nil),
@@ -180,7 +189,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			name:  "an admitted machine's NATS user key gets the agent role",
 			setup: func() { s.joinWithUserKey(user) },
 			roles: func() admission.CalloutRoles { return roles(time.Time{}, time.Hour) },
-			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },
+			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			want: natscallout.Decision{
 				Name:        "agent:m-1",
 				Permissions: agent,
@@ -192,7 +201,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 			name:  "with no agent_ttl the connection does not expire",
 			setup: func() { s.joinWithUserKey(user) },
 			roles: func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },
+			req:   func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			want:  natscallout.Decision{Name: "agent:m-1", Permissions: agent},
 			actor: audit.ActorAgent,
 		},
@@ -200,13 +209,13 @@ func (s *StorePublicTestSuite) TestCallout() {
 			name:    "a nonce that another key signed is refused",
 			setup:   func() { s.joinWithUserKey(user) },
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(user, other) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, other) },
 			wantErr: "not signed by the nkey", refused: true, actor: audit.ActorAgent,
 		},
 		{
 			name:    "a key that no machine joined with is refused",
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(other, other) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), other, other) },
 			wantErr: "no machine joined with this NATS user key",
 			refused: true,
 			actor:   audit.ActorAgent,
@@ -218,7 +227,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
 			},
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			wantErr: "the machine m-1 is not admitted", refused: true, actor: audit.ActorAgent,
 		},
 		{
@@ -231,7 +240,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 				s.joinWithUserKey(other)
 			},
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			wantErr: "joined again with another key", refused: true, actor: audit.ActorAgent,
 		},
 		{
@@ -241,7 +250,7 @@ func (s *StorePublicTestSuite) TestCallout() {
 				s.kv.failGet = admission.AcceptedKVPrefix
 			},
 			roles:   func() admission.CalloutRoles { return roles(time.Time{}, 0) },
-			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(user, user) },
+			req:     func() *jwt.AuthorizationRequest { return nkeyRequest(s.T(), user, user) },
 			wantErr: "kv: down", actor: audit.ActorAgent,
 		},
 		{

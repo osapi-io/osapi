@@ -88,6 +88,7 @@ func defaultText(
 	if k.Default != nil {
 		switch reflect.ValueOf(k.Default).Kind() {
 		case reflect.Slice, reflect.Map, reflect.Struct:
+			//nolint:errcheck // a default is a plain value, which always marshals
 			data, _ := json.Marshal(k.Default)
 
 			return fmt.Sprintf("`%s`", data)

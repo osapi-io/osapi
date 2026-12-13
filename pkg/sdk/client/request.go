@@ -88,6 +88,7 @@ func (c *Client) Send(
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var e ErrorResponse
+		//nolint:errcheck // a body that is not JSON gives no message, and checkError still has the status
 		_ = json.Unmarshal(raw, &e)
 		err := checkError(resp.StatusCode, &e)
 		var withBody interface{ setBody([]byte) }

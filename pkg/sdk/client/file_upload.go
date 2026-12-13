@@ -119,10 +119,14 @@ func fileForm(
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
 	if name != "" {
+		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		_ = writer.WriteField("name", name)
 	}
+	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	_ = writer.WriteField("content_type", string(contentType))
+	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	part, _ := writer.CreateFormFile("file", "upload")
+	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	_, _ = part.Write(data)
 	_ = writer.Close()
 

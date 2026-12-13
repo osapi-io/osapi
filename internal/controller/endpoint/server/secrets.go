@@ -199,6 +199,7 @@ func read(
 	ref string,
 	requestID string,
 ) (string, error) {
+	//nolint:errcheck // the check of the reference parsed it before
 	name, key, _ := secret.Parse(ref)
 	v, _ := vaults.Get(name)
 	value, _, err := v.Get(ctx, key)

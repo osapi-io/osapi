@@ -109,6 +109,7 @@ func (c *Client) SettlePending(
 		return 0, fmt.Errorf("read the marker %s: %w", key, err)
 	}
 	var m marker
+	//nolint:errcheck // a marker that does not parse is one with no try
 	_ = json.Unmarshal(entry.Value(), &m)
 	final, pendingAt, pending, err := c.results(ctx, jobID, keyHost)
 	if err != nil {
@@ -131,6 +132,7 @@ func (c *Client) SettlePending(
 	// was sent: a confirm that comes after the rescue has its answer, and
 	// the rollback that the agent reports after it needs its entry.
 	c.confirm(ctx, jobID, pending)
+	//nolint:errcheck // a marker of a time always marshals
 	data, _ := json.Marshal(marker{Tried: pendingAt})
 	if _, err := c.natsClient.KVPut(ctx, c.jobsBucket, key, data); err != nil {
 		return 0, fmt.Errorf("write the marker %s: %w", key, err)
@@ -210,13 +212,14 @@ func (c *Client) confirm(
 		attribute.String("osapi.agent.hostname", hostname),
 		attribute.String("osapi.agent.machine_id", resp.MachineID))
 	err := confirmFn(ctx, c, resp.MachineID, jobID)
-	_ = opspan.End(span, err)
+	err = opspan.End(span, err)
 	if err != nil {
 		c.logger.WarnContext(ctx, "a pending change was not confirmed",
 			slog.String("job_id", jobID),
 			slog.String("hostname", hostname),
 			slog.String("machine_id", resp.MachineID),
 			slog.String("error", err.Error()))
+		//nolint:errcheck // recordChange logs a failure
 		_ = c.recordChange(ctx, audit.ActorSystem, "controller", "pending.confirm", jobID,
 			http.StatusInternalServerError, "the confirm of "+hostname+" failed: "+err.Error())
 
@@ -224,6 +227,7 @@ func (c *Client) confirm(
 	}
 	c.logger.InfoContext(ctx, "pending change confirmed",
 		slog.String("job_id", jobID), slog.String("hostname", hostname))
+	//nolint:errcheck // recordChange logs a failure
 	_ = c.recordChange(ctx, audit.ActorSystem, "controller", "pending.confirm", jobID,
 		http.StatusOK, "the confirm of "+hostname+" was sent")
 }
@@ -266,9 +270,17 @@ func (c *Client) auditRollback(
 	}
 	if err = c.recordChange(ctx, audit.ActorAgent, resp.MachineID, "pending.rollback", jobID,
 		http.StatusOK, resp.Error); err != nil {
-		_ = c.natsClient.KVDelete(ctx, c.jobsBucket, claim)
+		err = fmt.Errorf("audit the rollback of %s: %w", jobID, err)
+		// A claim that stays makes each later pass skip the entry, so the
+		// error says so.
+		if delErr := c.natsClient.KVDelete(ctx, c.jobsBucket, claim); delErr != nil {
+			return errors.Join(
+				err,
+				fmt.Errorf("give back the claim %s, which stays: %w", claim, delErr),
+			)
+		}
 
-		return fmt.Errorf("audit the rollback of %s: %w", jobID, err)
+		return err
 	}
 
 	return nil

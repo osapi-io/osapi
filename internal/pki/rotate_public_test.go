@@ -39,9 +39,12 @@ func TestRotatePublicTestSuite(t *testing.T) {
 }
 
 func (s *RotatePublicTestSuite) TestVerify() {
-	oldPub, oldPriv, _ := ed25519.GenerateKey(rand.Reader)
-	newPub, newPriv, _ := ed25519.GenerateKey(rand.Reader)
-	otherPub, otherPriv, _ := ed25519.GenerateKey(rand.Reader)
+	oldPub, oldPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	newPub, newPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	otherPub, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
 	signed := func(edit func(r *pki.RotateRequest)) pki.RotateRequest {
 		r := pki.RotateRequest{
 			MachineID: "m-1", PublicKey: newPub, EncryptionKey: "ekey", At: 1700000000,

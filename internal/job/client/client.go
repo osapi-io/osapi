@@ -348,6 +348,7 @@ func (c *Client) publishAndWait(
 		"operation": operationData,
 	}
 
+	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.
@@ -487,6 +488,7 @@ func (c *Client) publishAndCollect(
 		"operation": operationData,
 	}
 
+	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
 
 	// Sign the job data with the key of the controller.

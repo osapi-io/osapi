@@ -108,6 +108,7 @@ func (r *Rotation) write(
 	}
 	rec.Sign(r.cfg.Keys.PrivateKey())
 	// A record of byte slices, a number and strings always marshals.
+	//nolint:errcheck // a record of byte slices, a number and strings always marshals
 	data, _ := json.Marshal(rec)
 	var err error
 	if revision == 0 {
@@ -278,11 +279,13 @@ func (r *Rotation) status(
 ) (Status, error) {
 	s := Status{Current: pki.CertFingerprint(rec.Current), Refused: rec.Refused}
 	// The record holds the times that Start and Step formatted.
+	//nolint:errcheck // the record holds the times that Start and Step formatted
 	s.RequestedAt, _ = time.Parse(time.RFC3339Nano, rec.RequestedAt)
 	if !rec.Rotating() {
 		return s, nil
 	}
 	s.Next = pki.CertFingerprint(rec.Next)
+	//nolint:errcheck // the record holds the times that Start and Step formatted
 	s.StartedAt, _ = time.Parse(time.RFC3339Nano, rec.StartedAt)
 	s.SwitchBy = s.StartedAt.Add(r.cfg.Grace)
 	agents, err := r.waitingFor(ctx, s.Next)
@@ -434,6 +437,7 @@ func (r *Rotation) decide(
 	revision uint64,
 ) error {
 	reason := pki.SwitchGrace
+	//nolint:errcheck // the record holds the times that Start and Step formatted
 	start, _ := time.Parse(time.RFC3339Nano, rec.StartedAt)
 	if r.cfg.Now().Before(start.Add(r.cfg.Grace)) {
 		agents, err := r.waitingFor(ctx, pki.CertFingerprint(rec.Next))

@@ -139,6 +139,7 @@ func (s ServerTLS) NeedsSelfSigned(
 		return false
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
+	//nolint:errcheck // a host with no name has no name to check
 	if host, _ := SelfSignedHostname(); current && host != "" && !certNames(certFile, host) {
 		return true
 	}
@@ -161,8 +162,11 @@ func (s ServerTLS) WithCurrentSelfSigned(
 		return s, nil
 	}
 	certFile, keyFile := SelfSignedFiles(dir, name)
+	//nolint:errcheck // a host with no name has no name to check
 	if host, _ := SelfSignedHostname(); host != "" && !certNames(certFile, host) {
+		//nolint:errcheck // a file that is not there is gone already; the write makes it again
 		_ = hostFS.Remove(certFile)
+		//nolint:errcheck // a file that is not there is gone already; the write makes it again
 		_ = hostFS.Remove(keyFile)
 	}
 
@@ -200,6 +204,7 @@ func newSelfSigned(
 		return nil, nil, fmt.Errorf("make the key of %s: %w", name, err)
 	}
 	// A host with no name has the loopback names only.
+	//nolint:errcheck // a host with no name has the loopback names only
 	host, _ := SelfSignedHostname()
 	tmpl := x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),

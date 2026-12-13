@@ -109,6 +109,7 @@ func (s *Server) request(
 	var body io.Reader
 	if t.body {
 		// The arguments are JSON values that json.Unmarshal made.
+		//nolint:errcheck // the arguments are JSON values that json.Unmarshal made
 		data, _ := json.Marshal(args)
 		body = bytes.NewReader(data)
 	}
@@ -257,6 +258,7 @@ func text(
 	case nil:
 		return ""
 	}
+	//nolint:errcheck // a value that json.Unmarshal made always marshals
 	data, _ := json.Marshal(v)
 
 	return string(data)

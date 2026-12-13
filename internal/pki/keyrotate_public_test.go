@@ -52,6 +52,7 @@ func failing(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		if f == fn && strings.HasSuffix(fp.Path, suffix) {
 			return errors.New("permission denied")
@@ -69,6 +70,7 @@ func failingTo(
 	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, fp *failfs.FailParam) error {
 		if f == avfs.FnRename && strings.HasSuffix(fp.NewPath, suffix) {
 			return errors.New("permission denied")
@@ -148,7 +150,8 @@ func (s *KeyRotatePublicTestSuite) TestLoad() {
 			fs: func() avfs.VFS {
 				fs, _ := made(s)
 				other, _ := made(s)
-				pub, _ := other.ReadFile("/keys/agent.pub")
+				pub, err := other.ReadFile("/keys/agent.pub")
+				s.Require().NoError(err)
 				s.Require().NoError(fs.WriteFile("/keys/agent.pub", pub, 0o644))
 
 				return fs
@@ -225,7 +228,8 @@ func (s *KeyRotatePublicTestSuite) TestReload() {
 			name: "the keys are halfway through the renames of a rotation",
 			change: func(fs avfs.VFS) {
 				otherFS, _ := made(s)
-				priv, _ := otherFS.ReadFile("/keys/agent.key")
+				priv, err := otherFS.ReadFile("/keys/agent.key")
+				s.Require().NoError(err)
 				s.Require().NoError(fs.WriteFile("/keys/agent.key", priv, 0o600))
 			},
 			opts:    []pki.Option{pki.WithEncryptionKey()},
