@@ -73,16 +73,27 @@ func Reconcile(
 }
 
 // Input is the input of install update for host h of spec s, whose agent
-// is a.
+// is a: with the keys of the config of each component of the host.
 func Input(
 	s clusterspec.Spec,
 	h clusterspec.Host,
 	a job.AgentInfo,
 ) install.UpdateInput {
-	in := install.UpdateInput{Binary: install.Binary, Labels: h.Labels}
+	// The host is of the spec, so the file of each component is its NATS
+	// settings and the keys of the spec.
+	in := install.UpdateInput{Binary: install.Binary, Labels: h.Labels, Managed: true}
 	for _, p := range install.Part("").Values() {
-		if slices.Contains(h.Roles, clusterspec.HostRole(p)) {
-			in.Components = append(in.Components, p)
+		if !slices.Contains(h.Roles, clusterspec.HostRole(p)) {
+			continue
+		}
+		in.Components = append(in.Components, p)
+		switch p {
+		case install.NATS:
+			in.NATSKeys = s.Config.NATS
+		case install.Controller:
+			in.ControllerKeys = s.Config.Controller
+		case install.Agent:
+			in.AgentKeys = s.Config.Agent
 		}
 	}
 	if slices.Contains(h.Roles, clusterspec.RoleController) {

@@ -26,8 +26,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/spf13/cast"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pattern"
@@ -106,10 +104,6 @@ func Check(
 		problems = append(problems, "config: the host of the controller is external, so it "+
 			"takes no keys of config.controller or config.nats")
 	}
-	keys := map[string]config.Key{}
-	for _, k := range config.Keys() {
-		keys[k.Name] = k
-	}
 	for _, c := range []struct {
 		role HostRole
 		keys map[string]string
@@ -118,7 +112,7 @@ func Check(
 		{RoleController, s.Config.Controller},
 		{RoleAgent, s.Config.Agent},
 	} {
-		problems = append(problems, keyProblems(keys, c.role, c.keys)...)
+		problems = append(problems, KeyProblems(c.role, c.keys)...)
 	}
 	if len(problems) == 0 {
 		return nil
@@ -172,15 +166,18 @@ func externalProblems(
 	return problems
 }
 
-// keyProblems are the rules that the config of role breaks: a key that is
+// KeyProblems are the rules that the config of role breaks: a key that is
 // not of the component, a key of a list or a map, a key of its NATS
 // connection, a secret that is not a reference, and a value that breaks
 // the rule of its key.
-func keyProblems(
-	keys map[string]config.Key,
+func KeyProblems(
 	role HostRole,
 	values map[string]string,
 ) []string {
+	keys := map[string]config.Key{}
+	for _, k := range config.Keys() {
+		keys[k.Name] = k
+	}
 	names := make([]string, 0, len(values))
 	for n := range values {
 		names = append(names, n)
@@ -212,7 +209,7 @@ func keyProblems(
 					at+" is a secret: give a reference, secret://<vault>/<key>")
 			}
 		default:
-			value, err := typed(k.Type, values[n])
+			value, err := k.FromText(values[n])
 			if err != nil {
 				problems = append(problems, at+" is not of the type "+k.Type)
 			} else if k.Validate != "" && v.Var(value, k.Validate) != nil {
@@ -222,22 +219,4 @@ func keyProblems(
 	}
 
 	return problems
-}
-
-// typed is text as a value of typ, the type of a key with one value: a
-// bool, an int, a float or a string.
-func typed(
-	typ string,
-	text string,
-) (any, error) {
-	switch typ {
-	case "bool":
-		return cast.ToBoolE(text)
-	case "int":
-		return cast.ToIntE(text)
-	case "float":
-		return cast.ToFloat64E(text)
-	}
-
-	return text, nil
 }

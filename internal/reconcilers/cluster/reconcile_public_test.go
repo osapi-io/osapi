@@ -53,6 +53,11 @@ var spec = clusterspec.Spec{
 		{Platform: clusterspec.PlatformLinuxAMD64, Object: "osapi-0.3.0-linux-amd64", SHA256: "a1"},
 		{Platform: clusterspec.PlatformLinuxARM64, Object: "osapi-0.3.0-linux-arm64", SHA256: "b2"},
 	},
+	Config: clusterspec.Config{
+		NATS:       map[string]string{"nats.server.port": "4222"},
+		Controller: map[string]string{"controller.api.job_timeout": "5m"},
+		Agent:      map[string]string{"agent.max_jobs": "8"},
+	},
 	Hosts: []clusterspec.Host{
 		{
 			Address: "192.0.2.10", MachineID: controllerID,
@@ -108,6 +113,8 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					Binary:     install.Binary,
 					Labels:     map[string]string{"group": "web"},
 					Privileged: []string{"package", "install"},
+					Managed:    true,
+					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 				}).Return(nil)
 			},
 			validateFunc: func(res reconciler.Result, err error) {
@@ -238,10 +245,14 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 			host:  spec.Hosts[0],
 			agent: job.AgentInfo{AgentVersion: "0.3.0", Architecture: "aarch64"},
 			want: install.UpdateInput{
-				Components: []install.Part{install.NATS, install.Controller, install.Agent},
-				Binary:     install.Binary,
-				URL:        "https://ops.example.com",
-				Privileged: []string{"install"},
+				Components:     []install.Part{install.NATS, install.Controller, install.Agent},
+				Binary:         install.Binary,
+				URL:            "https://ops.example.com",
+				Privileged:     []string{"install"},
+				Managed:        true,
+				NATSKeys:       map[string]string{"nats.server.port": "4222"},
+				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
 			},
 		},
 		{
@@ -253,6 +264,8 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				Binary:     install.Binary,
 				Labels:     map[string]string{"group": "web"},
 				Privileged: []string{"package", "install"},
+				Managed:    true,
+				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 				Object:     "osapi-0.3.0-linux-arm64",
 				SHA256:     "b2",
 			},
@@ -266,6 +279,8 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				Binary:     install.Binary,
 				Labels:     map[string]string{"group": "web"},
 				Privileged: []string{"package", "install"},
+				Managed:    true,
+				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 				Object:     "osapi-0.3.0-linux-arm64",
 				SHA256:     "b2",
 			},
@@ -279,6 +294,8 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				Binary:     install.Binary,
 				Labels:     map[string]string{"group": "web"},
 				Privileged: []string{"package", "install"},
+				Managed:    true,
+				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 			},
 		},
 		{
@@ -290,6 +307,8 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				Binary:     install.Binary,
 				Labels:     map[string]string{"group": "web"},
 				Privileged: []string{"package", "install"},
+				Managed:    true,
+				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 				Object:     "osapi-0.3.0-linux-amd64",
 				SHA256:     "a1",
 			},

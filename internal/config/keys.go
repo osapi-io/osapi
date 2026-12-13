@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/cast"
+
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/settings"
@@ -60,6 +62,24 @@ type Key struct {
 	Group string `json:"group,omitempty"`
 	// Flag is the agent start flag bound to a behavior setting.
 	Flag string `json:"flag,omitempty"`
+}
+
+// FromText is text, a value of k as text, such as a value of the Cluster
+// spec, as a value of the type of k: a bool, an int, a float, or the text
+// for each other type. Text that is not of the type is an error.
+func (k Key) FromText(
+	text string,
+) (any, error) {
+	switch k.Type {
+	case "bool":
+		return cast.ToBoolE(text)
+	case "int":
+		return cast.ToIntE(text)
+	case "float":
+		return cast.ToFloat64E(text)
+	}
+
+	return text, nil
 }
 
 // EnvName is the environment variable that sets key: OSAPI_, then the key in

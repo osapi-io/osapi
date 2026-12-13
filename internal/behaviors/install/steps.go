@@ -90,6 +90,10 @@ func steps() []behavior.Option {
 			Data("tracing_ca_file", 4096).
 			Arg("sha256", "([0-9a-f]{64})?").
 			Arg("later", "true|false").
+			Arg("managed", "true|false").
+			Data("nats_keys", 32768).
+			Data("controller_keys", 32768).
+			Data("agent_keys", 32768).
 			Writes("*").
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
@@ -150,9 +154,9 @@ func needs(
 }
 
 // UpdateStepInput is UpdateInput as the step install takes it: each label
-// as key=value, and the SHA-256 of the binary at Staged with no object,
-// which the agent wrote there. A field of a step is a string, a list of
-// strings or a bool.
+// and each key of a config as key=value, and the SHA-256 of the binary at
+// Staged with no object, which the agent wrote there. A field of a step is
+// a string, a list of strings or a bool.
 type UpdateStepInput struct {
 	Components []string `json:"components"`
 	Binary     string   `json:"binary"`
@@ -162,11 +166,17 @@ type UpdateStepInput struct {
 	Restart    bool     `json:"restart,omitempty"`
 	URL        string   `json:"url,omitempty"`
 	// The tracing of the config of the agent, as UpdateInput has it.
-	Tracing           string `json:"tracing,omitempty"`
-	TracingTLS        bool   `json:"tracing_tls,omitempty"`
-	TracingServerName string `json:"tracing_server_name,omitempty"`
-	TracingCAFile     string `json:"tracing_ca_file,omitempty"`
-	SHA256            string `json:"sha256,omitempty"`
+	Tracing           string   `json:"tracing,omitempty"`
+	TracingTLS        bool     `json:"tracing_tls,omitempty"`
+	TracingServerName string   `json:"tracing_server_name,omitempty"`
+	TracingCAFile     string   `json:"tracing_ca_file,omitempty"`
+	SHA256            string   `json:"sha256,omitempty"`
+	Managed           bool     `json:"managed,omitempty"`
+	NATSKeys          []string `json:"nats_keys,omitempty"`
+	// ControllerKeys and AgentKeys are the keys of the config of the
+	// controller and of the agent, as NATSKeys has those of NATS.
+	ControllerKeys []string `json:"controller_keys,omitempty"`
+	AgentKeys      []string `json:"agent_keys,omitempty"`
 	// Later restarts the agent after the step, when the agent of the host
 	// runs the install, so that the agent writes the result of its job
 	// first.
@@ -215,14 +225,43 @@ func components(
 func stepInputOf(
 	in UpdateInput,
 ) UpdateStepInput {
-	out := UpdateStepInput{
+	return UpdateStepInput{
 		Components: names(in.Components), Binary: in.Binary, Join: in.Join.Reveal(),
 		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+		Labels: pairs(in.Labels), Managed: in.Managed, NATSKeys: pairs(in.NATSKeys),
+		ControllerKeys: pairs(in.ControllerKeys), AgentKeys: pairs(in.AgentKeys),
 	}
-	for _, k := range slices.Sorted(maps.Keys(in.Labels)) {
-		out.Labels = append(out.Labels, k+"="+in.Labels[k])
+}
+
+// pairs is m as key=value, in the order of the keys.
+func pairs(
+	m map[string]string,
+) []string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(m))
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		out = append(out, k+"="+m[k])
+	}
+
+	return out
+}
+
+// unpairs is the map of pairs, each key=value, or nil for none. A value
+// can hold =: the key ends at the first one.
+func unpairs(
+	pairs []string,
+) map[string]string {
+	var out map[string]string
+	for _, p := range pairs {
+		k, v, _ := strings.Cut(p, "=")
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[k] = v
 	}
 
 	return out
@@ -230,21 +269,14 @@ func stepInputOf(
 
 // update is in as the chain takes it.
 func (in UpdateStepInput) update() UpdateInput {
-	out := UpdateInput{
+	return UpdateInput{
 		Components: components(in.Components), Binary: in.Binary, Join: secret.Value(in.Join),
 		Privileged: in.Privileged, Restart: in.Restart, URL: in.URL, SHA256: in.SHA256,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+		Labels: unpairs(in.Labels), Managed: in.Managed, NATSKeys: unpairs(in.NATSKeys),
+		ControllerKeys: unpairs(in.ControllerKeys), AgentKeys: unpairs(in.AgentKeys),
 	}
-	for _, l := range in.Labels {
-		k, v, _ := strings.Cut(l, "=")
-		if out.Labels == nil {
-			out.Labels = map[string]string{}
-		}
-		out.Labels[k] = v
-	}
-
-	return out
 }
 
 // installStep installs the components of in as root.

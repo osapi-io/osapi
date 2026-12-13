@@ -23,6 +23,7 @@ package install
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 
@@ -151,6 +152,7 @@ func (s *StepsTestSuite) TestStepInputOf() {
 	tests := []struct {
 		name string
 		in   UpdateInput
+		want UpdateStepInput
 	}{
 		{
 			name: "when each field is set, the step gives back the input",
@@ -162,12 +164,45 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				TracingTLS: true, TracingServerName: "collector.example.com",
 				TracingCAFile: "/etc/osapi/collector.pem",
 			},
+			want: UpdateStepInput{
+				Components: []string{"agent"}, Binary: "/usr/local/bin/osapi",
+				Join: "tls://nats.example.com:4222?token=t", Privileged: []string{"dns"},
+				Labels: []string{"group=web"}, Restart: true,
+				URL: "https://ops.example.com", Tracing: "collector.example.com:4317",
+				TracingTLS: true, TracingServerName: "collector.example.com",
+				TracingCAFile: "/etc/osapi/collector.pem",
+			},
+		},
+		{
+			name: "when the input is managed, the step gets each label and each key as key=value",
+			in: UpdateInput{
+				Components: []Part{Controller, Agent}, Binary: "/usr/local/bin/osapi",
+				Labels: map[string]string{"rack": "r1", "group": "web"}, Managed: true,
+				NATSKeys:       map[string]string{"nats.server.port": "4222"},
+				ControllerKeys: map[string]string{"controller.api.url": "https://x?a=b"},
+				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+			},
+			want: UpdateStepInput{
+				Components: []string{"controller", "agent"}, Binary: "/usr/local/bin/osapi",
+				Labels: []string{"group=web", "rack=r1"}, Managed: true,
+				NATSKeys:       []string{"nats.server.port=4222"},
+				ControllerKeys: []string{"controller.api.url=https://x?a=b"},
+				AgentKeys:      []string{"agent.max_jobs=8"},
+			},
+		},
+		{
+			name: "when the input has no label and no key, the step gets none",
+			in:   UpdateInput{Components: []Part{Agent}, Binary: "/usr/local/bin/osapi"},
+			want: UpdateStepInput{Components: []string{"agent"}, Binary: "/usr/local/bin/osapi"},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.in, stepInputOf(tc.in).update())
+			got := stepInputOf(tc.in)
+
+			s.Equal(tc.want, got)
+			s.Equal(tc.in, got.update())
 		})
 	}
 }
@@ -257,9 +292,11 @@ func (s *StepsTestSuite) TestServedInstall() {
 	tests := []struct {
 		name string
 		// objects is the object store of the host; nil is none.
-		objects      func(*gomock.Controller) host.Objects
-		fs           func() avfs.VFS
-		in           UpdateInput
+		objects func(*gomock.Controller) host.Objects
+		fs      func() avfs.VFS
+		in      UpdateInput
+		// stepErr is what the broker gives back for a step that failed.
+		stepErr      error
 		validateFunc func(got *UpdateStepInput, fs avfs.VFS, err error)
 	}{
 		{
@@ -327,6 +364,20 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
+			name: "when the step refuses a key of the spec, the install is an invalid input",
+			in: UpdateInput{
+				Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+				AgentKeys: map[string]string{"agent.max_jobs": "0"},
+			},
+			// What Escalate gives for a step that exits 3, as privileged
+			// tests: the error of the step, of the kind invalid.
+			stepErr: fmt.Errorf("install install: %w", behavior.ErrInvalid),
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.Equal([]string{"agent.max_jobs=0"}, got.AgentKeys)
+			},
+		},
+		{
 			name: "when the request names no object, the step gets no SHA-256",
 			in:   UpdateInput{Components: []Part{Agent}, Binary: "/usr/local/bin/osapi"},
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
@@ -349,6 +400,9 @@ func (s *StepsTestSuite) TestServedInstall() {
 				DoAndReturn(func(_ context.Context, _, _ string, in any) ([]byte, error) {
 					si := in.(UpdateStepInput)
 					got = &si
+					if tc.stepErr != nil {
+						return nil, tc.stepErr
+					}
 
 					return []byte(`{"changed":true,"steps":[]}`), nil
 				})
