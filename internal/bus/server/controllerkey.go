@@ -51,6 +51,12 @@ var respondFn = func(
 	return nc.Respond(ctx, msg, data)
 }
 
+// takeGrace is how long a key that a controller on another host sent waits
+// for the record of the rotation to it: the install of the host starts the
+// controller, which sends its key, and the controller that moves writes
+// the record when it reads the result of the install, in either order.
+const takeGrace = time.Hour
+
 // controllerKeyMode is the mode of each controller key file of the server:
 // a public key, which a client on the host may read.
 const controllerKeyMode = 0o644
@@ -89,6 +95,7 @@ func keyFollower(
 		Mode:        controllerKeyMode,
 		Pending:     Pending(sc, log),
 		Audit:       w,
+		TakeGrace:   takeGrace,
 	}, keys, true
 }
 
