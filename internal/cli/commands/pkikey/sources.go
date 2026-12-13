@@ -28,6 +28,19 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
 
+// The components that have a key, and the prefix of the files of their
+// keys.
+const (
+	componentController = "controller"
+	componentAgent      = "agent"
+)
+
+// The algorithms of the keys.
+const (
+	algEd25519   = "Ed25519"
+	algAES256GCM = "AES-256-GCM"
+)
+
 // The types of key, by how osapi reads its file.
 const (
 	typeSigning   = "signing"
@@ -72,23 +85,23 @@ func sources(
 	c := d.Config
 	out := []source{
 		{
-			name: controllerName, kind: KindSigning, component: "controller",
-			algorithm: "Ed25519", use: cryptoreport.Signatures, typ: typeSigning,
-			dir: c.Controller.PKI.KeyDir, prefix: "controller",
+			name: controllerName, kind: KindSigning, component: componentController,
+			algorithm: algEd25519, use: cryptoreport.Signatures, typ: typeSigning,
+			dir: c.Controller.PKI.KeyDir, prefix: componentController,
 		},
 		{
-			name: agentName, kind: KindSigning, component: "agent",
-			algorithm: "Ed25519", use: cryptoreport.Signatures, typ: typeSigning,
-			dir: c.Agent.PKI.KeyDir, prefix: "agent",
+			name: agentName, kind: KindSigning, component: componentAgent,
+			algorithm: algEd25519, use: cryptoreport.Signatures, typ: typeSigning,
+			dir: c.Agent.PKI.KeyDir, prefix: componentAgent,
 		},
 		{
-			name: agentEncryptionName, kind: KindEncryption, component: "agent",
+			name: agentEncryptionName, kind: KindEncryption, component: componentAgent,
 			algorithm: "ECDH P-256", use: cryptoreport.Seal, typ: typeAgentEKey,
-			dir: c.Agent.PKI.KeyDir, prefix: "agent",
+			dir: c.Agent.PKI.KeyDir, prefix: componentAgent,
 		},
 		{
 			name: jetStreamName, kind: KindEncryption, component: "nats",
-			algorithm: "AES-256-GCM", use: cryptoreport.Store, typ: typeJetStream,
+			algorithm: algAES256GCM, use: cryptoreport.Store, typ: typeJetStream,
 			file: c.NATS.Server.JetStream.KeyFile,
 		},
 	}
@@ -98,7 +111,7 @@ func sources(
 		}
 		out = append(out, source{
 			name: vaultPrefix + v.Name, kind: KindEncryption, component: "vault",
-			algorithm: "AES-256-GCM", use: cryptoreport.Vault, typ: typeVault,
+			algorithm: algAES256GCM, use: cryptoreport.Vault, typ: typeVault,
 			file: v.KeyFile, env: v.KeyEnv,
 		})
 	}

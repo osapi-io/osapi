@@ -22,11 +22,14 @@ package pkilist
 
 import "time"
 
+// sampleComponent is the component of the samples.
+const sampleComponent = "controller"
+
 var sampleExpires = time.Date(2031, 11, 25, 12, 0, 0, 0, time.UTC)
 
 var sampleList = ListOutput{Items: []Item{
 	{
-		Kind: KindKey, Name: "controller", Component: "controller", State: "ok",
+		Kind: KindKey, Name: "controller", Component: sampleComponent, State: "ok",
 		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: "Ed25519",
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	},
@@ -36,7 +39,7 @@ var sampleList = ListOutput{Items: []Item{
 		Fingerprint: "7f3a9c1e5b2d8f40",
 	},
 	{
-		Kind: KindCert, Name: "api", Component: "controller", State: "ok",
+		Kind: KindCert, Name: "api", Component: sampleComponent, State: "ok",
 		File: "/var/lib/osapi/controller/pki/api.crt", Algorithm: "ECDSA P-256",
 		Fingerprint: "SHA256:6a0e2c4b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b4d6f8a1c3e5b7d9f0a2c",
 		Expires:     &sampleExpires,

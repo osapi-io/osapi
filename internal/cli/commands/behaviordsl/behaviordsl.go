@@ -49,7 +49,7 @@ var Group = command.Register(command.Define(
 		"spec",
 		"Print the behavior DSL: each option, method, example part and field tag",
 	),
-	command.Method[ListInput, ListOutput]("list").
+	command.Method[ListInput, ListOutput](methodList).
 		Short("List the behaviors this binary has").
 		Long("An internal behavior has no API or CLI of its own. Only other behaviors\n"+
 			"use it.").
@@ -57,7 +57,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleList).
 		Example("--json").
 		Handle(List),
-	command.Method[GetInput, GetOutput]("get").
+	command.Method[GetInput, GetOutput](methodGet).
 		Short("Show a behavior: its surfaces, chain, methods, types and telemetry").
 		Long("It shows where osapi serves the behavior, its platforms, the programs that\n"+
 			"it runs as root, the behaviors that it uses and that use it, its methods\n"+
@@ -76,7 +76,7 @@ var Group = command.Register(command.Define(
 		Example("--name sysctl --json").
 		Fails("no name", GetInput{}).
 		Handle(Get),
-	command.Method[MethodInput, MethodOutput]("get").
+	command.Method[MethodInput, MethodOutput](methodGet).
 		Sub("method").
 		Short("Show one method of a behavior: its fields, constraints, output and examples").
 		Long("Each input field is a flag of its command and a field of its request.\n"+
@@ -85,10 +85,10 @@ var Group = command.Register(command.Define(
 		Example("--name sysctl --method update").
 		Prints(sampleMethod).
 		Example("--name sysctl --method update --json").
-		Fails("no name", MethodInput{Method: "get"}).
-		Fails("no method", MethodInput{Name: "sysctl"}).
+		Fails("no name", MethodInput{Method: methodGet}).
+		Fails("no method", MethodInput{Name: sampleBehavior}).
 		Handle(MethodGet),
-	command.Method[GetInput, OpenAPIOutput]("get").
+	command.Method[GetInput, OpenAPIOutput](methodGet).
 		Sub("openapi").
 		Short("Print a served behavior's part of the OpenAPI spec, as YAML").
 		Long("It prints the spec as the definition makes it: the part that go generate\n"+
@@ -98,7 +98,7 @@ var Group = command.Register(command.Define(
 		Prints(sampleOpenAPI).
 		Fails("no name", GetInput{}).
 		Handle(OpenAPIGet),
-	command.Method[PrivilegesInput, PrivilegesOutput]("get").
+	command.Method[PrivilegesInput, PrivilegesOutput](methodGet).
 		Sub("privileges").
 		Short("Show what a behavior can do as root: its calls, steps, groups and sandbox").
 		Long("It shows what enabling the behavior grants: each program that the root\n"+
@@ -116,7 +116,7 @@ var Group = command.Register(command.Define(
 		Example("--name sysctl --platform debian --json").
 		Fails("no name", PrivilegesInput{}).
 		Handle(PrivilegesGet),
-	command.Method[CreateInput, CreateOutput]("create").
+	command.Method[CreateInput, CreateOutput](methodCreate).
 		Short("Write a new behavior's standard layout in an osapi checkout").
 		Long("Before you change anything, the result builds, validates and passes every\n"+
 			"test. Then change the types, the provider and the examples to what the\n"+
@@ -148,7 +148,7 @@ var Group = command.Register(command.Define(
 		Fails("no description", CreateInput{Name: "x"}).
 		NoAudit("writes the source of a new behavior into a checkout, which is not a state of osapi").
 		Handle(Create),
-	command.Method[SpecInput, SpecOutput]("get").
+	command.Method[SpecInput, SpecOutput](methodGet).
 		Sub("spec").
 		Short("Print the behavior DSL: each option, method, example part and field tag").
 		Long("Print each part of the behavior DSL, what it makes osapi do and when to use\n"+

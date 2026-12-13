@@ -20,23 +20,30 @@
 
 package role
 
+// The sources of a role, and a permission of the samples.
+const (
+	sourceBuiltIn    = "built-in"
+	sourceConfig     = "config"
+	samplePermission = "dns:write"
+)
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
 	sampleRoles = ListOutput{Roles: []Role{
-		{Name: "admin", Source: "built-in"},
-		{Name: "operator", Source: "built-in"},
-		{Name: "automation", Source: "built-in"},
-		{Name: "auditor", Source: "built-in"},
-		{Name: "read", Source: "built-in"},
-		{Name: "observer", Source: "built-in"},
-		{Name: "dns-ops", Source: "config", Privileged: []string{"dns:write"}},
+		{Name: "admin", Source: sourceBuiltIn},
+		{Name: "operator", Source: sourceBuiltIn},
+		{Name: "automation", Source: sourceBuiltIn},
+		{Name: "auditor", Source: sourceBuiltIn},
+		{Name: "read", Source: sourceBuiltIn},
+		{Name: "observer", Source: sourceBuiltIn},
+		{Name: "dns-ops", Source: sourceConfig, Privileged: []string{samplePermission}},
 	}}
 
 	sampleRole = Role{
 		Name:        "dns-ops",
-		Source:      "config",
-		Permissions: []string{"dns:read", "dns:write"},
-		Privileged:  []string{"dns:write"},
+		Source:      sourceConfig,
+		Permissions: []string{"dns:read", samplePermission},
+		Privileged:  []string{samplePermission},
 	}
 )

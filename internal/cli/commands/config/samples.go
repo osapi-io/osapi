@@ -25,6 +25,9 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 )
 
+// sampleComponent is the component of the samples.
+const sampleComponent = "controller"
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
@@ -37,18 +40,18 @@ var (
 	// package's variables are set, so a sample computed from the spec at
 	// that time had none.
 	sampleSpec = SpecOutput{Kinds: []guide.Section{{
-		Kind:  "controller",
-		Title: "controller",
+		Kind:  sampleComponent,
+		Title: sampleComponent,
 		Terms: []guide.Term{
 			{
-				Kind: "controller",
+				Kind: sampleComponent,
 				Name: "controller.api.port",
 				Does: "Port the REST API server listens on. Type: int. Default: 8080.",
 				When: "In osapi.yaml, or with OSAPI_CONTROLLER_API_PORT, which wins over the file. " +
 					"Rules: min=1,max=65535.",
 			},
 			{
-				Kind: "controller",
+				Kind: sampleComponent,
 				Name: "controller.ui.enabled",
 				Does: "Serve the embedded UI. Type: bool. Default: true.",
 				When: "In osapi.yaml, or with OSAPI_CONTROLLER_UI_ENABLED, which wins over the file.",
@@ -68,7 +71,7 @@ var (
 	}
 
 	sampleList = ListOutput{
-		File: "/etc/osapi/osapi.yaml",
+		File: osapiconfig.DefaultFile,
 		Items: []Setting{
 			samplePort,
 			{
@@ -90,10 +93,10 @@ var (
 		},
 	}
 
-	sampleGet = GetOutput{File: "/etc/osapi/osapi.yaml", Setting: samplePort}
+	sampleGet = GetOutput{File: osapiconfig.DefaultFile, Setting: samplePort}
 
 	sampleValidate = ValidateOutput{
-		File:     "/etc/osapi/osapi.yaml",
+		File:     osapiconfig.DefaultFile,
 		Valid:    true,
 		Problems: []osapiconfig.Problem{},
 	}

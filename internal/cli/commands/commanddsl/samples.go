@@ -22,21 +22,30 @@ package commanddsl
 
 import "github.com/osapi-io/osapi/internal/cli/command"
 
+// The names of the samples: a group, its command, the doc of the command,
+// and the type of a field.
+const (
+	sampleGroup   = "controller token"
+	sampleCommand = "osapi controller token generate"
+	sampleDoc     = "Generate a new token"
+	typeString    = "string"
+)
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
 	sampleList = ListOutput{
 		Items: []Summary{
 			{
-				Command: "osapi controller token generate",
+				Command: sampleCommand,
 				Layer:   "command",
-				Group:   "controller token",
-				Doc:     "Generate a new token",
+				Group:   sampleGroup,
+				Doc:     sampleDoc,
 			},
 			{
 				Command: "osapi controller token validate",
 				Layer:   "command",
-				Group:   "controller token",
+				Group:   sampleGroup,
 				Doc:     "Validate a token for authenticity and claims",
 			},
 			{
@@ -67,19 +76,19 @@ var (
 	sampleFlagSubject = Flag{
 		Flag:     "--subject",
 		Short:    "u",
-		Type:     "string",
+		Type:     typeString,
 		Validate: "required",
 		Doc:      "Subject for the token (e.g., user ID or unique identifier)",
 	}
 
 	sampleGet = GetOutput{
-		Name: "controller token",
+		Name: sampleGroup,
 		Doc:  "Generate and validate API tokens",
 		Commands: []Command{
 			{
-				Command: "osapi controller token generate",
+				Command: sampleCommand,
 				Method:  "generate",
-				Short:   "Generate a new token",
+				Short:   sampleDoc,
 				Fails:   []string{"no roles", "no subject"},
 				Flags:   []Flag{sampleFlagRoles, sampleFlagSubject},
 			},
@@ -92,14 +101,14 @@ var (
 	}
 
 	sampleMethod = MethodOutput{
-		Command:    "osapi controller token generate",
+		Command:    sampleCommand,
 		Method:     "generate",
-		Doc:        "Generate a new token",
+		Doc:        sampleDoc,
 		Flags:      []Flag{sampleFlagRoles, sampleFlagSubject},
 		OutputType: "GenerateOutput",
 		Results: []Result{
-			{Field: "token", Type: "string"},
-			{Field: "subject", Type: "string"},
+			{Field: "token", Type: typeString},
+			{Field: "subject", Type: typeString},
 			{Field: "roles", Type: "array"},
 		},
 		Examples: []Example{{Flags: "--subject user123 --roles=read"}},

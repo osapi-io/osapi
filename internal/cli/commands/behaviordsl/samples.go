@@ -26,58 +26,77 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The names of the samples: the behavior, the behavior that the user
+// behaviors belong to, a route, a field and its type.
+const (
+	sampleBehavior = "sysctl"
+	sampleUser     = "user"
+	sampleRoute    = "/api/node/{hostname}/sysctl/{key}"
+	sampleField    = "key"
+	typeString     = "string"
+)
+
+// The names of the methods, of the samples and of the commands.
+const (
+	methodList   = "list"
+	methodGet    = "get"
+	methodCreate = "create"
+	methodUpdate = "update"
+	methodDelete = "delete"
+)
+
 // The sample outputs of the examples, which the docs page of each command
 // shows as the CLI prints it.
 var (
 	sampleList = ListOutput{Items: []Summary{
 		{
 			Name:    "hostname",
-			Methods: []string{"get", "update"},
+			Methods: []string{methodGet, methodUpdate},
 			Doc:     "The hostname of the host",
 		},
 		{
 			Name:     "managedfile",
-			Methods:  []string{"get", "update", "delete"},
+			Methods:  []string{methodGet, methodUpdate, methodDelete},
 			Doc:      "The files that osapi writes and tracks",
 			Internal: true,
 		},
 		{
 			Name:    "dns",
-			Methods: []string{"get", "update", "delete"},
+			Methods: []string{methodGet, methodUpdate, methodDelete},
 			Doc:     "The DNS resolvers of an interface",
 		},
 		{
 			Name:    "source",
 			Under:   "log",
-			Methods: []string{"list"},
+			Methods: []string{methodList},
 			Doc:     "The sources that write to the systemd journal",
 		},
 		{
-			Name:    "sysctl",
-			Methods: []string{"list", "get", "create", "update", "delete"},
+			Name:    sampleBehavior,
+			Methods: []string{methodList, methodGet, methodCreate, methodUpdate, methodDelete},
 			Doc:     "Kernel parameters, written to sysctl.d files and applied",
 		},
 		{
-			Name:    "user",
-			Methods: []string{"list", "get", "create", "update", "delete"},
+			Name:    sampleUser,
+			Methods: []string{methodList, methodGet, methodCreate, methodUpdate, methodDelete},
 			Doc:     "The users of the host",
 		},
 		{
 			Name:    "sshkey",
-			Of:      "user",
-			Methods: []string{"list", "create", "delete"},
+			Of:      sampleUser,
+			Methods: []string{methodList, methodCreate, methodDelete},
 			Doc:     "The authorized SSH keys of a user",
 		},
 		{
 			Name:    "password",
-			Of:      "user",
-			Methods: []string{"update"},
+			Of:      sampleUser,
+			Methods: []string{methodUpdate},
 			Doc:     "The password of a user",
 		},
 	}}
 
 	sampleGet = GetOutput{
-		Name:       "sysctl",
+		Name:       sampleBehavior,
 		Doc:        "Kernel parameters, written to sysctl.d files and applied",
 		Placement:  behavior.NodePlacement,
 		API:        true,
@@ -89,28 +108,28 @@ var (
 		Uses:       []string{"managedfile"},
 		Methods: []Method{
 			{
-				Name:       "get",
+				Name:       methodGet,
 				Verb:       types.VerbRead,
 				HTTPMethod: "GET",
-				Route:      "/api/node/{hostname}/sysctl/{key}",
+				Route:      sampleRoute,
 				Permission: "sysctl:read",
 				Command:    "osapi client node sysctl get",
 				Doc:        "Get a kernel parameter's current value, and whether osapi manages it",
 			},
 			{
-				Name:       "update",
+				Name:       methodUpdate,
 				Verb:       types.VerbWrite,
 				HTTPMethod: "PUT",
-				Route:      "/api/node/{hostname}/sysctl/{key}",
+				Route:      sampleRoute,
 				Permission: "sysctl:write",
 				Command:    "osapi client node sysctl update",
 				Doc:        "Set a kernel parameter, manage it, and apply it",
 			},
 		},
 		Types: []Type{
-			{Name: "get", Input: "GetInput { key* }", Output: "Entry { key, value, managed }"},
+			{Name: methodGet, Input: "GetInput { key* }", Output: "Entry { key, value, managed }"},
 			{
-				Name:   "update",
+				Name:   methodUpdate,
 				Input:  "UpdateInput { key*, value* }",
 				Output: "MutationResult { key, changed }",
 			},
@@ -119,7 +138,7 @@ var (
 			{
 				Key:     "behaviors.sysctl.dir",
 				Flag:    "sysctl-dir",
-				Type:    "string",
+				Type:    typeString,
 				Default: "/etc/sysctl.d",
 			},
 		},
@@ -129,38 +148,38 @@ var (
 			Metrics:    []string{"osapi_behavior_calls_total", "osapi_behavior_duration_seconds"},
 			Attributes: []string{"osapi.behavior.name", "osapi.behavior.method"},
 			Recorded:   "key (get, update)",
-			Inputs:     map[string][]string{"get": {"key"}, "update": {"key"}},
+			Inputs:     map[string][]string{methodGet: {sampleField}, methodUpdate: {sampleField}},
 		},
 	}
 
 	sampleMethod = MethodOutput{
-		Name:       "update",
+		Name:       methodUpdate,
 		Verb:       types.VerbWrite,
 		Doc:        "Set a kernel parameter, manage it, and apply it",
 		HTTPMethod: "PUT",
-		Route:      "/api/node/{hostname}/sysctl/{key}",
+		Route:      sampleRoute,
 		Permission: "sysctl:write",
 		Command:    "osapi client node sysctl update",
 		InputType:  "UpdateInput",
 		OutputType: "MutationResult",
 		Fields: []Field{
 			{
-				Field:       "key",
-				Type:        "string",
+				Field:       sampleField,
+				Type:        typeString,
 				Required:    true,
 				Constraints: "pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$, min length 1",
 				Description: "Parameter name, such as net.ipv4.ip_forward",
 			},
 			{
 				Field:       "value",
-				Type:        "string",
+				Type:        typeString,
 				Required:    true,
 				Constraints: `pattern ^[^\r\n]*$`,
 				Description: "Value to set",
 			},
 		},
 		Results: []Result{
-			{Field: "key", Type: "string", Description: "Parameter name"},
+			{Field: sampleField, Type: typeString, Description: "Parameter name"},
 			{Field: "changed", Type: "boolean", Description: "Whether the host changed"},
 		},
 		Examples: []ExampleRow{{
@@ -171,7 +190,7 @@ var (
 	}
 
 	sampleOpenAPI = OpenAPIOutput{
-		Name: "sysctl",
+		Name: sampleBehavior,
 		YAML: "paths:\n" +
 			"  /api/node/{hostname}/sysctl/{key}:\n" +
 			"    put:\n" +
@@ -220,13 +239,13 @@ var (
 // The sample of privileges get.
 var (
 	samplePrivileges = PrivilegesOutput{
-		Name: "sysctl", Platform: "debian", RootEquivalent: true,
+		Name: sampleBehavior, Platform: "debian", RootEquivalent: true,
 		Calls: []PrivilegedCall{},
 		Steps: []PrivilegedStep{
 			{
 				Name: "sysctl apply", Doc: "Set one kernel parameter with sysctl -w",
 				Args:  []string{"key: [a-z0-9_.-]{1,255}", "value: data, at most 4096 bytes"},
-				Runs:  []string{"sysctl"},
+				Runs:  []string{sampleBehavior},
 				Needs: []string{}, Writes: []string{"/etc/sysctl.d/*"},
 				Refuses: []string{"kernel.core_pattern", "kernel.modprobe"},
 				Unit: []string{
