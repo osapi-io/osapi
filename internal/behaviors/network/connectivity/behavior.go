@@ -20,6 +20,8 @@
 
 // Package connectivity is the connectivity behavior: whether the host
 // reaches an address, by ICMP ping.
+//
+//nolint:goconst // the example data of the definition
 package connectivity
 
 import (

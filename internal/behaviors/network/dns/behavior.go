@@ -20,6 +20,8 @@
 
 // Package dns is the dns behavior: the DNS resolvers of each interface of
 // the host.
+//
+//nolint:goconst // the example data of the definition
 package dns
 
 import (

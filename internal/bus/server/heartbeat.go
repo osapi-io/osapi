@@ -67,7 +67,7 @@ func (s *Server) StartHeartbeat(
 		RegistryBucket: s.registryBucket,
 		Hostname:       hostname,
 		Version:        version,
-		Component:      "nats",
+		Component:      componentNATS,
 		Process:        process.New(),
 		Interval:       10 * time.Second,
 		Thresholds: process.ConditionThresholds{
@@ -125,8 +125,8 @@ func natsScheme(
 	t config.ServerTLS,
 ) string {
 	if t.Enabled {
-		return "tls"
+		return schemeTLS
 	}
 
-	return "nats"
+	return schemeNATS
 }
