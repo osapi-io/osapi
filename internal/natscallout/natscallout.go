@@ -179,6 +179,7 @@ func (s Service) Serve(
 		return fmt.Errorf("subscribe to %s: %w", Subject, err)
 	}
 	<-ctx.Done()
+	//nolint:errcheck // the service stops, and the connection closes the subscription
 	_ = sub.Unsubscribe()
 
 	return nil

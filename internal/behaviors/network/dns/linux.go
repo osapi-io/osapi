@@ -22,6 +22,7 @@ package dns
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
@@ -72,10 +73,14 @@ func (d *linux) Set(
 	}
 	servers, domains := in.Servers, in.SearchDomains
 	if in.OverrideDHCP && (len(servers) == 0 || len(domains) == 0) {
-		// Resolvers fails only with not found: an interface with no
-		// resolvers yet, such as one with a static address. It starts from
-		// none.
-		current, _ := d.Resolvers(ctx, in.InterfaceName)
+		// An interface with no resolvers yet, such as one with a static
+		// address, is not found, and starts from none. Another error stops
+		// the update: with no current list, the list that the input leaves
+		// out would be wiped.
+		current, err := d.Resolvers(ctx, in.InterfaceName)
+		if err != nil && !errors.Is(err, behavior.ErrNotFound) {
+			return false, err
+		}
 		if len(servers) == 0 {
 			servers = current.Servers
 		}

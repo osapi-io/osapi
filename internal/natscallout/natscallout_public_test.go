@@ -84,9 +84,13 @@ func TestCalloutPublicTestSuite(t *testing.T) {
 // SetupSuite runs a NATS server whose auth_callout sends each connection
 // but the callout user's to the service, as a NATS administrator sets one.
 func (s *CalloutPublicTestSuite) SetupSuite() {
-	s.issuer, _ = nkeys.CreateAccount()
-	issuerPub, _ := s.issuer.PublicKey()
-	s.agent, _ = nkeys.CreateUser()
+	var err error
+	s.issuer, err = nkeys.CreateAccount()
+	s.Require().NoError(err)
+	issuerPub, err := s.issuer.PublicKey()
+	s.Require().NoError(err)
+	s.agent, err = nkeys.CreateUser()
+	s.Require().NoError(err)
 	authAcc := server.NewAccount("AUTH")
 	osapiAcc := server.NewAccount("OSAPI")
 	opts := &server.Options{
@@ -117,7 +121,8 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	})
 	s.Require().NoError(nc.Connect(context.Background()))
 	s.T().Cleanup(nc.Close)
-	agentPub, _ := s.agent.PublicKey()
+	agentPub, err := s.agent.PublicKey()
+	s.Require().NoError(err)
 	svc := natscallout.Service{
 		Issuer:  s.issuer,
 		Account: "OSAPI",
@@ -156,7 +161,10 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	// before it subscribes, and a later test sets it. The server has the
 	// interest before the first connection.
 	before := srv.NumSubscriptions()
-	go func() { _ = svc.Serve(ctx, nc) }()
+	go func() {
+		//nolint:errcheck // the test ends the service with ctx, and checks what it answered
+		_ = svc.Serve(ctx, nc)
+	}()
 	s.Require().Eventually(
 		func() bool { return srv.NumSubscriptions() > before },
 		5*time.Second,
@@ -170,9 +178,12 @@ func (s *CalloutPublicTestSuite) TearDownSuite() {
 }
 
 func (s *CalloutPublicTestSuite) TestConnections() {
-	agentPub, _ := s.agent.PublicKey()
-	other, _ := nkeys.CreateUser()
-	otherPub, _ := other.PublicKey()
+	agentPub, err := s.agent.PublicKey()
+	s.Require().NoError(err)
+	other, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	otherPub, err := other.PublicKey()
+	s.Require().NoError(err)
 	sign := func(k nkeys.KeyPair) nats.SignatureHandler {
 		return func(nonce []byte) ([]byte, error) { return k.Sign(nonce) }
 	}
@@ -253,7 +264,8 @@ func (s *CalloutPublicTestSuite) TestVerifyNkey() {
 			want: "not a public key",
 		},
 		{name: "a signature that does not decode", opts: jwt.ConnectOptions{Nkey: func() string {
-			p, _ := s.agent.PublicKey()
+			p, err := s.agent.PublicKey()
+			s.Require().NoError(err)
 
 			return p
 		}(), SignedNonce: "!!!"}, want: "not signed"},
@@ -271,10 +283,14 @@ func (s *CalloutPublicTestSuite) TestVerifyNkey() {
 func request(
 	s *CalloutPublicTestSuite,
 ) []byte {
-	srvKey, _ := nkeys.CreateServer()
-	srvPub, _ := srvKey.PublicKey()
-	userKey, _ := nkeys.CreateUser()
-	userPub, _ := userKey.PublicKey()
+	srvKey, err := nkeys.CreateServer()
+	s.Require().NoError(err)
+	srvPub, err := srvKey.PublicKey()
+	s.Require().NoError(err)
+	userKey, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userPub, err := userKey.PublicKey()
+	s.Require().NoError(err)
 	rc := jwt.NewAuthorizationRequestClaims(userPub)
 	rc.UserNkey = userPub
 	rc.Server = jwt.ServerID{ID: srvPub}
@@ -285,8 +301,10 @@ func request(
 }
 
 func (s *CalloutPublicTestSuite) TestReply() {
-	issuerPub, _ := s.issuer.PublicKey()
-	publicOnly, _ := nkeys.FromPublicKey(issuerPub)
+	issuerPub, err := s.issuer.PublicKey()
+	s.Require().NoError(err)
+	publicOnly, err := nkeys.FromPublicKey(issuerPub)
+	s.Require().NoError(err)
 	allow := func(context.Context, *jwt.AuthorizationRequest) (natscallout.Decision, error) {
 		return natscallout.Decision{
 			Name: "controller", Permissions: bus.Permissions{Responses: true},

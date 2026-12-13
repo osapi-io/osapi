@@ -434,6 +434,7 @@ func token(
 	case Admin:
 		roles = []types.Role{types.RoleAdmin}
 	}
+	//nolint:errcheck // a token of a known key and roles signs with no error
 	t, _ := authtoken.New().Generate(signingKey, roles, "servertest", perms, nil)
 
 	return t
@@ -453,6 +454,7 @@ func sorted(
 	sort.SliceStable(body.Results, func(i, j int) bool {
 		return fmt.Sprint(body.Results[i]["hostname"]) < fmt.Sprint(body.Results[j]["hostname"])
 	})
+	//nolint:errcheck // the body came from JSON, so it encodes again
 	out, _ := json.Marshal(body)
 
 	return string(out)

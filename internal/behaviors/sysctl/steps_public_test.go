@@ -40,15 +40,30 @@ func TestStepsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StepsPublicTestSuite))
 }
 
+// TearDownSubTest puts back the refused patterns that a row replaced.
+func (s *StepsPublicTestSuite) TearDownSubTest() {
+	sysctl.ResetRefused()
+}
+
 // TestWrite: root checks the parameter in a conf file before it writes it,
 // also when the agent that asked skipped its own checks.
 func (s *StepsPublicTestSuite) TestWrite() {
 	tests := []struct {
 		name    string
 		content string
+		// refused, when set, replaces the refused patterns.
+		refused []string
 		wantErr string
 	}{
 		{name: "when the file sets one parameter", content: "vm.swappiness = 10\n"},
+		{
+			// refused is a deny list: a pattern that does not parse must not
+			// let a key through.
+			name:    "when a refused pattern does not parse, it refuses the key",
+			content: "vm.swappiness = 10\n",
+			refused: []string{"["},
+			wantErr: "vm.swappiness",
+		},
 		{
 			name:    "when the file keeps the value from before",
 			content: "# Before: 60\nvm.swappiness = 10\n",
@@ -111,6 +126,9 @@ func (s *StepsPublicTestSuite) TestWrite() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.refused != nil {
+				sysctl.SetRefused(tc.refused)
+			}
 			_, err := sysctl.Behavior.PrivilegedStep("write").Run(context.Background(),
 				host.Host{FS: memfs.New()}, managedfile.WriteInput{
 					Path: "/etc/sysctl.d/osapi-vm.swappiness.conf", Content: []byte(tc.content),
