@@ -20,6 +20,8 @@
 
 // Package hostname is the hostname behavior: the name of the host, and
 // setting it.
+//
+//nolint:goconst // the example data of the definition
 package hostname
 
 import (

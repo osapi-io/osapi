@@ -23,6 +23,8 @@
 // leave a file alone when it already holds what was asked, and stop managing
 // one. It is internal: other behaviors require it, such as sysctl, and call
 // its methods on the same host.
+//
+//nolint:goconst // the example data of the definition
 package managedfile
 
 import "github.com/osapi-io/osapi/internal/behavior"

@@ -19,6 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package sshkey is the sshkey behavior: the authorized SSH keys of a user.
+//
+//nolint:goconst // the example data of the definition
 package sshkey
 
 import (

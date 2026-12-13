@@ -21,6 +21,8 @@
 // Package directory is the directory behavior: it makes a directory with
 // its owner, its group and its mode, such as the state directories that
 // osapi install makes, reads one, and removes one.
+//
+//nolint:goconst // the example data of the definition
 package directory
 
 import (

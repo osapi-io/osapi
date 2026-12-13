@@ -19,6 +19,8 @@
 // DEALINGS IN THE SOFTWARE.
 
 // Package timezone is the timezone behavior: the timezone of the host.
+//
+//nolint:goconst // the example data of the definition
 package timezone
 
 import (

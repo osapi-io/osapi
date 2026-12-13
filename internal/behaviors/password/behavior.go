@@ -21,6 +21,8 @@
 // Package password is the password behavior: the password of a user, under
 // the user. It sets the password on each Linux family. The controller
 // hashes the password, so the job data and NATS have only its hash.
+//
+//nolint:goconst // the example data of the definition
 package password
 
 import (

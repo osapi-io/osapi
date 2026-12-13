@@ -193,12 +193,15 @@ func accounts(
 	return info, nil
 }
 
+// rootUser is the name of the user root.
+const rootUser = "root"
+
 // checkUser refuses the user root and each user whose ID is 0.
 func checkUser(
 	info *users.Info,
 	name string,
 ) error {
-	if u, ok := info.Passwd[name]; name == "root" || (ok && u.UID == 0) {
+	if u, ok := info.Passwd[name]; name == rootUser || (ok && u.UID == 0) {
 		return fmt.Errorf("user %s: %w", name, ErrRootUser)
 	}
 

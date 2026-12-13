@@ -23,6 +23,8 @@
 // platform, and on Linux adds and removes the ones that osapi deploys, from
 // the Object Store, into the family's local directory, then rebuilds the
 // trust store.
+//
+//nolint:goconst // the example data of the definition
 package certificate
 
 import (

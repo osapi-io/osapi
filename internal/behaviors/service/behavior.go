@@ -20,6 +20,8 @@
 
 // Package service is the service behavior: the systemd services of the
 // host.
+//
+//nolint:goconst // the example data of the definition
 package service
 
 import (

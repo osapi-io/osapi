@@ -23,6 +23,8 @@
 // password is hashed on the controller, so the job data and
 // NATS have only its hash. The password behavior, under the user, sets the
 // password of a user that exists.
+//
+//nolint:goconst // the example data of the definition
 package user
 
 import (

@@ -38,9 +38,12 @@ const Name = "process"
 // signal: a PID below 2, a kernel thread, or a process of osapi.
 var ErrRefused = errors.New("the signal step refuses this process")
 
+// sigTerm is the name of SIGTERM, the signal that asks a process to stop.
+const sigTerm = "TERM"
+
 // signals are the signals that the step sends, by name without SIG.
 var signals = map[string]syscall.Signal{
-	"TERM": syscall.SIGTERM, "KILL": syscall.SIGKILL, "HUP": syscall.SIGHUP,
+	sigTerm: syscall.SIGTERM, "KILL": syscall.SIGKILL, "HUP": syscall.SIGHUP,
 	"INT": syscall.SIGINT, "USR1": syscall.SIGUSR1, "USR2": syscall.SIGUSR2,
 }
 
