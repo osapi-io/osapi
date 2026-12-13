@@ -445,13 +445,15 @@ func controllerKey(
 }
 
 func keyRotationScenarios() []scenario {
-	// failedJobs lists the failed jobs of each target of the controller. A
-	// run on a different target of the same controller adds failed jobs of
-	// its own, so the run finds its job by the user that the job asked for,
-	// which has the run's stamp. The limit is the API's maximum, so that the
-	// other runs' jobs do not push the run's own job off the page.
-	failedJobs := []string{
-		"client", "job", "list", "--status", "failed", "--limit", "100", "--json",
+	// notFoundJobs lists the jobs of each target of the controller that
+	// ended not_found: a read of an item that the host does not have, as the
+	// run's job is. The list is newest first. A run on a different target of
+	// the same controller adds such jobs of its own, so the run finds its job
+	// by the user that the job asked for, which has the run's stamp. The
+	// limit is the API's maximum, so that the other runs' jobs do not push
+	// the run's own job off the page.
+	notFoundJobs := []string{
+		"client", "job", "list", "--status", "not_found", "--limit", "100", "--json",
 	}
 	nosuch := "osapi-nosuch-{stamp}"
 	ownJob := "items[operation.data.name=" + nosuch + "].id"
@@ -626,7 +628,7 @@ func keyRotationScenarios() []scenario {
 			writeOp: "CONTROLLER_KEY_ROTATE",
 			steps: []step{
 				{
-					name:  "a job that fails on the agent",
+					name:  "a read of a user that the host does not have",
 					fails: true,
 					cli: []string{
 						"client",
@@ -641,12 +643,12 @@ func keyRotationScenarios() []scenario {
 					},
 				},
 				{
-					name:    "the job list has the failed job",
+					name:    "the job list has the job, which ended not_found",
 					wait:    15 * time.Second,
 					pause:   time.Second,
-					cli:     failedJobs,
+					cli:     notFoundJobs,
 					checks:  []check{{path: ownJob, op: "nonempty"}},
-					capture: map[string]string{"failed": ownJob},
+					capture: map[string]string{"job": ownJob},
 				},
 				{
 					name:    "start the first rotation",
@@ -666,25 +668,25 @@ func keyRotationScenarios() []scenario {
 					check{path: "current", op: "==", want: "{second}"}),
 				{
 					name: "the job that a retired key signed reads",
-					cli:  []string{"client", "job", "get", "--id", "{failed}", "--json"},
+					cli:  []string{"client", "job", "get", "--id", "{job}", "--json"},
 					checks: []check{
-						{path: "status", op: "==", want: "failed"},
+						{path: "status", op: "==", want: "not_found"},
 						{path: "operation.type", op: "nonempty"},
 					},
 				},
 				{
-					name: "the failed list shows the job, and no job it cannot read",
-					cli:  failedJobs,
+					name: "the list shows the job, and no job it cannot read",
+					cli:  notFoundJobs,
 					checks: []check{
-						{path: "items[*].id", op: "has", want: "{failed}"},
+						{path: "items[*].id", op: "has", want: "{job}"},
 						{path: "items[*].error", op: "absent", want: "cannot be read"},
 					},
 				},
 			},
 			cleanup: []step{
 				{
-					name: "delete the failed job",
-					cli:  []string{"client", "job", "delete", "--id", "{failed}"},
+					name: "delete the job",
+					cli:  []string{"client", "job", "delete", "--id", "{job}"},
 				},
 			},
 		},
@@ -1201,7 +1203,7 @@ func jobScenarios() []scenario {
 			},
 		},
 		{
-			name:             "a job's life: a failed job, its retry and delete, and a drained agent",
+			name:             "a job's life: a job that ended not_found, its retry and delete, and a drained agent",
 			writeOp:          "JOB_LIFE",
 			fixture:          true,
 			fixtureAutoAdmit: true,
@@ -1209,7 +1211,7 @@ func jobScenarios() []scenario {
 				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
 				ready("the agent is Ready"),
 				{
-					name:  "a job that fails on the agent",
+					name:  "a read of a user that the host does not have",
 					on:    onFixture,
 					fails: true,
 					cli: []string{
@@ -1226,23 +1228,23 @@ func jobScenarios() []scenario {
 					checks: []check{{path: "!all", op: "contains", want: "not found"}},
 				},
 				{
-					name:    "the job list has the failed job",
+					name:    "the job list has the job, which ended not_found",
 					on:      onFixture,
 					wait:    15 * time.Second,
 					pause:   time.Second,
-					cli:     []string{"client", "job", "list", "--status", "failed", "--json"},
+					cli:     []string{"client", "job", "list", "--status", "not_found", "--json"},
 					checks:  []check{{path: "items[0].id", op: "nonempty"}},
-					capture: map[string]string{"failed": "items[0].id"},
+					capture: map[string]string{"job": "items[0].id"},
 				},
 				{
-					name: "the failed job is failed", on: onFixture,
-					cli:    []string{"client", "job", "get", "--id", "{failed}", "--json"},
-					checks: []check{{path: "status", op: "==", want: "failed"}},
+					name: "the job is not_found", on: onFixture,
+					cli:    []string{"client", "job", "get", "--id", "{job}", "--json"},
+					checks: []check{{path: "status", op: "==", want: "not_found"}},
 				},
 				{
-					name: "retry the failed job", on: onFixture,
-					cli:     []string{"client", "job", "retry", "--id", "{failed}", "--json"},
-					checks:  []check{{path: "job_id", op: "!=", want: "{failed}"}},
+					name: "retry the job", on: onFixture,
+					cli:     []string{"client", "job", "retry", "--id", "{job}", "--json"},
+					checks:  []check{{path: "job_id", op: "!=", want: "{job}"}},
 					capture: map[string]string{"retried": "job_id"},
 				},
 				{
@@ -1251,18 +1253,18 @@ func jobScenarios() []scenario {
 					wait:   15 * time.Second,
 					pause:  time.Second,
 					cli:    []string{"client", "job", "get", "--id", "{retried}", "--json"},
-					checks: []check{{path: "status", op: "==", want: "failed"}},
+					checks: []check{{path: "status", op: "==", want: "not_found"}},
 				},
 				{
-					name: "delete the failed job",
+					name: "delete the job",
 					on:   onFixture,
-					cli:  []string{"client", "job", "delete", "--id", "{failed}"},
+					cli:  []string{"client", "job", "delete", "--id", "{job}"},
 				},
 				{
 					name:  "the deleted job is gone",
 					on:    onFixture,
 					fails: true,
-					cli:   []string{"client", "job", "get", "--id", "{failed}", "--json"},
+					cli:   []string{"client", "job", "get", "--id", "{job}", "--json"},
 				},
 				{
 					name: "drain the agent",
