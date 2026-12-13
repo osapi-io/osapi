@@ -22,6 +22,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
@@ -93,13 +94,21 @@ func WriteErrorJSON(
 	_, _ = fmt.Fprintln(w, string(out))
 }
 
-// ExitCode is the process exit code for err: 2 for a usage error, 1 for any
-// other failure.
+// ExitCode is the process exit code for err: 2 for a usage error, the code
+// of the kind of the error of a privileged step, and 1 for any other
+// failure.
 func ExitCode(
 	err error,
 ) int {
 	if IsUsageError(err) {
 		return ExitUsage
+	}
+	// The end of the run of a privileged step names its exit code, which
+	// tells the broker the kind of the error. No other error does: the
+	// ExitCode of a program that failed is not the code of osapi.
+	var step interface{ StepExitCode() int }
+	if errors.As(err, &step) {
+		return step.StepExitCode()
 	}
 
 	return ExitError

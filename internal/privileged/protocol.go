@@ -106,6 +106,10 @@ type Response struct {
 	Exit   int             `json:"exit"`
 	Output json.RawMessage `json:"output,omitempty"`
 	Error  string          `json:"error,omitempty"`
+	// Kind is the kind of the error of a step that failed, such as invalid
+	// or not_found, from the exit code of its run, so that the client wraps
+	// the error of behavior again. Empty for an error of no kind.
+	Kind string `json:"kind,omitempty"`
 	// Truncated is true when the call or the step wrote more than
 	// MaxOutput bytes, and the broker dropped the rest.
 	Truncated bool `json:"truncated,omitempty"`

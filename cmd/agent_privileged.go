@@ -22,6 +22,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -132,10 +133,11 @@ var agentPrivilegedRunCmd = &cobra.Command{
 			return nil
 		}
 		// The broker passes the standard error to the agent as the error of
-		// the step, so it is the bare error, with no mark of the terminal.
+		// the step, so it is the bare error, with no mark of the terminal,
+		// and the exit code to the agent as the kind of the error.
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), err)
 
-		return clicommand.Fail()
+		return errors.Join(clicommand.Fail(), privileged.StepFailed(err))
 	},
 }
 
