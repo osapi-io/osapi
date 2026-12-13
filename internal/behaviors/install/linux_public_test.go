@@ -477,6 +477,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	deployed := map[string]string{}
 	traced := map[string]string{}
 	tracedTLS := map[string]string{}
+	tracedAll := map[string]string{}
 	tests := []updateRow{
 		{
 			name: "when the host is new, it makes and starts each component in order",
@@ -819,6 +820,25 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"        enabled: true\n        exporter: otlp\n"+
 					"        otlp_endpoint: collector.example.com:4317\n")
 				s.NotContains(traced[install.AgentConfig], "tls:")
+			},
+		},
+		{
+			name: "when a host gets each component with a tracing endpoint, each config sends its traces there",
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				changed: map[string]bool{"file.deploy": true}, deployed: tracedAll,
+			},
+			in: install.UpdateInput{
+				Components: all, Binary: bin, URL: "https://ops.example.com",
+				Join: "nats://hub:4222", Tracing: "hub.example.com:4317", TracingTLS: true,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				for _, path := range []string{
+					install.NATSConfig, install.ControllerConfig, install.AgentConfig,
+				} {
+					s.Contains(tracedAll[path], "otlp_endpoint: hub.example.com:4317\n")
+				}
 			},
 		},
 		{

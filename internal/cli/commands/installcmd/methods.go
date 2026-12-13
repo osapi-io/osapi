@@ -82,6 +82,8 @@ func Install(
 	servers, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
 		Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
 		Restart: in.Restart, URL: in.URL,
+		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
+		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 	})
 	if err != nil {
 		return output(servers, nil), err

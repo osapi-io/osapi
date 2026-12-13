@@ -53,10 +53,11 @@ var Group = command.Register(command.Define(
 			"and sets the owner and the mode of each config on each run. A second run\n"+
 			"changes only what drifted, and restarts a component only when its\n"+
 			"unit, its config or this binary changed. To upgrade, replace the binary\n"+
-			"and run it again. --tracing is the OTLP endpoint, host:port, that the\n"+
-			"agent sends its traces to, and --tracing-tls, --tracing-server-name and\n"+
-			"--tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls\n"+
-			"of the config of the agent has them. --dry-run prints each step that it would\n"+
+			"and run it again. --tracing is the OTLP endpoint, host:port, that NATS,\n"+
+			"the controller and the agent send their traces to, and --tracing-tls,\n"+
+			"--tracing-server-name and --tracing-ca-file are the TLS of that\n"+
+			"connection, as telemetry.tracing.tls of the config of each component\n"+
+			"has them. --dry-run prints each step that it would\n"+
 			"change, and changes nothing.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).

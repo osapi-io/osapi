@@ -231,6 +231,7 @@ func agentDirs() []dir {
 // default.
 func natsConfig(
 	url string,
+	t tracing,
 ) fileItem {
 	server := map[string]any{"store_dir": NATSStoreDir, "key_dir": NATSKeyDir}
 	if u := natsURL(url); u != "" {
@@ -238,7 +239,7 @@ func natsConfig(
 		server["host"] = "0.0.0.0"
 	}
 	// Maps of strings marshal with no error.
-	out, _ := yaml.Marshal(map[string]any{"nats": map[string]any{"server": server}})
+	out, _ := yaml.Marshal(t.into(map[string]any{"nats": map[string]any{"server": server}}))
 
 	return fileItem{
 		path: NATSConfig, body: comment(out), mode: "0600",
@@ -264,11 +265,12 @@ func natsURL(
 }
 
 // controllerConfig is the config of the controller: its key directory, the
-// URL where a person reaches its API and its UI, TLS for an https URL, and
-// with the credentials of NATS, the paths of each copy.
+// URL where a person reaches its API and its UI, TLS for an https URL, with
+// the credentials of NATS, the paths of each copy, and the tracing of t.
 func controllerConfig(
 	creds bool,
 	url string,
+	t tracing,
 ) fileItem {
 	join := map[string]any{}
 	controller := map[string]any{"pki": map[string]any{"key_dir": ControllerKeyDir}}
@@ -304,7 +306,7 @@ func controllerConfig(
 	if len(join) > 0 {
 		controller["join"] = join
 	}
-	out, _ := yaml.Marshal(map[string]any{"controller": controller})
+	out, _ := yaml.Marshal(t.into(map[string]any{"controller": controller}))
 
 	return fileItem{
 		path: ControllerConfig, body: comment(out), mode: "0600",
@@ -312,7 +314,7 @@ func controllerConfig(
 	}
 }
 
-// tracing is where an agent sends its traces: the OTLP endpoint, and the
+// tracing is where a component sends its traces: the OTLP endpoint, and the
 // TLS of the connection, as telemetry.tracing of its config has them.
 type tracing struct {
 	endpoint   string
@@ -321,12 +323,36 @@ type tracing struct {
 	caFile     string
 }
 
-// tracing is the tracing of the new config of the agent of in.
+// tracing is the tracing of the new config of each component of in.
 func (in UpdateInput) tracing() tracing {
 	return tracing{
 		endpoint: in.Tracing, tls: in.TracingTLS,
 		serverName: in.TracingServerName, caFile: in.TracingCAFile,
 	}
+}
+
+// into adds telemetry.tracing of t to cfg, the config of a component, when
+// t has an endpoint, and gives cfg.
+func (t tracing) into(
+	cfg map[string]any,
+) map[string]any {
+	if t.endpoint == "" {
+		return cfg
+	}
+	trace := map[string]any{"enabled": true, "exporter": "otlp", "otlp_endpoint": t.endpoint}
+	if t.tls || t.serverName != "" || t.caFile != "" {
+		tls := map[string]any{"enabled": t.tls}
+		if t.serverName != "" {
+			tls["server_name"] = t.serverName
+		}
+		if t.caFile != "" {
+			tls["ca_file"] = t.caFile
+		}
+		trace["tls"] = tls
+	}
+	cfg["telemetry"] = map[string]any{"tracing": trace}
+
+	return cfg
 }
 
 // agentConfig is the config of an agent that joins: the join string, the
@@ -342,21 +368,7 @@ func agentConfig(
 	if len(labels) > 0 {
 		agent["labels"] = labels
 	}
-	cfg := map[string]any{"agent": agent}
-	if t.endpoint != "" {
-		trace := map[string]any{"enabled": true, "exporter": "otlp", "otlp_endpoint": t.endpoint}
-		if t.tls || t.serverName != "" || t.caFile != "" {
-			tls := map[string]any{"enabled": t.tls}
-			if t.serverName != "" {
-				tls["server_name"] = t.serverName
-			}
-			if t.caFile != "" {
-				tls["ca_file"] = t.caFile
-			}
-			trace["tls"] = tls
-		}
-		cfg["telemetry"] = map[string]any{"tracing": trace}
-	}
+	cfg := t.into(map[string]any{"agent": agent})
 	out, _ := yaml.Marshal(cfg)
 
 	return fileItem{

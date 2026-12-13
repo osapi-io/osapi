@@ -52,10 +52,11 @@ with no osapi.
 
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as
-`privileged: [sysctl, hostname]`. `tracing` of the file is where each new agent
-sends its traces, with the keys of `telemetry.tracing` of the config of an
-agent: `otlp_endpoint`, and `tls` with `enabled`, `server_name` and `ca_file`, a
-PEM certificate on each host to trust besides the roots of the system:
+`privileged: [sysctl, hostname]`. `tracing` of the file is where NATS, the
+controller and each agent send their traces, in a new config of each, with the
+keys of `telemetry.tracing` of the config of a component: `otlp_endpoint`, and
+`tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate on each
+host to trust besides the roots of the system:
 
 ```yaml
 tracing:
