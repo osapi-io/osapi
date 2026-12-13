@@ -86,6 +86,22 @@ const (
 	SystemCredsFile        = "system.creds"
 )
 
+// The seeds of the operator and of its account, and the signing keys of
+// the agents and of the joins.
+const (
+	operatorSeedFile = "operator.nk"
+	accountSeedFile  = "account.nk"
+	agentSigningFile = "agent-signing.nk"
+	joinSigningFile  = "join-signing.nk"
+)
+
+// The operator and the controller: the names of their keys, and the owners
+// of the files that a create writes.
+const (
+	nameOperator   = "operator"
+	nameController = "controller"
+)
+
 // ControllerKeySigningKeyFile is the scoped signing key of the credential
 // for one use with which a controller on a different host from NATS sends
 // its key to NATS: its template is bus.ControllerKeyPermissions of the
@@ -106,7 +122,7 @@ var (
 	}
 	OperatorFiles = []string{
 		"setup.creds", "controller.creds", "agent.creds", SystemCredsFile, "resolver.conf",
-		"operator.nk", "account.nk", AccountPubFile, "agent-signing.nk", "join-signing.nk",
+		operatorSeedFile, accountSeedFile, AccountPubFile, agentSigningFile, joinSigningFile,
 		ControllerKeySigningKeyFile, AccountJWTFile, OperatorSigningKeyFile,
 		SystemSigningKeyFile, OsapiConfig,
 	}
@@ -314,10 +330,10 @@ func UpdateOperator(
 		name string
 		to   *nkeys.KeyPair
 	}{
-		{"operator.nk", &k.operator},
-		{"account.nk", &k.account},
-		{"agent-signing.nk", &k.agent},
-		{"join-signing.nk", &k.join},
+		{operatorSeedFile, &k.operator},
+		{accountSeedFile, &k.account},
+		{agentSigningFile, &k.agent},
+		{joinSigningFile, &k.join},
 	} {
 		seed, err := fs.ReadFile(filepath.Join(dir, f.name))
 		if err != nil {
@@ -393,14 +409,14 @@ func writeOperator(
 ) (Result, error) {
 	operator, account, agentKey, joinKey := k.operator, k.account, k.agent, k.join
 	pubs, err := publicKeys(map[string]nkeys.KeyPair{
-		"operator": operator, "account": account, "agent signing": agentKey,
+		nameOperator: operator, "account": account, "agent signing": agentKey,
 		"join signing": joinKey, "operator signing": k.operatorSigning,
 		"system signing": k.systemSigning, "controller key signing": k.controllerKey,
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	opPub, acctPub := pubs["operator"], pubs["account"]
+	opPub, acctPub := pubs[nameOperator], pubs["account"]
 	sysPub := k.systemPub
 	perms, err := rolePermissions(
 		append([]bus.Role{bus.RoleJoin}, staticRoles...), namespace, cfg)
@@ -455,14 +471,14 @@ func writeOperator(
 	for _, c := range []struct {
 		name   string
 		claims jwt.Claims
-	}{{"operator", oc}, {"system account", sc}, {"account", ac}} {
+	}{{nameOperator, oc}, {"system account", sc}, {"account", ac}} {
 		token, err := c.claims.Encode(operator)
 		if err != nil {
 			return Result{}, fmt.Errorf("sign the JWT of the %s: %w", c.name, err)
 		}
 		jwts[c.name] = token
 	}
-	opJWT, sysJWT, acctJWT := jwts["operator"], jwts["system account"], jwts["account"]
+	opJWT, sysJWT, acctJWT := jwts[nameOperator], jwts["system account"], jwts["account"]
 
 	resolver := fmt.Sprintf(
 		"# The operator of osapi, for a NATS server in operator mode.\n"+
@@ -497,12 +513,12 @@ func writeOperator(
 	if err != nil {
 		return Result{}, err
 	}
-	if err := r.write(ctx, fs, dir, "controller", SystemCredsFile, sysCreds); err != nil {
+	if err := r.write(ctx, fs, dir, nameController, SystemCredsFile, sysCreds); err != nil {
 		return Result{}, err
 	}
 	seeds, err := seedsOf(map[string]nkeys.KeyPair{
-		"operator.nk": operator, "account.nk": account, "agent-signing.nk": agentKey,
-		"join-signing.nk": joinKey, OperatorSigningKeyFile: k.operatorSigning,
+		operatorSeedFile: operator, accountSeedFile: account, agentSigningFile: agentKey,
+		joinSigningFile: joinKey, OperatorSigningKeyFile: k.operatorSigning,
 		SystemSigningKeyFile: k.systemSigning, ControllerKeySigningKeyFile: k.controllerKey,
 	})
 	if err != nil {
@@ -513,17 +529,17 @@ func writeOperator(
 		data       []byte
 	}{
 		{"server", "resolver.conf", []byte(resolver)},
-		{"operator", "operator.nk", seeds["operator.nk"]},
-		{"operator", "account.nk", seeds["account.nk"]},
+		{nameOperator, operatorSeedFile, seeds[operatorSeedFile]},
+		{nameOperator, accountSeedFile, seeds[accountSeedFile]},
 		// The account's public key, which the controller reads when
 		// controller.join.account is empty: it is not secret.
-		{"controller", AccountPubFile, []byte(acctPub)},
-		{"controller", "agent-signing.nk", seeds["agent-signing.nk"]},
-		{"controller", "join-signing.nk", seeds["join-signing.nk"]},
-		{"controller", ControllerKeySigningKeyFile, seeds[ControllerKeySigningKeyFile]},
-		{"controller", AccountJWTFile, []byte(acctJWT)},
-		{"controller", OperatorSigningKeyFile, seeds[OperatorSigningKeyFile]},
-		{"operator", SystemSigningKeyFile, seeds[SystemSigningKeyFile]},
+		{nameController, AccountPubFile, []byte(acctPub)},
+		{nameController, agentSigningFile, seeds[agentSigningFile]},
+		{nameController, joinSigningFile, seeds[joinSigningFile]},
+		{nameController, ControllerKeySigningKeyFile, seeds[ControllerKeySigningKeyFile]},
+		{nameController, AccountJWTFile, []byte(acctJWT)},
+		{nameController, OperatorSigningKeyFile, seeds[OperatorSigningKeyFile]},
+		{nameOperator, SystemSigningKeyFile, seeds[SystemSigningKeyFile]},
 	} {
 		if err := r.write(ctx, fs, dir, f.role, f.name, f.data); err != nil {
 			return Result{}, err
@@ -539,8 +555,8 @@ func writeOperator(
 			"    revocation:\n      account_jwt_file: %s\n      operator_signing_key_file: %s\n      system_creds_file: %s\n"+
 			"agent:\n  nats:\n    auth:\n      type: creds\n      creds_file: %s\n",
 		filepath.Join(dir, "resolver.conf"), filepath.Join(dir, "setup.creds"),
-		filepath.Join(dir, "controller.creds"), filepath.Join(dir, "agent-signing.nk"),
-		filepath.Join(dir, "join-signing.nk"), filepath.Join(dir, ControllerKeySigningKeyFile),
+		filepath.Join(dir, "controller.creds"), filepath.Join(dir, agentSigningFile),
+		filepath.Join(dir, joinSigningFile), filepath.Join(dir, ControllerKeySigningKeyFile),
 		acctPub,
 		filepath.Join(dir, AccountJWTFile), filepath.Join(dir, OperatorSigningKeyFile),
 		filepath.Join(dir, SystemCredsFile),

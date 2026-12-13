@@ -52,6 +52,12 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The kinds of routing of a subject: to a host, or to a label.
+const (
+	routeHost  = "host"
+	routeLabel = "label"
+)
+
 var (
 	// JobsQueryPrefix is the subject hierarchy prefix for query operations.
 	JobsQueryPrefix = "jobs.query"
@@ -144,10 +150,10 @@ func ParseSubject(
 	case len(remaining) == 1 && (remaining[0] == AnyHost || remaining[0] == BroadcastHost):
 		// [ns.]jobs.{type}._any or _all
 		hostname = remaining[0]
-	case len(remaining) == 2 && remaining[0] == "host":
+	case len(remaining) == 2 && remaining[0] == routeHost:
 		// [ns.]jobs.{type}.host.{hostname}
 		hostname = remaining[1]
-	case len(remaining) >= 3 && remaining[0] == "label":
+	case len(remaining) >= 3 && remaining[0] == routeLabel:
 		// [ns.]jobs.{type}.label.{key}.{value...}
 		key := remaining[1]
 		value := strings.Join(remaining[2:], ".")
@@ -183,9 +189,9 @@ func ParseTarget(
 		return target, "", ""
 	case strings.Contains(target, ":"):
 		parts := strings.SplitN(target, ":", 2)
-		return "label", parts[0], parts[1]
+		return routeLabel, parts[0], parts[1]
 	default:
-		return "host", target, ""
+		return routeHost, target, ""
 	}
 }
 
@@ -199,7 +205,7 @@ func BuildSubjectFromTarget(
 	switch rt {
 	case AnyHost, BroadcastHost:
 		return fmt.Sprintf("%s.%s", prefix, rt)
-	case "label":
+	case routeLabel:
 		return fmt.Sprintf("%s.label.%s.%s", prefix, key, value)
 	default: // "host"
 		return fmt.Sprintf("%s.host.%s", prefix, SanitizeHostname(key))
@@ -249,7 +255,7 @@ func ExpectedAgentHostnames(
 		switch routingType {
 		case BroadcastHost:
 			hostnames = append(hostnames, agents[i].Hostname)
-		case "label":
+		case routeLabel:
 			if agentVal, ok := agents[i].Labels[key]; ok {
 				if agentVal == value || strings.HasPrefix(agentVal, value+".") {
 					hostnames = append(hostnames, agents[i].Hostname)
@@ -279,7 +285,7 @@ func Recipients(
 			if agentCanReceiveJobs(a.State) {
 				out = append(out, a)
 			}
-		case "label":
+		case routeLabel:
 			if v, ok := a.Labels[key]; ok && agentCanReceiveJobs(a.State) &&
 				(v == value || strings.HasPrefix(v, value+".")) {
 				out = append(out, a)
