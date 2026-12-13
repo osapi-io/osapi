@@ -318,7 +318,9 @@ func Print(
 	traceID string,
 ) {
 	var r Result
+	//nolint:errcheck // out is decoded JSON, which encodes again
 	data, _ := json.Marshal(out)
+	//nolint:errcheck // a body that is not a Result gives no job ID
 	_ = json.Unmarshal(data, &r)
 
 	cli.PrintJobID(r.JobID)

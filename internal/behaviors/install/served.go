@@ -55,6 +55,7 @@ func (p served) Install(
 		if err := p.stage(ctx, in.Object); err != nil {
 			return Result{}, err
 		}
+		//nolint:errcheck // the next stage writes over a binary that stays
 		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
 	}
 	si := stepInputOf(in)

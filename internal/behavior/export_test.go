@@ -67,3 +67,19 @@ func SetNowFn(
 func ResetNowFn() {
 	now = time.Now
 }
+
+// SetRootOnlyReads replaces the paths that only root can read.
+func SetRootOnlyReads(
+	paths []string,
+) {
+	RootOnlyReads = paths
+}
+
+// ResetRootOnlyReads puts back what SetRootOnlyReads replaced.
+func ResetRootOnlyReads() {
+	RootOnlyReads = origRootOnlyReads
+}
+
+// origRootOnlyReads is the list of the package, which ResetRootOnlyReads
+// puts back.
+var origRootOnlyReads = RootOnlyReads

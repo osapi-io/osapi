@@ -107,6 +107,7 @@ func Setup(
 		return nil, nil, err
 	}
 	namespace := cfg.Agent.NATS.Namespace
+	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
 	timeout, _ := time.ParseDuration(cfg.Controller.API.JobTimeout)
 
 	conn, err := client.Connect(
@@ -163,6 +164,7 @@ func Setup(
 	)
 	facts.agent = a
 	a.SetSubComponents(subComponents(cfg))
+	//nolint:errcheck // the config check parses it, and an empty value is zero: the default
 	delay, _ := time.ParseDuration(cfg.Agent.Pending.RescueAfter)
 	// The agent starts and stops the units of the rescue, which run as root,
 	// only through the broker, as calls of netconfig.

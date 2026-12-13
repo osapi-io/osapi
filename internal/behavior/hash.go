@@ -81,6 +81,7 @@ func DeclarationsHash() string {
 		}
 		all = append(all, d)
 	}
+	//nolint:errcheck // the declarations are strings, lists and flags, which marshal
 	data, _ := json.Marshal(all)
 	sum := sha256.Sum256(data)
 

@@ -91,7 +91,8 @@ func (s *ICMPPublicTestSuite) TestListenEcho() {
 			}
 			msg := tc.request
 			if msg == nil {
-				msg, _ = (&icmp.Message{Type: request, Body: &icmp.Echo{Seq: 7}}).Marshal(nil)
+				msg, err = (&icmp.Message{Type: request, Body: &icmp.Echo{Seq: 7}}).Marshal(nil)
+				s.Require().NoError(err)
 			}
 
 			_, err = c.WriteTo(msg, &net.UDPAddr{IP: net.ParseIP(tc.to)})

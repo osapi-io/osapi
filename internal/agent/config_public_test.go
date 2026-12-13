@@ -367,6 +367,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Require().NoError(s.appFs.MkdirAll(keyDir, 0o700))
+			//nolint:errcheck // the first row has no version file to remove
 			_ = s.appFs.Remove(versionFile)
 			if tt.taken != "" {
 				s.Require().NoError(avfs.WriteFile(s.appFs, versionFile, []byte(tt.taken), 0o640))

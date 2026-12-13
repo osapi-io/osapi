@@ -134,15 +134,18 @@ func SetMeterProvider(
 ) {
 	meter := mp.Meter("osapi-behavior")
 	i := &meters{}
+	//nolint:errcheck // an instrument with a valid name does not fail
 	i.calls, _ = meter.Int64Counter(
 		instruments.BehaviorCalls.Name,
 		metric.WithDescription(instruments.BehaviorCalls.Doc),
 	)
+	//nolint:errcheck // an instrument with a valid name does not fail
 	i.duration, _ = meter.Float64Histogram(
 		instruments.BehaviorDuration.Name,
 		metric.WithDescription(instruments.BehaviorDuration.Doc),
 		metric.WithUnit(instruments.BehaviorDuration.Unit),
 	)
+	//nolint:errcheck // an instrument with a valid name does not fail
 	i.changes, _ = meter.Int64Counter(
 		instruments.BehaviorChanges.Name,
 		metric.WithDescription(instruments.BehaviorChanges.Doc),

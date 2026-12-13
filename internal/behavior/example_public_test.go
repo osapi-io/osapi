@@ -467,9 +467,11 @@ func ExamplePlatform() {
 	// The agent puts the behavior's settings in the host it passes.
 	h := host.Host{Settings: motd.CurrentSettings()}
 
+	//nolint:errcheck // debian has a provider of motd
 	p, _ := motd.Provider("debian", h)
 	fmt.Println(p.(*motdFile).path)
 
+	//nolint:errcheck // fedora has no provider, which the example prints
 	p, _ = motd.Provider("fedora", h)
 	fmt.Println(p == nil)
 

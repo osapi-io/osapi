@@ -262,6 +262,7 @@ func (a *Agent) startEnrollmentListener(
 	go func() {
 		defer a.wg.Done()
 		<-ctx.Done()
+		//nolint:errcheck // the closed connection ends the subscription too
 		_ = sub.Unsubscribe()
 	}()
 }
