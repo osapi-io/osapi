@@ -92,4 +92,5 @@ type Key struct {
 	KeyID       string `json:"key_id,omitempty"      doc:"The ID of a secret key: the first 16 hex digits of its SHA-256."                                                                                                                                    label:"Key ID"`
 	Keys        int    `json:"keys,omitempty"        doc:"The number of keys in a vault's key file. More than one is a rotation that did not finish: rotate again."                                                                                 table:"-"`
 	Admit       string `json:"admit,omitempty"       doc:"The command that admits this machine, for the agent's key."                                                                                                                               table:"-" label:"To admit"`
+	MachineID   string `json:"machine_id,omitempty"  doc:"The machine ID of this machine, which its admission and the Cluster spec name, for the agent's key."                                                                                      table:"-" label:"Machine ID"`
 }

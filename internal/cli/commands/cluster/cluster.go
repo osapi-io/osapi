@@ -68,13 +68,20 @@ var Group = command.Register(command.Define(
 			"such as a Mac under launchd: apply installs nothing there, needs no\n"+
 			"agent and no sudo there, and makes the tokens with the binary and the\n"+
 			"config of external.\n"+
-			"It prints the URL and the admin token.").
+			"Then it enables install on each host with an agent, with osapi agent\n"+
+			"privileged enable, and reads the machine ID of the agent with osapi pki\n"+
+			"key get. It uploads the binary of each platform to the object store as\n"+
+			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
+			"controller with the admin token. A host with external is in the spec\n"+
+			"as external, with no machine ID. It prints the URL, the admin token\n"+
+			"and the revision of the spec.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
 		Fails("no cluster file", ApplyInput{}).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
-			"agent joins").
+			"agent joins, and the routes of the object store and of the Cluster spec audit "+
+			"each write").
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
