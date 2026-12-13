@@ -15646,6 +15646,9 @@ components:
         changed:
           description: Whether the step changed the host, or would change it in a read
           type: boolean
+        fingerprint:
+          description: 'For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content'
+          type: string
         item:
           description: What the step acts on, such as nats or /etc/osapi/nats.yaml
           type: string
@@ -15712,6 +15715,20 @@ components:
           type: boolean
           x-oapi-codegen-extra-tags:
             validate: omitempty
+        nats_auth:
+          description: 'For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. A secret: a reference, secret://<vault>/<key>, or the value.'
+          format: password
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+          x-osapi-secret: true
+        nats_ca:
+          description: 'For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts'
+          maxLength: 16384
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=16384
         nats_keys:
           additionalProperties:
             type: string
@@ -15720,6 +15737,14 @@ components:
           type: object
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=256
+        nats_url:
+          description: 'For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222'
+          format: uri
+          maxLength: 2048
+          pattern: ^nats://\|startswith=tls://
+          type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,url,startswith=nats://|startswith=tls://,max=2048
         object:
           description: The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
           maxLength: 255
@@ -15747,6 +15772,14 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required_with=Object,omitempty,sha256_hex
+        signing_key:
+          description: 'For a host of the controller with no NATS: the key that signs and checks each token of the API. A secret: a reference, secret://<vault>/<key>, or the value.'
+          format: password
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+          x-osapi-secret: true
         tracing:
           description: The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent
           maxLength: 255
@@ -15779,6 +15812,14 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: omitempty,http_url
+        vault_key:
+          description: 'For a host of the controller with no NATS: the key of the default vault of the controller. A secret: a reference, secret://<vault>/<key>, or the value.'
+          format: password
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
+          x-osapi-secret: true
       required:
         - components
         - binary

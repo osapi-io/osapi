@@ -94,6 +94,11 @@ func steps() []behavior.Option {
 			Data("nats_keys", 32768).
 			Data("controller_keys", 32768).
 			Data("agent_keys", 32768).
+			Data("nats_auth", 65536).Secret().
+			Data("vault_key", 8192).Secret().
+			Data("signing_key", 8192).Secret().
+			Data("nats_url", 2048).
+			Data("nats_ca", 16384).
 			Writes("*").
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
@@ -177,6 +182,13 @@ type UpdateStepInput struct {
 	// controller and of the agent, as NATSKeys has those of NATS.
 	ControllerKeys []string `json:"controller_keys,omitempty"`
 	AgentKeys      []string `json:"agent_keys,omitempty"`
+	// NATSAuth, VaultKey and SigningKey are the secrets of a host of the
+	// controller with no NATS, and NATSURL and NATSCA its NATS.
+	NATSAuth   string `json:"nats_auth,omitempty"`
+	VaultKey   string `json:"vault_key,omitempty"`
+	SigningKey string `json:"signing_key,omitempty"`
+	NATSURL    string `json:"nats_url,omitempty"`
+	NATSCA     string `json:"nats_ca,omitempty"`
 	// Later restarts the agent after the step, when the agent of the host
 	// runs the install, so that the agent writes the result of its job
 	// first.
@@ -232,6 +244,8 @@ func stepInputOf(
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 		Labels: pairs(in.Labels), Managed: in.Managed, NATSKeys: pairs(in.NATSKeys),
 		ControllerKeys: pairs(in.ControllerKeys), AgentKeys: pairs(in.AgentKeys),
+		NATSAuth: in.NATSAuth.Reveal(), VaultKey: in.VaultKey.Reveal(),
+		SigningKey: in.SigningKey.Reveal(), NATSURL: in.NATSURL, NATSCA: in.NATSCA,
 	}
 }
 
@@ -276,6 +290,8 @@ func (in UpdateStepInput) update() UpdateInput {
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 		Labels: unpairs(in.Labels), Managed: in.Managed, NATSKeys: unpairs(in.NATSKeys),
 		ControllerKeys: unpairs(in.ControllerKeys), AgentKeys: unpairs(in.AgentKeys),
+		NATSAuth: secret.Value(in.NATSAuth), VaultKey: secret.Value(in.VaultKey),
+		SigningKey: secret.Value(in.SigningKey), NATSURL: in.NATSURL, NATSCA: in.NATSCA,
 	}
 }
 

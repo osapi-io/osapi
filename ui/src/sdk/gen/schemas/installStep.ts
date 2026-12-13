@@ -10,6 +10,8 @@ export interface InstallStep {
   behavior: string;
   /** Whether the step changed the host, or would change it in a read */
   changed: boolean;
+  /** For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content */
+  fingerprint?: string;
   /** What the step acts on, such as nats or /etc/osapi/nats.yaml */
   item: string;
   /** Its method, such as create */

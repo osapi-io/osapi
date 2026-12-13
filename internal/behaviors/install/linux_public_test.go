@@ -54,6 +54,7 @@ import (
 	sysctlmocks "github.com/osapi-io/osapi/internal/behaviors/sysctl/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
 )
@@ -1351,6 +1352,173 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(got, "        auth:\n            type: operator\n")
 				s.Contains(got, "        port: 4224\n")
 				s.NotContains(got, "4223")
+			},
+		},
+		{
+			name: "when a host of the controller has no NATS, it writes the secrets of the input " +
+				"with their fingerprints only, and connects the controller to the NATS of the URL",
+			host: host{ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSAuth: secret.Value(`{"controller.creds":"creds-of-the-controller",` +
+					`"agent-signing.nk":"seed-of-the-agents"}`),
+				VaultKey:   "key-of-the-vault",
+				SigningKey: "key-of-the-tokens",
+				NATSURL:    "tls://nats.example.com:4222",
+				NATSCA:     "PEM of NATS",
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				creds := "/var/lib/osapi/controller/nats-auth/controller.creds"
+				s.Equal("creds-of-the-controller", deployed[creds])
+				s.Equal("osapi-controller:osapi-admin 0640", deployed[creds+"#owner"])
+				s.Equal("seed-of-the-agents",
+					deployed["/var/lib/osapi/controller/nats-auth/agent-signing.nk"])
+				s.Equal("key-of-the-vault", deployed[config.DefaultVaultKeyFile])
+				s.Equal("key-of-the-tokens", deployed["/var/lib/osapi/controller/pki/signing.key"])
+				s.Equal("PEM of NATS", deployed["/var/lib/osapi/controller/pki/nats-ca.pem"])
+				got := deployed[install.ControllerConfig]
+				s.Contains(got, "        urls:\n            - tls://nats.example.com:4222\n")
+				s.Contains(got, "            ca_file: /var/lib/osapi/controller/pki/nats-ca.pem\n"+
+					"            enabled: true\n")
+				s.Contains(got, "creds_file: /var/lib/osapi/controller/nats-auth/controller.creds")
+				sum := sha256.Sum256([]byte("creds-of-the-controller"))
+				var fingerprints []string
+				for _, st := range r.Steps {
+					s.NotContains(st.Item, "creds-of-the-controller")
+					if st.Item == creds {
+						fingerprints = append(fingerprints, st.Fingerprint)
+					}
+				}
+				s.Equal([]string{hex.EncodeToString(sum[:])[:16]}, fingerprints)
+			},
+		},
+		{
+			name: "when the NATS URL of a host with no NATS is nats:// with no CA, the " +
+				"controller has no TLS and no ca_file",
+			host: host{ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSAuth: `{"controller.creds":"c"}`, NATSURL: "nats://nats.example.com",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				got := deployed[install.ControllerConfig]
+				s.Contains(got, "            - nats://nats.example.com\n")
+				s.Contains(got, "        tls:\n            enabled: false\n")
+				s.NotContains(got, "ca_file")
+			},
+		},
+		{
+			name: "when the credentials of the input are not a JSON object, it is an invalid input",
+			host: host{ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, NATSAuth: "creds",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "nats_auth is not a JSON object of files")
+			},
+		},
+		{
+			name: "when the credentials of the input have a file that is not of nats-auth, it is " +
+				"an invalid input",
+			host: host{ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSAuth: `{"controller.creds":"c","../../etc/shadow":"x"}`,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(
+					err,
+					"nats_auth has ../../etc/shadow, which is no file of nats-auth",
+				)
+				s.NotContains([]string(*got), "file.deploy:/etc/shadow")
+			},
+		},
+		{
+			name: "when the credentials of the input have no credentials of the controller, it is " +
+				"an invalid input",
+			host: host{ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSAuth: `{"agent-signing.nk":"x"}`,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "nats_auth has no controller.creds")
+			},
+		},
+		{
+			name: "when a secret of the input cannot be written, it is the error",
+			host: host{
+				ping: "0 2147483647",
+				fail: map[string]error{"file.deploy:" + config.DefaultVaultKeyFile: errBoom},
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, VaultKey: "k",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the credentials of the input cannot be written, it is the error",
+			host: host{
+				ping: "0 2147483647",
+				fail: map[string]error{
+					"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds": errBoom,
+				},
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the signing key of the input cannot be written, it is the error",
+			host: host{
+				ping: "0 2147483647",
+				fail: map[string]error{
+					"file.deploy:/var/lib/osapi/controller/pki/signing.key": errBoom,
+				},
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, SigningKey: "k",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the certificate of NATS cannot be written, it is the error",
+			host: host{
+				ping: "0 2147483647",
+				fail: map[string]error{
+					"file.deploy:/var/lib/osapi/controller/pki/nats-ca.pem": errBoom,
+				},
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the NATS URL does not parse, its rule refuses it",
+			host: host{ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+				NATSURL: "tls://nats.example.com:x",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "nats_url: is not valid (rule url)")
 			},
 		},
 		{

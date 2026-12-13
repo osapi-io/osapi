@@ -164,12 +164,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### InstallStep
 
-| Field      | Type     | Description                                                      |
-| ---------- | -------- | ---------------------------------------------------------------- |
-| `Behavior` | `string` | The behavior, such as service.                                   |
-| `Changed`  | `bool`   | Whether the step changed the host, or would change it in a read. |
-| `Item`     | `string` | What the step acts on, such as nats or /etc/osapi/nats.yaml.     |
-| `Method`   | `string` | Its method, such as create.                                      |
+| Field         | Type     | Description                                                                                       |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `Behavior`    | `string` | The behavior, such as service.                                                                    |
+| `Changed`     | `bool`   | Whether the step changed the host, or would change it in a read.                                  |
+| `Fingerprint` | `string` | For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content. |
+| `Item`        | `string` | What the step acts on, such as nats or /etc/osapi/nats.yaml.                                      |
+| `Method`      | `string` | Its method, such as create.                                                                       |
 
 ### InstallUpdateInput
 
@@ -182,16 +183,21 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Join`              | `string`            | The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value. |
 | `Labels`            | `map[string]string` | The labels of the host in the config of the agent, at most five; the install removes each other label.                                                                                                                                  |
 | `Managed`           | `bool`              | The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none.                                                  |
+| `NATSAuth`          | `string`            | For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. A secret: a reference, secret://<vault>/<key>, or the value.                   |
+| `NATSCa`            | `string`            | For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts.                                                                                                                                      |
 | `NATSKeys`          | `map[string]string` | With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text.                                                                                                                              |
+| `NATSURL`           | `string`            | For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222.                                                                                                                      |
 | `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
 | `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker; the list stays as it is when empty.                                                                                                                                               |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |
 | `SHA256`            | `string`            | The SHA-256 of the object, which the install checks as root before the copy; give it with object.                                                                                                                                       |
+| `SigningKey`        | `string`            | For a host of the controller with no NATS: the key that signs and checks each token of the API. A secret: a reference, secret://<vault>/<key>, or the value.                                                                            |
 | `Tracing`           | `string`            | The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent.                                                                                  |
 | `TracingCaFile`     | `string`            | A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the config of each component, as tracing.                                                                                                    |
 | `TracingServerName` | `string`            | The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the config of each component, as tracing.                                                                                              |
 | `TracingTls`        | `bool`              | Send the traces with TLS: telemetry.tracing.tls.enabled in the config of each component, as tracing.                                                                                                                                    |
 | `URL`               | `string`            | Where a person reaches the API and the UI of the controller, in the new config of the controller.                                                                                                                                       |
+| `VaultKey`          | `string`            | For a host of the controller with no NATS: the key of the default vault of the controller. A secret: a reference, secret://<vault>/<key>, or the value.                                                                                 |
 
 ### Part
 

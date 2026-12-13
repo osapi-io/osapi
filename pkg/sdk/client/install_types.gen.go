@@ -37,6 +37,10 @@ type InstallStep struct {
 	// Whether the step changed the host, or would change it in a read.
 	Changed bool `json:"changed"`
 
+	// For a file of a secret: the first 16 hex digits of the SHA-256 of its
+	// content, never the content.
+	Fingerprint string `json:"fingerprint,omitempty"`
+
 	// What the step acts on, such as nats or /etc/osapi/nats.yaml.
 	Item string `json:"item"`
 
