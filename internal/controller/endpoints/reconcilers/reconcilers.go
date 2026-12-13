@@ -111,7 +111,7 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Post[RunInput, struct{}]("run").
 		AdminOnly().
 		Fails("a name over 64 characters", RunInput{Name: long}).
-		Fails("a key over 1024 characters", RunInput{Name: "hostname", Body: RunRequest{Key: strings.Repeat("a", 1025)}}).
+		Fails("a key over 1024 characters", RunInput{Name: sampleReconciler, Body: RunRequest{Key: strings.Repeat("a", 1025)}}).
 		Status(http.StatusNoContent).
 		Handle(Run).
 		Action("run").

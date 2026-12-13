@@ -88,7 +88,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--vault default").
 		Prints(sampleList).
 		Example("--vault default --json").
-		Fails("a vault name that is not letters, digits, - or _", ListInput{Vault: "a.b"}).
+		Fails("a vault name that is not letters, digits, - or _", ListInput{Vault: invalidName}).
 		Fails("a vault name over 64 characters", ListInput{Vault: long(65)}).
 		Errors(noVault404),
 	endpoint.Get[GetInput, Info]("get").
@@ -103,10 +103,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--vault default --key registry-token").
 		Prints(sampleInfo).
 		Example("--vault default --key registry-token --json").
-		Fails("a vault name that is not letters, digits, - or _", GetInput{Vault: "a.b", Key: "k"}).
+		Fails("a vault name that is not letters, digits, - or _", GetInput{Vault: invalidName, Key: "k"}).
 		Fails("a vault name over 64 characters", GetInput{Vault: long(65), Key: "k"}).
-		Fails("a key that is not letters, digits, - or _", GetInput{Vault: "default", Key: "a.b"}).
-		Fails("a key over 128 characters", GetInput{Vault: "default", Key: long(129)}).
+		Fails("a key that is not letters, digits, - or _", GetInput{Vault: sampleVault, Key: invalidName}).
+		Fails("a key over 128 characters", GetInput{Vault: sampleVault, Key: long(129)}).
 		Errors(noVault404, endpoint.NotFound(ErrNoKey, "The vault has no key with that name.")),
 	endpoint.Get[RevealInput, Value]("reveal").
 		Handle(Reveal).
@@ -129,10 +129,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--vault default --key registry-token").
 		Prints(sampleValue).
 		Example("--vault default --key registry-token --json").
-		Fails("a vault name that is not letters, digits, - or _", RevealInput{Vault: "a.b", Key: "k"}).
+		Fails("a vault name that is not letters, digits, - or _", RevealInput{Vault: invalidName, Key: "k"}).
 		Fails("a vault name over 64 characters", RevealInput{Vault: long(65), Key: "k"}).
-		Fails("a key that is not letters, digits, - or _", RevealInput{Vault: "default", Key: "a.b"}).
-		Fails("a key over 128 characters", RevealInput{Vault: "default", Key: long(129)}).
+		Fails("a key that is not letters, digits, - or _", RevealInput{Vault: sampleVault, Key: invalidName}).
+		Fails("a key over 128 characters", RevealInput{Vault: sampleVault, Key: long(129)}).
 		Errors(noVault404, endpoint.NotFound(ErrNoKey, "The vault has no key with that name.")),
 	endpoint.Post[CreateInput, Info]("create").
 		Handle(Create).
@@ -154,15 +154,15 @@ var Group = endpoint.Register(endpoint.Define(
 			"Read the value from standard input").
 		Prints(sampleCreate).
 		Check("client secret get", "--vault default --key registry-token",
-			"vault", "default", "key", "registry-token", "version", "{out.version}", "value", command.Absent).
+			"vault", sampleVault, "key", sampleKey, "version", "{out.version}", "value", command.Absent).
 		Check("client secret reveal", "--vault default --key registry-token", "value", "int-cli-value").
-		Fails("no key", CreateInput{Vault: "default", Body: CreateRequest{Value: "v"}}).
-		Fails("no value", CreateInput{Vault: "default", Body: CreateRequest{Key: "k"}}).
-		Fails("a value over 64 KiB", CreateInput{Vault: "default", Body: create("k", 65537)}).
-		Fails("a vault name that is not letters, digits, - or _", CreateInput{Vault: "a.b", Body: create("k", 1)}).
+		Fails("no key", CreateInput{Vault: sampleVault, Body: CreateRequest{Value: "v"}}).
+		Fails("no value", CreateInput{Vault: sampleVault, Body: CreateRequest{Key: "k"}}).
+		Fails("a value over 64 KiB", CreateInput{Vault: sampleVault, Body: create("k", 65537)}).
+		Fails("a vault name that is not letters, digits, - or _", CreateInput{Vault: invalidName, Body: create("k", 1)}).
 		Fails("a vault name over 64 characters", CreateInput{Vault: long(65), Body: create("k", 1)}).
-		Fails("a key that is not letters, digits, - or _", CreateInput{Vault: "default", Body: create("a.b", 1)}).
-		Fails("a key over 128 characters", CreateInput{Vault: "default", Body: create(long(129), 1)}).
+		Fails("a key that is not letters, digits, - or _", CreateInput{Vault: sampleVault, Body: create(invalidName, 1)}).
+		Fails("a key over 128 characters", CreateInput{Vault: sampleVault, Body: create(long(129), 1)}).
 		Errors(
 			noVault404,
 			endpoint.Conflict(ErrExists,
@@ -185,14 +185,14 @@ var Group = endpoint.Register(endpoint.Define(
 			"Read the value from standard input").
 		Prints(sampleUpdate).
 		Check("client secret get", "--vault default --key registry-token",
-			"vault", "default", "key", "registry-token", "version", "{out.version}", "value", command.Absent).
+			"vault", sampleVault, "key", sampleKey, "version", "{out.version}", "value", command.Absent).
 		Check("client secret reveal", "--vault default --key registry-token", "value", "int-cli-value").
-		Fails("no value", UpdateInput{Vault: "default", Key: "k"}).
-		Fails("a value over 64 KiB", UpdateInput{Vault: "default", Key: "k", Body: body(65537)}).
-		Fails("a vault name that is not letters, digits, - or _", UpdateInput{Vault: "a.b", Key: "k", Body: body(1)}).
+		Fails("no value", UpdateInput{Vault: sampleVault, Key: "k"}).
+		Fails("a value over 64 KiB", UpdateInput{Vault: sampleVault, Key: "k", Body: body(65537)}).
+		Fails("a vault name that is not letters, digits, - or _", UpdateInput{Vault: invalidName, Key: "k", Body: body(1)}).
 		Fails("a vault name over 64 characters", UpdateInput{Vault: long(65), Key: "k", Body: body(1)}).
-		Fails("a key that is not letters, digits, - or _", UpdateInput{Vault: "default", Key: "a.b", Body: body(1)}).
-		Fails("a key over 128 characters", UpdateInput{Vault: "default", Key: long(129), Body: body(1)}).
+		Fails("a key that is not letters, digits, - or _", UpdateInput{Vault: sampleVault, Key: invalidName, Body: body(1)}).
+		Fails("a key over 128 characters", UpdateInput{Vault: sampleVault, Key: long(129), Body: body(1)}).
 		Errors(noVault404, endpoint.NotFound(ErrNoKey, "The vault has no key with that name. Create it with POST.")),
 	endpoint.Delete[DeleteInput, struct{}]("delete").
 		Handle(Delete).
@@ -206,10 +206,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Delete a key from a vault", "").
 		Example("--vault default --key registry-token").
 		CheckFails("client secret get", "--vault default --key registry-token", "not_found").
-		Fails("a vault name that is not letters, digits, - or _", DeleteInput{Vault: "a.b", Key: "k"}).
+		Fails("a vault name that is not letters, digits, - or _", DeleteInput{Vault: invalidName, Key: "k"}).
 		Fails("a vault name over 64 characters", DeleteInput{Vault: long(65), Key: "k"}).
-		Fails("a key that is not letters, digits, - or _", DeleteInput{Vault: "default", Key: "a.b"}).
-		Fails("a key over 128 characters", DeleteInput{Vault: "default", Key: long(129)}).
+		Fails("a key that is not letters, digits, - or _", DeleteInput{Vault: sampleVault, Key: invalidName}).
+		Fails("a key over 128 characters", DeleteInput{Vault: sampleVault, Key: long(129)}).
 		Errors(noVault404, endpoint.NotFound(ErrNoKey, "The vault has no key with that name.")),
 ))
 
