@@ -68,6 +68,7 @@ func Leaks(
 	for _, e := range entries {
 		// An entry marshals with no error. A piece has no character that
 		// JSON escapes.
+		//nolint:errcheck // an entry always marshals
 		b, _ := json.Marshal(e)
 		if leaks(string(b), pieces) {
 			out = append(out, fmt.Sprintf("the entry %s of %s", e.Action, e.Target))

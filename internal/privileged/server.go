@@ -150,6 +150,7 @@ func (s *Server) handle(
 	go func() {
 		// The agent sends nothing more: a byte, the end of the connection
 		// or an error ends the run.
+		//nolint:errcheck // a byte, the end of the connection or an error ends the run
 		_, _ = br.ReadByte()
 		cancel(errClosed)
 	}()
@@ -354,6 +355,7 @@ func (s *Server) step(
 		return refuse("send the input type that behavior.Privileged declares for the step",
 			"%v", err)
 	}
+	//nolint:errcheck // the record of a step is strings, numbers and bools
 	record, _ := json.Marshal(g.Step.Record(in))
 	entry.Input = string(record)
 	if err := g.Step.Check(in); err != nil {

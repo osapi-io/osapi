@@ -124,6 +124,7 @@ func WriteDSL(
 		}
 		written[name] = true
 	}
+	//nolint:errcheck // a directory that is not there has no stale page
 	entries, _ := hostFS.ReadDir(dir)
 	for _, e := range entries {
 		if written[e.Name()] || !strings.HasSuffix(e.Name(), ".md") {
@@ -134,6 +135,7 @@ func WriteDSL(
 			path,
 		); err == nil &&
 			strings.Contains(string(data), guide.Generated) {
+			//nolint:errcheck // a stale page that stays is written over at the next run
 			_ = hostFS.Remove(path)
 		}
 	}
@@ -196,6 +198,7 @@ func WriteReference(
 	for _, dir := range referenceDirs {
 		top := filepath.Join(root, dir)
 		var folders []string
+		//nolint:errcheck // the walk func returns nil for each path, so WalkDir does too
 		_ = filepath.WalkDir(
 			top,
 			func(path string, e fs.DirEntry, err error) error {
@@ -208,6 +211,7 @@ func WriteReference(
 					return nil
 				}
 				if e.Name() == categoryFile && filepath.Dir(path) != top {
+					//nolint:errcheck // a stale page that stays is written over at the next run
 					_ = hostFS.Remove(path)
 
 					return nil
@@ -216,6 +220,7 @@ func WriteReference(
 					path,
 				); err == nil &&
 					strings.Contains(string(data), guide.Generated) {
+					//nolint:errcheck // a stale page that stays is written over at the next run
 					_ = hostFS.Remove(path)
 				}
 
@@ -225,6 +230,7 @@ func WriteReference(
 		// The walk lists a folder before the folders in it, so the last
 		// is removed first; a folder that is not empty stays.
 		for i := len(folders) - 1; i > 0; i-- {
+			//nolint:errcheck // a folder that is not empty stays
 			_ = hostFS.Remove(folders[i])
 		}
 	}

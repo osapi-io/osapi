@@ -416,6 +416,7 @@ func Capture(
 	done := make(chan string)
 	go func() {
 		var buf strings.Builder
+		//nolint:errcheck // a short copy shows in the output
 		_, _ = io.Copy(&buf, r)
 		done <- buf.String()
 	}()
