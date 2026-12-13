@@ -455,10 +455,11 @@ agents. The state bucket holds a record of the rotation at the key
    to the `ttl` of the jobs bucket, or longer, to keep each job readable until
    NATS deletes it.
 1. At its next heartbeat, each agent reads the record. The key that signed it is
-   the next key that the agent has. Thus the agent makes the next key its
-   controller key, in `enrolled-controller.pub`, and keeps the old key as the
-   previous key. The previous key still verifies the jobs that the old key
-   signed before the switch.
+   the next key that the agent has, which a rotation record that the current key
+   signed named. Thus the agent makes the next key its controller key, in
+   `enrolled-controller.pub`, and keeps the old key as the previous key. The
+   previous key still verifies the jobs that the old key signed before the
+   switch.
 
 The NATS server follows the same record, with the same rules, every 10 seconds.
 It keeps the controller's key as `controller.pub` and the next key as
@@ -484,11 +485,18 @@ takes the key only in operator mode, and only when these are true:
   credential in `controller-key.used` in `nats.server.key_dir` until it expires.
   It keeps the ID before it takes the key, and refuses when it cannot keep it.
 
-NATS then keeps the key as `controller.pub`, and removes a `controller.next.pub`
-of an earlier controller. The audit entry `controller_key.take` has the
-fingerprint of the key and the machine of the controller. NATS refuses each
-other sender, and its reply says why. It answers only on the inbox of the user
-of the credential, and answers nothing to a request with no credential.
+NATS then keeps the key as the next key, `controller.next.pub`, in place of a
+next key that it had, and keeps `controller.pub`. The controller moves to the
+key through the rotation of the controller's key: its current key signs the
+record of the rotation to the key, and NATS and each agent follow it. The key
+can come before the record. NATS keeps it while no signed record names a
+rotation, for at most one hour, then drops it. A record that names a different
+next key replaces it. A taken key becomes the current key only after a rotation
+record that the current key signs names it. The audit entry
+`controller_key.take` has the fingerprint of the key and the machine of the
+controller. NATS refuses each other sender, and its reply says why. It answers
+only on the inbox of the user of the credential, and answers nothing to a
+request with no credential.
 
 `osapi client pki key get` (`GET /api/pki/key`) shows the rotation: the current
 key, the next key, when the controller switches at the latest, and each agent

@@ -310,7 +310,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				reply := s.send(cfg, user, file, key)
 				s.Empty(reply.Error)
 				s.Equal(pki.FingerprintOf(key), reply.Fingerprint)
-				data, err := os.ReadFile(config.NATSControllerKey(keyDir))
+				data, err := os.ReadFile(config.NATSControllerNextKey(keyDir))
 				s.Require().NoError(err)
 				s.Equal(keyPEM(key), data)
 				s.Equal("the credential sent a key already", s.send(cfg, user, file, key).Error)
@@ -353,7 +353,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 					NoError(nc.Publish(bus.ControllerKeySubject(cfg.Server.Namespace), []byte("{}")))
 				s.Require().NoError(nc.Flush())
 				s.Never(func() bool {
-					_, err := os.Stat(config.NATSControllerKey(keyDir))
+					_, err := os.Stat(config.NATSControllerNextKey(keyDir))
 					return err == nil
 				}, 300*time.Millisecond, 20*time.Millisecond)
 			},
@@ -389,7 +389,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				s.Require().NoError(nc.Flush())
 				_, err = sub.NextMsg(300 * time.Millisecond)
 				s.ErrorIs(err, nats.ErrTimeout)
-				s.NoFileExists(config.NATSControllerKey(keyDir))
+				s.NoFileExists(config.NATSControllerNextKey(keyDir))
 			},
 		},
 		{
@@ -399,7 +399,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				s.Require().NoError(err)
 				s.Equal("the server takes a controller key only in operator mode",
 					s.send(cfg, user, "", key).Error)
-				s.NoFileExists(config.NATSControllerKey(keyDir))
+				s.NoFileExists(config.NATSControllerNextKey(keyDir))
 			},
 		},
 	}

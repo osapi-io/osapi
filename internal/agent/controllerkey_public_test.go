@@ -175,6 +175,9 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				next, nextPriv := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, keyFile(next), 0o644))
+				// A rotation record that the current key signed named next.
+				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath+".endorsed",
+					[]byte(pki.FingerprintOf(next)), 0o644))
 				rec := pki.ControllerKeyRecord{Serial: 2, Current: next, Previous: current}
 				rec.Sign(nextPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
@@ -209,6 +212,8 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			setup: func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
 				next, nextPriv := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
+				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath+".endorsed",
+					[]byte(pki.FingerprintOf(next)), 0o644))
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnRemove))
 				rec := pki.ControllerKeyRecord{Serial: 2, Current: next, Previous: current}
 				rec.Sign(nextPriv)
