@@ -306,8 +306,14 @@ func lookupUser(
 	if err != nil {
 		return ids{}, fmt.Errorf("look up %s: %w", name, err)
 	}
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
+	uid, err := strconv.Atoi(u.Uid)
+	if err != nil {
+		return ids{}, fmt.Errorf("the uid of %s: %w", name, err)
+	}
+	gid, err := strconv.Atoi(u.Gid)
+	if err != nil {
+		return ids{}, fmt.Errorf("the gid of %s: %w", name, err)
+	}
 
 	return ids{uid, gid}, nil
 }
@@ -331,6 +337,7 @@ func stopProcess(
 		err = cmd.Wait()
 		close(done)
 	}()
+	//nolint:errcheck // a process that ended refuses the signal, and done tells the end
 	_ = cmd.Process.Signal(syscall.SIGTERM)
 	select {
 	case <-done:
@@ -341,6 +348,7 @@ func stopProcess(
 	case <-time.After(shutdownTimeout):
 		fmt.Fprintf(os.Stderr, "%s did not stop %s after SIGTERM: the suite kills it\n",
 			strings.Join(cmd.Args[1:3], " "), shutdownTimeout)
+		//nolint:errcheck // a process that ended refuses the kill, and done tells the end
 		_ = cmd.Process.Kill()
 		<-done
 	}
@@ -453,6 +461,7 @@ func printAgentJournal() {
 	if !installed {
 		return
 	}
+	//nolint:errcheck // this report of a failure prints what the journal gives
 	out, _ := exec.Command("journalctl", "-u", "osapi-nats", "-u", "osapi-controller",
 		"-u", "osapi-agent", "-u", "osapi-privileged@*",
 		"--no-pager", "--since", fmt.Sprintf("@%d", installedAt.Unix())).CombinedOutput()

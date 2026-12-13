@@ -45,6 +45,7 @@ func (s *BehaviorSmokeSuite) rawResults(
 	var body struct {
 		Results []map[string]any `json:"results"`
 	}
+	//nolint:errcheck // a refusal can print no JSON, and then it has no rows
 	_ = parseJSON(stdout, &body)
 
 	return code, stderr, body.Results

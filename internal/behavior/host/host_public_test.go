@@ -419,8 +419,10 @@ func (s *HostPublicTestSuite) TestBuilder() {
 				store := shared(&n, nil)
 				h := host.Host{Platform: "debian"}
 
-				_, _ = host.Build(needs("a", store), h)
-				_, _ = host.Build(needs("b", store), h)
+				_, err := host.Build(needs("a", store), h)
+				s.Require().NoError(err)
+				_, err = host.Build(needs("b", store), h)
+				s.Require().NoError(err)
 
 				s.Equal(2, n)
 			},

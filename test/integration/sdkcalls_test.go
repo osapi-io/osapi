@@ -124,6 +124,7 @@ func sdkCalls() (map[string]sdkCall, error) {
 // repoRootDir is the root of the repository, from this package's
 // directory, which go test runs in.
 func repoRootDir() string {
+	//nolint:errcheck // Abs fails only when the working directory does not read
 	dir, _ := filepath.Abs(filepath.Join("..", ".."))
 
 	return dir

@@ -514,8 +514,12 @@ func (s *BehaviorSmokeSuite) readBackProblem(
 func readBackWant(
 	rb behavior.ReadBack,
 ) map[string]any {
+	// The want of a read back is JSON data, which marshals and unmarshals
+	// again.
+	//nolint:errcheck // see above
 	raw, _ := json.Marshal(rb.Want)
 	var all map[string]any
+	//nolint:errcheck // see above
 	_ = json.Unmarshal(raw, &all)
 	names := rb.Fields
 	if len(names) == 0 {

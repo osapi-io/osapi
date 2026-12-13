@@ -97,6 +97,7 @@ func startSpecProxy(
 	}
 	p.listeners = append(p.listeners, l)
 	go func() {
+		//nolint:errcheck // Serve ends with an error when the test closes the listener
 		_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if sdkMode {
 				p.replay(w, r, true)
@@ -121,6 +122,7 @@ func startSpecProxy(
 	unchecked := httputil.NewSingleHostReverseProxy(target)
 	unchecked.Transport = recorder
 	go func() {
+		//nolint:errcheck // Serve ends with an error when the test closes the listener
 		_ = http.Serve(direct, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if sdkMode {
 				p.replay(w, r, false)
@@ -142,7 +144,10 @@ func (p *specProxy) checkRequest(
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		return
 	}
-	body, _ := io.ReadAll(r.Body)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		p.add("%s %s: read the body: %v", r.Method, r.URL.Path, err)
+	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
 
 	route, params, err := p.router.FindRoute(r)

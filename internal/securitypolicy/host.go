@@ -83,6 +83,7 @@ func Mode(
 	ctx context.Context,
 	fs avfs.VFS,
 ) string {
+	//nolint:errcheck // a host that gohai cannot read is Absent
 	info, _ := readSELinux(ctx, fs)
 	switch {
 	case info.Status != "enabled":
@@ -121,11 +122,13 @@ func readAppArmor(
 }
 
 // AppArmorEnabled is whether AppArmor is enabled on the host of fs, from
-// the apparmor fact of gohai.
+// the apparmor fact of gohai. A host where gohai cannot read AppArmor does
+// not have it enabled.
 func AppArmorEnabled(
 	ctx context.Context,
 	fs avfs.VFS,
 ) bool {
+	//nolint:errcheck // see above
 	info, _ := readAppArmor(ctx, fs)
 
 	return info.Status == "enabled"
