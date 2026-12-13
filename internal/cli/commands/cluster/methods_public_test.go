@@ -63,6 +63,10 @@ type MethodsPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	api      *controllerAPI
+	// dialed are the addresses that a run connected to over SSH.
+	dialed []string
+	// local is the fake host of the shell of this computer.
+	local *fakeHost
 }
 
 // controllerAPI is the API of the controller of a test, over TLS and over
@@ -264,6 +268,7 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 func (s *MethodsPublicTestSuite) TearDownTest() {
 	cluster.ResetWait()
 	cluster.ResetLookupHost()
+	cluster.ResetLocal()
 	otel.SetTracerProvider(s.previous)
 	s.api.tls.Close()
 	s.api.plain.Close()
@@ -466,6 +471,13 @@ func (s *MethodsPublicTestSuite) deps(
 	}
 	s.Require().NoError(fs.WriteFile("/home/alice/cluster.yaml", []byte(file), 0o600))
 
+	// The shell of this computer is the fake host s.local.
+	s.dialed = nil
+	s.local = &fakeHost{stdin: map[string]string{}, address: "local", cert: s.api.fingerprint}
+	lsh := mocks.NewMockShell(ctrl)
+	lsh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(s.local.run).AnyTimes()
+	cluster.SetLocal(lsh)
+
 	return cluster.Deps{
 		FS:   fs,
 		Home: "/home/alice",
@@ -478,6 +490,7 @@ func (s *MethodsPublicTestSuite) deps(
 			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
 			s.Equal("alice", user)
+			s.dialed = append(s.dialed, address)
 			h := hosts[address]
 			h.stdin = map[string]string{}
 			h.via, h.key, h.sshAgent = via, string(key), ag
@@ -1454,22 +1467,20 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			name: "when the host of the controller runs osapi itself, apply installs nothing " +
 				"there, makes the tokens with its binary and its config, and writes it in the spec as external",
 			file: externalFile,
-			hosts: map[string]*fakeHost{
-				"hub.example.com": {},
-				"192.0.2.11":      {},
-			},
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal("admin-token", out.Token)
 				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
 				s.Equal(cluster.HostInstalled, out.Hosts[1].State)
+				// osapi of the hub runs on this computer, with no SSH.
 				s.Equal([]string{
 					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller token generate " +
 						"--roles admin --subject osapi-cluster-apply --json",
 					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller join token create " +
 						"--uses 1 --expires 10m --json",
 					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml pki cert get --name api --json",
-				}, hosts["hub.example.com"].got)
+				}, s.local.got)
+				s.Equal([]string{"192.0.2.11"}, s.dialed)
 				install := "sudo -n /usr/local/bin/osapi install --agent --join -"
 				s.Equal("tls://nats.example.com:4222?token=t", hosts["192.0.2.11"].stdin[install])
 				// The external host has no agent, so no machine ID and no
@@ -1483,6 +1494,26 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					External: true,
 				}, s.api.spec.Hosts[0])
 				s.Equal(machineID("192.0.2.11"), s.api.spec.Hosts[1].MachineID)
+			},
+		},
+		{
+			name: "when the host of the controller runs osapi itself, apply pins the certificate " +
+				"that this computer reports, and sets the labels of an agent",
+			file: externalFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"old": "x"},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.local.got,
+					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml pki cert get --name api --json")
+				s.Contains(s.api.puts, "192.0.2.11")
+				s.Equal([]string{"192.0.2.11"}, s.dialed)
 			},
 		},
 		{
@@ -2277,6 +2308,41 @@ func (s *MethodsPublicTestSuite) TestSign() {
 				got[e.Name()] = fmt.Sprintf("%s %04o", data, info.Mode().Perm())
 			}
 			tc.validateFunc(got, stderr.String(), err)
+		})
+	}
+}
+
+// TestQuote runs the command line of quote through the shell of this
+// computer: each word reaches the program as it is, and no word runs.
+func (s *MethodsPublicTestSuite) TestQuote() {
+	dir := s.T().TempDir()
+	keep := dir + "/y"
+	tests := []struct {
+		name  string
+		words []string
+	}{
+		{
+			name: "when words have spaces, quotes, a substitution, a semicolon, a backquote, " +
+				"a tilde or an assignment, each reaches the program as it is",
+			words: []string{
+				"a b", "it's", "$(touch " + dir + "/x)", "x;rm " + keep,
+				"`touch " + dir + "/z`", "", "--name=a'b", "~/x", "A=1", "'", "''",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Require().NoError(os.WriteFile(keep, nil, 0o600))
+			res, err := cluster.Local.Run(s.T().Context(),
+				cluster.Quote(append([]string{"printf", `%s\n`}, tc.words...)), nil)
+			s.Require().NoError(err)
+			s.Equal(0, res.Code)
+			s.Equal(strings.Join(tc.words, "\n")+"\n", string(res.Stdout))
+			for _, name := range []string{"x", "z"} {
+				s.NoFileExists(dir + "/" + name)
+			}
+			s.FileExists(keep)
 		})
 	}
 }

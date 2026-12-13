@@ -63,11 +63,12 @@ var Group = command.Register(command.Define(
 			"run, and so does an agent that has neither the name nor an address of\n"+
 			"its host. For an\n"+
 			"https URL, it trusts only the certificate whose fingerprint the host\n"+
-			"of the controller reports over SSH, so a self-signed one works. A\n"+
-			"host of the controller with external runs osapi itself,\n"+
-			"such as a Mac under launchd: apply installs nothing there, needs no\n"+
-			"agent and no sudo there, and makes the tokens with the binary and the\n"+
-			"config of external.\n"+
+			"of the controller reports, so a self-signed one works. A host of the\n"+
+			"controller with external runs osapi itself on the computer that runs\n"+
+			"apply, such as the Mac of a lab under launchd: run apply there. apply\n"+
+			"installs nothing there and connects to it with no SSH. It makes the\n"+
+			"tokens on this computer, with the binary and the config of external.\n"+
+			"Thus the user of ssh is the user of the other hosts only.\n"+
 			"Then it enables install on each host with an agent, with osapi agent\n"+
 			"privileged enable, and reads the machine ID of the agent with osapi pki\n"+
 			"key get. It uploads the binary of each platform to the object store as\n"+
