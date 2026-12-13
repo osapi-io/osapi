@@ -55,7 +55,7 @@ func (c Part) Valid() bool {
 
 // UpdateInput is what osapi install puts on the host.
 type UpdateInput struct {
-	Components        []Part            `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                     telemetry:"attr"`
+	Components        []Part            `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                                 telemetry:"attr"`
 	Binary            string            `json:"binary"                        validate:"required,startswith=/"                        doc:"The absolute path of the osapi binary that each unit runs"`
 	Join              secret.Value      `json:"join,omitempty"                validate:"omitempty,no_linebreak"                       doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
 	Privileged        []string          `json:"privileged,omitempty"          validate:"omitempty,dive,min=1,max=64"                  doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
@@ -68,6 +68,10 @@ type UpdateInput struct {
 	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                           doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
 	Object            string            `json:"object,omitempty"              validate:"omitempty,min=1,max=255"                      doc:"The object of the new osapi binary, from osapi client file upload, which the install copies to binary first"`
 	SHA256            string            `json:"sha256,omitempty"              validate:"required_with=Object,omitempty,sha256_hex"    doc:"The SHA-256 of the object, which the install checks as root before the copy; give it with object"`
+	Managed           bool              `json:"managed,omitempty"             validate:"omitempty"                                    doc:"The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none"`
+	NATSKeys          map[string]string `json:"nats_keys,omitempty"           validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text"`
+	ControllerKeys    map[string]string `json:"controller_keys,omitempty"     validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text"`
+	AgentKeys         map[string]string `json:"agent_keys,omitempty"          validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text"`
 }
 
 // GetInput names the components whose install to read. The plan reads the

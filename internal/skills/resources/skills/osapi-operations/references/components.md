@@ -134,7 +134,10 @@ The Cluster reconciler runs `install update` on the agent of each host of the
 spec: its roles, its labels, its enabled list, and the binary of its platform
 when the agent reports another version. A host runs it only after
 `sudo osapi agent privileged enable --name install`. A host whose agent is not
-admitted waits one minute and runs again.
+admitted waits one minute and runs again. The reconciler writes the config of
+each component of such a host from the keys of `config` in the spec. The NATS
+settings that the join wrote stay. An edit of the file goes at the next
+reconcile, so put the key in the spec.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

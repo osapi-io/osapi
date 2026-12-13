@@ -21,6 +21,7 @@
 package config
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -82,6 +83,34 @@ func Check(
 	}
 
 	return Problems(ctx, c)
+}
+
+// CheckData is Check for data, the content of a config file of YAML that is
+// not written yet, such as the file of a component that the install writes
+// from the Cluster spec. It applies each default, as a start does, but no
+// environment variable, and it gives no behavior its settings.
+func CheckData(
+	ctx context.Context,
+	data []byte,
+) []Problem {
+	v := viper.New()
+	v.SetConfigType("yaml")
+	for _, k := range keysFn() {
+		if k.Default != nil {
+			v.SetDefault(k.Name, k.Default)
+		}
+	}
+	var c Config
+	err := v.ReadConfig(bytes.NewReader(data))
+	if err == nil {
+		defaultReplicas(v)
+		err = v.Unmarshal(&c, decodeHook())
+	}
+	if err != nil {
+		return withFixes([]Problem{{Rule: RuleParse, Message: err.Error()}})
+	}
+
+	return Problems(ctx, &c)
 }
 
 // DefaultFile is the config file that osapi reads when -f and

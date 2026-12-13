@@ -29,8 +29,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
@@ -92,6 +95,13 @@ var ErrConfigNoJoin = errors.New("the config of the agent has no NATS join strin
 // ErrNATSNotReady is a NATS server that did not make its files in time.
 var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +
 	"read the log of osapi-nats")
+
+// ErrConfig is a config of a component, from the keys of the Cluster spec,
+// that the rules of a key of the spec or the check of the config refuse.
+// The host keeps the file that it has. It is an input that the host
+// refuses: a 400 of the API, and an ended key of the reconciler.
+var ErrConfig = fmt.Errorf("%w: a config from the Cluster spec breaks a rule",
+	behavior.ErrInvalid)
 
 // ErrControllerNotReady is a controller that did not make its key in time.
 var ErrControllerNotReady = errors.New("the controller did not make its key: " +
@@ -485,12 +495,12 @@ func (r *run) nats(
 	if err := r.dirs(ctx, natsDirs()); err != nil {
 		return err
 	}
-	if err := r.component(
-		ctx,
-		natsUnit,
-		natsConfig(in.URL, in.tracing()),
-		natsUnits(in.Binary),
-	); err != nil {
+	cfg, err := r.l.managed(ctx, in, NATS, natsConfig(in.URL, in.tracing()), in.NATSKeys,
+		"nats.server.auth")
+	if err != nil {
+		return err
+	}
+	if err := r.component(ctx, natsUnit, cfg, natsUnits(in.Binary)); err != nil {
 		return err
 	}
 	files, err := natsFiles(r.configs[NATSConfig])
@@ -566,12 +576,12 @@ func (r *run) controller(
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
-	if err := r.component(
-		ctx,
-		controllerUnit,
-		controllerConfig(creds, in.URL, in.tracing()),
-		units,
-	); err != nil {
+	cfg, err := r.l.managed(ctx, in, Controller, controllerConfig(creds, in.URL, in.tracing()),
+		in.ControllerKeys, "controller.nats")
+	if err != nil {
+		return err
+	}
+	if err := r.component(ctx, controllerUnit, cfg, units); err != nil {
 		return err
 	}
 
@@ -637,8 +647,87 @@ func (r *run) agent(
 	if err := r.apparmor(ctx); err != nil {
 		return err
 	}
-	return r.component(ctx, agentUnit, r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing()),
-		agentUnits(in.Binary, behavior.GroupsOf(names)))
+	cfg := r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing())
+	if in.Managed {
+		cfg, err = r.l.managed(
+			ctx,
+			in,
+			Agent,
+			agentConfig("", in.Labels, in.tracing()),
+			in.AgentKeys,
+			"agent.join",
+			"agent.nats",
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
+}
+
+// managed is f, the config of component c that a new install writes, as a
+// host of the Cluster spec gets it when in is managed: f with the value of
+// each key of kept that the file of the host has, which the join wrote, and
+// each key of keys as its type. Thus the file has no edit of an admin: an
+// edit goes in the spec. keys obey the rules of a key of the spec, as the
+// route of the spec checks them: a key of c, no key of its NATS connection,
+// and a secret only as a reference. A key that breaks one, and a file that
+// the check of the config refuses, are ErrConfig, and the host keeps the
+// file that it has. With in not managed, f is as it is.
+func (l *linux) managed(
+	ctx context.Context,
+	in UpdateInput,
+	c Part,
+	f fileItem,
+	keys map[string]string,
+	kept ...string,
+) (fileItem, error) {
+	if !in.Managed {
+		return f, nil
+	}
+	if problems := clusterspec.KeyProblems(clusterspec.HostRole(c), keys); len(problems) > 0 {
+		return f, fmt.Errorf("%w: %s", ErrConfig, strings.Join(problems, "; "))
+	}
+	out, have := map[string]any{}, map[string]any{}
+	// A new config marshals with no error.
+	_ = yaml.Unmarshal(f.body, &out)
+	data, err := l.fs.ReadFile(f.path)
+	switch {
+	case err == nil:
+		if err := yaml.Unmarshal(data, &have); err != nil {
+			return f, fmt.Errorf("parse %s: %w", f.path, err)
+		}
+		// A host with no file keeps the settings of the new config.
+		for _, k := range kept {
+			path := strings.Split(k, ".")
+			setKey(out, path, valueAt(have, path))
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return f, fmt.Errorf("read %s: %w", f.path, err)
+	}
+	byName := map[string]config.Key{}
+	for _, k := range config.Keys() {
+		byName[k.Name] = k
+	}
+	// KeyProblems refused a value that is not of the type of its key.
+	for _, name := range slices.Sorted(maps.Keys(keys)) {
+		v, _ := byName[name].FromText(keys[name])
+		setKey(out, strings.Split(name, "."), v)
+	}
+	body, _ := yaml.Marshal(out)
+	f.body, f.config = comment(body), false
+	if problems := config.CheckData(ctx, f.body); len(problems) > 0 {
+		msgs := make([]string, 0, len(problems))
+		for _, p := range problems {
+			msgs = append(msgs, p.String())
+		}
+
+		return f, fmt.Errorf("%w: %s from the Cluster spec: %s", ErrConfig, f.path,
+			strings.Join(msgs, "; "))
+	}
+
+	return f, nil
 }
 
 // agentConfigOf is the config of the agent that the install writes: a new
@@ -746,8 +835,8 @@ func (r *run) file(
 		case !errors.Is(err, fs.ErrNotExist):
 			return false, fmt.Errorf("read %s: %w", f.path, err)
 		}
-		r.configs[f.path] = f.body
 	}
+	r.configs[f.path] = f.body
 	res, err := behavior.Call(ctx, file.Behavior, file.Update, r.l.files, file.UpdateInput{
 		Path: f.path, Content: string(f.body), Mode: f.mode, Owner: f.owner, Group: f.group,
 	})
