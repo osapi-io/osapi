@@ -20,6 +20,8 @@
 
 // Package iface is the interface behavior: the network interfaces of the
 // host.
+//
+//nolint:goconst // the example data of the definition
 package iface
 
 import (
