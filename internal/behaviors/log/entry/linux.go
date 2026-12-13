@@ -143,6 +143,7 @@ func parse(
 		if n, err := strconv.Atoi(je.Priority); err == nil && n >= 0 && n < len(Priorities()) {
 			priority = Priorities()[n]
 		}
+		//nolint:errcheck // a PID that journald does not give is 0
 		pid, _ := strconv.Atoi(je.PID)
 		entries = append(entries, Entry{
 			Timestamp: timestamp(je.Timestamp),

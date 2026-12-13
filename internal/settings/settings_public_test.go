@@ -45,6 +45,7 @@ func (s *SettingsPublicTestSuite) TestOwn() {
 	_, ok = settings.Of("zzb")
 	s.True(ok)
 
+	//nolint:errcheck // it clears the errors of an earlier test
 	_ = wiring.Take()
 	settings.Own("zza", "zz again", 3)
 	s.EqualError(wiring.Take(), `settings: zz a start and zz again both own "zza"`)

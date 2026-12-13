@@ -55,8 +55,9 @@ func (s *HostPublicTestSuite) TestProvider() {
 				m := hostmocks.NewMockExec(gomock.NewController(s.T()))
 				behaviortest.ReadsThroughRunCmd(m)
 				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", boom).AnyTimes()
-				p, _ := image.NewCLI(host.Host{Exec: m})
-				_, err := p.List(ctx)
+				p, err := image.NewCLI(host.Host{Exec: m})
+				s.Require().NoError(err)
+				_, err = p.List(ctx)
 				s.ErrorIs(err, behavior.ErrUnsupported)
 			},
 		},
@@ -72,7 +73,8 @@ func (s *HostPublicTestSuite) TestProvider() {
 					RunCmd(gomock.Any(), "docker", []string{"images", "--format", "{{json .}}"}).
 					Return(`{"Repository":"nginx","Tag":"1"}`+"\n"+`{"Repository":"alpine","Tag":"3"}`+"\n", nil)
 				m.EXPECT().RunCmd(gomock.Any(), "docker", gomock.Any()).Return("", nil).AnyTimes()
-				p, _ := image.NewCLI(host.Host{Exec: m})
+				p, err := image.NewCLI(host.Host{Exec: m})
+				s.Require().NoError(err)
 				got, err := p.List(ctx)
 				s.Require().NoError(err)
 				s.Equal([]string{"alpine", "nginx"}, []string{got[0].Repository, got[1].Repository})
@@ -107,10 +109,11 @@ func (s *HostPublicTestSuite) TestProvider() {
 		{
 			name: "with no escalator, a write is the error of the escalation",
 			validateFunc: func() {
-				p, _ := image.NewCLI(
+				p, err := image.NewCLI(
 					host.Host{Exec: hostmocks.NewMockExec(gomock.NewController(s.T()))},
 				)
-				_, err := p.Pull(ctx, "alpine")
+				s.Require().NoError(err)
+				_, err = p.Pull(ctx, "alpine")
 				s.ErrorIs(err, host.ErrNoEscalator)
 			},
 		},

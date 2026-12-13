@@ -65,6 +65,7 @@ func failing(
 	fn avfs.FnVFS,
 ) *failfs.FailFS {
 	vfs := failfs.New(memfs.New())
+	//nolint:errcheck // a new failfs takes the func with no error
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("disk error")

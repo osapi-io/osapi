@@ -513,7 +513,7 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 				// A read of the file fails the test: the sum step reads as
 				// root, so a path that osapi did not deploy is never read.
 				broken := failfs.New(fs)
-				_ = broken.SetFailFunc(
+				s.Require().NoError(broken.SetFailFunc(
 					func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
 						if f == avfs.FnOpenFile || f == avfs.FnReadFile || f == avfs.FnLstat ||
 							f == avfs.FnStat {
@@ -522,7 +522,7 @@ func (s *LinuxPublicTestSuite) TestStatus() {
 
 						return nil
 					},
-				)
+				))
 				vfs = broken
 			}
 			got, err := file.NewLinux(s.objects, s.files, vfs, nil, nil).

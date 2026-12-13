@@ -232,6 +232,7 @@ func inWrites(
 		if p == "*" {
 			return true
 		}
+		//nolint:errcheck // a bad pattern matches nothing
 		if ok, _ := filepath.Match(p, path); ok {
 			return true
 		}

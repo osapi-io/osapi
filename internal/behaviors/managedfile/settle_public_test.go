@@ -153,12 +153,13 @@ func (s *SettlePublicTestSuite) TestSettle() {
 			check: func() {
 				managedfile.SetMarshalJSON(failMarshal)
 				defer managedfile.ResetMarshalJSON()
-				b, _ := json.Marshal(
+				b, err := json.Marshal(
 					managedfile.State{
 						Path:    path,
 						Pending: &managedfile.PendingState{JobID: "job-1"},
 					},
 				)
+				s.Require().NoError(err)
 				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
 				e.EXPECT().Value().Return(b)
 				s.state.EXPECT().KVGet(gomock.Any(), "file-state", gomock.Any()).Return(e, nil)
@@ -180,7 +181,8 @@ func (s *SettlePublicTestSuite) TestSettle() {
 			}
 			raw := tc.raw
 			if tc.state != nil {
-				b, _ := json.Marshal(tc.state)
+				b, err := json.Marshal(tc.state)
+				s.Require().NoError(err)
 				raw = string(b)
 			}
 			if tc.getErr != nil {
@@ -198,7 +200,7 @@ func (s *SettlePublicTestSuite) TestSettle() {
 				AnyTimes().
 				DoAndReturn(func(_ context.Context, _ string, _ string, v []byte) (uint64, error) {
 					written = &managedfile.State{}
-					_ = json.Unmarshal(v, written)
+					s.Require().NoError(json.Unmarshal(v, written))
 
 					return 1, tc.putErr
 				})

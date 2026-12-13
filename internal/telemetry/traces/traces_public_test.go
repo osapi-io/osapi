@@ -184,10 +184,12 @@ func (s *TracesPublicTestSuite) TestTrace() {
 					s.Equal("/api/v3/traces/0123456789abcdef0123456789abcdef", r.URL.Path)
 					w.WriteHeader(tc.status)
 					if tc.size > 0 {
+						//nolint:errcheck // the client reads what comes
 						_, _ = io.CopyN(w, spaces{}, tc.size)
 
 						return
 					}
+					//nolint:errcheck // the client reads what comes
 					_, _ = w.Write([]byte(tc.body))
 				}),
 			)
@@ -234,6 +236,7 @@ func (s *TracesPublicTestSuite) TestTrace() {
 			srv := httptest.NewServer(
 				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					w.WriteHeader(tc.status)
+					//nolint:errcheck // the client reads what comes
 					_, _ = w.Write([]byte(answer))
 				}),
 			)
@@ -241,6 +244,7 @@ func (s *TracesPublicTestSuite) TestTrace() {
 
 			ctx, request := otel.Tracer("test").
 				Start(context.Background(), "GET /api/telemetry/trace")
+			//nolint:errcheck // the row checks the span of the read, with an error or with none
 			_, _ = traces.NewJaeger(srv.URL, nil).Trace(ctx, "0123456789abcdef0123456789abcdef")
 			request.End()
 
@@ -274,6 +278,7 @@ func (s *TracesPublicTestSuite) TestTrace() {
 	s.Run("when the answer ends early returns the error", func() {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")
+			//nolint:errcheck // the client reads what comes
 			_, _ = w.Write([]byte("{"))
 		}))
 		defer srv.Close()
