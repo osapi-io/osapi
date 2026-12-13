@@ -32,10 +32,17 @@ Install each other agent with a join string ([join.md](join.md)).
 over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
 the file needs sudo with no password. It runs `osapi install --url` on the host
 of the controller, and `osapi install --agent` with a join token of one use on
-each other host. On a host with the config of an agent, it runs the install
-again with no join token. Thus a second run gives each host the build of this
-run and the labels of the file, and restarts each component whose binary or
-config changed. It prints the URL and an admin token:
+each other host. The join token has the labels of the host. On a host with the
+config of an agent, it runs the install again with no join token. Thus a second
+run gives each host the build of this run and the labels of the file, and
+restarts each component whose binary or config changed. It then reads the config
+that the controller keeps for the agent of each such host, and sets the labels
+of the file there when they differ: the agent applies them at once, with no
+restart. Each host names its agent with `hostname`. Two hosts with one name stop
+the run, and so does an agent that has neither the name nor an address of its
+host. For an https URL, it trusts only the certificate whose fingerprint the
+host of the controller reports over SSH (`osapi pki cert get --name api`), so a
+self-signed certificate works. It prints the URL and an admin token:
 
 ```yaml
 url: https://ops.example.com

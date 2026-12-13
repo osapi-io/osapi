@@ -24,9 +24,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
@@ -41,6 +46,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/sshexec"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type MethodsPublicTestSuite struct {
@@ -48,6 +55,84 @@ type MethodsPublicTestSuite struct {
 
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
+	api      *controllerAPI
+}
+
+// controllerAPI is the API of the controller of a test, over TLS and over
+// plain HTTP: the config of each agent, by its name, and each config that
+// a write set.
+type controllerAPI struct {
+	tls, plain *httptest.Server
+	// fingerprint is the fingerprint of the certificate of tls.
+	fingerprint string
+	configs     map[string]client.AgentConfigResponse
+	puts        map[string]client.AgentSetconfigInput
+	// agents are the agents that the controller has, by name; an agent
+	// that is not here has its name and no interface.
+	agents map[string]client.AgentInfo
+	// status, when set, is the answer of each request, by its method and
+	// "agent" or "config", such as "GET config".
+	status map[string]int
+	// unavailable is how many reads of an agent the controller answers
+	// with 503 first, as it does while NATS restarts.
+	unavailable int
+	// reads counts the reads of an agent.
+	reads int
+}
+
+// newControllerAPI starts the API of a test.
+func newControllerAPI() *controllerAPI {
+	a := &controllerAPI{}
+	a.reset()
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		kind, name := "config", strings.TrimPrefix(r.URL.Path, "/api/agent/config/")
+		if !strings.HasPrefix(r.URL.Path, "/api/agent/config/") {
+			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		code := a.status[r.Method+" "+kind]
+		if kind == "agent" {
+			a.reads++
+			if a.reads <= a.unavailable {
+				code = http.StatusServiceUnavailable
+			}
+		}
+		if code != 0 {
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(`{"error":"refused"}`))
+
+			return
+		}
+		if kind == "agent" {
+			info, ok := a.agents[name]
+			if !ok {
+				info = client.AgentInfo{Hostname: name}
+			}
+			_ = json.NewEncoder(w).Encode(info)
+
+			return
+		}
+		if r.Method == http.MethodPut {
+			var in client.AgentSetconfigInput
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			a.puts[name] = in
+		}
+		_ = json.NewEncoder(w).Encode(a.configs[name])
+	})
+	a.tls, a.plain = httptest.NewTLSServer(h), httptest.NewServer(h)
+	sum := sha256.Sum256(a.tls.Certificate().Raw)
+	a.fingerprint = "SHA256:" + hex.EncodeToString(sum[:])
+
+	return a
+}
+
+// reset forgets the configs, the writes and the answers of a row.
+func (a *controllerAPI) reset() {
+	a.configs = map[string]client.AgentConfigResponse{}
+	a.puts = map[string]client.AgentSetconfigInput{}
+	a.agents = map[string]client.AgentInfo{}
+	a.status = map[string]int{}
+	a.unavailable, a.reads = 0, 0
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -58,10 +143,21 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 	s.previous = otel.GetTracerProvider()
 	s.recorder = tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+	s.api = newControllerAPI()
+	s.T().Cleanup(cluster.SetWait(3, time.Millisecond))
+	s.T().Cleanup(cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
+		if host == "node-7.example.com" {
+			return []string{"192.0.2.12"}, nil
+		}
+
+		return nil, errors.New("no such host")
+	}))
 }
 
 func (s *MethodsPublicTestSuite) TearDownTest() {
 	otel.SetTracerProvider(s.previous)
+	s.api.tls.Close()
+	s.api.plain.Close()
 }
 
 // clusterFile has the host of the controller and one agent with a label.
@@ -132,6 +228,11 @@ type fakeHost struct {
 	key string
 	// sshAgent is the SSH agent of the connection.
 	sshAgent agent.Agent
+	// address is the address of the host, which hostname prints.
+	address string
+	// cert is the fingerprint of the certificate of the API, which pki
+	// cert get prints.
+	cert string
 }
 
 // run answers cmd as the host does.
@@ -169,6 +270,10 @@ func (h *fakeHost) run(
 		return sshexec.Result{Stdout: []byte(h.sum)}, nil
 	case cmd == "uname -sm":
 		return sshexec.Result{Stdout: []byte("Linux x86_64\n")}, nil
+	case cmd == "hostname":
+		return sshexec.Result{Stdout: []byte(h.address + "\n")}, nil
+	case strings.Contains(cmd, "pki cert get --name api"):
+		return sshexec.Result{Stdout: []byte(`{"fingerprint":"` + h.cert + `"}`)}, nil
 	case strings.Contains(cmd, "token generate"):
 		return sshexec.Result{Stdout: []byte(`{"token":"admin-token"}`)}, nil
 	case strings.Contains(cmd, "join token create"):
@@ -212,6 +317,7 @@ func (s *MethodsPublicTestSuite) deps(
 			h := hosts[address]
 			h.stdin = map[string]string{}
 			h.via, h.key, h.sshAgent = via, string(key), ag
+			h.address, h.cert = address, s.api.fingerprint
 			sh := mocks.NewMockShell(ctrl)
 			sh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.run).AnyTimes()
 			sh.EXPECT().Close().Return(nil).AnyTimes()
@@ -230,6 +336,16 @@ func (s *MethodsPublicTestSuite) deps(
 		Platform: "linux/amd64",
 		Agent: func() (agent.Agent, func() error) {
 			return nil, func() error { return nil }
+		},
+		// The API of the test answers in the place of the URL of the file.
+		Client: func(url string, token string, t http.RoundTripper) *client.Client {
+			s.Equal("admin-token", token)
+			srv := s.api.tls
+			if strings.HasPrefix(url, "http://") {
+				srv = s.api.plain
+			}
+
+			return client.New(srv.URL, token, client.WithHTTPTransport(t))
 		},
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
 			return func(context.Context) error { return nil }, nil
@@ -259,6 +375,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		hosts map[string]*fakeHost
 		file  string
 		edit  func(d *cluster.Deps)
+		// api, when set, sets the configs and the answers of the API.
+		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
 		validateFunc func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error)
 	}{
@@ -290,7 +408,8 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
 				)
 				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml "+
-					"controller join token create --uses 1 --expires 10m --json")
+					"controller join token create --uses 1 --expires 10m --json --labels group=web")
+				s.Empty(s.api.puts)
 				install := "sudo -n /usr/local/bin/osapi install --agent --join - --labels group=web"
 				s.Contains(agent.got, install)
 				s.Equal("tls://nats.example.com:4222?token=t", agent.stdin[install])
@@ -401,13 +520,368 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Require().NoError(err)
 				agent := hosts["192.0.2.11"]
 				s.Equal("osapi binary", agent.stdin[upload])
-				s.Equal(
-					[]string{
-						upload,
-						"sudo -n /usr/local/bin/osapi install --agent --labels group=web",
-					},
-					agent.got[len(agent.got)-2:],
+				install := "sudo -n /usr/local/bin/osapi install --agent --labels group=web"
+				s.Contains(agent.got, install)
+				s.Less(slices.Index(agent.got, upload), slices.Index(agent.got, install))
+			},
+		},
+		{
+			name: "when a host with an agent has other labels, apply sets the labels of the file " +
+				"in the config of its agent, and keeps its other keys",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Version: 3, Labels: map[string]string{"group": "db"}, MaxJobs: 4,
+					LogLevel: types.LogDebug, FactsInterval: "5m",
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(map[string]client.AgentSetconfigInput{"192.0.2.11": {
+					Labels: map[string]string{"group": "web"}, MaxJobs: 4,
+					LogLevel: types.LogDebug, FactsInterval: "5m",
+				}}, s.api.puts)
+				var attrs []string
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() != "cluster.agent.labels" {
+						continue
+					}
+					for _, a := range sp.Attributes() {
+						attrs = append(attrs, string(a.Key)+"="+a.Value.String())
+					}
+				}
+				s.Contains(attrs, "osapi.agent=192.0.2.11")
+				s.Contains(attrs, "osapi.changed=true")
+				s.Contains(attrs, "osapi.changed=false")
+				s.NotContains(strings.Join(attrs, " "), "admin-token")
+			},
+		},
+		{
+			name: "when the agent of each host has the labels of the file, apply writes no config",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) {
+				a.configs["192.0.2.11"] = client.AgentConfigResponse{
+					Labels: map[string]string{"group": "web"},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Empty(s.api.puts)
+			},
+		},
+		{
+			name: "when the URL of the file is http, apply reads the config with no pin",
+			file: strings.Replace(
+				clusterFile,
+				"https://ops.example.com",
+				"http://ops.example.com",
+				1,
+			),
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "192.0.2.11")
+				for _, cmd := range hosts["192.0.2.10"].got {
+					s.NotContains(cmd, "pki cert get")
+				}
+			},
+		},
+		{
+			name: "when the controller shows another certificate than its host reports, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"pki cert get": {Stdout: []byte(`{"fingerprint":"SHA256:00"}`)},
+				}},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the certificate of the controller is not the one that its host reports",
 				)
+				s.Empty(s.api.puts)
+			},
+		},
+		{
+			name: "when the certificate of the API is not in the output, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"pki cert get": {Stdout: []byte(`{}`)},
+				}},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10, the certificate of the API")
+			},
+		},
+		{
+			name: "when the host of the controller cannot report the certificate, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {
+					agent: true,
+					sum:   thisSum,
+					fail:  map[string]error{"pki cert get": errBoom},
+				},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the name of a host cannot be read, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {
+					agent: true,
+					sum:   thisSum,
+					fail:  map[string]error{"hostname": errBoom},
+				},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the controller refuses the read of a config, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) { a.status["GET config"] = http.StatusNotFound },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the config of the agent 192.0.2.10")
+			},
+		},
+		{
+			name: "when the controller does not know the agent, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) { a.status["GET agent"] = http.StatusNotFound },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the agent 192.0.2.10")
+				s.Equal(1, s.api.reads)
+			},
+		},
+		{
+			name: "when the controller refuses the write of a config, it is the error",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) { a.status["PUT config"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "set the labels of the agent 192.0.2.11")
+			},
+		},
+		{
+			name: "when the controller answers 503 while NATS restarts, apply asks again",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) { a.unavailable = 2 },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "192.0.2.11")
+			},
+		},
+		{
+			name: "when two hosts name their agent the same, it is the error and no config is read",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-01\n")},
+				}},
+				"192.0.2.11": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-01\n")},
+				}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.EqualError(
+					err,
+					"the hosts 192.0.2.10 and 192.0.2.11 each name their agent web-01",
+				)
+				s.Zero(s.api.reads)
+			},
+		},
+		{
+			name: "when the agent that a host names does not have the address of the host, it is " +
+				"the error and no config is written",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-02\n")},
+				}},
+			},
+			api: func(a *controllerAPI) {
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "eth0", IPv4: "192.0.2.99"},
+					},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the agent web-02 does not have the address of the host "+
+					"192.0.2.11, which names it")
+				s.Empty(s.api.puts)
+			},
+		},
+		{
+			name: "when an interface of the agent has the address of its host, apply sets its labels",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-02\n")},
+				}},
+			},
+			api: func(a *controllerAPI) {
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "lo", IPv4: "127.0.0.1"}, {Name: "eth0", IPv6: "192.0.2.11"},
+					},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "web-02")
+			},
+		},
+		{
+			name: "when the host is an IPv6 address in another form than its agent has, apply " +
+				"sets its labels",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: '[2001:DB8:0::5]:22', roles: [agent], labels: {group: web}}\n" +
+				"  - {address: '2001:DB8::6', roles: [agent], labels: {group: db}}\n" +
+				"  - {address: '[2001:DB8::7]', roles: [agent], labels: {group: db}}\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"[2001:DB8:0::5]:22": {
+					agent: true,
+					sum:   thisSum,
+					answers: map[string]sshexec.Result{
+						"hostname": {Stdout: []byte("web-05\n")},
+					},
+				},
+				"2001:DB8::6": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-06\n")},
+				}},
+				"[2001:DB8::7]": {agent: true, sum: thisSum, answers: map[string]sshexec.Result{
+					"hostname": {Stdout: []byte("web-07\n")},
+				}},
+			},
+			api: func(a *controllerAPI) {
+				a.agents["web-05"] = client.AgentInfo{
+					Hostname: "web-05",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "eth0", IPv6: "2001:db8::5"},
+					},
+				}
+				a.agents["web-06"] = client.AgentInfo{
+					Hostname: "web-06",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "eth0", IPv6: "2001:db8::6"},
+					},
+				}
+				a.agents["web-07"] = client.AgentInfo{
+					Hostname: "web-07",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "eth0", IPv6: "2001:db8::7"},
+					},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "web-05")
+				s.Contains(s.api.puts, "web-06")
+				s.Contains(s.api.puts, "web-07")
+			},
+		},
+		{
+			name: "when the host is a name that is the FQDN of its agent, apply sets its labels",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: 'web-02.example.com:2222', roles: [agent], labels: {group: web}}\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"web-02.example.com:2222": {
+					agent: true,
+					sum:   thisSum,
+					answers: map[string]sshexec.Result{
+						"hostname": {Stdout: []byte("web-02\n")},
+					},
+				},
+			},
+			api: func(a *controllerAPI) {
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02",
+					FQDN:     "web-02.example.com",
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "web-02")
+			},
+		},
+		{
+			name: "when the host is a name that resolves to an address of its agent, apply sets its labels",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: node-7.example.com, roles: [agent], labels: {group: web}}\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"node-7.example.com": {
+					agent: true,
+					sum:   thisSum,
+					answers: map[string]sshexec.Result{
+						"hostname": {Stdout: []byte("web-02\n")},
+					},
+				},
+			},
+			api: func(a *controllerAPI) {
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02",
+					Interfaces: []client.NetworkInterfaceResponse{
+						{Name: "eth0", IPv4: "192.0.2.12"},
+					},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(s.api.puts, "web-02")
+			},
+		},
+		{
+			name: "when the name of a host does not resolve, it is the error",
+			file: "url: https://ops.example.com\nssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: nowhere.example.com, roles: [agent], labels: {group: web}}\n",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"nowhere.example.com": {
+					agent: true,
+					sum:   thisSum,
+					answers: map[string]sshexec.Result{
+						"hostname": {Stdout: []byte("web-02\n")},
+					},
+				},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "resolve the host nowhere.example.com")
+				s.Empty(s.api.puts)
 			},
 		},
 		{
@@ -890,6 +1364,10 @@ func (s *MethodsPublicTestSuite) TestApply() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.recorder.Reset()
+			s.api.reset()
+			if tc.api != nil {
+				tc.api(s.api)
+			}
 			hosts := map[string]*fakeHost{"192.0.2.10": {}, "192.0.2.11": {}}
 			for addr, h := range tc.hosts {
 				hosts[addr] = h

@@ -45,14 +45,23 @@ var Group = command.Register(command.Define(
 			"has the SHA-256 of checksums.txt needs no download, and a run downloads\n"+
 			"the binary of each platform once. On the host of the controller it runs\n"+
 			"osapi install --url, and makes an admin token. On each other host it\n"+
-			"runs osapi install --agent with a join token of one use, which goes on\n"+
-			"the standard input of the session, never in a file or an argument. Each\n"+
+			"runs osapi install --agent with a join token of one use, with the\n"+
+			"labels of the host, which goes on the standard input of the session,\n"+
+			"never in a file or an argument. Each\n"+
 			"install gets the labels and the privileged behaviors of its host, and\n"+
 			"the tracing of the file, with its TLS. On a host that has the config of\n"+
 			"an agent, it runs the install again with no join token. Thus a second\n"+
 			"run gives each host the build of this run and the labels of the file,\n"+
 			"and the install restarts each component whose binary or config\n"+
-			"changed. A host of the controller with external runs osapi itself,\n"+
+			"changed. It then reads the config that the controller keeps for the\n"+
+			"agent of each such host, and sets the labels of the file there when\n"+
+			"they differ: the agent applies them at once, with no restart. Each\n"+
+			"host names its agent with hostname: two hosts with one name stop the\n"+
+			"run, and so does an agent that has neither the name nor an address of\n"+
+			"its host. For an\n"+
+			"https URL, it trusts only the certificate whose fingerprint the host\n"+
+			"of the controller reports over SSH, so a self-signed one works. A\n"+
+			"host of the controller with external runs osapi itself,\n"+
 			"such as a Mac under launchd: apply installs nothing there, needs no\n"+
 			"agent and no sudo there, and makes the tokens with the binary and the\n"+
 			"config of external.\n"+
