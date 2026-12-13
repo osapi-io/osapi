@@ -107,7 +107,7 @@ func (s *StorePublicTestSuite) serveJoin(
 	<-ready
 	handler(
 		trace.ContextWithSpanContext(ctx, messageSpan),
-		&nats.Msg{Subject: "osapi.join.request", Data: data},
+		&nats.Msg{Subject: "osapi.join.request", Reply: "_INBOX.r1", Data: data},
 	)
 	cancel()
 	s.Require().NoError(<-done)
@@ -199,7 +199,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				})
 		}()
 		<-ready
-		handler(ctx, &nats.Msg{Data: data})
+		handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: data})
 		cancel()
 		s.Require().NoError(<-done)
 		var reply pki.JoinReply
@@ -234,7 +234,7 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		s.Equal("the join request is not JSON", reply.Error)
 	})
 
-	s.Run("a message with no reply subject is logged, not answered", func() {
+	s.Run("a reply that fails is logged", func() {
 		var handler natsclient.MsgHandler
 		ready := make(chan struct{})
 		ctx, cancel := context.WithCancel(context.Background())
@@ -249,10 +249,40 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 		}()
 		<-ready
 		s.nc.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).Return(nats.ErrMsgNoReply)
-		s.NotPanics(func() { handler(ctx, &nats.Msg{Data: []byte("{")}) })
+		s.NotPanics(func() { handler(ctx, &nats.Msg{Reply: "_INBOX.r1", Data: []byte("{")}) })
 		cancel()
 		s.NoError(<-done)
 	})
+	for _, reply := range []string{"", "outside.subject.a", "outside.subject.b"} {
+		s.Run(
+			"a request whose reply subject is "+reply+" is dropped: no answer and no use",
+			func() {
+				calls := 0
+				s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
+				log := &joinLog{}
+				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
+				defer s.watcher.SetAudit(nil)
+				var handler natsclient.MsgHandler
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				s.Require().NoError(s.watcher.ServeJoin(
+					ctx,
+					func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+						handler = h
+
+						return &nats.Subscription{}, nil
+					},
+					admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}),
+				))
+				data, _ := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				// The mock of the connection fails on a Respond.
+				handler(ctx, &nats.Msg{Subject: "osapi.join.request", Reply: reply, Data: data})
+				s.Equal(0, calls)
+				s.Empty(log.entries)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		)
+	}
 
 	s.Run("a subscription that fails is the error", func() {
 		err := s.watcher.ServeJoin(

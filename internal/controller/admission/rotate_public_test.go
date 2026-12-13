@@ -69,7 +69,10 @@ func (s *StorePublicTestSuite) rotate(
 		})
 	}()
 	<-ready
-	handler(trace.ContextWithSpanContext(ctx, messageSpan), &nats.Msg{Data: data})
+	handler(
+		trace.ContextWithSpanContext(ctx, messageSpan),
+		&nats.Msg{Reply: "_INBOX.r1", Data: data},
+	)
 	cancel()
 	s.Require().NoError(<-done)
 	var reply pki.RotateReply
@@ -284,5 +287,22 @@ func (s *StorePublicTestSuite) TestRotateSubscribe() {
 			},
 		)
 		s.ErrorContains(err, "subscribe to rotations: no permission")
+	})
+	s.Run("a request whose reply subject is not an inbox gets no answer", func() {
+		var handler natsclient.MsgHandler
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		s.Require().NoError(s.watcher.ServeRotate(
+			ctx,
+			func(_ context.Context, _ string, _ string, h natsclient.MsgHandler) (*nats.Subscription, error) {
+				handler = h
+
+				return &nats.Subscription{}, nil
+			},
+		))
+		// The mock of the connection fails on a Respond.
+		s.NotPanics(
+			func() { handler(ctx, &nats.Msg{Reply: "outside.subject.a", Data: []byte("{}")}) },
+		)
 	})
 }
