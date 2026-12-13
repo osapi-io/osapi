@@ -66,8 +66,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: "Watch(bucket, pattern)",
-			Does: "Puts each key of the bucket that matches the pattern in the queue: each one at the start, then each one that changes or goes away. The key in the queue is the key of the bucket. A watch that closes starts again. A key whose TTL ends leaves no delete marker: the reconcile that finds it in no watched bucket forgets it and removes its result, so the resync does not run it again. Buckets() lists the buckets: BucketRegistry, BucketEnrollment, BucketState and BucketJobs.",
+			Does: "Puts each key of the bucket that matches the pattern in the queue: each one at the start, then each one that changes or goes away. The key in the queue is the key of the bucket. A watch that closes starts again. A key whose TTL ends leaves no delete marker: the reconcile that finds it in no watched bucket forgets it and removes its result, so the resync does not run it again. Buckets() lists the buckets: BucketRegistry, BucketEnrollment, BucketState, BucketJobs and BucketCluster.",
 			When: "For a state in a bucket, such as the registration of each agent (agents.>).",
+		},
+		{
+			Kind: KindOption,
+			Name: "WatchKeys(bucket, pattern, keys)",
+			Does: "Is Watch, but keys maps each key that changes, with its value or nil for a delete, to the keys that go in the queue in its place. A key that a put maps to is one that the resync runs. A delete takes no key from the resync, and the framework does not forget a key that a map gave: the handler returns Result{Forget: true} for a key that the desired state no longer names.",
+			When: "For a key that is not the key of the bucket, such as each host that the Cluster spec names (the key spec) or the machine ID of an admission (accepted.<id>).",
 		},
 		{
 			Kind: KindOption,
@@ -110,6 +116,12 @@ var Spec = guide.Spec{
 			Name: "Result{RequeueAfter: d}",
 			Does: "Puts the key in the queue again after d. Result{} is done.",
 			When: "For a state that changes at a known time, such as a deadline.",
+		},
+		{
+			Kind: KindHandler,
+			Name: "Result{Forget: true}",
+			Does: "Drops the key: the framework forgets it and removes its result, so the resync does not run it again. A source that puts it in the queue again brings it back.",
+			When: "For a key that the desired state no longer names, such as a host that left the Cluster spec, from a WatchKeys source.",
 		},
 		{
 			Kind: KindHandler,

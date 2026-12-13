@@ -28,6 +28,8 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
+	clustermocks "github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	controllerkeymocks "github.com/osapi-io/osapi/internal/reconcilers/controllerkey/mocks"
@@ -67,6 +69,7 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 	cond := conditions.Deps{Registry: "agent-registry", Renotify: time.Minute}
 	pending := pendingconfirm.Deps{Jobs: pendingconfirmmocks.NewMockSettler(ctrl)}
 	keys := keycache.Deps{Keys: keycachemocks.NewMockForgetter(ctrl)}
+	spec := cluster.Deps{Spec: clustermocks.NewMockSpec(ctrl), Install: cluster.Install{}}
 
 	tests := []struct {
 		name         string
@@ -83,6 +86,7 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 				s.Equal(cond, conditions.Reconciler.Provided())
 				s.Equal(pending, pendingconfirm.Reconciler.Provided())
 				s.Equal(keys, keycache.Reconciler.Provided())
+				s.Equal(spec, cluster.Reconciler.Provided())
 			},
 		},
 	}
@@ -90,7 +94,7 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Require().NoError(
-				controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys))
+				controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys, spec))
 
 			tc.validateFunc()
 		})

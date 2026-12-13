@@ -36,6 +36,7 @@ state, and fixes the difference. Its result tells the framework what to do next:
 | ------------------------- | -------------------------------------------------- |
 | `Result{}`, nil           | Forgets the key until it changes or the resync     |
 | `Result{RequeueAfter: d}` | Runs the key again after `d`                       |
+| `Result{Forget: true}`    | Forgets the key and removes its result             |
 | an error                  | Runs the key again after a backoff of 1 s to 5 min |
 | `reconciler.Ended(err)`   | Runs the key again only when the key changes       |
 
@@ -49,6 +50,12 @@ result. Thus the resync does not run the key again, and its result does not
 stay. A run that the handler puts in the queue again, or that a resync put in
 the queue while the key ran, also reads the key, and writes no result while the
 key is gone.
+
+A watch with `WatchKeys` maps each key that changes to other keys, such as the
+key `spec` of the Cluster spec to the machine ID of each host that the spec
+names. Such a key is not a key of a bucket. Thus the framework never forgets it:
+the handler decides, and returns `Result{Forget: true}` for a key that the
+desired state no longer names. `internal/reconcilers/cluster` uses it.
 
 The framework runs each reconcile in a root span, `reconciler.reconcile`, with
 the name of the reconciler and the key as attributes. An error of the handler

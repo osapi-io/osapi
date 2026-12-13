@@ -134,14 +134,19 @@ func Validate(
 	return out, command.Fail()
 }
 
-// sources are the sources of r as text: bucket pattern, or every interval.
+// sources are the sources of r as text: bucket pattern, with mapped for a
+// watch that maps each key to other keys, or every interval.
 func sources(
 	r *reconciler.Definition,
 ) []string {
 	out := make([]string, 0, len(r.Sources))
 	for _, src := range r.Sources {
 		if src.Bucket != "" {
-			out = append(out, "watch "+string(src.Bucket)+" "+src.Pattern)
+			text := "watch " + string(src.Bucket) + " " + src.Pattern
+			if src.Mapped {
+				text += " mapped"
+			}
+			out = append(out, text)
 
 			continue
 		}

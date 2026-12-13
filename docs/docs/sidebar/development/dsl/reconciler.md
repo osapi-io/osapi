@@ -50,10 +50,23 @@ the start, then each one that changes or goes away. The key in the queue is the
 key of the bucket. A watch that closes starts again. A key whose TTL ends leaves
 no delete marker: the reconcile that finds it in no watched bucket forgets it
 and removes its result, so the resync does not run it again. Buckets() lists the
-buckets: BucketRegistry, BucketEnrollment, BucketState and BucketJobs.
+buckets: BucketRegistry, BucketEnrollment, BucketState, BucketJobs and
+BucketCluster.
 
 Use: For a state in a bucket, such as the registration of each agent
 (agents.&gt;).
+
+### `WatchKeys(bucket, pattern, keys)`
+
+Is Watch, but keys maps each key that changes, with its value or nil for a
+delete, to the keys that go in the queue in its place. A key that a put maps to
+is one that the resync runs. A delete takes no key from the resync, and the
+framework does not forget a key that a map gave: the handler returns
+Result&#123;Forget: true&#125; for a key that the desired state no longer names.
+
+Use: For a key that is not the key of the bucket, such as each host that the
+Cluster spec names (the key spec) or the machine ID of an admission
+(accepted.&lt;id&gt;).
 
 ### `Every(interval)`
 
@@ -110,6 +123,14 @@ Use: The third argument of Define.
 Puts the key in the queue again after d. Result&#123;&#125; is done.
 
 Use: For a state that changes at a known time, such as a deadline.
+
+### `Result{Forget: true}`
+
+Drops the key: the framework forgets it and removes its result, so the resync
+does not run it again. A source that puts it in the queue again brings it back.
+
+Use: For a key that the desired state no longer names, such as a host that left
+the Cluster spec, from a WatchKeys source.
 
 ### `Ended(err)`
 

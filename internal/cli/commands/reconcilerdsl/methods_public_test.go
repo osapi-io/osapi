@@ -48,7 +48,8 @@ func handle(context.Context, struct{}, reconciler.Request) (reconciler.Result, e
 // defs are a reconciler that watches, and one with an Every and Allows.
 var defs = []*reconciler.Definition{
 	reconciler.Define("hostname", "Renames each record.", handle,
-		reconciler.Kind("AgentHostname"), reconciler.Watch(reconciler.BucketRegistry, "agents.>")),
+		reconciler.Kind("AgentHostname"), reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
+		reconciler.WatchKeys(reconciler.BucketCluster, "spec", nil)),
 	reconciler.Define("stale", "Deletes each old machine.", handle,
 		reconciler.Kind("Stale"), reconciler.Every(time.Minute), reconciler.Each(),
 		reconciler.Allows(types.Permission("agent:write"))),
@@ -88,7 +89,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					Name:    "hostname",
 					Kind:    "AgentHostname",
 					Mode:    "leader",
-					Sources: []string{"watch registry agents.>"},
+					Sources: []string{"watch registry agents.>", "watch cluster spec mapped"},
 				},
 				{Name: "stale", Kind: "Stale", Mode: "each", Sources: []string{"every 1m0s"}},
 			},

@@ -179,12 +179,14 @@ func newController(
 	// users to the NATS server each minute, and pending-confirm confirms
 	// each change that an agent reports as pending, such as a netplan
 	// change.
-	reconcilers, err := startReconcilers(ctx, log, conn, namespace, cfg, auditLog, enrolled)
+	// The Cluster reconciler reads the spec that the cluster group writes.
+	clusterStore, err := openCluster(ctx, conn, namespace, cfg.NATS.Cluster)
 	if err != nil {
 		return nil, err
 	}
-
-	clusterStore, err := openCluster(ctx, conn, namespace, cfg.NATS.Cluster)
+	reconcilers, err := startReconcilers(
+		ctx, log, conn, namespace, cfg, auditLog, enrolled, clusterStore,
+	)
 	if err != nil {
 		return nil, err
 	}
