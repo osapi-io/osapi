@@ -49,15 +49,20 @@ func (s *InboxPublicTestSuite) TestSetInbox() {
 
 		return path
 	}
-	user, _ := nkeys.CreateUser()
-	userKey, _ := user.PublicKey()
-	seed, _ := user.Seed()
-	account, _ := nkeys.CreateAccount()
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userKey, err := user.PublicKey()
+	s.Require().NoError(err)
+	seed, err := user.Seed()
+	s.Require().NoError(err)
+	account, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
 	token, err := jwt.NewUserClaims(userKey).Encode(account)
 	s.Require().NoError(err)
 	creds, err := jwt.FormatUserConfig(token, seed)
 	s.Require().NoError(err)
-	accountKey, _ := account.PublicKey()
+	accountKey, err := account.PublicKey()
+	s.Require().NoError(err)
 	accountJWT, err := jwt.NewAccountClaims(accountKey).Encode(account)
 	s.Require().NoError(err)
 	// FormatUserConfig takes no account JWT, so these creds are written by
