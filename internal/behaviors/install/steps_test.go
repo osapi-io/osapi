@@ -153,6 +153,9 @@ func (s *StepsTestSuite) TestStepInputOf() {
 		name string
 		in   UpdateInput
 		want UpdateStepInput
+		// record is each secret field as the record of the step install
+		// holds it: its length, never its value.
+		record map[string]string
 	}{
 		{
 			name: "when each field is set, the step gives back the input",
@@ -174,13 +177,16 @@ func (s *StepsTestSuite) TestStepInputOf() {
 			},
 		},
 		{
-			name: "when the input is managed, the step gets each label and each key as key=value",
+			name: "when the input is managed with secrets, the step gets each, and each label " +
+				"and key as key=value",
 			in: UpdateInput{
 				Components: []Part{Controller, Agent}, Binary: "/usr/local/bin/osapi",
 				Labels: map[string]string{"rack": "r1", "group": "web"}, Managed: true,
 				NATSKeys:       map[string]string{"nats.server.port": "4222"},
 				ControllerKeys: map[string]string{"controller.api.url": "https://x?a=b"},
 				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+				NATSAuth:       `{"controller.creds":"c"}`, VaultKey: "v", SigningKey: "k",
+				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
 			},
 			want: UpdateStepInput{
 				Components: []string{"controller", "agent"}, Binary: "/usr/local/bin/osapi",
@@ -188,6 +194,13 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				NATSKeys:       []string{"nats.server.port=4222"},
 				ControllerKeys: []string{"controller.api.url=https://x?a=b"},
 				AgentKeys:      []string{"agent.max_jobs=8"},
+				NATSAuth:       `{"controller.creds":"c"}`, VaultKey: "v", SigningKey: "k",
+				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
+			},
+			record: map[string]string{
+				"nats_auth":   "(secret, 24 bytes)",
+				"vault_key":   "(secret, 1 bytes)",
+				"signing_key": "(secret, 1 bytes)",
 			},
 		},
 		{
@@ -203,6 +216,10 @@ func (s *StepsTestSuite) TestStepInputOf() {
 
 			s.Equal(tc.want, got)
 			s.Equal(tc.in, got.update())
+			record := Behavior.PrivilegedStep(stepInstall).Record(got)
+			for field, want := range tc.record {
+				s.Equal(want, record[field])
+			}
 		})
 	}
 }

@@ -6525,6 +6525,12 @@
               "label": "Changed",
               "doc": "Whether the step changed the host, or would change it in a read",
               "kind": "value"
+            },
+            {
+              "name": "fingerprint",
+              "label": "Fingerprint",
+              "doc": "For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content",
+              "kind": "value"
             }
           ]
         },
@@ -6908,6 +6914,12 @@
               "name": "changed",
               "label": "Changed",
               "doc": "Whether the step changed the host, or would change it in a read",
+              "kind": "value"
+            },
+            {
+              "name": "fingerprint",
+              "label": "Fingerprint",
+              "doc": "For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content",
               "kind": "value"
             }
           ]
@@ -7310,6 +7322,12 @@
               "name": "changed",
               "label": "Changed",
               "doc": "Whether the step changed the host, or would change it in a read",
+              "kind": "value"
+            },
+            {
+              "name": "fingerprint",
+              "label": "Fingerprint",
+              "doc": "For a file of a secret: the first 16 hex digits of the SHA-256 of its content, never the content",
               "kind": "value"
             }
           ]
