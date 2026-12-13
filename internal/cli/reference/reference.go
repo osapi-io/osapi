@@ -183,6 +183,7 @@ func removeStale(
 		if ext != ".md" && ext != ".mdx" {
 			return nil
 		}
+		//nolint:errcheck // the walk gives a path under dir
 		rel, _ := filepath.Rel(dir, p)
 		if written[rel] || keep[rel] {
 			return nil

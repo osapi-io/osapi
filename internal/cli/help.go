@@ -148,6 +148,7 @@ func ApplyTheme(
 	root.SetHelpFunc(func(c *cobra.Command, args []string) {
 		if wantsJSON(c) {
 			// The document is plain structs and strings, so it always marshals.
+			//nolint:errcheck // the document is plain structs and strings
 			out, _ := HelpJSON(c, version)
 			_, _ = fmt.Fprintln(c.OutOrStdout(), string(out))
 

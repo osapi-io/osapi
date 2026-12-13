@@ -100,6 +100,7 @@ func declared(
 	p = tempFile.ReplaceAllString(p, "")
 	for _, w := range writes {
 		// "*" is each path, as behavior.Writes reads it.
+		//nolint:errcheck // a bad pattern gives false, so the path is refused
 		if ok, _ := path.Match(w, p); ok || w == "*" {
 			return true
 		}
@@ -116,6 +117,7 @@ func declaredDir(
 ) bool {
 	for _, w := range writes {
 		for ; ; w = path.Dir(w) {
+			//nolint:errcheck // a bad pattern gives false, so the path is refused
 			if ok, _ := path.Match(w, p); ok || w == "*" {
 				return true
 			}

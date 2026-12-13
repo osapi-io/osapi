@@ -126,7 +126,7 @@ func (p Pending) Rewrite(
 	write func(ctx context.Context) error,
 ) (err error) {
 	ctx, span := opspan.Root(ctx, tracerName, name, attribute.String("osapi.path", path))
-	defer func() { _ = opspan.End(span, err) }()
+	defer func() { err = opspan.End(span, err) }()
 	if p.Dir != "" {
 		pendingMu.Lock()
 		defer pendingMu.Unlock()
@@ -207,6 +207,7 @@ func (p Pending) keep(
 		Entry: Change(ctx, ActorSystem, p.User, action, target,
 			http.StatusOK, summary),
 	})
+	//nolint:errcheck // the write below reports a directory that is not there
 	_ = hostFS.MkdirAll(p.Dir, 0o700)
 	if err := p.write(ctx, entries); err != nil {
 		return fmt.Errorf("keep the audit entry of %s: %w", path, err)
@@ -233,6 +234,7 @@ func (p Pending) read() ([]pendingEntry, error) {
 			slog.String("path", file),
 			slog.String("error", err.Error()))
 		// A file that does not move is written over by the next entry.
+		//nolint:errcheck // a file that does not move is written over by the next entry
 		_ = hostFS.Rename(file, file+".bad")
 
 		return nil, nil
@@ -262,6 +264,7 @@ func (p Pending) write(
 	entries []pendingEntry,
 ) error {
 	// A slice of entries marshals with no error.
+	//nolint:errcheck // a slice of entries always marshals
 	b, _ := json.Marshal(entries)
 
 	return atomicfile.Write(ctx, hostFS, p.File(), b, 0o600)
@@ -305,8 +308,9 @@ func (p Pending) Send(
 			if err := w.Write(ctx, e.Entry); err != nil {
 				// A file that is not written keeps each entry: the next start
 				// writes the entries before i again.
+				//nolint:errcheck // a file that is not written keeps each entry, and the next start sends them again
 				_ = p.write(ctx, entries[i:])
-				_ = opspan.End(span, err)
+				err = opspan.End(span, err)
 				p.Log.Warn("a pending audit entry is not in the audit log yet",
 					slog.String("action", e.Entry.Action),
 					slog.String("path", e.Path),
@@ -315,7 +319,9 @@ func (p Pending) Send(
 				return
 			}
 		}
+		//nolint:errcheck // End returns the nil that it gets
 		_ = opspan.End(span, nil)
 	}
+	//nolint:errcheck // a file that is not there is gone already
 	_ = hostFS.Remove(p.File())
 }
