@@ -30,7 +30,7 @@ show the same.
 | Writes          | \*                                            |
 | Keeps state     | no                                            |
 | Uses            | none                                          |
-| Used by         | [install](../../internal/install/install.md)  |
+| Used by         | [install](../../software/install/install.md)  |
 
 ### Methods (3)
 

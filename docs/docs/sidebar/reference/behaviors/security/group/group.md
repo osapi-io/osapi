@@ -29,7 +29,7 @@ The groups of the host. `osapi dsl behavior get --name group` and
 | Writes          | none                                         |
 | Keeps state     | no                                           |
 | Uses            | none                                         |
-| Used by         | [install](../../internal/install/install.md) |
+| Used by         | [install](../../software/install/install.md) |
 
 ### Methods (5)
 

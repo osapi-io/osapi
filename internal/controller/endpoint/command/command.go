@@ -189,6 +189,14 @@ func Build(
 				path = strings.Replace(path, "{"+name+"}",
 					url.PathEscape(fmt.Sprint(value.Interface())), 1)
 			case "query":
+				// A list is the parameter once for each item.
+				if value.Kind() == reflect.Slice {
+					for j := range value.Len() {
+						query.Add(name, fmt.Sprint(value.Index(j).Interface()))
+					}
+
+					continue
+				}
 				if !value.IsZero() {
 					query.Set(name, fmt.Sprint(value.Interface()))
 				}

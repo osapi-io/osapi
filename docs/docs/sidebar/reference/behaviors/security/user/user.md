@@ -29,7 +29,7 @@ The users of the host. `osapi dsl behavior get --name user` and
 | Writes          | none                                                                                                                                               |
 | Keeps state     | no                                                                                                                                                 |
 | Uses            | none                                                                                                                                               |
-| Used by         | [install](../../internal/install/install.md), [password](../../security/user/password/password.md), [sshkey](../../security/user/sshkey/sshkey.md) |
+| Used by         | [install](../../software/install/install.md), [password](../../security/user/password/password.md), [sshkey](../../security/user/sshkey/sshkey.md) |
 
 ### Methods (5)
 

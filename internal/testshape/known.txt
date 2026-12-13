@@ -46,7 +46,7 @@ message internal/controller/endpoint/dsl_public_test.go 1
 message internal/controller/endpoint/endpoint_public_test.go 12
 message internal/controller/endpoint/gen/specgen/specgen_public_test.go 8
 message internal/controller/endpoint/scaffold_public_test.go 2
-message internal/controller/endpoint/server/decode_public_test.go 4
+message internal/controller/endpoint/server/decode_public_test.go 3
 message internal/controller/endpoint/server/server_public_test.go 5
 message internal/controller/endpoint/spec_public_test.go 7
 message internal/controller/endpoint/validate_public_test.go 11

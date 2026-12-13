@@ -46,6 +46,23 @@ of something that exists succeeds with `changed: false`. A delete of something
 that is not there also succeeds with `changed: false`. Updating something absent
 fails.
 
+`install` puts the components of osapi on a host that has an agent, through the
+controller: it adds a role, `nats` or `controller`, or upgrades the components
+that the host has. It is root equivalent: each method runs the chain of
+`osapi install` as root, in a privileged step of the root broker. A host runs it
+only after its admin runs `sudo osapi agent privileged enable --name install`.
+Its writes are admin only:
+
+```sh
+osapi client node install get --target web-01 --components agent --json
+osapi client node install update --target web-01 --components nats,controller --binary /usr/local/bin/osapi --url https://ops.example.com --json
+osapi client node install delete --target web-01 --components controller --json
+```
+
+It cannot put the first agent on a host: a host with no agent gets one from
+`sudo osapi install --agent`, or from `osapi cluster apply` over SSH. An update
+that restarts the agent of the host can end its job with no result.
+
 Most operations on a host are not behaviors yet. Their commands are under
 `osapi client node`, such as `osapi client node service list` and
 `osapi client node package get`. `osapi help client node --json` lists them, and

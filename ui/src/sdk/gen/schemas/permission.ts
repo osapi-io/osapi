@@ -39,6 +39,8 @@ export const Permission = {
   'image:read': 'image:read',
   'image:execute': 'image:execute',
   'image:write': 'image:write',
+  'install:read': 'install:read',
+  'install:write': 'install:write',
   'interface:read': 'interface:read',
   'interface:write': 'interface:write',
   'load:read': 'load:read',

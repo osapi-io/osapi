@@ -91,7 +91,7 @@ func step(
 
 func (s *MethodsPublicTestSuite) TestInstall() {
 	servers := install.UpdateInput{
-		Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
+		Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
 	}
 	tests := []struct {
 		name         string
@@ -110,7 +110,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 					}, nil),
 					p.EXPECT().Install(gomock.Any(), gomock.Any()).
 						DoAndReturn(func(_ context.Context, in install.UpdateInput) (install.Result, error) {
-							s.Equal([]install.Component{install.Agent}, in.Components)
+							s.Equal([]install.Part{install.Agent}, in.Components)
 							s.Equal("nats://hub:4222?token=t", in.Join.Reveal())
 							s.Equal([]string{"sysctl"}, in.Privileged)
 
@@ -180,7 +180,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, in install.UpdateInput) (install.Result, error) {
-						s.Equal([]install.Component{install.Agent}, in.Components)
+						s.Equal([]install.Part{install.Agent}, in.Components)
 						s.Equal("nats://other:4222", in.Join.Reveal())
 						s.Equal(map[string]string{"group": "web"}, in.Labels)
 						s.Equal("collector.example.com:4317", in.Tracing)
@@ -203,10 +203,9 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			in:   installcmd.InstallInput{DryRun: true},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Plan(gomock.Any(), install.GetInput{
-					Components: []install.Component{
+					Components: []install.Part{
 						install.NATS, install.Controller, install.Agent,
 					},
-					Binary: bin,
 				}).Return(install.Result{Changed: true, Steps: []install.Step{step("nats")}}, nil)
 			},
 			validateFunc: func(out installcmd.InstallOutput, err error) {
@@ -222,7 +221,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Plan(gomock.Any(), install.GetInput{
-					Components: []install.Component{install.Agent}, Binary: bin,
+					Components: []install.Part{install.Agent},
 					Privileged: []string{"sysctl"}, Restart: true,
 				}).Return(install.Result{}, nil)
 			},
@@ -311,7 +310,7 @@ func (s *MethodsPublicTestSuite) TestUninstall() {
 			in:   installcmd.UninstallInput{Purge: true},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Uninstall(gomock.Any(), install.DeleteInput{
-					Components: []install.Component{
+					Components: []install.Part{
 						install.NATS, install.Controller, install.Agent,
 					},
 					Purge: true,

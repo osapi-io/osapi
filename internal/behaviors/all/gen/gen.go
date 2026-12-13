@@ -14,6 +14,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/behaviors/file/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/group/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
+	_ "github.com/osapi-io/osapi/internal/behaviors/install/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/load/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/log/entry/gen"
 	_ "github.com/osapi-io/osapi/internal/behaviors/log/source/gen"

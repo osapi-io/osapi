@@ -429,19 +429,19 @@ func (s *ModelPublicTestSuite) TestNew() {
 			},
 		},
 		{
-			name: "when a parameter is not a scalar",
+			name: "when a parameter is a list of what is not a scalar",
 			check: func() {
 				newErrors(newErrorsRow{
-					name: "when a parameter is not a scalar",
+					name: "when a parameter is a list of what is not a scalar",
 					edit: func(text string) string {
 						return strings.Replace(
 							text,
 							"schema: {type: boolean}",
-							"schema: {type: array, items: {type: string}}",
+							"schema: {type: array, items: {$ref: '#/components/schemas/FileUploadResponse'}}",
 							1,
 						)
 					},
-					want: "parameter all is a []string",
+					want: "parameter all is a []FileUploadResponse",
 				})
 			},
 		},

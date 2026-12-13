@@ -360,6 +360,9 @@ func (s *ExamplesTestSuite) TestValue() {
 		return &sdkmodel.TypeRef{Kind: sdkmodel.Scalar, Name: name}
 	}
 	named := &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Entry"}
+	sharedNamed := &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "ContentType"}
+	shared = map[string]bool{"ContentType": true}
+	defer func() { shared = map[string]bool{} }()
 
 	tests := []struct {
 		name    string
@@ -377,6 +380,18 @@ func (s *ExamplesTestSuite) TestValue() {
 			typ:   &sdkmodel.TypeRef{Kind: sdkmodel.Slice, Elem: scalar("int")},
 			value: []any{float64(1), float64(2)},
 			want:  "[]int{1, 2}",
+		},
+		{
+			name:  "when it is a list of an enum of the package",
+			typ:   &sdkmodel.TypeRef{Kind: sdkmodel.Slice, Elem: named},
+			value: []any{"agent"},
+			want:  `[]client.Entry{client.Entry("agent")}`,
+		},
+		{
+			name:  "when it is a list of a shared enum",
+			typ:   &sdkmodel.TypeRef{Kind: sdkmodel.Slice, Elem: sharedNamed},
+			value: []any{"raw"},
+			want:  `[]types.ContentType{types.ContentType("raw")}`,
 		},
 		{
 			name:  "when it is a map",
@@ -405,7 +420,7 @@ func (s *ExamplesTestSuite) TestValue() {
 		{
 			name:    "when a list's items have no literal",
 			typ:     &sdkmodel.TypeRef{Kind: sdkmodel.Slice, Elem: named},
-			value:   []any{},
+			value:   []any{map[string]any{"a": "b"}},
 			wantErr: "a value of Entry has no literal",
 		},
 		{
@@ -423,7 +438,7 @@ func (s *ExamplesTestSuite) TestValue() {
 		{
 			name:    "when a map's values have no literal",
 			typ:     &sdkmodel.TypeRef{Kind: sdkmodel.Map, Elem: named},
-			value:   map[string]any{},
+			value:   map[string]any{"a": map[string]any{"a": "b"}},
 			wantErr: "a value of Entry has no literal",
 		},
 		{

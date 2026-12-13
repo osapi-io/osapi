@@ -240,6 +240,35 @@ func (s *RenderTestSuite) TestPathCode() {
 	)
 }
 
+func (s *RenderTestSuite) TestSetQuery() {
+	tests := []struct {
+		name string
+		typ  *sdkmodel.TypeRef
+		want string
+	}{
+		{
+			name: "when a parameter is one value, it is set",
+			typ:  &sdkmodel.TypeRef{Kind: sdkmodel.Scalar, Name: "bool"},
+			want: `q.Set("p", strconv.FormatBool(v))`,
+		},
+		{
+			name: "when a parameter is a list, it is added once for each item",
+			typ: &sdkmodel.TypeRef{
+				Kind: sdkmodel.Slice, Elem: &sdkmodel.TypeRef{Kind: sdkmodel.Named, Name: "Part"},
+			},
+			want: "for _, item := range v {\n\tq.Add(\"p\", string(item))\n}",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			p := &sdkmodel.Param{Name: "p", Type: tc.typ}
+
+			s.Equal(tc.want, fmt.Sprintf("%#v", jen.Null().Add(setQuery(p, jen.Id("v")))))
+		})
+	}
+}
+
 func TestRenderTestSuite(
 	t *testing.T,
 ) {

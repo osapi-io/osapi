@@ -1,0 +1,69 @@
+---
+id: get-node-install
+title: "Show what the install would change"
+description: "Reads each item that update makes for the components: the groups, the users, the directories, the files with their owners and modes, the copy of the credentials of NATS, the enabled list of the broker, the units and the state of each service, the range of ping of the agent, and the restart of each service that update starts again, with the binary that runs. Each step says whether update would change it. It changes nothing: osapi install --dry-run prints it."
+sidebar_label: "Show what the install would change"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Show what the install would change"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/node/{hostname}/install"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Reads each item that update makes for the components: the groups, the users, the directories, the files with their owners and modes, the copy of the credentials of NATS, the enabled list of the broker, the units and the state of each service, the range of ping of the agent, and the restart of each service that update starts again, with the binary that runs. Each step says whether update would change it. It changes nothing: osapi install --dry-run prints it.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-node-install.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-node-install.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-node-install.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -40,7 +40,7 @@ const adminToken = "sudo osapi controller token generate -f " + install.Controll
 	" --subject admin --roles admin"
 
 // everything is each component, in the order that the install makes them.
-var everything = []install.Component{install.NATS, install.Controller, install.Agent}
+var everything = []install.Part{install.NATS, install.Controller, install.Agent}
 
 // Install puts the components on this host as services, or with dry_run
 // prints what it would change.
@@ -55,12 +55,12 @@ func Install(
 	}
 	components := everything
 	if in.Agent {
-		components = []install.Component{install.Agent}
+		components = []install.Part{install.Agent}
 	}
 	if in.DryRun {
 		r, err := behavior.Call(ctx, install.Behavior, install.Get, p,
 			install.GetInput{
-				Components: components, Binary: bin, Privileged: in.Privileged,
+				Components: components, Privileged: in.Privileged,
 				Restart: in.Restart, URL: in.URL,
 			})
 
@@ -68,7 +68,7 @@ func Install(
 	}
 
 	agent := install.UpdateInput{
-		Components: []install.Component{install.Agent}, Binary: bin,
+		Components: []install.Part{install.Agent}, Binary: bin,
 		Join: in.Join, Privileged: in.Privileged, Labels: in.Labels,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
@@ -80,7 +80,7 @@ func Install(
 		return output(r, nil), err
 	}
 	servers, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
-		Components: []install.Component{install.NATS, install.Controller}, Binary: bin,
+		Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
 		Restart: in.Restart, URL: in.URL,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,

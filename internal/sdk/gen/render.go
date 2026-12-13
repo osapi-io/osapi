@@ -279,15 +279,17 @@ func writeMethod(
 		query = jen.Id("q")
 		body = append(body, jen.Id("q").Op(":=").Qual("net/url", "Values").Values())
 		for _, p := range m.RequiredQuery() {
-			body = append(
-				body,
-				jen.Id("q").Dot("Set").Call(jen.Lit(p.Name), format(p.Type, jen.Id(p.ArgName))),
-			)
+			body = append(body, setQuery(p, jen.Id(p.ArgName)))
 		}
 		for _, p := range optional {
 			v := jen.Id("params").Dot(p.GoName)
+			if p.Type.Kind == sdkmodel.Slice {
+				body = append(body, setQuery(p, v))
+
+				continue
+			}
 			body = append(body, jen.If(v.Clone().Op("!=").Add(zero(p.Type))).Block(
-				jen.Id("q").Dot("Set").Call(jen.Lit(p.Name), format(p.Type, v.Clone())),
+				setQuery(p, v.Clone()),
 			))
 		}
 	}
@@ -410,6 +412,21 @@ func format(
 	default:
 		return v
 	}
+}
+
+// setQuery sets the parameter p of the query q to v: a list is the
+// parameter once for each item.
+func setQuery(
+	p *sdkmodel.Param,
+	v *jen.Statement,
+) jen.Code {
+	if p.Type.Kind == sdkmodel.Slice {
+		return jen.For(jen.List(jen.Id("_"), jen.Id("item")).Op(":=").Range().Add(v)).Block(
+			jen.Id("q").Dot("Add").Call(jen.Lit(p.Name), format(p.Type.Elem, jen.Id("item"))),
+		)
+	}
+
+	return jen.Id("q").Dot("Set").Call(jen.Lit(p.Name), format(p.Type, v))
 }
 
 // zero is the zero value of a scalar or an enum of type t.
