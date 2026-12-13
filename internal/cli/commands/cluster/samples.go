@@ -22,8 +22,9 @@ package cluster
 
 // The sample outputs of the examples, which the docs pages show.
 var sampleApply = ApplyOutput{
-	URL:   "https://ops.example.com",
-	Token: "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+	URL:      "https://ops.example.com",
+	Token:    "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+	Revision: 1,
 	Hosts: []HostResult{
 		{
 			Address: "192.0.2.10", State: HostInstalled,

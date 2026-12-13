@@ -1,0 +1,241 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package cluster
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
+)
+
+// enabled is the behavior that each host with an agent enables, so the
+// Cluster reconciler can upgrade and fix it through its agent.
+const enabled = "install"
+
+// writeSpec writes the Cluster spec of f to the controller with token,
+// after the install of each host of hosts: it enables install on each host
+// with an agent and reads the machine ID of the agent over SSH, uploads
+// the binary of each platform of those hosts, which the install summed in
+// st, to the object store, and writes the spec. It gives the revision of
+// the spec.
+func writeSpec(
+	ctx context.Context,
+	d Deps,
+	f File,
+	st *store,
+	hosts []joined,
+	controller *host,
+	token string,
+) (int, error) {
+	spec := clusterspec.Spec{URL: f.URL, Version: d.Version}
+	for _, h := range hosts {
+		if h.External != nil {
+			spec.Hosts = append(spec.Hosts, externalHost(h.Host))
+			continue
+		}
+		sh, err := specHost(ctx, h)
+		if err != nil {
+			return 0, err
+		}
+		spec.Hosts = append(spec.Hosts, sh)
+	}
+	c, err := controllerClient(ctx, d, f.URL, token, controller)
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
+		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
+		if err != nil {
+			return 0, err
+		}
+		spec.Binaries = append(spec.Binaries, b)
+	}
+
+	return putSpec(ctx, c, spec)
+}
+
+// externalHost is the host of the spec of h, a host that runs osapi
+// itself: it has no agent, so it has no machine ID and no enabled list,
+// and the reconciler skips it.
+func externalHost(
+	h Host,
+) clusterspec.Host {
+	return clusterspec.Host{Address: h.Address, Roles: specRoles(h.Roles), External: true}
+}
+
+// specRoles are roles as the spec names them.
+func specRoles(
+	roles []Role,
+) []clusterspec.HostRole {
+	out := make([]clusterspec.HostRole, 0, len(roles))
+	for _, r := range roles {
+		out = append(out, clusterspec.HostRole(r))
+	}
+
+	return out
+}
+
+// specHost enables install on the host of h, and gives the host of the
+// spec, with the machine ID of its agent.
+func specHost(
+	ctx context.Context,
+	h joined,
+) (clusterspec.Host, error) {
+	agentCmd := func(words ...string) []string {
+		return append([]string{sudoProgram, "-n", binary}, words...)
+	}
+	if _, err := run(ctx, h.sh, h.Address,
+		agentCmd("agent", "privileged", "enable", "--name", enabled), nil); err != nil {
+		return clusterspec.Host{}, err
+	}
+	// The agent makes its key at its first start, after the install.
+	var key struct {
+		MachineID string `json:"machine_id"`
+	}
+	out, err := waitRun(ctx, h.sh, h.Address,
+		agentCmd("pki", "key", "get", "--name", "agent", "--json"))
+	if err != nil {
+		return clusterspec.Host{}, err
+	}
+	if err := json.Unmarshal(out, &key); err != nil || key.MachineID == "" {
+		return clusterspec.Host{}, fmt.Errorf("on %s, the machine ID: %w", h.Address, errOutput)
+	}
+
+	return clusterspec.Host{
+		Address:   h.Address,
+		MachineID: key.MachineID,
+		Roles:     specRoles(h.Roles),
+		Labels:    h.Labels,
+		Enabled: append([]string{enabled}, slices.DeleteFunc(slices.Clone(h.Privileged),
+			func(name string) bool { return name == enabled })...),
+	}, nil
+}
+
+// upload puts the binary of platform p, with the SHA-256 sum, in the
+// object store as osapi-<version>-<os>-<arch>, when the store does not
+// have it, and gives the binary of the spec. A stored binary of that name
+// with other content, such as another build of a branch, is replaced. It
+// waits for the controller, which starts after its install.
+func upload(
+	ctx context.Context,
+	c *client.Client,
+	st *store,
+	version string,
+	p string,
+	sum string,
+) (clusterspec.Binary, error) {
+	name := "osapi-" + version + "-" + strings.ReplaceAll(p, "/", "-")
+	err := wait(ctx, func() error {
+		got, err := c.File.Get(ctx, name)
+		notFound := new(client.NotFoundError)
+		switch {
+		case err == nil && got.Data.SHA256 == sum:
+			return nil
+		case err != nil && !errors.As(err, &notFound):
+			return answered(err)
+		}
+		send := c.File.Upload
+		if err == nil {
+			send = c.File.Update
+		}
+		data, err := st.binary(ctx, p)
+		if err != nil {
+			return stopError{fmt.Errorf("the binary of %s: %w", p, err)}
+		}
+		_, err = send(ctx, name, types.ContentRaw, bytes.NewReader(data))
+
+		return answered(err)
+	})
+	if err != nil {
+		return clusterspec.Binary{}, fmt.Errorf("upload %s: %w", name, err)
+	}
+
+	return clusterspec.Binary{Platform: clusterspec.Platform(p), Object: name, SHA256: sum}, nil
+}
+
+// putSpec writes spec on the revision of the controller, 0 when it has
+// none, in a cluster.spec.write span, and gives the new revision. The read
+// and the write wait for the controller as the uploads do. When the spec
+// changed after the read, it reads it again and writes one more time.
+func putSpec(
+	ctx context.Context,
+	c *client.Client,
+	spec clusterspec.Spec,
+) (rev int, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.spec.write")
+	defer func() {
+		span.SetAttributes(attribute.Int("osapi.cluster.revision", rev))
+		err = opspan.End(span, err)
+	}()
+	// A spec holds only strings, numbers, lists and maps, so it always
+	// encodes.
+	data, _ := json.Marshal(spec) //nolint:errcheck // it always encodes
+	for range 2 {
+		read := 0
+		err := wait(ctx, func() error {
+			got, err := c.Cluster.Get(ctx)
+			if notFound := new(client.NotFoundError); err == nil || errors.As(err, &notFound) {
+				if err == nil {
+					read = got.Data.Revision
+				}
+
+				return nil
+			}
+
+			return answered(err)
+		})
+		if err != nil {
+			return 0, fmt.Errorf("read the Cluster spec: %w", err)
+		}
+		err = wait(ctx, func() error {
+			res, err := c.Cluster.Update(ctx, read, bytes.NewReader(data))
+			if err == nil {
+				rev = res.Data.Revision
+			}
+
+			return answered(err)
+		})
+		if conflict := new(client.ConflictError); errors.As(err, &conflict) {
+			continue
+		}
+		if err != nil {
+			return 0, fmt.Errorf("write the Cluster spec: %w", err)
+		}
+
+		return rev, nil
+	}
+
+	return 0, errors.New(
+		"write the Cluster spec: another writer changed it two times: run osapi cluster apply again",
+	)
+}

@@ -70,8 +70,8 @@ func Keys(
 	return out
 }
 
-// Get is one key in full. The agent's signing key has the command that
-// admits this machine.
+// Get is one key in full. The agent's signing key has the machine ID of
+// this machine, and the command that admits it.
 func Get(
 	_ context.Context,
 	d Deps,
@@ -93,6 +93,7 @@ func Get(
 	}
 	if s.name == agentName && k.State == StateOK && k.Fingerprint != "" && d.Identity != nil {
 		if ident, err := d.Identity(); err == nil {
+			k.MachineID = ident.MachineID
 			k.Admit = fmt.Sprintf("osapi client admission admit --machine-id %s --fingerprint %s",
 				ident.MachineID, k.Fingerprint)
 		}

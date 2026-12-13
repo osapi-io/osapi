@@ -25,11 +25,11 @@ List, make and rotate the keys of osapi on this host.
 
 ## [osapi pki key get](../../usage/cli/pki/key/get.md)
 
-|             |                                                                                |
-| ----------- | ------------------------------------------------------------------------------ |
-| Method      | get                                                                            |
-| Description | Show one key in full; the agent's key has the command that admits this machine |
-| Refuses     | no name, a name of more than 64 characters                                     |
+|             |                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Method      | get                                                                                     |
+| Description | Show one key in full; the agent's key has the machine ID and the command that admits it |
+| Refuses     | no name, a name of more than 64 characters                                              |
 
 ### Flags (1)
 
