@@ -130,7 +130,9 @@ func DummyKeyfile(
 	dns *DNS,
 	routes []Route,
 ) string {
-	// The examples give a profile that NetworkManager takes.
+	// The examples give a profile that NetworkManager takes, which render
+	// takes too.
+	//nolint:errcheck // see above
 	content, _ := profile{Base: dummyBase, Config: c, DNS: dns, Routes: routes}.render(name)
 
 	return content
@@ -328,6 +330,7 @@ func (d *linux) base(
 		)}
 	}
 	b := base{Type: t, MACAddress: v[18]}
+	//nolint:errcheck // nmcli gives auto for an MTU that the profile does not set: zero, which the keyfile leaves out
 	b.MTU, _ = strconv.Atoi(v[17])
 	if b.Settings, err = d.settings(ctx, name, id, t); err != nil {
 		return base{}, err
@@ -550,6 +553,7 @@ func routesOfNM(
 			route.Via = f[1]
 		}
 		if len(f) > 2 {
+			//nolint:errcheck // nmcli gives a number, and a metric that does not parse is none, as on a route with no metric
 			route.Metric, _ = strconv.Atoi(f[2])
 		}
 		out = append(out, route)
@@ -813,6 +817,7 @@ func jsonOf(
 	var b bytes.Buffer
 	e := json.NewEncoder(&b)
 	e.SetEscapeHTML(false)
+	//nolint:errcheck // v is the base of a profile, of JSON types, and a write to a bytes.Buffer does not fail
 	_ = e.Encode(v)
 
 	return strings.TrimSuffix(b.String(), "\n")

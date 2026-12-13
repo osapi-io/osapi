@@ -257,6 +257,15 @@ func (s *DebianPublicTestSuite) TestRemove() {
 			wantErr:     `delete the link of dummy interface "osapi0"`,
 		},
 		{
+			name: "when the file of the dummy cannot be read, it fails and removes nothing",
+			setup: func() {
+				// A file that is a directory does not read.
+				s.Require().NoError(s.fs.Remove(dummy))
+				s.Require().NoError(s.fs.MkdirAll(dummy, 0o755))
+			},
+			wantErr: "read " + dummy,
+		},
+		{
 			name: "when a dummy has no link, only its file goes",
 			setup: func() {
 				s.files.EXPECT().Remove(gomock.Any(), dummy).Return(true, nil)

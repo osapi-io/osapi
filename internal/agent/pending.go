@@ -199,8 +199,11 @@ func (a *Agent) finishConfirm(
 			f.Result, types.AgentJobStatusCompleted, "", "", &unchanged, nil); err != nil {
 			return fmt.Errorf("write the result of %s: %w", f.Job, err)
 		}
-		_ = a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusCompleted,
-			map[string]interface{}{"confirmed": true})
+		if err := a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusCompleted,
+			map[string]interface{}{"confirmed": true}); err != nil {
+			a.logger.ErrorContext(ctx, "failed to write the confirmed event of a repeat",
+				slog.String("job_id", f.Job), slog.String("error", err.Error()))
+		}
 	}
 	if err := a.pending.FinishConfirm(jobID); err != nil {
 		return err
@@ -330,15 +333,21 @@ func (a *Agent) reportRolledBack(
 				types.AgentJobStatusFailed, msg, job.ErrorCodeRolledBack, nil, nil); err != nil {
 				return err
 			}
-			_ = a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusFailed,
-				map[string]interface{}{eventError: msg})
+			if err := a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusFailed,
+				map[string]interface{}{eventError: msg}); err != nil {
+				a.logger.ErrorContext(ctx, "failed to write the rolled back event",
+					slog.String("job_id", f.Job), slog.String("error", err.Error()))
+			}
 		}
 		if err := a.pending.MarkReported(id); err != nil {
 			a.logger.ErrorContext(ctx, "the report of a rollback was not marked, so it can repeat",
 				slog.String("job_id", id), slog.String("error", err.Error()))
 		}
-		_ = a.writeStatusEvent(ctx, id, types.AgentJobStatusFailed,
-			map[string]interface{}{eventError: msg})
+		if err := a.writeStatusEvent(ctx, id, types.AgentJobStatusFailed,
+			map[string]interface{}{eventError: msg}); err != nil {
+			a.logger.ErrorContext(ctx, "failed to write the rolled back event",
+				slog.String("job_id", id), slog.String("error", err.Error()))
+		}
 		a.logger.WarnContext(ctx, "pending change rolled back",
 			slog.String("job_id", id), slog.String("error", msg))
 	}

@@ -405,6 +405,14 @@ func GetAgentHostname(
 	return a.currentHostname()
 }
 
+// SetAgentLogger sets the logger of a, for a test that reads what it logs.
+func SetAgentLogger(
+	a *Agent,
+	logger *slog.Logger,
+) {
+	a.logger = logger
+}
+
 // SetAgentHostname sets the agent's hostname field for testing.
 func SetAgentHostname(
 	a *Agent,
