@@ -351,16 +351,13 @@ policies let the agent do the same things. The calls of the broker do not run in
 the agent, so the list does not have them. The
 [sandbox of a call](#the-sandbox-of-a-call) limits them.
 
-The two policies are in complain mode: `typepermissive osapi_agent_t` in the
-module, and `flags=(complain)` in the profile. `typepermissive` does not cover
-what other domains do to the agent. Thus the module also gives the domain the
-`domain` and `daemon` attributes, so that systemd can stop the agent and the
-journal can read its `/proc`. The kernel records each access that the policy
-does not allow, and does not stop it. The profile also has
-`attach_disconnected`. The unit gives the agent its own mount namespace, and in
-it the path of a file of the host, such as the socket of the root broker, is
-disconnected. Without the flag, AppArmor refuses such a path, also in complain
-mode. The unit of the agent names the policy with
+The two policies are in enforce mode: the kernel refuses each access that the
+policy does not allow, and records it. The module gives the domain the `domain`
+and `daemon` attributes, so that systemd can stop the agent and the journal can
+read its `/proc`. The profile has `attach_disconnected`. The unit gives the
+agent its own mount namespace, and in it the path of a file of the host, such as
+the socket of the root broker, is disconnected. Without the flag, AppArmor
+refuses such a path. The unit of the agent names the policy with
 `SELinuxContext=-system_u:system_r:osapi_agent_t:s0` and
 `AppArmorProfile=-osapi-agent`. The `-` lets the agent start on a host that does
 not have the policy.
@@ -375,9 +372,9 @@ and removes the file.
 `osapi agent policy status` also tells whether AppArmor is enabled and whether
 the kernel has the profile. To read a record of the profile, run
 `journalctl -k | grep osapi-agent` as root. To read a record of the domain, run
-`ausearch -m AVC -c osapi` as root. Each record is an access that a declaration
-does not have. Add it to the declaration, not to the policy, so that the two
-policies get it.
+`ausearch -m AVC -c osapi` as root. Each record is an access that the kernel
+refused, because a declaration does not have it. Add it to the declaration, not
+to the policy, so that the two policies get it.
 
 ## Enable a behavior
 

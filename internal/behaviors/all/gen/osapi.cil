@@ -21,11 +21,10 @@
 (optional osapi_nnp_unconfined_service_t_container_runtime_t (allow unconfined_service_t container_runtime_t (process2 (nnp_transition nosuid_transition))))
 (optional osapi_nnp_unconfined_service_t_passwd_t (allow unconfined_service_t passwd_t (process2 (nnp_transition nosuid_transition))))
 
-;; The domain of the agent, in complain mode: the kernel records each
-;; access that the domain does not allow, and does not stop it.
+;; The domain of the agent: the kernel refuses each access that the
+;; domain does not allow, and records it.
 (type osapi_agent_t)
 (roletype system_r osapi_agent_t)
-(typepermissive osapi_agent_t)
 (optional osapi_agent_daemon (typeattributeset domain (osapi_agent_t)) (typeattributeset daemon (osapi_agent_t)))
 (optional osapi_agent_entry (allow init_t osapi_agent_t (process (transition))) (allow init_t osapi_agent_t (process2 (nnp_transition nosuid_transition))) (allow osapi_agent_t bin_t (file (entrypoint execute getattr open read map))))
 (allow osapi_agent_t self (process (setcap)))

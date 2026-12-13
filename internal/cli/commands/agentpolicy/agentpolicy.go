@@ -38,9 +38,9 @@ var Group = command.Register(command.Define(
 		"changes the module in the same release.\n\n"+
 		"The module also has the domain of the agent, and the AppArmor profile of\n"+
 		"the agent lets it do the same things. osapi writes both from the reads of\n"+
-		"its collectors and the programs of its behaviors. Both are in complain\n"+
-		"mode: the kernel records each access that they do not allow, and does\n"+
-		"not stop it.\n"+
+		"its collectors and the programs of its behaviors. Both are in enforce\n"+
+		"mode: the kernel refuses each access that they do not allow, and\n"+
+		"records it.\n"+
 		"[The SELinux module](../../../../operate/secure/least-privilege.md#the-selinux-module-of-osapi) tells more."),
 	command.Under(command.ParentAgent),
 	command.Uses[Deps](),
