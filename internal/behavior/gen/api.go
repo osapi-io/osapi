@@ -613,8 +613,8 @@ func rows(
 		outputs = []map[string]any{{}}
 	}
 	for _, row := range outputs {
-		row["hostname"] = host
-		row["status"] = "ok"
+		row[fieldHostname] = host
+		row[fieldStatus] = "ok"
 	}
 
 	return outputs
@@ -625,7 +625,7 @@ func failedRow(
 	status string,
 	msg string,
 ) map[string]any {
-	return map[string]any{"hostname": host, "status": status, "error": msg}
+	return map[string]any{fieldHostname: host, fieldStatus: status, "error": msg}
 }
 
 // body is the response body for rows, with the rows in hostname order.
@@ -633,7 +633,7 @@ func body(
 	results []map[string]any,
 ) string {
 	sort.SliceStable(results, func(i, j int) bool {
-		return fmt.Sprint(results[i]["hostname"]) < fmt.Sprint(results[j]["hostname"])
+		return fmt.Sprint(results[i][fieldHostname]) < fmt.Sprint(results[j][fieldHostname])
 	})
 	if results == nil {
 		results = []map[string]any{}
