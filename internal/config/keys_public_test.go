@@ -220,6 +220,61 @@ func (s *KeysPublicTestSuite) TestKeys() {
 	}
 }
 
+func (s *KeysPublicTestSuite) TestFromText() {
+	tests := []struct {
+		name    string
+		key     config.Key
+		text    string
+		want    any
+		wantErr bool
+	}{
+		{
+			name: "when the key is a bool, it is the bool",
+			key:  config.Key{Type: "bool"},
+			text: "true",
+			want: true,
+		},
+		{
+			name: "when the key is an int, it is the int",
+			key:  config.Key{Type: "int"},
+			text: "8",
+			want: 8,
+		},
+		{
+			name: "when the key is a float, it is the float",
+			key:  config.Key{Type: "float"},
+			text: "2.5",
+			want: 2.5,
+		},
+		{
+			name: "when the key is a string, it is the text",
+			key:  config.Key{Type: "string"},
+			text: "5m",
+			want: "5m",
+		},
+		{
+			name:    "when the text is not of the type, it is an error",
+			key:     config.Key{Type: "int"},
+			text:    "many",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := tc.key.FromText(tc.text)
+
+			if tc.wantErr {
+				s.Error(err)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
+		})
+	}
+}
+
 func TestKeysPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(KeysPublicTestSuite))
 }

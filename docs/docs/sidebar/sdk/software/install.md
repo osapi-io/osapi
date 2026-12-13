@@ -71,20 +71,24 @@ waits for the controller to make its key, and copies its public key,
 controller.pub, to the key directory of NATS on the same host. It writes the
 config of NATS and of the controller only when the host does not have it. In the
 config of the agent that the host has, it sets the labels, removes each other
-label, and keeps each other key, such as the join string. It refuses a join
-string when the host has the config of the agent. It refuses a join string that
-is not a NATS join string (nats:// or tls://), and a config of the agent with no
-NATS join string and no NATS of its own: an osapi:// join gives the agent no
-NATS settings, and such an agent cannot read the certificate and the credentials
-of the NATS server of the host. It restarts a service whose unit or config
-changed, each one when the binary changed, and each one with restart. It runs
-the chain as root, in the privileged step install of the root broker, which is
-root equivalent: a host runs it only when its admin ran sudo osapi agent
-privileged enable --name install. With object and sha256, it first copies a new
-binary from the object store to binary: the agent writes the object in its state
-directory, and the step checks its SHA-256 as root and copies the bytes that it
-checked. When the agent of the host runs the update, the step restarts the agent
-five seconds later, so the agent writes the result of its job first.
+label, and keeps each other key, such as the join string. With managed, for a
+host of the Cluster spec, it writes the config of each component from the NATS
+settings that its file has and the keys of the input. Thus an edit of the file
+goes away, and an edit goes in the spec. It refuses a config that breaks a rule
+of osapi config validate, and the host keeps its file. It refuses a join string
+when the host has the config of the agent. It refuses a join string that is not
+a NATS join string (nats:// or tls://), and a config of the agent with no NATS
+join string and no NATS of its own: an osapi:// join gives the agent no NATS
+settings, and such an agent cannot read the certificate and the credentials of
+the NATS server of the host. It restarts a service whose unit or config changed,
+each one when the binary changed, and each one with restart. It runs the chain
+as root, in the privileged step install of the root broker, which is root
+equivalent: a host runs it only when its admin ran sudo osapi agent privileged
+enable --name install. With object and sha256, it first copies a new binary from
+the object store to binary: the agent writes the object in its state directory,
+and the step checks its SHA-256 as root and copies the bytes that it checked.
+When the agent of the host runs the update, the step restarts the agent five
+seconds later, so the agent writes the result of its job first.
 
 It sends `PUT /api/node/{hostname}/install`, and needs the permission
 `install:write`.
@@ -171,10 +175,14 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field               | Type                | Description                                                                                                                                                                                                                             |
 | ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AgentKeys`         | `map[string]string` | With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text.                                                                                                                         |
 | `Binary`            | `string`            | The absolute path of the osapi binary that each unit runs.                                                                                                                                                                              |
 | `Components`        | `[]Part`            | The components to install: nats, controller and agent.                                                                                                                                                                                  |
+| `ControllerKeys`    | `map[string]string` | With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text.                                                                                                                    |
 | `Join`              | `string`            | The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value. |
 | `Labels`            | `map[string]string` | The labels of the host in the config of the agent, at most five; the install removes each other label.                                                                                                                                  |
+| `Managed`           | `bool`              | The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none.                                                  |
+| `NATSKeys`          | `map[string]string` | With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text.                                                                                                                              |
 | `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
 | `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker; the list stays as it is when empty.                                                                                                                                               |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |

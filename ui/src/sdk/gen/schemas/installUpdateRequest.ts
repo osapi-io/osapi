@@ -4,10 +4,18 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { InstallUpdateRequestAgentKeys } from './installUpdateRequestAgentKeys';
+import type { InstallUpdateRequestControllerKeys } from './installUpdateRequestControllerKeys';
 import type { InstallUpdateRequestLabels } from './installUpdateRequestLabels';
+import type { InstallUpdateRequestNatsKeys } from './installUpdateRequestNatsKeys';
 import type { Part } from './part';
 
 export interface InstallUpdateRequest {
+  /**
+     * With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text
+     * @maximum 256
+     */
+  agent_keys?: InstallUpdateRequestAgentKeys;
   /**
      * The absolute path of the osapi binary that each unit runs
      * @pattern ^/
@@ -19,6 +27,11 @@ export interface InstallUpdateRequest {
      */
   components: Part[];
   /**
+     * With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text
+     * @maximum 256
+     */
+  controller_keys?: InstallUpdateRequestControllerKeys;
+  /**
      * The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value.
      * @pattern ^[^\r\n]*$
      */
@@ -28,6 +41,13 @@ export interface InstallUpdateRequest {
      * @maximum 5
      */
   labels?: InstallUpdateRequestLabels;
+  /** The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none */
+  managed?: boolean;
+  /**
+     * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text
+     * @maximum 256
+     */
+  nats_keys?: InstallUpdateRequestNatsKeys;
   /**
      * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
      * @minLength 1

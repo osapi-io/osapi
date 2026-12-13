@@ -27,6 +27,7 @@
 package install
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -77,6 +78,16 @@ var sixLabels = map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "
 
 // newSum is the SHA-256 of the binary of the example of an upgrade.
 const newSum = "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"
+
+// manyKeys are 257 keys of a config, one over the most that an input takes.
+func manyKeys() map[string]string {
+	keys := make(map[string]string, 257)
+	for i := range 257 {
+		keys[fmt.Sprintf("agent.key%d", i)] = "x"
+	}
+
+	return keys
+}
 
 // Behavior is the install definition.
 var Behavior = behavior.Register(behavior.Define(
@@ -178,7 +189,11 @@ var Behavior = behavior.Register(behavior.Define(
 			"controller.pub, to the key directory of NATS on the same host. It "+
 			"writes the config of NATS and of the controller only when the host does not have "+
 			"it. In the config of the agent that the host has, it sets the labels, removes "+
-			"each other label, and keeps each other key, such as the join string. It "+
+			"each other label, and keeps each other key, such as the join string. With "+
+			"managed, for a host of the Cluster spec, it writes the config of each component "+
+			"from the NATS settings that its file has and the keys of the input. Thus an "+
+			"edit of the file goes away, and an edit goes in the spec. It refuses a config that breaks a "+
+			"rule of osapi config validate, and the host keeps its file. It "+
 			"refuses a join string when the host has the config of the agent. It refuses a "+
 			"join string that is not a NATS join string (nats:// or tls://), and a config of "+
 			"the agent with no NATS join string and no NATS of its own: an osapi:// join gives "+
@@ -300,6 +315,18 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Privileged: []string{""},
 		}, "min").
+		Fails("Over 256 keys of NATS", UpdateInput{
+			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
+			NATSKeys: manyKeys(),
+		}, "max").
+		Fails("Over 256 keys of the controller", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", Managed: true,
+			ControllerKeys: manyKeys(),
+		}, "max").
+		Fails("Over 256 keys of the agent", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+			AgentKeys: manyKeys(),
+		}, "max").
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Object: strings.Repeat("a", 256), SHA256: newSum,

@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -496,6 +497,18 @@ const (
 // natsReady are the files that NATS makes at its first start, and the key
 // that the controller makes at its first.
 var natsReady = map[string]string{natsCert: "cert", natsCreds: "creds", controllerKey: "pub"}
+
+// withMap is files with path, whose content is body.
+func withMap(
+	files map[string]string,
+	path string,
+	body string,
+) map[string]string {
+	out := maps.Clone(files)
+	out[path] = body
+
+	return out
+}
 
 func (s *LinuxPublicTestSuite) SetupTest() {
 	install.SetReadFile(func(context.Context, string, string) ([]byte, error) {
@@ -1158,6 +1171,206 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in: install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.NoError(err)
+			},
+		},
+		{
+			name: "when the host is of the Cluster spec, the config of the agent is its NATS " +
+				"settings and the keys of the spec, with no other key",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+						"labels: {group: db}, nats: {host: hub}, max_jobs: 2, mine: true}\n",
+				},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				Labels:    map[string]string{"group": "web"},
+				AgentKeys: map[string]string{"agent.max_jobs": "8", "agent.facts.interval": "5m"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("# Written by osapi install.\nagent:\n"+
+					"    facts:\n        interval: 5m\n"+
+					"    join: tls://nats.example.com:4222?token=t\n"+
+					"    labels:\n        group: web\n"+
+					"    max_jobs: 8\n"+
+					"    nats:\n        host: hub\n"+
+					"    pki:\n        key_dir: /var/lib/osapi/agent/pki\n",
+					deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the controller is of the Cluster spec, its config keeps its NATS settings",
+			host: host{
+				files: withMap(natsReady, install.ControllerConfig,
+					"controller: {nats: {host: hub, auth: {type: user_pass, username: c}}, "+
+						"api: {port: 9090}}\n"),
+				ping: "0 2147483647", deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
+				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				got := deployed[install.ControllerConfig]
+				s.Contains(got, "    nats:\n        auth:\n            type: user_pass\n"+
+					"            username: c\n        host: hub\n")
+				s.Contains(got, "        job_timeout: 5m\n")
+				s.NotContains(got, "9090")
+			},
+		},
+		{
+			name: "when a controller of the Cluster spec has no config, it keeps the NATS " +
+				"settings of the new config",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(deployed[install.ControllerConfig],
+					"    nats:\n        auth:\n            creds_file: ")
+			},
+		},
+		{
+			name: "when the keys break a rule of the whole config, it is ErrConfig",
+			host: host{files: withConfig, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: agent,
+				Binary:     bin,
+				Managed:    true,
+				AgentKeys: map[string]string{
+					"nats.kv.bucket":       "one",
+					"nats.registry.bucket": "one",
+				},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, install.AgentConfig+" from the Cluster spec")
+				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when a key of the spec breaks a rule of the config, it is ErrConfig, an " +
+				"invalid input, and the step exits with the code of one",
+			host: host{files: withConfig, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				AgentKeys: map[string]string{"agent.max_jobs": "0"},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "agent.max_jobs")
+				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
+				// The broker names exit 3 invalid, and Escalate gives
+				// ErrInvalid back: a 400 of the route, an ended key.
+				var end interface{ StepExitCode() int }
+				s.Require().ErrorAs(privileged.StepFailed(err), &end)
+				s.Equal(3, end.StepExitCode())
+			},
+		},
+		{
+			name: "when a key of the spec is not of its type, it is an error",
+			host: host{files: withConfig, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				AgentKeys: map[string]string{"agent.max_jobs": "many"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, "config.agent: agent.max_jobs is not of the type int")
+			},
+		},
+		{
+			name: "when the controller is of the Cluster spec and a key breaks a rule, it is ErrConfig",
+			host: host{files: natsReady, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
+				ControllerKeys: map[string]string{"controller.api.job_timeout": "soon"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+			},
+		},
+		{
+			name: "when a key is of the NATS connection, a secret, another component or no " +
+				"key, it is ErrConfig, and the kept settings stay",
+			host: host{files: withConfig, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				AgentKeys: map[string]string{
+					"agent.nats.client_name": "evil", "agent.join": "nats://evil:4222",
+					"controller.api.port": "1", "agent.nope": "x",
+				},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				for _, want := range []string{
+					"agent.nats.client_name is a key of the NATS connection",
+					"agent.join is a secret",
+					"controller.api.port is not a key of the agent",
+					"agent.nope is no key of osapi",
+				} {
+					s.ErrorContains(err, want)
+				}
+				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
+			},
+		},
+		{
+			name: "when a secret of the controller is not a reference, it is ErrConfig",
+			host: host{files: natsReady, ping: "0 2147483647"},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
+				ControllerKeys: map[string]string{
+					"controller.client.security.bearer_token": "a-token",
+				},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, "bearer_token is a secret: give a reference")
+			},
+		},
+		{
+			name: "when NATS is of the Cluster spec, its config keeps its auth and takes the keys",
+			host: host{
+				files: withMap(natsReady, install.NATSConfig,
+					"nats: {server: {auth: {type: operator}, port: 4223}}\n"),
+				ping: "0 2147483647", deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
+				NATSKeys: map[string]string{"nats.server.port": "4224"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				got := deployed[install.NATSConfig]
+				s.Contains(got, "        auth:\n            type: operator\n")
+				s.Contains(got, "        port: 4224\n")
+				s.NotContains(got, "4223")
+			},
+		},
+		{
+			name: "when NATS is of the Cluster spec and its config does not parse, it is an error",
+			host: host{files: map[string]string{install.NATSConfig: "nats: [\n"}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "parse "+install.NATSConfig)
+			},
+		},
+		{
+			name: "when NATS is of the Cluster spec and its config cannot be read, it is an error",
+			host: host{files: map[string]string{"/etc/osapi": "a file"}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+install.NATSConfig)
 			},
 		},
 		{

@@ -443,6 +443,47 @@ func (s *LoadPublicTestSuite) TestCheck() {
 	}
 }
 
+func (s *LoadPublicTestSuite) TestCheckData() {
+	tests := []struct {
+		name string
+		data string
+		want []config.Problem
+	}{
+		{
+			name: "when the data obeys each rule there are no problems",
+			data: "agent: {max_jobs: 8}\n",
+		},
+		{
+			name: "when a value breaks its rule it is a problem with its key",
+			data: "agent: {max_jobs: 0}\n",
+			want: []config.Problem{{Rule: config.RuleValue, Key: "agent.max_jobs"}},
+		},
+		{
+			name: "when the data is not YAML it is one problem",
+			data: "agent: [\n",
+			want: []config.Problem{{Rule: config.RuleParse}},
+		},
+		{
+			name: "when a value is not of the type of its key it is one problem",
+			data: "agent: {max_jobs: [1, 2]}\n",
+			want: []config.Problem{{Rule: config.RuleParse}},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := config.CheckData(context.Background(), []byte(tc.data))
+
+			s.Require().Len(got, len(tc.want))
+			for i, want := range tc.want {
+				s.Equal(want.Rule, got[i].Rule)
+				s.Equal(want.Key, got[i].Key)
+				s.NotEmpty(got[i].Message)
+			}
+		})
+	}
+}
+
 func (s *LoadPublicTestSuite) TestRead() {
 	tests := []struct {
 		name      string
