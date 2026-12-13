@@ -1308,6 +1308,15 @@ func natsCertScenarios() []scenario {
 					name: "start a rotation",
 					cli:  []string{"client", "pki", "nats", "rotate", "--json"},
 					checks: []check{
+						{path: "current", op: "==", want: "{before}"},
+						{path: "requested_at", op: "nonempty"},
+					},
+				},
+				{
+					name: "NATS offers the next certificate, which the controller takes",
+					wait: 30 * time.Second, pause: 2 * time.Second,
+					cli: []string{"client", "pki", "nats", "get", "--json"},
+					checks: []check{
 						{path: "next", op: "nonempty"},
 						{path: "next", op: "!=", want: "{before}"},
 						{path: "agents[*].hostname", op: "nonempty"},

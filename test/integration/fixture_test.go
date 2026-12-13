@@ -213,8 +213,34 @@ func (f *fixtureServer) boot() *fixtureProc {
 		return p
 	}
 	f.start("controller", nil, "controller", "start")
+	if p := f.waitReady(30 * time.Second); p != nil {
+		return p
+	}
+	if err := trustController(f.dir); err != nil {
+		f.stop()
+		f.t.Fatal(err)
+	}
 
-	return f.waitReady(30 * time.Second)
+	return nil
+}
+
+// trustController copies the controller's public key of the server in dir
+// to the key directory of its NATS, as osapi install does on a host. NATS
+// takes only a record that a controller key that it trusts signed, such as
+// the request of a rotation of its certificate.
+func trustController(
+	dir string,
+) error {
+	key := filepath.Join(keyDirOf(dir, "controller"), "controller.pub")
+	if !waitFor(30*time.Second, func() bool {
+		_, err := os.Stat(key)
+
+		return err == nil
+	}) {
+		return fmt.Errorf("the controller made no key %s", key)
+	}
+
+	return copyFile(key, filepath.Join(keyDirOf(dir, "nats"), "controller.pub"), 0o644)
 }
 
 // stopped is the first process of the fixture that stopped, or nil.
