@@ -8,17 +8,19 @@ the SSH agent at SSH_AUTH_SOCK. With no key in the file, it uses only the SSH
 agent. A key with a passphrase needs the SSH agent. With ssh.jump, it goes
 through that jump host to each host, as ProxyJump of OpenSSH does. The key of
 each host, and of the jump host, must be in ~/.ssh/known_hosts, and the user
-needs sudo with no password. It copies osapi of this build to a host that does
-not have it: this binary, or for a host of another OS or CPU the path of
-binaries in the file, or else the binary of the release of this build. The
-checksums.txt of the same release finds a damaged download. It does not prove
-who made the release. On the host of the controller it runs osapi install --url,
-and makes an admin token. On each other host it runs osapi install --agent with
-a join token of one use, which goes on the standard input of the session, never
-in a file or an argument. Each install gets the labels and the privileged
-behaviors of its host, and the tracing of the file, with its TLS. A host that
-has the config of an agent is skipped, so a second run installs only a new host.
-It prints the URL and the admin token.
+needs sudo with no password. It copies osapi of this build to a host whose
+binary does not have its SHA-256: this binary, or for a host of another OS or
+CPU the path of binaries in the file, or else the binary of the release of this
+build. The checksums.txt of the same release finds a damaged download. It does
+not prove who made the release. A host whose binary has the SHA-256 of
+checksums.txt needs no download, and a run downloads the binary of each platform
+once. On the host of the controller it runs osapi install --url, and makes an
+admin token. On each other host it runs osapi install --agent with a join token
+of one use, which goes on the standard input of the session, never in a file or
+an argument. Each install gets the labels and the privileged behaviors of its
+host, and the tracing of the file, with its TLS. A host that has the config of
+an agent is skipped, so a second run installs only a new host. It prints the URL
+and the admin token.
 
 ```bash
 osapi cluster apply [flags]
