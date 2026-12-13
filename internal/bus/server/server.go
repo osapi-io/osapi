@@ -85,6 +85,15 @@ type Server struct {
 	certs CertFollower
 }
 
+// The URL schemes of a connection to NATS, without TLS and with it.
+const (
+	schemeNATS = "nats"
+	schemeTLS  = "tls"
+)
+
+// componentNATS is the name of the NATS server as a component of osapi.
+const componentNATS = "nats"
+
 // New starts the embedded NATS server that cfg.Server describes, connects to
 // it, and creates osapi's streams and buckets with bus.Setup. If a step fails,
 // New stops the server and returns the error.
@@ -144,9 +153,9 @@ func New(
 		return nil, fmt.Errorf("start embedded NATS server: %w", err)
 	}
 
-	scheme := "nats"
+	scheme := schemeNATS
 	if selfTLS != nil {
-		scheme = "tls"
+		scheme = schemeTLS
 	}
 	nc, err := dialFn(ctx, log, bus.Telemetry(&natsclient.Options{
 		URLs: []string{scheme + "://" + net.JoinHostPort(sc.Host, strconv.Itoa(sc.Port))},
@@ -331,7 +340,7 @@ func Pending(
 	sc config.NATSServer,
 	log *slog.Logger,
 ) audit.Pending {
-	return audit.Pending{Dir: sc.StoreDir, User: "nats", Log: log}
+	return audit.Pending{Dir: sc.StoreDir, User: componentNATS, Log: log}
 }
 
 // selfMadeJetStreamKey makes a random key in nats.server.jetstream.key_file
