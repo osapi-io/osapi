@@ -39,7 +39,7 @@ var clusterResetCmd = &cobra.Command{
 }
 
 func init() {
-	clusterApplyCmd.Flags().String("file", "", "The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each agent and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU")
+	clusterApplyCmd.Flags().String("file", "", "The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU")
 	_ = clusterApplyCmd.MarkFlagRequired("file")
 	clusterResetCmd.Flags().String("file", "", "The cluster file of osapi cluster apply")
 	_ = clusterResetCmd.MarkFlagRequired("file")

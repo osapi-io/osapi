@@ -372,7 +372,12 @@ func (r *run) nats(
 	if err := r.dirs(ctx, natsDirs()); err != nil {
 		return err
 	}
-	if err := r.component(ctx, natsUnit, natsConfig(in.URL), natsUnits(in.Binary)); err != nil {
+	if err := r.component(
+		ctx,
+		natsUnit,
+		natsConfig(in.URL, in.tracing()),
+		natsUnits(in.Binary),
+	); err != nil {
 		return err
 	}
 	files, err := natsFiles(r.configs[NATSConfig])
@@ -448,7 +453,12 @@ func (r *run) controller(
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
-	if err := r.component(ctx, controllerUnit, controllerConfig(creds, in.URL), units); err != nil {
+	if err := r.component(
+		ctx,
+		controllerUnit,
+		controllerConfig(creds, in.URL, in.tracing()),
+		units,
+	); err != nil {
 		return err
 	}
 

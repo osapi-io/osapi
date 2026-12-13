@@ -81,19 +81,23 @@ func SetReadFile(
 	return func() { readFile = old }
 }
 
-// ControllerConfigBody is the body of the config of the controller, for a test.
+// ControllerConfigBody is the body of the config of the controller, with
+// the tracing of in, for a test.
 func ControllerConfigBody(
 	creds bool,
 	url string,
+	in UpdateInput,
 ) string {
-	return string(controllerConfig(creds, url).body)
+	return string(controllerConfig(creds, url, in.tracing()).body)
 }
 
-// NATSConfigBody is the body of the config of NATS, for a test.
+// NATSConfigBody is the body of the config of NATS, with the tracing of in,
+// for a test.
 func NATSConfigBody(
 	url string,
+	in UpdateInput,
 ) string {
-	return string(natsConfig(url).body)
+	return string(natsConfig(url, in.tracing()).body)
 }
 
 // AgentConfigBody is the body of the config of an agent, with the tracing
