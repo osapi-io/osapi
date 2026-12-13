@@ -78,10 +78,10 @@ var Group = endpoint.Register(endpoint.Define(
 		// writes as root, so it is admin only.
 		AdminOnly().
 		Fails("no name", UploadInput{File: content}).
-		Fails("no file", UploadInput{Name: "app.conf"}).
+		Fails("no file", UploadInput{Name: sampleName}).
 		Fails("a name over 255 characters", UploadInput{Name: long, File: content}).
-		Fails("a content type that is not raw or template", UploadInput{Name: "app.conf", ContentType: notAContentType, File: content}).
-		Fails("an empty file", UploadInput{Name: "app.conf", File: []byte{}}).
+		Fails("a content type that is not raw or template", UploadInput{Name: sampleName, ContentType: notAContentType, File: content}).
+		Fails("an empty file", UploadInput{Name: sampleName, File: []byte{}}).
 		Handle(Upload).
 		ID("PostFile").
 		Describe("Upload a file").
@@ -103,7 +103,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name app.conf --file /tmp/app.conf").
 		Prints(sampleUpload).
 		Check("client file get", "--name app.conf",
-			"name", "app.conf", "sha256", "{out.sha256}", "size", "{out.size}", "content_type", "raw").
+			"name", sampleName, "sha256", "{out.sha256}", "size", "{out.size}", "content_type", "raw").
 		Example("--name app.conf.tmpl --file /tmp/app.conf.tmpl --content-type template").
 		Prints(sampleUploadTemplate).
 		Check("client file get", "--name app.conf.tmpl",
@@ -135,11 +135,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name app.conf --file /tmp/app.conf").
 		Prints(sampleUpload).
 		Check("client file get", "--name app.conf",
-			"name", "app.conf", "sha256", "{out.sha256}", "content_type", "raw").
-		Fails("no file", UpdateInput{Name: "app.conf"}).
+			"name", sampleName, "sha256", "{out.sha256}", "content_type", "raw").
+		Fails("no file", UpdateInput{Name: sampleName}).
 		Fails("a name over 255 characters", UpdateInput{Name: long, File: content}).
-		Fails("a content type that is not raw or template", UpdateInput{Name: "app.conf", ContentType: notAContentType, File: content}).
-		Fails("an empty file", UpdateInput{Name: "app.conf", File: []byte{}}).
+		Fails("a content type that is not raw or template", UpdateInput{Name: sampleName, ContentType: notAContentType, File: content}).
+		Fails("an empty file", UpdateInput{Name: sampleName, File: []byte{}}).
 		Errors(
 			endpoint.NotFound(ErrNotFound, "No file has that name. Upload it with POST /api/file."),
 			endpoint.Forbidden(ErrProtected, "The file is an osapi file, which a caller cannot write."),

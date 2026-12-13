@@ -38,6 +38,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The sources of a file: one that a user uploaded, and one that osapi
+// keeps.
+const (
+	sourceUser  = "user"
+	sourceOsapi = "osapi"
+)
+
 // contentTypeHeader is the header of an object that holds how a deploy
 // treats it.
 const contentTypeHeader = "Osapi-Content-Type"
@@ -61,9 +68,9 @@ func List(
 		if obj.Deleted {
 			continue
 		}
-		source := "user"
+		source := sourceUser
 		if protected(obj.Name) {
-			source = "osapi"
+			source = sourceOsapi
 		}
 		files = append(files, Info{
 			Name:        obj.Name,

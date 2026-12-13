@@ -22,6 +22,9 @@ package file
 
 import "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// sampleName is the file of the samples.
+const sampleName = "app.conf"
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
@@ -31,24 +34,24 @@ var (
 		TotalItems: 2,
 		Items: []Info{
 			{
-				Name:        "app.conf",
+				Name:        sampleName,
 				Sha256:      sampleSum,
 				Size:        1024,
 				ContentType: types.ContentRaw,
-				Source:      "user",
+				Source:      sourceUser,
 			},
 			{
 				Name:        "app.conf.tmpl",
 				Sha256:      "7d8e9fa0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8",
 				Size:        512,
 				ContentType: types.ContentTemplate,
-				Source:      "user",
+				Source:      sourceUser,
 			},
 		},
 	}
 
 	sampleUpload = UploadResponse{
-		Name:        "app.conf",
+		Name:        sampleName,
 		Sha256:      sampleSum,
 		Size:        1024,
 		Changed:     true,
@@ -64,7 +67,7 @@ var (
 	}
 
 	sampleInfo = InfoResponse{
-		Name:        "app.conf",
+		Name:        sampleName,
 		Sha256:      sampleSum,
 		Size:        1024,
 		ContentType: types.ContentRaw,
@@ -73,7 +76,7 @@ var (
 	sampleStale = StaleDeploymentsResponse{
 		TotalItems: 1,
 		Items: []StaleDeployment{{
-			ObjectName:  "app.conf",
+			ObjectName:  sampleName,
 			Hostname:    "web-01",
 			Provider:    "file",
 			DeployedAt:  "2026-01-14T16:20:00Z",
