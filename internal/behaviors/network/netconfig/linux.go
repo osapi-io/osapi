@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -165,14 +166,16 @@ func (d *linux) Set(
 	}
 	if !ok {
 		p.Base, err = d.base(ctx, in.Name)
-		if err != nil && part != PartConfig {
-			return false, err
-		}
+		var none notCopiedError
+		switch {
 		// A config part sets the IP config itself: it is how an interface
-		// with no base that osapi copies gets a config of osapi.
-		if err != nil {
+		// with no base that osapi copies gets a config of osapi. Any other
+		// error, such as a port that names a bridge by UUID, holds for it too.
+		case errors.As(err, &none) && part == PartConfig:
 			p.Base = dummyBase
 			p.Base.Type = typeOf(in.Config.Type)
+		case err != nil:
+			return false, err
 		}
 	}
 	switch part {
@@ -262,6 +265,10 @@ func (d *linux) read(
 	return p, true, nil
 }
 
+// notCopiedError is the error of a base that osapi does not copy, or of no base:
+// a config part sets each field itself, so it goes on without a base.
+type notCopiedError struct{ error }
+
 // baseFields are the fields of the base profile that the provider copies, in
 // the order that nmcli prints them, one on each line.
 var baseFields = []string{
@@ -273,7 +280,7 @@ var baseFields = []string{
 	"802-3-ethernet.mtu", "802-3-ethernet.cloned-mac-address",
 }
 
-// unescape undoes the escapes of nmcli --get-values in one value.
+// unescape undoes the escapes of nmcli --terse in one value.
 var unescape = strings.NewReplacer(`\\`, `\`, `\:`, `:`)
 
 // base reads the profile that is active on the interface name, as the agent:
@@ -288,49 +295,50 @@ func (d *linux) base(
 	out, err := d.exec.RunCmd(
 		ctx,
 		"nmcli",
-		[]string{"-g", "GENERAL.CON-UUID", "device", "show", name},
+		[]string{"-t", "-f", "GENERAL.CON-UUID", "device", "show", name},
 	)
-	id := strings.TrimSpace(out)
+	id := fieldsOf(out)["GENERAL.CON-UUID"]
 	if err != nil || id == "" {
-		return base{}, errors.New(first + " has no active profile of NetworkManager" + fix)
+		return base{}, notCopiedError{
+			errors.New(first + " has no active profile of NetworkManager" + fix),
+		}
 	}
-	out, err = d.exec.RunCmd(ctx, "nmcli",
-		[]string{"-g", strings.Join(baseFields, ","), "connection", "show", "uuid", id})
+	v, err := d.values(ctx, id, baseFields)
 	if err != nil {
 		return base{}, fmt.Errorf("read the profile of %s: %w", first, err)
 	}
-	v := strings.Split(out, "\n")
-	for len(v) < len(baseFields) {
-		v = append(v, "")
-	}
-	for i := range v {
-		v[i] = unescape.Replace(strings.TrimSpace(v[i]))
-	}
-	t := map[string]string{"802-3-ethernet": "ethernet", "dummy": "dummy"}[v[0]]
+	t := kinds[v[0]]
 	switch {
 	case t == "":
-		return base{}, fmt.Errorf(
+		return base{}, notCopiedError{fmt.Errorf(
 			"%s has a profile of type %s, which osapi does not copy%s",
 			first,
 			v[0],
 			fix,
-		)
+		)}
 	case v[1] != "":
-		return base{}, fmt.Errorf("%s has a profile that is a port of %s%s", first, v[1], fix)
+		return base{}, notCopiedError{
+			fmt.Errorf("%s has a profile that is a port of %s%s", first, v[1], fix),
+		}
 	case v[2] != "":
-		return base{}, fmt.Errorf(
+		return base{}, notCopiedError{fmt.Errorf(
 			"%s has a profile with 802.1X, which osapi does not copy%s",
 			first,
 			fix,
-		)
+		)}
 	}
 	b := base{Type: t, MACAddress: v[18]}
 	b.MTU, _ = strconv.Atoi(v[17])
+	if b.Settings, err = d.settings(ctx, name, id, t); err != nil {
+		return base{}, err
+	}
 	for i, c := range []*ipConfig{&b.IPv4, &b.IPv6} {
 		f := v[3+7*i : 10+7*i]
 		routes, err := routesOfNM(f[6])
 		if err != nil {
-			return base{}, fmt.Errorf("%s has %w, which osapi does not copy%s", first, err, fix)
+			return base{}, notCopiedError{
+				fmt.Errorf("%s has %w, which osapi does not copy%s", first, err, fix),
+			}
 		}
 		*c = ipConfig{
 			Method: f[0], Addresses: list(f[1], ", "), Gateway: f[2],
@@ -340,6 +348,177 @@ func (d *linux) base(
 	}
 
 	return b, nil
+}
+
+// kinds is the type of base profile that osapi copies, by the type that
+// nmcli gives it.
+var kinds = map[string]string{
+	"802-3-ethernet": "ethernet",
+	"dummy":          "dummy",
+	"bridge":         "bridge",
+	"bond":           "bond",
+	"vlan":           "vlan",
+}
+
+// kindFields are the settings of a bridge, a bond and a VLAN that the
+// profile of osapi keeps: it replaces the base on the interface, so it takes
+// the settings of the kind with the IP config.
+var kindFields = map[string][]string{
+	"bridge": {
+		"bridge.stp", "bridge.priority", "bridge.forward-delay", "bridge.hello-time",
+		"bridge.max-age", "bridge.ageing-time",
+	},
+	"bond": {"bond.options"},
+	"vlan": {"vlan.parent", "vlan.id"},
+}
+
+// values are the values of fields of the profile id, one for each field.
+// nmcli prints no line for a field of a setting that the type of the
+// profile cannot have, such as 802-1x.eap of a bridge, so the read takes
+// each value by the name of its field: a field with no line is empty.
+func (d *linux) values(
+	ctx context.Context,
+	id string,
+	fields []string,
+) ([]string, error) {
+	out, err := d.exec.RunCmd(ctx, "nmcli",
+		[]string{"-t", "-f", strings.Join(fields, ","), "connection", "show", "uuid", id})
+	if err != nil {
+		return nil, err
+	}
+	got := fieldsOf(out)
+	v := make([]string, len(fields))
+	for i, f := range fields {
+		v[i] = got[f]
+	}
+
+	return v, nil
+}
+
+// fieldsOf is the value of each field that nmcli --terse prints, one
+// "field:value" on a line. A field with no line has no value.
+func fieldsOf(
+	out string,
+) map[string]string {
+	got := map[string]string{}
+	for line := range strings.SplitSeq(out, "\n") {
+		if field, value, ok := strings.Cut(line, ":"); ok {
+			got[field] = unescape.Replace(strings.TrimSpace(value))
+		}
+	}
+
+	return got
+}
+
+// settings are the settings of the kind t of the base profile id, by their
+// keys in the keyfile: none for an ethernet or a dummy.
+func (d *linux) settings(
+	ctx context.Context,
+	name string,
+	id string,
+	t string,
+) (map[string]string, error) {
+	first := fmt.Sprintf("interface %q", name)
+	fields := kindFields[t]
+	if fields == nil {
+		return nil, nil
+	}
+	v, err := d.values(ctx, id, fields)
+	if err != nil {
+		return nil, fmt.Errorf("read the profile of %s: %w", first, err)
+	}
+	out := map[string]string{}
+	switch t {
+	case "bond":
+		// An option can hold a list, such as the addresses of
+		// arp_ip_target: an item with no = goes on with the option before.
+		key := ""
+		for _, item := range list(v[0], ",") {
+			k, val, ok := strings.Cut(item, "=")
+			if !ok && key != "" {
+				out[key] += "," + item
+
+				continue
+			}
+			key = k
+			out[key] = val
+		}
+	case "vlan":
+		parent := v[0]
+		// A parent that the base names by the UUID of its profile goes by
+		// its interface name: a profile of osapi on the parent then keeps
+		// the VLAN.
+		if uuid.Validate(parent) == nil {
+			p, err := d.values(ctx, parent, []string{"connection.interface-name"})
+			if err != nil || p[0] == "" {
+				return nil, fmt.Errorf("%s has a parent profile %s with no interface name, "+
+					"which osapi does not copy: give the VLAN a parent by its interface name first",
+					first, parent)
+			}
+			parent = p[0]
+		}
+		out["parent"], out["id"] = parent, v[1]
+	default:
+		for i, f := range fields {
+			if v[i] != "" {
+				out[strings.TrimPrefix(f, "bridge.")] = cmp.Or(
+					map[string]string{"yes": "true", "no": "false"}[v[i]],
+					v[i],
+				)
+			}
+		}
+	}
+	if t == "bridge" || t == "bond" {
+		if err := d.portsByName(ctx, name, id, t); err != nil {
+			return nil, err
+		}
+	}
+
+	return out, nil
+}
+
+// portsByName refuses a bridge or a bond, the profile id, when an active
+// port names it by that UUID: the port leaves it when the profile of osapi
+// replaces the base. osapi changes only its own profiles, so the port gets
+// the fix, to name its master by the interface.
+func (d *linux) portsByName(
+	ctx context.Context,
+	name string,
+	id string,
+	t string,
+) error {
+	out, err := d.exec.RunCmd(
+		ctx,
+		"nmcli",
+		[]string{"-t", "-f", "UUID", "connection", "show", "--active"},
+	)
+	if err != nil {
+		return fmt.Errorf("read the active profiles: %w", err)
+	}
+	for _, port := range list(strings.TrimSpace(out), "\n") {
+		if port == id {
+			continue
+		}
+		v, err := d.values(ctx, port, []string{"connection.master", "connection.id"})
+		if err != nil {
+			return fmt.Errorf("read the profile %s: %w", port, err)
+		}
+		if v[0] == id {
+			return fmt.Errorf(
+				"interface %q has the port %q, which names the %s by the UUID of its "+
+					"profile: the port would leave it when the profile of osapi replaces that profile. "+
+					"Name the %s by its interface first, with nmcli connection modify %s connection.master %s",
+				name,
+				v[1],
+				t,
+				t,
+				v[1],
+				name,
+			)
+		}
+	}
+
+	return nil
 }
 
 // list is the items of the value v of nmcli, which sep separates.
@@ -397,6 +576,9 @@ type base struct {
 	IPv6       ipConfig `json:"ipv6"`
 	MTU        int      `json:"mtu,omitempty"`
 	MACAddress string   `json:"mac_address,omitempty"`
+	// Settings are the settings of a bridge, a bond or a VLAN, by their keys
+	// in the group of the kind in the keyfile, such as stp or parent.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
 // ipConfig is the IP config of one family of a profile.
@@ -470,8 +652,9 @@ func (p profile) render(
 	t, v4, v6 := p.Base.Type, p.Base.IPv4, p.Base.IPv6
 	mtu, mac, wol := p.Base.MTU, p.Base.MACAddress, false
 	if c := p.Config; c != nil {
-		if c.Type != "" {
-			t = typeOf(c.Type)
+		// ethernet is an interface that the host has: a bridge stays a bridge.
+		if c.Type == types.InterfaceDummy {
+			t = "dummy"
 		}
 		a4, a6 := byFamily(c.Addresses)
 		v4.Method, v4.Addresses, v4.Gateway = methodOf(c.DHCP4, a4, "disabled"), a4, c.Gateway4
@@ -522,6 +705,12 @@ func (p profile) render(
 		cmp.Or(t, "ethernet"),
 		name,
 	)
+	if t == p.Base.Type && len(p.Base.Settings) > 0 {
+		fmt.Fprintf(&b, "\n[%s]\n", t)
+		for _, k := range slices.Sorted(maps.Keys(p.Base.Settings)) {
+			fmt.Fprintf(&b, "%s=%s\n", k, p.Base.Settings[k])
+		}
+	}
 	if mtu != 0 || mac != "" || wol {
 		b.WriteString("\n[ethernet]\n")
 		if mac != "" {
