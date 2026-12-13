@@ -214,6 +214,8 @@ func (r *run) planAgent(
 		return err
 	}
 
+	// GetInput has no labels: a query of a GET holds no map. Thus the plan
+	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
 		agentUnits(bin, behavior.GroupsOf(names)))
 }

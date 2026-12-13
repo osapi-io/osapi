@@ -6,6 +6,7 @@
  */
 
 /**
- * The labels of the host, in the new config of the agent
+ * The labels of the host in the config of the agent, at most five; the install removes each other label
+ * @maximum 5
  */
 export type InstallUpdateRequestLabels = {[key: string]: string};

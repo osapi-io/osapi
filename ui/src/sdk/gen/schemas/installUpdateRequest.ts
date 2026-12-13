@@ -23,7 +23,10 @@ export interface InstallUpdateRequest {
      * @pattern ^[^\r\n]*$
      */
   join?: string;
-  /** The labels of the host, in the new config of the agent */
+  /**
+     * The labels of the host in the config of the agent, at most five; the install removes each other label
+     * @maximum 5
+     */
   labels?: InstallUpdateRequestLabels;
   /**
      * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
@@ -45,24 +48,24 @@ export interface InstallUpdateRequest {
      */
   sha256?: string;
   /**
-     * The OTLP endpoint, host:port, that each component sends its traces to, in its new config
+     * The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent
      * @maxLength 255
      * @pattern ^[^\r\n]*$
      */
   tracing?: string;
   /**
-     * A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of each component
+     * A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the config of each component, as tracing
      * @maxLength 4096
      * @pattern ^[^\r\n]*$
      */
   tracing_ca_file?: string;
   /**
-     * The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the new config of each component
+     * The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the config of each component, as tracing
      * @maxLength 255
      * @pattern ^[^\r\n]*$
      */
   tracing_server_name?: string;
-  /** Send the traces with TLS: telemetry.tracing.tls.enabled in the new config of each component */
+  /** Send the traces with TLS: telemetry.tracing.tls.enabled in the config of each component, as tracing */
   tracing_tls?: boolean;
   /** Where a person reaches the API and the UI of the controller, in the new config of the controller */
   url?: string;

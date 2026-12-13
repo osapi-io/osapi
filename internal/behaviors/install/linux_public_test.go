@@ -599,6 +599,71 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the host has a config with other labels, it sets the labels of the " +
+				"input and keeps each other key",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+						"labels: {group: db, rack: r1}, nats: {host: hub}}\n",
+				},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Labels: map[string]string{"group": "web"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("# Written by osapi install.\nagent:\n"+
+					"    join: tls://nats.example.com:4222?token=t\n"+
+					"    labels:\n        group: web\n"+
+					"    nats:\n        host: hub\n", deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the host has a config with another tracing, it sets the tracing of the input",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n" +
+						"telemetry: {tracing: {enabled: true, otlp_endpoint: old.example.com:4317}}\n",
+				},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Tracing: "collector.example.com:4317",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(
+					deployed[install.AgentConfig],
+					"otlp_endpoint: collector.example.com:4317",
+				)
+				s.NotContains(deployed[install.AgentConfig], "old.example.com")
+				s.Contains(
+					deployed[install.AgentConfig],
+					"join: tls://nats.example.com:4222?token=t",
+				)
+			},
+		},
+		{
+			name: "when the input has no labels, it removes the labels of the config",
+			host: host{
+				files: map[string]string{
+					install.AgentConfig: "agent: {join: \"tls://nats.example.com:4222?token=t\", " +
+						"labels: {group: db}}\n",
+				},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("# Written by osapi install.\nagent:\n"+
+					"    join: tls://nats.example.com:4222?token=t\n", deployed[install.AgentConfig])
+			},
+		},
+		{
 			// An admin command, such as controller join token create, reads
 			// the keys of the controller and its seeds of NATS.
 			name: "when it installs the controller, the admin group reads its keys",

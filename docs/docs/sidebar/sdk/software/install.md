@@ -34,7 +34,9 @@ directories, the files with their owners and modes, the copy of the credentials
 of NATS, the enabled list of the broker, the units and the state of each
 service, the range of ping of the agent, and the restart of each service that
 update starts again, with the binary that runs. Each step says whether update
-would change it. It changes nothing: osapi install --dry-run prints it.
+would change it. It does not read the labels, so it shows a config of the agent
+that the host has as it is. It changes nothing: osapi install --dry-run prints
+it.
 
 It sends `GET /api/node/{hostname}/install`, and needs the permission
 `install:read`.
@@ -67,7 +69,9 @@ sysctl create for the range of ping. It waits for NATS to make its certificate
 and its credentials, and copies the credentials that the controller uses. It
 waits for the controller to make its key, and copies its public key,
 controller.pub, to the key directory of NATS on the same host. It writes the
-config of a component only when the host does not have it. It refuses a join
+config of NATS and of the controller only when the host does not have it. In the
+config of the agent that the host has, it sets the labels, removes each other
+label, and keeps each other key, such as the join string. It refuses a join
 string when the host has the config of the agent. It refuses a join string that
 is not a NATS join string (nats:// or tls://), and a config of the agent with no
 NATS join string and no NATS of its own: an osapi:// join gives the agent no
@@ -170,15 +174,15 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Binary`            | `string`            | The absolute path of the osapi binary that each unit runs.                                                                                                                                                                              |
 | `Components`        | `[]Part`            | The components to install: nats, controller and agent.                                                                                                                                                                                  |
 | `Join`              | `string`            | The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string. A secret: a reference, secret://<vault>/<key>, or the value. |
-| `Labels`            | `map[string]string` | The labels of the host, in the new config of the agent.                                                                                                                                                                                 |
+| `Labels`            | `map[string]string` | The labels of the host in the config of the agent, at most five; the install removes each other label.                                                                                                                                  |
 | `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
 | `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker; the list stays as it is when empty.                                                                                                                                               |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |
 | `SHA256`            | `string`            | The SHA-256 of the object, which the install checks as root before the copy; give it with object.                                                                                                                                       |
-| `Tracing`           | `string`            | The OTLP endpoint, host:port, that each component sends its traces to, in its new config.                                                                                                                                               |
-| `TracingCaFile`     | `string`            | A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the new config of each component.                                                                                                            |
-| `TracingServerName` | `string`            | The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the new config of each component.                                                                                                      |
-| `TracingTls`        | `bool`              | Send the traces with TLS: telemetry.tracing.tls.enabled in the new config of each component.                                                                                                                                            |
+| `Tracing`           | `string`            | The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent.                                                                                  |
+| `TracingCaFile`     | `string`            | A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the config of each component, as tracing.                                                                                                    |
+| `TracingServerName` | `string`            | The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the config of each component, as tracing.                                                                                              |
+| `TracingTls`        | `bool`              | Send the traces with TLS: telemetry.tracing.tls.enabled in the config of each component, as tracing.                                                                                                                                    |
 | `URL`               | `string`            | Where a person reaches the API and the UI of the controller, in the new config of the controller.                                                                                                                                       |
 
 ### Part
