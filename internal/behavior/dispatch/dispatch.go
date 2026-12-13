@@ -201,6 +201,7 @@ func Run[Out any](
 	// The rows are maps, and Out is the generated type with the same
 	// fields, so JSON carries one to the other.
 	// Each value in the rows came from JSON, so they encode again.
+	//nolint:errcheck // see above
 	data, _ := json.Marshal(answer)
 	if err := json.Unmarshal(data, &out); err != nil {
 		return out, endpoint.Internal("the answer is not the method's output", err)

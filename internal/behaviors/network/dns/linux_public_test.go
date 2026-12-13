@@ -30,7 +30,9 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
@@ -109,6 +111,37 @@ func (s *LinuxPublicTestSuite) TestSet() {
 				SearchDomains: []string{"a.example"},
 			},
 			wantErr: "boom",
+		},
+		{
+			// With one list, the update keeps the other list of the host. A
+			// read with no facts must stop it, not wipe that list.
+			name: "when override_dhcp leaves out a list and the resolvers do not read, it fails",
+			provider: func() dns.Provider {
+				ctrl := gomock.NewController(s.T())
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/sys/class/net/eth0", 0o755))
+				s.Require().NoError(fs.WriteFile("/sys/class/net/eth0/ifindex", []byte("2"), 0o644))
+				s.Require().NoError(fs.MkdirAll("/run/systemd/resolve", 0o755))
+				// A resolv.conf that is a directory does not read.
+				s.Require().NoError(fs.MkdirAll("/etc/resolv.conf", 0o755))
+				exec := hostmocks.NewMockExec(ctrl)
+				behaviortest.ReadsThroughRunCmd(exec)
+				exec.EXPECT().RunCmd(gomock.Any(), "resolvectl", gomock.Any()).
+					Return("", errors.New("resolved does not answer")).AnyTimes()
+				// The check of the interface reads its addresses with ip.
+				exec.EXPECT().RunCmd(gomock.Any(), "ip", gomock.Any()).
+					Return("2: eth0    inet 192.0.2.5/24 brd 192.0.2.255 scope global eth0\n", nil).
+					AnyTimes()
+
+				return s.build(
+					host.Host{Platform: behavior.PlatformDebian, FS: fs, Exec: exec},
+					netconfigmocks.NewMockProvider(ctrl),
+				)
+			},
+			in: dns.UpdateInput{
+				InterfaceName: "eth0", Servers: []string{"192.0.2.53"}, OverrideDHCP: true,
+			},
+			wantErr: "read the resolvers: ",
 		},
 		{
 			name:      "when netconfig does not write the family, it is unsupported",

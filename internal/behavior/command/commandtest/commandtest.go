@@ -113,6 +113,7 @@ func reset(
 			return
 		}
 		if list, ok := f.Value.(pflag.SliceValue); ok {
+			//nolint:errcheck // a slice flag takes an empty list with no error
 			_ = list.Replace(nil)
 		} else if f.Value.Type() == "stringToString" {
 			// A map flag adds each Set to what it holds, and has no Replace:
@@ -121,6 +122,7 @@ func reset(
 			fresh.StringToString(f.Name, nil, "")
 			f.Value = fresh.Lookup(f.Name).Value
 		} else {
+			//nolint:errcheck // a flag takes its own default with no error
 			_ = f.Value.Set(f.DefValue)
 		}
 		f.Changed = false

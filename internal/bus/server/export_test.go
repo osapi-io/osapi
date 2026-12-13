@@ -27,12 +27,30 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/nats-io/nats.go"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsauth"
 )
+
+// SetRespondFn replaces how the server sends the reply of a request of a
+// controller key.
+func SetRespondFn(
+	fn func(context.Context, *natsclient.Client, *nats.Msg, []byte) error,
+) {
+	respondFn = fn
+}
+
+// ResetRespondFn puts back how the server sends that reply.
+func ResetRespondFn() {
+	respondFn = origRespondFn
+}
+
+// origRespondFn is the reply of the package, which ResetRespondFn puts
+// back.
+var origRespondFn = respondFn
 
 // SetHostnameFn replaces the function that returns the name of the host.
 func SetHostnameFn(

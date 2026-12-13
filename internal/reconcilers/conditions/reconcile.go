@@ -311,6 +311,7 @@ func (d Deps) write(
 	rec record,
 ) error {
 	// A record of strings, a bool and times always marshals.
+	//nolint:errcheck // see above
 	data, _ := json.Marshal(rec)
 	if _, err := d.Store.KVPut(ctx, d.Records, recordPrefix+key, data); err != nil {
 		return fmt.Errorf("write the record of %s: %w", key, err)

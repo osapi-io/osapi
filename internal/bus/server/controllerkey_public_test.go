@@ -26,6 +26,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -38,6 +39,7 @@ import (
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
@@ -50,6 +52,9 @@ import (
 
 type ControllerKeyPublicTestSuite struct {
 	suite.Suite
+
+	// log is the log of the server of a row that reads it.
+	log *lockedBuffer
 }
 
 func TestControllerKeyPublicTestSuite(t *testing.T) {
@@ -62,6 +67,7 @@ func (s *ControllerKeyPublicTestSuite) SetupSubTest() {
 
 func (s *ControllerKeyPublicTestSuite) TearDownSubTest() {
 	server.ResetFollowInterval()
+	server.ResetRespondFn()
 }
 
 // keyPEM is the PEM file of key.
@@ -270,9 +276,32 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 		// operator is whether the server runs in operator mode.
 		operator bool
 		// ended starts the heartbeat with a context that ended.
-		ended        bool
+		ended bool
+		// respond, when set, is the error of the reply of the server.
+		respond      error
 		validateFunc func(cfg config.NATS, keyDir string)
 	}{
+		{
+			name:     "when the reply does not go, NATS logs it",
+			operator: true,
+			respond:  errors.New("connection closed"),
+			validateFunc: func(cfg config.NATS, keyDir string) {
+				user, file := s.credential(keyDir)
+				pub, err := user.PublicKey()
+				s.Require().NoError(err)
+				nc, err := nats.Connect(
+					fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port),
+					nats.CustomInboxPrefix(pki.ControllerKeyInbox(pub)), nats.UserCredentials(file))
+				s.Require().NoError(err)
+				defer nc.Close()
+				_, err = nc.Request(bus.ControllerKeySubject(cfg.Server.Namespace),
+					s.request(user, file, key), 500*time.Millisecond)
+				s.ErrorIs(err, nats.ErrTimeout)
+				s.Contains(s.log.String(),
+					"failed to reply with the keys of a controller")
+				s.Contains(s.log.String(), "connection closed")
+			},
+		},
 		{
 			name:     "when the credential of a controller key sends it, NATS keeps it, one time",
 			operator: true,
@@ -383,7 +412,20 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				cfg = operatorNATS(s.T(), keyDir)
 			}
 			cfg.Server.KeyDir = keyDir
-			srv := startServer(s.T(), cfg)
+			s.log = &lockedBuffer{}
+			if tc.respond != nil {
+				server.SetRespondFn(
+					func(context.Context, *natsclient.Client, *nats.Msg, []byte) error {
+						return tc.respond
+					},
+				)
+			}
+			srv, err := server.New(context.Background(),
+				slog.New(slog.NewTextHandler(s.log, nil)), cfg, sdkmetric.NewMeterProvider())
+			s.Require().NoError(err)
+			// The server stops before TearDownSubTest puts back the
+			// interval that its heartbeat reads.
+			defer srv.Stop(context.Background())
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tc.ended {

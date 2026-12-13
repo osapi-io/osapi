@@ -89,6 +89,7 @@ func GetIdentity(
 	// error. The agent starts with that name, because the machine ID is its
 	// identity. The log of the start shows the name, and the heartbeat reads
 	// the name again and logs each read that fails.
+	//nolint:errcheck // see above
 	hostname, _ := job.GetAgentHostname(configHostname)
 
 	return &Identity{

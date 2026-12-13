@@ -79,7 +79,10 @@ func (s *CollectorsPublicTestSuite) TestList() {
 				return &cobra.Command{
 					Use:                "collector",
 					DisableFlagParsing: true,
-					Run:                func(c *cobra.Command, _ []string) { _, _ = io.WriteString(c.OutOrStdout(), "not json") },
+					Run: func(c *cobra.Command, _ []string) {
+						//nolint:errcheck // the row checks what the command wrote
+						_, _ = io.WriteString(c.OutOrStdout(), "not json")
+					},
 				}
 			},
 			validateFunc: func(specs []collectors.Spec, err error) {

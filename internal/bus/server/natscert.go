@@ -232,6 +232,7 @@ func (f CertFollower) put(
 		return fmt.Errorf("sign the offer: %w", err)
 	}
 	// An offer of byte slices, a number and strings always marshals.
+	//nolint:errcheck // see above
 	data, _ := json.Marshal(o)
 	if _, err := f.KV.KVPut(ctx, f.Bucket, pki.NATSCertOfferKey, data); err != nil {
 		return fmt.Errorf("write the offer: %w", err)
