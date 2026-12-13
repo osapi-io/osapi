@@ -150,6 +150,17 @@ type run struct {
 	configs map[string][]byte
 }
 
+// The methods of the behaviors that a step of the install names, as each
+// behavior names them.
+const (
+	methodCreate  = "create"
+	methodUpdate  = "update"
+	methodDelete  = "delete"
+	methodRestart = "restart"
+	methodEnable  = "enable"
+	methodStart   = "start"
+)
+
 // step records a step, and whether it changed the host.
 func (r *run) step(
 	b string,
@@ -231,12 +242,12 @@ func (l *linux) Install(
 		if err != nil {
 			return r.result, err
 		}
-		r.step("service", "restart", name, changed)
+		r.step(service.Name, methodRestart, name, changed)
 		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
 	}
 	if _, err := r.file(ctx, fileItem{
 		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
-		owner: "root", group: "root",
+		owner: superuser, group: superuser,
 	}); err != nil {
 		return r.result, err
 	}
@@ -453,7 +464,7 @@ func (r *run) upgrade(
 			return fmt.Errorf("copy the binary of the upgrade: %w", err)
 		}
 	}
-	r.step("file", "update", in.Binary, changed)
+	r.step(file.Behavior.Name, methodUpdate, in.Binary, changed)
 
 	return nil
 }
@@ -681,7 +692,7 @@ func (r *run) account(
 	if err != nil {
 		return err
 	}
-	r.step("user", "create", name, res.Changed)
+	r.step(user.Name, methodCreate, name, res.Changed)
 
 	return nil
 }
@@ -696,7 +707,7 @@ func (r *run) group(
 	if err != nil {
 		return err
 	}
-	r.step("group", "create", name, res.Changed)
+	r.step(group.Name, methodCreate, name, res.Changed)
 
 	return nil
 }
@@ -712,7 +723,7 @@ func (r *run) dirs(
 		if err != nil {
 			return err
 		}
-		r.step("directory", "update", d.path, res.Changed)
+		r.step(directory.Behavior.Name, methodUpdate, d.path, res.Changed)
 	}
 
 	return nil
@@ -744,7 +755,7 @@ func (r *run) file(
 		return false, err
 	}
 
-	return r.step("file", "update", f.path, res.Changed), nil
+	return r.step(file.Behavior.Name, methodUpdate, f.path, res.Changed), nil
 }
 
 // component writes the config and the units of a component, and enables
@@ -768,22 +779,22 @@ func (r *run) component(
 	}
 	r.changed[name] = changed
 	if name == agentUnit {
-		if err := r.act(ctx, "enable", rescueBootUnit); err != nil {
+		if err := r.act(ctx, methodEnable, rescueBootUnit); err != nil {
 			return err
 		}
 		// The socket of the broker listens before the agent starts, and
 		// after each boot.
-		for _, action := range []string{"enable", "start"} {
+		for _, action := range []string{methodEnable, methodStart} {
 			if err := r.act(ctx, action, brokerSocket); err != nil {
 				return err
 			}
 		}
 	}
-	if err := r.act(ctx, "enable", name); err != nil {
+	if err := r.act(ctx, methodEnable, name); err != nil {
 		return err
 	}
 
-	return r.act(ctx, "start", name)
+	return r.act(ctx, methodStart, name)
 }
 
 // unit deploys u: create for a new unit, update for one that osapi has.
@@ -797,7 +808,7 @@ func (r *run) unit(
 		return false, err
 	}
 	if res.Changed {
-		return r.step("service", "create", u.name, true), nil
+		return r.step(service.Name, methodCreate, u.name, true), nil
 	}
 	res, err = behavior.Call(ctx, service.Behavior, service.Update, r.l.units,
 		service.UpdateInput{Name: u.name, Content: string(u.body)})
@@ -805,7 +816,7 @@ func (r *run) unit(
 		return false, err
 	}
 
-	return r.step("service", "update", u.name, res.Changed), nil
+	return r.step(service.Name, methodUpdate, u.name, res.Changed), nil
 }
 
 // act runs the action enable or start on the service name.
@@ -817,7 +828,7 @@ func (r *run) act(
 	var res service.Result
 	var err error
 	switch action {
-	case "enable":
+	case methodEnable:
 		res, err = behavior.Call(ctx, service.Behavior, service.Enable, r.l.units,
 			service.EnableInput{Name: name})
 	default:
@@ -828,7 +839,7 @@ func (r *run) act(
 	if err != nil {
 		return err
 	}
-	r.step("service", action, name, res.Changed)
+	r.step(service.Name, action, name, res.Changed)
 
 	return nil
 }
@@ -872,7 +883,7 @@ func (r *run) enabled(
 	if len(names) == 0 {
 		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
 		if err == nil {
-			r.step("file", "update", privileged.EnabledPath, false)
+			r.step(file.Behavior.Name, methodUpdate, privileged.EnabledPath, false)
 
 			return privileged.ParseEnabled(data), nil
 		}
@@ -907,7 +918,7 @@ func (r *run) ping(
 	if err != nil {
 		return err
 	}
-	r.step("sysctl", "create", pingRange, res.Changed)
+	r.step(sysctl.Name, methodCreate, pingRange, res.Changed)
 
 	return nil
 }

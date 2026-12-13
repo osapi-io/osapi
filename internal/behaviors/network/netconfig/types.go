@@ -22,6 +22,27 @@ package netconfig
 
 import "github.com/osapi-io/osapi/pkg/sdk/types"
 
+// The kinds of an interface that gohai, netplan and nmcli each name the
+// same.
+const (
+	kindBridge = "bridge"
+	kindBond   = "bond"
+	kindVLAN   = "vlan"
+	kindVXLAN  = "vxlan"
+	kindWifi   = "wifi"
+	kindDummy  = "dummy"
+)
+
+// The words of nmcli that the profiles of osapi use more than one time.
+const (
+	nmcliConnection = "connection"
+	nmcliShow       = "show"
+	nmcliYes        = "yes"
+	// methodIgnore is the method of a profile that keeps no addresses of
+	// its family.
+	methodIgnore = "ignore"
+)
+
 // NetplanDir is where netplan reads its config, and where the provider of
 // the Debian family writes osapi's own files, each named osapi-<something>.yaml.
 const NetplanDir = "/etc/netplan"
