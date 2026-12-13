@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -300,6 +301,28 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 			results:  map[string]string{"responses.job-2.web-1.4": rolledBack},
 			claim:    true,
 			claimErr: jetstream.ErrKeyExists,
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Empty(r.entries)
+				s.True(r.deleted)
+			},
+		},
+		{
+			// A create of a key that is there gives ErrKeyExists, also
+			// with the error 10164 of a replicated bucket.
+			name:    "when the rollback has its entry already on a replicated bucket, none is written",
+			marker:  "{}",
+			results: map[string]string{"responses.job-2.web-1.4": rolledBack},
+			claim:   true,
+			claimErr: fmt.Errorf(
+				"%w: %w",
+				&jetstream.APIError{
+					Code:        400,
+					ErrorCode:   10164,
+					Description: "wrong last sequence",
+				},
+				jetstream.ErrKeyExists,
+			),
 			validateFunc: func(r settled) {
 				s.NoError(r.err)
 				s.Empty(r.entries)

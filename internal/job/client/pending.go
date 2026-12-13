@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -256,7 +257,7 @@ func (c *Client) auditRollback(
 		claim,
 		[]byte(resp.MachineID),
 	); err != nil {
-		if errors.Is(err, jetstream.ErrKeyExists) {
+		if kvconflict.Is(err) {
 			// Another controller, or an earlier pass of this one, wrote it.
 			return nil
 		}

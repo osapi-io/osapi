@@ -43,6 +43,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -228,7 +229,7 @@ func (s Store) consume(
 		if err == nil {
 			return t, nil
 		}
-		if !errors.Is(err, jetstream.ErrKeyExists) {
+		if !kvconflict.Is(err) {
 			return Token{}, fmt.Errorf("take a use of the join token: %w", err)
 		}
 	}
@@ -258,7 +259,7 @@ func (s Store) release(
 		if err == nil {
 			return nil
 		}
-		if !errors.Is(err, jetstream.ErrKeyExists) {
+		if !kvconflict.Is(err) {
 			return fmt.Errorf("give back a use of the join token: %w", err)
 		}
 	}
