@@ -50,6 +50,7 @@ import (
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
@@ -269,6 +270,8 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		wantStaleAfter time.Duration
 		// wantNotify is a conditions reconciler with a notifier.
 		wantNotify bool
+		// noSpec is a controller that keeps no Cluster spec.
+		noSpec bool
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -427,6 +430,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				cfg.NATS.Cluster.Bucket = ""
 				return cfg
 			},
+			noSpec: true,
 		},
 		{
 			name: "when a reconciler takes other deps does not start",
@@ -442,6 +446,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						conditions.Deps,
 						pendingconfirm.Deps,
 						keycache.Deps,
+						cluster.Deps,
 					) error {
 						return errors.New("the deps of the reconciler are wrong")
 					},
@@ -592,6 +597,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			var cond conditions.Deps
 			var pending pendingconfirm.Deps
 			var keys keycache.Deps
+			var spec cluster.Deps
 			controller.SetProvideFn(func(
 				host hostname.Deps,
 				revoke revocation.Deps,
@@ -601,10 +607,11 @@ func (s *ControllerPublicTestSuite) TestNew() {
 				c conditions.Deps,
 				p pendingconfirm.Deps,
 				kc keycache.Deps,
+				cl cluster.Deps,
 			) error {
-				stale, key, cert, cond, pending, keys = st, k, nc, c, p, kc
+				stale, key, cert, cond, pending, keys, spec = st, k, nc, c, p, kc, cl
 
-				return controller.ExportProvide(host, revoke, st, k, nc, c, p, kc)
+				return controller.ExportProvide(host, revoke, st, k, nc, c, p, kc, cl)
 			})
 
 			cfg := tc.cfg()
@@ -635,6 +642,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.NotNil(pending.Jobs)
 			s.IsType(&admission.Watcher{}, keys.Keys)
 			s.NotNil(keys.Audit)
+			s.Equal(tc.noSpec, spec.Spec == nil)
+			s.NotNil(spec.Agents)
+			s.Equal(cluster.Install{}, spec.Install)
 			c.Stop(context.Background())
 		})
 	}

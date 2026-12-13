@@ -194,6 +194,9 @@ func run(
 	if r.Key == "agents.again" {
 		return reconciler.Result{RequeueAfter: time.Hour}, nil
 	}
+	if r.Key == "gone" {
+		return reconciler.Result{Forget: true}, nil
+	}
 
 	return reconciler.Result{}, d.answer[r.Key]
 }
@@ -511,6 +514,51 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					st := statusOf(m, "web")
 
 					return st.Leader == "controller-01" && st.Keys == 1 && !st.LastRun.IsZero()
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a key of a mapped watch changes, each key that it maps to reconciles, and only a forgotten key goes",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				// A put maps to each machine ID in the value; a delete to none.
+				hosts := func(_ string, value []byte) []string {
+					if value == nil {
+						return nil
+					}
+
+					return strings.Split(string(value), ",")
+				}
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c, reconciler.Kind("Web"),
+						reconciler.WatchKeys(reconciler.BucketRegistry, "spec", hosts)))
+				_, err := nc.KVPut(context.Background(), registryBucket, "spec", []byte("m1,m2"))
+				s.Require().NoError(err)
+
+				s.Eventually(func() bool {
+					got := outcomes(m, "web")
+
+					return got["m1"] == reconciler.OutcomeDone &&
+						got["m2"] == reconciler.OutcomeDone
+				}, wait, 10*time.Millisecond)
+				s.Zero(c.count("spec"))
+				s.Require().NoError(nc.KVDelete(context.Background(), registryBucket, "spec"))
+				_, err = nc.KVPut(context.Background(), registryBucket, "spec", []byte("m1"))
+				s.Require().NoError(err)
+
+				s.Eventually(func() bool { return c.count("m1") >= 2 }, wait, 10*time.Millisecond)
+				// m2 is in no bucket, and still known: the resync runs it, and
+				// its result stays.
+				s.Equal(2, statusOf(m, "web").Keys)
+				s.Equal(reconciler.OutcomeDone, outcomes(m, "web")["m2"])
+				// A key that the handler forgets goes, with its result.
+				_, err = nc.KVPut(context.Background(), registryBucket, "spec", []byte("m1,gone"))
+				s.Require().NoError(err)
+				s.Eventually(func() bool { return c.count("gone") >= 1 }, wait, 10*time.Millisecond)
+				s.Eventually(func() bool {
+					_, ok := outcomes(m, "web")["gone"]
+
+					return !ok && statusOf(m, "web").Keys == 2
 				}, wait, 10*time.Millisecond)
 			},
 		},

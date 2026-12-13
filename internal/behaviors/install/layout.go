@@ -62,6 +62,9 @@ const (
 	// Staged is the binary of an upgrade, which the agent writes from the
 	// object store for the install to check and copy as root.
 	Staged = AgentDir + "/osapi.upgrade"
+	// Binary is where osapi cluster apply puts osapi on a host: the binary
+	// that the units of a host of the Cluster spec run.
+	Binary = "/usr/local/bin/osapi"
 	// BinarySum is the SHA-256 of the binary that the units run. A new sum
 	// is a new binary, so each component starts again.
 	BinarySum = StateDir + "/osapi.sha256"

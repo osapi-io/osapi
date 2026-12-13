@@ -127,6 +127,20 @@ func Watch(
 	}
 }
 
+// WatchKeys is Watch, with keys, which maps each key of bucket that changes,
+// with its value, to the keys that go in the queue in its place: such as
+// the key of a spec to the key of each host that the spec names.
+func WatchKeys(
+	bucket Bucket,
+	pattern string,
+	keys func(key string, value []byte) []string,
+) Option {
+	return func(d *Definition) {
+		d.Sources = append(d.Sources,
+			Source{Bucket: bucket, Pattern: pattern, Keys: keys, Mapped: true})
+	}
+}
+
 // Every puts the key Tick in the queue at interval, for a reconciler of one
 // state with no key of its own, such as a list.
 func Every(

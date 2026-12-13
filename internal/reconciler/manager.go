@@ -293,7 +293,7 @@ func (r *runner) term(
 
 	for _, src := range r.def.Sources {
 		if src.Bucket != "" {
-			go r.watch(ctx, q, r.m.cfg.Buckets[src.Bucket], src.Pattern)
+			go r.watch(ctx, q, r.m.cfg.Buckets[src.Bucket], src.Pattern, src.Keys)
 
 			continue
 		}
@@ -330,18 +330,20 @@ func (r *runner) every(
 	}
 }
 
-// watch puts each key of bucket that matches pattern in q: each one at the
-// start, then each one that changes. A watch that closes starts again.
+// watch puts each key of bucket that matches pattern in q, or the keys that
+// keys maps it to when keys is not nil: each one at the start, then each
+// one that changes. A watch that closes starts again.
 func (r *runner) watch(
 	ctx context.Context,
 	q *queue,
 	bucket string,
 	pattern string,
+	keys func(string, []byte) []string,
 ) {
 	for ctx.Err() == nil {
 		updates, err := r.m.cfg.KV.KVWatch(ctx, bucket, pattern)
 		if err == nil {
-			r.drain(ctx, q, updates)
+			r.drain(ctx, q, updates, keys)
 		} else {
 			r.m.cfg.Log.Warn("watch a bucket for a reconciler",
 				slog.String("name", r.def.Name), slog.String("bucket", bucket),
@@ -355,11 +357,13 @@ func (r *runner) watch(
 	}
 }
 
-// drain puts the key of each entry of updates in q, until updates closes.
+// drain puts the key of each entry of updates in q, or the keys that keys
+// maps it to, until updates closes.
 func (r *runner) drain(
 	ctx context.Context,
 	q *queue,
 	updates <-chan jetstream.KeyValueEntry,
+	keys func(string, []byte) []string,
 ) {
 	for {
 		select {
@@ -369,18 +373,34 @@ func (r *runner) drain(
 			if !ok {
 				return
 			}
+			put := entry.Operation() == jetstream.KeyValuePut
+			queued := []string{entry.Key()}
+			if keys != nil {
+				var value []byte
+				if put {
+					value = entry.Value()
+				}
+				queued = keys(entry.Key(), value)
+			}
 			r.mu.Lock()
-			if entry.Operation() == jetstream.KeyValuePut {
-				r.known[entry.Key()] = true
-				r.fresh[entry.Key()] = true
-			} else {
-				delete(r.known, entry.Key())
-				delete(r.fresh, entry.Key())
+			for _, k := range queued {
+				switch {
+				case put && keys != nil:
+					r.known[k] = true
+				case put:
+					r.known[k] = true
+					r.fresh[k] = true
+				case keys == nil:
+					delete(r.known, k)
+					delete(r.fresh, k)
+				}
 			}
 			r.mu.Unlock()
 			// A delete goes in the queue too: its reconcile sees that the
 			// key is gone.
-			q.add(entry.Key())
+			for _, k := range queued {
+				q.add(k)
+			}
 		}
 	}
 }
@@ -488,7 +508,8 @@ func (r *runner) reconcile(
 	// forget it: the reconcile that finds it gone forgets it, and removes
 	// its result, so the resync does not run it and its result does not
 	// stay. A run that the handler put in the queue again reads it again.
-	if err == nil && (known || forgotten) && !fresh && r.gone(ctx, key) {
+	// A key that the handler forgot goes in the same way.
+	if err == nil && (res.Forget || (known || forgotten) && !fresh && r.gone(ctx, key)) {
 		r.forget(ctx, q, key)
 
 		return
@@ -508,22 +529,26 @@ func (r *runner) reconcile(
 }
 
 // gone is whether key, which a watch put, is in none of the buckets that
-// the reconciler watches. A read that fails is not gone.
+// the reconciler watches with no map of keys. A read that fails is not
+// gone. A key that a map gave is not a key of a bucket, so it is never
+// gone: its reconcile decides.
 func (r *runner) gone(
 	ctx context.Context,
 	key string,
 ) bool {
+	read := false
 	for _, src := range r.def.Sources {
-		if src.Bucket == "" {
+		if src.Bucket == "" || src.Keys != nil {
 			continue
 		}
+		read = true
 		_, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Buckets[src.Bucket], key)
 		if !errors.Is(err, jetstream.ErrKeyNotFound) {
 			return false
 		}
 	}
 
-	return true
+	return read
 }
 
 // forget drops key from the keys that the reconciler saw, unless a watch put

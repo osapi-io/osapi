@@ -46,6 +46,7 @@ func (s *ValidatePublicTestSuite) TestBuckets() {
 				reconciler.BucketEnrollment,
 				reconciler.BucketState,
 				reconciler.BucketJobs,
+				reconciler.BucketCluster,
 			},
 		},
 	}

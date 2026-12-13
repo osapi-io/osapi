@@ -102,7 +102,7 @@ func (s *ManagerTestSuite) TestDrain() {
 				cancel()
 			}
 
-			r.drain(ctx, newQueue(), updates)
+			r.drain(ctx, newQueue(), updates, nil)
 
 			s.Empty(r.known)
 		})
