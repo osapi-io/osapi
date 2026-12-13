@@ -42,7 +42,10 @@ restart. Each host names its agent with `hostname`. Two hosts with one name stop
 the run, and so does an agent that has neither the name nor an address of its
 host. For an https URL, it trusts only the certificate whose fingerprint the
 host of the controller reports over SSH (`osapi pki cert get --name api`), so a
-self-signed certificate works. It prints the URL and an admin token:
+self-signed certificate works. Then it enables `install` on each host, uploads
+the binary of each platform to the object store, and writes the Cluster spec
+with the machine ID of each agent. It prints the URL, an admin token and the
+revision of the spec:
 
 ```yaml
 url: https://ops.example.com

@@ -28,11 +28,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +51,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -82,6 +85,22 @@ type controllerAPI struct {
 	unavailable int
 	// reads counts the reads of an agent.
 	reads int
+	// rev is the revision of the Cluster spec, 0 for none, and spec the
+	// spec that the last write wrote.
+	rev  int
+	spec clusterspec.Spec
+	// conflicts is how many writes of the spec answer 409 first.
+	conflicts int
+	// unavailableSpec is how many requests of the spec the controller
+	// answers with 503 first, as it does while NATS restarts, and
+	// unavailableWrite how many writes of the spec.
+	unavailableSpec  int
+	unavailableWrite int
+	// files are the files of the object store, by name.
+	files map[string]string
+	// got is each request of the spec and of the object store, as its
+	// method and its kind, such as "PUT cluster".
+	got []string
 }
 
 // newControllerAPI starts the API of a test.
@@ -90,10 +109,21 @@ func newControllerAPI() *controllerAPI {
 	a.reset()
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		kind, name := "config", strings.TrimPrefix(r.URL.Path, "/api/agent/config/")
-		if !strings.HasPrefix(r.URL.Path, "/api/agent/config/") {
+		switch {
+		case r.URL.Path == "/api/cluster":
+			kind = "cluster"
+		case strings.HasPrefix(r.URL.Path, "/api/file"):
+			kind, name = "file", strings.TrimPrefix(
+				strings.TrimPrefix(r.URL.Path, "/api/file"),
+				"/",
+			)
+		case !strings.HasPrefix(r.URL.Path, "/api/agent/config/"):
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if kind == "cluster" || kind == "file" {
+			a.got = append(a.got, r.Method+" "+kind)
+		}
 		code := a.status[r.Method+" "+kind]
 		if kind == "agent" {
 			a.reads++
@@ -104,6 +134,13 @@ func newControllerAPI() *controllerAPI {
 		if code != 0 {
 			w.WriteHeader(code)
 			_, _ = w.Write([]byte(`{"error":"refused"}`))
+
+			return
+		}
+		if kind == "cluster" || kind == "file" {
+			code, body := a.store(r, kind, name)
+			w.WriteHeader(code)
+			_ = json.NewEncoder(w).Encode(body)
 
 			return
 		}
@@ -133,6 +170,65 @@ func newControllerAPI() *controllerAPI {
 	return a
 }
 
+// store answers a request of the Cluster spec or of the object store, as
+// the controller does, and keeps what it writes.
+func (a *controllerAPI) store(
+	r *http.Request,
+	kind string,
+	name string,
+) (int, any) {
+	if kind == "cluster" && a.unavailableSpec > 0 {
+		a.unavailableSpec--
+
+		return http.StatusServiceUnavailable, map[string]string{"error": "NATS restarts"}
+	}
+	if r.Method == http.MethodPut && kind == "cluster" && a.unavailableWrite > 0 {
+		a.unavailableWrite--
+
+		return http.StatusServiceUnavailable, map[string]string{"error": "NATS restarts"}
+	}
+	switch r.Method + " " + kind {
+	case "GET cluster":
+		if a.rev == 0 {
+			return http.StatusNotFound, map[string]string{"error": "no spec"}
+		}
+
+		return http.StatusOK, map[string]any{"revision": a.rev, "spec": a.spec}
+	case "PUT cluster":
+		rev, _ := strconv.Atoi(r.FormValue("revision"))
+		if a.conflicts > 0 || rev != a.rev {
+			a.conflicts--
+
+			return http.StatusConflict, map[string]string{"error": "the spec changed"}
+		}
+		f, _, _ := r.FormFile("file")
+		a.spec = clusterspec.Spec{}
+		_ = json.NewDecoder(f).Decode(&a.spec)
+		a.rev++
+
+		return http.StatusOK, map[string]int{"revision": a.rev}
+	case "GET file":
+		data, ok := a.files[name]
+		if !ok {
+			return http.StatusNotFound, map[string]string{"error": "no file"}
+		}
+
+		return http.StatusOK, map[string]string{"name": name, "sha256": sha256Hex(data)}
+	}
+	if name == "" {
+		name = r.FormValue("name")
+	}
+	f, _, _ := r.FormFile("file")
+	data, _ := io.ReadAll(f)
+	a.files[name] = string(data)
+
+	return http.StatusOK, map[string]any{
+		"name":    name,
+		"sha256":  sha256Hex(string(data)),
+		"changed": true,
+	}
+}
+
 // reset forgets the configs, the writes and the answers of a row.
 func (a *controllerAPI) reset() {
 	a.configs = map[string]client.AgentConfigResponse{}
@@ -140,6 +236,10 @@ func (a *controllerAPI) reset() {
 	a.agents = map[string]client.AgentInfo{}
 	a.status = map[string]int{}
 	a.unavailable, a.reads = 0, 0
+	a.rev, a.spec, a.conflicts = 0, clusterspec.Spec{}, 0
+	a.unavailableSpec, a.unavailableWrite = 0, 0
+	a.files = map[string]string{}
+	a.got = nil
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -274,6 +374,16 @@ type fakeHost struct {
 	// cert is the fingerprint of the certificate of the API, which pki
 	// cert get prints.
 	cert string
+	// late is how many times pki key get exits 1 before the agent has its
+	// key.
+	late int
+}
+
+// machineID is the machine ID of the agent of the host at address.
+func machineID(
+	address string,
+) string {
+	return sha256Hex(address)[:32]
 }
 
 // run answers cmd as the host does.
@@ -318,6 +428,16 @@ func (h *fakeHost) run(
 		return sshexec.Result{Stdout: []byte(h.address + "\n")}, nil
 	case strings.Contains(cmd, "pki cert get --name api"):
 		return sshexec.Result{Stdout: []byte(`{"fingerprint":"` + h.cert + `"}`)}, nil
+	case strings.Contains(cmd, "pki key get --name agent"):
+		if h.late > 0 {
+			h.late--
+
+			return sshexec.Result{Code: 1, Stderr: []byte("agent is not on this host")}, nil
+		}
+
+		return sshexec.Result{
+			Stdout: []byte(`{"name":"agent","machine_id":"` + machineID(h.address) + `"}`),
+		}, nil
 	case strings.Contains(cmd, "token generate"):
 		return sshexec.Result{Stdout: []byte(`{"token":"admin-token"}`)}, nil
 	case strings.Contains(cmd, "join token create"):
@@ -478,6 +598,245 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(attrs, "osapi.exit_code=1")
 				s.NotContains(strings.Join(attrs, " "), "token=t")
 				s.NotContains(strings.Join(attrs, " "), "admin-token")
+			},
+		},
+		{
+			name: "when the hosts are installed, it enables install on each and writes the Cluster spec",
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, out.Revision)
+				for _, h := range hosts {
+					s.Contains(
+						h.got,
+						"sudo -n /usr/local/bin/osapi agent privileged enable --name install",
+					)
+					s.Contains(
+						h.got,
+						"sudo -n /usr/local/bin/osapi pki key get --name agent --json",
+					)
+				}
+				s.Equal(clusterspec.Spec{
+					URL:     "https://ops.example.com",
+					Version: "1.0.0",
+					Binaries: []clusterspec.Binary{{
+						Platform: clusterspec.PlatformLinuxAMD64,
+						Object:   "osapi-1.0.0-linux-amd64",
+						SHA256:   sha256Hex("osapi binary"),
+					}},
+					Hosts: []clusterspec.Host{
+						{
+							Address:   "192.0.2.10",
+							MachineID: machineID("192.0.2.10"),
+							Roles: []clusterspec.HostRole{
+								clusterspec.RoleNATS,
+								clusterspec.RoleController,
+								clusterspec.RoleAgent,
+							},
+							Enabled: []string{"install"},
+						},
+						{
+							Address:   "192.0.2.11",
+							MachineID: machineID("192.0.2.11"),
+							Roles:     []clusterspec.HostRole{clusterspec.RoleAgent},
+							Labels:    map[string]string{"group": "web"},
+							Enabled:   []string{"install"},
+						},
+					},
+				}, s.api.spec)
+				s.Equal("osapi binary", s.api.files["osapi-1.0.0-linux-amd64"])
+
+				var root, write sdktrace.ReadOnlySpan
+				for _, sp := range s.recorder.Ended() {
+					switch sp.Name() {
+					case "cluster.apply":
+						root = sp
+					case "cluster.spec.write":
+						write = sp
+					}
+				}
+				s.Require().NotNil(write)
+				s.Equal(root.SpanContext().SpanID(), write.Parent().SpanID())
+				s.Contains(write.Attributes(), attribute.Int("osapi.cluster.revision", 1))
+			},
+		},
+		{
+			name: "when the controller has a spec, it writes on its revision",
+			api:  func(a *controllerAPI) { a.rev = 4 },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(5, out.Revision)
+			},
+		},
+		{
+			name: "when another writer changes the spec after the read, it reads it again",
+			api:  func(a *controllerAPI) { a.conflicts = 1 },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, out.Revision)
+				s.Equal(2, strings.Count(strings.Join(s.api.got, "\n"), "PUT cluster"))
+			},
+		},
+		{
+			name: "when another writer changes the spec two times, it fails",
+			api:  func(a *controllerAPI) { a.conflicts = 2 },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "another writer changed it two times")
+			},
+		},
+		{
+			name: "when the controller answers the spec with 503 at first, it waits for it",
+			api:  func(a *controllerAPI) { a.unavailableSpec = 2 },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, out.Revision)
+				s.Equal([]string{"GET cluster", "GET cluster", "GET cluster", "PUT cluster"},
+					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
+						return strings.HasSuffix(g, " file")
+					}))
+			},
+		},
+		{
+			name: "when the controller answers the write of the spec with 503 at first, it waits for it",
+			api:  func(a *controllerAPI) { a.unavailableWrite = 2 },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, out.Revision)
+				s.Equal([]string{"GET cluster", "PUT cluster", "PUT cluster", "PUT cluster"},
+					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
+						return strings.HasSuffix(g, " file")
+					}))
+			},
+		},
+		{
+			name: "when the controller cannot read the spec, it fails",
+			api:  func(a *controllerAPI) { a.status["GET cluster"] = http.StatusServiceUnavailable },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the Cluster spec")
+			},
+		},
+		{
+			name: "when the controller refuses the spec, it fails",
+			api:  func(a *controllerAPI) { a.status["PUT cluster"] = http.StatusBadRequest },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "write the Cluster spec")
+			},
+		},
+		{
+			name: "when the store has another build with the name, it is replaced",
+			api:  func(a *controllerAPI) { a.files["osapi-1.0.0-linux-amd64"] = "older build" },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi binary", s.api.files["osapi-1.0.0-linux-amd64"])
+				s.Contains(s.api.got, "PUT file")
+			},
+		},
+		{
+			name: "when the controller refuses the upload, it fails at once",
+			api:  func(a *controllerAPI) { a.status["POST file"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "upload osapi-1.0.0-linux-amd64")
+				s.Equal(1, strings.Count(strings.Join(s.api.got, "\n"), "POST file"))
+			},
+		},
+		{
+			name: "when the controller answers the read of the store with 503, it asks again until the last try",
+			api:  func(a *controllerAPI) { a.status["GET file"] = http.StatusServiceUnavailable },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "upload osapi-1.0.0-linux-amd64")
+				s.Equal(3, strings.Count(strings.Join(s.api.got, "\n"), "GET file"))
+			},
+		},
+		{
+			name:  "when the agent makes its key after the install, it asks again",
+			hosts: map[string]*fakeHost{"192.0.2.11": {late: 2}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(machineID("192.0.2.11"), s.api.spec.Hosts[1].MachineID)
+			},
+		},
+		{
+			name:  "when the agent does not make its key, it fails",
+			hosts: map[string]*fakeHost{"192.0.2.11": {late: 3}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"pki key get --name agent --json exited 1: agent is not on this host",
+				)
+			},
+		},
+		{
+			name: "when the key of the agent has no machine ID, it fails",
+			hosts: map[string]*fakeHost{"192.0.2.11": {
+				answers: map[string]sshexec.Result{
+					"pki key get": {Stdout: []byte(`{"name":"agent"}`)},
+				},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.11, the machine ID")
+			},
+		},
+		{
+			name: "when the enable of install fails, it fails",
+			hosts: map[string]*fakeHost{
+				"192.0.2.11": {fail: map[string]error{"privileged enable": errBoom}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the hosts are new and the host of the controller cannot report the certificate of the API, no spec is written",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {fail: map[string]error{"pki cert get": errBoom}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Empty(s.api.got)
+			},
+		},
+		{
+			name: "when a host lists install in privileged, the spec has it one time, first",
+			file: "url: https://ops.example.com\n" +
+				"ssh: {user: alice, key: ~/.ssh/id_ed25519}\n" +
+				"hosts:\n" +
+				"  - {address: 192.0.2.10, roles: [nats, controller, agent]}\n" +
+				"  - {address: 192.0.2.11, roles: [agent], privileged: [sysctl, install]}\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"install", "sysctl"}, s.api.spec.Hosts[1].Enabled)
+			},
+		},
+		{
+			name: "when the hosts have two platforms, the spec has the binary of each",
+			hosts: map[string]*fakeHost{"192.0.2.11": {
+				answers: map[string]sshexec.Result{"uname -sm": arm},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]clusterspec.Binary{
+					{
+						Platform: clusterspec.PlatformLinuxAMD64,
+						Object:   "osapi-1.0.0-linux-amd64",
+						SHA256:   sha256Hex("osapi binary"),
+					},
+					{
+						Platform: clusterspec.PlatformLinuxARM64,
+						Object:   "osapi-1.0.0-linux-arm64",
+						SHA256:   sha256Hex("arm binary"),
+					},
+				}, s.api.spec.Binaries)
+				s.Equal("arm binary", s.api.files["osapi-1.0.0-linux-arm64"])
+			},
+		},
+		{
+			name: "when the release binary that a host has does not match its checksum, nothing is uploaded",
+			hosts: map[string]*fakeHost{"192.0.2.11": {
+				answers: map[string]sshexec.Result{"uname -sm": {Stdout: []byte("Linux s390x\n")}},
+				sum:     sha256Hex("not this") + "  /usr/local/bin/osapi\n",
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the binary of linux/s390x")
+				s.NotContains(s.api.files, "osapi-1.0.0-linux-s390x")
 			},
 		},
 		{
@@ -1093,7 +1452,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		},
 		{
 			name: "when the host of the controller runs osapi itself, apply installs nothing " +
-				"there and makes the tokens with its binary and its config",
+				"there, makes the tokens with its binary and its config, and writes it in the spec as external",
 			file: externalFile,
 			hosts: map[string]*fakeHost{
 				"hub.example.com": {},
@@ -1109,9 +1468,21 @@ func (s *MethodsPublicTestSuite) TestApply() {
 						"--roles admin --subject osapi-cluster-apply --json",
 					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller join token create " +
 						"--uses 1 --expires 10m --json",
+					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml pki cert get --name api --json",
 				}, hosts["hub.example.com"].got)
 				install := "sudo -n /usr/local/bin/osapi install --agent --join -"
 				s.Equal("tls://nats.example.com:4222?token=t", hosts["192.0.2.11"].stdin[install])
+				// The external host has no agent, so no machine ID and no
+				// enabled list.
+				s.Equal(clusterspec.Host{
+					Address: "hub.example.com",
+					Roles: []clusterspec.HostRole{
+						clusterspec.RoleNATS,
+						clusterspec.RoleController,
+					},
+					External: true,
+				}, s.api.spec.Hosts[0])
+				s.Equal(machineID("192.0.2.11"), s.api.spec.Hosts[1].MachineID)
 			},
 		},
 		{
@@ -1166,12 +1537,13 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when a host has the SHA-256 of the release binary, the run downloads only checksums.txt",
+			name: "when a host and the object store have the SHA-256 of the release binary, the run downloads only checksums.txt",
 			hosts: map[string]*fakeHost{"192.0.2.11": {
 				answers: map[string]sshexec.Result{"uname -sm": arm},
 				sum:     sha256Hex("arm binary") + "  /usr/local/bin/osapi\n",
 			}},
 			edit: record,
+			api:  func(a *controllerAPI) { a.files["osapi-1.0.0-linux-arm64"] = "arm binary" },
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal([]string{releaseURL + "checksums.txt"}, gets)

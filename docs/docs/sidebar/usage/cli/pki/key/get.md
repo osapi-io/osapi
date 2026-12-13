@@ -1,11 +1,13 @@
 # Get
 
-Show one key in full; the agent's key has the command that admits this machine.
+Show one key in full; the agent's key has the machine ID and the command that
+admits it.
 
-It reads one key, as list does. The agent's signing key also has the command
-that admits this machine, with its machine ID and the fingerprint that covers
-the agent's two keys. A key that is not on this host is an error that names
-osapi pki key create, or for the JetStream key the first start of NATS.
+It reads one key, as list does. The agent's signing key also has the machine ID
+of this machine, and the command that admits it, with the machine ID and the
+fingerprint that covers the agent's two keys. A key that is not on this host is
+an error that names osapi pki key create, or for the JetStream key the first
+start of NATS.
 
 ```bash
 osapi pki key get [flags]
@@ -33,6 +35,7 @@ $ osapi pki key get --name agent
   [38;2;10;143;176mApproved:[0m     yes
   [38;2;10;143;176mFingerprint:[0m  SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
   [38;2;10;143;176mTo admit:[0m     osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
+  [38;2;10;143;176mMachine ID:[0m   d530664edc1c431eb5ef1e9dfd6617a5
 ```
 
 With `--json`, the command prints:
@@ -47,7 +50,8 @@ With `--json`, the command prints:
   "algorithm": "Ed25519",
   "approved": true,
   "fingerprint": "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
-  "admit": "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b"
+  "admit": "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
+  "machine_id": "d530664edc1c431eb5ef1e9dfd6617a5"
 }
 ```
 

@@ -30,10 +30,11 @@ type ApplyInput struct {
 // ApplyOutput is where a person reaches the controller, its first admin
 // token, and what the command did on each host.
 type ApplyOutput struct {
-	_     struct{}     `title:"Cluster"`
-	URL   string       `                json:"url"   label:"URL"`
-	Token string       `                json:"token" label:"Admin token"`
-	Hosts []HostResult `                json:"hosts"`
+	_        struct{}     `title:"Cluster"`
+	URL      string       `                json:"url"      label:"URL"`
+	Token    string       `                json:"token"    label:"Admin token"`
+	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote."`
+	Hosts    []HostResult `                json:"hosts"`
 }
 
 // ResetInput is the cluster file of osapi cluster reset.

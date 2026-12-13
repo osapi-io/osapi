@@ -50,12 +50,12 @@ var Group = command.Register(command.Define(
 		Prints(sampleList).
 		Handle(List),
 	command.Method[GetInput, Key]("get").
-		Short("Show one key in full; the agent's key has the command that admits this machine").
+		Short("Show one key in full; the agent's key has the machine ID and the command that admits it").
 		Long("It reads one key, as list does. The agent's signing key also has the\n"+
-			"command that admits this machine, with its machine ID and the fingerprint\n"+
-			"that covers the agent's two keys. A key that is not on this host is an\n"+
-			"error that names osapi pki key create, or for the JetStream key the first\n"+
-			"start of NATS.").
+			"machine ID of this machine, and the command that admits it, with the\n"+
+			"machine ID and the fingerprint that covers the agent's two keys. A key\n"+
+			"that is not on this host is an error that names osapi pki key create,\n"+
+			"or for the JetStream key the first start of NATS.").
 		Example("--name agent").
 		Prints(sampleAgent).
 		Fails("no name", GetInput{}).

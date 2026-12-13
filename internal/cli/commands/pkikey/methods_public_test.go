@@ -305,9 +305,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 		wantErr  string
 	}{
 		{
-			name: "the agent's key has the command that admits this machine",
+			name: "the agent's key has the machine ID and the command that admits it",
 			in:   "agent", make: []string{"agent"},
 			check: func(k pkikey.Key) {
+				s.Equal("m-1", k.MachineID)
 				s.Contains(
 					k.Admit,
 					"osapi client admission admit --machine-id m-1 --fingerprint "+k.Fingerprint,
@@ -315,11 +316,14 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name:     "the agent's key with no identity has no admit command",
+			name:     "the agent's key with no identity has no machine ID and no admit command",
 			in:       "agent",
 			make:     []string{"agent"},
 			identity: func() (*identity.Identity, error) { return nil, errors.New("no machine-id") },
-			check:    func(k pkikey.Key) { s.Empty(k.Admit) },
+			check: func(k pkikey.Key) {
+				s.Empty(k.MachineID)
+				s.Empty(k.Admit)
+			},
 		},
 		{
 			name: "another key is as list shows it",
