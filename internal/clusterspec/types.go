@@ -1,0 +1,141 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+// Package clusterspec is the Cluster spec: the hosts of osapi, what each
+// one runs, and the config of each component. The cluster endpoint group
+// writes it, and the Cluster reconciler reads it.
+package clusterspec
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+// Spec is the desired state of each host of osapi.
+type Spec struct {
+	_ struct{} `schema:"ClusterSpec"`
+
+	URL      string   `json:"url"                validate:"required,url"                 doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
+	Version  string   `json:"version"            validate:"required,min=1,max=128"       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"0.3.0"`
+	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
+	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,dive" doc:"Each host of osapi."`
+	Config   Config   `json:"config,omitzero"`
+}
+
+// Binary is the binary of osapi of one platform in the object store.
+type Binary struct {
+	_ struct{} `schema:"ClusterBinary"`
+
+	Platform Platform `json:"platform" validate:"required,enum"          doc:"The OS and the CPU of the binary."           example:"linux/arm64"`
+	Object   string   `json:"object"   validate:"required,min=1,max=255" doc:"The name of the binary in the object store." example:"osapi-0.3.0-linux-arm64"`
+	SHA256   string   `json:"sha256"   validate:"required,len=64"        doc:"The SHA-256 of the binary."                  example:"9f2c4e7a1b8d3f6e0c5a9b2d7e4f1a8c3b6d9e2f5a8c1b4d7e0f3a6b9c2d5e8f" pattern:"^[0-9a-f]{64}$"`
+}
+
+// Host is one host of osapi: how a person reaches it, the agent that it
+// runs, its components, its labels and its enabled list. An external host
+// runs NATS and the controller with no agent, so it has no machine ID and
+// no enabled list.
+type Host struct {
+	_ struct{} `schema:"ClusterHost"`
+
+	Address   string            `json:"address"              validate:"required,min=1,max=255"             doc:"The address of the host, a host or host:port."                                                                                     example:"192.0.2.11"`
+	MachineID string            `json:"machine_id,omitempty" validate:"omitempty,len=32"                   doc:"The machine ID of the agent of the host; none for an external host."                                                               example:"d530664edc1c431eb5ef1e9dfd6617a5" pattern:"^[0-9a-f]{32}$"`
+	Roles     []HostRole        `json:"roles"                validate:"required,min=1,max=3,dive,enum"     doc:"The components that the host runs."`
+	Labels    map[string]string `json:"labels,omitempty"     validate:"omitempty,max=5"                    doc:"The labels of the agent of the host."`
+	Enabled   []string          `json:"enabled,omitempty"    validate:"omitempty,max=64,dive,min=1,max=64" doc:"The behaviors that the host enables with osapi agent privileged enable."`
+	External  bool              `json:"external,omitempty"   validate:"omitempty"                          doc:"The host of NATS and the controller runs osapi itself, such as a Mac under launchd: it has no agent, and the reconciler skips it."`
+}
+
+// Config is the config keys of each component that apply at its start, by
+// their names in osapi config, each with its value as text. A key of a list
+// or a map is not in the spec.
+type Config struct {
+	_ struct{} `schema:"ClusterConfig"`
+
+	NATS       map[string]string `json:"nats,omitempty"       validate:"omitempty,max=256" doc:"The keys of the NATS server."`
+	Controller map[string]string `json:"controller,omitempty" validate:"omitempty,max=256" doc:"The keys of the controller."`
+	Agent      map[string]string `json:"agent,omitempty"      validate:"omitempty,max=256" doc:"The keys of the agent."`
+}
+
+// HostRole is a component of osapi that a host runs.
+type HostRole string
+
+// The roles of a host.
+const (
+	RoleNATS       HostRole = "nats"
+	RoleController HostRole = "controller"
+	RoleAgent      HostRole = "agent"
+)
+
+// Values are the roles of a host.
+func (HostRole) Values() []HostRole {
+	return []HostRole{RoleNATS, RoleController, RoleAgent}
+}
+
+// Valid reports whether r is a role of a host.
+func (r HostRole) Valid() bool {
+	return slices.Contains(r.Values(), r)
+}
+
+// Platform is the OS and the CPU of a binary of osapi.
+type Platform string
+
+// The platforms of a binary of osapi.
+const (
+	PlatformLinuxAMD64 Platform = "linux/amd64"
+	PlatformLinuxARM64 Platform = "linux/arm64"
+)
+
+// Values are the platforms of a binary.
+func (Platform) Values() []Platform {
+	return []Platform{PlatformLinuxAMD64, PlatformLinuxARM64}
+}
+
+// Valid reports whether p is a platform of a binary.
+func (p Platform) Valid() bool {
+	return slices.Contains(p.Values(), p)
+}
+
+// KV is the part of a NATS client that a Store uses.
+type KV interface {
+	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
+	KVCreate(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
+	KVUpdate(
+		ctx context.Context,
+		bucket string,
+		key string,
+		value []byte,
+		revision uint64,
+	) (uint64, error)
+}
+
+// The errors of a spec.
+var (
+	// ErrNotFound is a bucket with no spec.
+	ErrNotFound = errors.New("no Cluster spec")
+	// ErrConflict is a write whose revision is not the revision of the
+	// spec: another writer changed it after the read.
+	ErrConflict = errors.New("the Cluster spec changed after it was read")
+	// ErrInvalid is a spec that breaks a rule.
+	ErrInvalid = errors.New("the Cluster spec is not valid")
+)

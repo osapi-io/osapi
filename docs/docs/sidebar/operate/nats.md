@@ -498,7 +498,8 @@ credentials.
 
 For a server that osapi does not run, sign them again after an upgrade that
 changes a subject, such as `join.rotate` for the rotation of an agent's keys,
-the `reconcile` bucket of the reconcilers, or the inbox of each user:
+the `reconcile` bucket of the reconcilers, the `cluster` bucket of the Cluster
+spec, or the inbox of each user:
 
 ```bash
 osapi nats auth operator update --out /etc/osapi/nats

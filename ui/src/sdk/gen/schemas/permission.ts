@@ -74,6 +74,8 @@ export const Permission = {
   'agent:write': 'agent:write',
   'audit:read': 'audit:read',
   'catalog:read': 'catalog:read',
+  'cluster:read': 'cluster:read',
+  'cluster:write': 'cluster:write',
   'job:read': 'job:read',
   'job:write': 'job:write',
   'pki:read': 'pki:read',

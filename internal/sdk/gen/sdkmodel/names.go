@@ -61,14 +61,14 @@ var words = map[string]string{
 }
 
 // GoName is the exported Go name of a name of the spec, such as
-// SearchDomains for search_domains, or Min15 for 15min: a name cannot start
-// with a digit, so the digits go to the end.
+// SearchDomains for search_domains, LinuxAmd64 for linux/amd64, or Min15 for
+// 15min: a name cannot start with a digit, so the digits go to the end.
 func GoName(
 	name string,
 ) string {
 	var b strings.Builder
 	for _, w := range strings.FieldsFunc(name, func(r rune) bool {
-		return r == '_' || r == '-' || r == '.' || r == ' '
+		return r == '_' || r == '-' || r == '.' || r == ' ' || r == '/'
 	}) {
 		lead := strings.IndexFunc(w, func(r rune) bool { return !unicode.IsDigit(r) })
 		if lead > 0 {

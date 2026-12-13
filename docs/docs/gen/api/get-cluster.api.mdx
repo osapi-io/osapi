@@ -1,0 +1,59 @@
+---
+id: get-cluster
+title: "Get the Cluster spec"
+description: "Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component."
+sidebar_label: "Get the Cluster spec"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Get the Cluster spec"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/cluster"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component.
+
+<ParamsDetails>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-cluster.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-cluster.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

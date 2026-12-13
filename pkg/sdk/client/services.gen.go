@@ -25,6 +25,10 @@ type services struct {
 	// that the host trusts.
 	Certificate *CertificateService
 
+	// Cluster calls the API's Cluster group: read and write the Cluster spec,
+	// which the Cluster reconciler makes true on each host.
+	Cluster *ClusterService
+
 	// Command calls the API's Command group: run a command on target hosts.
 	Command *CommandService
 
@@ -172,6 +176,7 @@ func (s *services) wire(c *Client) {
 	s.Audit = &AuditService{client: c}
 	s.Catalog = &CatalogService{client: c}
 	s.Certificate = &CertificateService{client: c}
+	s.Cluster = &ClusterService{client: c}
 	s.Command = &CommandService{client: c}
 	s.Connectivity = &ConnectivityService{client: c}
 	s.DNS = &DNSService{client: c}

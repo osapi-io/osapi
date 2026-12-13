@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	uihandler "github.com/osapi-io/osapi/internal/controller/api/ui"
@@ -43,6 +44,7 @@ import (
 	// Registers the routes of every endpoint group that is served.
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
@@ -82,6 +84,9 @@ type handlerDeps struct {
 	health *health.Health
 	// reconcilers reads and changes the state of the reconcilers.
 	reconcilers *reconciler.Manager
+	// cluster keeps the Cluster spec, or is nil when the config names no
+	// bucket for it.
+	cluster *clusterspec.Store
 }
 
 // handlers returns each REST API handler. The UI handler is only there
@@ -124,6 +129,7 @@ func handlers(
 			secretDeps(d),
 			pkiDeps(d),
 			reconcilerDeps(d),
+			clusterDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
 			dispatch.Deps{JobClient: d.jobs},
@@ -279,4 +285,17 @@ func reconcilerDeps(
 	}
 
 	return reconcilers.Deps{Reconcilers: d.reconcilers}
+}
+
+// clusterDeps is what the cluster group uses: the store of the spec. A
+// controller with no bucket for the spec gives no Store, not an interface
+// that holds a nil pointer, so the group answers that it keeps no spec.
+func clusterDeps(
+	d handlerDeps,
+) cluster.Deps {
+	if d.cluster == nil {
+		return cluster.Deps{}
+	}
+
+	return cluster.Deps{Store: d.cluster}
 }

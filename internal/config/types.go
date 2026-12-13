@@ -153,6 +153,18 @@ type NATS struct {
 	Enrollment NATSEnrollment `mapstructure:"enrollment,omitempty"`
 	Secrets    NATSSecrets    `mapstructure:"secrets,omitempty"`
 	Reconcile  NATSReconcile  `mapstructure:"reconcile,omitempty"`
+	Cluster    NATSCluster    `mapstructure:"cluster,omitempty"`
+}
+
+// NATSCluster configuration for the KV bucket of the Cluster spec, which
+// osapi cluster apply writes and the Cluster reconciler reads. Only the
+// controller role can write it, and the controller makes it. It keeps 10
+// revisions of the spec.
+type NATSCluster struct {
+	// Bucket is the KV bucket name of the Cluster spec.
+	Bucket   string `mapstructure:"bucket"   validate:"omitempty,nats_name"         doc:"KV bucket of the Cluster spec. Empty, the controller keeps no spec."`
+	Storage  string `mapstructure:"storage"  validate:"omitempty,oneof=file memory" doc:"Storage backend: 'file' or 'memory'."`
+	Replicas int    `mapstructure:"replicas" validate:"omitempty,min=1,max=5"       doc:"Number of KV replicas."                                              choice:"empty is nats.replicas"`
 }
 
 // NATSReconcile configuration for the KV bucket of the reconcilers: the

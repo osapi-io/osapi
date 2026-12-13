@@ -424,6 +424,21 @@ func EnrollmentKV(
 	}
 }
 
+// ClusterKV builds a jetstream.KeyValueConfig from the cluster config
+// values. The bucket keeps 10 revisions of the spec, so a person can read
+// the spec before a change.
+func ClusterKV(
+	namespace string,
+	clusterCfg config.NATSCluster,
+) jetstream.KeyValueConfig {
+	return jetstream.KeyValueConfig{
+		Bucket:   job.ApplyNamespaceToInfraName(namespace, clusterCfg.Bucket),
+		History:  10,
+		Storage:  StorageType(clusterCfg.Storage),
+		Replicas: clusterCfg.Replicas,
+	}
+}
+
 // ReconcileKV builds a jetstream.KeyValueConfig from the reconcile config
 // values. The bucket has no TTL: a lease and a pause hold until a
 // controller changes them.

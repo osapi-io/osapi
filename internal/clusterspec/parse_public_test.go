@@ -1,0 +1,122 @@
+// Copyright (c) 2026 John Dewey
+
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to
+// deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+// sell copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+// FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+package clusterspec_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
+
+type ParsePublicTestSuite struct {
+	suite.Suite
+}
+
+// specYAML is a spec that obeys each rule, as a person writes it.
+const specYAML = `
+url: https://ops.example.com
+version: 0.3.0
+hosts:
+  - address: 192.0.2.10
+    machine_id: eccbc87e4b5ce2fe28308fd9f2a7baf3
+    roles: [nats, controller, agent]
+  - address: 192.0.2.11
+    machine_id: d530664edc1c431eb5ef1e9dfd6617a5
+    roles: [agent]
+    labels: { group: web }
+config:
+  agent:
+    agent.max_jobs: "8"
+`
+
+func (s *ParsePublicTestSuite) TestParse() {
+	tests := []struct {
+		name         string
+		data         string
+		validateFunc func(clusterspec.Spec, error)
+	}{
+		{
+			name: "when the YAML obeys each rule, it is the spec",
+			data: specYAML,
+			validateFunc: func(sp clusterspec.Spec, err error) {
+				s.Require().NoError(err)
+				s.Equal("0.3.0", sp.Version)
+				s.Require().Len(sp.Hosts, 2)
+				s.Equal("web", sp.Hosts[1].Labels["group"])
+				s.Equal("8", sp.Config.Agent["agent.max_jobs"])
+			},
+		},
+		{
+			name: "when the spec is JSON, it is read too",
+			data: `{"url":"https://ops.example.com","version":"0.3.0","hosts":[` +
+				`{"address":"192.0.2.10","machine_id":"eccbc87e4b5ce2fe28308fd9f2a7baf3",` +
+				`"roles":["nats","controller","agent"]}]}`,
+			validateFunc: func(sp clusterspec.Spec, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://ops.example.com", sp.URL)
+			},
+		},
+		{
+			name: "when the file is not YAML, it is invalid",
+			data: "url: [",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "read the YAML")
+			},
+		},
+		{
+			name: "when the file has a field that the spec does not have, it is invalid",
+			data: specYAML + "ssh: { user: ubuntu }\n",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "unknown field")
+			},
+		},
+		{
+			name: "when a field breaks its tag, it is invalid",
+			data: "version: 0.3.0\nhosts: []\n",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "URL")
+			},
+		},
+		{
+			name: "when the spec breaks a rule of Check, it is invalid",
+			data: specYAML + "  controller:\n    controller.nope: x\n",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "controller.nope is no key of osapi")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(clusterspec.Parse([]byte(tc.data)))
+		})
+	}
+}
+
+func TestParsePublicTestSuite(t *testing.T) {
+	suite.Run(t, new(ParsePublicTestSuite))
+}
