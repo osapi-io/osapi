@@ -221,7 +221,7 @@ func (k sdkCall) check(
 				return fmt.Errorf("argument %d is %s, not a struct", i+1, t)
 			}
 		default:
-			if !scalar(t) {
+			if !fills(a.kind, t) {
 				return fmt.Errorf("argument %d, %s, is %s, not a value of the path, "+
 					"query or form", i+1, a.name, t)
 			}
@@ -252,6 +252,20 @@ func (k sdkCall) check(
 	}
 
 	return nil
+}
+
+// fills is whether t holds an argument of kind: one value, or for the
+// query a list of values, which the query repeats, such as the []Part of
+// the components of install.
+func fills(
+	kind argKind,
+	t reflect.Type,
+) bool {
+	if kind == argQuery && t.Kind() == reflect.Slice {
+		return scalar(t.Elem())
+	}
+
+	return scalar(t)
 }
 
 // scalar is a type that one value of a path, a query or a form fills.
@@ -308,6 +322,29 @@ func (s *SDKCallsTestSuite) TestEachOperationHasAnSDKCall() {
 		s.GreaterOrEqual(len(skip.why), 40)
 		s.T().Logf("%s: a skip names the open issue that makes it run", op)
 		s.Regexp(issueRef, skip.issue)
+	}
+}
+
+func (s *SDKCallsTestSuite) TestFills() {
+	tests := []struct {
+		name string
+		kind argKind
+		t    reflect.Type
+		want bool
+	}{
+		{name: "a string of the path", kind: argPath, t: reflect.TypeFor[string](), want: true},
+		{
+			name: "a list of a named string of the query",
+			kind: argQuery, t: reflect.TypeFor[[]client.Part](), want: true,
+		},
+		{name: "a list of the path", kind: argPath, t: reflect.TypeFor[[]string]()},
+		{name: "a list of structs of the query", kind: argQuery, t: reflect.TypeFor[[]struct{}]()},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, fills(tc.kind, tc.t))
+		})
 	}
 }
 
