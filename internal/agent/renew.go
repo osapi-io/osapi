@@ -119,7 +119,7 @@ func (a *Agent) renewIfDue(
 	if err != nil {
 		return fmt.Errorf("the NATS settings of the join: %w", err)
 	}
-	addr, opts, err := natsDialOptions("osapi-agent-renew", cfg.Agent.NATS)
+	addr, opts, err := natsDialOptions(a.appFs, "osapi-agent-renew", cfg.Agent.NATS)
 	if err != nil {
 		return fmt.Errorf("the NATS connection of the renewal: %w", err)
 	}

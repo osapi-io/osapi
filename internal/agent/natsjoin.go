@@ -350,6 +350,9 @@ func joinNow(
 		// the token itself, or one with no auth, which ignores it.
 		opts.Auth = natsclient.AuthOptions{AuthType: natsclient.TokenAuth, Token: j.token}
 	}
+	if err := bus.SetInbox(fs, opts, bus.RoleJoin); err != nil {
+		return savedJoin{}, err
+	}
 	switch {
 	case j.scheme == "tls" && j.fingerprint != "":
 		c := tlspolicy.Client()

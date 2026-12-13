@@ -31,7 +31,7 @@ var sampleGet = GetOutput{
 		"$KV.osapi-agent-registry.>",
 		"osapi.enroll.request",
 	},
-	Subscribe: []string{"_INBOX.>", "osapi.enroll.response.>"},
+	Subscribe: []string{"_INBOX_agent_{{subject()}}.>", "osapi.enroll.response.>"},
 	NSC: `--allow-pub "$JS.API.INFO,$KV.osapi-agent-registry.>,osapi.enroll.request" ` +
-		`--allow-sub "_INBOX.>,osapi.enroll.response.>"`,
+		`--allow-sub "_INBOX_agent_{{subject()}}.>,osapi.enroll.response.>"`,
 }

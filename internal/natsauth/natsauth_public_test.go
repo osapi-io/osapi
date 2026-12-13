@@ -157,6 +157,147 @@ func (s *NatsAuthPublicTestSuite) seeds() map[string]string {
 	return out
 }
 
+// signedWith signs the account JWT in dir again with the operator key of
+// dir, after edit changes it, as an older version wrote it.
+func (s *NatsAuthPublicTestSuite) signedWith(
+	edit func(ac *jwt.AccountClaims),
+) {
+	path := filepath.Join(s.dir, natsauth.AccountJWTFile)
+	data, err := os.ReadFile(path)
+	s.Require().NoError(err)
+	ac, err := jwt.DecodeAccountClaims(strings.TrimSpace(string(data)))
+	s.Require().NoError(err)
+	edit(ac)
+	seed, err := os.ReadFile(filepath.Join(s.dir, "operator.nk"))
+	s.Require().NoError(err)
+	operator, err := nkeys.FromSeed([]byte(strings.TrimSpace(string(seed))))
+	s.Require().NoError(err)
+	token, err := ac.Encode(operator)
+	s.Require().NoError(err)
+	s.Require().NoError(os.WriteFile(path, []byte(token), 0o600))
+}
+
+func (s *NatsAuthPublicTestSuite) TestCurrent() {
+	tests := []struct {
+		name      string
+		setup     func()
+		namespace string
+		want      bool
+	}{
+		{
+			name:      "when the account has the templates of this version it is current",
+			namespace: "osapi",
+			want:      true,
+		},
+		{
+			name: "when the inbox of the agents is the one of an older version it is not current",
+			setup: func() {
+				s.signedWith(func(ac *jwt.AccountClaims) {
+					for _, scope := range ac.SigningKeys {
+						if us, ok := scope.(*jwt.UserScope); ok &&
+							us.Role == string(bus.RoleAgent) {
+							us.Template.Sub.Allow = jwt.StringList{"_INBOX.>"}
+						}
+					}
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name: "when a role has no scoped signing key it is not current",
+			setup: func() {
+				s.signedWith(func(ac *jwt.AccountClaims) {
+					for key, scope := range ac.SigningKeys {
+						if us, ok := scope.(*jwt.UserScope); ok && us.Role == string(bus.RoleJoin) {
+							delete(ac.SigningKeys, key)
+						}
+					}
+				})
+			},
+			namespace: "osapi",
+		},
+		{
+			name:      "when the namespace changed the subjects it is not current",
+			namespace: "other",
+		},
+		{
+			name: "when the account has no JWT it is not current",
+			setup: func() {
+				s.Require().NoError(os.Remove(filepath.Join(s.dir, natsauth.AccountJWTFile)))
+			},
+			namespace: "osapi",
+		},
+		{
+			name:      "when the permissions of the roles cannot be read it is not current",
+			setup:     func() { natsauth.SetPermissionsOf(noPermissions) },
+			namespace: "osapi",
+		},
+		{
+			name: "when the account JWT does not decode it is not current",
+			setup: func() {
+				s.Require().NoError(os.WriteFile(
+					filepath.Join(s.dir, natsauth.AccountJWTFile), []byte("not a JWT"), 0o600))
+			},
+			namespace: "osapi",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			defer natsauth.ResetPermissionsOf()
+			s.dir = s.T().TempDir()
+			_, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)
+			s.Require().NoError(err)
+			if tc.setup != nil {
+				tc.setup()
+			}
+
+			s.Equal(tc.want, natsauth.Current(osfs.New(), s.dir, tc.namespace, s.cfg))
+		})
+	}
+}
+
+func (s *NatsAuthPublicTestSuite) TestSignUpdate() {
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(signed natsauth.Signed, err error)
+	}{
+		{
+			name: "when the keys are there, the account JWT is the one that Write writes",
+			setup: func() {
+				_, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)
+				s.Require().NoError(err)
+			},
+			validateFunc: func(signed natsauth.Signed, err error) {
+				s.Require().NoError(err)
+				_, err = signed.Write(context.Background(), osfs.New(), s.dir)
+				s.Require().NoError(err)
+				written, err := os.ReadFile(filepath.Join(s.dir, natsauth.AccountJWTFile))
+				s.Require().NoError(err)
+				s.Equal(signed.AccountJWT(), written)
+			},
+		},
+		{
+			name: "when the keys are not there, it is an error",
+			validateFunc: func(_ natsauth.Signed, err error) {
+				s.ErrorContains(err, "update needs the keys that operator create made")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.dir = s.T().TempDir()
+			if tc.setup != nil {
+				tc.setup()
+			}
+
+			tc.validateFunc(natsauth.SignUpdate(osfs.New(), s.dir, "osapi", s.cfg))
+		})
+	}
+}
+
 func (s *NatsAuthPublicTestSuite) TestUpdateOperator() {
 	s.Run("signs the account and each role again, with the same keys", func() {
 		created, err := natsauth.Operator(context.Background(), osfs.New(), s.dir, "osapi", s.cfg)

@@ -101,6 +101,34 @@ func ResetNatsauthUpdateOperator() {
 	natsauthUpdateOperator = natsauth.UpdateOperator
 }
 
+// SetNatsauthSignUpdate swaps how the server signs its operator again in
+// memory.
+func SetNatsauthSignUpdate(
+	fn func(avfs.VFS, string, string, config.NATS) (natsauth.Signed, error),
+) {
+	natsauthSignUpdate = fn
+}
+
+// ResetNatsauthSignUpdate puts back how the server signs its operator again
+// in memory.
+func ResetNatsauthSignUpdate() {
+	natsauthSignUpdate = natsauth.SignUpdate
+}
+
+// SetResigned sets what runs after the server signed its operator again,
+// before the audit entry of the write is marked.
+func SetResigned(
+	fn func(),
+) {
+	resigned = fn
+}
+
+// ResetResigned puts back what runs after the server signed its operator
+// again.
+func ResetResigned() {
+	resigned = func() {}
+}
+
 // ExportWait exposes wait, on a Server that logs to log, for testing.
 func ExportWait(
 	ctx context.Context,

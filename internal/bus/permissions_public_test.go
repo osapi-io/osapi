@@ -213,7 +213,18 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"osapi.audit.x",
 					"osapi.enroll.response.m1",
 				))
-				s.Empty(refused(p.Subscribe, "_INBOX.abc", "osapi.enroll.response.m1"))
+				// Each agent reads only its own inbox.
+				s.Contains(p.Subscribe, "_INBOX_agent_{{subject()}}.>")
+				own := p.ForUser("UA1")
+				s.Empty(refused(own.Subscribe, "_INBOX_agent_UA1.abc", "osapi.enroll.response.m1"))
+				s.Empty(
+					granted(
+						own.Subscribe,
+						"_INBOX.abc",
+						"_INBOX_agent_UB2.abc",
+						"_INBOX_join_UA1.abc",
+					),
+				)
 				s.Empty(granted(p.Subscribe, "osapi.enroll.request", "osapi.jobs.query._all"))
 			},
 		},
@@ -280,8 +291,18 @@ func (s *PermissionsPublicTestSuite) TestRolePermissions() {
 					"$KV.osapi-agent-registry.x",
 					"$KV.osapi-reconcile.x",
 				))
-				s.Empty(refused(p.Subscribe, "_INBOX.abc"))
-				s.Empty(granted(p.Subscribe, "osapi.join.request"))
+				// Each join user reads only its own inbox.
+				s.Equal([]string{"_INBOX_join_{{subject()}}.>"}, p.Subscribe)
+				own := p.ForUser("UJ1")
+				s.Empty(refused(own.Subscribe, "_INBOX_join_UJ1.abc"))
+				s.Empty(
+					granted(
+						own.Subscribe,
+						"_INBOX.abc",
+						"_INBOX_join_UJ2.abc",
+						"osapi.join.request",
+					),
+				)
 			},
 		},
 		{
@@ -377,7 +398,9 @@ func (s *PermissionsPublicTestSuite) TestApplyRoles() {
 				s.Require().NotNil(opts.Users[0].Permissions)
 				s.True(allows(opts.Users[0].Permissions.Publish.Allow, "osapi.enroll.request"))
 				s.False(allows(opts.Users[0].Permissions.Publish.Allow, "osapi.jobs.modify._all"))
-				s.True(allows(opts.Users[0].Permissions.Subscribe.Allow, "_INBOX.x"))
+				// The inbox of the user names it.
+				s.True(allows(opts.Users[0].Permissions.Subscribe.Allow, "_INBOX_agent_agent.x"))
+				s.False(allows(opts.Users[0].Permissions.Subscribe.Allow, "_INBOX.x"))
 				// An agent answers no request.
 				s.Nil(opts.Users[0].Permissions.Response)
 				s.Nil(opts.Users[1].Permissions)
@@ -406,6 +429,12 @@ func (s *PermissionsPublicTestSuite) TestApplyRoles() {
 				s.Require().Len(opts.Nkeys, 2)
 				s.Require().NotNil(opts.Nkeys[0].Permissions)
 				s.True(allows(opts.Nkeys[0].Permissions.Publish.Allow, "osapi.enroll.request"))
+				s.True(
+					allows(
+						opts.Nkeys[0].Permissions.Subscribe.Allow,
+						"_INBOX_agent_"+agentNKey+".x",
+					),
+				)
 				s.Nil(opts.Nkeys[1].Permissions)
 			},
 		},
