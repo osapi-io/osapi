@@ -468,11 +468,11 @@ func (d *files) Interface(
 // link as a tunnel. Other kinds, such as a NIC, a veth or a loopback, are an
 // ethernet.
 var netplanType = map[string]string{
-	"bridge":    "bridge",
-	"bond":      "bond",
-	"wifi":      "wifi",
-	"vlan":      "vlan",
-	"vxlan":     "vxlan",
+	kindBridge:  kindBridge,
+	kindBond:    kindBond,
+	kindWifi:    kindWifi,
+	kindVLAN:    kindVLAN,
+	kindVXLAN:   kindVXLAN,
 	"wireguard": "tunnel",
 }
 
@@ -514,15 +514,15 @@ func section(
 	t string,
 ) string {
 	switch t {
-	case "wifi":
+	case kindWifi:
 		return "wifis"
-	case "bridge":
+	case kindBridge:
 		return "bridges"
-	case "bond":
+	case kindBond:
 		return "bonds"
-	case "vlan":
+	case kindVLAN:
 		return "vlans"
-	case "tunnel", "vxlan":
+	case "tunnel", kindVXLAN:
 		return "tunnels"
 	case "dummy-device":
 		return "dummy-devices"

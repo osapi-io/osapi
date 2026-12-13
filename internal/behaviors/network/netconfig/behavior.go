@@ -21,6 +21,8 @@
 // Package netconfig is the netconfig behavior: the network config of an
 // interface that osapi keeps, in parts that the dns, interface and route
 // behaviors write, applied with the network program of the host's family.
+//
+//nolint:goconst // the example data of the definition
 package netconfig
 
 import (

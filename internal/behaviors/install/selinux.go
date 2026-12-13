@@ -104,7 +104,7 @@ func (r *run) selinux(
 	if _, err := r.file(ctx, policyItem(text)); err != nil {
 		return err
 	}
-	r.step("selinux", "update", securitypolicy.Module, load)
+	r.step("selinux", methodUpdate, securitypolicy.Module, load)
 
 	return nil
 }
@@ -133,7 +133,7 @@ func policyItem(
 	text string,
 ) fileItem {
 	return fileItem{
-		path: PolicyFile, body: []byte(text), mode: "0644", owner: "root", group: "root",
+		path: PolicyFile, body: []byte(text), mode: "0644", owner: superuser, group: superuser,
 	}
 }
 
@@ -156,7 +156,7 @@ func (r *run) planSELinux(
 		return err
 	}
 	data, err := r.l.fs.ReadFile(PolicyFile)
-	r.step("selinux", "update", securitypolicy.Module,
+	r.step("selinux", methodUpdate, securitypolicy.Module,
 		!loaded || err != nil || !bytes.Equal(data, []byte(text)))
 
 	return nil
@@ -179,7 +179,7 @@ func (r *run) unselinux(
 			return err
 		}
 	}
-	r.step("selinux", "delete", securitypolicy.Module, loaded)
+	r.step("selinux", methodDelete, securitypolicy.Module, loaded)
 
 	return r.removeFile(ctx, PolicyFile)
 }

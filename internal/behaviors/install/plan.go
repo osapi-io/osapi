@@ -87,12 +87,12 @@ func (l *linux) Plan(
 		name := unitOf[c]
 		if has(in.Components, c) && !r.changed["started:"+name] &&
 			(in.Restart || sums[c] != sum || r.changed[name]) {
-			r.step("service", "restart", name, true)
+			r.step(service.Name, methodRestart, name, true)
 		}
 	}
 	err = r.planFile(ctx, fileItem{
 		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
-		owner: "root", group: "root",
+		owner: superuser, group: superuser,
 	})
 
 	return r.result, err
@@ -229,7 +229,7 @@ func (r *run) planEnabled(
 	if len(names) == 0 {
 		data, err := r.l.fs.ReadFile(privileged.EnabledPath)
 		if err == nil {
-			r.step("file", "update", privileged.EnabledPath, false)
+			r.step(file.Behavior.Name, methodUpdate, privileged.EnabledPath, false)
 
 			return privileged.ParseEnabled(data), nil
 		}
@@ -244,9 +244,9 @@ func (r *run) planPing(
 ) error {
 	// With no group of the agent yet, the range is new too.
 	if slices.Contains(r.result.Steps, Step{
-		Behavior: "group", Method: "create", Item: initsys.AgentUser, Changed: true,
+		Behavior: group.Name, Method: methodCreate, Item: initsys.AgentUser, Changed: true,
 	}) {
-		r.step("sysctl", "create", pingRange, true)
+		r.step(sysctl.Name, methodCreate, pingRange, true)
 
 		return r.planPolicy(ctx)
 	}
@@ -254,7 +254,7 @@ func (r *run) planPing(
 	if err != nil {
 		return err
 	}
-	r.step("sysctl", "create", pingRange, value != "")
+	r.step(sysctl.Name, methodCreate, pingRange, value != "")
 
 	return r.planPolicy(ctx)
 }
@@ -287,13 +287,23 @@ func (r *run) planAccounts(
 		return err
 	}
 	for i, a := range accounts {
-		r.step("group", "create", a, !slices.ContainsFunc(groups, func(g group.Account) bool {
-			return g.Name == a
-		}))
+		r.step(
+			group.Name,
+			methodCreate,
+			a,
+			!slices.ContainsFunc(groups, func(g group.Account) bool {
+				return g.Name == a
+			}),
+		)
 		if i == 0 {
-			r.step("user", "create", a, !slices.ContainsFunc(users, func(u user.Account) bool {
-				return u.Name == a
-			}))
+			r.step(
+				user.Name,
+				methodCreate,
+				a,
+				!slices.ContainsFunc(users, func(u user.Account) bool {
+					return u.Name == a
+				}),
+			)
 		}
 	}
 
@@ -311,7 +321,7 @@ func (r *run) planDirs(
 		if err != nil {
 			return err
 		}
-		r.step("directory", "update", d.path, !e.Exists || e.Mode != d.mode ||
+		r.step(directory.Behavior.Name, methodUpdate, d.path, !e.Exists || e.Mode != d.mode ||
 			e.Owner != d.owner || e.Group != d.group)
 	}
 
@@ -334,9 +344,9 @@ func (r *run) planService(
 	for _, u := range units {
 		data, err := r.l.fs.ReadFile(initsys.SystemdPath("osapi-" + u.name))
 		if err != nil {
-			r.step("service", "create", u.name, true)
+			r.step(service.Name, methodCreate, u.name, true)
 		} else {
-			r.step("service", "update", u.name, !bytes.Equal(data, u.body))
+			r.step(service.Name, methodUpdate, u.name, !bytes.Equal(data, u.body))
 		}
 		changed = changed || r.last().Changed
 	}
@@ -368,18 +378,18 @@ func (r *run) planAct(
 	if err != nil {
 		return err
 	}
-	base, kind := name, "service"
+	base, kind := name, unitService
 	if b, ok := strings.CutSuffix(name, ".socket"); ok {
-		base, kind = b, "socket"
+		base, kind = b, unitSocket
 	}
 	i := slices.IndexFunc(list, func(s service.Entry) bool {
 		return s.Managed && s.Name == base && s.Kind == kind
 	})
-	r.step("service", "enable", name, i < 0 || !list[i].Enabled)
+	r.step(service.Name, methodEnable, name, i < 0 || !list[i].Enabled)
 	if start {
 		running := i >= 0 && list[i].State != "dead" && list[i].State != "failed"
 		r.changed["started:"+name] = !running
-		r.step("service", "start", name, !running)
+		r.step(service.Name, methodStart, name, !running)
 	}
 
 	return nil
@@ -399,13 +409,13 @@ func (r *run) planFile(
 ) error {
 	info, err := r.l.fs.Lstat(f.path)
 	if err != nil {
-		r.step("file", "update", f.path, true)
+		r.step(file.Behavior.Name, methodUpdate, f.path, true)
 
 		return nil
 	}
 	data, err := r.l.fs.ReadFile(f.path)
 	if err != nil || (!f.config && !bytes.Equal(data, f.body)) {
-		r.step("file", "update", f.path, true)
+		r.step(file.Behavior.Name, methodUpdate, f.path, true)
 
 		return nil
 	}
@@ -413,7 +423,7 @@ func (r *run) planFile(
 	if err != nil {
 		return err
 	}
-	r.step("file", "update", f.path, !same)
+	r.step(file.Behavior.Name, methodUpdate, f.path, !same)
 
 	return nil
 }
@@ -511,7 +521,7 @@ func (r *run) remove(
 		if err != nil && !errors.Is(err, behavior.ErrNotFound) {
 			return err
 		}
-		r.step("service", "delete", units[i].name, err == nil && res.Changed)
+		r.step(service.Name, methodDelete, units[i].name, err == nil && res.Changed)
 	}
 	if c == Agent {
 		if err := r.unping(ctx); err != nil {
@@ -558,7 +568,7 @@ func (r *run) removeDir(
 	if err != nil {
 		return err
 	}
-	r.step("directory", "delete", path, res.Changed)
+	r.step(directory.Behavior.Name, methodDelete, path, res.Changed)
 
 	return nil
 }
@@ -573,7 +583,7 @@ func (r *run) removeFile(
 	if err != nil {
 		return err
 	}
-	r.step("file", "delete", path, res.Changed)
+	r.step(file.Behavior.Name, methodDelete, path, res.Changed)
 
 	return nil
 }
@@ -588,7 +598,7 @@ func (r *run) unping(
 	if err != nil {
 		return err
 	}
-	r.step("sysctl", "delete", pingRange, res.Changed)
+	r.step(sysctl.Name, methodDelete, pingRange, res.Changed)
 
 	return nil
 }
