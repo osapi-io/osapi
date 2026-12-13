@@ -198,9 +198,15 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			nc, err := nats.Connect(srv.ClientURL())
 			s.Require().NoError(err)
 			s.T().Cleanup(nc.Close)
+			// The callback runs on the goroutine of nats.go, so it does not
+			// stop the test: an error fails the row and returns.
 			_, err = nc.Subscribe("osapi.join.request", func(m *nats.Msg) {
 				if answer != nil {
-					data, _ := sealedReply(*answer, m.Data)
+					data, err := sealedReply(*answer, m.Data)
+					if !s.NoError(err) {
+						return
+					}
+					//nolint:errcheck // the row checks the answer that comes
 					_ = m.Respond(data)
 				}
 			})
@@ -217,7 +223,8 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		acct nkeys.KeyPair,
 		boot bool,
 	) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
-		acctPub, _ := acct.PublicKey()
+		acctPub, err := acct.PublicKey()
+		s.Require().NoError(err)
 
 		return func(_ context.Context, _ *slog.Logger, opts *natsclient.Options, _ string, data []byte) ([]byte, error) {
 			if boot {
@@ -232,7 +239,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			if boot {
 				uc.IssuerAccount = acctPub
 			}
-			agentJWT, _ := uc.Encode(acct)
+			agentJWT, err := uc.Encode(acct)
+			if err != nil {
+				return nil, err
+			}
 
 			return json.Marshal(pki.JoinReply{
 				ControllerPublicKey: make([]byte, 32),
@@ -332,9 +342,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		{
 			name: "when the saved join of an earlier version has no urls the agent joins again",
 			setup: func() {
-				saved, _ := json.Marshal(
+				saved, err := json.Marshal(
 					map[string]any{"scheme": "nats", "host": "hub", "port": 4222},
 				)
+				s.Require().NoError(err)
 				s.Require().
 					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
 				use(id, s.reply(admitted, "osapi.join.request"))
@@ -401,12 +412,18 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		{
 			name: "when the string has a user and creds it connects with the creds",
 			setup: func() {
-				user, _ := nkeys.CreateUser()
-				userKey, _ := user.PublicKey()
-				seed, _ := user.Seed()
-				account, _ := nkeys.CreateAccount()
-				token, _ := jwt.NewUserClaims(userKey).Encode(account)
-				creds, _ := jwt.FormatUserConfig(token, seed)
+				user, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				userKey, err := user.PublicKey()
+				s.Require().NoError(err)
+				seed, err := user.Seed()
+				s.Require().NoError(err)
+				account, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				token, err := jwt.NewUserClaims(userKey).Encode(account)
+				s.Require().NoError(err)
+				creds, err := jwt.FormatUserConfig(token, seed)
+				s.Require().NoError(err)
 				s.cfg.Agent.Join += "&creds=" + base64.RawURLEncoding.EncodeToString(creds)
 				use(
 					id,
@@ -750,12 +767,18 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		{
 			name: "when it joins in operator mode it connects with the bootstrap creds and keeps its own",
 			setup: func() {
-				acct, _ := nkeys.CreateAccount()
-				boot, _ := nkeys.CreateUser()
-				bootPub, _ := boot.PublicKey()
-				bootSeed, _ := boot.Seed()
-				bootJWT, _ := jwt.NewUserClaims(bootPub).Encode(acct)
-				bootCreds, _ := jwt.FormatUserConfig(bootJWT, bootSeed)
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				boot, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				bootPub, err := boot.PublicKey()
+				s.Require().NoError(err)
+				bootSeed, err := boot.Seed()
+				s.Require().NoError(err)
+				bootJWT, err := jwt.NewUserClaims(bootPub).Encode(acct)
+				s.Require().NoError(err)
+				bootCreds, err := jwt.FormatUserConfig(bootJWT, bootSeed)
+				s.Require().NoError(err)
 				s.cfg.Agent.Join = "nats://hub:4222?token=t&creds=" +
 					base64.RawURLEncoding.EncodeToString(bootCreds)
 				use(id, operatorJoin(acct, true))
@@ -768,7 +791,8 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				)
 				s.Equal("-rw-------", mode("/pki/nats.creds"))
 				// The agent's seed is in its creds.
-				creds, _ := avfs.ReadFile(s.fs, "/pki/nats.creds")
+				creds, err := avfs.ReadFile(s.fs, "/pki/nats.creds")
+				s.Require().NoError(err)
 				_, err = jwt.ParseDecoratedNKey(creds)
 				s.NoError(err)
 			},
@@ -789,7 +813,8 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			name: "when the creds of an operator join cannot be kept it is an error",
 			setup: func() {
 				s.Require().NoError(s.fs.MkdirAll("/pki/nats.creds/x", 0o700))
-				acct, _ := nkeys.CreateAccount()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
 				use(id, operatorJoin(acct, false))
 			},
 			validateFunc: func(_ config.Config, err error) {
@@ -914,9 +939,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			name: "when the certificate cannot be kept it is an error",
 			setup: func() {
 				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
-				saved, _ := json.Marshal(
+				saved, err := json.Marshal(
 					map[string]any{"urls": []string{"tls://hub:4222"}, "ca": "x"},
 				)
+				s.Require().NoError(err)
 				s.Require().
 					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
 				s.Require().NoError(s.fs.MkdirAll("/pki/nats-join-ca.pem/x", 0o700))
@@ -969,7 +995,10 @@ func issued(
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca, _ := x509.ParseCertificate(caDER)
+	ca, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
 	pub, _, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -987,7 +1016,10 @@ func issued(
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf, _ := x509.ParseCertificate(der)
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return ca, leaf
 }
@@ -1018,7 +1050,10 @@ func newRoot(
 	t *testing.T,
 ) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(10),
 		Subject:               pkix.Name{CommonName: "root"},
@@ -1032,7 +1067,10 @@ func newRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, _ := x509.ParseCertificate(der)
+	root, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return root, key
 }
@@ -1046,7 +1084,10 @@ func underRoot(
 	name string,
 ) (*x509.Certificate, *x509.Certificate) {
 	t.Helper()
-	interKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	interKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	interTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
 		Subject:               pkix.Name{CommonName: "intermediate"},
@@ -1066,8 +1107,14 @@ func underRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	inter, _ := x509.ParseCertificate(interDER)
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	inter, err := x509.ParseCertificate(interDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()),
 		NotBefore:    time.Now().Add(-time.Hour),
@@ -1079,7 +1126,10 @@ func underRoot(
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf, _ := x509.ParseCertificate(der)
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	return inter, leaf
 }

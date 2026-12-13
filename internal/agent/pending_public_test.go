@@ -176,8 +176,12 @@ func (s *PendingPublicTestSuite) TestHandle() {
 		{
 			name: "when a job begins a change, the message is acked and the first result is pending",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
-				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
+				if err := rescue.FromContext(ctx).
+					Begin(ctx, "netconfig", "update", nil); !s.NoError(
+					err,
+				) {
+					return nil, err
+				}
 
 				return json.RawMessage(`{"changed":true}`), nil
 			},
@@ -197,10 +201,16 @@ func (s *PendingPublicTestSuite) TestHandle() {
 		{
 			name: "when the pending change cannot be marked, the agent logs it",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
-				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
+				// The processor runs on a goroutine of the agent, so an error is
+				// its answer, which fails the row.
+				if err := rescue.FromContext(ctx).
+					Begin(ctx, "netconfig", "update", nil); err != nil {
+					return nil, err
+				}
 				// A mark that is a directory does not write.
-				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+"/handled", 0o700))
+				if err := s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+"/handled", 0o700); err != nil {
+					return nil, err
+				}
 
 				return json.RawMessage(`{"changed":true}`), nil
 			},
@@ -221,8 +231,12 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			ackErr:   errors.New("acked"),
 			writeErr: errors.New("no NATS"),
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
-				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
+				if err := rescue.FromContext(ctx).
+					Begin(ctx, "netconfig", "update", nil); !s.NoError(
+					err,
+				) {
+					return nil, err
+				}
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -235,8 +249,12 @@ func (s *PendingPublicTestSuite) TestHandle() {
 		{
 			name: "when the result cannot be kept, the pending result is still written",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
-				s.Require().
-					NoError(rescue.FromContext(ctx).Begin(ctx, "netconfig", "update", nil))
+				if err := rescue.FromContext(ctx).
+					Begin(ctx, "netconfig", "update", nil); !s.NoError(
+					err,
+				) {
+					return nil, err
+				}
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -271,10 +289,14 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			repeat: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netconfig", "update",
-					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
+				if err := holder.Begin(ctx, "netconfig", "update",
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}); !s.NoError(err) {
+					return nil, err
+				}
 				c, err := s.store.Get(holderJobID)
-				s.Require().NoError(err)
+				if !s.NoError(err) {
+					return nil, err
+				}
 				rescue.FromContext(ctx).Follow(c)
 
 				return json.RawMessage(`{"changed":false}`), nil
@@ -301,10 +323,14 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			interleave: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netconfig", "update",
-					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
+				if err := holder.Begin(ctx, "netconfig", "update",
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}); !s.NoError(err) {
+					return nil, err
+				}
 				c, err := s.store.Get(holderJobID)
-				s.Require().NoError(err)
+				if !s.NoError(err) {
+					return nil, err
+				}
 				rescue.FromContext(ctx).Follow(c)
 
 				return json.RawMessage(`{}`), nil
@@ -338,13 +364,21 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			repeat: true,
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				holder := &rescue.Job{ID: holderJobID, Delay: time.Minute, Store: s.store}
-				s.Require().NoError(holder.Begin(ctx, "netconfig", "update", nil))
+				if err := holder.Begin(ctx, "netconfig", "update", nil); !s.NoError(err) {
+					return nil, err
+				}
 				c, err := s.store.Get(holderJobID)
-				s.Require().NoError(err)
+				if !s.NoError(err) {
+					return nil, err
+				}
 				rescue.FromContext(ctx).Follow(c)
 				_, _, err = s.store.Confirm(ctx, holderJobID)
-				s.Require().NoError(err)
-				s.Require().NoError(s.store.FinishConfirm(holderJobID))
+				if !s.NoError(err) {
+					return nil, err
+				}
+				if err := s.store.FinishConfirm(holderJobID); !s.NoError(err) {
+					return nil, err
+				}
 
 				return json.RawMessage(`{}`), nil
 			},
@@ -360,14 +394,24 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			name: "when the change rolled back at once, its records are settled",
 			processor: func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 				j := rescue.FromContext(ctx)
-				s.Require().
-					NoError(j.Begin(ctx, "netconfig", "update", []rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}}))
+				if err := j.Begin(
+					ctx,
+					"netconfig",
+					"update",
+					[]rescue.File{{Path: "/etc/netplan/osapi-x.yaml"}},
+				); !s.NoError(
+					err,
+				) {
+					return nil, err
+				}
 				// The rescue unit of the job rolls the change back.
 				go func() {
 					//nolint:errcheck // the rescue unit runs on its own, and the row reads what it did
 					_, _ = s.store.RescueWhenDue(context.Background(), pendingJobID, func() {})
 				}()
-				s.Require().NoError(j.Abort(ctx, "apply failed"))
+				// The processor runs on a goroutine of the agent: a check here
+				// does not stop the test.
+				s.NoError(j.Abort(ctx, "apply failed"))
 
 				return nil, errors.New("apply failed, so the change was rolled back")
 			},
@@ -782,7 +826,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
 				s.T().Cleanup(func() {
 					rolled, err := s.store.RolledBack()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Empty(rolled)
 				})
 			},
@@ -816,7 +860,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					})
 				s.T().Cleanup(func() {
 					rolled, err := s.store.RolledBack()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Len(rolled, 1, "a rollback that was not reported stays")
 				})
 			},
@@ -856,7 +900,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
 				s.T().Cleanup(func() {
 					confirming, err := s.store.Confirming()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Empty(confirming)
 				})
 			},
@@ -870,7 +914,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.settled(errors.New("timeout"))
 				s.T().Cleanup(func() {
 					confirming, err := s.store.Confirming()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
@@ -881,7 +925,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(s.fs.MkdirAll(rescue.Dir+"/"+pendingJobID+".confirm", 0o700))
 				s.T().Cleanup(func() {
 					confirming, err := s.store.Confirming()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
@@ -979,7 +1023,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				}
 				s.T().Cleanup(func() {
 					rolled, err := s.store.RolledBack()
-					s.Require().NoError(err)
+					s.NoError(err)
 					s.Empty(rolled)
 				})
 			},

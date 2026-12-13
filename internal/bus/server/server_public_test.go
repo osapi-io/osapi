@@ -79,6 +79,7 @@ func freePort(
 ) int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
+	//nolint:errcheck // the port is free for the caller, and a close that fails changes nothing
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
@@ -168,7 +169,8 @@ func (s *ServerPublicTestSuite) stopAfterResign(
 	server.SetResigned(func() { panic(stop) })
 	defer server.ResetResigned()
 	defer func() { s.Equal(stop, recover()) }()
-	_, _ = server.New(context.Background(), slog.New(slog.DiscardHandler), cfg, nil)
+	_, err := server.New(context.Background(), slog.New(slog.DiscardHandler), cfg, nil)
+	s.Require().NoError(err)
 }
 
 // operatorWithOldInbox writes the operator credentials of a server with its
@@ -431,7 +433,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 				s.operatorWithOldInbox(dir)
 				auth := config.NATSAuthDir(dir)
 				s.Require().NoError(os.Chmod(auth, 0o500))
-				s.T().Cleanup(func() { _ = os.Chmod(auth, 0o700) })
+				s.T().Cleanup(func() { s.NoError(os.Chmod(auth, 0o700)) })
 			},
 			cfg: func(dir string) config.NATS {
 				return operatorNATS(s.T(), dir)
@@ -654,6 +656,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 				c := serverNATS(s.T())
 				l, err := net.Listen("tcp", "127.0.0.1:0")
 				s.Require().NoError(err)
+				//nolint:errcheck // the test is done with the listener
 				s.T().Cleanup(func() { _ = l.Close() })
 				c.Server.Port = l.Addr().(*net.TCPAddr).Port
 				return c
