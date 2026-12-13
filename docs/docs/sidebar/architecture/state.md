@@ -27,6 +27,7 @@ retention of each store, and its storage, memory or file.
 | `AUDIT`            | Stream       | One entry per authenticated API request, and per join over NATS                                       | `nats.audit.max_age`     | The audit trail                                                                                                 |
 | `agent-enrollment` | KV           | Agents waiting to be accepted, and accepted agents' keys                                              | No expiry                | Each agent must enroll again, and you must accept it again                                                      |
 | `reconcile`        | KV           | The lease, status, pause and results of each reconciler, and the notifications that `conditions` sent | No expiry                | Nothing that stays. A pause ends, the controllers write the rest again, and each active condition is sent again |
+| `cluster`          | KV           | The Cluster spec, with its last 10 revisions                                                          | No expiry                | The desired cluster. Write it again with `osapi client cluster update`                                          |
 
 ```mermaid
 flowchart LR
@@ -35,6 +36,7 @@ flowchart LR
     C -->|entries| AUDIT[(AUDIT)]
     C -->|admission records| EN[(agent-enrollment)]
     C -->|reconcilers| RC[(reconcile)]
+    C -->|Cluster spec| CL[(cluster)]
     C -->|drain flags| ST[(agent-state)]
     C -->|uploads| FO[(file-objects)]
     A[Agent] -->|takes| JOBS
@@ -49,8 +51,9 @@ flowchart LR
 If the configuration does not name a store that an operation needs, osapi does
 not make the store. It also disables the operations that use the store. For
 example, without `file-state`, the agent disables its file operations, and the
-sysctl behavior reports `skipped`. The controller makes `agent-enrollment` and
-`reconcile`. Only the controller role can read or write `reconcile`.
+sysctl behavior reports `skipped`. The controller makes `agent-enrollment`,
+`reconcile` and `cluster`. Only the controller role can read or write
+`reconcile` and `cluster`.
 
 ## What is on the hosts
 

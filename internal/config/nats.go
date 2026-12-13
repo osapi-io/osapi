@@ -42,6 +42,7 @@ func (n NATS) AllKVBuckets() []KVBucketInfo {
 		{Name: "enrollment", Key: "nats.enrollment.bucket", Bucket: n.Enrollment.Bucket},
 		{Name: "secrets", Key: "nats.secrets.bucket", Bucket: n.Secrets.Bucket},
 		{Name: "reconcile", Key: "nats.reconcile.bucket", Bucket: n.Reconcile.Bucket},
+		{Name: "cluster", Key: "nats.cluster.bucket", Bucket: n.Cluster.Bucket},
 	}
 }
 
@@ -56,7 +57,7 @@ func (n NATS) AllObjectStoreBuckets() []ObjectStoreBucketInfo {
 
 // ReplicasKey is the default of each key of ReplicaKeys: the replicas of
 // each stream and bucket of osapi that sets none of its own, so that an
-// admin of a cluster sets one key, not twelve. A bucket that keeps one
+// admin of a cluster sets one key, not thirteen. A bucket that keeps one
 // replica stops when its server stops, and nothing shows it until then.
 const ReplicasKey = "nats.replicas"
 
@@ -67,6 +68,7 @@ var ReplicaKeys = []string{
 	"nats.audit.replicas", "nats.registry.replicas", "nats.facts.replicas",
 	"nats.state.replicas", "nats.objects.replicas", "nats.file_state.replicas",
 	"nats.secrets.replicas", "nats.enrollment.replicas", "nats.reconcile.replicas",
+	"nats.cluster.replicas",
 }
 
 // defaultReplicas gives the value of ReplicasKey in v to each key of

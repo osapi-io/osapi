@@ -592,6 +592,7 @@ func (s *ModelPublicTestSuite) TestGoName() {
 		{in: "network_dns", want: "NetworkDNS"},
 		{in: "user_sshkey", want: "UserSSHKey"},
 		{in: "content-type", want: "ContentType"},
+		{in: "linux/amd64", want: "LinuxAmd64"},
 	}
 
 	for _, tc := range tests {

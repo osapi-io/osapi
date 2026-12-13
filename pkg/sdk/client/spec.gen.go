@@ -197,6 +197,26 @@ func Services() []ServiceSpec {
 		Name: "Certificate",
 		Node: true,
 	}, {
+		Area: "fleet",
+		Doc:  "Read and write the Cluster spec, which the Cluster reconciler makes true on each host.",
+		Methods: []MethodSpec{{
+			Doc:        "Get the Cluster spec",
+			Examples:   1,
+			HTTP:       "GET /api/cluster",
+			Name:       "Get",
+			Permission: "cluster:read",
+			Result:     "ClusterDetail",
+		}, {
+			Doc:        "Write the Cluster spec",
+			Examples:   1,
+			HTTP:       "PUT /api/cluster",
+			Name:       "Update",
+			Permission: "cluster:write",
+			Result:     "ClusterUpdateResult",
+		}},
+		Name: "Cluster",
+		Node: false,
+	}, {
 		Area: "command",
 		Doc:  "Run a command on target hosts",
 		Methods: []MethodSpec{{

@@ -972,6 +972,53 @@ func (suite *BusPublicTestSuite) TestBuildEnrollmentKVConfig() {
 	}
 }
 
+func (suite *BusPublicTestSuite) TestBuildClusterKVConfig() {
+	tests := []struct {
+		name         string
+		namespace    string
+		clusterCfg   config.NATSCluster
+		validateFunc func(jetstream.KeyValueConfig)
+	}{
+		{
+			name:      "when namespace is set, the bucket keeps 10 revisions of the spec",
+			namespace: "osapi",
+			clusterCfg: config.NATSCluster{
+				Bucket:   "cluster",
+				Storage:  "file",
+				Replicas: 1,
+			},
+			validateFunc: func(cfg jetstream.KeyValueConfig) {
+				assert.Equal(suite.T(), "osapi-cluster", cfg.Bucket)
+				assert.Equal(suite.T(), 10, int(cfg.History))
+				assert.Equal(suite.T(), jetstream.FileStorage, cfg.Storage)
+				assert.Equal(suite.T(), 1, cfg.Replicas)
+			},
+		},
+		{
+			name:      "when namespace is empty",
+			namespace: "",
+			clusterCfg: config.NATSCluster{
+				Bucket:   "cluster",
+				Storage:  "memory",
+				Replicas: 3,
+			},
+			validateFunc: func(cfg jetstream.KeyValueConfig) {
+				assert.Equal(suite.T(), "cluster", cfg.Bucket)
+				assert.Equal(suite.T(), jetstream.MemoryStorage, cfg.Storage)
+				assert.Equal(suite.T(), 3, cfg.Replicas)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		suite.Run(tc.name, func() {
+			got := bus.ClusterKV(tc.namespace, tc.clusterCfg)
+
+			tc.validateFunc(got)
+		})
+	}
+}
+
 func (suite *BusPublicTestSuite) TestBuildFileStateKVConfig() {
 	tests := []struct {
 		name         string

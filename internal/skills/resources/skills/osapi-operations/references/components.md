@@ -118,6 +118,17 @@ finds a damaged download. It does not prove who made the release. A host whose
 binary has the SHA-256 of `checksums.txt` needs no download, and a run downloads
 the binary of each platform once.
 
+The controller keeps the Cluster spec: the desired cluster, with each host by
+its machine ID, its roles, the binary of each platform and the config of each
+component. The spec has a revision. An update gives the revision that it read,
+or 0 when there is no spec. When the spec changed after that read, the update is
+a 409: get the spec again. Only an admin can update it.
+
+```sh
+osapi client cluster get --json                                     # the spec and its revision
+osapi client cluster update --file cluster.yaml --revision 3 --json # the new revision
+```
+
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in
 `/var/lib/osapi/nats/pki`, and the keys of the controller and the vault key in
