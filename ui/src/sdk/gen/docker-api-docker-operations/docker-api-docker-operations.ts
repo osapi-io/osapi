@@ -41,6 +41,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeDockerResponse200 = {
   data: DockerCollectionResponse
   status: 200
@@ -180,9 +186,7 @@ export const postNodeDocker = async (hostname: string,
   return apiFetch<postNodeDockerResponse>(getPostNodeDockerUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(dockerCreateRequest)
+    ...jsonRequestOptions('POST', dockerCreateRequest, options?.headers)
   }
 );}
 
@@ -391,9 +395,7 @@ export const postNodeDockerExec = async (hostname: string,
   return apiFetch<postNodeDockerExecResponse>(getPostNodeDockerExecUrl(hostname,name),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(dockerExecRequest)
+    ...jsonRequestOptions('POST', dockerExecRequest, options?.headers)
   }
 );}
 
@@ -532,9 +534,7 @@ export const postNodeDockerStop = async (hostname: string,
   return apiFetch<postNodeDockerStopResponse>(getPostNodeDockerStopUrl(hostname,name),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(dockerStopRequest)
+    ...jsonRequestOptions('POST', dockerStopRequest, options?.headers)
   }
 );}
 

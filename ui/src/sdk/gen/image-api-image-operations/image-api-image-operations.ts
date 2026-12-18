@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeImageResponse200 = {
   data: ImageCollectionResponse
   status: 200
@@ -167,9 +173,7 @@ export const deleteNodeImage = async (hostname: string,
   return apiFetch<deleteNodeImageResponse>(getDeleteNodeImageUrl(hostname,image),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(imageDeleteRequest)
+    ...jsonRequestOptions('DELETE', imageDeleteRequest, options?.headers)
   }
 );}
 
@@ -236,9 +240,7 @@ export const postNodeImagePull = async (hostname: string,
   return apiFetch<postNodeImagePullResponse>(getPostNodeImagePullUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(imagePullRequest)
+    ...jsonRequestOptions('POST', imagePullRequest, options?.headers)
   }
 );}
 

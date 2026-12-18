@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type postNodePowerRebootResponse200 = {
   data: PowerRebootResponse
   status: 200
@@ -96,9 +102,7 @@ export const postNodePowerReboot = async (hostname: string,
   return apiFetch<postNodePowerRebootResponse>(getPostNodePowerRebootUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(powerRebootRequest)
+    ...jsonRequestOptions('POST', powerRebootRequest, options?.headers)
   }
 );}
 
@@ -165,9 +169,7 @@ export const postNodePowerShutdown = async (hostname: string,
   return apiFetch<postNodePowerShutdownResponse>(getPostNodePowerShutdownUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(powerShutdownRequest)
+    ...jsonRequestOptions('POST', powerShutdownRequest, options?.headers)
   }
 );}
 

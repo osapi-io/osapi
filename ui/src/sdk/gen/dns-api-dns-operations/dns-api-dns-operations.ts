@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeDnsResponse200 = {
   data: DnsDeleteResponse
   status: 200
@@ -99,9 +105,7 @@ export const deleteNodeDns = async (hostname: string,
   return apiFetch<deleteNodeDnsResponse>(getDeleteNodeDnsUrl(hostname,interfaceName),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(dnsDeleteRequest)
+    ...jsonRequestOptions('DELETE', dnsDeleteRequest, options?.headers)
   }
 );}
 
@@ -240,9 +244,7 @@ export const putNodeDns = async (hostname: string,
   return apiFetch<putNodeDnsResponse>(getPutNodeDnsUrl(hostname,interfaceName),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(dnsUpdateRequest)
+    ...jsonRequestOptions('PUT', dnsUpdateRequest, options?.headers)
   }
 );}
 

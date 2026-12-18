@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getAdmissionsResponse200 = {
   data: ListAdmissionResponse
   status: 200
@@ -288,9 +294,7 @@ export const admitMachine = async (machineId: string,
   return apiFetch<admitMachineResponse>(getAdmitMachineUrl(machineId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(admitRequest)
+    ...jsonRequestOptions('POST', admitRequest, options?.headers)
   }
 );}
 
@@ -352,9 +356,7 @@ export const rejectMachine = async (machineId: string,
   return apiFetch<rejectMachineResponse>(getRejectMachineUrl(machineId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(rejectRequest)
+    ...jsonRequestOptions('POST', rejectRequest, options?.headers)
   }
 );}
 

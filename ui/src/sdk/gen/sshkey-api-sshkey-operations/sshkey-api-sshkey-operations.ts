@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeUserSshkeyResponse200 = {
   data: UserSshkeyDeleteResponse
   status: 200
@@ -99,9 +105,7 @@ export const deleteNodeUserSshkey = async (hostname: string,
   return apiFetch<deleteNodeUserSshkeyResponse>(getDeleteNodeUserSshkeyUrl(hostname,name),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userSshkeyDeleteRequest)
+    ...jsonRequestOptions('DELETE', userSshkeyDeleteRequest, options?.headers)
   }
 );}
 
@@ -240,9 +244,7 @@ export const postNodeUserSshkey = async (hostname: string,
   return apiFetch<postNodeUserSshkeyResponse>(getPostNodeUserSshkeyUrl(hostname,name),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userSshkeyCreateRequest)
+    ...jsonRequestOptions('POST', userSshkeyCreateRequest, options?.headers)
   }
 );}
 

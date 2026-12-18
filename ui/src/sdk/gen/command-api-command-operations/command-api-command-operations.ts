@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type postNodeCommandExecResponse200 = {
   data: CommandExecResponse
   status: 200
@@ -96,9 +102,7 @@ export const postNodeCommandExec = async (hostname: string,
   return apiFetch<postNodeCommandExecResponse>(getPostNodeCommandExecUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(commandExecRequest)
+    ...jsonRequestOptions('POST', commandExecRequest, options?.headers)
   }
 );}
 
@@ -165,9 +169,7 @@ export const postNodeCommandShell = async (hostname: string,
   return apiFetch<postNodeCommandShellResponse>(getPostNodeCommandShellUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(commandShellRequest)
+    ...jsonRequestOptions('POST', commandShellRequest, options?.headers)
   }
 );}
 

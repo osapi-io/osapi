@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeCertificateResponse200 = {
   data: CertificateCollectionResponse
   status: 200
@@ -167,9 +173,7 @@ export const postNodeCertificate = async (hostname: string,
   return apiFetch<postNodeCertificateResponse>(getPostNodeCertificateUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(certificateCreateRequest)
+    ...jsonRequestOptions('POST', certificateCreateRequest, options?.headers)
   }
 );}
 
@@ -378,9 +382,7 @@ export const putNodeCertificate = async (hostname: string,
   return apiFetch<putNodeCertificateResponse>(getPutNodeCertificateUrl(hostname,name),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(certificateUpdateRequest)
+    ...jsonRequestOptions('PUT', certificateUpdateRequest, options?.headers)
   }
 );}
 

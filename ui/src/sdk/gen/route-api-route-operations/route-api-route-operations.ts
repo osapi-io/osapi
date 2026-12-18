@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeInterfaceRouteResponse200 = {
   data: InterfaceRouteDeleteResponse
   status: 200
@@ -101,9 +107,7 @@ export const deleteNodeInterfaceRoute = async (hostname: string,
   return apiFetch<deleteNodeInterfaceRouteResponse>(getDeleteNodeInterfaceRouteUrl(hostname,name),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(interfaceRouteDeleteRequest)
+    ...jsonRequestOptions('DELETE', interfaceRouteDeleteRequest, options?.headers)
   }
 );}
 
@@ -242,9 +246,7 @@ export const postNodeInterfaceRoute = async (hostname: string,
   return apiFetch<postNodeInterfaceRouteResponse>(getPostNodeInterfaceRouteUrl(hostname,name),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(interfaceRouteCreateRequest)
+    ...jsonRequestOptions('POST', interfaceRouteCreateRequest, options?.headers)
   }
 );}
 
@@ -313,9 +315,7 @@ export const putNodeInterfaceRoute = async (hostname: string,
   return apiFetch<putNodeInterfaceRouteResponse>(getPutNodeInterfaceRouteUrl(hostname,name),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(interfaceRouteUpdateRequest)
+    ...jsonRequestOptions('PUT', interfaceRouteUpdateRequest, options?.headers)
   }
 );}
 
