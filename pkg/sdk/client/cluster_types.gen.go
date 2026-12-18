@@ -32,7 +32,7 @@ type ClusterDetail struct {
 	Revision int `json:"revision"`
 
 	// Spec is the property spec.
-	Spec ClusterSpec `json:"spec"`
+	Spec ClusterSpec `json:"spec,omitzero"`
 }
 
 // ClusterHost is the ClusterHost of the spec.

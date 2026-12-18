@@ -9,5 +9,5 @@ import type { ClusterSpec } from './clusterSpec';
 export interface ClusterDetail {
   /** The revision of the spec, which an update names. */
   revision: number;
-  spec: ClusterSpec;
+  spec?: ClusterSpec;
 }

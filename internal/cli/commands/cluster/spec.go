@@ -204,12 +204,8 @@ func putSpec(
 		read := 0
 		err := wait(ctx, func() error {
 			got, err := c.Cluster.Get(ctx)
-			if notFound := new(client.NotFoundError); err == nil || errors.As(err, &notFound) {
-				if err == nil {
-					read = got.Data.Revision
-				}
-
-				return nil
+			if err == nil {
+				read = got.Data.Revision
 			}
 
 			return answered(err)

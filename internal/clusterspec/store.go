@@ -54,7 +54,8 @@ func New(
 	return &Store{kv: kv, bucket: bucket}
 }
 
-// Get is the spec and its revision. A bucket with no spec is ErrNotFound.
+// Get is the spec and its revision. A bucket with no spec is an empty spec
+// at revision 0, the revision that the first Put names.
 func (s *Store) Get(
 	ctx context.Context,
 ) (spec Spec, revision uint64, err error) {
@@ -65,7 +66,7 @@ func (s *Store) Get(
 	}()
 	e, err := s.kv.KVGet(ctx, s.bucket, Key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return Spec{}, 0, ErrNotFound
+		return Spec{}, 0, nil
 	}
 	if err != nil {
 		return Spec{}, 0, fmt.Errorf("read the Cluster spec: %w", err)

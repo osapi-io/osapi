@@ -99,13 +99,16 @@ func (s *StorePublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the bucket has no spec, it is ErrNotFound",
+			name: "when the bucket has no spec, it is an empty spec at revision 0",
 			setup: func() {
 				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "spec").
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
-			validateFunc: func(_ clusterspec.Spec, _ uint64, err error) {
-				s.ErrorIs(err, clusterspec.ErrNotFound)
+			validateFunc: func(sp clusterspec.Spec, rev uint64, err error) {
+				s.Require().NoError(err)
+				s.Zero(rev)
+				s.Equal(clusterspec.Spec{}, sp)
+				s.Contains(s.span("cluster.get"), attribute.Int64("osapi.cluster.revision", 0))
 			},
 		},
 		{

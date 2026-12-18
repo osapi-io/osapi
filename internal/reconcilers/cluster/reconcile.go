@@ -47,14 +47,12 @@ func Reconcile(
 	d Deps,
 	r reconciler.Request,
 ) (reconciler.Result, error) {
-	// A key that no spec names goes from the resync.
 	spec, _, err := d.Spec.Get(ctx)
-	if errors.Is(err, clusterspec.ErrNotFound) {
-		return reconciler.Result{Forget: true}, nil
-	}
 	if err != nil {
 		return reconciler.Result{}, err
 	}
+	// A key that the spec does not name goes from the resync, also when the
+	// controller has no spec.
 	i := slices.IndexFunc(spec.Hosts, func(h clusterspec.Host) bool {
 		return !h.External && h.MachineID == r.Key
 	})

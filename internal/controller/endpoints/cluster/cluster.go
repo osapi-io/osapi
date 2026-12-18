@@ -44,17 +44,15 @@ var Group = endpoint.Register(endpoint.Define(
 		ID("GetCluster").
 		Describe("Get the Cluster spec").
 		Explain("Returns the Cluster spec and its revision: each host of osapi, its roles, "+
-			"its labels and its enabled list, the version of osapi, and the config of each component.").
+			"its labels and its enabled list, the version of osapi, and the config of each component. "+
+			"A controller with no spec returns revision 0 and no spec.").
 		Returns("The Cluster spec.").
 		Command("Get the Cluster spec",
 			"osapi cluster apply writes the spec. Its revision is what an update names.").
 		Example("").
 		Prints(sampleDetail).
 		Example("--json").
-		Errors(
-			endpoint.NotFound(clusterspec.ErrNotFound, "The controller has no Cluster spec."),
-			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
-		),
+		Errors(endpoint.Unavailable(ErrOff, "The config names no bucket for the spec.")),
 	endpoint.Put[UpdateInput, UpdateResult]("update").
 		AdminOnly().
 		Fails("a negative revision", UpdateInput{Revision: -1, File: []byte("url: x")}).
@@ -74,7 +72,7 @@ var Group = endpoint.Register(endpoint.Define(
 				"and write it on the new revision.").
 		Example("--file cluster.yaml --revision 3").
 		Prints(sampleUpdate).
-		Check("client cluster get", "", "revision", 4).
+		Check("client cluster get", "", "revision", "{out.revision}").
 		Errors(
 			endpoint.Invalid(clusterspec.ErrInvalid, "The spec breaks a rule."),
 			endpoint.Conflict(clusterspec.ErrConflict, "The spec changed after it was read."),
