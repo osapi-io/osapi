@@ -251,6 +251,12 @@ var agentPerms = map[Access][]string{
 		"lnk_file (getattr read)",
 		"sock_file (getattr)",
 	},
+	Lock: {
+		"dir (getattr open read search)",
+		"file (getattr open read map ioctl lock)",
+		"lnk_file (getattr read)",
+		"sock_file (getattr)",
+	},
 	Write: {
 		"dir (getattr open read search write add_name remove_name create rmdir setattr)",
 		"file (getattr open read write append create unlink rename link setattr lock map)",
@@ -415,7 +421,7 @@ func selinuxAgent(
 			if types == nil {
 				types = []string{"bin_t"}
 			}
-		case Read, Write, Connect:
+		case Read, Lock, Write, Connect:
 			if rest, ok := strings.CutPrefix(r.Target, "~/"); ok && r.Access == Read {
 				home, err := homeRules(rest)
 				if err != nil {

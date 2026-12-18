@@ -297,10 +297,10 @@ of its family: SELinux on Fedora, RHEL and openSUSE, and AppArmor on Debian and
 Ubuntu.
 
 osapi writes the two policies from one list of rules. Each rule is a read or a
-write of a path, a program that the agent runs, a connection to a socket, a
-socket of the network, a call on D-Bus, the size of each filesystem, a watch of
-a directory, or a change to the process of the agent. The list comes from what
-the code declares:
+write of a path, a read with a lock of each file, a program that the agent runs,
+a connection to a socket, a socket of the network, a call on D-Bus, the size of
+each filesystem, a watch of a directory, or a change to the process of the
+agent. The list comes from what the code declares:
 
 | Declaration                                                   | Rules                   |
 | ------------------------------------------------------------- | ----------------------- |
@@ -321,9 +321,10 @@ the code declares:
 The needs of a program and of the code of a behavior are in `programNeeds` and
 `behaviorNeeds` of `internal/securitypolicy`. For example, `df` reads the size
 of each filesystem, `systemctl` calls systemd on D-Bus, and `lsblk` reads
-`/sys/devices` and the database of udev. A read of a path is a read of each path
-below it, also when a path below it has a different SELinux type. Thus a read of
-`/proc` is a read of the `/proc` of each process.
+`/sys/devices` and the database of udev. `rpm` and `zypper` lock the database of
+rpm to read it. Without the lock the read fails. A read of a path is a read of
+each path below it, also when a path below it has a different SELinux type. Thus
+a read of `/proc` is a read of the `/proc` of each process.
 
 An SELinux type can cover files that the agent does not read. The agent reads
 the public keys of the host in `/etc/ssh`, and their type, `sshd_key_t`, is also
@@ -352,15 +353,16 @@ the agent, so the list does not have them. The
 [sandbox of a call](#the-sandbox-of-a-call) limits them.
 
 The two policies are in enforce mode: the kernel refuses each access that the
-policy does not allow, and records it. The module gives the domain the `domain`
-and `daemon` attributes, so that systemd can stop the agent and the journal can
-read its `/proc`. The profile has `attach_disconnected`. The unit gives the
-agent its own mount namespace, and in it the path of a file of the host, such as
-the socket of the root broker, is disconnected. Without the flag, AppArmor
-refuses such a path. The unit of the agent names the policy with
-`SELinuxContext=-system_u:system_r:osapi_agent_t:s0` and
-`AppArmorProfile=-osapi-agent`. The `-` lets the agent start on a host that does
-not have the policy.
+policy does not allow. It records most refusals. SELinux does not record some
+refusals, such as a refusal of the lock of the database of rpm. The module gives
+the domain the `domain` and `daemon` attributes, so that systemd can stop the
+agent and the journal can read its `/proc`. The profile has
+`attach_disconnected`. The unit gives the agent its own mount namespace, and in
+it the path of a file of the host, such as the socket of the root broker, is
+disconnected. Without the flag, AppArmor refuses such a path. The unit of the
+agent names the policy with `SELinuxContext=-system_u:system_r:osapi_agent_t:s0`
+and `AppArmorProfile=-osapi-agent`. The `-` lets the agent start on a host that
+does not have the policy.
 
 `osapi install` writes the profile to `/etc/apparmor.d/osapi-agent` and loads it
 with `apparmor_parser -r`, on a host where AppArmor is enabled. It loads the

@@ -136,6 +136,14 @@ func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
 			wantNot: []string{"uptime", "chronyc_t"},
 		},
 		{
+			name:      "rpm locks the files of its database to read them",
+			behaviors: []*behavior.Behavior{probe("a", behavior.Runs("rpm", "-qa"))},
+			want: []string{
+				"(optional osapi_agent_lock_rpm_var_lib_t_file (allow osapi_agent_t rpm_var_lib_t " +
+					"(file (getattr open read map ioctl lock))))\n",
+			},
+		},
+		{
 			name: "a file of the agent with no label",
 			files: securitypolicy.Agent{
 				Config: "agent.yaml",
@@ -193,6 +201,14 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 				probe("a", behavior.Runs("chronyc", "tracking")),
 			},
 			want: []string{"  /{,usr/,usr/local/}{,s}bin/chronyc ix,\n"},
+		},
+		{
+			name:      "rpm locks the files of its database to read them",
+			behaviors: []*behavior.Behavior{probe("a", behavior.Runs("rpm", "-qa"))},
+			want: []string{
+				"  /usr/lib/sysimage/rpm{,/**} rk,\n",
+				"  /var/lib/rpm{,/**} rk,\n",
+			},
 		},
 		{
 			name:    "a file of the agent that cannot be a path of the profile",

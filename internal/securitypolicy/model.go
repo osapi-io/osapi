@@ -41,6 +41,9 @@ const (
 	Read Access = "read"
 	// Write is a write of a path, and of each path below it.
 	Write Access = "write"
+	// Lock is a read of a path, and of each path below it, with a lock of
+	// each file, as rpm locks its database to read it.
+	Lock Access = "lock"
 	// Run is a run of a program, by its name.
 	Run Access = "run"
 	// Connect is a connection to a Unix socket, by its path.
@@ -168,9 +171,11 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/etc/ssh/sshd_config"},
 		{Access: Read, Target: "/etc/ssh/sshd_config.d"},
 	},
+	// rpm locks its database to read it: with flock on SUSE, and with the
+	// locks of SQLite on Fedora and RHEL.
 	"rpm": {
-		{Access: Read, Target: "/usr/lib/sysimage/rpm"},
-		{Access: Read, Target: "/var/lib/rpm"},
+		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
+		{Access: Lock, Target: "/var/lib/rpm"},
 	},
 	"systemctl": {{Access: Bus, Target: "org.freedesktop.systemd1"}},
 	// systemd-detect-virt compares the namespaces of the agent and of PID 1.
@@ -186,9 +191,9 @@ var programNeeds = map[string][]Rule{
 	"zypper": {
 		{Access: Bus, Target: "org.freedesktop.NetworkManager"},
 		{Access: Network, Target: "unix"},
-		{Access: Read, Target: "/usr/lib/sysimage/rpm"},
+		{Access: Lock, Target: "/usr/lib/sysimage/rpm"},
 		{Access: Read, Target: "/var/cache/zypp"},
-		{Access: Read, Target: "/var/lib/rpm"},
+		{Access: Lock, Target: "/var/lib/rpm"},
 		{Access: Statfs, Target: "/"},
 		{Access: Watch, Target: "/etc/sysconfig"},
 		{Access: Write, Target: "/tmp"},
