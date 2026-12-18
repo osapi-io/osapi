@@ -112,13 +112,20 @@ var programLabels = map[string][]string{
 	// A program that a caller names, as command exec runs, can be of each
 	// type of a program. It runs in the domain of the agent, so the domain
 	// still limits what it reads and writes.
-	AnyProgram: {"exec_type"},
-	"docker":   {"container_runtime_exec_t"},
-	"hostname": {"hostname_exec_t"},
-	"rpm":      {"rpm_exec_t"},
-	"sshd":     {"sshd_exec_t"},
-	"tc":       {"ifconfig_exec_t"},
-	"virsh":    {"virsh_exec_t"},
+	AnyProgram:   {"exec_type"},
+	"chronyc":    {"chronyc_exec_t"},
+	"dnf":        {"rpm_exec_t"},
+	"docker":     {"container_runtime_exec_t"},
+	"hostname":   {"hostname_exec_t"},
+	"ip":         {"ifconfig_exec_t"},
+	"journalctl": {"journalctl_exec_t"},
+	"rpm":        {"rpm_exec_t"},
+	"sh":         {"shell_exec_t"},
+	"sshd":       {"sshd_exec_t"},
+	"systemctl":  {"systemd_systemctl_exec_t"},
+	"tc":         {"ifconfig_exec_t"},
+	"virsh":      {"virsh_exec_t"},
+	"zypper":     {"rpm_exec_t"},
 }
 
 // homeLabels are the types of the homes of the users that a collector reads

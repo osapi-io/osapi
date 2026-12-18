@@ -468,6 +468,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"(file (getattr open read execute execute_no_trans map))))",
 		},
 		{
+			name:   "SELinux: a program whose file has its own type",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Run, "systemctl"),
+			want: "(optional osapi_agent_run_systemd_systemctl_exec_t_file (allow osapi_agent_t " +
+				"systemd_systemctl_exec_t (file (getattr open read execute execute_no_trans map))))",
+		},
+		{
 			name:   "SELinux: a network family with no rule",
 			render: securitypolicy.SELinuxAgent, rules: rule(securitypolicy.Network, "sctp"),
 			wantErr: "network sctp has no SELinux rule in securitypolicy",
