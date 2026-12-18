@@ -485,6 +485,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"(file (getattr open read map ioctl))))",
 		},
 		{
+			name:   "SELinux: a write renames a directory, as the confirm of a pending change does",
+			render: securitypolicy.SELinuxAgent,
+			rules:  rule(securitypolicy.Write, "/var/lib/osapi/agent/pending"),
+			want: "(optional osapi_agent_write_var_lib_t_dir (allow osapi_agent_t var_lib_t " +
+				"(dir (getattr open read search write add_name remove_name create rmdir setattr rename))))",
+		},
+		{
 			name:   "SELinux: a read of /proc reads the /proc of each process",
 			render: securitypolicy.SELinuxAgent,
 			rules:  rule(securitypolicy.Read, "/proc"),
