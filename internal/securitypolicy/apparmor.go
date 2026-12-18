@@ -127,6 +127,8 @@ func apparmorAgent(
 				// The home of a user can be anywhere, such as /var/spool/lpd.
 				add = []string{"/**/" + rest + " r,"}
 			}
+		case Lock:
+			add = []string{tree(r.Target) + " rk,"}
 		case Write:
 			add = []string{tree(r.Target) + " rwk,"}
 		case Run:
