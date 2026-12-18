@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -468,6 +469,31 @@ func (s *StorePublicTestSuite) TestConfirm() {
 			job:   job,
 			validateFunc: func(_ *rescue.Store, _ rescue.Change, _ []byte, err error) {
 				s.ErrorIs(err, rescue.ErrNotPending)
+			},
+		},
+		{
+			name: "when the snapshot of a pending change cannot be renamed, the confirm fails",
+			setup: func() *rescue.Store {
+				s.begun()
+				f := failfs.New(s.fs)
+				//nolint:errcheck // SetFailFunc always returns nil
+				_ = f.SetFailFunc(func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+					if fn == avfs.FnRename {
+						return &os.LinkError{Op: "rename", Err: fs.ErrPermission}
+					}
+
+					return nil
+				})
+				s.fs = f
+
+				return s.store()
+			},
+			job: job,
+			validateFunc: func(st *rescue.Store, _ rescue.Change, _ []byte, err error) {
+				s.ErrorIs(err, fs.ErrPermission)
+				s.NotErrorIs(err, rescue.ErrNotPending)
+				_, getErr := st.Get(job)
+				s.NoError(getErr)
 			},
 		},
 		{

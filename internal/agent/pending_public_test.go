@@ -25,7 +25,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -690,6 +692,31 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 			},
 			validateFunc: func(_ json.RawMessage, err error) {
 				s.ErrorContains(err, "remove the snapshot of "+pendingJobID)
+			},
+		},
+		{
+			name: "when the snapshot cannot be renamed, the confirm fails",
+			op:   job.PendingConfirm,
+			data: `{"job_id":"` + pendingJobID + `"}`,
+			setup: func() {
+				s.begin()
+				failing := failfs.New(s.fs)
+				//nolint:errcheck // SetFailFunc always returns nil
+				_ = failing.SetFailFunc(
+					func(_ avfs.VFSBase, fn avfs.FnVFS, _ *failfs.FailParam) error {
+						if fn == avfs.FnRename {
+							return &os.LinkError{Op: "rename", Err: fs.ErrPermission}
+						}
+
+						return nil
+					},
+				)
+				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
+				s.agent.SetPending(store, time.Minute, s.state, "file-state")
+			},
+			validateFunc: func(_ json.RawMessage, err error) {
+				s.ErrorContains(err, "confirm "+pendingJobID)
+				s.ErrorIs(err, fs.ErrPermission)
 			},
 		},
 		{
