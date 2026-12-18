@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/secret"
 )
@@ -61,10 +62,11 @@ var sensitiveFields = map[string]bool{
 	"stdin":         true,
 	"content":       true,
 	"authorization": true,
-	// The keys of the config of each component of the install behavior,
-	// whose values can hold a plaintext credential before KeyProblems
-	// refuses it. They are not secret.Value, which would resolve each
-	// reference that the config keeps.
+	// The maps of config keys of the update request of the install
+	// behavior: each of their values is redacted. They are not secret.Value,
+	// which would resolve each reference that the config keeps. A map of
+	// config keys under another name, such as the config of the Cluster
+	// spec, gets only the secret keys of the config redacted, in Summarize.
 	"nats_keys":       true,
 	"controller_keys": true,
 	"agent_keys":      true,
@@ -117,9 +119,16 @@ func Summarize(
 	// marshals again.
 	// The secret.Value fields of a behavior and of an endpoint group are
 	// redacted by name too, beside the fixed list, so neither edits this
-	// file.
+	// file. So is each secret key of the config, as the key of a map of
+	// config, such as config.controller of the Cluster spec: the summary is
+	// made before KeyProblems refuses a plaintext value.
 	secrets := endpoint.SecretFields()
 	maps.Copy(secrets, behavior.SecretFields())
+	for _, k := range config.Keys() {
+		if k.Secret {
+			secrets[k.Name] = true
+		}
+	}
 	encoded, err := marshalJSON(redactValue(parsed, secrets))
 	if err != nil {
 		return fmt.Sprintf("[unsummarizable json, %d bytes]", len(body))

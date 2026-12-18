@@ -123,6 +123,32 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 			},
 		},
 		{
+			name: "a plaintext value of a secret key in the config of a Cluster spec is redacted",
+			body: `{"config":{"controller":{"controller.client.security.bearer_token":"marker",` +
+				`"controller.api.port":"8080"},` +
+				`"agent":{"agent.nats.auth.password":"marker"}}}`,
+			contentType: "application/json",
+			validateFunc: func(got string) {
+				s.NotContains(got, "marker")
+				s.Contains(got, `"controller.client.security.bearer_token":"[redacted]"`)
+				s.Contains(got, `"agent.nats.auth.password":"[redacted]"`)
+				// A key that is not a secret stays.
+				s.Contains(got, `"controller.api.port":"8080"`)
+			},
+		},
+		{
+			name: "a reference on a secret key in the config of a Cluster spec stays",
+			body: `{"config":{"controller":` +
+				`{"controller.client.security.bearer_token":"secret://default/token"}}}`,
+			contentType: "application/json",
+			validateFunc: func(got string) {
+				s.Contains(
+					got,
+					`"controller.client.security.bearer_token":"secret://default/token"`,
+				)
+			},
+		},
+		{
 			name:        "a command and its arguments, which is the whole point",
 			body:        `{"command":"systemctl","args":["restart","nginx"]}`,
 			contentType: "application/json",

@@ -57,8 +57,10 @@ as JSON. osapi replaces the values of sensitive fields with `[redacted]`.
   users: `password`, `password_hash`, `secret`, `token`, `private_key`,
   `key_data`, `stdin`, `content`, `authorization`, `nats_keys`,
   `controller_keys`, `agent_keys`. It also redacts each input field of type
-  `secret.Value`, by its name. A reference, `secret://<vault>/<key>`, stays, so
-  the entry shows which secret a request used.
+  `secret.Value`, by its name, and each secret key of the config, such as
+  `controller.client.security.bearer_token` in the config of a Cluster spec. A
+  reference, `secret://<vault>/<key>`, stays, so the entry shows which secret a
+  request used.
 - **The list is a deny list, not an allow list.** osapi records new fields by
   default. A summary with only the fields that somebody remembered does not help
   after an incident. A field with a secret has the type `secret.Value`, and a
