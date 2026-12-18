@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeInstallResponse200 = {
   data: InstallDeleteResponse
   status: 200
@@ -98,9 +104,7 @@ export const deleteNodeInstall = async (hostname: string,
   return apiFetch<deleteNodeInstallResponse>(getDeleteNodeInstallUrl(hostname),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(installDeleteRequest)
+    ...jsonRequestOptions('DELETE', installDeleteRequest, options?.headers)
   }
 );}
 
@@ -252,9 +256,7 @@ export const putNodeInstall = async (hostname: string,
   return apiFetch<putNodeInstallResponse>(getPutNodeInstallUrl(hostname),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(installUpdateRequest)
+    ...jsonRequestOptions('PUT', installUpdateRequest, options?.headers)
   }
 );}
 
