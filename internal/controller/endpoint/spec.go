@@ -25,6 +25,10 @@ import (
 	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
+// whenGenerated is when a person changes a generated file of a group.
+const whenGenerated = "Change the definition, then generate. A generated file that is wrong " +
+	"is fixed in the definition or in internal/controller/endpoint/gen."
+
 // The kinds of term in Spec, in the order that a group is written.
 const (
 	KindDefinition = "definition"
@@ -671,7 +675,7 @@ var Spec = guide.Spec{
 			Kind: KindGenerated,
 			Name: "internal/controller/endpoints/<group>/gen/",
 			Does: "The routes, decoders, CLI commands and spec of the group, from go generate ./internal/controller/endpoints/all.",
-			When: "Change the definition, then generate. A generated file that is wrong is fixed in the definition or in internal/controller/endpoint/gen.",
+			When: whenGenerated,
 		},
 		{
 			Kind: KindGenerated,
@@ -683,19 +687,19 @@ var Spec = guide.Spec{
 			Kind: KindGenerated,
 			Name: "internal/controller/endpoints/all/gen/",
 			Does: "The import of each group's gen package, so the controller registers its routes and commands, from go generate ./internal/controller/endpoints/all.",
-			When: "Change the definition, then generate. A generated file that is wrong is fixed in the definition or in internal/controller/endpoint/gen.",
+			When: whenGenerated,
 		},
 		{
 			Kind: KindGenerated,
 			Name: "docs/docs/sidebar/usage/cli/",
 			Does: "The CLI pages, from just cli-docs-generate. The help of an endpoint command comes from .Command, .Example, .Notes, .Result and each input field's doc.",
-			When: "Change the definition, then generate. A generated file that is wrong is fixed in the definition or in internal/controller/endpoint/gen.",
+			When: whenGenerated,
 		},
 		{
 			Kind: KindGenerated,
 			Name: "internal/controller/api/gen/, pkg/sdk/client/*.gen.go, ui/src/sdk/gen/, docs/docs/gen/",
 			Does: "The full spec, the SDK, the UI client and the API pages, from just generate.",
-			When: "Change the definition, then generate. A generated file that is wrong is fixed in the definition or in internal/controller/endpoint/gen.",
+			When: whenGenerated,
 		},
 		{
 			Kind: KindNotYet,

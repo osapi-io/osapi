@@ -31,10 +31,11 @@ import (
 	"github.com/osapi-io/osapi/internal/wiring"
 )
 
-// The kinds of a key that take a number.
+// The kinds of a key that take a number or a bool.
 const (
 	kindInt   = "int"
 	kindFloat = "float"
+	kindBool  = "bool"
 )
 
 // FlagName is the flag that sets key: the key with its dots and
@@ -91,7 +92,7 @@ func AddFlag(
 	case kindInt:
 		d, _ := k.Default.(int)
 		fs.Int(name, d, usage)
-	case "bool":
+	case kindBool:
 		d, _ := k.Default.(bool)
 		fs.Bool(name, d, usage)
 	case kindFloat:
