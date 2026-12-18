@@ -294,6 +294,7 @@ func JobKV(
 	kvCfg config.NATSKV,
 ) jetstream.KeyValueConfig {
 	bucket := job.ApplyNamespaceToInfraName(namespace, kvCfg.Bucket)
+	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
 	ttl, _ := time.ParseDuration(kvCfg.TTL)
 
 	return jetstream.KeyValueConfig{
@@ -311,6 +312,7 @@ func RegistryKV(
 	registryCfg config.NATSRegistry,
 ) jetstream.KeyValueConfig {
 	registryBucket := job.ApplyNamespaceToInfraName(namespace, registryCfg.Bucket)
+	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
 	registryTTL, _ := time.ParseDuration(registryCfg.TTL)
 
 	return jetstream.KeyValueConfig{
@@ -327,6 +329,7 @@ func FactsKV(
 	factsCfg config.NATSFacts,
 ) jetstream.KeyValueConfig {
 	factsBucket := job.ApplyNamespaceToInfraName(namespace, factsCfg.Bucket)
+	//nolint:errcheck // the config check parses it, and an empty value is zero: no TTL
 	factsTTL, _ := time.ParseDuration(factsCfg.TTL)
 
 	return jetstream.KeyValueConfig{
@@ -366,6 +369,7 @@ func AuditStream(
 		namespace,
 		auditCfg.Subject,
 	)
+	//nolint:errcheck // the config check parses it, and an empty value is zero: no limit of age
 	maxAge, _ := time.ParseDuration(auditCfg.MaxAge)
 
 	return jetstream.StreamConfig{
