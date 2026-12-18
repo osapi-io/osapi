@@ -38,6 +38,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeSysctlResponse200 = {
   data: SysctlCollectionResponse
   status: 200
@@ -177,9 +183,7 @@ export const postNodeSysctl = async (hostname: string,
   return apiFetch<postNodeSysctlResponse>(getPostNodeSysctlUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sysctlCreateRequest)
+    ...jsonRequestOptions('POST', sysctlCreateRequest, options?.headers)
   }
 );}
 
@@ -387,9 +391,7 @@ export const putNodeSysctl = async (hostname: string,
   return apiFetch<putNodeSysctlResponse>(getPutNodeSysctlUrl(hostname,key),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sysctlUpdateRequest)
+    ...jsonRequestOptions('PUT', sysctlUpdateRequest, options?.headers)
   }
 );}
 

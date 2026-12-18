@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeDirectoryResponse200 = {
   data: DirectoryDeleteResponse
   status: 200
@@ -98,9 +104,7 @@ export const deleteNodeDirectory = async (hostname: string,
   return apiFetch<deleteNodeDirectoryResponse>(getDeleteNodeDirectoryUrl(hostname),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(directoryDeleteRequest)
+    ...jsonRequestOptions('DELETE', directoryDeleteRequest, options?.headers)
   }
 );}
 
@@ -244,9 +248,7 @@ export const putNodeDirectory = async (hostname: string,
   return apiFetch<putNodeDirectoryResponse>(getPutNodeDirectoryUrl(hostname),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(directoryUpdateRequest)
+    ...jsonRequestOptions('PUT', directoryUpdateRequest, options?.headers)
   }
 );}
 

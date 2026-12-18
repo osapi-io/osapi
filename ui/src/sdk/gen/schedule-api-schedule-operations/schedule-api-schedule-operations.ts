@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeScheduleResponse200 = {
   data: ScheduleCollectionResponse
   status: 200
@@ -167,9 +173,7 @@ export const postNodeSchedule = async (hostname: string,
   return apiFetch<postNodeScheduleResponse>(getPostNodeScheduleUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scheduleCreateRequest)
+    ...jsonRequestOptions('POST', scheduleCreateRequest, options?.headers)
   }
 );}
 
@@ -378,9 +382,7 @@ export const putNodeSchedule = async (hostname: string,
   return apiFetch<putNodeScheduleResponse>(getPutNodeScheduleUrl(hostname,name),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scheduleUpdateRequest)
+    ...jsonRequestOptions('PUT', scheduleUpdateRequest, options?.headers)
   }
 );}
 

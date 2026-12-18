@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeFileResponse200 = {
   data: FileDeleteResponse
   status: 200
@@ -98,9 +104,7 @@ export const deleteNodeFile = async (hostname: string,
   return apiFetch<deleteNodeFileResponse>(getDeleteNodeFileUrl(hostname),
   {
     ...options,
-    method: 'DELETE',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(fileDeleteRequest)
+    ...jsonRequestOptions('DELETE', fileDeleteRequest, options?.headers)
   }
 );}
 
@@ -244,9 +248,7 @@ export const putNodeFile = async (hostname: string,
   return apiFetch<putNodeFileResponse>(getPutNodeFileUrl(hostname),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(fileUpdateRequest)
+    ...jsonRequestOptions('PUT', fileUpdateRequest, options?.headers)
   }
 );}
 

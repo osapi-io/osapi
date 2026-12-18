@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getSecretVaultsResponse200 = {
   data: VaultListResponse
   status: 200
@@ -214,9 +220,7 @@ export const postSecret = async (vault: string,
   return apiFetch<postSecretResponse>(getPostSecretUrl(vault),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(secretCreateRequest)
+    ...jsonRequestOptions('POST', secretCreateRequest, options?.headers)
   }
 );}
 
@@ -410,9 +414,7 @@ export const putSecret = async (vault: string,
   return apiFetch<putSecretResponse>(getPutSecretUrl(vault,key),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(secretUpdateRequest)
+    ...jsonRequestOptions('PUT', secretUpdateRequest, options?.headers)
   }
 );}
 

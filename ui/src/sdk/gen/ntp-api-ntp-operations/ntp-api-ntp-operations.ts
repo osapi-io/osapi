@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type deleteNodeNtpResponse200 = {
   data: NtpDeleteResponse
   status: 200
@@ -234,9 +240,7 @@ export const postNodeNtp = async (hostname: string,
   return apiFetch<postNodeNtpResponse>(getPostNodeNtpUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(ntpCreateRequest)
+    ...jsonRequestOptions('POST', ntpCreateRequest, options?.headers)
   }
 );}
 
@@ -303,9 +307,7 @@ export const putNodeNtp = async (hostname: string,
   return apiFetch<putNodeNtpResponse>(getPutNodeNtpUrl(hostname),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(ntpUpdateRequest)
+    ...jsonRequestOptions('PUT', ntpUpdateRequest, options?.headers)
   }
 );}
 

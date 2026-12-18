@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getNodeUserResponse200 = {
   data: UserCollectionResponse
   status: 200
@@ -167,9 +173,7 @@ export const postNodeUser = async (hostname: string,
   return apiFetch<postNodeUserResponse>(getPostNodeUserUrl(hostname),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userCreateRequest)
+    ...jsonRequestOptions('POST', userCreateRequest, options?.headers)
   }
 );}
 
@@ -378,9 +382,7 @@ export const putNodeUser = async (hostname: string,
   return apiFetch<putNodeUserResponse>(getPutNodeUserUrl(hostname,name),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userUpdateRequest)
+    ...jsonRequestOptions('PUT', userUpdateRequest, options?.headers)
   }
 );}
 
