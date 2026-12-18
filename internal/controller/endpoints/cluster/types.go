@@ -25,12 +25,13 @@ import "github.com/osapi-io/osapi/internal/clusterspec"
 // GetInput is get's input, which has none: a controller has one spec.
 type GetInput struct{}
 
-// Detail is the spec and its revision.
+// Detail is the spec and its revision: revision 0 and no spec when the
+// controller has none.
 type Detail struct {
 	_ struct{} `schema:"ClusterDetail" title:"Cluster spec"`
 
-	Revision int              `json:"revision" doc:"The revision of the spec, which an update names." example:"3"`
-	Spec     clusterspec.Spec `json:"spec"                                                                        table:"-"`
+	Revision int              `json:"revision"      doc:"The revision of the spec, which an update names." example:"3"`
+	Spec     clusterspec.Spec `json:"spec,omitzero"                                                                    table:"-"`
 }
 
 // UpdateInput is the spec to write, as a file of YAML or JSON, and the

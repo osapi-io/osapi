@@ -89,10 +89,10 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			name: "when the store fails, it is the error",
 			setup: func() {
 				s.store.EXPECT().Get(gomock.Any()).
-					Return(clusterspec.Spec{}, uint64(0), clusterspec.ErrNotFound)
+					Return(clusterspec.Spec{}, uint64(0), errors.New("no NATS"))
 			},
 			validateFunc: func(_ cluster.Detail, err error) {
-				s.ErrorIs(err, clusterspec.ErrNotFound)
+				s.ErrorContains(err, "no NATS")
 			},
 		},
 		{

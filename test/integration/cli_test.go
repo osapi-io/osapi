@@ -33,6 +33,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -526,6 +527,12 @@ func (f *fixtures) value(
 		})
 	case v == "/etc/osapi/osapi.yaml" || v == "./osapi.yaml":
 		return configPath
+	case c.path == "client cluster update" && v == "cluster.yaml":
+		return f.once(v, f.clusterFile)
+	case c.path == "client cluster update" && v == "3":
+		f.once("cluster.yaml", f.clusterFile)
+
+		return f.made["cluster revision"]
 	case v == "/etc/osapi/nats":
 		// Each kind of setup, such as operator, has a directory of its own:
 		// a create refuses a directory with a setup in it, and the update of
@@ -539,6 +546,43 @@ func (f *fixtures) value(
 	}
 
 	return v
+}
+
+// clusterSpec is a Cluster spec of one external host, which the Cluster
+// reconciler skips: a write of it changes no host.
+const clusterSpec = `url: https://ops.example.com
+version: 0.3.0
+hosts:
+  - address: 192.0.2.1
+    roles: [nats, controller]
+    external: true
+`
+
+// clusterFile writes the file of the example of cluster update, and is its
+// path: the spec that the controller has, so the example changes nothing, or
+// clusterSpec when it has none. It makes the revision that it read as
+// "cluster revision", which the example names. A deployment with no spec
+// skips the example: the route has no delete, so the suite cannot remove
+// the spec that it writes. The suite's own server goes at the end.
+func (f *fixtures) clusterFile() string {
+	var resp struct {
+		Revision int             `json:"revision"`
+		Spec     json.RawMessage `json:"spec"`
+	}
+	f.json(&resp, "client", "cluster", "get")
+	if resp.Revision == 0 && deployment() {
+		f.s.T().
+			Skip("the deployment has no Cluster spec, and the suite cannot remove one that it writes")
+	}
+	data := []byte(clusterSpec)
+	if resp.Revision > 0 {
+		data = resp.Spec
+	}
+	path := filepath.Join(f.dir, "cluster.yaml")
+	f.s.Require().NoError(os.WriteFile(path, data, 0o600))
+	f.made["cluster revision"] = strconv.Itoa(resp.Revision)
+
+	return path
 }
 
 // example is the words of an example of c with the suite's values, and what

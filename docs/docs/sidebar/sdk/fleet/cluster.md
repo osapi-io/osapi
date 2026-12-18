@@ -28,7 +28,7 @@ Get the Cluster spec.
 
 Returns the Cluster spec and its revision: each host of osapi, its roles, its
 labels and its enabled list, the version of osapi, and the config of each
-component.
+component. A controller with no spec returns revision 0 and no spec.
 
 It sends `GET /api/cluster`, and needs the permission `cluster:read`.
 

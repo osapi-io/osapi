@@ -28,11 +28,6 @@ export type getClusterResponse403 = {
   status: 403
 }
 
-export type getClusterResponse404 = {
-  data: ErrorResponse
-  status: 404
-}
-
 export type getClusterResponse500 = {
   data: ErrorResponse
   status: 500
@@ -46,7 +41,7 @@ export type getClusterResponse503 = {
 export type getClusterResponseSuccess = (getClusterResponse200) & {
   headers: Headers;
 };
-export type getClusterResponseError = (getClusterResponse401 | getClusterResponse403 | getClusterResponse404 | getClusterResponse500 | getClusterResponse503) & {
+export type getClusterResponseError = (getClusterResponse401 | getClusterResponse403 | getClusterResponse500 | getClusterResponse503) & {
   headers: Headers;
 };
 
@@ -61,7 +56,7 @@ export const getGetClusterUrl = () => {
 }
 
 /**
- * Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component.
+ * Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component. A controller with no spec returns revision 0 and no spec.
  * @summary Get the Cluster spec
  */
 export const getCluster = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getClusterResponse> => {

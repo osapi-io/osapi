@@ -115,6 +115,7 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 		token    string
 		setup    func()
 		wantCode int
+		wantBody string
 	}{
 		{
 			name:   "when a reader gets the spec, it is a 200",
@@ -125,13 +126,13 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusOK,
 		},
 		{
-			name:   "when the controller has no spec, it is a 404",
+			name:   "when the controller has no spec, it is a 200 at revision 0",
 			method: http.MethodGet, path: "/api/cluster", token: token(types.RoleRead),
 			setup: func() {
-				s.store.EXPECT().Get(gomock.Any()).
-					Return(clusterspec.Spec{}, uint64(0), clusterspec.ErrNotFound)
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
 			},
-			wantCode: http.StatusNotFound,
+			wantCode: http.StatusOK,
+			wantBody: `{"revision":0}`,
 		},
 		{
 			name:   "when an operator writes the spec, it is a 403",
@@ -183,6 +184,9 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			rec := s.serve(tc.method, tc.path, tc.spec, tc.revision, tc.token)
 
 			s.Equal(tc.wantCode, rec.Code)
+			if tc.wantBody != "" {
+				s.JSONEq(tc.wantBody, rec.Body.String())
+			}
 		})
 	}
 }

@@ -194,7 +194,7 @@ func (a *controllerAPI) store(
 	switch r.Method + " " + kind {
 	case "GET cluster":
 		if a.rev == 0 {
-			return http.StatusNotFound, map[string]string{"error": "no spec"}
+			return http.StatusOK, map[string]int{"revision": 0}
 		}
 
 		return http.StatusOK, map[string]any{"revision": a.rev, "spec": a.spec}

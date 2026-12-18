@@ -131,8 +131,6 @@ type KV interface {
 
 // The errors of a spec.
 var (
-	// ErrNotFound is a bucket with no spec.
-	ErrNotFound = errors.New("no Cluster spec")
 	// ErrConflict is a write whose revision is not the revision of the
 	// spec: another writer changed it after the read.
 	ErrConflict = errors.New("the Cluster spec changed after it was read")

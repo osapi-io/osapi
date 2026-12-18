@@ -1400,7 +1400,7 @@ paths:
       x-osapi-method: get
   /api/cluster:
     get:
-      description: 'Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component.'
+      description: 'Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component. A controller with no spec returns revision 0 and no spec.'
       operationId: GetCluster
       responses:
         "200":
@@ -1421,12 +1421,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden - Insufficient permissions
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: The controller has no Cluster spec.
         "500":
           content:
             application/json:
@@ -12401,7 +12395,6 @@ components:
           $ref: '#/components/schemas/ClusterSpec'
       required:
         - revision
-        - spec
       type: object
     ClusterHost:
       properties:

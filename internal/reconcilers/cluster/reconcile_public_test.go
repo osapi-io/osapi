@@ -201,8 +201,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			name: "when the controller has no spec, the key goes",
 			key:  agentID,
 			setup: func() {
-				s.spec.EXPECT().Get(gomock.Any()).
-					Return(clusterspec.Spec{}, uint64(0), clusterspec.ErrNotFound)
+				s.spec.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
