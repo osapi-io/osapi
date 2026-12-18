@@ -230,6 +230,16 @@ func (s *MethodsPublicTestSuite) TestKeyRotation() {
 			wantErr: "nats down",
 		},
 		{
+			name: "a controller that moved to another host rotates nothing: a 409",
+			call: func(d pkiEndpoint.Deps) (pkiEndpoint.Rotation, error) {
+				return pkiEndpoint.RotateKey(context.Background(), d, pkiEndpoint.RotateInput{})
+			},
+			setup: func(r *mocks.MockRotator) {
+				r.EXPECT().Start(gomock.Any()).Return(keyrotation.Status{}, keyrotation.ErrMoved)
+			},
+			wantErr: keyrotation.ErrMoved.Error(),
+		},
+		{
 			name: "rotation shows it",
 			call: func(d pkiEndpoint.Deps) (pkiEndpoint.Rotation, error) {
 				return pkiEndpoint.KeyRotation(context.Background(), d, pkiEndpoint.RotationInput{})
@@ -334,6 +344,20 @@ func (s *MethodsPublicTestSuite) TestNATSCertRotation() {
 					Return(certrotation.Status{}, errors.New("nats down"))
 			},
 			wantErr: "nats down",
+		},
+		{
+			name: "a controller that moved to another host rotates nothing: a 409",
+			call: func(d pkiEndpoint.Deps) (pkiEndpoint.CertRotation, error) {
+				return pkiEndpoint.RotateNATSCert(
+					context.Background(),
+					d,
+					pkiEndpoint.CertRotateInput{},
+				)
+			},
+			setup: func(r *mocks.MockCertRotator) {
+				r.EXPECT().Start(gomock.Any()).Return(certrotation.Status{}, certrotation.ErrMoved)
+			},
+			wantErr: certrotation.ErrMoved.Error(),
 		},
 		{
 			name: "rotation shows it",

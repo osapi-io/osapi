@@ -47,6 +47,11 @@ import (
 // cert_file names: osapi rotates only the self-signed one that it made.
 var ErrOperatorCert = errors.New("the certificate is the operator's cert_file: replace that file")
 
+// ErrMoved is a rotation that a controller starts after it moved to
+// another host: the controller there signs the records now.
+var ErrMoved = errors.New("this controller moved to another host: the controller there " +
+	"rotates the certificate")
+
 // KV is the part of a NATS client that the rotation uses: the record in the
 // state bucket. A *natsclient.Client is one.
 type KV interface {
@@ -97,6 +102,10 @@ type Config struct {
 	Seen     Seen
 	// Grace is how long a rotation waits for the agents before it switches.
 	Grace time.Duration
+	// Moved is whether this controller moved to another host, whose
+	// controller signs the records now: this one writes none. Nil is a
+	// controller that did not move.
+	Moved func(ctx context.Context) (bool, error)
 	// Logger logs the start and the switch.
 	Logger *slog.Logger
 	// Now is the clock. Nil is time.Now.

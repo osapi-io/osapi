@@ -226,6 +226,11 @@ export type rotatePKIKeyResponse403 = {
   status: 403
 }
 
+export type rotatePKIKeyResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
 export type rotatePKIKeyResponse500 = {
   data: ErrorResponse
   status: 500
@@ -234,7 +239,7 @@ export type rotatePKIKeyResponse500 = {
 export type rotatePKIKeyResponseSuccess = (rotatePKIKeyResponse200) & {
   headers: Headers;
 };
-export type rotatePKIKeyResponseError = (rotatePKIKeyResponse401 | rotatePKIKeyResponse403 | rotatePKIKeyResponse500) & {
+export type rotatePKIKeyResponseError = (rotatePKIKeyResponse401 | rotatePKIKeyResponse403 | rotatePKIKeyResponse409 | rotatePKIKeyResponse500) & {
   headers: Headers;
 };
 

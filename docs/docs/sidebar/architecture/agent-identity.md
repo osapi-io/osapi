@@ -498,6 +498,19 @@ controller. NATS refuses each other sender, and its reply says why. It answers
 only on the inbox of the user of the credential, and answers nothing to a
 request with no credential.
 
+The controller that moves writes the record of the rotation to the key of the
+other controller itself. Its `cluster` reconciler does this after the install of
+the controller on the other host gives the key of that controller. The record
+has the mark `move`, and the current key signs the mark with the record. The
+audit entry `key.move` has the fingerprint of the key. The controller that moves
+does not switch, because it does not have the private key. The controller on the
+other host writes the switch, with the rules of a rotation: when each admitted
+agent that reported within the grace period has its key, or when that period
+ends. After the switch, the controller that moved writes no record. It starts no
+rotation of its key or of the certificate of NATS, and
+`osapi client pki key rotate` and `osapi client pki nats rotate` give a 409 that
+tells to rotate on the other host. It continues to operate, and reads the state.
+
 `osapi client pki key get` (`GET /api/pki/key`) shows the rotation: the current
 key, the next key, when the controller switches at the latest, and each agent
 that the switch waits for, with `has_next`. `agent get` shows the

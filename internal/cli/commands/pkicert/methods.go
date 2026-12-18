@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
+	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -145,13 +146,16 @@ func rotateNATS(
 	}
 	defer closeKV()
 	ns := d.Config.Controller.NATS.Namespace
+	state := bus.StateKV(ns, d.Config.NATS.State).Bucket
 	status, err := certrotation.New(certrotation.Config{
 		KV:      kv,
-		Bucket:  bus.StateKV(ns, d.Config.NATS.State).Bucket,
+		Bucket:  state,
 		Serials: bus.ReconcileKV(ns, d.Config.NATS.Reconcile).Bucket,
 		Keys:    keys,
 		Source:  src,
 		Served:  d.Served,
+		// A controller that moved to another host rotates nothing here.
+		Moved: keyrotation.New(keyrotation.Config{KV: kv, Bucket: state, Keys: keys}).Moved,
 	}).Start(ctx)
 	if err != nil {
 		return RotateOutput{}, err

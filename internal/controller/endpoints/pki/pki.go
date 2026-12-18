@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 )
 
 // Group is the pki group's definition. The routes, the spec, the CLI
@@ -181,7 +182,11 @@ var Group = endpoint.Register(endpoint.Define(
 				"for the whole grace period needs a new admission.").
 		Example("").
 		Check("client pki key get", "", "next", "{out.next}").
-		Prints(sampleRotationStarted),
+		Prints(sampleRotationStarted).
+		Errors(endpoint.Conflict(
+			keyrotation.ErrMoved,
+			"The controller moved to another host: rotate the key there.",
+		)),
 	endpoint.Get[CertRotationInput, CertRotation]("natscertrotation").
 		Handle(NATSCertRotation).
 		Sub("nats").
@@ -229,5 +234,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(endpoint.Conflict(
 			certrotation.ErrOperatorCert,
 			"The NATS server serves a certificate of the operator's cert_file: replace that file.",
+		), endpoint.Conflict(
+			certrotation.ErrMoved,
+			"The controller moved to another host: rotate the certificate there.",
 		)),
 ))

@@ -54,6 +54,9 @@ const (
 	key    = pki.ControllerKeyStateKey
 )
 
+// errTimeout is a read or a write of the bucket that fails.
+var errTimeout = errors.New("timeout")
+
 type KeyRotationPublicTestSuite struct {
 	suite.Suite
 
@@ -160,6 +163,19 @@ func (s *KeyRotationPublicTestSuite) rotating(
 	return rec
 }
 
+// moving is a record of the move of the controller to next, the key of a
+// controller on another host, that the current key signed.
+func (s *KeyRotationPublicTestSuite) moving(
+	next ed25519.PublicKey,
+) pki.ControllerKeyRecord {
+	rec := pki.ControllerKeyRecord{
+		Serial: 1, Current: s.keys.PublicKey(), Next: next, StartedAt: s.now, Move: true,
+	}
+	rec.Sign(s.keys.PrivateKey())
+
+	return rec
+}
+
 // halfway stops a switch to next between its renames, as at a crash, and
 // starts the controller again: it signs with next's private key, and gives
 // the current public key.
@@ -239,6 +255,18 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 				s.Equal(s.now.Add(time.Hour), st.SwitchBy)
 				s.Equal([]keyrotation.Agent{{MachineID: "m-1", Hostname: "web-01"}}, st.Agents)
 			},
+		},
+		{
+			name: "after a move to another host, it starts nothing: ErrMoved",
+			setup: func() {
+				newPub, newPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 2, Current: newPub, Previous: s.keys.PublicKey(),
+				}
+				rec.Sign(newPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+			wantErr: "this controller moved to another host",
 		},
 		{
 			name: "after a switch whose record did not write, it writes it, then starts from it",
@@ -667,6 +695,75 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			},
 		},
 		{
+			name: "the controller that started a move does not switch it: the new one does",
+			setup: func() {
+				other, _ := s.foreign()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.moving(other), 2), nil)
+			},
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Equal(old, s.keys.PublicKey())
+			},
+		},
+		{
+			name: "the new controller of a move waits until each agent has its key",
+			setup: func() {
+				oldPub, oldPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 1, Current: oldPub, Next: s.keys.PublicKey(), StartedAt: s.now,
+					Move: true,
+				}
+				rec.Sign(oldPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.agents("")
+			},
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Equal(old, s.keys.PublicKey())
+			},
+		},
+		{
+			name: "the new controller of a move writes the switch when each agent has its key",
+			setup: func() {
+				oldPub, oldPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 1, Current: oldPub, Next: s.keys.PublicKey(), StartedAt: s.now,
+					Move: true,
+				}
+				rec.Sign(oldPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.agents(s.keys.Fingerprint())
+				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+						var done pki.ControllerKeyRecord
+						s.Require().NoError(json.Unmarshal(data, &done))
+						s.True(done.SignedBy(s.keys.PublicKey()))
+						s.Equal(oldPub, ed25519.PublicKey(done.Previous))
+						s.False(done.Rotating())
+
+						return 3, nil
+					})
+			},
+			wantSwitched: true,
+			validateFunc: func(_ ed25519.PublicKey) {
+				s.Require().Len(s.entries, 1)
+				s.Equal("key.rotate", s.entries[0].Action)
+			},
+		},
+		{
+			name: "the new controller of a move that cannot read the agents waits",
+			setup: func() {
+				oldPub, oldPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 1, Current: oldPub, Next: s.keys.PublicKey(), StartedAt: s.now,
+					Move: true,
+				}
+				rec.Sign(oldPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.admitted.EXPECT().List(gomock.Any()).Return(nil, errors.New("no NATS"))
+			},
+			wantErr: "no NATS",
+		},
+		{
 			name: "it switches when the audit entry does not write: the switch is done",
 			setup: func() {
 				next := s.next()
@@ -1064,6 +1161,25 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 			wantErr: "finish the switch to the next controller key: ",
 		},
 		{
+			name: "a move to this controller's key waits at the start for the agents",
+			setup: func() ed25519.PublicKey {
+				oldPub, oldPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 1, Current: oldPub, Next: s.keys.PublicKey(), StartedAt: s.now,
+					Move: true,
+				}
+				rec.Sign(oldPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.agents("")
+
+				return nil
+			},
+			validateFunc: func(_ ed25519.PublicKey) {
+				s.Nil(s.keys.PreviousControllerPublicKey())
+				s.Empty(s.entries)
+			},
+		},
+		{
 			name: "a record that does not read",
 			setup: func() ed25519.PublicKey {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, errors.New("timeout"))
@@ -1086,6 +1202,187 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 			}
 			s.Require().NoError(err)
 			tc.validateFunc(want)
+		})
+	}
+}
+
+func (s *KeyRotationPublicTestSuite) TestStartMove() {
+	tests := []struct {
+		name         string
+		setup        func() ed25519.PublicKey
+		wantErr      error
+		validateFunc func(next ed25519.PublicKey, st keyrotation.Status)
+	}{
+		{
+			name: "with no record, it writes the move to the key of the other host, which it audits",
+			setup: func() ed25519.PublicKey {
+				next, _ := s.foreign()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().KVCreate(gomock.Any(), bucket, key, gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+						var rec pki.ControllerKeyRecord
+						s.Require().NoError(json.Unmarshal(data, &rec))
+						s.True(rec.SignedBy(s.keys.PublicKey()))
+						s.True(rec.Move)
+						s.Equal(next, ed25519.PublicKey(rec.Next))
+
+						return 1, nil
+					})
+				s.agents("")
+
+				return next
+			},
+			validateFunc: func(next ed25519.PublicKey, st keyrotation.Status) {
+				s.Equal(pki.FingerprintOf(next), st.Next)
+				s.Require().Len(s.entries, 1)
+				s.Equal("key.move", s.entries[0].Action)
+				s.Equal("next="+pki.FingerprintOf(next), s.entries[0].RequestSummary)
+			},
+		},
+		{
+			name: "a move to the same key that started is not started again",
+			setup: func() ed25519.PublicKey {
+				next, _ := s.foreign()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.moving(next), 2), nil)
+				s.agents("")
+
+				return next
+			},
+			validateFunc: func(next ed25519.PublicKey, st keyrotation.Status) {
+				s.Equal(pki.FingerprintOf(next), st.Next)
+				s.Empty(s.entries)
+			},
+		},
+		{
+			name: "a rotation to another key is ErrRotating",
+			setup: func() ed25519.PublicKey {
+				other, _ := s.foreign()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.rotating(other), 2), nil)
+				next, _ := s.foreign()
+
+				return next
+			},
+			wantErr: keyrotation.ErrRotating,
+		},
+		{
+			name: "a record that does not read is the error",
+			setup: func() ed25519.PublicKey {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, errTimeout)
+				next, _ := s.foreign()
+
+				return next
+			},
+			wantErr: errTimeout,
+		},
+		{
+			name: "a record that does not write is the error",
+			setup: func() ed25519.PublicKey {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
+				s.kv.EXPECT().KVCreate(gomock.Any(), bucket, key, gomock.Any()).
+					Return(uint64(0), errTimeout)
+				next, _ := s.foreign()
+
+				return next
+			},
+			wantErr: errTimeout,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			next := tc.setup()
+			st, err := s.rotation().StartMove(context.Background(), next)
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			tc.validateFunc(next, st)
+		})
+	}
+}
+
+func (s *KeyRotationPublicTestSuite) TestMoved() {
+	tests := []struct {
+		name    string
+		setup   func()
+		want    bool
+		wantErr error
+	}{
+		{
+			name: "after a move, the switch names this controller's key as the previous one",
+			setup: func() {
+				newPub, newPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 2, Current: newPub, Previous: s.keys.PublicKey(),
+				}
+				rec.Sign(newPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+			want: true,
+		},
+		{
+			name: "after a later rotation, the switch names this controller's key as retired",
+			setup: func() {
+				newPub, newPriv := s.foreign()
+				prev, _ := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 4, Current: newPub, Previous: prev,
+					Retired: []pki.RetiredKey{{Key: s.keys.PublicKey(), RetiredAt: s.now}},
+				}
+				rec.Sign(newPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 4), nil)
+			},
+			want: true,
+		},
+		{
+			name: "a record that this controller's key heads is not a move",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.rotating(nil), 1), nil)
+			},
+		},
+		{
+			name: "a record that its current key did not sign is not a move",
+			setup: func() {
+				newPub, _ := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 2, Current: newPub, Previous: s.keys.PublicKey(),
+				}
+				rec.Sign(s.keys.PrivateKey())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+		},
+		{
+			name: "a switch of another controller that does not name this key is not a move",
+			setup: func() {
+				newPub, newPriv := s.foreign()
+				rec := pki.ControllerKeyRecord{Serial: 2, Current: newPub}
+				rec.Sign(newPriv)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+		},
+		{
+			name: "a record that does not read is the error",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, errTimeout)
+			},
+			wantErr: errTimeout,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.SetupTest()
+			tc.setup()
+			got, err := s.rotation().Moved(context.Background())
+
+			s.ErrorIs(err, tc.wantErr)
+			s.Equal(tc.want, got)
 		})
 	}
 }

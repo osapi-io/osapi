@@ -30,6 +30,7 @@ package keyrotation
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -68,6 +69,15 @@ type Seen interface {
 	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 	AgentsLastSeen(ctx context.Context) (map[string]time.Time, error)
 }
+
+// ErrRotating is a move of the controller while a rotation to another key
+// is in progress: the move starts after its switch.
+var ErrRotating = errors.New("a rotation of the controller's key is in progress")
+
+// ErrMoved is a rotation that a controller starts after it moved to
+// another host: the controller there signs the records now.
+var ErrMoved = errors.New("this controller moved to another host: the controller there " +
+	"rotates its key")
 
 // DefaultRetiredKeyLifetime is how long a retired controller key verifies
 // the records that it signed when controller.pki.retired_key_lifetime is

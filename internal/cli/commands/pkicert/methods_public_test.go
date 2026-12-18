@@ -358,6 +358,9 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 				s.Require().NoError(err)
 				ctrl := gomock.NewController(s.T())
 				kv := mocks.NewMockKV(ctrl)
+				// The controller did not move: it has no record of its key.
+				kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.ControllerKeyStateKey).
+					Return(nil, jetstream.ErrKeyNotFound)
 				kv.EXPECT().KVGet(gomock.Any(), "osapi-agent-state", pki.NATSCertStateKey).
 					Return(nil, jetstream.ErrKeyNotFound)
 				var rec pki.CertRecord

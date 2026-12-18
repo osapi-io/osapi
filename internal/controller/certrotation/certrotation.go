@@ -21,6 +21,7 @@
 package certrotation
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -218,6 +219,9 @@ func (r *Rotation) Start(
 	if !r.cfg.Source.SelfSigned {
 		return Status{}, ErrOperatorCert
 	}
+	if moved, err := r.moved(ctx); err != nil || moved {
+		return Status{}, cmp.Or(err, ErrMoved)
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rec, revision, err := r.read(ctx)
@@ -357,6 +361,9 @@ func (r *Rotation) waitingFor(
 func (r *Rotation) Step(
 	ctx context.Context,
 ) (bool, error) {
+	if moved, err := r.moved(ctx); err != nil || moved {
+		return false, err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	rec, revision, err := r.read(ctx)
@@ -376,6 +383,18 @@ func (r *Rotation) Step(
 	}
 
 	return false, nil
+}
+
+// moved is whether this controller moved to another host, as Config.Moved
+// tells.
+func (r *Rotation) moved(
+	ctx context.Context,
+) (bool, error) {
+	if r.cfg.Moved == nil {
+		return false, nil
+	}
+
+	return r.cfg.Moved(ctx)
 }
 
 // accept takes the offer of NATS for the request rec, only when the key of

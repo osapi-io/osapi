@@ -265,7 +265,10 @@ func startEnrollment(
 		Admitted: watcher,
 		Seen:     conn.Jobs,
 		Grace:    grace,
-		Logger:   log,
+		// A controller that moved to another host signs no record of the
+		// certificate: the controller there does.
+		Moved:  rotation.Moved,
+		Logger: log,
 	})
 
 	return enrollment{watcher: watcher, rotation: rotation, certs: certs, revoker: revoker}, nil

@@ -66,6 +66,34 @@ func (s *ControllerKeyPublicTestSuite) TestRecord() {
 			wantRotates: true,
 		},
 		{
+			name: "a move that its key signed verifies, and one whose mark was dropped does not",
+			record: func() pki.ControllerKeyRecord {
+				r := pki.ControllerKeyRecord{
+					Serial: 3, Current: pub, Next: nextPub, StartedAt: started, Move: true,
+				}
+				r.Sign(priv)
+				r.Move = false
+
+				return r
+			},
+			key:         pub,
+			wantRotates: true,
+		},
+		{
+			name: "a move that its key signed verifies",
+			record: func() pki.ControllerKeyRecord {
+				r := pki.ControllerKeyRecord{
+					Serial: 3, Current: pub, Next: nextPub, StartedAt: started, Move: true,
+				}
+				r.Sign(priv)
+
+				return r
+			},
+			key:         pub,
+			wantSigned:  true,
+			wantRotates: true,
+		},
+		{
 			name:        "another key does not verify it",
 			record:      signed,
 			key:         otherPub,

@@ -2600,6 +2600,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Forbidden - Insufficient permissions
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'The controller moved to another host: rotate the key there.'
         "500":
           content:
             application/json:
@@ -2684,7 +2690,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'The NATS server serves a certificate of the operator''s cert_file: replace that file.'
+          description: 'The controller moved to another host: rotate the certificate there.'
         "500":
           content:
             application/json:

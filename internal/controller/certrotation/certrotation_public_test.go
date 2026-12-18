@@ -81,6 +81,8 @@ type CertRotationPublicTestSuite struct {
 	serialErr      error
 	serialWriteErr error
 	// serialRaw, when set, is the value of the key of the serial, and
+	// moved is whether this controller moved to another host, or nil.
+	moved func(ctx context.Context) (bool, error)
 	// onServed runs at each read of the certificate that NATS serves.
 	serialRaw []byte
 	onServed  func()
@@ -91,6 +93,7 @@ func TestCertRotationPublicTestSuite(t *testing.T) {
 }
 
 func (s *CertRotationPublicTestSuite) SetupTest() {
+	s.moved = nil
 	s.ctrl = gomock.NewController(s.T())
 	s.kv = mocks.NewMockKV(s.ctrl)
 	s.admitted = mocks.NewMockAdmitted(s.ctrl)
@@ -162,7 +165,7 @@ func (s *CertRotationPublicTestSuite) rotation(
 
 			return s.served, s.servedErr
 		},
-		Grace: time.Hour, Now: func() time.Time { return s.now },
+		Grace: time.Hour, Now: func() time.Time { return s.now }, Moved: s.moved,
 	}
 	if !bare {
 		cfg.Admitted, cfg.Seen = s.admitted, s.seen
@@ -328,6 +331,24 @@ func (s *CertRotationPublicTestSuite) TestStart() {
 		setup        func()
 		validateFunc func(certrotation.Status, error)
 	}{
+		{
+			name: "when this controller moved to another host, it writes nothing: ErrMoved",
+			setup: func() {
+				s.moved = func(context.Context) (bool, error) { return true, nil }
+			},
+			validateFunc: func(_ certrotation.Status, err error) {
+				s.ErrorIs(err, certrotation.ErrMoved)
+			},
+		},
+		{
+			name: "when the record of a move does not read, it is the error",
+			setup: func() {
+				s.moved = func(context.Context) (bool, error) { return false, errors.New("timeout") }
+			},
+			validateFunc: func(_ certrotation.Status, err error) {
+				s.ErrorContains(err, "timeout")
+			},
+		},
 		{
 			name: "when no rotation is in progress, it writes the request for the certificate that NATS serves",
 			setup: func() {
@@ -531,6 +552,25 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		setup        func()
 		validateFunc func(switched bool, err error)
 	}{
+		{
+			name: "when this controller moved to another host, it reads and writes nothing",
+			setup: func() {
+				s.moved = func(context.Context) (bool, error) { return true, nil }
+			},
+			validateFunc: func(switched bool, err error) {
+				s.Require().NoError(err)
+				s.False(switched)
+			},
+		},
+		{
+			name: "when the record of a move does not read, it is the error",
+			setup: func() {
+				s.moved = func(context.Context) (bool, error) { return false, errors.New("timeout") }
+			},
+			validateFunc: func(_ bool, err error) {
+				s.ErrorContains(err, "timeout")
+			},
+		},
 		{
 			name:  "with no rotation, it does nothing",
 			setup: s.noRecord,

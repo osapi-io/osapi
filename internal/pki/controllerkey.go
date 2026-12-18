@@ -62,6 +62,10 @@ type ControllerKeyRecord struct {
 	StartedAt time.Time `json:"started_at,omitzero"`
 	// SwitchedAt is when the last switch was.
 	SwitchedAt time.Time `json:"switched_at,omitzero"`
+	// Move is a rotation to the key of a controller on another host, which
+	// holds its private key and writes the switch: the move of the
+	// controller.
+	Move bool `json:"move,omitempty"`
 	// Signature is the Ed25519 signature of the record by its signer.
 	Signature []byte `json:"signature"`
 }
@@ -103,6 +107,10 @@ func (r ControllerKeyRecord) signed() []byte {
 	for _, k := range r.Retired {
 		b.WriteString("\nretired=" + base64.StdEncoding.EncodeToString(k.Key) +
 			"@" + stamp(k.RetiredAt))
+	}
+	// Only a move has the line, so each other record signs as before.
+	if r.Move {
+		b.WriteString("\nmove=true")
 	}
 
 	return []byte(b.String())

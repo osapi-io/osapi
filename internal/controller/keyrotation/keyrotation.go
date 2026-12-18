@@ -150,6 +150,13 @@ func (r *Rotation) Load(
 		}
 		r.cfg.Keys.SetRetiredControllerKeys(rec.Retired, r.cfg.RetiredKeyLifetime)
 	case r.unwritten(rec):
+		// A move waits for the agents: a later Step writes it.
+		if rec.Move {
+			if ready, err := r.ready(ctx, rec); err != nil || !ready {
+				return err
+			}
+		}
+
 		return r.finish(ctx, rec, revision)
 	}
 
@@ -225,6 +232,9 @@ func (r *Rotation) Start(
 		if rec, revision, err = r.read(ctx); err != nil {
 			return Status{}, err
 		}
+	}
+	if r.moved(rec) {
+		return Status{}, ErrMoved
 	}
 	rec = r.trusted(rec)
 	if !rec.Rotating() {
@@ -347,9 +357,16 @@ func (r *Rotation) Step(
 		return false, err
 	}
 	if r.unwritten(rec) {
-		// The keys moved at an earlier step, and its record did not write.
-		// The current key does not verify the record now, so each step
-		// writes it until it is written.
+		// The keys moved at an earlier step, and its record did not write,
+		// or a controller on another host moved this controller's key in
+		// as its next one. The current key does not verify the record now,
+		// so each step writes it, when the agents are ready, until it is
+		// written.
+		if rec.Move {
+			if ready, err := r.ready(ctx, rec); err != nil || !ready {
+				return false, err
+			}
+		}
 		if err := r.finish(ctx, rec, revision); err != nil {
 			return false, err
 		}
@@ -357,19 +374,13 @@ func (r *Rotation) Step(
 		return true, nil
 	}
 	rec = r.trusted(rec)
-	if !rec.Rotating() {
+	// The next key of a move is the key of the controller on another host,
+	// which holds its private key and writes the switch.
+	if !rec.Rotating() || rec.Move {
 		return false, nil
 	}
-	if r.cfg.Now().Before(rec.StartedAt.Add(r.cfg.Grace)) {
-		agents, err := r.waitingFor(ctx, pki.FingerprintOf(rec.Next))
-		if err != nil {
-			return false, err
-		}
-		for _, a := range agents {
-			if !a.HasNext {
-				return false, nil
-			}
-		}
+	if ready, err := r.ready(ctx, rec); err != nil || !ready {
+		return false, err
 	}
 	next, err := r.cfg.Keys.Next(ctx)
 	if err != nil {
@@ -397,6 +408,107 @@ func (r *Rotation) Step(
 	return true, nil
 }
 
+// ready is whether the switch from rec can happen: each admitted agent that
+// reported within the grace period has the next key, or the grace period
+// ended.
+func (r *Rotation) ready(
+	ctx context.Context,
+	rec pki.ControllerKeyRecord,
+) (bool, error) {
+	if !r.cfg.Now().Before(rec.StartedAt.Add(r.cfg.Grace)) {
+		return true, nil
+	}
+	agents, err := r.waitingFor(ctx, pki.FingerprintOf(rec.Next))
+	if err != nil {
+		return false, err
+	}
+	for _, a := range agents {
+		if !a.HasNext {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
+// StartMove starts the move of the controller to next, the key of a
+// controller on another host, which holds its private key: the record that
+// the current key signs gives next to NATS and to the agents, as at a
+// rotation. That controller writes the switch when the agents are ready,
+// and this one then writes no record. A move to next that started is not
+// started again, and a rotation to another key is ErrRotating.
+func (r *Rotation) StartMove(
+	ctx context.Context,
+	next ed25519.PublicKey,
+) (Status, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	rec, revision, err := r.read(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	rec = r.trusted(rec)
+	switch {
+	case rec.Rotating() && bytes.Equal(rec.Next, next):
+		return r.status(ctx, rec)
+	case rec.Rotating():
+		return Status{}, fmt.Errorf("%w: to %s", ErrRotating, pki.FingerprintOf(rec.Next))
+	}
+	rec = pki.ControllerKeyRecord{
+		Serial:     rec.Serial + 1,
+		Current:    r.cfg.Keys.PublicKey(),
+		Next:       next,
+		Previous:   rec.Previous,
+		Retired:    r.unexpired(rec.Retired),
+		StartedAt:  r.cfg.Now().UTC(),
+		SwitchedAt: rec.SwitchedAt,
+		Move:       true,
+	}
+	if err := r.write(ctx, rec, r.cfg.Keys.PrivateKey(), revision); err != nil {
+		return Status{}, err
+	}
+	r.cfg.Logger.Info("started the move of the controller to the key of another host",
+		slog.String("next", pki.FingerprintOf(next)))
+	r.record(ctx, "key.move", "next="+pki.FingerprintOf(next))
+
+	return r.status(ctx, rec)
+}
+
+// Moved is whether this controller moved: the record is the switch to the
+// key of another controller, which signed it, and names this controller's
+// key as its previous or a retired key. Such a controller writes no record.
+func (r *Rotation) Moved(
+	ctx context.Context,
+) (bool, error) {
+	rec, _, err := r.read(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return r.moved(rec), nil
+}
+
+// moved is whether rec is a switch of another controller that names this
+// controller's key as its previous or a retired key, as Moved tells.
+func (r *Rotation) moved(
+	rec pki.ControllerKeyRecord,
+) bool {
+	pub := r.cfg.Keys.PublicKey()
+	if bytes.Equal(rec.Current, pub) || !rec.SignedBy(rec.Current) {
+		return false
+	}
+	if bytes.Equal(rec.Previous, pub) {
+		return true
+	}
+	for _, k := range rec.Retired {
+		if bytes.Equal(k.Key, pub) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // writeSwitch writes the record of the switch to rec's next key, which is
 // the controller's key now, and which signs it.
 func (r *Rotation) writeSwitch(
@@ -417,27 +529,28 @@ func (r *Rotation) writeSwitch(
 	r.cfg.Logger.Info("switched to the next controller key",
 		slog.String("controller_key", pki.FingerprintOf(done.Current)),
 		slog.String("previous", pki.FingerprintOf(done.Previous)))
-	r.record(ctx, "previous="+pki.FingerprintOf(done.Previous)+
+	r.record(ctx, "key.rotate", "previous="+pki.FingerprintOf(done.Previous)+
 		" controller_key="+pki.FingerprintOf(done.Current))
 
 	return nil
 }
 
-// record writes the audit entry of a switch, with the fingerprints of the
-// keys in summary and never a key. An entry that does not write is logged:
-// the switch is done.
+// record writes the audit entry action of a switch or of the start of a
+// move, with the fingerprints of the keys in summary and never a key. An
+// entry that does not write is logged: the change is done.
 func (r *Rotation) record(
 	ctx context.Context,
+	action string,
 	summary string,
 ) {
 	if r.cfg.Audit == nil {
 		return
 	}
-	entry := audit.Change(ctx, audit.ActorSystem, "controller", "key.rotate", "controller",
+	entry := audit.Change(ctx, audit.ActorSystem, "controller", action, "controller",
 		http.StatusOK, summary)
 	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
 		r.cfg.Logger.Warn("failed to write an audit entry",
-			slog.String("action", "key.rotate"), slog.String("error", err.Error()))
+			slog.String("action", action), slog.String("error", err.Error()))
 	}
 }
 
