@@ -257,8 +257,10 @@ var agentPerms = map[Access][]string{
 		"lnk_file (getattr read)",
 		"sock_file (getattr)",
 	},
+	// A rename of a directory is a write of it: the confirm of a pending
+	// change renames its snapshot directory.
 	Write: {
-		"dir (getattr open read search write add_name remove_name create rmdir setattr)",
+		"dir (getattr open read search write add_name remove_name create rmdir setattr rename)",
 		"file (getattr open read write append create unlink rename link setattr lock map)",
 	},
 	Run: {"file (getattr open read execute execute_no_trans map)"},
