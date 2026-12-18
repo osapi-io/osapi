@@ -608,6 +608,36 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 			want:   "/usr/share/netplan/netplan.script ix,",
 		},
 		{
+			name:   "AppArmor: uname runs the uutils file that its link names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "uname"),
+			want:   "/usr/lib/cargo/bin/coreutils/uname ix,",
+		},
+		{
+			name:   "AppArmor: uname runs gnuuname, the file that its link names with coreutils-from-gnu",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "uname"),
+			want:   "/usr/bin/gnuuname ix,",
+		},
+		{
+			name:   "AppArmor: id runs the uutils file that its link names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "id"),
+			want:   "/usr/lib/cargo/bin/coreutils/id ix,",
+		},
+		{
+			name:   "AppArmor: id runs gnuid, the file that its link names with coreutils-from-gnu",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "id"),
+			want:   "/usr/bin/gnuid ix,",
+		},
+		{
+			name:   "AppArmor: df runs gnudf, the file that its link names",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Run, "df"),
+			want:   "/usr/bin/gnudf ix,",
+		},
+		{
 			name:   "AppArmor: the proc of the agent",
 			render: securitypolicy.AppArmorAgent,
 			rules:  rule(securitypolicy.Read, "/proc/self/status"),
