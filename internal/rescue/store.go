@@ -421,6 +421,12 @@ func (s *Store) Confirm(
 			if _, statErr := s.fs.Stat(s.path(job, rolledBackName)); statErr == nil {
 				return Change{}, nil, ErrRolledBack
 			}
+			// Only a snapshot that is not there is ErrNotPending. A rename that
+			// the host refuses fails the confirm, so the controller does not
+			// take the change as confirmed.
+			if !errors.Is(err, fs.ErrNotExist) {
+				return Change{}, nil, fmt.Errorf("keep the snapshot of %s: %w", job, err)
+			}
 
 			return Change{}, nil, ErrNotPending
 		}
