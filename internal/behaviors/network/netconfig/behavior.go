@@ -29,8 +29,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/rescue"
@@ -94,7 +92,7 @@ func keyfile(
 	groups string,
 ) string {
 	return "[connection]\nid=osapi-" + name + "\nuuid=" +
-		uuid.NewSHA1(uuid.Nil, []byte("osapi-"+name)).String() + "\ntype=" + typ +
+		profileUUID("osapi-"+name).String() + "\ntype=" + typ +
 		"\ninterface-name=" + name + "\nautoconnect-priority=999\n\n" + groups
 }
 

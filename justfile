@@ -208,7 +208,7 @@ behavior-cover-check:
 # ones. internal/bus/server does not pass yet: nats-server picks its own
 # GCM nonce for an encrypted JetStream store (osapi#1549). Add a package
 # here when it passes.
-go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal/secret/vault/natsvault/ ./internal/authtoken/ ./internal/cli/commands/pkicert/ ./internal/pki/ ./internal/job/... ./internal/controller/admission/... ./internal/controller/endpoints/agent/ ./internal/controller/endpoints/admission/ ./internal/natsauth/ ./internal/natsjwt/... ./internal/natscallout/... ./internal/natsrevoke/ ./internal/bus/ ./internal/agent/ ./internal/cli/commands/join/"
+go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal/secret/vault/natsvault/ ./internal/authtoken/ ./internal/cli/commands/pkicert/ ./internal/pki/ ./internal/job/... ./internal/controller/admission/... ./internal/controller/endpoints/agent/ ./internal/controller/endpoints/admission/ ./internal/natsauth/ ./internal/natsjwt/... ./internal/natscallout/... ./internal/natsrevoke/ ./internal/bus/ ./internal/agent/ ./internal/cli/commands/join/ ./internal/behaviors/network/netconfig/"
 
 go-fips-test:
     GODEBUG=fips140=only go test {{ go_fips_packages }}
