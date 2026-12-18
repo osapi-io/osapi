@@ -36,6 +36,9 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
+	_ "github.com/osapi-io/osapi/internal/behaviors/all"
+	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -102,6 +105,21 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 			validateFunc: func(got string) {
 				s.NotContains(got, "marker")
 				s.Contains(got, "(22 bytes, sha256 ")
+			},
+		},
+		{
+			name: "a plaintext value under a map of the keys of a config is redacted",
+			body: `{"managed":true,"agent_keys":{"agent.nats.auth.password":"marker"},` +
+				`"nats_keys":{"nats.server.auth.password":"marker"},` +
+				`"controller_keys":{"controller.client.security.bearer_token":"marker"}}`,
+			contentType: "application/json",
+			validateFunc: func(got string) {
+				s.NotContains(got, "marker")
+				s.Contains(got, `"managed":true`)
+				// The names of the keys stay: they say what the request set.
+				s.Contains(got, `"agent.nats.auth.password":"[redacted]"`)
+				s.Contains(got, `"nats.server.auth.password":"[redacted]"`)
+				s.Contains(got, `"controller.client.security.bearer_token":"[redacted]"`)
 			},
 		},
 		{
@@ -418,8 +436,6 @@ func (s *SummaryPublicTestSuite) TestEverySensitiveLookingRequestFieldIsHandled(
 	specs := s.specFiles()
 	s.NotEmpty(specs, "found no OpenAPI specifications to check")
 
-	denied := audit.SensitiveFields()
-
 	type finding struct{ spec, field string }
 
 	var unhandled []finding
@@ -430,7 +446,7 @@ func (s *SummaryPublicTestSuite) TestEverySensitiveLookingRequestFieldIsHandled(
 				continue
 			}
 
-			if denied[strings.ToLower(field)] {
+			if redacted(field) {
 				continue
 			}
 
@@ -446,8 +462,8 @@ func (s *SummaryPublicTestSuite) TestEverySensitiveLookingRequestFieldIsHandled(
 		s.Failf("unhandled sensitive-looking request field",
 			"%s declares a request body field %q, which looks like it carries a "+
 				"credential and is neither redacted nor recorded as reviewed.\n\n"+
-				"If it does carry a secret, add it to sensitiveFields in "+
-				"internal/audit/summary.go.\n"+
+				"If it does carry a secret, give it the type secret.Value, or "+
+				"add it to sensitiveFields in internal/audit/summary.go.\n"+
 				"If it does not, add it to reviewedNonSensitive in this file, with "+
 				"the reason.",
 			f.spec, f.field)
@@ -458,15 +474,13 @@ func (s *SummaryPublicTestSuite) TestEverySensitiveLookingRequestFieldIsHandled(
 // for. Without this, a guard that matched nothing would pass exactly as a
 // working one does.
 func (s *SummaryPublicTestSuite) TestTheGuardWouldCatchANewField() {
-	denied := audit.SensitiveFields()
-
 	for _, field := range []string{
-		"api_key", "passphrase", "credentials", "bearer", "auth_token",
+		"api_key", "db_passphrase", "credentials", "bearer", "auth_token",
 		"client_secret", "refresh_token",
 	} {
 		s.True(sensitiveLooking.MatchString(field),
 			"%q should read as sensitive to the guard", field)
-		s.False(denied[field], "%q is not redacted today", field)
+		s.False(redacted(field), "%q is not redacted today", field)
 		s.NotContains(reviewedNonSensitive, field,
 			"%q is not a reviewed exception, so the guard would fail on it", field)
 	}
@@ -481,6 +495,16 @@ func (s *SummaryPublicTestSuite) TestEveryDeniedFieldIsStillLowercase() {
 			"sensitiveFields key %q can never match, the lookup lowercases first",
 			field)
 	}
+}
+
+// redacted reports whether Summarize redacts a request field by its name:
+// the fixed list, or a secret.Value field of a behavior or an endpoint group
+// that this test registers through the all packages, as the controller does.
+func redacted(
+	field string,
+) bool {
+	return audit.SensitiveFields()[strings.ToLower(field)] ||
+		behavior.SecretFields()[field] || endpoint.SecretFields()[field]
 }
 
 // specFiles returns the full specification of the API, which has the

@@ -61,6 +61,13 @@ var sensitiveFields = map[string]bool{
 	"stdin":         true,
 	"content":       true,
 	"authorization": true,
+	// The keys of the config of each component of the install behavior,
+	// whose values can hold a plaintext credential before KeyProblems
+	// refuses it. They are not secret.Value, which would resolve each
+	// reference that the config keeps.
+	"nats_keys":       true,
+	"controller_keys": true,
+	"agent_keys":      true,
 }
 
 // SensitiveFields are the names of the fixed denylist: the names whose
