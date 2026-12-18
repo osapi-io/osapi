@@ -144,6 +144,7 @@ func newControllerAPI() *controllerAPI {
 		if kind == "cluster" || kind == "file" {
 			code, body := a.store(r, kind, name)
 			w.WriteHeader(code)
+			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
 
 			return
@@ -199,14 +200,17 @@ func (a *controllerAPI) store(
 
 		return http.StatusOK, map[string]any{"revision": a.rev, "spec": a.spec}
 	case "PUT cluster":
+		//nolint:errcheck // a revision that is not a number is 0, which a row sends on purpose
 		rev, _ := strconv.Atoi(r.FormValue("revision"))
 		if a.conflicts > 0 || rev != a.rev {
 			a.conflicts--
 
 			return http.StatusConflict, map[string]string{"error": "the spec changed"}
 		}
+		//nolint:errcheck // the client of the test sends the file
 		f, _, _ := r.FormFile("file")
 		a.spec = clusterspec.Spec{}
+		//nolint:errcheck // the file of the test is a spec
 		_ = json.NewDecoder(f).Decode(&a.spec)
 		a.rev++
 
@@ -222,7 +226,9 @@ func (a *controllerAPI) store(
 	if name == "" {
 		name = r.FormValue("name")
 	}
+	//nolint:errcheck // the client of the test sends the file
 	f, _, _ := r.FormFile("file")
+	//nolint:errcheck // a file of the test reads
 	data, _ := io.ReadAll(f)
 	a.files[name] = string(data)
 

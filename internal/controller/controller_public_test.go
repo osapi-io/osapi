@@ -326,7 +326,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						return false
 					}
 					var rec pki.ControllerKeyRecord
-					_ = json.Unmarshal(entry.Value(), &rec)
+					s.Require().NoError(json.Unmarshal(entry.Value(), &rec))
 
 					return !rec.Rotating() && pki.FingerprintOf(rec.Current) == nextFP
 				}, 5*time.Second, 50*time.Millisecond)
@@ -351,9 +351,12 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			name: "when the join is in operator mode serves renewals",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
-				cfg.Controller.Join.Account, _ = acct.PublicKey()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
+				cfg.Controller.Join.Account, err = acct.PublicKey()
+				s.Require().NoError(err)
 				cfg.Controller.Join.SigningKeyFile = filepath.Join(s.T().TempDir(), "signing.nk")
 				s.Require().NoError(os.WriteFile(cfg.Controller.Join.SigningKeyFile, seed, 0o600))
 				return cfg
@@ -363,8 +366,10 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			name: "when the join is through a server's auth callout serves it",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
 				cfg.Controller.Join.Callout.IssuerKeyFile = filepath.Join(
 					s.T().TempDir(),
 					"issuer.nk",

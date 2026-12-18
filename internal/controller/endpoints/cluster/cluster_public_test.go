@@ -61,6 +61,7 @@ func (s *ClusterPublicTestSuite) SetupSubTest() {
 func token(
 	role types.Role,
 ) string {
+	//nolint:errcheck // the signing key of the tests is valid
 	t, _ := authtoken.New().Generate(signingKey, []types.Role{role}, "test", nil, nil)
 
 	return t
@@ -75,9 +76,12 @@ func form(
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
 	if revision != "" {
+		//nolint:errcheck // a write to a bytes.Buffer does not fail
 		_ = w.WriteField("revision", revision)
 	}
+	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	part, _ := w.CreateFormFile("file", "cluster.yaml")
+	//nolint:errcheck // a write to a bytes.Buffer does not fail
 	_, _ = part.Write([]byte(spec))
 	_ = w.Close()
 

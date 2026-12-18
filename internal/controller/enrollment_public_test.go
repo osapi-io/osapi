@@ -101,10 +101,14 @@ func (s *EnrollmentPublicTestSuite) issuerFile(
 }
 
 func (s *EnrollmentPublicTestSuite) TestCalloutService() {
-	acct, _ := nkeys.CreateAccount()
-	acctSeed, _ := acct.Seed()
-	user, _ := nkeys.CreateUser()
-	userSeed, _ := user.Seed()
+	acct, err := nkeys.CreateAccount()
+	s.Require().NoError(err)
+	acctSeed, err := acct.Seed()
+	s.Require().NoError(err)
+	user, err := nkeys.CreateUser()
+	s.Require().NoError(err)
+	userSeed, err := user.Seed()
+	s.Require().NoError(err)
 	tests := []struct {
 		name    string
 		file    func() string
@@ -168,8 +172,10 @@ func (s *EnrollmentPublicTestSuite) TestJoinGivesNoUser() {
 		{
 			name: "when the callout decides each connection, a join gives no user, and nothing renews",
 			validateFunc: func() {
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
 				var cfg config.Config
 				cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
 				user, mint, err := controller.ExportJoinAgentUser(cfg, "osapi")
@@ -203,8 +209,10 @@ func (s *EnrollmentPublicTestSuite) TestCalloutConnectFails() {
 					},
 				)
 				cfg := startServer(s.T())
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
 				cfg.Controller.Join.Callout.IssuerKeyFile = s.issuerFile(seed)
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
@@ -241,9 +249,12 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 		{
 			name: "operator mode mints a JWT for the agent's own key",
 			validateFunc: func() {
-				acct, _ := nkeys.CreateAccount()
-				acctPub, _ := acct.PublicKey()
-				seed, _ := acct.Seed()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				acctPub, err := acct.PublicKey()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
 				file := filepath.Join(s.T().TempDir(), "signing.nk")
 				s.Require().NoError(os.WriteFile(file, seed, 0o600))
 				var cfg config.Config
@@ -253,8 +264,10 @@ func (s *EnrollmentPublicTestSuite) TestJoinAgentUser() {
 				user, _, err := controller.ExportJoinAgentUser(cfg, "osapi")
 				s.Require().NoError(err)
 
-				kp, _ := nkeys.CreateUser()
-				pub, _ := kp.PublicKey()
+				kp, err := nkeys.CreateUser()
+				s.Require().NoError(err)
+				pub, err := kp.PublicKey()
+				s.Require().NoError(err)
 				got, err := user(pki.JoinRequest{MachineID: "m-1", NATSUserKey: pub})
 				s.Require().NoError(err)
 				uc, err := jwt.DecodeUserClaims(got.JWT)
@@ -303,7 +316,8 @@ func (s *EnrollmentPublicTestSuite) seedFile(
 	if newKey != nil {
 		kp, err := newKey()
 		s.Require().NoError(err)
-		data, _ = kp.Seed()
+		data, err = kp.Seed()
+		s.Require().NoError(err)
 	}
 	f := filepath.Join(s.T().TempDir(), "operator-signing.nk")
 	s.Require().NoError(os.WriteFile(f, data, 0o600))
@@ -379,8 +393,10 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 			defer nc.Close()
 			enrollment := bus.EnrollmentKV("test", cfg.NATS.Enrollment)
 			s.Require().NoError(nc.KVCreateOrUpdate(ctx, enrollment))
-			user, _ := nkeys.CreateUser()
-			userPub, _ := user.PublicKey()
+			user, err := nkeys.CreateUser()
+			s.Require().NoError(err)
+			userPub, err := user.PublicKey()
+			s.Require().NoError(err)
 			_, err = nc.KVPut(ctx, enrollment.Bucket, "natsrevoked."+userPub,
 				[]byte(strconv.FormatInt(time.Now().Add(-2*time.Hour).Unix(), 10)))
 			s.Require().NoError(err)
@@ -403,7 +419,8 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 				job.ApplyNamespaceToInfraName("test", cfg.NATS.Audit.Stream),
 				job.ApplyNamespaceToSubjects("test", cfg.NATS.Audit.Subject))
 			s.Eventually(func() bool {
-				entries, _, _ := log.List(ctx, 100, 0)
+				entries, _, err := log.List(ctx, 100, 0)
+				s.Require().NoError(err)
 				for _, e := range entries {
 					if e.Action == "nats.revocation.remove" && e.Target == userPub {
 						return true

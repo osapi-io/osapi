@@ -469,6 +469,7 @@ func (r *runner) reconcile(
 	delete(r.fresh, key)
 	r.mu.Unlock()
 	var err error
+	//nolint:errcheck // End returns err, which reconcile does not return
 	defer func() { _ = opspan.End(span, err) }()
 	var res Result
 	res, err = r.def.handle(ctx, r.deps, Request{Key: key, def: r.def, env: r.m.env})
@@ -520,6 +521,7 @@ func (r *runner) reconcile(
 		delete(r.forgotten, key)
 		r.mu.Unlock()
 	}
+	//nolint:errcheck // a result always marshals
 	data, _ := json.Marshal(out)
 	if _, werr := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
 		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
@@ -593,6 +595,7 @@ func (r *runner) writeStatus(
 		st.Queue = r.q.length()
 	}
 	r.mu.Unlock()
+	//nolint:errcheck // a status always marshals
 	data, _ := json.Marshal(st)
 	if _, err := r.m.cfg.KV.KVPut(
 		ctx,

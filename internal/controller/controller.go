@@ -97,6 +97,7 @@ func New(
 	}
 
 	namespace := cfg.Controller.NATS.Namespace
+	//nolint:errcheck // the config check refuses a bad job_timeout
 	timeout, _ := time.ParseDuration(cfg.Controller.API.JobTimeout)
 
 	conn, err := jobclient.Connect(

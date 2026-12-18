@@ -263,6 +263,7 @@ func statusOf(
 	m *reconciler.Manager,
 	name string,
 ) reconciler.Status {
+	//nolint:errcheck // each definition that the test names has a status
 	got, _ := m.Get(context.Background(), name)
 
 	return got.Status
@@ -903,9 +904,11 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				defer cancel()
 				go func() {
 					for n := 0; ctx.Err() == nil; n++ {
+						//nolint:errcheck // a map of strings and an int always marshals
 						data, _ := json.Marshal(
 							map[string]any{"holder": "other", "host": "controller-09", "count": n},
 						)
+						//nolint:errcheck // the next pass of the loop puts the lease again
 						_, _ = nc.KVPut(ctx, reconcileBucket, "lease.web", data)
 						time.Sleep(10 * time.Millisecond)
 					}
