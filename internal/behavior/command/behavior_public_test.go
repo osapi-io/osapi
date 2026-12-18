@@ -173,30 +173,66 @@ type secretsIn struct {
 
 func (s *BehaviorcmdPublicTestSuite) TestArgs() {
 	type tool string
+	// tagsRead is the items that a --tags StringSlice reads from args.
+	tagsRead := func(args []string) []string {
+		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
+		flags.StringSlice("tags", nil, "")
+		s.Require().NoError(flags.Parse(args))
+
+		return clicommand.List(flags, "tags")
+	}
 	tests := []struct {
-		name string
-		in   any
-		want []string
+		name         string
+		in           any
+		validateFunc func(args []string)
 	}{
-		{name: "when there is no input, there are no arguments"},
+		{
+			name:         "when there is no input, there are no arguments",
+			validateFunc: func(args []string) { s.Nil(args) },
+		},
 		{
 			name: "when a list is of a named string type, it is the flag once each",
 			in: struct {
 				Tags []tool `json:"tags"`
 			}{Tags: []tool{"claude", "codex"}},
-			want: []string{"--tags", "claude", "--tags", "codex"},
+			validateFunc: func(args []string) {
+				s.Equal([]string{"--tags", "claude", "--tags", "codex"}, args)
+			},
 		},
 		{
 			name: "when fields are zero or no flag holds them, they are left out, and a list is the flag once each",
 			in:   input{Key: "k", Count: 2, Tags: []string{"a", "b"}, Ratio: 0.5, Big: 9},
-			want: []string{"--key", "k", "--count", "2", "--tags", "a", "--tags", "b"},
+			validateFunc: func(args []string) {
+				s.Equal([]string{"--key", "k", "--count", "2", "--tags", "a", "--tags", "b"}, args)
+			},
+		},
+		{
+			name: "when an item of a list is empty or has a comma, a quote or a line break, it is in quotes, as the flag reads one item",
+			in:   input{Tags: []string{"", "a,b", `say "hi"`, "a\nb"}},
+			validateFunc: func(args []string) {
+				s.Equal([]string{
+					"--tags", `""`, "--tags", `"a,b"`,
+					"--tags", `"say ""hi"""`, "--tags", "\"a\nb\"",
+				}, args)
+				s.Equal([]string{"", "a,b", `say "hi"`, "a\nb"}, tagsRead(args))
+			},
+		},
+		{
+			name: "when the one item of a list is empty, it is in quotes, as the flag reads one empty item",
+			in:   input{Tags: []string{""}},
+			validateFunc: func(args []string) {
+				s.Equal([]string{"--tags", `""`}, args)
+				s.Equal([]string{""}, tagsRead(args))
+			},
 		},
 		{
 			name: "when a field is a map, it is one flag for each key, in order",
 			in: struct {
 				Vars map[string]string `json:"vars"`
 			}{Vars: map[string]string{"b": "2", "a": "1"}},
-			want: []string{"--vars", "a=1", "--vars", "b=2"},
+			validateFunc: func(args []string) {
+				s.Equal([]string{"--vars", "a=1", "--vars", "b=2"}, args)
+			},
 		},
 		{
 			name: "when a field is a secret, it is its reference, or - for a value, which standard input gives",
@@ -205,16 +241,18 @@ func (s *BehaviorcmdPublicTestSuite) TestArgs() {
 				Token:    "secret://default/token",
 				Env:      map[string]secret.Value{"B": "b", "A": "secret://default/a"},
 			},
-			want: []string{
-				"--password", "-", "--token", "secret://default/token",
-				"--env", "A=secret://default/a", "--env", "B=-",
+			validateFunc: func(args []string) {
+				s.Equal([]string{
+					"--password", "-", "--token", "secret://default/token",
+					"--env", "A=secret://default/a", "--env", "B=-",
+				}, args)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			s.Equal(tc.want, command.Args(tc.in))
+			tc.validateFunc(command.Args(tc.in))
 		})
 	}
 }

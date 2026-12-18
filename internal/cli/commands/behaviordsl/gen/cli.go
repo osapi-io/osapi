@@ -98,7 +98,7 @@ var behaviorCreateCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		description, _ := cmd.Flags().GetString("description")
 		packageFlag, _ := cmd.Flags().GetString("package")
-		requires, _ := cmd.Flags().GetStringSlice("requires")
+		requires := clicommand.List(cmd.Flags(), "requires")
 		root, _ := cmd.Flags().GetString("root")
 
 		return clicommand.Run(cmd, behaviordsl.Group, "create", behaviordsl.CreateInput{Name: name, Description: description, Package: packageFlag, Requires: requires, Root: root})

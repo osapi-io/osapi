@@ -61,7 +61,7 @@ var userCreateCmd = &cobra.Command{
 		gid, _ := cmd.Flags().GetInt("gid")
 		home, _ := cmd.Flags().GetString("home")
 		shell, _ := cmd.Flags().GetString("shell")
-		groups, _ := cmd.Flags().GetStringSlice("groups")
+		groups := clicommand.List(cmd.Flags(), "groups")
 		system, _ := cmd.Flags().GetBool("system")
 		noHome, _ := cmd.Flags().GetBool("no-home")
 		password, _ := cmd.Flags().GetString("password")
@@ -89,7 +89,7 @@ var userUpdateCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		shell, _ := cmd.Flags().GetString("shell")
 		home, _ := cmd.Flags().GetString("home")
-		groups, _ := cmd.Flags().GetStringSlice("groups")
+		groups := clicommand.List(cmd.Flags(), "groups")
 		lock, _ := cmd.Flags().GetString("lock")
 
 		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: UserUpdateRequest{Shell: shell, Home: home, Groups: groups, Lock: types.Lock(lock)}})

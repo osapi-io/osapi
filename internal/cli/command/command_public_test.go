@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/area"
@@ -134,6 +135,49 @@ func (s *CommandPublicTestSuite) TestStrings() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			s.Equal(tt.want, command.Strings[types.Role](tt.values))
+		})
+	}
+}
+
+func (s *CommandPublicTestSuite) TestList() {
+	tests := []struct {
+		name         string
+		args         []string
+		flag         string
+		validateFunc func(got []string)
+	}{
+		{
+			name: "when the one item is empty, the list has it",
+			args: []string{"--tags", `""`}, flag: "tags",
+			validateFunc: func(got []string) { s.Equal([]string{""}, got) },
+		},
+		{
+			name: "when the flag is given once each and with commas, the list has each item",
+			args: []string{"--tags", "a,b", "--tags", "c"}, flag: "tags",
+			validateFunc: func(got []string) { s.Equal([]string{"a", "b", "c"}, got) },
+		},
+		{
+			name: "when the flag is not given, the list is empty", flag: "tags",
+			validateFunc: func(got []string) { s.Equal([]string{}, got) },
+		},
+		{
+			name: "when the flag is not a list, the list is empty", flag: "name",
+			validateFunc: func(got []string) { s.Equal([]string{}, got) },
+		},
+		{
+			name: "when there is no flag, the list is empty", flag: "missing",
+			validateFunc: func(got []string) { s.Equal([]string{}, got) },
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
+			flags.StringSlice("tags", nil, "")
+			flags.String("name", "", "")
+			s.Require().NoError(flags.Parse(tt.args))
+
+			tt.validateFunc(command.List(flags, tt.flag))
 		})
 	}
 }

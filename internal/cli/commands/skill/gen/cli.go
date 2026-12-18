@@ -44,7 +44,7 @@ var skillInstallCmd = &cobra.Command{
 	Long:        "The command writes the skills in this binary for each `--tool`. It also\nwrites a short section, with links to the skills, in the instructions file\nof that tool: `CLAUDE.md` or `AGENTS.md`. It does not change text outside\nthe osapi section.\n\nRun it again after you upgrade osapi. It writes the skills again to agree\nwith the binary. It removes the files that an older version installed.\nThus the agent does not read a skill about operations that the binary does\nnot have now.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		path, _ := cmd.Flags().GetString("path")
-		tools, _ := cmd.Flags().GetStringSlice("tool")
+		tools := clicommand.List(cmd.Flags(), "tool")
 
 		return clicommand.Run(cmd, skill.Group, "install", skill.InstallInput{Path: path, Tools: clicommand.Strings[skill.Tool](tools)})
 	},

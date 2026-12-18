@@ -60,15 +60,15 @@ var dockerCreateCmd = &cobra.Command{
 		name, _ := cmd.Flags().GetString("name")
 		image, _ := cmd.Flags().GetString("image")
 		hostName, _ := cmd.Flags().GetString("container-hostname")
-		dns, _ := cmd.Flags().GetStringSlice("dns")
-		command, _ := cmd.Flags().GetStringSlice("command")
+		dns := clicommand.List(cmd.Flags(), "dns")
+		command := clicommand.List(cmd.Flags(), "command")
 		env, _ := cmd.Flags().GetStringToString("env")
 		envValue, ok := clicommand.Secrets(cmd, "env", env)
 		if !ok {
 			return
 		}
-		ports, _ := cmd.Flags().GetStringSlice("ports")
-		volumes, _ := cmd.Flags().GetStringSlice("volumes")
+		ports := clicommand.List(cmd.Flags(), "ports")
+		volumes := clicommand.List(cmd.Flags(), "volumes")
 		autoStart, _ := cmd.Flags().GetBool("auto-start")
 
 		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: DockerCreateRequest{Name: name, Image: image, HostName: hostName, DNS: dns, Command: command, Env: envValue, Ports: ports, Volumes: volumes, AutoStart: autoStart}})
@@ -143,7 +143,7 @@ var dockerExecCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")
-		command, _ := cmd.Flags().GetStringSlice("command")
+		command := clicommand.List(cmd.Flags(), "command")
 		env, _ := cmd.Flags().GetStringToString("env")
 		envValue, ok := clicommand.Secrets(cmd, "env", env)
 		if !ok {

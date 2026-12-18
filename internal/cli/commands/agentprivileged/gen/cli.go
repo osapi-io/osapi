@@ -16,7 +16,7 @@ var privilegedEnableCmd = &cobra.Command{
 	Example:     "  osapi agent privileged enable --name sysctl,hostname",
 	Long:        "Run this as root on the host. It adds each behavior to the enabled list.\nThe broker reads the list at each request, so the change has an effect\nat once. When the behaviors that are enabled now read through a group,\nit adds the group to the agent's unit and restarts the agent.\nosapi dsl behavior privileges get tells what a behavior gets.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		names, _ := cmd.Flags().GetStringSlice("name")
+		names := clicommand.List(cmd.Flags(), "name")
 
 		return clicommand.Run(cmd, agentprivileged.Group, "enable", agentprivileged.NamesInput{Names: names})
 	},
@@ -30,7 +30,7 @@ var privilegedDisableCmd = &cobra.Command{
 	Example:     "  osapi agent privileged disable --name sysctl",
 	Long:        "Run this as root on the host. It removes each behavior from the enabled\nlist. A behavior that a different enabled behavior uses stays granted.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		names, _ := cmd.Flags().GetStringSlice("name")
+		names := clicommand.List(cmd.Flags(), "name")
 
 		return clicommand.Run(cmd, agentprivileged.Group, "disable", agentprivileged.NamesInput{Names: names})
 	},
