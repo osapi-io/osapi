@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -646,6 +647,14 @@ func parseKeyfile(
 // it refuses a profile with a DNS server or a search domain of that family.
 var noDNS = map[string]bool{"disabled": true, methodIgnore: true}
 
+// profileUUID is the UUID of the profile of osapi that has the name: a UUID
+// of version 8 from SHA-256 of the name, as FIPS 140-3 does not approve SHA-1.
+func profileUUID(
+	profileName string,
+) uuid.UUID {
+	return uuid.NewHash(sha256.New(), uuid.Nil, []byte(profileName), 8)
+}
+
 // render is the keyfile of the profile of the interface name: the base, then
 // each part over it. Its UUID comes from its name, so the same parts give the
 // same keyfile. It refuses DNS of a family that the profile does not
@@ -705,7 +714,7 @@ func (p profile) render(
 		&b,
 		"[connection]\nid=%s\nuuid=%s\ntype=%s\ninterface-name=%s\nautoconnect-priority=999\n",
 		profileName,
-		uuid.NewSHA1(uuid.Nil, []byte(profileName)),
+		profileUUID(profileName),
 		cmp.Or(t, "ethernet"),
 		name,
 	)
