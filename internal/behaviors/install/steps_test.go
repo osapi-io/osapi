@@ -250,6 +250,58 @@ func (s *StepsTestSuite) TestInstallStep() {
 	}
 }
 
+func (s *StepsTestSuite) TestPlanStep() {
+	tests := []struct {
+		name         string
+		h            host.Host
+		validateFunc func(Result, error)
+	}{
+		{
+			name: "when the chain does not build, it is the error and nothing is read",
+			h: host.Host{
+				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
+				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+			},
+			validateFunc: func(r Result, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Empty(r.Steps)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(planStep(context.Background(), tc.h, PlanStepInput{}))
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestUninstallStep() {
+	tests := []struct {
+		name         string
+		h            host.Host
+		validateFunc func(Result, error)
+	}{
+		{
+			name: "when the chain does not build, it is the error and nothing is removed",
+			h: host.Host{
+				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
+				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+			},
+			validateFunc: func(r Result, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Empty(r.Steps)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(uninstallStep(context.Background(), tc.h, UninstallStepInput{}))
+		})
+	}
+}
+
 func (s *StepsTestSuite) TestEscalate() {
 	tests := []struct {
 		name     string
