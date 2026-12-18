@@ -23,7 +23,7 @@ var installInstallCmd = &cobra.Command{
 			return nil
 		}
 		url, _ := cmd.Flags().GetString("url")
-		privileged, _ := cmd.Flags().GetStringSlice("privileged")
+		privileged := clicommand.List(cmd.Flags(), "privileged")
 		labels, _ := cmd.Flags().GetStringToString("labels")
 		tracing, _ := cmd.Flags().GetString("tracing")
 		tracingTLS, _ := cmd.Flags().GetBool("tracing-tls")

@@ -135,6 +135,7 @@ command.Column.Render string	checked	from the render tag, which the tag rule che
 command.Config(prefix string)	identity	the section of the config that the group owns, such as controller
 command.Done(flags string)	checked	the flags of an example, which validate checks against the command
 command.GlobalFlag(name string)	identity	a name that the registry, the route or the command path holds
+command.List(name string)	identity	a name that the registry, the route or the command path holds
 command.Define(doc string)	free text	prose for a page or a message
 command.Define(name string)	identity	a name that the registry, the route or the command path holds
 command.Example.Doc string	free text	prose for a page or a message

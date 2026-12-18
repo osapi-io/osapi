@@ -39,8 +39,8 @@ var dnsUpdateCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		interfaceName, _ := cmd.Flags().GetString("interface-name")
-		servers, _ := cmd.Flags().GetStringSlice("servers")
-		searchDomains, _ := cmd.Flags().GetStringSlice("search-domains")
+		servers := clicommand.List(cmd.Flags(), "servers")
+		searchDomains := clicommand.List(cmd.Flags(), "search-domains")
 		overrideDHCP, _ := cmd.Flags().GetBool("override-dhcp")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 

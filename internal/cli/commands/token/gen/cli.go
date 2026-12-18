@@ -16,10 +16,10 @@ var tokenGenerateCmd = &cobra.Command{
 	Args:        cobra.NoArgs,
 	Example:     "  osapi controller token generate --subject user123 --roles=read\n  osapi controller token generate --subject svc@example.com --roles=read \\\n    -p status:read -p health:read\n  osapi controller token generate --subject team-web --roles=operator \\\n    -t group:web -t web-01",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		roles, _ := cmd.Flags().GetStringSlice("roles")
+		roles := clicommand.List(cmd.Flags(), "roles")
 		subject, _ := cmd.Flags().GetString("subject")
-		permissions, _ := cmd.Flags().GetStringSlice("permissions")
-		targets, _ := cmd.Flags().GetStringSlice("targets")
+		permissions := clicommand.List(cmd.Flags(), "permissions")
+		targets := clicommand.List(cmd.Flags(), "targets")
 
 		return clicommand.Run(cmd, token.Group, "generate", token.GenerateInput{Roles: clicommand.Strings[types.Role](roles), Subject: subject, Permissions: permissions, Targets: targets})
 	},

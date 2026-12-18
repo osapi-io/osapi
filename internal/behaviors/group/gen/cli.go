@@ -76,7 +76,7 @@ var groupUpdateCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		name, _ := cmd.Flags().GetString("name")
-		members, _ := cmd.Flags().GetStringSlice("members")
+		members := clicommand.List(cmd.Flags(), "members")
 
 		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: GroupUpdateRequest{Members: members}})
 	},

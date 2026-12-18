@@ -214,7 +214,7 @@ The command fails in these cases:
 | A component that is not one        | `--components web`                                                                                  | enum       |
 | A URL that is not one of HTTP      | `--components controller --url ops.example.com`                                                     | http_url   |
 | A behavior name over 64 characters | `--components agent --privileged aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max        |
-| An empty behavior name             | `--components agent --privileged ''`                                                                | min        |
+| An empty behavior name             | `--components agent --privileged '""'`                                                              | min        |
 
 ## Permission
 

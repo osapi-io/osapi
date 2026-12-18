@@ -21,7 +21,7 @@ var commandExecCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
 		commandFlag, _ := cmd.Flags().GetString("command")
-		args, _ := cmd.Flags().GetStringSlice("args")
+		args := clicommand.List(cmd.Flags(), "args")
 		cwd, _ := cmd.Flags().GetString("cwd")
 		timeout, _ := cmd.Flags().GetInt("timeout")
 

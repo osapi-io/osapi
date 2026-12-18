@@ -30,6 +30,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -292,11 +293,11 @@ func (k sdkCall) args(
 		case argPath:
 			err = setText(v, req.path[a.name])
 		case argQuery:
-			err = setText(v, req.query.Get(a.name))
+			err = setQuery(v, req.query, a.name)
 		case argParams:
 			for _, p := range k.method.OptionalQuery() {
 				if req.query.Has(p.Name) {
-					if err = setText(v.FieldByName(p.GoName), req.query.Get(p.Name)); err != nil {
+					if err = setQuery(v.FieldByName(p.GoName), req.query, p.Name); err != nil {
 						break
 					}
 				}
@@ -362,6 +363,27 @@ func setFile(
 		return err
 	}
 	v.Set(reflect.ValueOf(strings.NewReader(string(data))))
+
+	return nil
+}
+
+// setQuery sets v to the parameter name of q: a list is the parameter once
+// for each item, as ?components=nats&components=agent.
+func setQuery(
+	v reflect.Value,
+	q url.Values,
+	name string,
+) error {
+	if v.Kind() != reflect.Slice {
+		return setText(v, q.Get(name))
+	}
+	list := reflect.MakeSlice(v.Type(), len(q[name]), len(q[name]))
+	for i, s := range q[name] {
+		if err := setText(list.Index(i), s); err != nil {
+			return err
+		}
+	}
+	v.Set(list)
 
 	return nil
 }

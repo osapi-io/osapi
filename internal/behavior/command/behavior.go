@@ -142,10 +142,18 @@ func Args(
 
 			continue
 		}
-		// A list is the flag given once for each value.
+		// A list is the flag given once for each value. A list of strings is
+		// a StringSlice, which reads a value as CSV: an empty item, or one
+		// with a comma, a quote or a line break, goes in quotes, or the flag
+		// drops or splits it.
 		if f.Kind == reflect.Slice {
 			for i := range fv.Len() {
-				args = append(args, "--"+f.Name, fmt.Sprint(fv.Index(i).Interface()))
+				item := fmt.Sprint(fv.Index(i).Interface())
+				if fv.Index(i).Kind() == reflect.String &&
+					(item == "" || strings.ContainsAny(item, ",\"\r\n")) {
+					item = `"` + strings.ReplaceAll(item, `"`, `""`) + `"`
+				}
+				args = append(args, "--"+f.Name, item)
 			}
 
 			continue

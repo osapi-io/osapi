@@ -40,6 +40,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/cli/reference"
@@ -648,6 +649,22 @@ func Strings[T ~string](
 	}
 
 	return out
+}
+
+// List is the items of the list flag name of flags, for a flag of a
+// []string field. GetStringSlice reads the items back through their text,
+// in which one empty item is no item, so --privileged '""' would send none.
+func List(
+	flags *pflag.FlagSet,
+	name string,
+) []string {
+	if f := flags.Lookup(name); f != nil {
+		if list, ok := f.Value.(pflag.SliceValue); ok {
+			return append([]string{}, list.GetSlice()...)
+		}
+	}
+
+	return []string{}
 }
 
 // ReadFile is the content of the local file at path, for a flag of a []byte

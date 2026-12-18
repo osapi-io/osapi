@@ -100,8 +100,13 @@ func Commands(
 			if token.IsKeyword(local) || local == g.GroupName() {
 				local += "Flag"
 			}
-			reads = append(reads, jen.List(jen.Id(local), jen.Id("_")).Op(":=").
-				Id("cmd").Dot("Flags").Call().Dot("Get"+kind).Call(jen.Lit(flag)))
+			read := jen.List(jen.Id(local), jen.Id("_")).Op(":=").
+				Id("cmd").Dot("Flags").Call().Dot("Get" + kind).Call(jen.Lit(flag))
+			if kind == "StringSlice" {
+				read = jen.Id(local).Op(":=").Qual(commandPath, "List").
+					Call(jen.Id("cmd").Dot("Flags").Call(), jen.Lit(flag))
+			}
+			reads = append(reads, read)
 			// Flag help has no period at its end, as cobra's own has none.
 			help := strings.TrimSuffix(fld.Tag.Get("doc"), ".")
 			// A []byte is a file: its flag is the path of a local file, and
