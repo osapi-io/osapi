@@ -283,6 +283,7 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 					From:   "program sshd",
 				},
 				{Access: securitypolicy.Watch, Target: "/etc/sysconfig", From: "program zypper"},
+				{Access: securitypolicy.Write, Target: "/tmp", From: "program apt"},
 				{
 					Access: securitypolicy.Bus,
 					Target: "org.freedesktop.systemd1",
@@ -385,7 +386,7 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			got := securitypolicy.Model(
 				[]*behavior.Behavior{probe("updates"), probe(
 					"a",
-					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "zypper", "apt"),
+					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "apt", "zypper"),
 					behavior.Writes(
 						"/etc/systemd/system/osapi-*.service",
 						"/etc/chrony.conf",

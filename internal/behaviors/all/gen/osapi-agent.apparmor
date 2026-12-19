@@ -120,6 +120,7 @@ profile osapi-agent flags=(attach_disconnected) {
   /sys/kernel/livepatch{,/**} r,
   /sys/module/apparmor/parameters/enabled{,/**} r,
   /sys/module{,/**} r,
+  /tmp{,/**} rwk,
   /usr/bin/gnudf ix,
   /usr/bin/gnuid ix,
   /usr/bin/gnuuname ix,
