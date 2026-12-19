@@ -166,6 +166,9 @@ var programNeeds = map[string][]Rule{
 		{Access: Run, Target: "busctl"},
 		{Access: Run, Target: "networkctl"},
 	},
+	// networkctl of a newer systemd, such as on Ubuntu 26.04, asks
+	// systemd-networkd on its Varlink socket, not on D-Bus.
+	"networkctl": {{Access: Connect, Target: "/run/systemd/netif/io.systemd.Network"}},
 	// nmcli reads the profiles and the devices of NetworkManager.
 	"nmcli":      {{Access: Bus, Target: "org.freedesktop.NetworkManager"}},
 	"resolvectl": {{Access: Bus, Target: "org.freedesktop.resolve1"}},
