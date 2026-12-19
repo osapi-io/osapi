@@ -60,6 +60,11 @@ var (
 		"osapi skill":           true,
 		"osapi sdk":             true,
 	}
+
+	// optionalConfigCmds are the commands, by their path, that run on the
+	// defaults when the config file that -f names is not there: a new cluster
+	// has none. They read a file that is there.
+	optionalConfigCmds = map[string]bool{"osapi cluster apply": true}
 )
 
 // rootCmd represents the base command when called without any subcommands.
@@ -134,8 +139,12 @@ func initConfig() error {
 		return nil
 	}
 
+	load := config.Load
+	if cli.SkipsConfig(rootCmd, os.Args[1:], optionalConfigCmds) {
+		load = config.LoadOptional
+	}
 	file := viper.GetString("osapiFile")
-	if err := config.Load(viper.GetViper(), file, &appConfig); err != nil {
+	if err := load(viper.GetViper(), file, &appConfig); err != nil {
 		return cli.Fatal("invalid config", err, slog.String("osapiFile", file))
 	}
 	// A client on this host trusts the self-signed certificate of a server

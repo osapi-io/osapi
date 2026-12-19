@@ -76,7 +76,8 @@ func Apply(
 	ctx, span := opspan.Root(ctx, tracerName, "cluster.apply")
 	defer func() { err = opspan.End(span, err) }()
 
-	f, err := Load(ctx, d.FS, in.File)
+	path := cmp.Or(in.File, filepath.Join(filepath.Dir(d.File()), defaultFile))
+	f, err := Load(ctx, d.FS, path)
 	if err != nil {
 		return ApplyOutput{}, err
 	}

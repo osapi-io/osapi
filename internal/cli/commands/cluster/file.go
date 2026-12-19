@@ -38,6 +38,10 @@ import (
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
+// defaultFile is the name of the cluster file when --file names none, in the
+// directory of the config file of osapi.
+const defaultFile = "osapi-cluster.yaml"
+
 // Load reads the cluster file at path, and checks it before the command
 // connects to a host: one host has the controller, and NATS with it until
 // osapi-io/osapi#1991 is built, no other host has NATS, each host has an

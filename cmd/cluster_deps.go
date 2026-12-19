@@ -30,6 +30,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/spf13/viper"
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
@@ -73,6 +74,7 @@ func clusterDeps() cluster.Deps {
 
 	return cluster.Deps{
 		FS:   appFs,
+		File: func() string { return viper.GetString("osapiFile") },
 		Home: home,
 		Dial: func(
 			ctx context.Context,

@@ -60,6 +60,29 @@ func Load(
 	if err := read(v, path, c); err != nil {
 		return err
 	}
+
+	return firstProblem(c)
+}
+
+// LoadOptional is Load, but a missing file is the defaults, for a command
+// that a person runs before the file exists, such as osapi cluster apply.
+func LoadOptional(
+	v *viper.Viper,
+	path string,
+	c *Config,
+) error {
+	if _, err := Read(v, path, c); err != nil {
+		return err
+	}
+
+	return firstProblem(c)
+}
+
+// firstProblem is the rules that c breaks, as one error with the rule of the
+// first and the message of each, or nil.
+func firstProblem(
+	c *Config,
+) error {
 	problems := Problems(context.Background(), c)
 	if len(problems) == 0 {
 		return nil

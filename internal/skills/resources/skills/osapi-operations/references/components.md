@@ -64,6 +64,11 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 and the host of the controller last. It needs no controller, and skips a host
 with no osapi.
 
+With no `--file`, apply reads `osapi-cluster.yaml` in the directory of the osapi
+config file, which `-f` or `OSAPI_OSAPIFILE` names: `/etc/osapi` by default. A
+new cluster has no config file yet: apply then runs on the defaults. Reset
+always needs `--file`, as it purges each host of the file.
+
 `url` is where a person reaches the controller. A file with no `url` gets
 `https://<address>:8080`, with the address of the host of the controller. Give
 `url` when a person reaches it at a different name, such as a load balancer.

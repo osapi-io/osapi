@@ -22,6 +22,7 @@ package cmd
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -30,10 +31,12 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/skills"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
@@ -42,8 +45,10 @@ import (
 type RootTestSuite struct {
 	suite.Suite
 
-	// args are the arguments of the process, which a subtest restores.
-	args []string
+	// args are the arguments of the process, and config its config, which a
+	// subtest restores.
+	args   []string
+	config config.Config
 }
 
 func TestRootTestSuite(t *testing.T) {
@@ -72,11 +77,15 @@ func (s *RootTestSuite) TestPatterns() {
 }
 
 func (s *RootTestSuite) SetupSubTest() {
-	s.args = os.Args
+	s.args, s.config = os.Args, appConfig
 }
 
 func (s *RootTestSuite) TearDownSubTest() {
-	os.Args = s.args
+	os.Args, appConfig = s.args, s.config
+	// viper as it is before initConfig: no file of -f, and no key of it.
+	viper.Set("osapiFile", nil)
+	viper.SetConfigType("yaml")
+	s.NoError(viper.ReadConfig(strings.NewReader("")))
 }
 
 // TestSkipConfig: a command that reads no config is matched by its path,
@@ -151,6 +160,65 @@ func (s *RootTestSuite) TestSkipConfig() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			tt.validateFunc()
+		})
+	}
+}
+
+// TestInitConfig: cluster apply runs before the config file exists, and
+// reads one that does. Each other command refuses a file that -f names and
+// that is not there.
+func (s *RootTestSuite) TestInitConfig() {
+	tests := []struct {
+		name string
+		args string
+		// body is the config file, "" for none.
+		body         string
+		validateFunc func(err error)
+	}{
+		{
+			name: "when the command is cluster apply and the file is not there, it runs on the defaults",
+			args: "cluster apply",
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Equal(8080, appConfig.Controller.API.Port)
+				s.False(appConfig.Telemetry.Tracing.Enabled)
+			},
+		},
+		{
+			name: "when the command is cluster apply and the file is there, it reads the tracing",
+			args: "cluster apply",
+			body: "telemetry: {tracing: {enabled: true, exporter: otlp, otlp_endpoint: \"hub.example.com:4317\"}}\n",
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Equal("hub.example.com:4317", appConfig.Telemetry.Tracing.OTLPEndpoint)
+			},
+		},
+		{
+			name: "when the command is cluster reset and the file is not there, it is an error",
+			args: "cluster reset",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, os.ErrNotExist)
+			},
+		},
+		{
+			name: "when the command is client agent list and the file is not there, it is an error",
+			args: "client agent list",
+			validateFunc: func(err error) {
+				s.ErrorIs(err, os.ErrNotExist)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			path := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			if tc.body != "" {
+				s.Require().NoError(os.WriteFile(path, []byte(tc.body), 0o600))
+			}
+			viper.Set("osapiFile", path)
+			os.Args = append([]string{"osapi", "-f", path}, strings.Fields(tc.args)...)
+
+			tc.validateFunc(initConfig())
 		})
 	}
 }

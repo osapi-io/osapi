@@ -2,8 +2,10 @@
 
 Install or update osapi on each host of a cluster file.
 
-Run this on your computer. It reads the cluster file and checks it. A file with
-no url gets https://&lt;address&gt;:8080, with the address of the host of the
+Run this on your computer. It reads the cluster file and checks it. With no
+--file, the file is osapi-cluster.yaml in the directory of the osapi config
+file, and that config file does not need to exist yet. A cluster file with no
+url gets https://&lt;address&gt;:8080, with the address of the host of the
 controller. It connects to each host over SSH as the user of the file, with its
 key and then the keys of the SSH agent at SSH_AUTH_SOCK. With no key in the
 file, it uses only the SSH agent. A key with a passphrase needs the SSH agent.
@@ -46,12 +48,14 @@ osapi cluster apply [flags]
 ## Examples
 
 ```bash
+# With no --file, it reads osapi-cluster.yaml in the directory of the osapi config file
 osapi cluster apply --file osapi-cluster.yaml
 ```
 
 ## Result
 
-The command prints:
+With no --file, it reads osapi-cluster.yaml in the directory of the osapi config
+file:
 
 ```ansi
 $ osapi cluster apply --file osapi-cluster.yaml
@@ -90,9 +94,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Default |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML: url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU (required) |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Default |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU |         |
 
 ## Global flags
 
