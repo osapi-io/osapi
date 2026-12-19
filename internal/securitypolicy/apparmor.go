@@ -77,10 +77,12 @@ func apparmorPath(
 const readProperties = "interface=org.freedesktop.DBus.Properties member={Get,GetAll}"
 
 // busMethods are the methods of each service of D-Bus that the agent calls,
-// past its properties: the status reads of systemctl and the Describe of
-// networkctl. The profile refuses a call that is not here.
+// past its properties: the status reads of systemctl, the Describe of
+// networkctl, and the DNS delegates that resolvectl of systemd 258 and later
+// lists. The profile refuses a call that is not here.
 var busMethods = map[string][]string{
 	"org.freedesktop.network1": {"interface=org.freedesktop.network1.Manager member=Describe"},
+	"org.freedesktop.resolve1": {"interface=org.freedesktop.resolve1.Manager member=ListDelegates"},
 	"org.freedesktop.systemd1": {
 		"interface=org.freedesktop.systemd1.Manager " +
 			"member={GetUnit,GetUnitFileState,ListUnitFiles,ListUnitFilesByPatterns," +

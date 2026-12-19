@@ -677,6 +677,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAgentRules() {
 				"peer=(name=org.freedesktop.systemd1),",
 		},
 		{
+			name:   "AppArmor: resolvectl lists the DNS delegates of resolved",
+			render: securitypolicy.AppArmorAgent,
+			rules:  rule(securitypolicy.Bus, "org.freedesktop.resolve1"),
+			want: "dbus send bus=system interface=org.freedesktop.resolve1.Manager " +
+				"member=ListDelegates peer=(name=org.freedesktop.resolve1),",
+		},
+		{
 			name:   "AppArmor: a port that the agent listens on",
 			render: securitypolicy.AppArmorAgent, rules: rule(securitypolicy.Listen, "tcp"),
 			want: "network inet6 stream,",
