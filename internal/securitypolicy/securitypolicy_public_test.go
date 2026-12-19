@@ -302,6 +302,12 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			want: []securitypolicy.Rule{
 				{Access: securitypolicy.Run, Target: "dpkg", From: "program apt"},
 				{Access: securitypolicy.Read, Target: "/etc/dpkg", From: "program dpkg"},
+				{Access: securitypolicy.Run, Target: "networkctl", From: "program netplan"},
+				{
+					Access: securitypolicy.Connect,
+					Target: "/run/systemd/netif/io.systemd.Network",
+					From:   "program networkctl",
+				},
 			},
 		},
 		{
@@ -386,7 +392,9 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			got := securitypolicy.Model(
 				[]*behavior.Behavior{probe("updates"), probe(
 					"a",
-					behavior.Runs("chronyc", "tracking", "systemctl", "sshd", "apt", "zypper"),
+					behavior.Runs(
+						"chronyc", "tracking", "systemctl", "sshd", "apt", "zypper", "netplan",
+					),
 					behavior.Writes(
 						"/etc/systemd/system/osapi-*.service",
 						"/etc/chrony.conf",
