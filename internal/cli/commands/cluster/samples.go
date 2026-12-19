@@ -25,6 +25,7 @@ var sampleApply = ApplyOutput{
 	URL:      "https://ops.example.com",
 	Token:    "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
 	Revision: 1,
+	Config:   "osapi.yaml",
 	Hosts: []HostResult{
 		{
 			Address: "192.0.2.10", State: HostInstalled,

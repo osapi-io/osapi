@@ -56,6 +56,7 @@ var sensitiveFields = map[string]bool{
 	"passwordhash":  true,
 	"secret":        true,
 	"token":         true,
+	"bearer_token":  true,
 	"private_key":   true,
 	"privatekey":    true,
 	"key_data":      true,

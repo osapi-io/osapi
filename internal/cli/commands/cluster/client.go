@@ -48,7 +48,7 @@ var errPin = errors.New("the certificate of the controller is not the one that i
 // controllerClient is the client of the controller at url, with token.
 // For an https URL, it trusts only the certificate whose fingerprint the
 // host of the controller reports over SSH, which known_hosts checks: the
-// controller's certificate can be self-signed.
+// controller's certificate can be self-signed. controller keeps it as its pin.
 func controllerClient(
 	ctx context.Context,
 	d Deps,
@@ -70,6 +70,7 @@ func controllerClient(
 			return nil, fmt.Errorf("on %s, the certificate of the API: %w",
 				controller.address, errOutput)
 		}
+		controller.pin = cert.Fingerprint
 		t.TLSClientConfig = tlspolicy.Pinned(cert.Fingerprint, errPin)
 	}
 

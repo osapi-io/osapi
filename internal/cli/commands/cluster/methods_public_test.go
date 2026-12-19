@@ -24,11 +24,13 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +41,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
+	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -48,10 +53,17 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 	"golang.org/x/crypto/ssh/agent"
+	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	"github.com/osapi-io/osapi/internal/behaviors/install"
+	// The groups own the defaults of the config, which config.Load checks.
+	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	reconciler "github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
@@ -64,7 +76,9 @@ type MethodsPublicTestSuite struct {
 
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
-	api      *controllerAPI
+	// logger is the default logger, which a subtest restores.
+	logger *slog.Logger
+	api    *controllerAPI
 }
 
 // controllerAPI is the API of the controller of a test, over TLS and over
@@ -249,7 +263,7 @@ func TestMethodsPublicTestSuite(t *testing.T) {
 }
 
 func (s *MethodsPublicTestSuite) SetupTest() {
-	s.previous = otel.GetTracerProvider()
+	s.previous, s.logger = otel.GetTracerProvider(), slog.Default()
 	s.recorder = tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.api = newControllerAPI()
@@ -271,6 +285,10 @@ func (s *MethodsPublicTestSuite) TearDownTest() {
 	s.api.plain.Close()
 }
 
+func (s *MethodsPublicTestSuite) TearDownSubTest() {
+	slog.SetDefault(s.logger)
+}
+
 // clusterFile has the host of the controller and one agent with a label.
 const clusterFile = `url: https://ops.example.com
 ssh: {user: alice, key: ~/.ssh/id_ed25519}
@@ -278,6 +296,31 @@ hosts:
   - {address: 192.0.2.10, roles: [nats, controller, agent]}
   - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
 `
+
+// adminToken is the admin token that the controller of a test makes.
+const adminToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
+
+// cliConfig is the config of the CLI that apply writes beside the cluster
+// file of a test.
+const cliConfig = "/home/alice/osapi.yaml"
+
+// failing is vfs, with each call of fn an error.
+func failing(
+	vfs avfs.VFS,
+	fn avfs.FnVFS,
+) avfs.VFS {
+	out := failfs.New(vfs)
+	//nolint:errcheck // SetFailFunc always returns nil
+	_ = out.SetFailFunc(func(_ avfs.VFSBase, f avfs.FnVFS, _ *failfs.FailParam) error {
+		if f == fn {
+			return errors.New("permission denied")
+		}
+
+		return nil
+	})
+
+	return out
+}
 
 // natsAuth and signedWith are the keys of NATS on a host that osapi
 // install installed, and the record of the build that signed them.
@@ -430,7 +473,7 @@ func (h *fakeHost) run(
 			Stdout: []byte(`{"name":"agent","machine_id":"` + machineID(h.address) + `"}`),
 		}, nil
 	case strings.Contains(cmd, "token generate"):
-		return sshexec.Result{Stdout: []byte(`{"token":"admin-token"}`)}, nil
+		return sshexec.Result{Stdout: []byte(`{"token":"` + adminToken + `"}`)}, nil
 	case strings.Contains(cmd, "join token create"):
 		return sshexec.Result{Stdout: []byte(`{"join":"tls://nats.example.com:4222?token=t"}`)}, nil
 	}
@@ -495,7 +538,7 @@ func (s *MethodsPublicTestSuite) deps(
 		},
 		// The API of the test answers in the place of the URL of the file.
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
-			s.Equal("admin-token", token)
+			s.Equal(adminToken, token)
 			srv := s.api.tls
 			if strings.HasPrefix(url, "http://") {
 				srv = s.api.plain
@@ -509,8 +552,21 @@ func (s *MethodsPublicTestSuite) deps(
 	}
 }
 
+// etc gives d the default config file of osapi, and a cluster file beside it.
+func (s *MethodsPublicTestSuite) etc(
+	d *cluster.Deps,
+) {
+	d.File = func() string { return config.DefaultFile }
+	s.Require().NoError(d.FS.MkdirAll("/etc/osapi", 0o755))
+	s.Require().NoError(d.FS.WriteFile("/etc/osapi/osapi-cluster.yaml", []byte(clusterFile), 0o600))
+}
+
 func (s *MethodsPublicTestSuite) TestApply() {
 	errBoom := errors.New("boom")
+	// apply are the deps of a row that reads the files after the run, and
+	// logs what a row that sets the default logger logged.
+	var apply cluster.Deps
+	var logs bytes.Buffer
 	// gets are the URLs that a row that records them downloaded.
 	var gets []string
 	// opened and closed count the SSH agents of a row that counts them.
@@ -543,7 +599,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal("https://ops.example.com", out.URL)
-				s.Equal("admin-token", out.Token)
+				s.Equal(adminToken, out.Token)
 				s.Equal([]cluster.HostResult{
 					{
 						Address: "192.0.2.10",
@@ -591,7 +647,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(attrs, "osapi.host=192.0.2.11")
 				s.Contains(attrs, "osapi.exit_code=1")
 				s.NotContains(strings.Join(attrs, " "), "token=t")
-				s.NotContains(strings.Join(attrs, " "), "admin-token")
+				s.NotContains(strings.Join(attrs, " "), adminToken)
 			},
 		},
 		{
@@ -651,6 +707,288 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Require().NotNil(write)
 				s.Equal(root.SpanContext().SpanID(), write.Parent().SpanID())
 				s.Contains(write.Attributes(), attribute.Int("osapi.cluster.revision", 1))
+			},
+		},
+		{
+			name: "when the run is done, the config of the CLI has the URL, the pin and the token, and loads",
+			edit: func(d *cluster.Deps) { apply = *d },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cliConfig, out.Config)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Equal("controller:\n  client:\n    url: https://ops.example.com\n"+
+					"    tls:\n      fingerprint: "+s.api.fingerprint+"\n"+
+					"    security:\n      bearer_token: "+adminToken+"\n", string(data))
+				info, err := apply.FS.Stat(cliConfig)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+				entries, err := apply.FS.ReadDir("/home/alice")
+				s.Require().NoError(err)
+				for _, e := range entries {
+					s.NotContains(e.Name(), "osapi.yaml.")
+				}
+
+				path := s.T().TempDir() + "/osapi.yaml"
+				s.Require().NoError(os.WriteFile(path, data, 0o600))
+				var c config.Config
+				s.Require().NoError(config.Load(viper.New(), path, &c))
+				s.Equal("https://ops.example.com", c.Controller.Client.URL)
+				s.Equal(adminToken, c.Controller.Client.Security.BearerToken)
+				// The CLI connects to the controller with the pin of the file.
+				pin, err := c.Controller.Client.TLS.Config()
+				s.Require().NoError(err)
+				conn, err := tls.Dial("tcp", s.api.tls.Listener.Addr().String(), pin)
+				s.Require().NoError(err)
+				s.NoError(conn.Close())
+			},
+		},
+		{
+			name: "when the config of the CLI is written, the token is in no span, no log and no audit summary",
+			edit: func(d *cluster.Deps) {
+				apply = *d
+				slog.SetDefault(slog.New(slog.NewTextHandler(&logs,
+					&slog.HandlerOptions{Level: slog.LevelDebug})))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Contains(string(data), adminToken)
+				var doc map[string]any
+				s.Require().NoError(yaml.Unmarshal(data, &doc))
+				body, err := json.Marshal(doc)
+				s.Require().NoError(err)
+				s.Empty(audittest.Leaks(adminToken, []audit.Entry{
+					{RequestSummary: audit.Summarize(body, "application/json", nil)},
+				}, s.recorder.Ended()))
+				s.NotContains(logs.String(), adminToken)
+				var got []attribute.KeyValue
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.client.write" {
+						got = sp.Attributes()
+					}
+				}
+				s.Equal([]attribute.KeyValue{attribute.String("osapi.path", cliConfig)}, got)
+			},
+		},
+		{
+			name: "when there is a config of the CLI, only its three keys change, and its mode is 0600",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte(`# The config of Alice.
+controller:
+  # The production controller.
+  client:
+    url: https://old.example.com # moved
+    tls:
+      fingerprint: "SHA256:00"
+      server_name: ops
+    security:
+      bearer_token: old
+  ui: {enabled: false}
+telemetry:
+  tracing: {enabled: true, exporter: otlp, otlp_endpoint: "hub.example.com:4317"}
+# The end.
+`), 0o644))
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Equal(`# The config of Alice.
+controller:
+  # The production controller.
+  client:
+    url: https://ops.example.com # moved
+    tls:
+      fingerprint: `+s.api.fingerprint+`
+      server_name: ops
+    security:
+      bearer_token: `+adminToken+`
+  ui: {enabled: false}
+telemetry:
+  tracing: {enabled: true, exporter: otlp, otlp_endpoint: "hub.example.com:4317"}
+# The end.
+`, string(data))
+				info, err := apply.FS.Stat(cliConfig)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o600), info.Mode().Perm())
+			},
+		},
+		{
+			name: "when the config of the CLI has only a comment and the URL is http, it keeps the comment and has no pin",
+			file: strings.Replace(clusterFile, "https://", "http://", 1),
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("# Mine."), 0o600))
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Equal("# Mine.\n\ncontroller:\n  client:\n    url: http://ops.example.com\n"+
+					"    security:\n      bearer_token: "+adminToken+"\n", string(data))
+			},
+		},
+		{
+			name: "when a map of the config of the CLI is empty or has capitals, its keys are set in it",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig,
+					[]byte("Controller:\n  client:\n"), 0o600))
+				apply = *d
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.True(strings.HasPrefix(string(data),
+					"Controller:\n  client:\n    url: https://ops.example.com\n"))
+			},
+		},
+		{
+			name: "when the config of the CLI is not YAML, it fails before it connects",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: ["), 0o600))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "parse "+cliConfig)
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name: "when a key of the config of the CLI is not a map, it fails before it connects",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile(cliConfig,
+					[]byte("controller:\n  client: {tls: true}\n"), 0o600))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "line 2 is not a map, so apply cannot set fingerprint in it")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name: "when the config of the CLI cannot be read, it fails before it connects",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.Mkdir(cliConfig, 0o700))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the config of the CLI")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name: "when the directory of the cluster file cannot be written, it fails before it connects",
+			edit: func(d *cluster.Deps) { d.FS = failing(d.FS, avfs.FnCreateTemp) },
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "give --file a cluster file in a directory that you can write")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name: "when the config of the CLI cannot be written at the end, it is the error",
+			edit: func(d *cluster.Deps) { d.FS = failing(d.FS, avfs.FnRename) },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "write the config of the CLI")
+				s.Empty(out.Config)
+			},
+		},
+		{
+			name: "when the config of the CLI breaks during the run, it is the error, and the file stays",
+			edit: func(d *cluster.Deps) {
+				apply = *d
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context,
+					address string,
+					user string,
+					key []byte,
+					ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					s.Require().NoError(apply.FS.WriteFile(cliConfig, []byte("a: ["), 0o600))
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "parse "+cliConfig)
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Equal("a: [", string(data))
+			},
+		},
+		{
+			name: "when the cluster file is osapi.yaml, it is refused, as the config of the CLI would go in it",
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.Rename("/home/alice/cluster.yaml", cliConfig))
+				s.Require().NoError(d.FS.Symlink(cliConfig, "/home/alice/cluster.yaml"))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "give the cluster file another name")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name:   "when this computer has an agent, the directory of its config is refused before it connects",
+			noFlag: true,
+			edit: func(d *cluster.Deps) {
+				s.etc(d)
+				s.Require().NoError(d.FS.MkdirAll("/etc/systemd/system", 0o755))
+				s.Require().NoError(d.FS.WriteFile(install.AgentUnit, nil, 0o644))
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"/etc/osapi/osapi.yaml is the config of the agent of this computer",
+				)
+				s.ErrorContains(err, "give --file a cluster file in another directory")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name:   "when this computer has no agent, the config of the CLI goes in the default directory",
+			noFlag: true,
+			edit:   s.etc,
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("/etc/osapi/osapi.yaml", out.Config)
+			},
+		},
+		{
+			name:   "when the run installs the agent of this computer, its config stays, and the output has the token",
+			noFlag: true,
+			edit: func(d *cluster.Deps) {
+				s.etc(d)
+				s.Require().NoError(d.FS.MkdirAll("/etc/systemd/system", 0o755))
+				apply = *d
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context,
+					address string,
+					user string,
+					key []byte,
+					ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					s.Require().NoError(apply.FS.WriteFile(install.AgentUnit, nil, 0o644))
+					s.Require().NoError(apply.FS.WriteFile(install.AgentConfig,
+						[]byte("agent: {join: x}\n"), 0o640))
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(adminToken, out.Token)
+				s.Equal(1, out.Revision)
+				s.Empty(out.Config)
+				data, err := apply.FS.ReadFile(install.AgentConfig)
+				s.Require().NoError(err)
+				s.Equal("agent: {join: x}\n", string(data))
+				info, err := apply.FS.Stat(install.AgentConfig)
+				s.Require().NoError(err)
+				s.Equal(os.FileMode(0o640), info.Mode().Perm())
 			},
 		},
 		{
@@ -944,7 +1282,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Equal("admin-token", out.Token)
+				s.Equal(adminToken, out.Token)
 				s.Equal(cluster.HostUpdated, out.Hosts[0].State)
 				s.Equal(cluster.HostUpdated, out.Hosts[1].State)
 				ctrl, agent := hosts["192.0.2.10"], hosts["192.0.2.11"]
@@ -1010,7 +1348,7 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(attrs, "osapi.agent=192.0.2.11")
 				s.Contains(attrs, "osapi.changed=true")
 				s.Contains(attrs, "osapi.changed=false")
-				s.NotContains(strings.Join(attrs, " "), "admin-token")
+				s.NotContains(strings.Join(attrs, " "), adminToken)
 			},
 		},
 		{

@@ -116,6 +116,9 @@ controller:
       bearer_token: <the token>
 ```
 
+`osapi cluster apply` writes this config for its own admin token, with the
+fingerprint of the certificate, in `osapi.yaml` beside its cluster file.
+
 Give each person the role that their work needs, not `admin`. `-t group:web`
 limits a token to some hosts. `osapi controller role list` shows each role and
 its permissions. [Authentication](secure/authentication.md) tells how a token is
