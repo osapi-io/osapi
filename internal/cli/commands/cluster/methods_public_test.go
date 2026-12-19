@@ -651,6 +651,17 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
+			name: "when the file has no url, the install, the spec and the output have the address of the controller",
+			file: strings.Replace(clusterFile, "url: https://ops.example.com\n", "", 1),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.10"].got,
+					"sudo -n /usr/local/bin/osapi install --url https://192.0.2.10:8080")
+				s.Equal("https://192.0.2.10:8080", s.api.spec.URL)
+				s.Equal("https://192.0.2.10:8080", out.URL)
+			},
+		},
+		{
 			name: "when the controller has a spec, it writes on its revision",
 			api:  func(a *controllerAPI) { a.rev = 4 },
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {

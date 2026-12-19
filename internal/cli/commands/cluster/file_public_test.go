@@ -38,7 +38,8 @@ func TestFilePublicTestSuite(t *testing.T) {
 }
 
 func (s *FilePublicTestSuite) TestLoad() {
-	const head = "url: https://ops.example.com\nssh: {user: alice, key: /k}\nhosts:\n"
+	const noURL = "ssh: {user: alice, key: /k}\nhosts:\n"
+	const head = "url: https://ops.example.com\n" + noURL
 	tests := []struct {
 		name         string
 		file         string
@@ -49,6 +50,7 @@ func (s *FilePublicTestSuite) TestLoad() {
 			file: clusterFile,
 			validateFunc: func(f cluster.File, err error) {
 				s.Require().NoError(err)
+				s.Equal("https://ops.example.com", f.URL)
 				s.Equal("alice", f.SSH.User)
 				s.Len(f.Hosts, 2)
 				s.Equal(map[string]string{"group": "web"}, f.Hosts[1].Labels)
@@ -110,6 +112,53 @@ func (s *FilePublicTestSuite) TestLoad() {
 				"labels: {a: '1', b: '2', c: '3', d: '4', e: '5', f: '6'}}\n",
 			validateFunc: func(_ cluster.File, err error) {
 				s.ErrorContains(err, "max")
+			},
+		},
+		{
+			name: "when the file has no url, it is https at the name of the host of the controller",
+			file: noURL + "  - {address: b.example.com, roles: [agent]}\n" +
+				"  - {address: a.example.com, roles: [nats, controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://a.example.com:8080", f.URL)
+			},
+		},
+		{
+			name: "when the host of the controller has a port of SSH, the default url does not have it",
+			file: noURL + "  - {address: \"a.example.com:2222\", roles: [nats, controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://a.example.com:8080", f.URL)
+			},
+		},
+		{
+			name: "when the host of the controller has an IPv6 address, the default url has it in brackets",
+			file: noURL + "  - {address: \"2001:db8::10\", roles: [nats, controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://[2001:db8::10]:8080", f.URL)
+			},
+		},
+		{
+			name: "when the host of the controller has an IPv6 address and a port of SSH, the default url has only the address",
+			file: noURL + "  - {address: \"[2001:db8::10]:2222\", roles: [nats, controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://[2001:db8::10]:8080", f.URL)
+			},
+		},
+		{
+			name: "when the url is not one, it is refused",
+			file: "url: ops.example.com\n" + noURL + "  - {address: a, roles: [nats, controller, agent]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "http_url")
+			},
+		},
+		{
+			name: "when the file has no url and no controller, the error is about the controller",
+			file: noURL + "  - {address: a, roles: [agent]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.EqualError(err, "/c.yaml: 0 hosts have the controller: give it to one")
 			},
 		},
 		{

@@ -30,8 +30,10 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[ApplyInput, ApplyOutput]("apply").
 		Short("Install or update osapi on each host of a cluster file").
-		Long("Run this on your computer. It reads the cluster file, checks it, and\n"+
-			"connects to each host over SSH as the user of the file, with its key\n"+
+		Long("Run this on your computer. It reads the cluster file and checks it. A\n"+
+			"file with no url gets https://<address>:8080, with the address of the\n"+
+			"host of the controller. It connects to each host over SSH as the user\n"+
+			"of the file, with its key\n"+
 			"and then the keys of the SSH agent at SSH_AUTH_SOCK. With no key in\n"+
 			"the file, it uses only the SSH agent. A key with a passphrase needs\n"+
 			"the SSH agent. With ssh.jump, it goes through that jump host to each\n"+

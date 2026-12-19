@@ -148,11 +148,7 @@ func ownedBy(
 	info client.AgentInfo,
 	address string,
 ) error {
-	host := address
-	if h, _, err := net.SplitHostPort(address); err == nil {
-		host = h
-	}
-	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	host := hostOf(address)
 	if strings.EqualFold(host, info.Hostname) || strings.EqualFold(host, info.FQDN) {
 		return nil
 	}

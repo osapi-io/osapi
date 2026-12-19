@@ -64,6 +64,10 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 and the host of the controller last. It needs no controller, and skips a host
 with no osapi.
 
+`url` is where a person reaches the controller. A file with no `url` gets
+`https://<address>:8080`, with the address of the host of the controller. Give
+`url` when a person reaches it at a different name, such as a load balancer.
+
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as
 `privileged: [sysctl, hostname]`. `tracing` of the file is where NATS, the
