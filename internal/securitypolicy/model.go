@@ -109,7 +109,9 @@ var programNeeds = map[string][]Rule{
 	// apt reads its config, not the credentials in /etc/apt/auth.conf.d,
 	// its pins, its cache of the packages and the packages that it installed
 	// as a dependency, and runs dpkg for the architecture of the host, with
-	// the tables of dpkg.
+	// the tables of dpkg. With no cache file, apt builds the cache, and
+	// checks the signature of each list in a file of /tmp, which the unit of
+	// the agent keeps private.
 	"apt": {
 		{Access: Read, Target: "/etc/apt/apt.conf"},
 		{Access: Read, Target: "/etc/apt/apt.conf.d"},
@@ -118,6 +120,7 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/var/cache/apt"},
 		{Access: Read, Target: "/var/lib/apt/extended_states"},
 		{Access: Run, Target: "dpkg"},
+		{Access: Write, Target: "/tmp"},
 	},
 	"chronyc":    {{Access: Network, Target: "unix"}},
 	"df":         {{Access: Statfs, Target: "/"}},
