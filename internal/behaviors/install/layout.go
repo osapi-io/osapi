@@ -81,6 +81,7 @@ var AgentFiles = securitypolicy.Agent{
 	Socket:  privileged.Socket,
 	Enabled: privileged.EnabledPath,
 	Rescue:  rescue.RescueDir,
+	Check:   rescue.CheckDir,
 }
 
 // Admin is the group of the admin, which reads the keys of each component.

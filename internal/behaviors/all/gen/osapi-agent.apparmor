@@ -75,6 +75,7 @@ profile osapi-agent flags=(attach_disconnected) {
   /run/mount{,/**} r,
   /run/netns{,/**} r,
   /run/osapi/privileged.sock{,/**} rw,
+  /run/osapi/rescue-check{,/**} r,
   /run/sysctl.d{,/**} r,
   /run/systemd/netif/io.systemd.Network{,/**} rw,
   /run/systemd/netif{,/**} r,
