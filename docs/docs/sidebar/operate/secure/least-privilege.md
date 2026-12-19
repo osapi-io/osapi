@@ -310,7 +310,7 @@ agent. The list comes from what the code declares:
 | The files that each behavior writes, which it reads again     | read                    |
 | What the code of a behavior reads, such as `/etc/sysctl.conf` | read                    |
 | The config and the state of the agent                         | read, write             |
-| The enabled list and the rescues of the broker                | read                    |
+| The enabled list, the rescues and the output of a check       | read                    |
 | The name service and the certificates that TLS trusts         | read                    |
 | The socket of the broker                                      | connect                 |
 | The NATS server, the interfaces of the host and ping          | tcp, udp, netlink, icmp |

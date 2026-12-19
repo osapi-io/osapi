@@ -81,16 +81,18 @@ type Rule struct {
 }
 
 // Agent are the files of the agent that the install makes: its config, its
-// state and the socket of the broker, and the files of the broker that the
-// agent reads: the list of the behaviors that the broker runs, and the
-// records of its rescues. The install gives them, so that this package does
-// not hold a second copy of its paths. An empty path is no rule.
+// state and the socket of the broker, and the files of root that the agent
+// reads: the list of the behaviors that the broker runs, the records of its
+// rescues, and the output of each check of a new config. The install gives
+// them, so that this package does not hold a second copy of its paths. An
+// empty path is no rule.
 type Agent struct {
 	Config  string
 	State   string
 	Socket  string
 	Enabled string
 	Rescue  string
+	Check   string
 }
 
 // The platforms of each policy: SELinux enforces by default on the RHEL
@@ -283,6 +285,7 @@ func Model(
 	add(Read, "/sys/fs/cgroup", "the CPU limit of the unit, which the Go runtime reads")
 	add(Read, agent.Enabled, "the behaviors that the root broker runs")
 	add(Read, agent.Rescue, "the rescues of the root broker")
+	add(Read, agent.Check, "the output of each check of a new config")
 	for _, f := range nameService {
 		add(Read, f, "the name service of the agent and of the programs that it runs")
 	}

@@ -51,6 +51,7 @@ func probe(
 var agent = securitypolicy.Agent{
 	Config: "/etc/osapi/agent.yaml", State: "/var/lib/osapi/agent", Socket: "/run/osapi/root.sock",
 	Enabled: "/etc/osapi/privileged/enabled", Rescue: "/var/lib/osapi/privileged/rescue",
+	Check: "/run/osapi/rescue-check",
 }
 
 func (s *SecurityPolicyPublicTestSuite) TestSELinux() {
@@ -356,7 +357,7 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 			},
 		},
 		{
-			name:     "the agent reads the files of the broker, its name service and its certificates",
+			name:     "the agent reads the files of the broker and of a check, its name service and its certificates",
 			platform: "debian",
 			want: []securitypolicy.Rule{
 				{
@@ -366,6 +367,10 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 				{
 					Access: securitypolicy.Read, Target: "/var/lib/osapi/privileged/rescue",
 					From: "the rescues of the root broker",
+				},
+				{
+					Access: securitypolicy.Read, Target: "/run/osapi/rescue-check",
+					From: "the output of each check of a new config",
 				},
 				{
 					Access: securitypolicy.Read, Target: "/etc/nsswitch.conf",
