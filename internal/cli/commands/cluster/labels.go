@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -101,11 +102,15 @@ func setLabel(
 	defer func() { err = opspan.End(span, err) }()
 	var info client.AgentInfo
 	// The install restarts the controller after a new build: ask again
-	// until it answers.
+	// until it answers. An agent that restarts, as after the reconcile of
+	// the apply before, is not in the registry until it starts.
 	if err := wait(ctx, func() error {
 		r, err := c.Agent.Get(ctx, name)
 		if err == nil {
 			info = r.Data
+		}
+		if missing := new(client.NotFoundError); errors.As(err, &missing) {
+			return err
 		}
 
 		return answered(err)

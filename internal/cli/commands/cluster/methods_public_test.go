@@ -99,6 +99,9 @@ type controllerAPI struct {
 	// unavailable is how many reads of an agent the controller answers
 	// with 503 first, as it does while NATS restarts.
 	unavailable int
+	// missing is how many reads of an agent the controller answers with 404
+	// first, as it does while the agent restarts.
+	missing int
 	// reads counts the reads of an agent.
 	reads int
 	// rev is the revision of the Cluster spec, 0 for none, and spec the
@@ -145,6 +148,9 @@ func newControllerAPI() *controllerAPI {
 			a.reads++
 			if a.reads <= a.unavailable {
 				code = http.StatusServiceUnavailable
+			}
+			if a.reads <= a.missing {
+				code = http.StatusNotFound
 			}
 		}
 		if code != 0 {
@@ -251,7 +257,7 @@ func (a *controllerAPI) reset() {
 	a.puts = map[string]client.AgentSetconfigInput{}
 	a.agents = map[string]client.AgentInfo{}
 	a.status = map[string]int{}
-	a.unavailable, a.reads = 0, 0
+	a.unavailable, a.missing, a.reads = 0, 0, 0
 	a.rev, a.spec, a.conflicts = 0, clusterspec.Spec{}, 0
 	a.unavailableSpec, a.unavailableWrite = 0, 0
 	a.files = map[string]string{}
@@ -1455,7 +1461,7 @@ telemetry:
 			},
 		},
 		{
-			name: "when the controller does not know the agent, it is the error",
+			name: "when the controller never knows the agent, it is the error",
 			hosts: map[string]*fakeHost{
 				"192.0.2.10": {agent: true, sum: thisSum},
 				"192.0.2.11": {agent: true, sum: thisSum},
@@ -1463,7 +1469,19 @@ telemetry:
 			api: func(a *controllerAPI) { a.status["GET agent"] = http.StatusNotFound },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "read the agent 192.0.2.10")
-				s.Equal(1, s.api.reads)
+				s.Equal(3, s.api.reads)
+			},
+		},
+		{
+			name: "when an agent restarts, it waits until the controller knows the agent",
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {agent: true, sum: thisSum},
+				"192.0.2.11": {agent: true, sum: thisSum},
+			},
+			api: func(a *controllerAPI) { a.missing = 2 },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(4, s.api.reads)
 			},
 		},
 		{
