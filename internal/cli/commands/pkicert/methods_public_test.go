@@ -325,6 +325,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 				s.NotEqual(before.Fingerprint, got.Cert.Fingerprint)
 				s.Contains(got.Next, "next handshake")
 				s.Contains(got.Next, "join tokens made from now")
+				s.Contains(got.Next, "controller.client.tls.ca_file")
+				s.Contains(got.Next, "controller.client.tls.fingerprint")
 				s.Require().Len(s.entries, 1)
 				s.Equal("cert.rotate", s.entries[0].Action)
 			},

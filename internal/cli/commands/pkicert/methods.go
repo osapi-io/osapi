@@ -114,7 +114,9 @@ func Rotate(
 	next := "the server serves it at its next handshake"
 	if src.Name == "api" {
 		next += "; join tokens made from now carry its fingerprint, and a client on " +
-			"another host that trusts the old one needs the new one as its ca_file"
+			"another host that trusts the old one needs the new one as " +
+			"controller.client.tls.ca_file, or its fingerprint as " +
+			"controller.client.tls.fingerprint, which osapi cluster apply writes"
 	}
 
 	return RotateOutput{Cert: info, Next: next}, nil
