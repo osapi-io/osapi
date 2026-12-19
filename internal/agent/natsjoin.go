@@ -355,14 +355,12 @@ func joinNow(
 	}
 	switch {
 	case j.scheme == "tls" && j.fingerprint != "":
-		c := tlspolicy.Client()
-		// The fingerprint of the join string, which VerifyConnection checks,
-		// takes the place of the roots.
-		c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection pins the certificate
+		c := tlspolicy.Pinned(j.fingerprint, errFingerprint)
+		verify := c.VerifyConnection
 		c.VerifyConnection = func(cs tls.ConnectionState) error {
 			seen = cs.PeerCertificates
 
-			return verifyPin(j.fingerprint, cs.PeerCertificates)
+			return verify(cs)
 		}
 		opts.TLS = c
 	case j.scheme == "tls":
@@ -524,15 +522,16 @@ func applyJoin(
 	case s.Username != "":
 		n.Auth = config.NATSAuth{Type: "user_pass", Username: s.Username, Password: s.Password}
 	}
-	// A server_name or a ca_file of the agent's own config wins over what
-	// the join saved.
+	// A server_name, a ca_file or a fingerprint of the agent's own config
+	// wins over what the join saved.
 	own := n.TLS
 	n.TLS = config.ClientTLS{}
 	if strings.HasPrefix(s.URLs[0], "tls://") {
 		n.TLS.Enabled = true
 		n.TLS.ServerName = cmp.Or(own.ServerName, s.ServerName)
-		n.TLS.CAFile = own.CAFile
-		if n.TLS.CAFile == "" && s.CA != "" {
+		n.TLS.CAFile, n.TLS.Fingerprint = own.CAFile, own.Fingerprint
+		// With a fingerprint, the connection does not read a ca_file.
+		if n.TLS.CAFile == "" && n.TLS.Fingerprint == "" && s.CA != "" {
 			ca := filepath.Join(cfg.Agent.PKI.KeyDir, natsJoinCA)
 			if err := atomicfile.Write(
 				ctx,

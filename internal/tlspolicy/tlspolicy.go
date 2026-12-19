@@ -24,7 +24,10 @@
 package tlspolicy
 
 import (
+	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"slices"
 
 	"golang.org/x/sys/cpu"
@@ -70,6 +73,37 @@ func Client() *tls.Config {
 		CipherSuites:     slices.Clone(Suites),
 		CurvePreferences: slices.Clone(Groups),
 	}
+}
+
+// Pinned is Client, but it trusts only the server whose certificate has
+// fingerprint, as Fingerprint gives it, in the place of the roots and of the
+// name: the certificate can be self-signed. A server with another certificate,
+// or with none, is the error mismatch.
+func Pinned(
+	fingerprint string,
+	mismatch error,
+) *tls.Config {
+	c := Client()
+	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection pins the certificate
+	c.VerifyConnection = func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 || Fingerprint(cs.PeerCertificates[0]) != fingerprint {
+			return mismatch
+		}
+
+		return nil
+	}
+
+	return c
+}
+
+// Fingerprint is the SHA-256 of cert, SHA256:<hex>, as osapi pki cert get
+// gives it.
+func Fingerprint(
+	cert *x509.Certificate,
+) string {
+	sum := sha256.Sum256(cert.Raw)
+
+	return "SHA256:" + hex.EncodeToString(sum[:])
 }
 
 // Server is the TLS config of a server of osapi: Client's, and a guard for

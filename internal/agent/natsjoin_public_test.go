@@ -540,8 +540,9 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				ca, leaf := issued(s.T(), "hub.example.ts.net")
 				trust(ca)
 				s.cfg.Agent.NATS.TLS = config.ClientTLS{
-					ServerName: "nats.lab",
-					CAFile:     "/etc/osapi/ca.pem",
+					ServerName:  "nats.lab",
+					CAFile:      "/etc/osapi/ca.pem",
+					Fingerprint: "SHA256:00",
 				}
 				tlsJoin([]*x509.Certificate{leaf})
 			},
@@ -549,6 +550,23 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				s.Require().NoError(err)
 				s.Equal("nats.lab", got.Agent.NATS.TLS.ServerName)
 				s.Equal("/etc/osapi/ca.pem", got.Agent.NATS.TLS.CAFile)
+				s.Equal("SHA256:00", got.Agent.NATS.TLS.Fingerprint)
+			},
+		},
+		{
+			name: "when the agent has its own fingerprint it keeps no certificate of the join",
+			setup: func() {
+				trust()
+				s.cfg.Agent.NATS.TLS = config.ClientTLS{Fingerprint: "SHA256:00"}
+				_, leaf := issued(s.T(), "hub.example.ts.net")
+				tlsJoin([]*x509.Certificate{leaf})
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("SHA256:00", got.Agent.NATS.TLS.Fingerprint)
+				s.Empty(got.Agent.NATS.TLS.CAFile)
+				_, err = s.fs.Stat("/pki/nats-join-ca.pem")
+				s.Error(err)
 			},
 		},
 		{

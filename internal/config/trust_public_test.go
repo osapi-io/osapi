@@ -125,6 +125,16 @@ func (s *TrustPublicTestSuite) TestTrustLocal() {
 			validateFunc: cas("/mine/ca.pem", "/var/osapi/pki/tls/nats.crt", "/mine/ca.pem"),
 		},
 		{
+			name:   "a client with a fingerprint is left as it is",
+			config: local,
+			change: func(c *config.Config) {
+				c.Controller.Client.TLS.Fingerprint = "SHA256:00"
+				c.Controller.NATS.TLS.Fingerprint = "SHA256:00"
+				c.Agent.NATS.TLS.Fingerprint = "SHA256:00"
+			},
+			validateFunc: cas("", "", ""),
+		},
+		{
 			name:   "a server with its own certificate is not self-signed",
 			config: local,
 			change: func(c *config.Config) {

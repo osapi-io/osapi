@@ -22,10 +22,6 @@ package cluster
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,37 +70,10 @@ func controllerClient(
 			return nil, fmt.Errorf("on %s, the certificate of the API: %w",
 				controller.address, errOutput)
 		}
-		t.TLSClientConfig = pinned(cert.Fingerprint)
+		t.TLSClientConfig = tlspolicy.Pinned(cert.Fingerprint, errPin)
 	}
 
 	return d.Client(url, token, t), nil
-}
-
-// pinned is the TLS config that trusts only the certificate with
-// fingerprint, SHA256:<hex>, in the place of the roots.
-func pinned(
-	fingerprint string,
-) *tls.Config {
-	c := tlspolicy.Client()
-	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection pins the certificate
-	c.VerifyConnection = func(cs tls.ConnectionState) error {
-		if len(cs.PeerCertificates) == 0 || fingerprintOf(cs.PeerCertificates[0]) != fingerprint {
-			return errPin
-		}
-
-		return nil
-	}
-
-	return c
-}
-
-// fingerprintOf is the fingerprint of cert, as pki cert get gives it.
-func fingerprintOf(
-	cert *x509.Certificate,
-) string {
-	sum := sha256.Sum256(cert.Raw)
-
-	return "SHA256:" + hex.EncodeToString(sum[:])
 }
 
 // waitRun runs the words of a command on host through sh until it exits

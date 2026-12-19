@@ -44,13 +44,24 @@ var errNoCertificate = errors.New("no PEM certificate")
 // no certificate.
 var errNoServerCertificate = errors.New("tls.enabled needs cert_file and key_file")
 
+// errPin is the error of a server whose certificate is not the one of
+// fingerprint. A new certificate of the API makes the pin of a CLI old.
+var errPin = errors.New("the certificate of the server is not the one that tls.fingerprint pins: " +
+	"when the server has a new certificate, the pin is old. For the API of a controller, " +
+	"run osapi cluster apply again")
+
 // Config is the TLS config of a connection with c: the system's roots and
 // ca_file, the client certificate, the server name, and InsecureSkipVerify.
+// With a fingerprint, it trusts only the certificate that has it, and reads
+// neither the roots nor ca_file.
 func (c ClientTLS) Config() (*tls.Config, error) {
 	out := tlspolicy.Client()
-	out.ServerName = c.ServerName
 	out.InsecureSkipVerify = c.InsecureSkipVerify //nolint:gosec // the setting says so, and Warn logs it
-	if c.CAFile != "" {
+	if c.Fingerprint != "" {
+		out = tlspolicy.Pinned(c.Fingerprint, errPin)
+	}
+	out.ServerName = c.ServerName
+	if c.CAFile != "" && c.Fingerprint == "" {
 		pem, err := avfs.ReadFile(hostFS, c.CAFile)
 		if err != nil {
 			return nil, fmt.Errorf("read ca_file: %w", err)
@@ -95,7 +106,7 @@ func (c ClientTLS) CACerts() ([]*x509.Certificate, error) {
 
 // Dial is the TLS config of a connection to hosts that have no scheme to
 // decide, such as one to NATS: nil when c is not enabled, else Config. With a
-// ca_file, it reads the file again at each handshake, and checks the server's
+// ca_file and no fingerprint, it reads the file again at each handshake, and checks the server's
 // chain against it and the name of the server: server_name, or the host that
 // the connection dialed. A connection that reconnects trusts a certificate
 // that the file gained since it connected, such as the next one of a rotation
@@ -107,7 +118,7 @@ func (c ClientTLS) Dial(
 		return nil, nil
 	}
 	out, err := c.Config()
-	if err != nil || c.CAFile == "" || c.InsecureSkipVerify {
+	if err != nil || c.CAFile == "" || c.InsecureSkipVerify || c.Fingerprint != "" {
 		return out, err
 	}
 	file, serverName := c.CAFile, c.ServerName
@@ -209,7 +220,7 @@ func (c ClientTLS) Warn(
 	log *slog.Logger,
 	key string,
 ) {
-	if c.InsecureSkipVerify {
+	if c.InsecureSkipVerify && c.Fingerprint == "" {
 		log.Warn("TLS accepts any certificate: anyone in the path can read and change the traffic",
 			slog.String("setting", key+".insecure_skip_verify"))
 	}

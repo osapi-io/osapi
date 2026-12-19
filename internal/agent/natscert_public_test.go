@@ -56,8 +56,10 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 	}
 
 	tests := []struct {
-		name     string
-		caFile   string
+		name   string
+		caFile string
+		// pin is tls.fingerprint of the agent's own config.
+		pin      string
 		setup    func(a *agent.Agent, priv ed25519.PrivateKey)
 		want     string
 		wantFile []byte
@@ -277,6 +279,21 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			caFile: "/etc/ssl/private-ca.pem",
 			setup:  func(*agent.Agent, ed25519.PrivateKey) {},
 		},
+		{
+			name:   "a fingerprint of the agent's own config is the operator's: next is not reported",
+			caFile: natsCAFile,
+			pin:    pki.CertFingerprint(current),
+			setup: func(_ *agent.Agent, _ ed25519.PrivateKey) {
+				s.Require().NoError(avfs.WriteFile(s.appFs, natsCAFile, current, 0o640))
+			},
+			wantFile: current,
+		},
+		{
+			name:   "a fingerprint and the server's own certificate: next is not reported",
+			caFile: "/nats/tls/nats.crt",
+			pin:    pki.CertFingerprint(current),
+			setup:  func(*agent.Agent, ed25519.PrivateKey) {},
+		},
 	}
 
 	for _, tc := range tests {
@@ -284,7 +301,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			s.SetupTest()
 			cfg := s.appConfig
 			cfg.Agent.PKI.KeyDir = keyDir
-			cfg.Agent.NATS.TLS.CAFile = tc.caFile
+			cfg.Agent.NATS.TLS.CAFile, cfg.Agent.NATS.TLS.Fingerprint = tc.caFile, tc.pin
 			cfg.NATS.Server.KeyDir = "/nats"
 			s.appConfig = cfg
 			a := s.buildAgent()

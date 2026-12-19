@@ -29,7 +29,7 @@ import (
 )
 
 // TrustLocal is c where each client that connects to a server of osapi on
-// this host, with TLS and no ca_file, trusts that server's self-signed
+// this host, with TLS, no ca_file and no fingerprint, trusts that server's self-signed
 // certificate in its key directory: the CLI the API's api.crt, and the
 // controller and the agent the NATS server's nats.crt. A server with its own
 // cert_file, or one on another host, needs ca_file, or the pin of a join
@@ -43,7 +43,8 @@ func TrustLocal(
 	agentLocal := !IsNATSJoin(c.Agent.Join)
 	if u, err := url.Parse(c.Controller.Client.URL); err == nil &&
 		u.Scheme == "https" && isLocal(u.Hostname()) &&
-		c.Controller.Client.TLS.CAFile == "" && c.Controller.API.TLS.CertFile == "" {
+		c.Controller.Client.TLS.CAFile == "" && c.Controller.Client.TLS.Fingerprint == "" &&
+		c.Controller.API.TLS.CertFile == "" {
 		c.Controller.Client.TLS.CAFile, _ = SelfSignedFiles(c.Controller.PKI.KeyDir, "api")
 	}
 	// osapi's NATS server in operator mode with no resolver_file makes its
@@ -80,7 +81,7 @@ func TrustLocal(
 		clients = append(clients, &c.Agent.NATS)
 	}
 	for _, n := range clients {
-		if n.TLS.Enabled && n.TLS.CAFile == "" && allLocal(n.Hosts()) &&
+		if n.TLS.Enabled && n.TLS.CAFile == "" && n.TLS.Fingerprint == "" && allLocal(n.Hosts()) &&
 			c.NATS.Server.TLS.CertFile == "" {
 			n.TLS.CAFile = natsCA
 		}

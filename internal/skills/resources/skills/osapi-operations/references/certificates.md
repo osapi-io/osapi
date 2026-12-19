@@ -97,4 +97,12 @@ osapi client pki nats get --json      # current, next, and each agent's has_next
 
 A rotation of `api` changes the fingerprint that join tokens carry: a token made
 before it no longer joins. A CLI on another host needs the new `api.crt` as
-`controller.client.tls.ca_file`.
+`controller.client.tls.ca_file`, or the new fingerprint as
+`controller.client.tls.fingerprint`.
+
+`controller.client.tls.fingerprint` pins the one certificate that the CLI
+trusts, in place of the roots, of `ca_file` and of the check of the name. It is
+the `fingerprint` of `osapi pki cert get --name api --json` on the controller's
+host, `SHA256:<hex>`. When the API shows another certificate, the CLI sends
+nothing and says that the pin is old: run `osapi cluster apply` again, or write
+the new fingerprint in the config.
