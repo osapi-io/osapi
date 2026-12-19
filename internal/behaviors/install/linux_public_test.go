@@ -1187,6 +1187,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			in:   install.UpdateInput{Components: agent, Binary: bin},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, install.ErrConfigNoJoin)
+				s.ErrorContains(err, "give the agent a ca_file or a fingerprint")
 			},
 		},
 		{
@@ -1203,6 +1204,18 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the config of the agent has its own ca_file and credentials, it is kept",
 			host: host{ping: "0 10", files: map[string]string{
 				install.AgentConfig: "agent: {nats: {tls: {ca_file: /etc/osapi/ca.pem}, " +
+					"auth: {type: creds, creds_file: /etc/osapi/agent.creds}}}\n",
+			}},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the config of the agent has its own fingerprint and credentials, it is kept",
+			host: host{ping: "0 10", files: map[string]string{
+				install.AgentConfig: "agent: {nats: {tls: {fingerprint: 'SHA256:" +
+					strings.Repeat("0", 64) + "'}, " +
 					"auth: {type: creds, creds_file: /etc/osapi/agent.creds}}}\n",
 			}},
 			in: install.UpdateInput{Components: agent, Binary: bin},
