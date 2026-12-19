@@ -461,13 +461,16 @@ agents. The state bucket holds a record of the rotation at the key
    previous key still verifies the jobs that the old key signed before the
    switch.
 
-The NATS server follows the same record, with the same rules, every 10 seconds.
-It keeps the controller's key as `controller.pub` and the next key as
-`controller.next.pub` in `nats.server.key_dir`, with mode 0644. It reads
-`controller.pub` again at each pass until the file is there: a copy of
-`controller.pub` of `controller.pki.key_dir`. Each change of one of its key
-files has a span and an audit entry of the actor `system` and the user `nats`,
-with the file and no key.
+The NATS server follows the same record, with the same rules. It reads the
+record when the record changes, and every 10 seconds. The controller does not
+wait for NATS before the switch. Thus a server that reads the record only every
+10 seconds can see only the switch record, and a server does not trust a key
+that no rotation record named. It keeps the controller's key as `controller.pub`
+and the next key as `controller.next.pub` in `nats.server.key_dir`, with
+mode 0644. It reads `controller.pub` again at each pass until the file is there:
+a copy of `controller.pub` of `controller.pki.key_dir`. Each change of one of
+its key files has a span and an audit entry of the actor `system` and the user
+`nats`, with the file and no key.
 
 A controller on a different host from NATS sends its key to NATS one time, as a
 request on `<namespace>.controller.key`, with a credential for one use that
