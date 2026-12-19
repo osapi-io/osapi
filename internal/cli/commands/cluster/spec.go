@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -57,7 +58,11 @@ func writeSpec(
 	controller *host,
 	token string,
 ) (int, error) {
-	spec := clusterspec.Spec{URL: f.URL, Version: d.Version}
+	keys := tracingKeys(f.Tracing)
+	spec := clusterspec.Spec{
+		URL: f.URL, Version: d.Version,
+		Config: clusterspec.Config{NATS: keys, Controller: keys, Agent: keys},
+	}
 	for _, h := range hosts {
 		sh, err := specHost(ctx, h)
 		if err != nil {
@@ -78,6 +83,33 @@ func writeSpec(
 	}
 
 	return putSpec(ctx, c, spec)
+}
+
+// tracingKeys are the keys of telemetry.tracing that the install of a
+// component writes from t, none for nil. The Cluster reconciler writes the
+// config of each component from the keys of the spec only, so a spec without
+// them ends the traces at the first reconcile.
+func tracingKeys(
+	t *Tracing,
+) map[string]string {
+	if t == nil {
+		return nil
+	}
+	const at = "telemetry.tracing."
+	keys := map[string]string{
+		at + "enabled": "true", at + "exporter": "otlp", at + "otlp_endpoint": t.OTLPEndpoint,
+	}
+	if t.TLS != (TracingTLS{}) {
+		keys[at+"tls.enabled"] = strconv.FormatBool(t.TLS.Enabled)
+	}
+	if t.TLS.ServerName != "" {
+		keys[at+"tls.server_name"] = t.TLS.ServerName
+	}
+	if t.TLS.CAFile != "" {
+		keys[at+"tls.ca_file"] = t.TLS.CAFile
+	}
+
+	return keys
 }
 
 // specRoles are roles as the spec names them.

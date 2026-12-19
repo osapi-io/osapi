@@ -34,8 +34,9 @@ reports, so a self-signed one works. Then it enables install on each host, with
 osapi agent privileged enable, and reads the machine ID of the agent with osapi
 pki key get. It uploads the binary of each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
-the controller with the admin token. It prints the URL, the admin token and the
-revision of the spec.
+the controller with the admin token. The spec has the tracing of the file in the
+config of each component, so the Cluster reconciler keeps it. It prints the URL,
+the admin token and the revision of the spec.
 
 ```bash
 osapi cluster apply [flags]
