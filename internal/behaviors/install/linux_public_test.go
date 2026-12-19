@@ -1203,6 +1203,29 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the Cluster spec has the tracing of the install, the config has the block that the install writes",
+			host: host{files: withConfig, ping: "0 2147483647", deployed: deployed},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				AgentKeys: map[string]string{
+					"telemetry.tracing.enabled":         "true",
+					"telemetry.tracing.exporter":        "otlp",
+					"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
+					"telemetry.tracing.tls.enabled":     "true",
+					"telemetry.tracing.tls.server_name": "hub.example.com",
+					"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
+				},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				_, got, _ := strings.Cut(deployed[install.AgentConfig], "telemetry:\n")
+				s.Equal("    tracing:\n        enabled: true\n        exporter: otlp\n"+
+					"        otlp_endpoint: hub.example.com:4317\n        tls:\n"+
+					"            ca_file: /etc/ssl/collector.pem\n            enabled: true\n"+
+					"            server_name: hub.example.com\n", got)
+			},
+		},
+		{
 			name: "when the controller is of the Cluster spec, its config keeps its NATS settings",
 			host: host{
 				files: withMap(natsReady, install.ControllerConfig,

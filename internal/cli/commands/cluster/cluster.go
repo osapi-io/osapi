@@ -68,8 +68,9 @@ var Group = command.Register(command.Define(
 			"reads the machine ID of the agent with osapi pki key get. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
 			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
-			"controller with the admin token. It prints the URL, the admin token\n"+
-			"and the revision of the spec.").
+			"controller with the admin token. The spec has the tracing of the file\n"+
+			"in the config of each component, so the Cluster reconciler keeps it.\n"+
+			"It prints the URL, the admin token and the revision of the spec.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
 		Fails("no cluster file", ApplyInput{}).

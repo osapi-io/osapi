@@ -52,6 +52,8 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/job"
+	reconciler "github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -842,6 +844,13 @@ func (s *MethodsPublicTestSuite) TestApply() {
 					"--url https://ops.example.com --tracing hub.example.com:4317")
 				s.Contains(hosts["192.0.2.11"].got, "sudo -n /usr/local/bin/osapi install "+
 					"--agent --join - --privileged sysctl,hostname --tracing hub.example.com:4317")
+				keys := map[string]string{
+					"telemetry.tracing.enabled":       "true",
+					"telemetry.tracing.exporter":      "otlp",
+					"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
+				}
+				s.Equal(clusterspec.Config{NATS: keys, Controller: keys, Agent: keys},
+					s.api.spec.Config)
 			},
 		},
 		{
@@ -856,6 +865,26 @@ func (s *MethodsPublicTestSuite) TestApply() {
 						" --tracing hub.example.com:4317 --tracing-tls "+
 							"--tracing-server-name hub.example.com --tracing-ca-file /etc/ssl/collector.pem",
 					)
+				}
+			},
+		},
+		{
+			name: "when the file has tracing, a reconcile of the spec gives each component the keys that its install wrote",
+			file: clusterFile + "tracing:\n  otlp_endpoint: hub.example.com:4317\n" +
+				"  tls: {enabled: true, server_name: hub.example.com, ca_file: /etc/ssl/collector.pem}\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Require().NoError(clusterspec.Check(s.api.spec))
+				in := reconciler.Input(s.api.spec, s.api.spec.Hosts[0], job.AgentInfo{})
+				for _, got := range []map[string]string{in.NATSKeys, in.ControllerKeys, in.AgentKeys} {
+					s.Equal(map[string]string{
+						"telemetry.tracing.enabled":         "true",
+						"telemetry.tracing.exporter":        "otlp",
+						"telemetry.tracing.otlp_endpoint":   "hub.example.com:4317",
+						"telemetry.tracing.tls.enabled":     "true",
+						"telemetry.tracing.tls.server_name": "hub.example.com",
+						"telemetry.tracing.tls.ca_file":     "/etc/ssl/collector.pem",
+					}, got)
 				}
 			},
 		},

@@ -79,6 +79,9 @@ tracing:
   tls: { enabled: true, server_name: collector.example.com }
 ```
 
+Apply writes the same keys in `config` of the Cluster spec, for each component,
+so the Cluster reconciler keeps the tracing.
+
 The connection to each host offers `ssh.key`, and then the keys of the SSH agent
 at `SSH_AUTH_SOCK`. With no `key` in the file, it offers only the keys of the
 SSH agent. A key with a passphrase works only through the SSH agent: add it with
