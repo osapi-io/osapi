@@ -761,7 +761,11 @@ func (r *run) agent(
 		return err
 	}
 	cfg := r.l.agentConfigOf(in.Join.Reveal(), in.Labels, in.tracing())
-	if in.Managed {
+	switch {
+	case in.KeepConfig:
+		// The write of a new config keeps the config that the host has.
+		cfg = agentConfig(in.Join.Reveal(), in.Labels, in.tracing())
+	case in.Managed:
 		cfg, err = r.l.managed(
 			ctx,
 			in,
