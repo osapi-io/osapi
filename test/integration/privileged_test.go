@@ -111,7 +111,16 @@ func (s *BehaviorSmokeSuite) TestPrivileged() {
 
 		s.privileged("disable", "command")
 		defer s.privileged("enable", "command")
-		for _, r := range s.results(cl) {
+		// results fails each row that is not ok, so this row reads the
+		// output itself: its rows must be failed.
+		stdout, stderr, code := runCLIStdin(cl.stdin, cl.args...)
+		s.Require().NoError(exitError(code, stderr))
+		var body struct {
+			Results []map[string]any `json:"results"`
+		}
+		s.Require().NoError(parseJSON(stdout, &body))
+		s.Require().NotEmpty(body.Results)
+		for _, r := range body.Results {
 			s.Equal("failed", r["status"])
 			s.Contains(r["error"], "osapi agent privileged enable --name command")
 		}
