@@ -44,8 +44,9 @@ host. For an https URL, it trusts only the certificate whose fingerprint the
 host of the controller reports (`osapi pki cert get --name api`), so a
 self-signed certificate works. Then it enables `install` on each host, uploads
 the binary of each platform to the object store, and writes the Cluster spec
-with the machine ID of each agent. It prints the URL, an admin token and the
-revision of the spec:
+with the machine ID of each agent. At the end it writes the config of the CLI.
+It prints the URL, an admin token, the revision of the spec and the path of that
+config:
 
 ```yaml
 url: https://ops.example.com
@@ -72,6 +73,24 @@ always needs `--file`, as it purges each host of the file.
 `url` is where a person reaches the controller. A file with no `url` gets
 `https://<address>:8080`, with the address of the host of the controller. Give
 `url` when a person reaches it at a different name, such as a load balancer.
+
+Apply writes `osapi.yaml` in the directory of the cluster file, mode 0600, with
+the keys that the CLI needs to reach the controller. They are
+`controller.client.url`, `controller.client.tls.fingerprint` for an https URL
+([certificates.md](certificates.md)), and
+`controller.client.security.bearer_token`, the new admin token. It keeps each
+other key and comment of a file that is there. Give the file to osapi:
+
+```sh
+osapi -f osapi.yaml client agent list --json
+```
+
+A run that cannot write the file stops before it connects to a host, so no run
+loses its token. On a computer with an agent, `/etc/osapi/osapi.yaml` is the
+config of that agent: give `--file` a cluster file in another directory. When
+the first run installs the agent of this computer, the config of that agent
+stays, and `config` of the output is empty. Then only `token` of the output has
+the token, so keep it.
 
 `privileged` of a host names the behaviors that the root broker of its agent
 runs work for, as `osapi install --privileged` does, such as

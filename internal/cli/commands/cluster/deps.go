@@ -34,7 +34,8 @@ import (
 // Deps is what osapi cluster apply uses. The CLI gives it with
 // command.Provide in cmd/commands.go; a test gives fakes.
 type Deps struct {
-	// FS reads the cluster file, the private key and this binary.
+	// FS reads the cluster file, the private key and this binary, and writes
+	// the config of the CLI.
 	FS avfs.VFS
 	// File is the config file that -f names, which the root reads. The
 	// default cluster file is in its directory.

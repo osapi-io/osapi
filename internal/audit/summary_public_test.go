@@ -158,6 +158,17 @@ func (s *SummaryPublicTestSuite) TestSummarize() {
 			},
 		},
 		{
+			name: "the bearer token of a nested config is not recorded",
+			body: `{"controller":{"client":{"url":"https://ops.example.com",` +
+				`"security":{"bearer_token":"marker"}}}}`,
+			contentType: "application/json",
+			validateFunc: func(got string) {
+				s.NotContains(got, "marker")
+				s.Contains(got, `"bearer_token":"[redacted]"`)
+				s.Contains(got, "https://ops.example.com")
+			},
+		},
+		{
 			name:        "a password is not recorded",
 			body:        `{"name":"deploy","password":"hunter2"}`,
 			contentType: "application/json",

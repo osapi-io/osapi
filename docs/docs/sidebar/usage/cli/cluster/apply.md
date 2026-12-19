@@ -38,8 +38,15 @@ host, with osapi agent privileged enable, and reads the machine ID of the agent
 with osapi pki key get. It uploads the binary of each platform to the object
 store as osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster
 spec to the controller with the admin token. The spec has the tracing of the
-file in the config of each component, so the Cluster reconciler keeps it. It
-prints the URL, the admin token and the revision of the spec.
+file in the config of each component, so the Cluster reconciler keeps it. At the
+end it writes osapi.yaml in the directory of the cluster file, with mode 0600.
+The file has the URL, the fingerprint of the certificate and the admin token,
+and keeps each other key and comment that it had. Give it to osapi with -f. A
+run that cannot write the file stops before it connects to a host. So does a run
+whose file would be the config of an agent of this computer. When the run itself
+installs that agent, the config of the agent stays, and only the output has the
+token. It prints the URL, the admin token, the revision of the spec and the path
+of that file.
 
 ```bash
 osapi cluster apply [flags]
@@ -63,6 +70,7 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;10;143;176mURL:[0m          https://ops.example.com
   [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
   [38;2;10;143;176mRevision:[0m     1
+  [38;2;10;143;176mConfig:[0m       osapi.yaml
 
 [1;38;2;255;0;255mHosts (2):[0m
   [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
@@ -77,6 +85,7 @@ With `--json`, the command prints:
   "url": "https://ops.example.com",
   "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
   "revision": 1,
+  "config": "osapi.yaml",
   "hosts": [
     {
       "address": "192.0.2.10",

@@ -28,12 +28,14 @@ type ApplyInput struct {
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
-// token, and what the command did on each host.
+// token, the config of the CLI that has both, and what the command did on each
+// host.
 type ApplyOutput struct {
 	_        struct{}     `title:"Cluster"`
 	URL      string       `                json:"url"      label:"URL"`
 	Token    string       `                json:"token"    label:"Admin token"`
 	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote."`
+	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
 	Hosts    []HostResult `                json:"hosts"`
 }
 
@@ -167,4 +169,7 @@ func (r Role) Valid() bool {
 type host struct {
 	address string
 	sh      Shell
+	// pin is the fingerprint of the certificate of the API, which
+	// controllerClient reads, or "" for an http URL.
+	pin string
 }

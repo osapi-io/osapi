@@ -61,7 +61,8 @@ const adminSubject = "osapi-cluster-apply"
 // with a join token of one use on each other host. A host that has the
 // config of an agent gets the install again, with no join token: the build
 // of this run, and the values of the file. It gives the URL and a new admin
-// token.
+// token, and writes them to the config of the CLI beside the cluster file,
+// unless that is the config of an agent that the run installed here.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -79,6 +80,10 @@ func Apply(
 	path := cmp.Or(in.File, filepath.Join(filepath.Dir(d.File()), defaultFile))
 	f, err := Load(ctx, d.FS, path)
 	if err != nil {
+		return ApplyOutput{}, err
+	}
+	cli := filepath.Join(filepath.Dir(path), clientFile)
+	if err := checkClient(d.FS, path, cli); err != nil {
 		return ApplyOutput{}, err
 	}
 	key, via, err := keys(d, f.SSH)
@@ -118,9 +123,20 @@ func Apply(
 	if err := setLabels(ctx, d, f, out.Token, controller, updated); err != nil {
 		return out, err
 	}
-	out.Revision, err = writeSpec(ctx, d, f, st, hosts, controller, out.Token)
+	if out.Revision, err = writeSpec(ctx, d, f, st, hosts, controller, out.Token); err != nil {
+		return out, err
+	}
+	// This computer is a host of the file, and the run installed its agent: cli
+	// is the config of that agent now, and the output has the token.
+	if agentIn(d.FS, filepath.Dir(cli)) {
+		return out, nil
+	}
+	if err := writeClient(ctx, d.FS, cli, f.URL, controller.pin, out.Token); err != nil {
+		return out, err
+	}
+	out.Config = cli
 
-	return out, err
+	return out, nil
 }
 
 // Reset removes osapi from each host of the cluster file over SSH, with

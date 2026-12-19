@@ -74,14 +74,23 @@ var Group = command.Register(command.Define(
 			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
 			"controller with the admin token. The spec has the tracing of the file\n"+
 			"in the config of each component, so the Cluster reconciler keeps it.\n"+
-			"It prints the URL, the admin token and the revision of the spec.").
+			"At the end it writes osapi.yaml in the directory of the cluster file,\n"+
+			"with mode 0600. The file has the URL, the fingerprint of the\n"+
+			"certificate and the admin token, and keeps each other key and comment\n"+
+			"that it had. Give it to osapi with -f. A run that cannot write the file\n"+
+			"stops before it connects to a host. So does a run whose file would be\n"+
+			"the config of an agent of this computer. When the run itself installs\n"+
+			"that agent, the config of the agent stays, and only the output has the\n"+
+			"token. It prints the URL, the admin token, the revision of the spec and\n"+
+			"the path of that file.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+
-			"each write").
+			"each write; the config of the CLI that it writes is a file of the user on this "+
+			"computer").
 		NoCheck("it connects over SSH to the hosts of a cluster file, which the integration "+
 			"suite does not have").
 		Handle(Apply),
