@@ -255,6 +255,7 @@ profile osapi-agent flags=(attach_disconnected) {
   dbus send bus=system interface=org.freedesktop.DBus.Properties member={Get,GetAll} peer=(name=org.freedesktop.systemd1),
   dbus send bus=system interface=org.freedesktop.DBus.Properties member={Get,GetAll} peer=(name=org.freedesktop.timedate1),
   dbus send bus=system interface=org.freedesktop.network1.Manager member=Describe peer=(name=org.freedesktop.network1),
+  dbus send bus=system interface=org.freedesktop.resolve1.Manager member=ListDelegates peer=(name=org.freedesktop.resolve1),
   dbus send bus=system interface=org.freedesktop.systemd1.Manager member={GetUnit,GetUnitFileState,ListUnitFiles,ListUnitFilesByPatterns,ListUnits,ListUnitsByPatterns,ListUnitsFiltered,LoadUnit} peer=(name=org.freedesktop.systemd1),
   include <abstractions/dbus-strict>
   network inet dgram,
