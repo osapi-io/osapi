@@ -61,7 +61,9 @@ Do these steps on the host of NATS and the controller.
 
 1. NATS serves TLS by default. With no `cert_file`, the server makes a
    self-signed certificate, `nats.crt`, in `nats.server.key_dir` at its first
-   start. The controller and an agent on the same host trust it with no setting.
+   start. It names this host, `localhost` and the host of `nats.server.url`, so
+   set the URL that the agents use before that start. `osapi install --url` sets
+   it. The controller and an agent on the same host trust it with no setting.
    `osapi pki cert get --name nats` shows it. Each joined agent pins it, so
    `osapi pki cert rotate --name nats`, on the controller's host, rotates it
    with an overlap and no restart:

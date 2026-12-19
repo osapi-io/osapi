@@ -71,6 +71,9 @@ type CertFollower struct {
 	// self-signed certificate.
 	TLS config.ServerTLS
 	Dir string
+	// URL is nats.server.url, whose host the next certificate names, as the
+	// first one does.
+	URL string
 	// Pending keeps the audit entry of each change of a file before it,
 	// and Audit is the audit log, or nil.
 	Pending audit.Pending
@@ -159,7 +162,7 @@ func (f CertFollower) offer(
 	if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read the next certificate: %w", err)
 	}
-	cert, key, err := newSelfSigned()
+	cert, key, err := newSelfSigned(f.URL)
 	if err != nil {
 		return fmt.Errorf("make the next certificate: %w", err)
 	}

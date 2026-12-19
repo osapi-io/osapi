@@ -496,6 +496,7 @@ func (s *ServerPublicTestSuite) TestNew() {
 				c := serverNATS(s.T())
 				c.Server.TLS = config.ServerTLS{Enabled: true}
 				c.Server.KeyDir = dir
+				c.Server.URL = "tls://192.0.2.10:4222"
 				return c
 			},
 			validateFunc: func(r newResult) {
@@ -504,6 +505,14 @@ func (s *ServerPublicTestSuite) TestNew() {
 				s.firstStart(r,
 					config.NATSConnection{TLS: config.ClientTLS{Enabled: true, CAFile: certFile}},
 					"nats.tls_cert.create", "cert.create", "nats", fileText(s.T(), keyFile))
+				// An agent on another host checks the certificate for the host of
+				// nats.server.url, which its join string has.
+				block, _ := pem.Decode([]byte(fileText(s.T(), certFile)))
+				leaf, err := x509.ParseCertificate(block.Bytes)
+				s.Require().NoError(err)
+				s.NoError(leaf.VerifyHostname("192.0.2.10"))
+				// The next certificate of a rotation names that host too.
+				s.Equal("tls://192.0.2.10:4222", server.ExportCerts(r.srv).URL)
 			},
 		},
 		{

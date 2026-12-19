@@ -248,10 +248,12 @@ func newSelfSigned(
 }
 
 // NewSelfSigned is a new self-signed certificate and its key, in PEM, as
-// WithSelfSigned makes one with no URLs, such as the next certificate of a
+// WithSelfSigned makes one with urls, such as the next certificate of a
 // rotation, which the caller writes.
-func NewSelfSigned() ([]byte, []byte, error) {
-	return newSelfSigned("the self-signed certificate", nil)
+func NewSelfSigned(
+	urls ...string,
+) ([]byte, []byte, error) {
+	return newSelfSigned("the self-signed certificate", urls)
 }
 
 // writeSelfSigned makes the certificate of newSelfSigned, and writes it to
