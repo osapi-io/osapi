@@ -22,22 +22,27 @@ package cluster
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/avfs/avfs"
 	"gopkg.in/yaml.v3"
 
+	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // Load reads the cluster file at path, and checks it before the command
 // connects to a host: one host has the controller, and NATS with it until
 // osapi-io/osapi#1991 is built, no other host has NATS, each host has an
-// agent, and no address is in the file two times.
+// agent, and no address is in the file two times. A file with no url gets
+// the one of defaultURL.
 func Load(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -53,6 +58,7 @@ func Load(
 	if err := dec.Decode(&f); err != nil {
 		return File{}, fmt.Errorf("parse %s: %w", path, err)
 	}
+	f.URL = cmp.Or(f.URL, f.defaultURL())
 	if msg, ok := validation.Struct(ctx, f); !ok {
 		return File{}, fmt.Errorf("%s: %s", path, msg)
 	}
@@ -98,6 +104,33 @@ func Load(
 	}
 
 	return f, nil
+}
+
+// defaultURL is the API of a new controller on its host in f, or "" when no
+// host has the controller. It is https, as an http URL turns the TLS of the
+// API off.
+func (f File) defaultURL() string {
+	i := slices.IndexFunc(f.Hosts, func(h Host) bool {
+		return slices.Contains(h.Roles, RoleController)
+	})
+	if i < 0 {
+		return ""
+	}
+
+	return "https://" + net.JoinHostPort(hostOf(f.Hosts[i].Address),
+		strconv.Itoa(controllercmd.Defaults.API.Port))
+}
+
+// hostOf is address, a host or host:port of the file, with no port of SSH
+// and no brackets of an IPv6 address.
+func hostOf(
+	address string,
+) string {
+	if h, _, err := net.SplitHostPort(address); err == nil {
+		return h
+	}
+
+	return strings.TrimSuffix(strings.TrimPrefix(address, "["), "]")
 }
 
 // platforms are the platforms of a host, which a release has a binary of.

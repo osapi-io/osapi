@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -76,8 +76,9 @@ const (
 
 // File is a cluster file: the hosts of osapi, and how to reach them.
 type File struct {
-	// URL is where a person reaches the controller: its API and its UI.
-	URL string `yaml:"url" validate:"required,http_url"`
+	// URL is where a person reaches the controller: its API and its UI. Load
+	// gives a file with none the address of the host of the controller.
+	URL string `yaml:"url" validate:"omitempty,http_url"`
 	// SSH is how the command reaches each host.
 	SSH SSH `yaml:"ssh"`
 	// Hosts are the hosts of the cluster.
