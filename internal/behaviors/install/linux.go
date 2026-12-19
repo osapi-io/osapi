@@ -92,7 +92,7 @@ var ErrConfigNoJoin = errors.New("the config of the agent has no NATS join strin
 	"tls://), and an osapi:// join gives no NATS settings: the agent cannot read the " +
 	"certificate and the credentials of the NATS server of this host: set agent.join to a " +
 	"NATS join string of osapi controller join token create, or give the agent a ca_file " +
-	"and an auth of its own that it can read")
+	"or a fingerprint, and an auth of its own that it can read")
 
 // ErrNATSNotReady is a NATS server that did not make its files in time.
 var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +

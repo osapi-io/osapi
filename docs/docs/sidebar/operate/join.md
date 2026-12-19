@@ -98,7 +98,8 @@ ways:
   `nats-join-ca.pem`, the certificate that the join string pinned. A new
   certificate needs a join again of each agent.
 
-A `server_name` or a `ca_file` in the agent's own config wins over both.
+A `server_name`, a `ca_file` or a `fingerprint` in the agent's own config wins
+over both.
 
 Each file with a secret has mode 0600. At each later start, the agent reads
 these files and connects. It does not join again, and it uses no token. Thus a
@@ -140,11 +141,11 @@ or the binary changed. `--restart` restarts it:
    `tls://`) whose agent connects to NATS at `localhost` or a loopback address.
    An `osapi://` join gives the agent no NATS settings, thus the install checks
    a config with that join too. It refuses the config when the config has no
-   auth of its own, or no `ca_file` while its TLS is on. Such an agent uses the
-   certificate or the credentials of the NATS server of this host, and it cannot
-   read them. Set `agent.join` to a NATS join string of
-   `osapi controller join token create`, or give the agent a `ca_file` and an
-   auth of its own that it can read.
+   auth of its own, or no `ca_file` and no `fingerprint` while its TLS is on.
+   Such an agent uses the certificate or the credentials of the NATS server of
+   this host, and it cannot read them. Set `agent.join` to a NATS join string of
+   `osapi controller join token create`, or give the agent a `ca_file` or a
+   `fingerprint`, and an auth of its own that it can read.
 1. It makes the state directory of the agent, `/var/lib/osapi/agent`, owned by
    the agent's user with mode 0711, in `/var/lib/osapi`, which root owns with
    mode 0755. It also makes `/var/lib/osapi/privileged`, the directory of the
