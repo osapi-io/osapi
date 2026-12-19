@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Core concepts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/concepts"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Core concepts | OSAPI"><meta data-rh="true" name="description" content="These are the parts of osapi. Each section tells what the part is and where to"><meta data-rh="true" property="og:description" content="These are the parts of osapi. Each section tells what the part is and where to"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/concepts"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/concepts" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Core concepts","item":"https://osapi-io.github.io/osapi/sidebar/concepts"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -77,8 +77,9 @@ block the others. osapi keeps each job, and the audit log records each request.<
 
 
 <table><thead><tr><th>Target</th><th>Means</th></tr></thead><tbody><tr><td>a hostname</td><td>that host</td></tr><tr><td><code>_any</code></td><td>one host, any host</td></tr><tr><td><code>_all</code></td><td>each host</td></tr><tr><td><code>group:web</code></td><td>each host with that label</td></tr></tbody></table>
-<p>Each host answers for itself: <code>ok</code>, <code>failed</code> or <code>skipped</code>. A host gives
-<code>skipped</code> when the behavior does not run on its platform.</p>
+<p>Each host answers for itself: <code>ok</code>, <code>failed</code>, <code>skipped</code> or <code>not_found</code>. A host
+gives <code>skipped</code> when the behavior does not run on its platform. A host gives
+<code>not_found</code> when a read finds no item there. Neither is a failure.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="controller-and-agent">Controller and agent<a href="#controller-and-agent" class="hash-link" aria-label="Direct link to Controller and agent" title="Direct link to Controller and agent" translate="no">​</a></h2>
 <p>The controller serves the API and puts jobs on the queue. An agent runs on each
 host and does the work. <code>osapi install</code> installs the queue, the controller and

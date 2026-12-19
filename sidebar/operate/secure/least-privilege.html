@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Least privilege | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Least privilege | OSAPI"><meta data-rh="true" name="description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><meta data-rh="true" property="og:description" content="The agent runs as the osapi user. It has no capability and no sudo rule, and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Least Privilege","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/least-privilege"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -415,6 +415,14 @@ the public keys of the host in <code>/etc/ssh</code>, and their type, <code>sshd
 the type of the private keys of the host. Thus on SELinux only the mode of a
 private key keeps it closed to the agent. The AppArmor profile names each public
 key.</p>
+<p>The openSUSE image ships <code>/var/tmp/zypp.tmp</code>, the directory that libzypp
+downloads into, with no SELinux label. A move keeps the label. Thus each file
+that <code>zypper</code> as root moves from it into <code>/var/cache/zypp</code> has the type
+<code>unlabeled_t</code>. No rule of the policy may allow that type, so SELinux denies
+<code>zypper</code> as the agent each read of the file. The agent gives a warning at its
+start when it finds such a file in the cache. To fix it, remove the directory
+and clean the cache, as root:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token function" style="color:#00d5ff">rm</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">-rf</span><span class="token plain"> /var/tmp/zypp.tmp</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">zypper</span><span class="token plain"> clean </span><span class="token parameter variable" style="color:#6b5cff">--all</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">zypper</span><span class="token plain"> refresh</span><br></div></code></pre></div></div>
 <p>A test makes the list from the behaviors and the collectors of the binary. It
 fails when a policy does not have a rule for each item of the list. Thus the two
 policies let the agent do the same things. The calls of the broker do not run in
@@ -461,6 +469,17 @@ at once. When a behavior reads through a group, enabling it adds the group to
 the agent&#x27;s unit, and the command restarts the agent.</p>
 <p>The agent cannot change the list. The admin decides which behaviors can reach
 root on the host.</p>
+<p>When <code>enable</code> or <code>disable</code> changes the list, it writes the audit entry
+<code>agent.privileged.enable</code> or <code>agent.privileged.disable</code>, as <code>agent rescue</code> does,
+on a host that reaches the audit log. It also writes a journal entry with the
+identifier <code>osapi-privileged</code>, as the broker does for each request, which an
+agent host with no connection to the audit log keeps. In the journal entry,
+<code>OSAPI_RUN</code> is <code>enable</code> or <code>disable</code>, <code>OSAPI_BEHAVIOR</code> is the behaviors that the
+command adds or removes, and <code>OSAPI_REQUESTED_BY</code> is the user of <code>sudo</code>. The
+entry also has the result and the trace. Each command makes the root span
+<code>agent.privileged.enable</code> or <code>agent.privileged.disable</code>, with the behaviors in
+<code>osapi.privileged.behaviors</code>:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">journalctl </span><span class="token assign-left variable" style="color:#6b5cff">SYSLOG_IDENTIFIER</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">osapi-privileged </span><span class="token assign-left variable" style="color:#6b5cff">OSAPI_RUN</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">enable</span><br></div></code></pre></div></div>
 <p>Some behaviors are equal to root when they are enabled. <code>file</code> writes the path
 that its caller names, as root, so it can write each file of the host. <code>package</code>
 runs the scripts of a package as root. <code>docker</code> and <code>image</code> control the Docker
@@ -600,7 +619,7 @@ of the controller.</p>
 
 
 
-<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>2770</td><td><code>nats.crt</code> and <code>nats.key</code>, with the group <code>osapi-nats</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/jetstream</code></td><td><code>osapi-nats</code></td><td>2750</td><td>the key of the JetStream store, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the vault key, <code>secrets.key</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
+<table><thead><tr><th>Path</th><th>Owner</th><th>Mode</th><th>What it holds</th></tr></thead><tbody><tr><td><code>/var/lib/osapi/nats</code></td><td><code>osapi-nats</code></td><td>0711</td><td>the JetStream store, in <code>jetstream</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.server.key_dir</code></td></tr><tr><td><code>/var/lib/osapi/nats/pki/nats-auth</code></td><td><code>osapi-nats</code></td><td>0700</td><td>the operator, the account and the credentials of each role</td></tr><tr><td><code>/var/lib/osapi/nats/pki/tls</code></td><td><code>osapi-nats</code></td><td>0711</td><td><code>nats.crt</code>, mode 0644, and <code>nats.key</code>, mode 0600</td></tr><tr><td><code>/var/lib/osapi/nats/pki/jetstream</code></td><td><code>osapi-nats</code></td><td>2750</td><td>the key of the JetStream store, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller</code></td><td><code>osapi-controller</code></td><td>2711</td><td>the vault key, <code>secrets.key</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/pki</code></td><td><code>osapi-controller</code></td><td>2750</td><td><code>controller.pki.key_dir</code>, with the group <code>osapi-admin</code></td></tr><tr><td><code>/var/lib/osapi/controller/nats-auth</code></td><td><code>osapi-controller</code></td><td>2750</td><td>the copy of the NATS credentials and signing keys that it uses</td></tr></tbody></table>
 <p>The set-group-ID bit of <code>controller</code>, <code>pki</code> and <code>nats-auth</code> of the controller,
 and of <code>jetstream</code> of NATS, gives each new file the group <code>osapi-admin</code>. Each
 key in them has mode 0640, the private keys too, so an admin runs
@@ -608,25 +627,18 @@ key in them has mode 0640, the private keys too, so an admin runs
 <code>osapi pki key get --name jetstream</code>, <code>osapi controller token generate</code> and
 <code>osapi controller join token create</code> with no root. No admin command reads the
 keys in the <code>nats-auth</code> of NATS, so they stay with NATS.</p>
-<p>The controller cannot read the directory of NATS. Two things cross the two
-users:</p>
-<ul>
-<li class=""><strong>The credentials.</strong> In operator mode, NATS makes the credentials of each role
-at its first start. <code>osapi install</code> waits for them, then, as root, copies the
-files that the controller uses into <code>/var/lib/osapi/controller/nats-auth</code>,
-with mode 0640 and the group <code>osapi-admin</code>, and the config of the controller
-names them. The keys of the operator and of the account, and <code>setup.creds</code>,
-stay with NATS. Run the install again after the operator changes.</li>
-<li class=""><strong>The certificate.</strong> The controller rotates the certificate of NATS
-(<a class="" href="/osapi/sidebar/operate/nats#osapis-nats">2. NATS</a>). Thus its unit has
-<code>SupplementaryGroups=osapi-nats</code> and
-<code>ReadWritePaths=/var/lib/osapi/nats/pki/tls</code>. The set-group-ID bit of <code>tls</code>
-gives each new file the group <code>osapi-nats</code>, and the key has mode 0640, so NATS
-reads a key that the controller wrote. This lets the controller read and
-replace the key of NATS. It already decides which certificate each agent
-trusts, so it gets no new power. osapi-io/osapi#1984 removes the grant. The
-controller opens each file in <code>tls</code> with no link-following.</li>
-</ul>
+<p>The controller cannot read the directory of NATS. A client on the host passes
+through it to <code>nats.crt</code>, its <code>ca_file</code>. Only the credentials cross the two
+users. In operator mode, NATS makes the credentials of each role at its first
+start. <code>osapi install</code> waits for them, then, as root, copies the files that the
+controller uses into <code>/var/lib/osapi/controller/nats-auth</code>, with mode 0640 and
+the group <code>osapi-admin</code>, and the config of the controller names them. The keys
+of the operator and of the account, and <code>setup.creds</code>, stay with NATS. Run the
+install again after the operator changes.</p>
+<p>NATS makes, keeps and switches its own certificate
+(<a class="" href="/osapi/sidebar/operate/nats#osapis-nats">2. NATS</a>). The controller only signs the record of the
+rotation. Thus the unit of the controller has no group of NATS, and writes no
+file of NATS. The key of NATS has mode 0600, and never leaves the NATS process.</p>
 <p>These are the defaults of the config. Thus a command of the admin on the host,
 as root, finds each file with no config.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="reads">Reads<a href="#reads" class="hash-link" aria-label="Direct link to Reads" title="Direct link to Reads" translate="no">​</a></h2>

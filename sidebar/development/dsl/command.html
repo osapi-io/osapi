@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Command DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Command DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a local group: a command that runs in the CLI and calls no API."><meta data-rh="true" property="og:description" content="Each part of a local group: a command that runs in the CLI and calls no API."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/command" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Command DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/command"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -489,7 +489,8 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 of the job records, the state of an agent, and the status of an agent&#x27;s
 response. The controller records submitted and retried for the host _api, and an
 agent records the others. It is one of Values. Values: submitted, acknowledged,
-started, pending, completed, failed, skipped, retried, timeout, refused.</p>
+started, pending, completed, failed, skipped, not_found, retried, timeout,
+refused.</p>
 <p>Use: A field that takes one of these values: types.AgentJobStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
@@ -557,7 +558,7 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesjobstatus"><code>types.JobStatus</code><a href="#typesjobstatus" class="hash-link" aria-label="Direct link to typesjobstatus" title="Direct link to typesjobstatus" translate="no">​</a></h3>
 <p>JobStatus is the status of a job: what the controller computes from the status
 events of each agent that the job went to. It is one of Values. Values:
-submitted, processing, completed, failed, partial_failure, skipped.</p>
+submitted, processing, completed, failed, partial_failure, skipped, not_found.</p>
 <p>Use: A field that takes one of these values: types.JobStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
@@ -609,7 +610,7 @@ A closed set that pkg/sdk/types does not have is a named type with Values and
 Valid in the package&#x27;s types.go; validate refuses oneof.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesrowstatus"><code>types.RowStatus</code><a href="#typesrowstatus" class="hash-link" aria-label="Direct link to typesrowstatus" title="Direct link to typesrowstatus" translate="no">​</a></h3>
 <p>RowStatus is the status of one host in the answer of a behavior method: what
-happened on that host. Values: ok, failed, skipped, timeout, pending.</p>
+happened on that host. Values: ok, failed, skipped, not_found, timeout, pending.</p>
 <p>Use: A field that takes one of these values: types.RowStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>

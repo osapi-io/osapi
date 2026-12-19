@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Sysctl | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/sysctl"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Sysctl | OSAPI"><meta data-rh="true" name="description" content="Kernel parameters, written to sysctl.d files and applied."><meta data-rh="true" property="og:description" content="Kernel parameters, written to sysctl.d files and applied."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/sysctl"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/sysctl" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/sysctl" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Sysctl","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/config/sysctl/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -574,7 +574,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>key</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$, min length 1</td><td>Parameter name, such as net.ipv4.ip_forward</td></tr><tr><td>value</td><td>string</td><td>yes</td><td>pattern ^[^\r\n]*$</td><td>Value to set</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>key</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$, min length 1, max length 128</td><td>Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable.</td></tr><tr><td>value</td><td>string</td><td>yes</td><td>pattern ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$</td><td>Value to set</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -692,7 +692,7 @@ examples make.</p>
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>key</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$, min length 1</td><td>Parameter name, such as net.ipv4.ip_forward</td></tr><tr><td>value</td><td>string</td><td>yes</td><td>pattern ^[^\r\n]*$</td><td>Value to set</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>key</td><td>string</td><td>yes</td><td>pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$, min length 1, max length 128</td><td>Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable.</td></tr><tr><td>value</td><td>string</td><td>yes</td><td>pattern ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$</td><td>Value to set</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 

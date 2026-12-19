@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Memory | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/memory"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Memory | OSAPI"><meta data-rh="true" name="description" content="c.Memory calls the API&#x27;s Memory group. Get the memory usage of target hosts."><meta data-rh="true" property="og:description" content="c.Memory calls the API&#x27;s Memory group. Get the memory usage of target hosts."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/memory"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/memory" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/hardware/memory" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Memory","item":"https://osapi-io.github.io/osapi/sidebar/sdk/hardware/memory"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -75,12 +75,14 @@ what is available, which includes the cache, as free(1) reports it.</p>
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Memory</code></td><td><code>Usage</code></td><td></td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host: ok, the operation ran and succeeded; failed, it ran and did not succeed; skipped, the host&#x27;s OS family does not support it; timeout, the host did not answer, so nobody knows whether it ran.</td></tr></tbody></table>
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Error</code></td><td><code>string</code></td><td>Error message if the agent failed.</td></tr><tr><td><code>Hostname</code></td><td><code>string</code></td><td>Hostname of the agent that produced this result.</td></tr><tr><td><code>Memory</code></td><td><code>Usage</code></td><td></td></tr><tr><td><code>Status</code></td><td><code>RowStatus</code></td><td>What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="rowstatus">RowStatus<a href="#rowstatus" class="hash-link" aria-label="Direct link to RowStatus" title="Direct link to RowStatus" translate="no">​</a></h3>
-<p>What happened on the host: ok, the operation ran and succeeded; failed, it ran
-and did not succeed; skipped, the host&#x27;s OS family does not support it; timeout,
-the host did not answer, so nobody knows whether it ran.</p>
-<p>A <code>string</code>, one of <code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>timeout</code>, <code>pending</code>.</p>
+<p>What happened on the host. ok: it ran and succeeded. failed: it ran and did not
+succeed. skipped: the OS family of the host does not support it. not_found: a
+read found no item, which is not a failure. timeout: the host did not answer, so
+nobody knows if it ran. pending: a change that can cut the host off ran, and
+waits for the confirm of the controller.</p>
+<p>A <code>string</code>, one of <code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>not_found</code>, <code>timeout</code>, <code>pending</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="usage">Usage<a href="#usage" class="hash-link" aria-label="Direct link to Usage" title="Direct link to Usage" translate="no">​</a></h3>
 
 

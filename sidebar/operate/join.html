@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">4. Join hosts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/join"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="4. Join hosts | OSAPI"><meta data-rh="true" name="description" content="Each managed host runs an agent. An agent gets no job until the controller"><meta data-rh="true" property="og:description" content="Each managed host runs an agent. An agent gets no job until the controller"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/join"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"4. Join hosts","item":"https://osapi-io.github.io/osapi/sidebar/operate/join"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -30,7 +30,8 @@ fingerprint that the host shows.</li>
 <p>The command prints the join string one time. Each agent that joins with it gets
 the labels of the token. The string has the address of NATS, the namespace, the
 fingerprint of the server&#x27;s certificate, and a bootstrap user that can send the
-join request and nothing else. The address is <code>controller.join.url</code>.</p>
+join request and nothing else. The addresses are <code>controller.join.urls</code>: one
+server, or each server of a cluster.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi controller </span><span class="token function" style="color:#00d5ff">join</span><span class="token plain"> token list                </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># expiry and uses left</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi controller </span><span class="token function" style="color:#00d5ff">join</span><span class="token plain"> token revoke </span><span class="token parameter variable" style="color:#6b5cff">--id</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">&lt;</span><span class="token plain">id</span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain">    </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># it admits no more hosts</span><br></div></code></pre></div></div>
 <p><code>--transport https</code> makes a string for a join over the controller&#x27;s API in place
 of NATS. That agent needs its NATS settings in its config, and the API needs
@@ -91,7 +92,11 @@ in <code>agent.pki.key_dir</code>:</p>
 
 
 
-<table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>agent.key</code>, <code>agent.pub</code></td><td>The signing key of the agent. The controller admitted it.</td></tr><tr><td><code>agent.ekey</code></td><td>The encryption key. Secrets sealed for this host open with it.</td></tr><tr><td><code>enrolled-controller.pub</code></td><td>The controller&#x27;s key. The agent checks each job with it.</td></tr><tr><td><code>nats.creds</code></td><td>Its NATS user, in operator mode. It renews it before it expires.</td></tr><tr><td><code>nats-join.json</code></td><td>Its NATS server and user, for static users.</td></tr><tr><td><code>nats-join-ca.pem</code></td><td>The certificate that the server showed, when no public CA issued it.</td></tr></tbody></table>
+
+
+
+
+<table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>agent.key</code>, <code>agent.pub</code></td><td>The signing key of the agent. The controller admitted it.</td></tr><tr><td><code>agent.ekey</code></td><td>The encryption key. Secrets sealed for this host open with it.</td></tr><tr><td><code>enrolled-controller.pub</code></td><td>The controller&#x27;s key. The agent checks each job with it.</td></tr><tr><td><code>nats.creds</code></td><td>Its NATS user, in operator mode. It renews it before it expires.</td></tr><tr><td><code>nats-join.json</code></td><td>Its NATS server and user, for static users.</td></tr><tr><td><code>nats-join-ca.pem</code></td><td>The certificate that the server showed, when no public CA issued it.</td></tr><tr><td><code>nats-cert-serial</code></td><td>The serial of the last record of the NATS certificate that the agent took. It refuses an older record.</td></tr></tbody></table>
 <p>After the join, the agent checks the NATS server&#x27;s certificate in one of two
 ways:</p>
 <ul>
@@ -196,7 +201,7 @@ string. On a host that you do not rebuild, stop the agent and empty its
 <code>agent.pki.key_dir</code> first. Then it makes new keys, and uses the join string of
 its config with a token that has a use left.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="move-hosts-to-a-different-nats-server">Move hosts to a different NATS server<a href="#move-hosts-to-a-different-nats-server" class="hash-link" aria-label="Direct link to Move hosts to a different NATS server" title="Direct link to Move hosts to a different NATS server" translate="no">​</a></h2>
-<p>Give NATS a DNS name, and set <code>controller.join.url</code> to that name before the
+<p>Give NATS a DNS name, and set <code>controller.join.urls</code> to that name before the
 hosts join. Each agent keeps the name of its join in <code>nats-join.json</code>. It
 reconnects to NATS with no limit, and it looks up the name again at each
 attempt. Thus NATS can move to a different host with no join, when the new host:</p>
@@ -216,8 +221,8 @@ the old one and then remove the old one.</p>
 join of each host. The controller does not push NATS settings to an agent:</p>
 <ol>
 <li class="">
-<p>Set <code>controller.join.url</code> to the new address of NATS, and make a token with a
-use for each host, and the labels of the hosts:</p>
+<p>Set <code>controller.join.urls</code> to the new address of NATS, and make a token with
+a use for each host, and the labels of the hosts:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi controller </span><span class="token function" style="color:#00d5ff">join</span><span class="token plain"> token create </span><span class="token parameter variable" style="color:#6b5cff">--uses</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">10</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--labels</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#6b5cff">group</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">web</span><br></div></code></pre></div></div>
 </li>
 <li class="">

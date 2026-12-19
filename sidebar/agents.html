@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Working with an agent | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/agents"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Working with an agent | OSAPI"><meta data-rh="true" name="description" content="An AI coding agent can operate osapi. The agent never logs in to a host. It runs"><meta data-rh="true" property="og:description" content="An AI coding agent can operate osapi. The agent never logs in to a host. It runs"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/agents"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/agents" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/agents" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Working with an agent","item":"https://osapi-io.github.io/osapi/sidebar/agents"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -66,6 +66,90 @@ and points the tool&#x27;s instructions file at them.</li>
 <table><thead><tr><th><code>--tool</code></th><th>Skills go to</th><th>Instructions file</th></tr></thead><tbody><tr><td><code>claude</code> (default)</td><td><code>.claude/skills/osapi/</code></td><td><code>CLAUDE.md</code></td></tr><tr><td><code>codex</code></td><td><code>.agents/skills/osapi/</code></td><td><code>AGENTS.md</code></td></tr></tbody></table>
 <p>Run <code>osapi skill install</code> again after you upgrade osapi, so that the skills
 agree with the binary.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="connect-an-mcp-client">Connect an MCP client<a href="#connect-an-mcp-client" class="hash-link" aria-label="Direct link to Connect an MCP client" title="Direct link to Connect an MCP client" translate="no">​</a></h2>
+<p>The controller serves the Model Context Protocol (MCP) at <code>/mcp</code>, on the
+listener and with the TLS of the API. Each method of a behavior is one tool,
+named by its operation ID, such as <code>PostNodeSysctl</code>. The client gets the input
+schema of each tool, so the agent does not compose a command. A call of a tool
+is one API request. It has the token, the permission, the target scope and the
+<a class="" href="/osapi/sidebar/usage/cli/client/audit">audit</a> entry of that request.</p>
+<p>Give the client the URL and the token. The <code>.mcp.json</code> of Claude Code reads the
+token from the environment, so no file holds it:</p>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-json codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;mcpServers&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token property" style="color:#00d5ff">&quot;osapi&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;type&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;http&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;url&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;https://&lt;controller&gt;:8080/mcp&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token property" style="color:#00d5ff">&quot;headers&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">        </span><span class="token property" style="color:#00d5ff">&quot;Authorization&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;Bearer ${OSAPI_API_CLIENT_SECURITY_BEARER_TOKEN}&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">      </span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">    </span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token punctuation" style="color:#8a8a8a">}</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><br></div></code></pre></div></div>
+<p>The list of tools has only the tools whose permission the token has. Give the
+token the role of the work:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Work</th><th><code>osapi controller token generate</code> flags</th></tr></thead><tbody><tr><td>Look at hosts, change nothing</td><td><code>-r read</code></td></tr><tr><td>Change hosts</td><td><code>-r automation</code></td></tr><tr><td>One area, on some hosts</td><td><code>-r read -p sysctl:read -p sysctl:write -t group:web</code></td></tr></tbody></table>
+<p>A field that holds a secret takes only a reference, <code>secret://&lt;vault&gt;/&lt;key&gt;</code>.
+The server refuses a value, because the arguments of a call stay in the
+transcript of the client. Put the value in a vault first, with
+<code>osapi client secret create --vault &lt;vault&gt; --key &lt;key&gt; --value -</code>.</p>
+<p>The agents, the jobs and the audit log are resources, so the agent can follow a
+change. A read of a resource is the <code>GET</code> of its route, with its permission. A
+call that makes a job links to its resource, <code>osapi://job/&lt;id&gt;</code>:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>URI</th><th>Route</th><th>Permission</th></tr></thead><tbody><tr><td><code>osapi://agent</code></td><td><code>GET /api/agent</code></td><td><code>agent:read</code></td></tr><tr><td><code>osapi://agent/{hostname}</code></td><td><code>GET /api/agent/{hostname}</code></td><td><code>agent:read</code></td></tr><tr><td><code>osapi://job{?status,limit,offset}</code></td><td><code>GET /api/job</code></td><td><code>job:read</code></td></tr><tr><td><code>osapi://job/{id}</code></td><td><code>GET /api/job/{id}</code></td><td><code>job:read</code></td></tr><tr><td><code>osapi://audit{?limit,offset,writes,user,operation,status}</code></td><td><code>GET /api/audit</code></td><td><code>audit:read</code></td></tr><tr><td><code>osapi://audit/{id}</code></td><td><code>GET /api/audit/{id}</code></td><td><code>audit:read</code></td></tr></tbody></table>
+<p>A request with no token, or with a token that is not valid, gets 401. A <code>GET</code> of
+<code>/mcp</code> gets 405: the server keeps no session.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-to-ask">What to ask<a href="#what-to-ask" class="hash-link" aria-label="Direct link to What to ask" title="Direct link to What to ask" translate="no">​</a></h2>
 <p>Ask for the outcome, not the commands:</p>
 <ul>
@@ -97,6 +181,6 @@ typed operations. Every request, the agent&#x27;s included, is in the
 <p>There is no shell behind the skills. When osapi has no operation for something,
 the agent says so rather than working around it. Adding one is a behavior to
 build:
-<a class="" href="/osapi/sidebar/development/building-with-an-agent">Building a behavior with an agent</a>.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/concepts"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Core concepts</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Operate</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#set-it-up" class="table-of-contents__link toc-highlight">Set it up</a></li><li><a href="#what-to-ask" class="table-of-contents__link toc-highlight">What to ask</a></li><li><a href="#how-the-agent-knows-what-to-run" class="table-of-contents__link toc-highlight">How the agent knows what to run</a></li><li><a href="#what-it-can-do-is-what-the-token-allows" class="table-of-contents__link toc-highlight">What it can do is what the token allows</a></li><li><a href="#what-it-will-not-do" class="table-of-contents__link toc-highlight">What it will not do</a></li></ul></div></div></div></div></main></div></div></div></div>
+<a class="" href="/osapi/sidebar/development/building-with-an-agent">Building a behavior with an agent</a>.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/concepts"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Core concepts</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Operate</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#set-it-up" class="table-of-contents__link toc-highlight">Set it up</a></li><li><a href="#connect-an-mcp-client" class="table-of-contents__link toc-highlight">Connect an MCP client</a></li><li><a href="#what-to-ask" class="table-of-contents__link toc-highlight">What to ask</a></li><li><a href="#how-the-agent-knows-what-to-run" class="table-of-contents__link toc-highlight">How the agent knows what to run</a></li><li><a href="#what-it-can-do-is-what-the-token-allows" class="table-of-contents__link toc-highlight">What it can do is what the token allows</a></li><li><a href="#what-it-will-not-do" class="table-of-contents__link toc-highlight">What it will not do</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

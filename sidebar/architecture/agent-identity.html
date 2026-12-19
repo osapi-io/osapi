@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -184,10 +184,15 @@ comes from the machine. Compare its fingerprint with the host, then admit it.</p
 <!-- -->
 <p>The bootstrap user can send the join request, and nothing else. A join that
 fails, such as with an expired token, stops the agent with the reason. The join
-string sets the address of NATS: <code>controller.join.url</code>, or else
-<code>nats.server.url</code>. The users default to the users of <code>nats.server.auth.users</code>
-with the roles <code>join</code> and <code>agent</code>, or set <code>controller.join.user</code> and
-<code>controller.join.agent</code> for a server that osapi does not run.</p>
+string sets the addresses of NATS: <code>controller.join.urls</code>, or else
+<code>nats.server.url</code>. A list names each server of a cluster, and the string has the
+hosts in its address, with a comma between them, such as
+<code>tls://nats-1.example.com:4222,nats-2.example.com:4222?token=...</code>. The users
+default to the users of <code>nats.server.auth.users</code> with the roles <code>join</code> and
+<code>agent</code>, or set <code>controller.join.user</code> and <code>controller.join.agent</code> for a server
+that osapi does not run. In the reply, the controller seals the password of the
+agent&#x27;s user to the encryption key of the request. Only the agent that sent the
+request can open it.</p>
 <p>With <code>--transport https</code>, the agent joins over the controller&#x27;s API in place of
 NATS. The string is
 <code>osapi://controller.example.com:8080?fp=SHA256%3A...&amp;token=osapi_jt_...</code>, the
@@ -396,6 +401,34 @@ controller key, in <code>enrolled-controller.pub</code>, and keeps the old key a
 previous key. The previous key still verifies the jobs that the old key
 signed before the switch.</li>
 </ol>
+<p>The NATS server follows the same record, with the same rules, every 10 seconds.
+It keeps the controller&#x27;s key as <code>controller.pub</code> and the next key as
+<code>controller.next.pub</code> in <code>nats.server.key_dir</code>, with mode 0644. It reads
+<code>controller.pub</code> again at each pass until the file is there: a copy of
+<code>controller.pub</code> of <code>controller.pki.key_dir</code>. Each change of one of its key
+files has a span and an audit entry of the actor <code>system</code> and the user <code>nats</code>,
+with the file and no key.</p>
+<p>A controller on a different host from NATS sends its key to NATS one time, as a
+request on <code>&lt;namespace&gt;.controller.key</code>, with a credential for one use that
+expires after 10 minutes. The controller mints the credential with
+<code>controller.join.controller_key_signing_key_file</code>. The credential can only send
+that request, and read the reply in its own inbox, <code>_INBOX_ck_&lt;user&gt;</code>. NATS
+takes the key only in operator mode, and only when these are true:</p>
+<ul>
+<li class="">The JWT of the credential is of an account of NATS. The account&#x27;s scoped
+signing key of a controller key signed it, or a key of the account signed it
+with those permissions and no other.</li>
+<li class="">The JWT expires, and has not expired.</li>
+<li class="">The user nkey of the credential signed the request.</li>
+<li class="">The credential has not sent a key before. NATS keeps the ID of each used
+credential in <code>controller-key.used</code> in <code>nats.server.key_dir</code> until it expires.
+It keeps the ID before it takes the key, and refuses when it cannot keep it.</li>
+</ul>
+<p>NATS then keeps the key as <code>controller.pub</code>, and removes a <code>controller.next.pub</code>
+of an earlier controller. The audit entry <code>controller_key.take</code> has the
+fingerprint of the key and the machine of the controller. NATS refuses each
+other sender, and its reply says why. It answers only on the inbox of the user
+of the credential, and answers nothing to a request with no credential.</p>
 <p><code>osapi client pki key get</code> (<code>GET /api/pki/key</code>) shows the rotation: the current
 key, the next key, when the controller switches at the latest, and each agent
 that the switch waits for, with <code>has_next</code>. <code>agent get</code> shows the

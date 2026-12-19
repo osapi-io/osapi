@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -134,9 +134,18 @@ arguments no shape holds is a privileged step that builds the argument vector
 from its typed input. Each path that the root program reads as input is in
 Reads, and the agent does not write it. A read never runs a program as root;
 only a write, an action or a privileged step does. Each shape is safe when the
-agent&#x27;s own checks are skipped.</p>
+agent&#x27;s own checks are skipped. The order of preference, for each operation that
+needs privilege: work in Go as the agent first, such as the ICMP socket of
+connectivity in place of ping; then a declared call; then a privileged step;
+then RootEquivalent(). A program that changes its SELinux domain when it starts,
+such as dnf or chronyc, needs its domain in transitions of
+internal/securitypolicy: without it, SELinux refuses the change under
+NoNewPrivileges. A confined program cannot use the files of the broker: SELinux
+denied ping its input and output files. Only a host with SELinux shows either
+fault.</p>
 <p>Use: For each program that needs root, once for each shape of its arguments,
-such as Root(&quot;netplan&quot;, &quot;apply&quot;).</p>
+such as Root(&quot;netplan&quot;, &quot;apply&quot;), when the work cannot be done in Go as the
+agent.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="lits-oneofvalues-classset-n-m-and-argsegments"><code>Lit(s), OneOf(values...), Class(set, n, m) and Arg(segments...)</code><a href="#lits-oneofvalues-classset-n-m-and-argsegments" class="hash-link" aria-label="Direct link to lits-oneofvalues-classset-n-m-and-argsegments" title="Direct link to lits-oneofvalues-classset-n-m-and-argsegments" translate="no">​</a></h3>
 <p>The parts of an argument of Root. A string is a literal argument, which matches
 byte for byte. Lit is a literal segment, OneOf matches one of its values,
@@ -171,7 +180,11 @@ privileged run &lt;behavior&gt; &lt;step&gt; in a transient unit, with the input
 as JSON on standard input, and writes one record of each request to the journal
 of the host, with a Secret field as its length. A file that a behavior writes
 through managedfile goes through the steps of managedfile.Steps, declared by the
-behavior with its own paths, and managedfile.Through.</p>
+behavior with its own paths, and managedfile.Through. The order of preference:
+work in Go as the agent first, then a declared call of Root, then a privileged
+step, then RootEquivalent(). A program that the step runs and that changes its
+SELinux domain when it starts, such as dnf, needs its domain in transitions of
+internal/securitypolicy.</p>
 <p>Use: For work that no shape of Root makes safe, such as a write of a file in a
 directory that root owns, a signal, or a command line that the step builds from
 typed input.</p>
@@ -810,22 +823,25 @@ in full; hostname is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="kernel"><code>kernel</code><a href="#kernel" class="hash-link" aria-label="Direct link to kernel" title="Direct link to kernel" translate="no">​</a></h3>
 <p>Returns name, release, version, machine, processor, os, rosetta_translated.
 Build it with kernel.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for
-/proc/sys/kernel/ostype. On rhel: Exists for /proc/sys/kernel/ostype. With
-content, it reads more under those paths. osapi agent collector get --name
-kernel shows it in full; kernel is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/sys/kernel/arch,
+/proc/sys/kernel/osrelease, /proc/sys/kernel/ostype, /proc/sys/kernel/version.
+On rhel: Exists for /proc/sys/kernel/arch, /proc/sys/kernel/osrelease,
+/proc/sys/kernel/ostype, /proc/sys/kernel/version. With content, it reads more
+under those paths. osapi agent collector get --name kernel shows it in full;
+kernel is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="kernel_modules"><code>kernel_modules</code><a href="#kernel_modules" class="hash-link" aria-label="Direct link to kernel_modules" title="Direct link to kernel_modules" translate="no">​</a></h3>
 <p>Returns modules. Build it with kernelmodules.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/modules. On rhel:
-Exists for /proc/modules. With content, it reads more under those paths. osapi
-agent collector get --name kernel_modules shows it in full; kernelmodules is its
-package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/modules,
+/sys/module. On rhel: Exists for /proc/modules, /sys/module. With content, it
+reads more under those paths. osapi agent collector get --name kernel_modules
+shows it in full; kernelmodules is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="uptime"><code>uptime</code><a href="#uptime" class="hash-link" aria-label="Direct link to uptime" title="Direct link to uptime" translate="no">​</a></h3>
 <p>Returns seconds, boot_time, human, idle_seconds, idle_human. Build it with
 uptime.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/uptime. On rhel:
-Exists for /proc/uptime. With content, it reads more under those paths. osapi
-agent collector get --name uptime shows it in full; uptime is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/stat,
+/proc/uptime. On rhel: Exists for /proc/stat, /proc/uptime. With content, it
+reads more under those paths. osapi agent collector get --name uptime shows it
+in full; uptime is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="virtualization"><code>virtualization</code><a href="#virtualization" class="hash-link" aria-label="Direct link to virtualization" title="Direct link to virtualization" translate="no">​</a></h3>
 <p>Returns system, role, systems, hypervisor_host. Build it with
 virtualization.NewWith(h.Sources()).</p>
@@ -834,20 +850,20 @@ virtualization.NewWith(h.Sources()).</p>
 /proc/modules, /proc/self/cgroup, /proc/self/environ, /proc/self/status,
 /proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock, /run/user,
 /sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
-/var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
-/var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v &quot;$1&quot; sh docker; sh
--c command -v &quot;$1&quot; sh nova; sh -c command -v &quot;$1&quot; sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. On rhel: Exists for /.dockerenv,
-/.dockerinit, /dev/lxd/sock, /proc/1/environ, /proc/bc/0, /proc/cpuinfo,
-/proc/modules, /proc/self/cgroup, /proc/self/environ, /proc/self/status,
-/proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock, /run/user,
-/sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
-/var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd, /var/run/docker.sock,
-/var/snap/lxd/common/lxd/devlxd, Prints for sh -c command -v &quot;$1&quot; sh docker; sh
--c command -v &quot;$1&quot; sh nova; sh -c command -v &quot;$1&quot; sh podman; systemd-detect-virt
---container; systemd-detect-virt --vm. With content, it reads more under those
-paths. osapi agent collector get --name virtualization shows it in full;
-virtualization is its package.</p>
+/sys/devices/virtual/misc/kvm, /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd,
+/var/run/docker.sock, /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command
+-v &quot;$1&quot; sh docker; sh -c command -v &quot;$1&quot; sh nova; sh -c command -v &quot;$1&quot; sh
+podman; systemd-detect-virt --container; systemd-detect-virt --vm. On rhel:
+Exists for /.dockerenv, /.dockerinit, /dev/lxd/sock, /proc/1/environ,
+/proc/bc/0, /proc/cpuinfo, /proc/modules, /proc/self/cgroup, /proc/self/environ,
+/proc/self/status, /proc/vz, /proc/xen, /run/.containerenv, /run/docker.sock,
+/run/user, /sys/class/dmi/id/product_name, /sys/class/dmi/id/sys_vendor,
+/sys/devices/virtual/misc/kvm, /var/lib/hyperv/.kvp_pool_3, /var/lib/lxd/devlxd,
+/var/run/docker.sock, /var/snap/lxd/common/lxd/devlxd, Prints for sh -c command
+-v &quot;$1&quot; sh docker; sh -c command -v &quot;$1&quot; sh nova; sh -c command -v &quot;$1&quot; sh
+podman; systemd-detect-virt --container; systemd-detect-virt --vm. With content,
+it reads more under those paths. osapi agent collector get --name virtualization
+shows it in full; virtualization is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="machine_id"><code>machine_id</code><a href="#machine_id" class="hash-link" aria-label="Direct link to machine_id" title="Direct link to machine_id" translate="no">​</a></h3>
 <p>Returns id, source. Build it with machineid.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/machine-id,
@@ -862,9 +878,11 @@ vulnerabilities, online, offline, bios_vendor_id, bios_model_name, machine_type,
 mhz_max, mhz_min, mhz_dynamic, bogomips, opmodes, byte_order, address_sizes,
 virtualization, virtualization_type, hypervisor_vendor, dispatching_mode, cpus.
 Build it with cpu.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/cpuinfo. On rhel:
-Exists for /proc/cpuinfo. With content, it reads more under those paths. osapi
-agent collector get --name cpu shows it in full; cpu is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/cpuinfo,
+/proc/stat, /sys/devices/system/cpu, Prints for lscpu. On rhel: Exists for
+/proc/cpuinfo, /proc/stat, /sys/devices/system/cpu, Prints for lscpu. With
+content, it reads more under those paths. osapi agent collector get --name cpu
+shows it in full; cpu is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="load"><code>load</code><a href="#load" class="hash-link" aria-label="Direct link to load" title="Direct link to load" translate="no">​</a></h3>
 <p>Returns one, five, fifteen. Build it with load.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/loadavg. On rhel:
@@ -885,8 +903,13 @@ agent collector get --name memory shows it in full; memory is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="filesystem"><code>filesystem</code><a href="#filesystem" class="hash-link" aria-label="Direct link to filesystem" title="Direct link to filesystem" translate="no">​</a></h3>
 <p>Returns mounts, unmounted, zfs_datasets. Build it with
 filesystem.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/mounts. On rhel:
-Exists for /proc/mounts. With content, it reads more under those paths. osapi
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/mounts,
+/sys/fs/btrfs, Prints for df -aiP; df -akP; lsblk -J -p -o
+NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,PARTUUID,PARTLABEL; zfs get -p -H -t
+filesystem,volume all. On rhel: Exists for /proc/mounts, /sys/fs/btrfs, Prints
+for df -aiP; df -akP; lsblk -J -p -o
+NAME,UUID,LABEL,FSTYPE,MOUNTPOINT,PARTUUID,PARTLABEL; zfs get -p -H -t
+filesystem,volume all. With content, it reads more under those paths. osapi
 agent collector get --name filesystem shows it in full; filesystem is its
 package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="disk"><code>disk</code><a href="#disk" class="hash-link" aria-label="Direct link to disk" title="Direct link to disk" translate="no">​</a></h3>
@@ -898,15 +921,24 @@ osapi agent collector get --name disk shows it in full; disk is its package.</p>
 <p>Returns interfaces, routes, neighbours, default_interface, default_gateway,
 default_inet6_interface, default_inet6_gateway. Build it with
 network.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /sys/class/net. On
-rhel: Exists for /sys/class/net. With content, it reads more under those paths.
-osapi agent collector get --name network shows it in full; network is its
-package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc/net/dev,
+/proc/vz, /sys/class/net, Prints for ethtool -a &lt;interface&gt;; ethtool -c
+&lt;interface&gt;; ethtool -g &lt;interface&gt;; ethtool -i &lt;interface&gt;;
+ethtool -k &lt;interface&gt;; ethtool -l &lt;interface&gt;; ip -d link; ip -o -4
+route show table main; ip -o -6 route show table main; ip -o addr show; ip neigh
+show. On rhel: Exists for /proc/net/dev, /proc/vz, /sys/class/net, Prints for
+ethtool -a &lt;interface&gt;; ethtool -c &lt;interface&gt;; ethtool -g
+&lt;interface&gt;; ethtool -i &lt;interface&gt;; ethtool -k &lt;interface&gt;;
+ethtool -l &lt;interface&gt;; ip -d link; ip -o -4 route show table main; ip -o
+-6 route show table main; ip -o addr show; ip neigh show. With content, it reads
+more under those paths. osapi agent collector get --name network shows it in
+full; network is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="process"><code>process</code><a href="#process" class="hash-link" aria-label="Direct link to process" title="Direct link to process" translate="no">​</a></h3>
 <p>Returns count, processes. Build it with process.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /proc. On rhel: Exists
-for /proc. With content, it reads more under those paths. osapi agent collector
-get --name process shows it in full; process is its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/passwd, /proc. On
+rhel: Exists for /etc/passwd, /proc. With content, it reads more under those
+paths. osapi agent collector get --name process shows it in full; process is its
+package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="users"><code>users</code><a href="#users" class="hash-link" aria-label="Direct link to users" title="Direct link to users" translate="no">​</a></h3>
 <p>Returns passwd, group, current_user. Build it with users.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/group,
@@ -938,10 +970,10 @@ resolvectl domain. With content, it reads more under those paths. osapi agent
 collector get --name dns shows it in full; dns is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="root_group"><code>root_group</code><a href="#root_group" class="hash-link" aria-label="Direct link to root_group" title="Direct link to root_group" translate="no">​</a></h3>
 <p>Returns name. Build it with rootgroup.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/passwd. On rhel:
-Exists for /etc/passwd. With content, it reads more under those paths. osapi
-agent collector get --name root_group shows it in full; rootgroup is its
-package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/group,
+/etc/passwd. On rhel: Exists for /etc/group, /etc/passwd. With content, it reads
+more under those paths. osapi agent collector get --name root_group shows it in
+full; rootgroup is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="shells"><code>shells</code><a href="#shells" class="hash-link" aria-label="Direct link to shells" title="Direct link to shells" translate="no">​</a></h3>
 <p>Returns paths. Build it with shells.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/shells. On rhel:
@@ -1211,9 +1243,10 @@ agent collector get --name rpm shows it in full; rpm is its package.</p>
 max_kernel_policy_version, loaded_policy_name, modules. Build it with
 selinux.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. On rhel: Exists for /etc/selinux/config,
-/sys/fs/selinux/enforce. With content, it reads more under those paths. osapi
-agent collector get --name selinux shows it in full; selinux is its package.</p>
+/sys/fs/selinux/enforce, /var/lib/selinux, Prints for sestatus. On rhel: Exists
+for /etc/selinux/config, /sys/fs/selinux/enforce, /var/lib/selinux, Prints for
+sestatus. With content, it reads more under those paths. osapi agent collector
+get --name selinux shows it in full; selinux is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="apparmor"><code>apparmor</code><a href="#apparmor" class="hash-link" aria-label="Direct link to apparmor" title="Direct link to apparmor" translate="no">​</a></h3>
 <p>Returns status, profiles. Build it with apparmor.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for
@@ -1223,10 +1256,16 @@ paths. osapi agent collector get --name apparmor shows it in full; apparmor is
 its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="services"><code>services</code><a href="#services" class="hash-link" aria-label="Direct link to services" title="Direct link to services" translate="no">​</a></h3>
 <p>Returns services. Build it with services.NewWith(h.Sources()).</p>
-<p>Use: An example&#x27;s fake host gives, on debian: Exists for /run/systemd/system. On
-rhel: Exists for /run/systemd/system. With content, it reads more under those
-paths. osapi agent collector get --name services shows it in full; services is
-its package.</p>
+<p>Use: An example&#x27;s fake host gives, on debian: Exists for /run/systemd/system,
+Prints for systemctl list-unit-files --type=service,socket,timer --no-legend
+--no-pager; systemctl list-units --type=service,socket,timer --all --no-pager
+--plain; systemctl show --property=Id,Description --no-pager -- &lt;unit&gt;....
+On rhel: Exists for /run/systemd/system, Prints for systemctl list-unit-files
+--type=service,socket,timer --no-legend --no-pager; systemctl list-units
+--type=service,socket,timer --all --no-pager --plain; systemctl show
+--property=Id,Description --no-pager -- &lt;unit&gt;.... With content, it reads
+more under those paths. osapi agent collector get --name services shows it in
+full; services is its package.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ssh"><code>ssh</code><a href="#ssh" class="hash-link" aria-label="Direct link to ssh" title="Direct link to ssh" translate="no">​</a></h3>
 <p>Returns keys, authorized_keys. Build it with ssh.NewWith(h.Sources()).</p>
 <p>Use: An example&#x27;s fake host gives, on debian: Exists for /etc/passwd,
@@ -1312,7 +1351,8 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 of the job records, the state of an agent, and the status of an agent&#x27;s
 response. The controller records submitted and retried for the host _api, and an
 agent records the others. It is one of Values. Values: submitted, acknowledged,
-started, pending, completed, failed, skipped, retried, timeout, refused.</p>
+started, pending, completed, failed, skipped, not_found, retried, timeout,
+refused.</p>
 <p>Use: A field that takes one of these values: types.AgentJobStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
@@ -1380,7 +1420,7 @@ with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesjobstatus"><code>types.JobStatus</code><a href="#typesjobstatus" class="hash-link" aria-label="Direct link to typesjobstatus" title="Direct link to typesjobstatus" translate="no">​</a></h3>
 <p>JobStatus is the status of a job: what the controller computes from the status
 events of each agent that the job went to. It is one of Values. Values:
-submitted, processing, completed, failed, partial_failure, skipped.</p>
+submitted, processing, completed, failed, partial_failure, skipped, not_found.</p>
 <p>Use: A field that takes one of these values: types.JobStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>
@@ -1432,7 +1472,7 @@ A closed set that pkg/sdk/types does not have is a named type with Values and
 Valid in the package&#x27;s types.go; validate refuses oneof.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="typesrowstatus"><code>types.RowStatus</code><a href="#typesrowstatus" class="hash-link" aria-label="Direct link to typesrowstatus" title="Direct link to typesrowstatus" translate="no">​</a></h3>
 <p>RowStatus is the status of one host in the answer of a behavior method: what
-happened on that host. Values: ok, failed, skipped, timeout, pending.</p>
+happened on that host. Values: ok, failed, skipped, not_found, timeout, pending.</p>
 <p>Use: A field that takes one of these values: types.RowStatus with
 validate:&quot;enum&quot;. A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package&#x27;s types.go; validate refuses oneof.</p>

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Run the fleet | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Run the fleet | OSAPI"><meta data-rh="true" name="description" content="This page tells how to see the fleet, and how to change it after the setup."><meta data-rh="true" property="og:description" content="This page tells how to see the fleet, and how to change it after the setup."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Run the fleet","item":"https://osapi-io.github.io/osapi/sidebar/operate/fleet"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -62,6 +62,16 @@ update increments the version of the config. <code>agent list</code> shows the v
 each agent applied, as <code>config_version</code>.</p>
 <p>The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.</p>
+<p>The controller keeps each config in the <code>reconcile</code> bucket, which only the
+controller writes when NATS has users or an operator. The controller signs the
+config, with the machine ID in it. Each version is one higher than the highest
+version that the controller wrote for the agent. An agent applies a config only
+when a key of the controller signed it and it names the agent. It refuses a
+version that is lower than the last one that it took. It keeps that version in
+<code>config.version</code> in <code>agent.pki.key_dir</code>, so the version that it applies only
+goes up, also after a restart. A refusal changes nothing, and the log of the
+agent has a warning. The write of a config is a step of the audit entry of the
+request, with its version: <code>agent config.set version 7 (changed)</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="drain-a-host">Drain a host<a href="#drain-a-host" class="hash-link" aria-label="Direct link to Drain a host" title="Direct link to Drain a host" translate="no">​</a></h2>
 <p>A drained agent takes no new job, and finishes the jobs that it has:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent drain </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent undrain </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01</span><br></div></code></pre></div></div>

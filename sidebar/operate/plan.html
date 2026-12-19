@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">1. Plan | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/plan"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="1. Plan | OSAPI"><meta data-rh="true" name="description" content="osapi has three processes, and one binary runs each of them. A deployment is a"><meta data-rh="true" property="og:description" content="osapi has three processes, and one binary runs each of them. A deployment is a"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/plan"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/plan" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/plan" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"1. Plan","item":"https://osapi-io.github.io/osapi/sidebar/operate/plan"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.de6fe9fb.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.bf229cad.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.cb4017db.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.1e10e3dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -93,8 +93,9 @@ capitals, with <code>_</code> in place of each dot. <code>controller.api.port</c
 <code>OSAPI_CONTROLLER_API_PORT</code>. A variable has priority over the file.</p>
 <p>The binary lists its own settings, with the default of each:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi config list                           </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># each key, its value, its source, its variable</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi config get </span><span class="token parameter variable" style="color:#6b5cff">--key</span><span class="token plain"> controller.api.port  </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># one key in full</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi config validate </span><span class="token parameter variable" style="color:#6b5cff">-f</span><span class="token plain"> /etc/osapi/osapi.yaml</span><br></div></code></pre></div></div>
-<p><code>config validate</code> checks a file as <code>start</code> checks it, and starts nothing. For
-each problem, it gives the key, the rule and the fix.</p>
+<p><code>config validate</code> checks a file as <code>start</code> checks it, and starts nothing. It
+also refuses a key that osapi does not have, such as a misspelled key, which
+<code>start</code> ignores. For each problem, it gives the key, the rule and the fix.</p>
 <p>Durations are Go durations, such as <code>30s</code>, <code>5m</code> or <code>168h</code>. osapi does not accept
 a <code>d</code> suffix. Bucket names and namespaces accept letters, digits, <code>-</code> and <code>_</code>
 only.</p>
