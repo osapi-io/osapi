@@ -1382,6 +1382,10 @@ func deadLetterScenarios() []scenario {
 			steps: []step{
 				{name: "start an agent", start: "agent", keyDir: "{dir:agent}"},
 				ready("the agent is Ready"),
+				// The job is a ping of an address that does not answer: the
+				// agent runs it for 6s, three requests of 2s, with no root.
+				// The agent of a fixture runs as root, and the broker runs a
+				// command only for the agent as osapi.
 				{
 					name:       "send a job that runs long",
 					on:         onFixture,
@@ -1390,22 +1394,20 @@ func deadLetterScenarios() []scenario {
 					cli: []string{
 						"client",
 						"node",
-						"command",
-						"exec",
+						"connectivity",
+						"ping",
 						"--target",
 						"{host}",
-						"--command",
-						"sleep",
-						"--args",
-						"60",
+						"--address",
+						"192.0.2.1",
 					},
 				},
 				{name: "kill the agent while it runs the job", kill: "agent"},
-				// The delivery goes again once ack_wait ends: the new agent runs
-				// it, and is killed while it does.
+				// The delivery goes again once back_off ends: the new agent runs
+				// it, and is killed while it does, before the 6s of the ping end.
 				{
 					name: "start the agent again, to take the job again", start: "again",
-					keyDir: "{dir:agent}", pause: 8 * time.Second,
+					keyDir: "{dir:agent}", pause: 4 * time.Second,
 				},
 				{name: "kill the agent again", kill: "again"},
 				// NATS gives up on a pull consumer's message when an agent asks
