@@ -197,7 +197,13 @@ func AppArmor(
 	// of the broker, is disconnected. AppArmor refuses such a path, unless
 	// the profile attaches it to the root.
 	b.WriteString("profile " + Profile + " flags=(attach_disconnected) {\n")
-	b.WriteString("  include <abstractions/base>\n\n")
+	b.WriteString("  include <abstractions/base>\n")
+	// On a host such as Ubuntu 26.04, the agent and each program that it
+	// runs have the label of the profile stacked on unconfined. base lets
+	// the profile signal its own label only. The Go runtime preempts each
+	// thread of the agent with SIGURG, and the agent kills the group of a
+	// program that it runs.
+	b.WriteString("  signal (send) peer=" + Profile + "//&unconfined,\n\n")
 	for _, l := range lines {
 		b.WriteString("  " + l + "\n")
 	}

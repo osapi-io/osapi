@@ -7,6 +7,7 @@ include <tunables/global>
 
 profile osapi-agent flags=(attach_disconnected) {
   include <abstractions/base>
+  signal (send) peer=osapi-agent//&unconfined,
 
   /**/.ssh/authorized_keys r,
   /**/.ssh/authorized_keys2 r,
