@@ -30,7 +30,9 @@ var Group = command.Register(command.Define(
 	command.Uses[Deps](),
 	command.Method[ApplyInput, ApplyOutput]("apply").
 		Short("Install or update osapi on each host of a cluster file").
-		Long("Run this on your computer. It reads the cluster file and checks it. A\n"+
+		Long("Run this on your computer. It reads the cluster file and checks it. With\n"+
+			"no --file, the file is osapi-cluster.yaml in the directory of the osapi\n"+
+			"config file, and that config file does not need to exist yet. A cluster\n"+
 			"file with no url gets https://<address>:8080, with the address of the\n"+
 			"host of the controller. It connects to each host over SSH as the user\n"+
 			"of the file, with its key\n"+
@@ -73,9 +75,9 @@ var Group = command.Register(command.Define(
 			"controller with the admin token. The spec has the tracing of the file\n"+
 			"in the config of each component, so the Cluster reconciler keeps it.\n"+
 			"It prints the URL, the admin token and the revision of the spec.").
-		Example("--file osapi-cluster.yaml").
+		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
+			"directory of the osapi config file").
 		Prints(sampleApply).
-		Fails("no cluster file", ApplyInput{}).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+

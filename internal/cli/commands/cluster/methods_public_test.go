@@ -459,6 +459,7 @@ func (s *MethodsPublicTestSuite) deps(
 
 	return cluster.Deps{
 		FS:   fs,
+		File: func() string { return "/home/alice/osapi.yaml" },
 		Home: "/home/alice",
 		Dial: func(
 			_ context.Context,
@@ -529,7 +530,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		name  string
 		hosts map[string]*fakeHost
 		file  string
-		edit  func(d *cluster.Deps)
+		// noFlag is a run with no --file.
+		noFlag bool
+		edit   func(d *cluster.Deps)
 		// api, when set, sets the configs and the answers of the API.
 		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
@@ -648,6 +651,25 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Require().NotNil(write)
 				s.Equal(root.SpanContext().SpanID(), write.Parent().SpanID())
 				s.Contains(write.Attributes(), attribute.Int("osapi.cluster.revision", 1))
+			},
+		},
+		{
+			name:   "when there is no --file, it reads osapi-cluster.yaml in the directory of the config file",
+			noFlag: true,
+			edit: func(d *cluster.Deps) {
+				s.Require().NoError(d.FS.WriteFile("/home/alice/osapi-cluster.yaml",
+					[]byte(strings.Replace(clusterFile, "ops.", "default.", 1)), 0o600))
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://default.example.com", out.URL)
+			},
+		},
+		{
+			name:   "when there is no --file and no default file, the error has the path of the default",
+			noFlag: true,
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the cluster file: open /home/alice/osapi-cluster.yaml")
 			},
 		},
 		{
@@ -1949,11 +1971,11 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			if tc.edit != nil {
 				tc.edit(&d)
 			}
-			out, err := cluster.Apply(
-				s.T().Context(),
-				d,
-				cluster.ApplyInput{File: "/home/alice/cluster.yaml"},
-			)
+			in := cluster.ApplyInput{File: "/home/alice/cluster.yaml"}
+			if tc.noFlag {
+				in.File = ""
+			}
+			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
 		})
 	}

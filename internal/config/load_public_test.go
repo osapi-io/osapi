@@ -387,6 +387,66 @@ func (s *LoadPublicTestSuite) TestLoad() {
 	s.Equal(8080, c.Controller.API.Port, "the default of controller start")
 }
 
+func (s *LoadPublicTestSuite) TestLoadOptional() {
+	tests := []struct {
+		name         string
+		body         string
+		missing      bool
+		env          map[string]string
+		validateFunc func(c config.Config, err error)
+	}{
+		{
+			name:    "when the file is not there, it is the defaults and the environment",
+			missing: true,
+			env:     map[string]string{"OSAPI_CONTROLLER_API_JOB_TIMEOUT": "7s"},
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(8080, c.Controller.API.Port)
+				s.Equal("7s", c.Controller.API.JobTimeout)
+			},
+		},
+		{
+			name: "when the file is there, it is read",
+			body: "controller: {api: {port: 9443}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal(9443, c.Controller.API.Port)
+			},
+		},
+		{
+			name: "when the file is not YAML, it is the error",
+			body: "controller: [",
+			validateFunc: func(_ config.Config, err error) {
+				s.Equal(config.RuleParse, config.RuleOf(err))
+			},
+		},
+		{
+			name:    "when the environment breaks a rule and the file is not there, it is the error",
+			missing: true,
+			env:     map[string]string{"OSAPI_CONTROLLER_API_PORT": "70000"},
+			validateFunc: func(_ config.Config, err error) {
+				s.Equal(config.RuleValue, config.RuleOf(err))
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			for k, v := range tc.env {
+				s.T().Setenv(k, v)
+			}
+			path := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			if !tc.missing {
+				path = s.write(tc.body)
+			}
+			var c config.Config
+			err := config.LoadOptional(viper.New(), path, &c)
+
+			tc.validateFunc(c, err)
+		})
+	}
+}
+
 func (s *LoadPublicTestSuite) TestCheck() {
 	tests := []struct {
 		name    string

@@ -36,6 +36,9 @@ import (
 type Deps struct {
 	// FS reads the cluster file, the private key and this binary.
 	FS avfs.VFS
+	// File is the config file that -f names, which the root reads. The
+	// default cluster file is in its directory.
+	File func() string
 	// Home is the home directory of the user, for a path that starts with ~/.
 	Home string
 	// Dial connects to address as user, with key, a PEM, and the keys of
