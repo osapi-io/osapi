@@ -36,6 +36,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,6 +44,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/tlspolicy"
 )
 
@@ -58,6 +60,8 @@ func (s *TLSPublicTestSuite) TestClientConfig() {
 	cert, key := writeCert(s.T())
 	notPEM := filepath.Join(s.T().TempDir(), "not.pem")
 	s.Require().NoError(os.WriteFile(notPEM, []byte("not a certificate"), 0o600))
+	server, err := config.ServerTLS{Enabled: true, CertFile: cert, KeyFile: key}.Config()
+	s.Require().NoError(err)
 
 	tests := []struct {
 		name         string
@@ -108,6 +112,58 @@ func (s *TLSPublicTestSuite) TestClientConfig() {
 			validateFunc: func(got *tls.Config, err error) {
 				s.Require().NoError(err)
 				s.True(got.InsecureSkipVerify)
+			},
+		},
+		{
+			name: "when it has a fingerprint, it connects to the server whose certificate has it, and reads no CA",
+			c: config.ClientTLS{
+				Fingerprint: fingerprint(s.T(), cert),
+				CAFile:      "/no/such/ca.crt",
+			},
+			validateFunc: func(got *tls.Config, err error) {
+				s.Require().NoError(err)
+				s.Nil(got.RootCAs)
+				s.NoError(handshake(server, got))
+			},
+		},
+		{
+			name: "when the server has another certificate than the fingerprint, the error says that the pin is old",
+			c:    config.ClientTLS{Fingerprint: "SHA256:" + strings.Repeat("0", 64)},
+			validateFunc: func(got *tls.Config, err error) {
+				s.Require().NoError(err)
+				err = handshake(server, got)
+				s.ErrorContains(err, "the pin is old")
+				s.ErrorContains(err, "run osapi cluster apply again")
+			},
+		},
+		{
+			name: "when it has a fingerprint and skips the check, it still checks the fingerprint",
+			c: config.ClientTLS{
+				Fingerprint: "SHA256:" + strings.Repeat("0", 64), InsecureSkipVerify: true,
+			},
+			validateFunc: func(got *tls.Config, err error) {
+				s.Require().NoError(err)
+				s.ErrorContains(handshake(server, got), "tls.fingerprint pins")
+			},
+		},
+		{
+			name: "when it has a fingerprint and the server shows no certificate, it is an error",
+			c:    config.ClientTLS{Fingerprint: fingerprint(s.T(), cert)},
+			validateFunc: func(got *tls.Config, err error) {
+				s.Require().NoError(err)
+				s.ErrorContains(got.VerifyConnection(tls.ConnectionState{}), "tls.fingerprint pins")
+			},
+		},
+		{
+			name: "when it has a fingerprint, a client certificate and a server name, it uses each",
+			c: config.ClientTLS{
+				Fingerprint: fingerprint(s.T(), cert), CertFile: cert, KeyFile: key,
+				ServerName: "api.example.com",
+			},
+			validateFunc: func(got *tls.Config, err error) {
+				s.Require().NoError(err)
+				s.Len(got.Certificates, 1)
+				s.Equal("api.example.com", got.ServerName)
 			},
 		},
 		{
@@ -164,6 +220,13 @@ func (s *TLSPublicTestSuite) TestWarn() {
 				s.Contains(got, "controller.client.tls.insecure_skip_verify")
 			},
 		},
+		{
+			name: "when it skips the check but has a fingerprint, it checks that, and logs no warning",
+			c:    config.ClientTLS{InsecureSkipVerify: true, Fingerprint: "SHA256:00"},
+			validateFunc: func(got string) {
+				s.Empty(got)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -176,6 +239,17 @@ func (s *TLSPublicTestSuite) TestWarn() {
 			tc.validateFunc(buf.String())
 		})
 	}
+}
+
+// fingerprint is the fingerprint of the certificate in the file cert.
+func fingerprint(
+	t *testing.T,
+	cert string,
+) string {
+	data, err := os.ReadFile(cert)
+	require.NoError(t, err)
+
+	return pki.CertFingerprint(data)
 }
 
 // handshake runs a TLS handshake between server and client over loopback
@@ -519,6 +593,32 @@ func (s *TLSPublicTestSuite) TestDial() {
 			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
 				s.Require().NoError(err)
 				s.Error(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when there is a fingerprint and a ca_file, the fingerprint wins, with no check of the name",
+			tls: func(f tlsFixture) config.ClientTLS {
+				return config.ClientTLS{
+					Enabled: true, CAFile: f.ca, Fingerprint: fingerprint(s.T(), f.cert),
+				}
+			},
+			host: "hub.lab",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.NoError(handshake(f.server, got))
+			},
+		},
+		{
+			name: "when ca_file has the certificate of the server and the fingerprint is of another, it fails",
+			tls: func(f tlsFixture) config.ClientTLS {
+				return config.ClientTLS{
+					Enabled: true, CAFile: f.ca, Fingerprint: fingerprint(s.T(), f.next),
+				}
+			},
+			host: "localhost",
+			validateFunc: func(got *tls.Config, err error, f tlsFixture) {
+				s.Require().NoError(err)
+				s.ErrorContains(handshake(f.server, got), "tls.fingerprint pins")
 			},
 		},
 		{

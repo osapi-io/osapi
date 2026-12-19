@@ -22,11 +22,7 @@ package agent
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -80,33 +76,9 @@ func pinned(
 	fingerprint string,
 ) http.RoundTripper {
 	t := http.DefaultTransport.(*http.Transport).Clone()
-	c := tlspolicy.Client()
-	// The fingerprint, which VerifyConnection checks, takes the place of the
-	// roots: the controller's certificate can be self-signed.
-	c.InsecureSkipVerify = true //nolint:gosec // VerifyConnection pins the certificate
-	c.VerifyConnection = func(cs tls.ConnectionState) error {
-		return verifyPin(fingerprint, cs.PeerCertificates)
-	}
-	t.TLSClientConfig = c
+	t.TLSClientConfig = tlspolicy.Pinned(fingerprint, errFingerprint)
 
 	return t
-}
-
-// verifyPin checks that the server's certificate, the first of certs, has
-// fingerprint.
-func verifyPin(
-	fingerprint string,
-	certs []*x509.Certificate,
-) error {
-	if len(certs) == 0 {
-		return errFingerprint
-	}
-	sum := sha256.Sum256(certs[0].Raw)
-	if "SHA256:"+hex.EncodeToString(sum[:]) != fingerprint {
-		return errFingerprint
-	}
-
-	return nil
 }
 
 // join joins the controller with the join string of the config: it sends

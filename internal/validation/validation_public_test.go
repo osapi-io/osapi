@@ -1224,6 +1224,24 @@ func (s *ValidationPublicTestSuite) TestPathNames() {
 			valid: true,
 		},
 		{
+			name:  "when a certificate fingerprint is the hex of a SHA-256",
+			tag:   "cert_fingerprint",
+			field: "SHA256:" + strings.Repeat("0a", 32),
+			valid: true,
+		},
+		{
+			name:  "when a certificate fingerprint has no SHA256:",
+			tag:   "cert_fingerprint",
+			field: strings.Repeat("0a", 32),
+			hint:  "not a valid certificate fingerprint",
+		},
+		{
+			name:  "when a certificate fingerprint is too short",
+			tag:   "cert_fingerprint",
+			field: "SHA256:0a",
+			hint:  "not a valid certificate fingerprint",
+		},
+		{
 			name:  "when a fingerprint is MD5",
 			tag:   "ssh_fingerprint",
 			field: "MD5:ab:cd",

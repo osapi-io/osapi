@@ -338,6 +338,12 @@ func (s *LoadPublicTestSuite) TestLoad() {
 			wantRule: config.RuleValue,
 		},
 		{
+			name:     "when the fingerprint of the client is not one, its value rule names it",
+			body:     "controller: {client: {tls: {fingerprint: \"0a:0b\"}}}\n",
+			wantErr:  `controller.client.tls.fingerprint breaks its rule "cert_fingerprint"`,
+			wantRule: config.RuleValue,
+		},
+		{
 			name:     "when the extra checks fail",
 			body:     validConfig(),
 			register: func(*validator.Validate) error { return errors.New("boom") },

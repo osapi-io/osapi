@@ -52,9 +52,11 @@ const natsCertSerial = "nats-cert-serial"
 // the NATS server's host that trusts the server's own nats.crt trusts what
 // the switch renames into place, so it only reports the next certificate. A
 // CA file of the agent's own config is the operator's, and the agent leaves
-// it alone. The agent takes a record only when its serial is not lower than
-// the serial of the last one that it took, and, for its CA file, only when
-// the record names a certificate that the file holds now.
+// it alone. So is a fingerprint, with which the connection trusts no next
+// certificate, so the agent reports none. The agent takes a record only when
+// its serial is not lower than the serial of the last one that it took, and,
+// for its CA file, only when the record names a certificate that the file
+// holds now.
 func (a *Agent) followNATSCert(
 	ctx context.Context,
 ) {
@@ -65,7 +67,7 @@ func (a *Agent) followNATSCert(
 		"nats",
 	)
 	ca := a.appConfig.Agent.NATS.TLS.CAFile
-	if ca != file && ca != serverCert {
+	if a.appConfig.Agent.NATS.TLS.Fingerprint != "" || ca != file && ca != serverCert {
 		return
 	}
 	rec, ok, err := a.jobClient.NATSCert(ctx)

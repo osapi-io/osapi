@@ -24,9 +24,12 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
@@ -90,6 +93,52 @@ func (s *TLSPolicyPublicTestSuite) handshake(
 	defer func() { _ = c.Close() }()
 
 	return c.ConnectionState(), nil
+}
+
+func (s *TLSPolicyPublicTestSuite) TestPinned() {
+	errOther := errors.New("another certificate")
+	cert, other := s.cert(), s.cert()
+	sum := sha256.Sum256(cert.Certificate[0])
+	pin := "SHA256:" + hex.EncodeToString(sum[:])
+	tests := []struct {
+		name         string
+		server       tls.Certificate
+		validateFunc func(got *tls.Config, err error)
+	}{
+		{
+			name:   "when the server has the pinned certificate, which no root issued, it connects",
+			server: cert,
+			validateFunc: func(got *tls.Config, err error) {
+				s.NoError(err)
+				s.True(tlspolicy.Approved(got, false))
+			},
+		},
+		{
+			name:   "when the server has another certificate of the same name, it is the error of the caller",
+			server: other,
+			validateFunc: func(_ *tls.Config, err error) {
+				s.ErrorIs(err, errOther)
+			},
+		},
+		{
+			name:   "when the server shows no certificate, it is the error of the caller",
+			server: cert,
+			validateFunc: func(got *tls.Config, _ error) {
+				s.ErrorIs(got.VerifyConnection(tls.ConnectionState{}), errOther)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			server := tlspolicy.Server()
+			server.Certificates = []tls.Certificate{tc.server}
+			got := tlspolicy.Pinned(pin, errOther)
+			_, err := s.handshake(server, got)
+
+			tc.validateFunc(got, err)
+		})
+	}
 }
 
 func (s *TLSPolicyPublicTestSuite) TestHandshake() {

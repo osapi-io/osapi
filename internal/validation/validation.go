@@ -236,6 +236,10 @@ func unitName(
 // computes it: SHA256: and the base64 of the digest.
 var sshFingerprintPattern = pattern.New(`^SHA256:[A-Za-z0-9+/]+=*$`)
 
+// certFingerprintPattern matches the fingerprint of a certificate as osapi
+// pki cert get gives it: SHA256: and the hex of the digest.
+var certFingerprintPattern = pattern.New(`^SHA256:[0-9a-f]{64}$`)
+
 // PackageNamePattern matches a package name as apt and dpkg take it, with an
 // architecture (:amd64) or a version (=1.2-1). The first character is a
 // letter or digit, so the package manager cannot read the name as an option.
@@ -379,6 +383,12 @@ func init() {
 		return sshFingerprintPattern.MatchString(fl.Field().String())
 	}))
 
+	// cert_fingerprint validates the pin of a certificate: one that is not
+	// in the form never matches a certificate.
+	register(instance.RegisterValidation("cert_fingerprint", func(fl validator.FieldLevel) bool {
+		return certFingerprintPattern.MatchString(fl.Field().String())
+	}))
+
 	// package_name validates a package name, which reaches the package
 	// manager's command line as root.
 	register(instance.RegisterValidation("package_name", func(fl validator.FieldLevel) bool {
@@ -475,6 +485,7 @@ func init() {
 		rule.Describe("It does not start with a dash, except a root unit, such as -.mount."),
 	))
 	rule.Register("ssh_fingerprint", rule.Pattern(sshFingerprintPattern.String()))
+	rule.Register("cert_fingerprint", rule.Pattern(certFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
 	// The limit of jsonmax is in the doc of the field.
@@ -610,6 +621,10 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	"ssh_fingerprint": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is not a valid SSH key fingerprint (expected: %s)",
 			fe.Value(), sshFingerprintPattern.String())
+	},
+	"cert_fingerprint": func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a valid certificate fingerprint (expected: %s)",
+			fe.Value(), certFingerprintPattern.String())
 	},
 	"package_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

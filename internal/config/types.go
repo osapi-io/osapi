@@ -536,6 +536,9 @@ type ClientTLS struct {
 	// CAFile is a PEM certificate that osapi trusts, besides the system's
 	// roots, such as a private CA or a self-signed certificate.
 	CAFile string `mapstructure:"ca_file" doc:"A PEM certificate to trust besides the system's roots, such as a private CA or the self-signed api.crt in the controller.pki.key_dir of a controller." choice:"a certificate of the operator; empty trusts the system roots"`
+	// Fingerprint pins the certificate of the server, in the place of the
+	// roots, CAFile and the name.
+	Fingerprint string `mapstructure:"fingerprint" doc:"The SHA-256 of the one certificate to trust, SHA256:<hex>, as osapi pki cert get gives it, in place of the roots, ca_file and the check of the name." validate:"omitempty,cert_fingerprint" choice:"the certificate of the server; empty checks it against the roots and ca_file"`
 	// CertFile and KeyFile are the client certificate, for a server that
 	// asks for one (mutual TLS).
 	CertFile string `mapstructure:"cert_file" doc:"The PEM client certificate, for a server that asks for one (mutual TLS). Set it with key_file." validate:"required_with=KeyFile" choice:"a certificate of the operator; empty sends none"`

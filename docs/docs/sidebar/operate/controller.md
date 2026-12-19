@@ -43,15 +43,28 @@ controller:
 
 The CLI on the controller's host trusts the self-signed `api.crt` with no
 setting. A CLI on another host needs it as `controller.client.tls.ca_file`, or a
-certificate of a CA that it trusts. A join over HTTPS pins the certificate.
+certificate of a CA that it trusts. Or pin the one certificate to trust, with no
+file to copy, by its fingerprint from `osapi pki cert get --name api`:
+
+```yaml
+controller:
+  client:
+    url: https://ops.example.com:8080
+    tls:
+      fingerprint: SHA256:9f2c4e7a1b8d3f6e0c5a9b2d7e4f1a8c3b6d9e2f5a8c1b4d7e0f3a6b9c2d5e8f
+```
+
+The pin takes the place of the roots, of `ca_file` and of the check of the name.
+A join over HTTPS pins the certificate too.
 
 `osapi pki cert list` shows each certificate of osapi on the host: its source,
 its key and signature algorithms, whether FIPS approves them, and when it
 expires. `osapi pki cert rotate --name api` makes a new self-signed certificate,
 and the controller serves it at its next handshake, with no restart. Join tokens
 made from then on carry its fingerprint, and a token made before it no longer
-joins. Give the new `api.crt` to each CLI on another host. A certificate of your
-own, in `cert_file`, is served the same way when you replace its files.
+joins. Give the new `api.crt`, or its fingerprint, to each CLI on another host:
+a CLI with the old pin refuses the new certificate. A certificate of your own,
+in `cert_file`, is served the same way when you replace its files.
 
 `osapi pki cert list` reads only the host that it runs on.
 `osapi client pki cert list` reads the fleet through the API, from any machine
