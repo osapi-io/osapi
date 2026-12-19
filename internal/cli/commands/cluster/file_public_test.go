@@ -27,6 +27,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 )
 
 type FilePublicTestSuite struct {
@@ -67,6 +68,62 @@ func (s *FilePublicTestSuite) TestLoad() {
 			file: head + "  - {address: a, roles: [nats, controller, agent]}\nport: 2222\n",
 			validateFunc: func(_ cluster.File, err error) {
 				s.ErrorContains(err, "field port not found")
+			},
+		},
+		{
+			name: "when the file has a config, it has the keys of each component as text",
+			file: clusterFile + "config:\n" +
+				"  nats: {nats.server.tls.cert_file: /etc/osapi/tls/nats.crt}\n" +
+				"  controller: {controller.pki.delete_after: 24h, telemetry.tracing.enabled: false}\n" +
+				"  agent: {agent.max_jobs: 8}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal(clusterspec.Config{
+					NATS: map[string]string{"nats.server.tls.cert_file": "/etc/osapi/tls/nats.crt"},
+					Controller: map[string]string{
+						"controller.pki.delete_after": "24h", "telemetry.tracing.enabled": "false",
+					},
+					Agent: map[string]string{"agent.max_jobs": "8"},
+				}, f.Config)
+			},
+		},
+		{
+			name: "when the config breaks rules of the Cluster spec, the error has each one",
+			file: clusterFile + "config:\n" +
+				"  nats: {controller.pki.delete_after: 24h}\n" +
+				"  controller: {controller.pki.delete_after: soon}\n" +
+				"  agent: {agent.nats.namespace: prod}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(
+					err,
+					"config.nats: controller.pki.delete_after is not a key of the nats",
+				)
+				s.ErrorContains(
+					err,
+					"config.controller: controller.pki.delete_after breaks the rule",
+				)
+				s.ErrorContains(
+					err,
+					"config.agent: agent.nats.namespace is a key of the NATS connection",
+				)
+			},
+		},
+		{
+			name: "when the config has a key of the tracing and the file has tracing, it is refused",
+			file: clusterFile + "tracing: {otlp_endpoint: \"hub.example.com:4317\"}\n" +
+				"config: {agent: {agent.max_jobs: 8, telemetry.tracing.enabled: false}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(
+					err,
+					"config has telemetry.tracing.enabled, and the file has tracing",
+				)
+			},
+		},
+		{
+			name: "when the config has a component that is not one, it is refused",
+			file: clusterFile + "config: {ui: {controller.ui.enabled: false}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "field ui not found")
 			},
 		},
 		{

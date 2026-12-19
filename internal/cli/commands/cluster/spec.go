@@ -58,11 +58,7 @@ func writeSpec(
 	controller *host,
 	token string,
 ) (int, error) {
-	keys := tracingKeys(f.Tracing)
-	spec := clusterspec.Spec{
-		URL: f.URL, Version: d.Version,
-		Config: clusterspec.Config{NATS: keys, Controller: keys, Agent: keys},
-	}
+	spec := clusterspec.Spec{URL: f.URL, Version: d.Version, Config: specConfig(f)}
 	for _, h := range hosts {
 		sh, err := specHost(ctx, h)
 		if err != nil {
@@ -85,6 +81,28 @@ func writeSpec(
 	return putSpec(ctx, c, spec)
 }
 
+// specConfig is the config of f, with its tracing in each component. Load
+// refuses a key that is in both.
+func specConfig(
+	f File,
+) clusterspec.Config {
+	with := func(own map[string]string) map[string]string {
+		keys := tracingKeys(f.Tracing)
+		maps.Copy(keys, own)
+
+		return keys
+	}
+
+	return clusterspec.Config{
+		NATS:       with(f.Config.NATS),
+		Controller: with(f.Config.Controller),
+		Agent:      with(f.Config.Agent),
+	}
+}
+
+// tracingSection is the start of each key of the tracing of a component.
+const tracingSection = "telemetry.tracing."
+
 // tracingKeys are the keys of telemetry.tracing that the install of a
 // component writes from t, none for nil. The Cluster reconciler writes the
 // config of each component from the keys of the spec only, so a spec without
@@ -93,9 +111,9 @@ func tracingKeys(
 	t *Tracing,
 ) map[string]string {
 	if t == nil {
-		return nil
+		return map[string]string{}
 	}
-	const at = "telemetry.tracing."
+	const at = tracingSection
 	keys := map[string]string{
 		at + "enabled": "true", at + "exporter": "otlp", at + "otlp_endpoint": t.OTLPEndpoint,
 	}

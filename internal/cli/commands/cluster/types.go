@@ -20,11 +20,15 @@
 
 package cluster
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/osapi-io/osapi/internal/clusterspec"
+)
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -88,6 +92,9 @@ type File struct {
 	// Tracing is where each new component sends its traces, with the keys of
 	// telemetry.tracing of the config of a component. None sends none.
 	Tracing *Tracing `yaml:"tracing"`
+	// Config is the config of each component in the Cluster spec, which the
+	// Cluster reconciler writes: the install does not set its keys.
+	Config clusterspec.Config `yaml:"config"`
 	// Binaries are the binaries of osapi for a host of another OS or CPU
 	// than this binary, by platform, linux/amd64 or linux/arm64, to a
 	// path. A platform with none gets the binary of the release of this

@@ -37,16 +37,17 @@ controller reports, so a self-signed one works. Then it enables install on each
 host, with osapi agent privileged enable, and reads the machine ID of the agent
 with osapi pki key get. It uploads the binary of each platform to the object
 store as osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster
-spec to the controller with the admin token. The spec has the tracing of the
-file in the config of each component, so the Cluster reconciler keeps it. At the
-end it writes osapi.yaml in the directory of the cluster file, with mode 0600.
-The file has the URL, the fingerprint of the certificate and the admin token,
-and keeps each other key and comment that it had. Give it to osapi with -f. A
-run that cannot write the file stops before it connects to a host. So does a run
-whose file would be the config of an agent of this computer. When the run itself
-installs that agent, the config of the agent stays, and only the output has the
-token. It prints the URL, the admin token, the revision of the spec and the path
-of that file.
+spec to the controller with the admin token. The spec has the tracing and the
+config of the file in the config of each component. The install does not set the
+keys of config: the Cluster reconciler writes them at the first reconcile of
+each host. At the end it writes osapi.yaml in the directory of the cluster file,
+with mode 0600. The file has the URL, the fingerprint of the certificate and the
+admin token, and keeps each other key and comment that it had. Give it to osapi
+with -f. A run that cannot write the file stops before it connects to a host. So
+does a run whose file would be the config of an agent of this computer. When the
+run itself installs that agent, the config of the agent stays, and only the
+output has the token. It prints the URL, the admin token, the revision of the
+spec and the path of that file.
 
 ```bash
 osapi cluster apply [flags]
@@ -103,9 +104,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Default |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU |         |
 
 ## Global flags
 

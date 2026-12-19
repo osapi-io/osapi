@@ -110,6 +110,43 @@ tracing:
 Apply writes the same keys in `config` of the Cluster spec, for each component,
 so the Cluster reconciler keeps the tracing.
 
+`config` of the file has other keys of `osapi config list` for `nats`, for
+`controller` and for `agent`, each with its value as text. A key that holds a
+list or a map is refused:
+
+```yaml
+config:
+  nats:
+    nats.server.metrics.enabled: false
+  controller:
+    controller.pki.delete_after: 24h
+```
+
+Apply checks the keys before it connects to a host, and puts them in `config` of
+the Cluster spec. The install does not set them: the Cluster reconciler writes
+them at the first reconcile of each host. Thus a key that NATS or the controller
+needs at its first start goes in `/etc/osapi/nats.yaml` or
+`/etc/osapi/controller.yaml` of its host before the first apply, and in `config`
+too. The install adds no key to a file that is there, so give the file each key
+that `osapi install` writes.
+
+A certificate of your own for NATS is such a key, although NATS starts without
+it. Only in `config`, it stops a new cluster: the controller and the agents
+trust the certificate of the first start, and refuse the next one. Before the
+first apply:
+
+- Put `nats.server.tls.cert_file` and `nats.server.tls.key_file` in
+  `/etc/osapi/nats.yaml`, and in `config`. NATS reads the key as the system user
+  `osapi-nats`, which the install makes: make that user first.
+- Put `controller.nats.urls` in `/etc/osapi/controller.yaml`, with a host that
+  the certificate names. For a CA that the system does not trust, put
+  `controller.nats.tls.ca_file` there too. `config` refuses the keys of
+  `controller.nats`, and the reconciler keeps those of the host.
+
+A file with `tracing` cannot have a `telemetry.tracing` key in `config`. Each
+apply writes the spec from the file, so a key that only
+`osapi client cluster update` set goes: put it in the file.
+
 The connection to each host offers `ssh.key`, and then the keys of the SSH agent
 at `SSH_AUTH_SOCK`. With no `key` in the file, it offers only the keys of the
 SSH agent. A key with a passphrase works only through the SSH agent: add it with

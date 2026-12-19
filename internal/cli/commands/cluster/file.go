@@ -26,6 +26,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -45,8 +46,8 @@ const defaultFile = "osapi-cluster.yaml"
 // Load reads the cluster file at path, and checks it before the command
 // connects to a host: one host has the controller, and NATS with it until
 // osapi-io/osapi#1991 is built, no other host has NATS, each host has an
-// agent, and no address is in the file two times. A file with no url gets
-// the one of defaultURL.
+// agent, no address is in the file two times, and the config obeys the rules
+// of the Cluster spec. A file with no url gets the one of defaultURL.
 func Load(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -65,6 +66,9 @@ func Load(
 	f.URL = cmp.Or(f.URL, f.defaultURL())
 	if msg, ok := validation.Struct(ctx, f); !ok {
 		return File{}, fmt.Errorf("%s: %s", path, msg)
+	}
+	if problems := f.configProblems(); len(problems) > 0 {
+		return File{}, fmt.Errorf("%s: %s", path, strings.Join(problems, "; "))
 	}
 	controllers := 0
 	seen := map[string]bool{}
@@ -108,6 +112,26 @@ func Load(
 	}
 
 	return f, nil
+}
+
+// configProblems are the rules that the config of f breaks: those of the
+// Cluster spec, and no key of the tracing when f has tracing, so each value
+// has one source.
+func (f File) configProblems() []string {
+	problems := f.Config.Problems()
+	if f.Tracing == nil {
+		return problems
+	}
+	for _, keys := range []map[string]string{f.Config.NATS, f.Config.Controller, f.Config.Agent} {
+		for _, k := range slices.Sorted(maps.Keys(keys)) {
+			if strings.HasPrefix(k, tracingSection) {
+				problems = append(problems,
+					"config has "+k+", and the file has tracing: give it in one of them")
+			}
+		}
+	}
+
+	return problems
 }
 
 // defaultURL is the API of a new controller on its host in f, or "" when no

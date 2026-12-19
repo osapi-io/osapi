@@ -1266,6 +1266,43 @@ telemetry:
 			},
 		},
 		{
+			name: "when the file has a config and tracing, the spec has both, and no install gets the config",
+			file: clusterFile + "tracing: {otlp_endpoint: hub.example.com:4317}\n" +
+				"config: {controller: {controller.pki.delete_after: 24h}, agent: {agent.max_jobs: 8}}\n",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Require().NoError(clusterspec.Check(s.api.spec))
+				with := func(kv ...string) map[string]string {
+					keys := map[string]string{
+						"telemetry.tracing.enabled":       "true",
+						"telemetry.tracing.exporter":      "otlp",
+						"telemetry.tracing.otlp_endpoint": "hub.example.com:4317",
+					}
+					for i := 0; i < len(kv); i += 2 {
+						keys[kv[i]] = kv[i+1]
+					}
+
+					return keys
+				}
+				s.Equal(clusterspec.Config{
+					NATS:       with(),
+					Controller: with("controller.pki.delete_after", "24h"),
+					Agent:      with("agent.max_jobs", "8"),
+				}, s.api.spec.Config)
+				for _, h := range hosts {
+					s.NotContains(strings.Join(h.got, "\n"), "delete_after")
+				}
+			},
+		},
+		{
+			name: "when the config of the file breaks a rule of the spec, it fails before it connects",
+			file: clusterFile + "config: {agent: {agent.no_such_key: 8}}\n",
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "agent.no_such_key is no key of osapi")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
 			name: "when the CA file of the collector is not absolute, the file is not valid",
 			file: clusterFile + "tracing: {otlp_endpoint: hub.example.com:4317, tls: {ca_file: ca.pem}}\n",
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
