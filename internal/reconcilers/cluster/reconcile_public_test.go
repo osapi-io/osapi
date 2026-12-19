@@ -185,19 +185,6 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name: "when the key names no host with an agent, such as an external host, the key goes",
-			key:  "",
-			setup: func() {
-				external := spec
-				external.Hosts = []clusterspec.Host{{Address: "hub.example.com", External: true}}
-				s.spec.EXPECT().Get(gomock.Any()).Return(external, uint64(3), nil)
-			},
-			validateFunc: func(res reconciler.Result, err error) {
-				s.NoError(err)
-				s.Equal(reconciler.Result{Forget: true}, res)
-			},
-		},
-		{
 			name: "when the controller has no spec, the key goes",
 			key:  agentID,
 			setup: func() {
@@ -332,12 +319,6 @@ func (s *ReconcilePublicTestSuite) TestSources() {
 			name: "when the spec changes, it maps to each machine ID that it names",
 			got:  cluster.Hosts("spec", data),
 			want: []string{controllerID, agentID},
-		},
-		{
-			name: "when the host of the controller is external, the spec maps only to the agents",
-			got: cluster.Hosts("spec", []byte(`{"hosts":[{"address":"hub.example.com",`+
-				`"external":true,"roles":["nats","controller"]},{"machine_id":"`+agentID+`"}]}`)),
-			want: []string{agentID},
 		},
 		{
 			name: "when the spec is deleted, it maps to none",

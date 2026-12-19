@@ -97,31 +97,11 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
-			name: "when the host of the controller runs osapi itself, it needs no agent",
-			file: head + "  - {address: hub, roles: [nats, controller], " +
-				"external: {binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml}}\n" +
-				"  - {address: b, roles: [agent]}\n",
-			validateFunc: func(f cluster.File, err error) {
-				s.Require().NoError(err)
-				s.Equal(&cluster.External{
-					Binary: "/opt/osapi/bin/osapi", Config: "/opt/osapi/hub.yaml",
-				}, f.Hosts[0].External)
-			},
-		},
-		{
-			name: "when a host of an agent has external, it is refused",
-			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
-				"  - {address: b, roles: [agent], external: {binary: /osapi, config: /c.yaml}}\n",
-			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "the host b has external: only the host of the controller")
-			},
-		},
-		{
-			name: "when external has a relative path, it is refused",
+			name: "when a host has external, it is refused as a key that the file does not know",
 			file: head + "  - {address: a, roles: [nats, controller], " +
-				"external: {binary: osapi, config: /c.yaml}}\n",
+				"external: {binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml}}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "startswith")
+				s.ErrorContains(err, "field external not found")
 			},
 		},
 		{

@@ -98,14 +98,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ClusterHost
 
-| Field       | Type                | Description                                                                                                                       |
-| ----------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Address`   | `string`            | The address of the host, a host or host:port.                                                                                     |
-| `Enabled`   | `[]string`          | The behaviors that the host enables with osapi agent privileged enable.                                                           |
-| `External`  | `bool`              | The host of NATS and the controller runs osapi itself, such as a Mac under launchd: it has no agent, and the reconciler skips it. |
-| `Labels`    | `map[string]string` | The labels of the agent of the host.                                                                                              |
-| `MachineID` | `string`            | The machine ID of the agent of the host; none for an external host.                                                               |
-| `Roles`     | `[]HostRole`        | The components that the host runs.                                                                                                |
+| Field       | Type                | Description                                                             |
+| ----------- | ------------------- | ----------------------------------------------------------------------- |
+| `Address`   | `string`            | The address of the host, a host or host:port.                           |
+| `Enabled`   | `[]string`          | The behaviors that the host enables with osapi agent privileged enable. |
+| `Labels`    | `map[string]string` | The labels of the agent of the host.                                    |
+| `MachineID` | `string`            | The machine ID of the agent of the host.                                |
+| `Roles`     | `[]HostRole`        | The components that the host runs.                                      |
 
 ### ClusterSpec
 

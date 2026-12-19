@@ -43,15 +43,11 @@ type ClusterHost struct {
 	// The behaviors that the host enables with osapi agent privileged enable.
 	Enabled []string `json:"enabled,omitempty"`
 
-	// The host of NATS and the controller runs osapi itself, such as a Mac under
-	// launchd: it has no agent, and the reconciler skips it.
-	External bool `json:"external,omitempty"`
-
 	// The labels of the agent of the host.
 	Labels map[string]string `json:"labels,omitempty"`
 
-	// The machine ID of the agent of the host; none for an external host.
-	MachineID string `json:"machine_id,omitempty"`
+	// The machine ID of the agent of the host.
+	MachineID string `json:"machine_id"`
 
 	// The components that the host runs.
 	Roles []HostRole `json:"roles"`

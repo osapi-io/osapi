@@ -38,13 +38,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// enabled is the behavior that each host with an agent enables, so the
+// enabled is the behavior that each host enables, so the
 // Cluster reconciler can upgrade and fix it through its agent.
 const enabled = "install"
 
 // writeSpec writes the Cluster spec of f to the controller with token,
 // after the install of each host of hosts: it enables install on each host
-// with an agent and reads the machine ID of the agent over SSH, uploads
+// and reads the machine ID of its agent over SSH, uploads
 // the binary of each platform of those hosts, which the install summed in
 // st, to the object store, and writes the spec. It gives the revision of
 // the spec.
@@ -59,10 +59,6 @@ func writeSpec(
 ) (int, error) {
 	spec := clusterspec.Spec{URL: f.URL, Version: d.Version}
 	for _, h := range hosts {
-		if h.External != nil {
-			spec.Hosts = append(spec.Hosts, externalHost(h.Host))
-			continue
-		}
 		sh, err := specHost(ctx, h)
 		if err != nil {
 			return 0, err
@@ -82,15 +78,6 @@ func writeSpec(
 	}
 
 	return putSpec(ctx, c, spec)
-}
-
-// externalHost is the host of the spec of h, a host that runs osapi
-// itself: it has no agent, so it has no machine ID and no enabled list,
-// and the reconciler skips it.
-func externalHost(
-	h Host,
-) clusterspec.Host {
-	return clusterspec.Host{Address: h.Address, Roles: specRoles(h.Roles), External: true}
 }
 
 // specRoles are roles as the spec names them.

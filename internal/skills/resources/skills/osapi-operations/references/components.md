@@ -91,21 +91,6 @@ command goes through to each host, as `ProxyJump` of OpenSSH does:
 and the key of the jump host are those of `ssh` when the file gives none. The
 key of the jump host must also be in `~/.ssh/known_hosts`.
 
-A host of the controller that runs osapi itself on the computer that runs apply,
-such as the Mac of a lab under launchd, has `external`. Run apply on that
-computer. Apply installs nothing on the host, and connects to it with no SSH: it
-makes the tokens on this computer, with the binary and the config of `external`.
-Thus the user of `ssh` is the user of the other hosts only. The host needs no
-agent and no sudo. Reset skips the host:
-
-```yaml
-hosts:
-  - address: hub.example.com
-    roles: [nats, controller]
-    external: { binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml }
-  - { address: 192.0.2.11, roles: [agent] }
-```
-
 The host of the controller also has NATS: the install of the controller reads
 the files that NATS makes on its host. On that host, a new build first signs the
 permissions of the roles of NATS again with `osapi nats auth operator update`,

@@ -52,9 +52,8 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	reconciler.Allows(install.Behavior.Permission(types.VerbWrite)),
 ))
 
-// Hosts maps the key of the spec to the machine ID of each host with an
-// agent that its value names: an external host has none, and the reconciler
-// skips it. A delete or a value that is not a spec names none.
+// Hosts maps the key of the spec to the machine ID of each host that its
+// value names. A delete or a value that is not a spec names none.
 func Hosts(
 	_ string,
 	value []byte,
@@ -65,9 +64,7 @@ func Hosts(
 	}
 	ids := make([]string, 0, len(s.Hosts))
 	for _, h := range s.Hosts {
-		if !h.External {
-			ids = append(ids, h.MachineID)
-		}
+		ids = append(ids, h.MachineID)
 	}
 
 	return ids

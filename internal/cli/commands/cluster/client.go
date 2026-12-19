@@ -30,7 +30,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -64,7 +63,7 @@ func controllerClient(
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	if strings.HasPrefix(url, "https://") {
 		out, err := waitRun(ctx, controller.sh, controller.address,
-			append(slices.Clone(controller.osapi), "pki", "cert", "get", "--name", "api", "--json"))
+			controllerWords("pki", "cert", "get", "--name", "api", "--json"))
 		if err != nil {
 			return nil, err
 		}
