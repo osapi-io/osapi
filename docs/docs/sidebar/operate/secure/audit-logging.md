@@ -54,8 +54,8 @@ as JSON. osapi replaces the values of sensitive fields with `[redacted]`.
 
 - **Redacted fields.** osapi finds them by name, at all levels, and upper case
   or lower case does not matter. Thus it also redacts a password in a list of
-  users: `password`, `password_hash`, `secret`, `token`, `private_key`,
-  `key_data`, `stdin`, `content`, `authorization`, `nats_keys`,
+  users: `password`, `password_hash`, `secret`, `token`, `bearer_token`,
+  `private_key`, `key_data`, `stdin`, `content`, `authorization`, `nats_keys`,
   `controller_keys`, `agent_keys`. It also redacts each input field of type
   `secret.Value`, by its name, and each secret key of the config, such as
   `controller.client.security.bearer_token` in the config of a Cluster spec. A
