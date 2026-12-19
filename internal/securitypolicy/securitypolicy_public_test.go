@@ -204,6 +204,13 @@ func (s *SecurityPolicyPublicTestSuite) TestAppArmor() {
 			want: []string{"  /{,usr/,usr/local/}{,s}bin/chronyc ix,\n"},
 		},
 		{
+			name: "the agent signals its own label, stacked on unconfined",
+			want: []string{
+				"  include <abstractions/base>\n" +
+					"  signal (send) peer=osapi-agent//&unconfined,\n\n",
+			},
+		},
+		{
 			name:      "rpm locks the files of its database to read them",
 			behaviors: []*behavior.Behavior{probe("a", behavior.Runs("rpm", "-qa"))},
 			want: []string{
