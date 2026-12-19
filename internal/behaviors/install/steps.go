@@ -91,6 +91,7 @@ func steps() []behavior.Option {
 			Arg("sha256", "([0-9a-f]{64})?").
 			Arg("later", "true|false").
 			Arg("managed", "true|false").
+			Arg("keep_config", "true|false").
 			Data("nats_keys", 32768).
 			Data("controller_keys", 32768).
 			Data("agent_keys", 32768).
@@ -193,6 +194,9 @@ type UpdateStepInput struct {
 	// runs the install, so that the agent writes the result of its job
 	// first.
 	Later bool `json:"later,omitempty"`
+	// KeepConfig leaves the config of the agent as it is, as UpdateInput has
+	// it.
+	KeepConfig bool `json:"keep_config,omitempty"`
 }
 
 // PlanStepInput is GetInput as the step plan takes it.
@@ -246,6 +250,7 @@ func stepInputOf(
 		ControllerKeys: pairs(in.ControllerKeys), AgentKeys: pairs(in.AgentKeys),
 		NATSAuth: in.NATSAuth.Reveal(), VaultKey: in.VaultKey.Reveal(),
 		SigningKey: in.SigningKey.Reveal(), NATSURL: in.NATSURL, NATSCA: in.NATSCA,
+		KeepConfig: in.KeepConfig,
 	}
 }
 
@@ -292,6 +297,7 @@ func (in UpdateStepInput) update() UpdateInput {
 		ControllerKeys: unpairs(in.ControllerKeys), AgentKeys: unpairs(in.AgentKeys),
 		NATSAuth: secret.Value(in.NATSAuth), VaultKey: secret.Value(in.VaultKey),
 		SigningKey: secret.Value(in.SigningKey), NATSURL: in.NATSURL, NATSCA: in.NATSCA,
+		KeepConfig: in.KeepConfig,
 	}
 }
 

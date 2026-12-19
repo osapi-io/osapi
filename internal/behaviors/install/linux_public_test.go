@@ -64,6 +64,15 @@ const (
 	// agentYAML is the config of an agent that the install wrote: it has
 	// its join string.
 	agentYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n"
+	// certYAML is the config of an agent with labels, and a tracing with a
+	// client certificate for the collector.
+	certYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\", labels: {group: web}}\n" +
+		"telemetry: {tracing: {enabled: true, exporter: otlp, " +
+		"otlp_endpoint: \"collector.example.com:4317\", tls: {enabled: true, " +
+		"cert_file: /etc/ssl/agent.crt, key_file: /etc/ssl/agent.key}}}\n"
+	// stdoutYAML is the config of an agent with a tracing to stdout.
+	stdoutYAML = "agent: {join: \"tls://nats.example.com:4222?token=t\"}\n" +
+		"telemetry: {tracing: {enabled: true, exporter: stdout}}\n"
 	natsCert  = "/var/lib/osapi/nats/pki/tls/nats.crt"
 	natsCreds = "/var/lib/osapi/nats/pki/nats-auth/controller.creds"
 	// natsCopy is the copy of the credentials of NATS that the controller
@@ -664,6 +673,33 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					deployed[install.AgentConfig],
 					"join: tls://nats.example.com:4222?token=t",
 				)
+			},
+		},
+		{
+			name: "when the input keeps the config, the labels and a tracing with a client " +
+				"certificate stay",
+			host: host{
+				files:    map[string]string{install.AgentConfig: certYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, KeepConfig: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(certYAML, deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the input keeps the config, a tracing to stdout stays",
+			host: host{
+				files:    map[string]string{install.AgentConfig: stdoutYAML},
+				ping:     "0 2147483647",
+				deployed: deployed,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, KeepConfig: true},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(stdoutYAML, deployed[install.AgentConfig])
 			},
 		},
 		{

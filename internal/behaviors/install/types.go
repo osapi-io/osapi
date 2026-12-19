@@ -77,6 +77,10 @@ type UpdateInput struct {
 	SigningKey        secret.Value      `json:"signing_key,omitempty"         validate:"omitempty"                                                   doc:"For a host of the controller with no NATS: the key that signs and checks each token of the API"`
 	NATSURL           string            `json:"nats_url,omitempty"            validate:"omitempty,url,startswith=nats://|startswith=tls://,max=2048" doc:"For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222"`
 	NATSCA            string            `json:"nats_ca,omitempty"             validate:"omitempty,max=16384"                                         doc:"For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts"`
+	// KeepConfig leaves the config of the agent that the host has as it is,
+	// with its labels and its tracing: the run is for the units. Only a
+	// caller in this process sets it: no request, flag or page has it.
+	KeepConfig bool `json:"-"`
 }
 
 // GetInput names the components whose install to read. The plan reads the
