@@ -95,16 +95,7 @@ func Check(
 		problems = append(problems,
 			fmt.Sprintf("hosts: %d hosts have the role nats, not one", servers))
 	}
-	for _, c := range []struct {
-		role HostRole
-		keys map[string]string
-	}{
-		{RoleNATS, s.Config.NATS},
-		{RoleController, s.Config.Controller},
-		{RoleAgent, s.Config.Agent},
-	} {
-		problems = append(problems, KeyProblems(c.role, c.keys)...)
-	}
+	problems = append(problems, s.Config.Problems()...)
 	if len(problems) == 0 {
 		return nil
 	}
@@ -135,6 +126,15 @@ func agentProblems(
 	}
 
 	return problems
+}
+
+// Problems are the KeyProblems of the keys of each component of c.
+func (c Config) Problems() []string {
+	return slices.Concat(
+		KeyProblems(RoleNATS, c.NATS),
+		KeyProblems(RoleController, c.Controller),
+		KeyProblems(RoleAgent, c.Agent),
+	)
 }
 
 // KeyProblems are the rules that the config of role breaks: a key that is

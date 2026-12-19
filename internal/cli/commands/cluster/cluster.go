@@ -72,8 +72,10 @@ var Group = command.Register(command.Define(
 			"reads the machine ID of the agent with osapi pki key get. It uploads\n"+
 			"the binary of each platform to the object store as\n"+
 			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
-			"controller with the admin token. The spec has the tracing of the file\n"+
-			"in the config of each component, so the Cluster reconciler keeps it.\n"+
+			"controller with the admin token. The spec has the tracing and the\n"+
+			"config of the file in the config of each component. The install does\n"+
+			"not set the keys of config: the Cluster reconciler writes them at the\n"+
+			"first reconcile of each host.\n"+
 			"At the end it writes osapi.yaml in the directory of the cluster file,\n"+
 			"with mode 0600. The file has the URL, the fingerprint of the\n"+
 			"certificate and the admin token, and keeps each other key and comment\n"+
