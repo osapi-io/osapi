@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -49,6 +50,16 @@ var respondFn = func(
 	data []byte,
 ) error {
 	return nc.Respond(ctx, msg, data)
+}
+
+// watchFn gives each change of key in bucket.
+var watchFn = func(
+	ctx context.Context,
+	nc *natsclient.Client,
+	bucket string,
+	key string,
+) (<-chan jetstream.KeyValueEntry, error) {
+	return nc.KVWatch(ctx, bucket, key, jetstream.UpdatesOnly())
 }
 
 // takeGrace is how long a key that a controller on another host sent waits
@@ -100,10 +111,14 @@ func keyFollower(
 }
 
 // followControllerKey follows the rotation of the controller's key, and
-// then the rotation of the server's certificate, until ctx ends, one time
-// at once and then at each followInterval. Before each pass it reads
-// controller.pub again while it has no key, because the install copies the
-// key after the controller starts.
+// then the rotation of the server's certificate, until ctx ends: one time
+// at once, at each change of the record of the controller's key, and at
+// each followInterval. The controller switches to its next key when each
+// agent has it, and does not wait for NATS. A pass at each interval alone
+// can see only the switch, and the server does not trust a key that no
+// rotation record named; the watch reads the rotation record when it comes.
+// Before each pass it reads controller.pub again while it has no key,
+// because the install copies the key after the controller starts.
 func (s *Server) followControllerKey(
 	ctx context.Context,
 ) {
@@ -112,7 +127,8 @@ func (s *Server) followControllerKey(
 	}
 	ticker := time.NewTicker(followInterval)
 	defer ticker.Stop()
-	for {
+	changes := s.watchControllerKey(ctx)
+	for ctx.Err() == nil {
 		s.keyMu.Lock()
 		if err := s.follower.Load(); err != nil {
 			s.log.Warn("failed to read the controller's key",
@@ -123,10 +139,35 @@ func (s *Server) followControllerKey(
 		s.keyMu.Unlock()
 		select {
 		case <-ctx.Done():
-			return
 		case <-ticker.C:
+			if changes == nil {
+				changes = s.watchControllerKey(ctx)
+			}
+		case _, ok := <-changes:
+			// A watch that stopped, such as when the connection closed,
+			// starts again at the next tick.
+			if !ok {
+				changes = nil
+			}
 		}
 	}
+}
+
+// watchControllerKey gives each change of the record of the controller's
+// key, or nil when the watch does not start: the passes at each interval
+// still follow the record.
+func (s *Server) watchControllerKey(
+	ctx context.Context,
+) <-chan jetstream.KeyValueEntry {
+	changes, err := watchFn(ctx, s.nc, s.certs.Bucket, pki.ControllerKeyStateKey)
+	if err != nil {
+		s.log.Warn("failed to watch the record of the controller's key",
+			slog.String("error", err.Error()))
+
+		return nil
+	}
+
+	return changes
 }
 
 // serveControllerKey answers each key that a controller on a different

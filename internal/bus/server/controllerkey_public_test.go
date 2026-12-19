@@ -31,11 +31,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -68,6 +70,7 @@ func (s *ControllerKeyPublicTestSuite) SetupSubTest() {
 func (s *ControllerKeyPublicTestSuite) TearDownSubTest() {
 	server.ResetFollowInterval()
 	server.ResetRespondFn()
+	server.ResetWatchFn()
 }
 
 // keyPEM is the PEM file of key.
@@ -112,6 +115,13 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 		after  func(keyDir string)
 		// noState is a config with no state bucket.
 		noState bool
+		// late writes the record after the first pass, with a follow
+		// interval of an hour, so that only a change of the record wakes a
+		// pass.
+		late bool
+		// noWatch makes the first watch fail, and each later watch stop at
+		// once.
+		noWatch bool
 		// wantNext is whether the server keeps the next key.
 		wantNext bool
 	}{
@@ -121,6 +131,24 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 				s.Require().NoError(os.WriteFile(
 					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
 			},
+			wantNext: true,
+		},
+		{
+			name: "when the record changes between two ticks, the change wakes a pass",
+			before: func(keyDir string) {
+				s.Require().NoError(os.WriteFile(
+					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
+			},
+			late:     true,
+			wantNext: true,
+		},
+		{
+			name: "when the watch fails or stops, the pass at each tick follows the record",
+			before: func(keyDir string) {
+				s.Require().NoError(os.WriteFile(
+					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
+			},
+			noWatch:  true,
 			wantNext: true,
 		},
 		{
@@ -162,8 +190,26 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 			if tc.before != nil {
 				tc.before(keyDir)
 			}
+			if tc.late {
+				server.SetFollowInterval(time.Hour)
+			}
+			// calls counts the watches that the follower starts.
+			var calls atomic.Int32
+			if tc.noWatch {
+				server.SetWatchFn(func(
+					context.Context, *natsclient.Client, string, string,
+				) (<-chan jetstream.KeyValueEntry, error) {
+					if calls.Add(1) == 1 {
+						return nil, errors.New("watch failed")
+					}
+					stopped := make(chan jetstream.KeyValueEntry)
+					close(stopped)
+
+					return stopped, nil
+				})
+			}
 			srv := startServer(s.T(), cfg)
-			if !tc.noState {
+			if !tc.noState && !tc.late {
 				s.putRecord(cfg, rec)
 			}
 
@@ -173,6 +219,11 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 				&cryptoreport.Report{Go: "go1.27.3"})
 			if tc.after != nil {
 				tc.after(keyDir)
+			}
+			if tc.late {
+				// The first pass runs at the start, with no record.
+				time.Sleep(200 * time.Millisecond)
+				s.putRecord(cfg, rec)
 			}
 
 			nextFile := config.NATSControllerNextKey(keyDir)
@@ -188,6 +239,12 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 				data, err := os.ReadFile(nextFile)
 				return err == nil && string(data) == string(keyPEM(next))
 			}, 5*time.Second, 20*time.Millisecond)
+			if tc.noWatch {
+				// A tick starts the watch again after it failed, and after
+				// it stopped.
+				s.Eventually(func() bool { return calls.Load() >= 3 },
+					5*time.Second, 20*time.Millisecond)
+			}
 		})
 	}
 }

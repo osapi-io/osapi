@@ -28,6 +28,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
 	"github.com/osapi-io/osapi/internal/bus"
@@ -51,6 +52,22 @@ func ResetRespondFn() {
 // origRespondFn is the reply of the package, which ResetRespondFn puts
 // back.
 var origRespondFn = respondFn
+
+// SetWatchFn replaces how the server watches the record of the controller's
+// key.
+func SetWatchFn(
+	fn func(context.Context, *natsclient.Client, string, string) (<-chan jetstream.KeyValueEntry, error),
+) {
+	watchFn = fn
+}
+
+// ResetWatchFn puts back how the server watches that record.
+func ResetWatchFn() {
+	watchFn = origWatchFn
+}
+
+// origWatchFn is the watch of the package, which ResetWatchFn puts back.
+var origWatchFn = watchFn
 
 // SetHostnameFn replaces the function that returns the name of the host.
 func SetHostnameFn(
