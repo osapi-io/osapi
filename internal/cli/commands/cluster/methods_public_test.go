@@ -63,10 +63,6 @@ type MethodsPublicTestSuite struct {
 	recorder *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	api      *controllerAPI
-	// dialed are the addresses that a run connected to over SSH.
-	dialed []string
-	// local is the fake host of the shell of this computer.
-	local *fakeHost
 }
 
 // controllerAPI is the API of the controller of a test, over TLS and over
@@ -268,7 +264,6 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 func (s *MethodsPublicTestSuite) TearDownTest() {
 	cluster.ResetWait()
 	cluster.ResetLookupHost()
-	cluster.ResetLocal()
 	otel.SetTracerProvider(s.previous)
 	s.api.tls.Close()
 	s.api.plain.Close()
@@ -280,17 +275,6 @@ ssh: {user: alice, key: ~/.ssh/id_ed25519}
 hosts:
   - {address: 192.0.2.10, roles: [nats, controller, agent]}
   - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
-`
-
-// externalFile has a host of the controller that runs osapi itself, and
-// one agent.
-const externalFile = `url: https://ops.example.com
-ssh: {user: alice, key: ~/.ssh/id_ed25519}
-hosts:
-  - address: hub.example.com
-    roles: [nats, controller]
-    external: {binary: /opt/osapi/bin/osapi, config: /opt/osapi/hub.yaml}
-  - {address: 192.0.2.11, roles: [agent]}
 `
 
 // natsAuth and signedWith are the keys of NATS on a host that osapi
@@ -471,13 +455,6 @@ func (s *MethodsPublicTestSuite) deps(
 	}
 	s.Require().NoError(fs.WriteFile("/home/alice/cluster.yaml", []byte(file), 0o600))
 
-	// The shell of this computer is the fake host s.local.
-	s.dialed = nil
-	s.local = &fakeHost{stdin: map[string]string{}, address: "local", cert: s.api.fingerprint}
-	lsh := mocks.NewMockShell(ctrl)
-	lsh.EXPECT().Run(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(s.local.run).AnyTimes()
-	cluster.SetLocal(lsh)
-
 	return cluster.Deps{
 		FS:   fs,
 		Home: "/home/alice",
@@ -490,7 +467,6 @@ func (s *MethodsPublicTestSuite) deps(
 			via ...sshexec.Hop,
 		) (cluster.Shell, error) {
 			s.Equal("alice", user)
-			s.dialed = append(s.dialed, address)
 			h := hosts[address]
 			h.stdin = map[string]string{}
 			h.via, h.key, h.sshAgent = via, string(key), ag
@@ -1464,59 +1440,6 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			},
 		},
 		{
-			name: "when the host of the controller runs osapi itself, apply installs nothing " +
-				"there, makes the tokens with its binary and its config, and writes it in the spec as external",
-			file: externalFile,
-			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				s.Equal("admin-token", out.Token)
-				s.Equal(cluster.HostSkipped, out.Hosts[0].State)
-				s.Equal(cluster.HostInstalled, out.Hosts[1].State)
-				// osapi of the hub runs on this computer, with no SSH.
-				s.Equal([]string{
-					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller token generate " +
-						"--roles admin --subject osapi-cluster-apply --json",
-					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml controller join token create " +
-						"--uses 1 --expires 10m --json",
-					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml pki cert get --name api --json",
-				}, s.local.got)
-				s.Equal([]string{"192.0.2.11"}, s.dialed)
-				install := "sudo -n /usr/local/bin/osapi install --agent --join -"
-				s.Equal("tls://nats.example.com:4222?token=t", hosts["192.0.2.11"].stdin[install])
-				// The external host has no agent, so no machine ID and no
-				// enabled list.
-				s.Equal(clusterspec.Host{
-					Address: "hub.example.com",
-					Roles: []clusterspec.HostRole{
-						clusterspec.RoleNATS,
-						clusterspec.RoleController,
-					},
-					External: true,
-				}, s.api.spec.Hosts[0])
-				s.Equal(machineID("192.0.2.11"), s.api.spec.Hosts[1].MachineID)
-			},
-		},
-		{
-			name: "when the host of the controller runs osapi itself, apply pins the certificate " +
-				"that this computer reports, and sets the labels of an agent",
-			file: externalFile,
-			hosts: map[string]*fakeHost{
-				"192.0.2.11": {agent: true, sum: thisSum},
-			},
-			api: func(a *controllerAPI) {
-				a.configs["192.0.2.11"] = client.AgentConfigResponse{
-					Labels: map[string]string{"old": "x"},
-				}
-			},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				s.Contains(s.local.got,
-					"/opt/osapi/bin/osapi -f /opt/osapi/hub.yaml pki cert get --name api --json")
-				s.Contains(s.api.puts, "192.0.2.11")
-				s.Equal([]string{"192.0.2.11"}, s.dialed)
-			},
-		},
-		{
 			// Two builds of one commit with changes have the same version.
 			name: "when the binary of a host has another SHA-256, it gets the copy, also of the same version",
 			hosts: map[string]*fakeHost{
@@ -2025,19 +1948,6 @@ func (s *MethodsPublicTestSuite) TestReset() {
 			},
 		},
 		{
-			name: "when the host of the controller runs osapi itself, reset does not connect to it",
-			file: externalFile,
-			validateFunc: func(out cluster.ResetOutput, dialed []string, _ map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				s.Equal([]string{"192.0.2.11"}, dialed)
-				s.Equal(cluster.HostRemoved, out.Hosts[0].State)
-				s.Equal(cluster.HostResult{
-					Address: "hub.example.com", State: cluster.HostSkipped,
-					Roles: []cluster.Role{cluster.RoleNATS, cluster.RoleController},
-				}, out.Hosts[1])
-			},
-		},
-		{
 			name: "when a host has no osapi, it is skipped",
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"test -x": {Code: 1},
@@ -2334,11 +2244,10 @@ func (s *MethodsPublicTestSuite) TestQuote() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Require().NoError(os.WriteFile(keep, nil, 0o600))
-			res, err := cluster.Local.Run(s.T().Context(),
-				cluster.Quote(append([]string{"printf", `%s\n`}, tc.words...)), nil)
+			out, err := exec.CommandContext(s.T().Context(), "sh", "-c",
+				cluster.Quote(append([]string{"printf", `%s\n`}, tc.words...))).Output()
 			s.Require().NoError(err)
-			s.Equal(0, res.Code)
-			s.Equal(strings.Join(tc.words, "\n")+"\n", string(res.Stdout))
+			s.Equal(strings.Join(tc.words, "\n")+"\n", string(out))
 			for _, name := range []string{"x", "z"} {
 				s.NoFileExists(dir + "/" + name)
 			}

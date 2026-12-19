@@ -54,7 +54,7 @@ func Reconcile(
 	// A key that the spec does not name goes from the resync, also when the
 	// controller has no spec.
 	i := slices.IndexFunc(spec.Hosts, func(h clusterspec.Host) bool {
-		return !h.External && h.MachineID == r.Key
+		return h.MachineID == r.Key
 	})
 	if i < 0 {
 		return reconciler.Result{Forget: true}, nil

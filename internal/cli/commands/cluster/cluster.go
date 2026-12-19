@@ -63,18 +63,12 @@ var Group = command.Register(command.Define(
 			"run, and so does an agent that has neither the name nor an address of\n"+
 			"its host. For an\n"+
 			"https URL, it trusts only the certificate whose fingerprint the host\n"+
-			"of the controller reports, so a self-signed one works. A host of the\n"+
-			"controller with external runs osapi itself on the computer that runs\n"+
-			"apply, such as the Mac of a lab under launchd: run apply there. apply\n"+
-			"installs nothing there and connects to it with no SSH. It makes the\n"+
-			"tokens on this computer, with the binary and the config of external.\n"+
-			"Thus the user of ssh is the user of the other hosts only.\n"+
-			"Then it enables install on each host with an agent, with osapi agent\n"+
-			"privileged enable, and reads the machine ID of the agent with osapi pki\n"+
-			"key get. It uploads the binary of each platform to the object store as\n"+
+			"of the controller reports, so a self-signed one works. Then it\n"+
+			"enables install on each host, with osapi agent privileged enable, and\n"+
+			"reads the machine ID of the agent with osapi pki key get. It uploads\n"+
+			"the binary of each platform to the object store as\n"+
 			"osapi-<version>-<os>-<arch>, and writes the Cluster spec to the\n"+
-			"controller with the admin token. A host with external is in the spec\n"+
-			"as external, with no machine ID. It prints the URL, the admin token\n"+
+			"controller with the admin token. It prints the URL, the admin token\n"+
 			"and the revision of the spec.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleApply).
@@ -93,9 +87,9 @@ var Group = command.Register(command.Define(
 			"osapi uninstall --purge: the agents first, and the host of the\n"+
 			"controller last. Each host is then new to osapi: its units, its\n"+
 			"configs and /var/lib/osapi are gone, but not its users and its groups.\n"+
-			"It needs no controller. A host with no osapi, or with external, is\n"+
-			"skipped. To join an agent of the host to a different controller\n"+
-			"again, delete its admission there.").
+			"It needs no controller. A host with no osapi is skipped. To join an\n"+
+			"agent of the host to a different controller again, delete its\n"+
+			"admission there.").
 		Example("--file osapi-cluster.yaml").
 		Prints(sampleReset).
 		Fails("no cluster file", ResetInput{}).

@@ -24,7 +24,7 @@ import "slices"
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, and, for a host of the controller that runs osapi itself, external with the paths of its binary and its config on the computer that runs apply; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"required" doc:"The cluster file, as YAML: url, the URL of the controller; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -67,9 +67,8 @@ const (
 	// installed again with the build of this run and the values of the
 	// file.
 	HostUpdated HostState = "updated"
-	// HostSkipped is a host with external, which apply and reset do not
-	// change, or a host with no osapi, which reset has nothing to remove
-	// from.
+	// HostSkipped is a host with no osapi, which reset has nothing to
+	// remove from.
 	HostSkipped HostState = "skipped"
 	// HostRemoved is a host whose osapi reset removed.
 	HostRemoved HostState = "removed"
@@ -134,24 +133,12 @@ type TracingTLS struct {
 
 // Host is one host of a cluster file: its address, a host or host:port,
 // the components that it runs, its labels, and the behaviors that the root
-// broker of its agent runs work for. External is a host of the controller
-// that runs osapi itself, such as a Mac under launchd.
+// broker of its agent runs work for.
 type Host struct {
 	Address    string            `yaml:"address"    validate:"required"`
 	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
 	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
 	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,resource_name"`
-	External   *External         `yaml:"external"`
-}
-
-// External is the osapi of a host that the command does not install, which
-// runs on the computer that runs the command: the absolute paths of its
-// binary and of the config of its controller there. The command runs the
-// token commands of the controller with them on this computer, with no SSH
-// and no sudo.
-type External struct {
-	Binary string `yaml:"binary" validate:"required,startswith=/"`
-	Config string `yaml:"config" validate:"required,startswith=/"`
 }
 
 // Role is a component that a host runs.
@@ -179,7 +166,4 @@ func (r Role) Valid() bool {
 type host struct {
 	address string
 	sh      Shell
-	// osapi are the words that run osapi with the config of the
-	// controller.
-	osapi []string
 }

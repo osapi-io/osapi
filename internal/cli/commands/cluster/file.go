@@ -36,9 +36,8 @@ import (
 
 // Load reads the cluster file at path, and checks it before the command
 // connects to a host: one host has the controller, and NATS with it until
-// osapi-io/osapi#1991 is built, no other host has NATS, each host but an
-// external one has an agent, only the host of the controller is external,
-// and no address is in the file two times.
+// osapi-io/osapi#1991 is built, no other host has NATS, each host has an
+// agent, and no address is in the file two times.
 func Load(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -76,10 +75,7 @@ func Load(
 		switch {
 		case controller && !nats, nats && !controller:
 			return File{}, fmt.Errorf("%s: the host %s: %w", path, h.Address, errSplit)
-		case h.External != nil && !controller:
-			return File{}, fmt.Errorf("%s: the host %s has external: only the host of the "+
-				"controller can run osapi itself", path, h.Address)
-		case h.External == nil && !slices.Contains(h.Roles, RoleAgent):
+		case !slices.Contains(h.Roles, RoleAgent):
 			return File{}, fmt.Errorf("%s: the host %s has no agent: each host that the "+
 				"command installs runs one", path, h.Address)
 		}

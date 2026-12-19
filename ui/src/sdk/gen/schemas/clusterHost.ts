@@ -21,20 +21,18 @@ export interface ClusterHost {
      * @items.maxLength 64
      */
   enabled?: string[];
-  /** The host of NATS and the controller runs osapi itself, such as a Mac under launchd: it has no agent, and the reconciler skips it. */
-  external?: boolean;
   /**
      * The labels of the agent of the host.
      * @maximum 5
      */
   labels?: ClusterHostLabels;
   /**
-     * The machine ID of the agent of the host; none for an external host.
+     * The machine ID of the agent of the host.
      * @minLength 32
      * @maxLength 32
      * @pattern ^[0-9a-f]{32}$
      */
-  machine_id?: string;
+  machine_id: string;
   /**
      * The components that the host runs.
      * @minItems 1

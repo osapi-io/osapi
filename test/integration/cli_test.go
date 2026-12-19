@@ -548,14 +548,15 @@ func (f *fixtures) value(
 	return v
 }
 
-// clusterSpec is a Cluster spec of one external host, which the Cluster
-// reconciler skips: a write of it changes no host.
+// clusterSpec is a Cluster spec of one host with the machine ID of no
+// agent, which the Cluster reconciler runs again later: a write of it
+// changes no host.
 const clusterSpec = `url: https://ops.example.com
 version: 0.3.0
 hosts:
   - address: 192.0.2.1
-    roles: [nats, controller]
-    external: true
+    machine_id: "00000000000000000000000000000000"
+    roles: [nats, controller, agent]
 `
 
 // clusterFile writes the file of the example of cluster update, and is its

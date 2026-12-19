@@ -21,6 +21,7 @@
 package clusterspec_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -90,6 +91,28 @@ func (s *ParsePublicTestSuite) TestParse() {
 			validateFunc: func(_ clusterspec.Spec, err error) {
 				s.ErrorIs(err, clusterspec.ErrInvalid)
 				s.ErrorContains(err, "unknown field")
+			},
+		},
+		{
+			name: "when a host has external, it is a field that the spec does not have",
+			data: strings.Replace(specYAML, "    roles: [agent]\n",
+				"    roles: [agent]\n    external: true\n", 1),
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, `unknown field "external"`)
+			},
+		},
+		{
+			name: "when a host has no machine ID, it is invalid",
+			data: strings.Replace(
+				specYAML,
+				"    machine_id: d530664edc1c431eb5ef1e9dfd6617a5\n",
+				"",
+				1,
+			),
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "MachineID")
 			},
 		},
 		{

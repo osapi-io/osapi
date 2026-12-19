@@ -67,20 +67,13 @@ func Check(
 		}
 		platforms[b.Platform] = true
 	}
-	external := false
 	for _, h := range s.Hosts {
 		if addresses[h.Address] {
 			problems = append(problems, fmt.Sprintf("hosts: the address %s two times", h.Address))
 		}
 		addresses[h.Address] = true
-		controller := slices.Contains(h.Roles, RoleController)
-		if h.External {
-			external = true
-			problems = append(problems, externalProblems(h, controller)...)
-		} else {
-			problems = append(problems, agentProblems(h, machines)...)
-		}
-		if controller {
+		problems = append(problems, agentProblems(h, machines)...)
+		if slices.Contains(h.Roles, RoleController) {
 			controllers++
 		}
 		if slices.Contains(h.Roles, RoleNATS) {
@@ -102,11 +95,6 @@ func Check(
 		problems = append(problems,
 			fmt.Sprintf("hosts: %d hosts have the role nats, not one", servers))
 	}
-	// Nothing writes the config of a component that runs with no agent.
-	if external && len(s.Config.Controller)+len(s.Config.NATS) > 0 {
-		problems = append(problems, "config: the host of the controller is external, so it "+
-			"takes no keys of config.controller or config.nats")
-	}
 	for _, c := range []struct {
 		role HostRole
 		keys map[string]string
@@ -124,7 +112,7 @@ func Check(
 	return fmt.Errorf("%w: %s", ErrInvalid, strings.Join(problems, "; "))
 }
 
-// agentProblems are the rules that h, a host with an agent, breaks: its
+// agentProblems are the rules of the agent of a host that h breaks: its
 // machine ID, which machines has once, and its role agent.
 func agentProblems(
 	h Host,
@@ -144,26 +132,6 @@ func agentProblems(
 		problems = append(problems, fmt.Sprintf(
 			"hosts: %s has no role agent: the reconciler works only through an agent",
 			h.Address))
-	}
-
-	return problems
-}
-
-// externalProblems are the rules that h, an external host, breaks: it is
-// the host of the controller, with no agent, no machine ID and no enabled
-// list, as nothing reaches it.
-func externalProblems(
-	h Host,
-	controller bool,
-) []string {
-	var problems []string
-	if !controller || !slices.Contains(h.Roles, RoleNATS) || slices.Contains(h.Roles, RoleAgent) {
-		problems = append(problems, fmt.Sprintf("hosts: %s is external, so it has the roles "+
-			"nats and controller, and no agent", h.Address))
-	}
-	if h.MachineID != "" || len(h.Enabled) > 0 {
-		problems = append(problems, fmt.Sprintf("hosts: %s is external, so it has no machine "+
-			"ID and no enabled list", h.Address))
 	}
 
 	return problems

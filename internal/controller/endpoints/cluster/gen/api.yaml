@@ -85,11 +85,6 @@ components:
           type: array
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=64,dive,min=1,max=64
-        external:
-          description: 'The host of NATS and the controller runs osapi itself, such as a Mac under launchd: it has no agent, and the reconciler skips it.'
-          type: boolean
-          x-oapi-codegen-extra-tags:
-            validate: omitempty
         labels:
           additionalProperties:
             type: string
@@ -99,14 +94,14 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,max=5
         machine_id:
-          description: The machine ID of the agent of the host; none for an external host.
+          description: The machine ID of the agent of the host.
           example: d530664edc1c431eb5ef1e9dfd6617a5
           maxLength: 32
           minLength: 32
           pattern: ^[0-9a-f]{32}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,len=32
+            validate: required,len=32
         roles:
           description: The components that the host runs.
           items:
@@ -118,6 +113,7 @@ components:
             validate: required,min=1,max=3,dive,enum
       required:
         - address
+        - machine_id
         - roles
       type: object
     ClusterSpec:
