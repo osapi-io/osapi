@@ -209,7 +209,7 @@ func New(
 		certs = CertFollower{
 			Log: log, KV: nc, Bucket: bus.StateKV(sc.Namespace, cfg.State).Bucket,
 			Verify: keys.VerifyWithGrace, TLS: sc.TLS,
-			Dir: config.NATSTLSDir(sc.KeyDir), Pending: p, Audit: w,
+			Dir: config.NATSTLSDir(sc.KeyDir), URL: sc.URL, Pending: p, Audit: w,
 		}
 	}
 
@@ -463,7 +463,7 @@ func selfMadeCert(
 	return p.Make(ctx, "nats.tls_cert.create", certFile,
 		"cert.create", "nats", "file="+certFile,
 		func(context.Context) error {
-			_, err := sc.TLS.WithSelfSigned(dir, "nats")
+			_, err := sc.TLS.WithSelfSigned(dir, "nats", sc.URL)
 			return err
 		},
 	)

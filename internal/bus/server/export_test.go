@@ -156,6 +156,14 @@ func ExportWait(
 	(&Server{log: log}).wait(ctx, done, what)
 }
 
+// ExportCerts exposes what follows the rotation of the certificate of s, for
+// testing.
+func ExportCerts(
+	s *Server,
+) CertFollower {
+	return s.certs
+}
+
 // SetFollowInterval replaces the time between two reads of the record of
 // the controller's key.
 func SetFollowInterval(
@@ -172,7 +180,7 @@ func ResetFollowInterval() {
 
 // SetNewSelfSigned replaces how the server makes a next certificate.
 func SetNewSelfSigned(
-	fn func() ([]byte, []byte, error),
+	fn func(urls ...string) ([]byte, []byte, error),
 ) {
 	newSelfSigned = fn
 }

@@ -228,11 +228,18 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 		validateFunc func()
 	}{
 		{
-			name:  "on a request, NATS makes the next certificate and offers it with the key that it serves",
-			setup: func(*server.CertFollower) { s.record(request()) },
+			name: "on a request, NATS makes the next certificate and offers it with the key that it serves",
+			setup: func(f *server.CertFollower) {
+				f.URL = "tls://192.0.2.10:4222"
+				s.record(request())
+			},
 			validateFunc: func() {
 				next := s.read("nats.next.crt")
 				s.Require().NotEmpty(next)
+				block, _ := pem.Decode(next)
+				leaf, err := x509.ParseCertificate(block.Bytes)
+				s.Require().NoError(err)
+				s.NoError(leaf.VerifyHostname("192.0.2.10"))
 				info, err := os.Stat(filepath.Join(s.dir, "nats.next.key"))
 				s.Require().NoError(err)
 				s.Equal(os.FileMode(0o600), info.Mode().Perm())
@@ -433,7 +440,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 		{
 			name: "when the next certificate cannot be made, NATS offers nothing",
 			setup: func(*server.CertFollower) {
-				server.SetNewSelfSigned(func() ([]byte, []byte, error) {
+				server.SetNewSelfSigned(func(...string) ([]byte, []byte, error) {
 					return nil, nil, errors.New("no entropy")
 				})
 				s.record(request())
