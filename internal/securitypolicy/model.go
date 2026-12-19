@@ -150,7 +150,10 @@ var programNeeds = map[string][]Rule{
 		{Access: Read, Target: "/sys/kernel/cpu_byteorder"},
 	},
 	// lsblk reads the devices from sysfs and the udev database, and the
-	// mounts from libmount.
+	// mounts from libmount. For a mount of /dev/root, libmount also scans
+	// /dev and reads /run/blkid/blkid.tab. The profile refuses both, with
+	// no change to the output: under PrivateDevices=yes /dev has no block
+	// device, and lsblk finds a mount by its device number.
 	"lsblk": {
 		{Access: Read, Target: "/run/mount"},
 		{Access: Read, Target: "/run/udev"},
