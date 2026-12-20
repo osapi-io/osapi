@@ -181,3 +181,18 @@ func (mr *MockSeenMockRecorder) ListAgents(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAgents", reflect.TypeOf((*MockSeen)(nil).ListAgents), ctx)
 }
+
+// SignAgentConfigs mocks base method.
+func (m *MockSeen) SignAgentConfigs(ctx context.Context) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SignAgentConfigs", ctx)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SignAgentConfigs indicates an expected call of SignAgentConfigs.
+func (mr *MockSeenMockRecorder) SignAgentConfigs(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignAgentConfigs", reflect.TypeOf((*MockSeen)(nil).SignAgentConfigs), ctx)
+}

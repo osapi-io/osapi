@@ -44,6 +44,9 @@ type Rotation struct {
 	cfg Config
 	// mu keeps one Start or switch at a time in this process.
 	mu sync.Mutex
+	// signedWith is the key of the last scan of the agent configs that had
+	// no error, or nil before the first one. mu guards it.
+	signedWith ed25519.PublicKey
 }
 
 // New is a Rotation with cfg.
@@ -373,12 +376,49 @@ func (r *Rotation) waitingFor(
 }
 
 // Step switches to the next key when each agent that the switch waits for
-// has it, or the grace period ended. It reports whether it switched.
+// has it, or the grace period ended. It reports whether it switched. After a
+// switch, and at the first step after a start, it also signs the stored
+// agent configs again.
 func (r *Rotation) Step(
 	ctx context.Context,
 ) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	switched, err := r.step(ctx)
+	if err != nil {
+		return switched, err
+	}
+
+	return switched, r.signConfigs(ctx)
+}
+
+// signConfigs signs again each stored agent config that the controller's key
+// did not sign, when the key is not the one of the last scan with no error.
+// A scan that fails runs again at the next step. Each config that it signed
+// has an audit entry.
+func (r *Rotation) signConfigs(
+	ctx context.Context,
+) error {
+	key := r.cfg.Keys.PublicKey()
+	if r.cfg.Seen == nil || bytes.Equal(key, r.signedWith) {
+		return nil
+	}
+	signed, err := r.cfg.Seen.SignAgentConfigs(ctx)
+	for _, machineID := range signed {
+		r.record(ctx, "agent.config.sign", machineID, "controller_key="+pki.FingerprintOf(key))
+	}
+	if err != nil {
+		return fmt.Errorf("sign the agent configs again: %w", err)
+	}
+	r.signedWith = key
+
+	return nil
+}
+
+// step is the switch of Step.
+func (r *Rotation) step(
+	ctx context.Context,
+) (bool, error) {
 	rec, revision, err := r.read(ctx)
 	if err != nil {
 		return false, err
@@ -401,6 +441,8 @@ func (r *Rotation) Step(
 		return true, nil
 	}
 	rec = r.trusted(rec)
+	// The first step can come before Load: the configs that an earlier key
+	// signed verify only with the keys of the record.
 	r.take(rec)
 	if !rec.Rotating() {
 		return false, nil
@@ -468,27 +510,29 @@ func (r *Rotation) writeSwitch(
 	r.cfg.Logger.Info("switched to the next controller key",
 		slog.String("controller_key", pki.FingerprintOf(done.Current)),
 		slog.String("previous", pki.FingerprintOf(done.Previous)))
-	r.record(ctx, "previous="+pki.FingerprintOf(done.Previous)+
+	r.record(ctx, "key.rotate", "controller", "previous="+pki.FingerprintOf(done.Previous)+
 		" controller_key="+pki.FingerprintOf(done.Current))
 
 	return nil
 }
 
-// record writes the audit entry of a switch, with the fingerprints of the
-// keys in summary and never a key. An entry that does not write is logged:
-// the switch is done.
+// record writes the audit entry of action on target, with the fingerprints
+// of the keys in summary and never a key. An entry that does not write is
+// logged: the change is done.
 func (r *Rotation) record(
 	ctx context.Context,
+	action string,
+	target string,
 	summary string,
 ) {
 	if r.cfg.Audit == nil {
 		return
 	}
-	entry := audit.Change(ctx, audit.ActorSystem, "controller", "key.rotate", "controller",
+	entry := audit.Change(ctx, audit.ActorSystem, "controller", action, target,
 		http.StatusOK, summary)
 	if err := r.cfg.Audit.Write(context.WithoutCancel(ctx), entry); err != nil {
 		r.cfg.Logger.Warn("failed to write an audit entry",
-			slog.String("action", "key.rotate"), slog.String("error", err.Error()))
+			slog.String("action", action), slog.String("error", err.Error()))
 	}
 }
 

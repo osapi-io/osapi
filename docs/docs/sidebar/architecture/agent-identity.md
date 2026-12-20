@@ -516,6 +516,14 @@ agents. The state bucket holds a record of the rotation at the key
    `enrolled-controller.pub`, and keeps the old key as the previous key. The
    previous key still verifies the jobs that the old key signed before the
    switch.
+1. After the switch, and at its first step after a start, the controller signs
+   again each stored agent config that its current key did not sign. The version
+   and the values of the config do not change. An agent has only the current key
+   and the previous key of the controller, so without this it refuses its config
+   after two rotations. Each config that the controller signs again has an audit
+   entry, `agent.config.sign`, with the machine ID. The controller does not sign
+   a config that none of its keys signed, and logs a warning with the machine
+   ID. Set such a config again with `osapi client agent config update`.
 
 The NATS server follows the same record, with the same rules. It reads the
 record when the record changes, and every 10 seconds. The controller does not
