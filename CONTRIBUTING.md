@@ -303,6 +303,15 @@ that has no production file of the same name in its directory.
   subscribes goes through nats-client. nats-client itself is the exception.
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Then the chain names each
   layer. `errors.Is` and `errors.As` can examine the chain.
+- Do not discard an error with `_`. A discarded error is an error that nobody
+  checked. Check it, or write in a `//nolint:errcheck` comment why it cannot
+  fail. The `errcheck` linter fails a discarded error. It does not examine the
+  calls that the `std-error-handling` preset of `.golangci.yml` excludes, such
+  as `Close` and `os.Remove`.
+- Declare a value that has a meaning one time, as a constant, and use the
+  constant. The `goconst` linter fails a string that a package repeats, outside
+  the arguments of a call and outside the tests. The defaults of goconst set the
+  limits.
 - Return early. Do not put the successful path inside conditions.
 - Give an unused parameter the name `_`.
 - Put imports in three groups, with a blank line between them: the standard
