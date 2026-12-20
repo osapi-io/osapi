@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -35,7 +36,8 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// List is the agents that report.
+// List is the agents that report. A scoped token gets only the agents of its
+// hosts.
 func List(
 	ctx context.Context,
 	d Deps,
@@ -48,6 +50,9 @@ func List(
 
 	infos := make([]Info, 0, len(agents))
 	for i := range agents {
+		if !authtoken.Sees(ctx, agents[i].Hostname) {
+			continue
+		}
 		infos = append(infos, withController(ctx, d, buildAgentInfo(&agents[i])))
 	}
 

@@ -127,16 +127,19 @@ func (s *MethodsPublicTestSuite) TestReady() {
 
 func (s *MethodsPublicTestSuite) TestStatus() {
 	// registry has a component of each type, with two agents.
-	registry := health.StatusResponse{Registry: []health.ComponentEntry{
-		{
-			Type:       "controller",
-			Hostname:   "hub",
-			Components: []health.ComponentEntry{{Type: "api", Status: "ok"}},
+	registry := health.StatusResponse{
+		Agents: &health.AgentStats{Total: 2, Ready: 2},
+		Registry: []health.ComponentEntry{
+			{
+				Type:       "controller",
+				Hostname:   "hub",
+				Components: []health.ComponentEntry{{Type: "api", Status: "ok"}},
+			},
+			{Type: "nats", Hostname: "hub"},
+			{Type: "agent", Hostname: "web-01"},
+			{Type: "agent", Hostname: "web-02"},
 		},
-		{Type: "nats", Hostname: "hub"},
-		{Type: "agent", Hostname: "web-01"},
-		{Type: "agent", Hostname: "web-02"},
-	}}
+	}
 	// hosts checks the hosts of the registry that Status answers.
 	hosts := func(want ...string) func(health.StatusResponse) {
 		return func(got health.StatusResponse) {
@@ -153,6 +156,7 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		name         string
 		resp         health.StatusResponse
 		component    types.ComponentType
+		scope        []string
 		validateFunc func(got health.StatusResponse)
 	}{
 		{
@@ -181,13 +185,33 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			component:    "nothing",
 			validateFunc: hosts(),
 		},
+		{
+			name:  "when the token has a scope, it gets only the components of its hosts",
+			resp:  registry,
+			scope: []string{"web-01"},
+			validateFunc: func(got health.StatusResponse) {
+				hosts("web-01")(got)
+				// The count of the agents is of each host.
+				s.Nil(got.Agents)
+				// The cached status, which is the same slice, does not change.
+				s.Len(registry.Registry, 4)
+				s.Equal("web-02", registry.Registry[3].Hostname)
+			},
+		},
+		{
+			name:         "when the token has a scope, the type of the component also counts",
+			resp:         registry,
+			component:    "nats",
+			scope:        []string{"web-01"},
+			validateFunc: hosts(),
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.reporter.EXPECT().Status(gomock.Any()).Return(tc.resp)
 
-			got, err := health.Status(context.Background(),
+			got, err := health.Status(authtoken.WithTargets(context.Background(), tc.scope),
 				health.Deps{Health: s.reporter}, health.StatusInput{Component: tc.component})
 
 			s.Require().NoError(err)

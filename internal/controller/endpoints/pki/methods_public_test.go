@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/pki/mocks"
@@ -103,6 +104,34 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "a token with a scope lists and counts only the certificates of its hosts",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.List(
+					authtoken.WithTargets(context.Background(), []string{"web-01"}),
+					s.deps(),
+					pkiEndpoint.ListInput{},
+				)
+				s.Require().NoError(err)
+				s.Equal(1, got.Total)
+				s.Equal("web-01", got.Items[0].Hostname)
+			},
+		},
+		{
+			name: "a host outside the scope of the token has no certificate in the list",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.List(
+					authtoken.WithTargets(context.Background(), []string{"web-02"}),
+					s.deps(),
+					pkiEndpoint.ListInput{Hostname: "web-01"},
+				)
+				s.Require().NoError(err)
+				s.Zero(got.Total)
+				s.Empty(got.Items)
+			},
+		},
+		{
 			name: "a controller with no certificates of its own lists the agents'",
 			validateFunc: func() {
 				s.fleet()
@@ -157,6 +186,31 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "a certificate of a host in the scope of the token",
+			validateFunc: func() {
+				s.fleet()
+				got, err := pkiEndpoint.Get(
+					authtoken.WithTargets(context.Background(), []string{"web-01"}),
+					s.deps(),
+					pkiEndpoint.GetInput{Name: "agent-metrics", Hostname: "web-01"},
+				)
+				s.Require().NoError(err)
+				s.Equal("web-01", got.Hostname)
+			},
+		},
+		{
+			name: "a certificate of a host outside the scope of the token is not found",
+			validateFunc: func() {
+				s.fleet()
+				_, err := pkiEndpoint.Get(
+					authtoken.WithTargets(context.Background(), []string{"web-02"}),
+					s.deps(),
+					pkiEndpoint.GetInput{Name: "agent-metrics", Hostname: "web-01"},
+				)
+				s.ErrorIs(err, pkiEndpoint.ErrNotFound)
+			},
+		},
+		{
 			name: "a certificate that the host does not have is not found",
 			validateFunc: func() {
 				s.fleet()
@@ -192,7 +246,10 @@ func (s *MethodsPublicTestSuite) TestKeyRotation() {
 		Next:      "SHA256:new",
 		StartedAt: started,
 		SwitchBy:  started.Add(time.Hour),
-		Agents:    []keyrotation.Agent{{MachineID: "m-1", Hostname: "web-01", HasNext: true}},
+		Agents: []keyrotation.Agent{
+			{MachineID: "m-1", Hostname: "web-01", HasNext: true},
+			{MachineID: "m-2", Hostname: "web-02"},
+		},
 	}
 	want := pkiEndpoint.Rotation{
 		Current:   "SHA256:old",
@@ -201,8 +258,12 @@ func (s *MethodsPublicTestSuite) TestKeyRotation() {
 		SwitchBy:  started.Add(time.Hour),
 		Agents: []pkiEndpoint.RotationAgent{
 			{Hostname: "web-01", MachineID: "m-1", HasNext: true},
+			{Hostname: "web-02", MachineID: "m-2"},
 		},
 	}
+	// scoped is want for a token whose scope is web-01.
+	scoped := want
+	scoped.Agents = want.Agents[:1]
 
 	tests := []struct {
 		name    string
@@ -236,6 +297,18 @@ func (s *MethodsPublicTestSuite) TestKeyRotation() {
 			},
 			setup: func(r *mocks.MockRotator) { r.EXPECT().Status(gomock.Any()).Return(status, nil) },
 			want:  want,
+		},
+		{
+			name: "a scoped token gets only the agents of its hosts",
+			call: func(d pkiEndpoint.Deps) (pkiEndpoint.Rotation, error) {
+				return pkiEndpoint.KeyRotation(
+					authtoken.WithTargets(context.Background(), []string{"web-01"}),
+					d,
+					pkiEndpoint.RotationInput{},
+				)
+			},
+			setup: func(r *mocks.MockRotator) { r.EXPECT().Status(gomock.Any()).Return(status, nil) },
+			want:  scoped,
 		},
 		{
 			name: "with no rotation, only the current key",
@@ -288,7 +361,10 @@ func (s *MethodsPublicTestSuite) TestNATSCertRotation() {
 		Next:      "SHA256:new",
 		StartedAt: started,
 		SwitchBy:  started.Add(time.Hour),
-		Agents:    []certrotation.Agent{{MachineID: "m-1", Hostname: "web-01", HasNext: true}},
+		Agents: []certrotation.Agent{
+			{MachineID: "m-1", Hostname: "web-01", HasNext: true},
+			{MachineID: "m-2", Hostname: "web-02"},
+		},
 	}
 	want := pkiEndpoint.CertRotation{
 		Current:   "SHA256:old",
@@ -297,8 +373,12 @@ func (s *MethodsPublicTestSuite) TestNATSCertRotation() {
 		SwitchBy:  started.Add(time.Hour),
 		Agents: []pkiEndpoint.CertRotationAgent{
 			{Hostname: "web-01", MachineID: "m-1", HasNext: true},
+			{Hostname: "web-02", MachineID: "m-2"},
 		},
 	}
+	// scoped is want for a token whose scope is web-01.
+	scoped := want
+	scoped.Agents = want.Agents[:1]
 
 	tests := []struct {
 		name    string
@@ -346,6 +426,18 @@ func (s *MethodsPublicTestSuite) TestNATSCertRotation() {
 			},
 			setup: func(r *mocks.MockCertRotator) { r.EXPECT().Status(gomock.Any()).Return(status, nil) },
 			want:  want,
+		},
+		{
+			name: "a scoped token gets only the agents of its hosts",
+			call: func(d pkiEndpoint.Deps) (pkiEndpoint.CertRotation, error) {
+				return pkiEndpoint.NATSCertRotation(
+					authtoken.WithTargets(context.Background(), []string{"web-01"}),
+					d,
+					pkiEndpoint.CertRotationInput{},
+				)
+			},
+			setup: func(r *mocks.MockCertRotator) { r.EXPECT().Status(gomock.Any()).Return(status, nil) },
+			want:  scoped,
 		},
 		{
 			name: "with no rotation, only the current certificate",

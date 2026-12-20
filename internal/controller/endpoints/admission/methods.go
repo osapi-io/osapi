@@ -23,16 +23,19 @@ package admission
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // List returns the admission records, in the state that in names when it
 // names one, each with whether its node is online and when it last
-// reported.
+// reported. A scoped token gets only the records of its hosts.
 func List(
 	ctx context.Context,
 	d Deps,
@@ -46,7 +49,8 @@ func List(
 
 	items := make([]Admission, 0, len(records))
 	for _, r := range records {
-		if in.State != "" && r.State != in.State {
+		r, err := scoped(ctx, r)
+		if err != nil || (in.State != "" && r.State != in.State) {
 			continue
 		}
 		items = append(items, admissionOf(r, seen))
@@ -62,19 +66,83 @@ func Get(
 	in MachineInput,
 ) (Admission, error) {
 	r, err := d.Store.Get(ctx, in.MachineID)
+	if err == nil {
+		r, err = scoped(ctx, r)
+	}
+	if errors.Is(err, admission.ErrNotFound) {
+		return Admission{}, endpoint.Errorf(
+			ErrNotFound,
+			"no admission record for machine %s",
+			in.MachineID,
+		)
+	}
 	if err != nil {
-		if errors.Is(err, admission.ErrNotFound) {
-			return Admission{}, endpoint.Errorf(
-				ErrNotFound,
-				"no admission record for machine %s",
-				in.MachineID,
-			)
-		}
-
 		return Admission{}, endpoint.Internal("failed to get the admission record", err)
 	}
 
 	return admissionOf(r, lastSeen(ctx, d)), nil
+}
+
+// scoped is r, the record of a machine, as the token of ctx sees it: from
+// only the records of the machine whose host is in its target scope. With no
+// such record it is admission.ErrNotFound.
+func scoped(
+	ctx context.Context,
+	r admission.Record,
+) (admission.Record, error) {
+	if len(authtoken.TargetsFrom(ctx)) == 0 {
+		return r, nil
+	}
+	seen := make([]admission.Record, 0, len(r.Records))
+	for _, one := range r.Records {
+		if authtoken.Sees(ctx, one.Hostname) {
+			seen = append(seen, one)
+		}
+	}
+	if len(seen) == 0 {
+		return admission.Record{}, admission.ErrNotFound
+	}
+
+	return admission.Merge(seen), nil
+}
+
+// inScope is nil when the token of ctx may make a decision that changes the
+// records of the machine in states, or each of its records with no states. A
+// token with a target scope must see each one, because a machine can ask
+// again with a different hostname. When it does not, or there is none, the
+// error is hidden, which a machine with no record for the decision gets.
+func inScope(
+	ctx context.Context,
+	d Deps,
+	machineID string,
+	hidden error,
+	states ...types.AdmissionState,
+) error {
+	if len(authtoken.TargetsFrom(ctx)) == 0 {
+		return nil
+	}
+	r, err := d.Store.Get(ctx, machineID)
+	if errors.Is(err, admission.ErrNotFound) {
+		return hidden
+	}
+	if err != nil {
+		return err
+	}
+	seen := false
+	for _, one := range r.Records {
+		if len(states) > 0 && !slices.Contains(states, one.State) {
+			continue
+		}
+		if !authtoken.Sees(ctx, one.Hostname) {
+			return hidden
+		}
+		seen = true
+	}
+	if !seen {
+		return hidden
+	}
+
+	return nil
 }
 
 // Admit admits a pending machine when the fingerprint is the one of its
@@ -84,7 +152,10 @@ func Admit(
 	d Deps,
 	in AdmitInput,
 ) (struct{}, error) {
-	err := d.Store.Admit(ctx, in.MachineID, in.Body.Fingerprint)
+	err := inScope(ctx, d, in.MachineID, admission.ErrNoPendingAgent)
+	if err == nil {
+		err = d.Store.Admit(ctx, in.MachineID, in.Body.Fingerprint)
+	}
 	switch {
 	case err == nil:
 		return struct{}{}, nil
@@ -114,7 +185,10 @@ func Reject(
 	d Deps,
 	in RejectInput,
 ) (struct{}, error) {
-	err := d.Store.Reject(ctx, in.MachineID, in.Body.Reason)
+	err := inScope(ctx, d, in.MachineID, admission.ErrNoPendingAgent)
+	if err == nil {
+		err = d.Store.Reject(ctx, in.MachineID, in.Body.Reason)
+	}
 	switch {
 	case err == nil:
 		return struct{}{}, nil
@@ -135,7 +209,10 @@ func Revoke(
 	d Deps,
 	in MachineInput,
 ) (struct{}, error) {
-	err := d.Store.Revoke(ctx, in.MachineID)
+	err := inScope(ctx, d, in.MachineID, admission.ErrNoAcceptedAgent, types.AdmissionAdmitted)
+	if err == nil {
+		err = d.Store.Revoke(ctx, in.MachineID)
+	}
 	switch {
 	case err == nil:
 		return struct{}{}, nil
@@ -222,7 +299,10 @@ func Delete(
 	d Deps,
 	in MachineInput,
 ) (struct{}, error) {
-	err := d.Store.Delete(ctx, in.MachineID)
+	err := inScope(ctx, d, in.MachineID, admission.ErrNotFound)
+	if err == nil {
+		err = d.Store.Delete(ctx, in.MachineID)
+	}
 	switch {
 	case err == nil:
 		return struct{}{}, nil

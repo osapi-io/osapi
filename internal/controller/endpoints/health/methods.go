@@ -23,7 +23,9 @@ package health
 import (
 	"context"
 	"net/http"
+	"slices"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -59,21 +61,21 @@ func Ready(
 
 // Status is the health of each component. A component that is not healthy
 // makes the status degraded; the request still succeeds, because it is a
-// report and not a probe. Ready is the probe.
+// report and not a probe. Ready is the probe. A scoped token gets only the
+// components of its hosts, and no count of the agents, which is of each host.
 func Status(
 	ctx context.Context,
 	d Deps,
 	in StatusInput,
 ) (StatusResponse, error) {
 	out := d.Health.Status(ctx)
-	if in.Component != "" {
-		kept := []ComponentEntry{}
-		for _, e := range out.Registry {
-			if types.ComponentType(e.Type) == in.Component {
-				kept = append(kept, e)
-			}
-		}
-		out.Registry = kept
+	// A clone, because requests share the registry of the cached status.
+	out.Registry = slices.DeleteFunc(slices.Clone(out.Registry), func(e ComponentEntry) bool {
+		return (in.Component != "" && types.ComponentType(e.Type) != in.Component) ||
+			!authtoken.Sees(ctx, e.Hostname)
+	})
+	if len(authtoken.TargetsFrom(ctx)) > 0 {
+		out.Agents = nil
 	}
 
 	return out, nil

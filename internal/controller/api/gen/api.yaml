@@ -347,7 +347,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No record of the machine.
+          description: No record of the machine, or a record of it is outside the token's target scope.
         "500":
           content:
             application/json:
@@ -410,7 +410,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No admission record for the machine.
+          description: No admission record for the machine, or none in the token's target scope.
         "500":
           content:
             application/json:
@@ -476,7 +476,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No pending request from the machine.
+          description: No pending request from the machine, or a record of it is outside the token's target scope.
         "409":
           content:
             application/json:
@@ -549,7 +549,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No pending request from the machine.
+          description: No pending request from the machine, or a record of it is outside the token's target scope.
         "500":
           content:
             application/json:
@@ -610,7 +610,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No admitted machine with the ID.
+          description: No admitted machine with the ID, or it is outside the token's target scope.
         "500":
           content:
             application/json:
@@ -2509,7 +2509,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The host has no certificate with that name.
+          description: The host has no certificate with that name, or it is outside the token's target scope.
         "500":
           content:
             application/json:
@@ -2817,7 +2817,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The host has no such component.
+          description: The host has no such component, or it is outside the token's target scope.
         "500":
           content:
             application/json:

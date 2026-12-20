@@ -39,8 +39,14 @@ decide trust: `command:execute`, `command:shell`, `docker:exec`,
 writes. A custom role in the config can grant one of them to fewer people.
 
 `--targets` limits a token to some hosts, by hostname or label, such as
-`--targets group:web`: a request for any other host is refused. `--permissions`
-grants exactly the listed permissions instead of a role's;
+`--targets group:web`: a request for any other host is refused. The reads leave
+it out too: the jobs, the audit log, the traces, the agents, the certificates,
+the TLS sections, the admission records, the stale file deployments, the
+components of `health status`, and the agents that a key rotation waits for. A
+get of an agent of any other host fails with `forbidden`, because its path names
+the host. A get of each other record of that host fails with `not_found`.
+
+`--permissions` grants exactly the listed permissions instead of a role's;
 `osapi help token generate --json` lists them. Prefer a role and `--targets`
 over a list of permissions: a role gets the permissions of each new behavior by
 its rule.

@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
@@ -36,7 +37,8 @@ import (
 var ErrNotFound = errors.New("certificate not found")
 
 // List is each certificate of the controller's host and of each agent, or
-// of the host that the input names.
+// of the host that the input names. A scoped token gets only the
+// certificates of its hosts.
 func List(
 	ctx context.Context,
 	d Deps,
@@ -48,7 +50,7 @@ func List(
 	}
 	out := CertList{Items: []Cert{}}
 	for _, c := range all {
-		if in.Hostname == "" || c.Hostname == in.Hostname {
+		if (in.Hostname == "" || c.Hostname == in.Hostname) && authtoken.Sees(ctx, c.Hostname) {
 			out.Items = append(out.Items, c)
 		}
 	}
@@ -58,7 +60,8 @@ func List(
 }
 
 // Get is the certificate with the name on the host, the controller's host
-// when the input names none.
+// when the input names none. A host outside the scope of the token has no
+// certificate for it.
 func Get(
 	ctx context.Context,
 	d Deps,
@@ -73,7 +76,7 @@ func Get(
 		return Cert{}, err
 	}
 	for _, c := range all {
-		if c.Name == in.Name && c.Hostname == host {
+		if c.Name == in.Name && c.Hostname == host && authtoken.Sees(ctx, host) {
 			return c, nil
 		}
 	}
@@ -142,7 +145,7 @@ func RotateKey(
 		return Rotation{}, err
 	}
 
-	return rotationOf(s), nil
+	return rotationOf(ctx, s), nil
 }
 
 // KeyRotation is the rotation of the controller's key now.
@@ -156,7 +159,7 @@ func KeyRotation(
 		return Rotation{}, err
 	}
 
-	return rotationOf(s), nil
+	return rotationOf(ctx, s), nil
 }
 
 // RotateNATSCert starts the rotation of the NATS server's certificate, or
@@ -171,7 +174,7 @@ func RotateNATSCert(
 		return CertRotation{}, err
 	}
 
-	return certRotationOf(s), nil
+	return certRotationOf(ctx, s), nil
 }
 
 // NATSCertRotation is the rotation of the NATS server's certificate now.
@@ -185,11 +188,13 @@ func NATSCertRotation(
 		return CertRotation{}, err
 	}
 
-	return certRotationOf(s), nil
+	return certRotationOf(ctx, s), nil
 }
 
-// certRotationOf is s in the API's shape.
+// certRotationOf is s in the API's shape. A scoped token gets only the agents
+// of its hosts.
 func certRotationOf(
+	ctx context.Context,
 	s certrotation.Status,
 ) CertRotation {
 	out := CertRotation{
@@ -197,6 +202,9 @@ func certRotationOf(
 		RequestedAt: s.RequestedAt, Refused: s.Refused,
 	}
 	for _, a := range s.Agents {
+		if !authtoken.Sees(ctx, a.Hostname) {
+			continue
+		}
 		out.Agents = append(out.Agents, CertRotationAgent{
 			Hostname: a.Hostname, MachineID: a.MachineID, HasNext: a.HasNext,
 		})
@@ -205,12 +213,17 @@ func certRotationOf(
 	return out
 }
 
-// rotationOf is s in the API's shape.
+// rotationOf is s in the API's shape. A scoped token gets only the agents of
+// its hosts.
 func rotationOf(
+	ctx context.Context,
 	s keyrotation.Status,
 ) Rotation {
 	out := Rotation{Current: s.Current, Next: s.Next, StartedAt: s.StartedAt, SwitchBy: s.SwitchBy}
 	for _, a := range s.Agents {
+		if !authtoken.Sees(ctx, a.Hostname) {
+			continue
+		}
 		out.Agents = append(out.Agents, RotationAgent{
 			Hostname: a.Hostname, MachineID: a.MachineID, HasNext: a.HasNext,
 		})

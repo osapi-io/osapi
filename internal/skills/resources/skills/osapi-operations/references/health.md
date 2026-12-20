@@ -9,7 +9,10 @@ osapi client health status --component nats --json        # the NATS server, wit
 osapi client job get --id <job> --json # one job, and each host's result
 ```
 
-A host missing from `agent list` has not sent a heartbeat within
+A token with `--targets` gets only the components and the agents of its hosts,
+and `health status` has no count of the agents for it.
+
+Any other host missing from `agent list` has not sent a heartbeat within
 `nats.registry.ttl`: its agent is down, cannot reach NATS, or uses a different
 `namespace`. Compare that agent's `config list` with the server's.
 
