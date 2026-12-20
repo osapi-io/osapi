@@ -35,7 +35,6 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
-	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -170,21 +169,9 @@ func Retry(
 	if err != nil {
 		return CreateJobResponse{}, err
 	}
-	if qj.Operation == nil {
-		return CreateJobResponse{}, endpoint.Errorf(ErrNoOperation,
-			"job %s has no operation data to run again", in.ID)
-	}
-	op, _ := qj.Operation["type"].(string)
-	b, m := operationMethod(op)
-	if m == nil {
-		return CreateJobResponse{}, endpoint.Errorf(ErrNotPermitted,
-			"job %s runs %q, which is not an operation that a token can send", in.ID, op)
-	}
-	if perm := b.Permission(m.PermissionVerb()); !authtoken.Granted(ctx, perm) {
-		return CreateJobResponse{}, endpoint.Errorf(ErrNotPermitted,
-			"Insufficient permissions. Job %s runs %s, which needs %s", in.ID, op, perm)
-	}
-	if err := recheck(ctx, qj, m, target); err != nil {
+	// The rule retry_job refused a job with no operation data, and a stored
+	// input that a rule of its method refuses now.
+	if _, err := Sendable(ctx, qj); err != nil {
 		return CreateJobResponse{}, err
 	}
 
@@ -226,41 +213,30 @@ func visible(
 	return qj, nil
 }
 
-// operationMethod is the method that op names, such as sysctl set for
-// behavior.sysctl.set, with its behavior. The method is nil when op names none
-// of a registered behavior.
-func operationMethod(
-	op string,
-) (*behavior.Behavior, *behavior.Method) {
+// Sendable is the method of the operation of qj, when the token of ctx may
+// send that operation itself.
+func Sendable(
+	ctx context.Context,
+	qj *job.QueuedJob,
+) (*behavior.Method, error) {
+	op, _ := qj.Operation["type"].(string)
 	rest, ok := strings.CutPrefix(op, job.CategoryBehavior+".")
 	name, method, _ := strings.Cut(rest, ".")
+	var m *behavior.Method
 	b := behavior.Lookup(name)
-	if !ok || b == nil {
-		return nil, nil
+	if ok && b != nil {
+		m = b.Method(method)
+	}
+	if m == nil {
+		return nil, endpoint.Errorf(ErrNotPermitted,
+			"job %s runs %q, which is not an operation that a token can send", qj.ID, op)
+	}
+	if perm := b.Permission(m.PermissionVerb()); !authtoken.Granted(ctx, perm) {
+		return nil, endpoint.Errorf(ErrNotPermitted,
+			"Insufficient permissions. Job %s runs %s, which needs %s", qj.ID, op, perm)
 	}
 
-	return b, b.Method(method)
-}
-
-// recheck holds the input of old to the rules of its method m again, now for
-// target: the body of a retry has no input, and a rule such as free_hostname
-// can refuse now what it passed then. A sealed job is for RetryJob to answer.
-func recheck(
-	ctx context.Context,
-	old *job.QueuedJob,
-	m *behavior.Method,
-	target string,
-) error {
-	if _, sealed := old.Operation["sealed_keys"]; sealed {
-		return nil
-	}
-	//nolint:errcheck // the data is JSON that the job stored
-	data, _ := json.Marshal(old.Operation["data"])
-	if err := m.Check(validation.WithTarget(ctx, target), data); err != nil {
-		return endpoint.Errorf(behavior.ErrInvalid, "job %s: %s", old.ID, err)
-	}
-
-	return nil
+	return m, nil
 }
 
 // summary is the fields of a job that list and get both have, with the

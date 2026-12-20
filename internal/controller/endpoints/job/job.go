@@ -27,7 +27,6 @@ import (
 	"net/http"
 
 	"github.com/osapi-io/osapi/internal/area"
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -35,8 +34,6 @@ import (
 var (
 	// ErrNotFound is a job that is not there.
 	ErrNotFound = errors.New("job not found")
-	// ErrNoOperation is a job with no operation to run again.
-	ErrNoOperation = errors.New("job has no operation data")
 	// ErrSealed is a job whose secrets are sealed to its own ID, which a
 	// new job cannot carry.
 	ErrSealed = errors.New("job holds sealed secrets")
@@ -46,10 +43,6 @@ var (
 	// the permission of, or that no token can send.
 	ErrNotPermitted = errors.New("the token does not have the permission of the operation")
 )
-
-// retryInvalid is the description of the 400 of a retry.
-const retryInvalid = "Invalid request parameters, a job with no operation data to run again, or a " +
-	"job whose input a rule refuses now, such as a hostname that a different admitted machine has."
 
 // Group is the job group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -170,8 +163,6 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(
 			endpoint.NotFound(ErrNotFound,
 				"Job not found, or its target is outside the token's target scope."),
-			endpoint.Invalid(ErrNoOperation, retryInvalid),
-			endpoint.Invalid(behavior.ErrInvalid, retryInvalid),
 			endpoint.Forbidden(ErrOutOfScope,
 				"The token does not have job:write or the permission of the job's operation, "+
 					"or the target is outside its target scope."),

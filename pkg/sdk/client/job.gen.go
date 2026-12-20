@@ -120,7 +120,8 @@ type JobRetryInput struct {
 	ID string `json:"-"`
 
 	// The target of the retried job: _any, _all, a hostname, or a label such as
-	// group:web.dev.
+	// group:web.dev. The job has operation data, and the rules of its method
+	// accept that data for the target of the retry.
 	TargetHostname string `json:"target_hostname,omitempty"`
 }
 

@@ -7,7 +7,7 @@
 
 export interface RetryJobRequest {
   /**
-     * The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev.
+     * The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev. The job has operation data, and the rules of its method accept that data for the target of the retry.
      * @minLength 1
      */
   target_hostname?: string;

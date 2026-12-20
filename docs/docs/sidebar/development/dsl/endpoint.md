@@ -493,8 +493,8 @@ to a file that osapi owns.
 Maps err to 400. Its doc is the 400's description, so say the decode failures
 too.
 
-Use: When the request is well formed but the method cannot do it, such as a
-retry of a job with no operation data.
+Use: When the request is well formed but the method cannot do it, such as a path
+that the host refuses because it is a directory.
 
 ### `Unavailable(err, "doc")`
 

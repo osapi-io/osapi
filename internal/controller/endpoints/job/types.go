@@ -43,15 +43,16 @@ type DeleteInput struct {
 	ID string `json:"id" in:"path" validate:"uuid" doc:"UUID of the job to delete."`
 }
 
-// RetryInput names the job to retry, and where the new job goes.
+// RetryInput names the job to retry, and where the new job goes. Its body
+// has no omitempty, so that retry_job checks an empty body too.
 type RetryInput struct {
-	ID   string          `json:"id" in:"path" validate:"uuid"      doc:"UUID of the job to retry."`
-	Body RetryJobRequest `          in:"body" validate:"omitempty"`
+	ID   string          `json:"id" in:"path" validate:"uuid,retry_job" doc:"UUID of the job to retry."`
+	Body RetryJobRequest `          in:"body" validate:""`
 }
 
 // RetryJobRequest is where a retried job goes.
 type RetryJobRequest struct {
-	TargetHostname string `json:"target_hostname,omitempty" validate:"omitempty,min=1,valid_target" doc:"The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev." example:"_any" flag:"target" short:"T" default:"_any"`
+	TargetHostname string `json:"target_hostname,omitempty" validate:"retry_job,omitempty,min=1,valid_target" doc:"The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev." example:"_any" flag:"target" short:"T" default:"_any"`
 }
 
 // CreateJobResponse is the job that a request created.

@@ -42,6 +42,10 @@ const (
 	// RuleScheduleCommand is the rule of the object of a schedule: a raw one is
 	// one command that systemd can run.
 	RuleScheduleCommand = "schedule_command"
+	// RuleRetryJob is the rule of the job of a retry: on its ID, the job has
+	// operation data; on its target, the rules of its method take its stored
+	// input for that target.
+	RuleRetryJob = "retry_job"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -65,6 +69,7 @@ var unread = map[string]string{
 	RuleIdleComponents: "the controller could not read which components run, or the agents of " +
 		"the target: try again",
 	RuleScheduleCommand: "the controller could not read the object: try again",
+	RuleRetryJob:        "the controller could not read the job: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when
@@ -146,7 +151,10 @@ func lookUp(
 		refusal = unread[fl.GetTag()]
 	}
 	if r, ok := ctx.Value(refusalKey{}).(*refusals); ok {
-		r.reasons[fl.GetTag()] = refusal
+		// A rule on two fields keeps the reason of the field that it refuses.
+		if refusal != "" {
+			r.reasons[fl.GetTag()] = refusal
+		}
 		r.unread = r.unread || failed
 	}
 

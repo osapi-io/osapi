@@ -273,10 +273,10 @@ What the job asked for, with each secret masked.
 
 ### JobRetryInput
 
-| Field            | Type     | Description                                                                              |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `ID`             | `string` | The id of the path. UUID of the job to retry.                                            |
-| `TargetHostname` | `string` | The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev. |
+| Field            | Type     | Description                                                                                                                                                                                    |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ID`             | `string` | The id of the path. UUID of the job to retry.                                                                                                                                                  |
+| `TargetHostname` | `string` | The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev. The job has operation data, and the rules of its method accept that data for the target of the retry. |
 
 ### JobStatus
 

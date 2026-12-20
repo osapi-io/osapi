@@ -269,12 +269,12 @@ components:
       properties:
         target_hostname:
           default: _any
-          description: 'The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev.'
+          description: 'The target of the retried job: _any, _all, a hostname, or a label such as group:web.dev. The job has operation data, and the rules of its method accept that data for the target of the retry.'
           example: _any
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,valid_target
+            validate: retry_job,omitempty,min=1,valid_target
       type: object
     Step:
       properties:
@@ -522,10 +522,11 @@ paths:
           name: id
           required: true
           schema:
+            description: The job has operation data, and the rules of its method accept that data for the target of the retry.
             format: uuid
             type: string
           x-oapi-codegen-extra-tags:
-            validate: uuid
+            validate: uuid,retry_job
       requestBody:
         content:
           application/json:
@@ -548,7 +549,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid request parameters, a job with no operation data to run again, or a job whose input a rule refuses now, such as a hostname that a different admitted machine has.
+          description: The request is not valid.
         "401":
           content:
             application/json:
