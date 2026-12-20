@@ -355,6 +355,7 @@ func checkTrust(
 // has none.
 func (l *linux) sums() map[Part]string {
 	out := map[Part]string{}
+	//nolint:errcheck // with no sums that read, each binary is new, and the install writes them again
 	data, _ := l.fs.ReadFile(BinarySum)
 	for _, line := range strings.Split(string(data), "\n") {
 		if c, sum, ok := strings.Cut(line, " "); ok {
@@ -691,13 +692,10 @@ func (r *run) remoteNATS(
 		}
 		tls["ca_file"] = natsCAFile
 	}
-	out := map[string]any{}
-	// A new config marshals with no error, and parses again.
-	_ = yaml.Unmarshal(f.body, &out)
-	setKey(out, []string{"controller", "nats", "urls"}, []any{url})
-	setKey(out, []string{"controller", "nats", "tls"}, tls)
-	body, _ := yaml.Marshal(out)
-	f.body = comment(body)
+	out := decode(f.body)
+	setKey(out, []string{cmdController, cmdNATS, "urls"}, []any{url})
+	setKey(out, []string{cmdController, cmdNATS, "tls"}, tls)
+	f.body = encode(out)
 
 	return f, nil
 }
@@ -807,9 +805,7 @@ func (l *linux) managed(
 	if problems := clusterspec.KeyProblems(clusterspec.HostRole(c), keys); len(problems) > 0 {
 		return f, fmt.Errorf("%w: %s", ErrConfig, strings.Join(problems, "; "))
 	}
-	out, have := map[string]any{}, map[string]any{}
-	// A new config marshals with no error.
-	_ = yaml.Unmarshal(f.body, &out)
+	out, have := decode(f.body), map[string]any{}
 	data, err := l.fs.ReadFile(f.path)
 	switch {
 	case err == nil:
@@ -828,13 +824,12 @@ func (l *linux) managed(
 	for _, k := range config.Keys() {
 		byName[k.Name] = k
 	}
-	// KeyProblems refused a value that is not of the type of its key.
 	for _, name := range slices.Sorted(maps.Keys(keys)) {
+		//nolint:errcheck // KeyProblems refused a value that is not of the type of its key
 		v, _ := byName[name].FromText(keys[name])
 		setKey(out, strings.Split(name, "."), v)
 	}
-	body, _ := yaml.Marshal(out)
-	f.body, f.config = comment(body), false
+	f.body, f.config = encode(out), false
 	if problems := config.CheckData(ctx, f.body); len(problems) > 0 {
 		msgs := make([]string, 0, len(problems))
 		for _, p := range problems {
@@ -860,19 +855,18 @@ func (l *linux) agentConfigOf(
 ) fileItem {
 	f := agentConfig(join, labels, t)
 	data, err := l.fs.ReadFile(AgentConfig)
-	have, fresh := map[string]any{}, map[string]any{}
+	have := map[string]any{}
 	if err != nil || yaml.Unmarshal(data, &have) != nil {
 		// The write reads it again: it keeps the new config for a host with
 		// none, and the config that the host has, and gives each other error.
 		return f
 	}
-	_ = yaml.Unmarshal(f.body, &fresh)
+	fresh := decode(f.body)
 	f.body, f.config = data, false
 	for _, path := range owned {
 		if v := valueAt(fresh, path); !reflect.DeepEqual(valueAt(have, path), v) {
 			setKey(have, path, v)
-			out, _ := yaml.Marshal(have)
-			f.body = comment(out)
+			f.body = encode(have)
 		}
 	}
 
