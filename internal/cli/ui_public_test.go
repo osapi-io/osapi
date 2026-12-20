@@ -384,6 +384,28 @@ func (suite *UIPublicTestSuite) TestBuildBroadcastTable() {
 			},
 		},
 		{
+			name: "when a host has a control character in its text it shows as its escape",
+			check: func() {
+				gone := "gone\x1b]52;c;aGk=\a"
+				buildBroadcastTableResult(buildBroadcastTableResultRow{
+					results: []cli.ResultRow{
+						{Hostname: "web-01\x1b[2J", Fields: []string{"val1"}},
+						{Hostname: "web-02\u009b2J", Error: &gone},
+					},
+					fieldHdrs:   []string{"DATA"},
+					wantHeaders: []string{"HOSTNAME", "STATUS", "DATA"},
+					wantRows:    [][]string{{`web-01\x1b[2J`, "ok", "val1"}},
+					validateFunc: func(errs []cli.ErrorEntry) {
+						suite.Equal([]cli.ErrorEntry{{
+							Hostname: `web-02\x9b2J`,
+							Message:  `gone\x1b]52;c;aGk=\x07`,
+							Status:   "err",
+						}}, errs)
+					},
+				})
+			},
+		},
+		{
 			name: "when some results have errors leaves them out of the rows",
 			results: []cli.ResultRow{
 				{Hostname: "web-01", Status: "ok", Fields: []string{"val1"}},
@@ -1411,6 +1433,8 @@ func (suite *UIPublicTestSuite) TestPrintSummary() {
 	tests := []struct {
 		name         string
 		section      cli.Section
+		jobID        string
+		traceID      string
 		validateFunc func(output string)
 	}{
 		{
@@ -1551,10 +1575,28 @@ func (suite *UIPublicTestSuite) TestPrintSummary() {
 				assert.Contains(suite.T(), output, "1 failed")
 			},
 		},
+		{
+			name:    "when the job ID has a control character it shows as its escape",
+			section: cli.Section{Rows: [][]string{{"web-01", "ok"}}},
+			jobID:   "j-1\x1b[2J",
+			validateFunc: func(output string) {
+				assert.Contains(suite.T(), output, `job j-1\x1b[2J`)
+			},
+		},
+		{
+			name:    "when the trace ID has a control character it shows as its escape",
+			section: cli.Section{Rows: [][]string{{"web-01", "ok"}}},
+			traceID: "t-1\u009b2J",
+			validateFunc: func(output string) {
+				assert.Contains(suite.T(), output, `trace t-1\x9b2J`)
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
+			cli.PrintJobID(tc.jobID)
+			cli.PrintTraceID(tc.traceID)
 			output := captureStdout(func() {
 				cli.PrintCompactTable([]cli.Section{tc.section})
 			})

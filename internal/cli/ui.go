@@ -31,6 +31,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/osapi-io/osapi/internal/cli/termtext"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -133,6 +134,8 @@ func BuildMutationTable(
 }
 
 // buildTable is the shared implementation for broadcast and mutation tables.
+// A control character in a hostname or an error shows as its escape. A field
+// can have a style, so its caller cleans it.
 func buildTable(
 	results []ResultRow,
 	fieldHeaders []string,
@@ -149,6 +152,7 @@ func buildTable(
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Hostname < sorted[j].Hostname })
 
 	for _, r := range sorted {
+		hostname := termtext.Clean(r.Hostname)
 		status := resolveStatus(r)
 
 		// A host that was skipped or failed has no data to show, so it is
@@ -157,10 +161,10 @@ func buildTable(
 		if r.Error != nil || status == string(types.RowStatusSkipped) || status == statusErr {
 			msg := ""
 			if r.Error != nil {
-				msg = *r.Error
+				msg = termtext.Clean(*r.Error)
 			}
 			errors = append(errors, ErrorEntry{
-				Hostname: r.Hostname,
+				Hostname: hostname,
 				Message:  msg,
 				Status:   status,
 			})
@@ -168,7 +172,7 @@ func buildTable(
 			continue
 		}
 
-		row := []string{r.Hostname, status}
+		row := []string{hostname, status}
 		row = append(row, r.Fields...)
 		rows = append(rows, row)
 	}
@@ -440,11 +444,11 @@ var pendingJobID string
 
 // PrintJobID records the job a command's result came from. The result's
 // summary line ends with it, in gray, rather than it floating above the
-// Results heading.
+// Results heading. A control character in id shows as its escape.
 func PrintJobID(
 	id string,
 ) {
-	pendingJobID = id
+	pendingJobID = termtext.Clean(id)
 }
 
 // pendingTraceID is the trace of the request that a result came from, set by
@@ -456,11 +460,12 @@ var pendingTraceID string
 // summary line ends with it, after the job ID; a command with no summary line
 // prints it last, with FlushTraceID, and a command that fails prints it under
 // its error. Search the tracing backend for it to see the request on the
-// controller, the queue and each agent. An empty ID prints nothing.
+// controller, the queue and each agent. An empty ID prints nothing. A control
+// character in id shows as its escape.
 func PrintTraceID(
 	id string,
 ) {
-	pendingTraceID = id
+	pendingTraceID = termtext.Clean(id)
 }
 
 // TraceTransport records the trace of each answer that passes through it,

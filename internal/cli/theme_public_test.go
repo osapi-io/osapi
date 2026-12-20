@@ -83,6 +83,11 @@ func (suite *ThemePublicTestSuite) TestRoleHelpers() {
 			want:   "[err] broke",
 		},
 		{
+			name:   "when a Failure message has a control character it shows as its escape",
+			render: func(b *bytes.Buffer) string { return cli.Failure(b, "broke\x1b]52;c;aGk=\a") },
+			want:   `[err] broke\x1b]52;c;aGk=\x07`,
+		},
+		{
 			name:      "when colored Success uses a check",
 			color:     true,
 			render:    func(b *bytes.Buffer) string { return cli.Success(b, "done") },

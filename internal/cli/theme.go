@@ -31,6 +31,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
+	"github.com/osapi-io/osapi/internal/cli/termtext"
 	"github.com/osapi-io/osapi/internal/pattern"
 )
 
@@ -513,11 +514,13 @@ func Success(
 	return OK(w, "✓") + " " + msg
 }
 
-// Failure renders msg after a red cross, or "[err]" without color.
+// Failure renders msg after a red cross, or "[err]" without color. A control
+// character in msg shows as its escape.
 func Failure(
 	w io.Writer,
 	msg string,
 ) string {
+	msg = termtext.Clean(msg)
 	if !colorEnabled(w) {
 		return "[err] " + msg
 	}
