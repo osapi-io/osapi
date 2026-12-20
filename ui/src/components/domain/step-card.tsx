@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 import { TargetPicker } from "@/components/domain/target-picker";
 import { KindMark } from "@/components/domain/method-kind";
 import { flatCalls } from "@/lib/calls";
-import { methodKindLabels } from "@/lib/catalog";
+import { MethodKind, methodKindLabels } from "@/lib/catalog";
 import type { StepDef } from "@/lib/catalog-index";
 import type { StepStatus } from "@/lib/plan";
 
@@ -202,8 +202,9 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
                 <TargetPicker value={target} onChange={onTargetChange} />
                 {target === "" && (
                   <Text variant="warn" as="p" className="mt-1">
-                    Pick the hosts that it changes. It does not run until it has
-                    a target.
+                    Pick the hosts that it{" "}
+                    {def.kind === MethodKind.read ? "reads" : "changes"}. It
+                    does not run until it has a target.
                   </Text>
                 )}
               </div>
