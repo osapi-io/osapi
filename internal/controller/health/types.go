@@ -30,6 +30,7 @@ import (
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -54,6 +55,7 @@ type MetricsProvider interface {
 	GetJobStats(ctx context.Context) (*JobMetrics, error)
 	GetAgentStats(ctx context.Context) (*AgentMetrics, error)
 	GetComponentRegistry(ctx context.Context) ([]ComponentEntry, error)
+	GetReconcilers(ctx context.Context) ([]reconciler.Status, error)
 }
 
 // StreamMetrics holds JetStream stream statistics.
@@ -146,6 +148,7 @@ type ClosureMetricsProvider struct {
 	JobStatsFn          func(ctx context.Context) (*JobMetrics, error)
 	AgentStatsFn        func(ctx context.Context) (*AgentMetrics, error)
 	ComponentRegistryFn func(ctx context.Context) ([]ComponentEntry, error)
+	ReconcilersFn       func(ctx context.Context) ([]reconciler.Status, error)
 }
 
 // SkippedEntriesError is the error of a registry read that left out each entry
@@ -192,8 +195,10 @@ type Health struct {
 
 // cachedMetrics holds a snapshot of metrics with a timestamp for TTL.
 type cachedMetrics struct {
-	resp      api.StatusResponse
-	fetchedAt time.Time
+	resp api.StatusResponse
+	// reconcilers is the check of the reconcilers.
+	reconcilers api.Check
+	fetchedAt   time.Time
 }
 
 // metricsCacheTTL is how long cached metrics are served before refreshing.

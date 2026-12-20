@@ -39,6 +39,7 @@ import (
 	healthmocks "github.com/osapi-io/osapi/internal/controller/health/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -617,6 +618,69 @@ func (s *HealthStatusGetPublicTestSuite) TestGetHealthStatus() {
 				s.Nil(r.Agents)
 			},
 		},
+		{
+			name:    "when no reconciler has an error or is paused, the check of the reconcilers is ok",
+			checker: &health.NATSChecker{},
+			metrics: reconcilersOnly([]reconciler.Status{{Name: "cluster"}}, nil),
+			validateFunc: func(r endpoints.StatusResponse, healthy bool) {
+				s.True(healthy)
+				s.Equal(
+					endpoints.Check{Name: "reconcilers", Status: "ok"},
+					checkOf(r, "reconcilers"),
+				)
+			},
+		},
+		{
+			name:    "when a reconciler is paused, the check names it and the status stays ok",
+			checker: &health.NATSChecker{},
+			metrics: reconcilersOnly([]reconciler.Status{{Name: "nats-cert", Paused: true}}, nil),
+			validateFunc: func(r endpoints.StatusResponse, healthy bool) {
+				s.True(healthy)
+				s.Equal(endpoints.Check{
+					Name: "reconcilers", Status: "paused", Error: "1 paused: nats-cert",
+				}, checkOf(r, "reconcilers"))
+			},
+		},
+		{
+			name:    "when reconcilers have an error, the check has the names and not the errors, and the status is degraded",
+			checker: &health.NATSChecker{},
+			metrics: reconcilersOnly([]reconciler.Status{
+				{Name: "cluster", LastErr: "dial 192.0.2.1"},
+				{Name: "conditions"},
+				{Name: "hostname", LastErr: "boom", Paused: true},
+				{Name: "nats-cert", Paused: true},
+			}, nil),
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("degraded", r.Status)
+				s.Equal(endpoints.Check{
+					Name: "reconcilers", Status: "error",
+					Error: "2 have an error: cluster, hostname; 1 paused: nats-cert",
+				}, checkOf(r, "reconcilers"))
+			},
+		},
+		{
+			name:    "when only health-metrics has an error, a read that is complete ends it",
+			checker: &health.NATSChecker{},
+			metrics: reconcilersOnly([]reconciler.Status{
+				{Name: "agent-facts", LastErr: "boom"},
+				{Name: "health-metrics", LastErr: "the registry did not read in full"},
+			}, nil),
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("1 has an error: agent-facts", checkOf(r, "reconcilers").Error)
+			},
+		},
+		{
+			name:    "when the list of the reconcilers does not read, the check is an error with no cause",
+			checker: &health.NATSChecker{},
+			metrics: reconcilersOnly(nil, errors.New("read status.web: kv down")),
+			validateFunc: func(r endpoints.StatusResponse, _ bool) {
+				s.Equal("degraded", r.Status)
+				s.Equal(endpoints.Check{
+					Name: "reconcilers", Status: "error",
+					Error: "the list of the reconcilers could not be read",
+				}, checkOf(r, "reconcilers"))
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -816,6 +880,22 @@ func (s *HealthStatusGetPublicTestSuite) TestMetricsCache() {
 
 func TestHealthStatusGetPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HealthStatusGetPublicTestSuite))
+}
+
+// reconcilersOnly are metrics that have only the list of the reconcilers.
+func reconcilersOnly(
+	list []reconciler.Status,
+	err error,
+) *health.ClosureMetricsProvider {
+	return &health.ClosureMetricsProvider{
+		NATSInfoFn:        func(context.Context) (*natsconn.Connection, error) { return nil, nil },
+		StreamInfoFn:      func(context.Context) ([]health.StreamMetrics, error) { return nil, nil },
+		KVInfoFn:          func(context.Context) ([]health.KVMetrics, error) { return nil, nil },
+		ObjectStoreInfoFn: func(context.Context) ([]health.ObjectStoreMetrics, error) { return nil, nil },
+		JobStatsFn:        func(context.Context) (*health.JobMetrics, error) { return nil, nil },
+		AgentStatsFn:      func(context.Context) (*health.AgentMetrics, error) { return nil, nil },
+		ReconcilersFn:     func(context.Context) ([]reconciler.Status, error) { return list, err },
+	}
 }
 
 // checkOf is the check of r with the name, such as nats.

@@ -43,7 +43,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host.
+          description: The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -102,7 +102,7 @@ components:
           example: 3
           type: integer
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of the first key, by name, whose last outcome is error or ended.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -187,7 +187,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host.
+          description: The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.
           type: string
         last_run:
           description: When it last reconciled a key.

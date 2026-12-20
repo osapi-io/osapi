@@ -58,7 +58,7 @@ func runnerOf(
 
 	return &runner{
 		m: m, def: d, deps: struct{}{}, gate: closed(),
-		known: map[string]bool{}, fresh: map[string]bool{},
+		known: map[string]bool{}, fresh: map[string]bool{}, failed: map[string]KeyResult{},
 	}
 }
 
@@ -375,6 +375,7 @@ func (s *ManagerTestSuite) TestReconcile() {
 			r := &runner{
 				m: m, def: d, deps: struct{}{}, gate: closed(),
 				known: map[string]bool{}, fresh: map[string]bool{key: tc.fresh},
+				failed: map[string]KeyResult{},
 			}
 			if !tc.unknown {
 				r.known[key] = !tc.mapped

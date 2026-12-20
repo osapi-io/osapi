@@ -47,6 +47,7 @@ export function Dashboard() {
   const tls = useTLS();
   const pending = usePending();
   const expiry = certSummary(certs.certs);
+  const seesReconcilers = canCall("GetReconcilers");
 
   // Remove the pending agents. Admin > Admission manages them.
   const activeAgents = useMemo(
@@ -69,16 +70,23 @@ export function Dashboard() {
         ? {
             controller: [
               ...subRows(controllerEntry),
-              ...(health.checks ?? []).map((c): SubRow => ({
-                name: `${c.name} (connectivity)`,
-                status: c.status,
-                error: c.error,
-              })),
+              // The reconcilers are not a connection: their row links to
+              // their page.
+              ...(health.checks ?? []).map((c): SubRow => {
+                const loops = c.name === "reconcilers";
+                return {
+                  name: loops ? c.name : `${c.name} (connectivity)`,
+                  status: c.status,
+                  error: c.error,
+                  to:
+                    loops && seesReconcilers ? "/admin/reconcilers" : undefined,
+                };
+              }),
             ],
             nats: subRows(natsEntry),
           }
         : null,
-    [health, controllerEntry, natsEntry],
+    [health, controllerEntry, natsEntry, seesReconcilers],
   );
 
   return (
@@ -199,6 +207,7 @@ export function Dashboard() {
                         address={row.address}
                         url={row.url}
                         error={row.error}
+                        to={row.to}
                         isLast={i === grouped.controller.length - 1}
                       />
                     ))}

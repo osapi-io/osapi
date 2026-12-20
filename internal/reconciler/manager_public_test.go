@@ -626,6 +626,25 @@ func (s *ManagerPublicTestSuite) TestLoops() {
 			},
 		},
 		{
+			name: "when a run succeeds after a failure, its loop has no error and no retries",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				var runs atomic.Int32
+
+				return []*reconciler.Definition{
+					handler(func(context.Context) (reconciler.Result, error) {
+						if runs.Add(1) == 1 {
+							return reconciler.Result{}, errors.New("boom")
+						}
+
+						return reconciler.Result{Note: "second"}, nil
+					}, reconciler.Every(time.Hour)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return !got[0].LastRun.IsZero() && got[0].LastErr == "" && got[0].Retries == 0
+			},
+		},
+		{
 			name: "when an error is not UTF-8, its loop has an error that JSON does not change",
 			defs: func(chan struct{}) []*reconciler.Definition {
 				return []*reconciler.Definition{
@@ -972,6 +991,15 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					wait, 10*time.Millisecond)
 				gaps := c.gaps("agents.err")
 				s.Greater(gaps[2], gaps[0]*3/2)
+				// The status has the error of the first key that fails, by name:
+				// the pending key, which runs each 50 ms, does not hide it.
+				refused := func() bool {
+					return strings.Contains(statusOf(m, "web").LastErr, "refused")
+				}
+				s.Eventually(refused,
+					wait, 10*time.Millisecond)
+				s.Never(func() bool { return !refused() },
+					200*time.Millisecond, 10*time.Millisecond)
 			},
 		},
 		{
@@ -1124,6 +1152,30 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				s.Eventually(func() bool {
 					return c.count("agents.web-01") == 2 && statusOf(m, "web").Keys == 0 &&
 						len(outcomes(m, "web")) == 0
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a paused reconciler starts, its status has the error of the first stored result that failed",
+			validateFunc: func(nc *natsclient.Client) {
+				for key, value := range map[string]string{
+					"control.web.pause":        `{"paused":true}`,
+					"result.web.agents.web-01": `{"key":"agents.web-01","outcome":"done"}`,
+					"result.web.agents.web-02": `{"key":"agents.web-02","outcome":"ended","error":"refused"}`,
+					"result.web.agents.web-03": `{"key":"agents.web-03","outcome":"error","error":"boom"}`,
+				} {
+					_, err := nc.KVPut(context.Background(), reconcileBucket, key, []byte(value))
+					s.Require().NoError(err)
+				}
+
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", &calls{},
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+
+				s.Eventually(func() bool {
+					st := statusOf(m, "web")
+
+					return st.Paused && st.LastErr == "refused"
 				}, wait, 10*time.Millisecond)
 			},
 		},

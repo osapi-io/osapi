@@ -42,6 +42,8 @@ var (
 		Checks: []Check{
 			{Name: "nats", Status: "ok"},
 			{Name: "kv", Status: "ok"},
+			{Name: "job_store", Status: "ok"},
+			{Name: "reconcilers", Status: "ok"},
 		},
 		Registry: []ComponentEntry{
 			{

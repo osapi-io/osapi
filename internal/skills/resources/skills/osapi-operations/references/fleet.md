@@ -35,6 +35,10 @@ agent that keeps an old config, `osapi client reconciler list` is the first
 command: each loop has one row, and its `last_error` starts with the host that
 failed.
 
+`osapi client health status --json` has the check `reconcilers`: `ok`, `paused`
+or `error`, with the names of the reconcilers and not their errors. For an
+`error`, run `osapi client reconciler get --name <name> --json` with each name.
+
 A key whose outcome is `ended` runs again only when the key changes. A
 reconciler in mode `each` runs in each controller, in each agent or in each NATS
 server. `reconciler get` shows the status of each one in `hosts`, and each

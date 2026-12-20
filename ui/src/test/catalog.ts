@@ -186,7 +186,14 @@ export const testCatalog: CatalogResponse = {
     { id: "GetFiles", permission: "file:read" },
     { id: "PostFile", permission: "file:write" },
   ],
-  status_tones: { ok: "ok", ready: "ok", skipped: "warn", failed: "err" },
+  status_tones: {
+    ok: "ok",
+    ready: "ok",
+    skipped: "warn",
+    paused: "warn",
+    failed: "err",
+    error: "err",
+  },
   count_tones: {
     completed: "ok",
     skipped: "warn",

@@ -84,7 +84,10 @@ var Group = endpoint.Register(endpoint.Define(
 			"KV buckets and the Object Stores. The command needs a token. --component\n"+
 			"shows one type of component: controller, nats or agent. Use\n"+
 			"`osapi client agent list` for the labels and the OS of each agent. When a\n"+
-			"check fails, the overall status is `degraded`, and the check shows the error.").
+			"check fails, the overall status is `degraded`, and the check shows the error.\n"+
+			"The check `reconcilers` names each reconciler that has an error or is paused.\n"+
+			"`osapi client reconciler get --name <name>` shows the error. A pause does not\n"+
+			"change the overall status.").
 		Example("").
 		Prints(sampleStatus).
 		Example("--component agent").

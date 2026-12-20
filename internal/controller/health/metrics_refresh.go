@@ -43,14 +43,16 @@ func (h *Health) RefreshMetrics(
 ) error {
 	resp := api.StatusResponse{}
 
-	if !h.populateMetrics(ctx, &resp) {
+	reconcilers, complete := h.populateMetrics(ctx, &resp)
+	if !complete {
 		return errIncomplete
 	}
 
 	h.metricsCacheMu.Lock()
 	h.metricsCache = &cachedMetrics{
-		resp:      resp,
-		fetchedAt: time.Now(),
+		resp:        resp,
+		reconcilers: reconcilers,
+		fetchedAt:   time.Now(),
 	}
 	h.metricsCacheMu.Unlock()
 

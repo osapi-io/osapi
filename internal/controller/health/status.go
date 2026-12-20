@@ -23,6 +23,7 @@ package health
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -32,6 +33,8 @@ import (
 
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -39,6 +42,13 @@ import (
 // collectors that exceed this are logged and skipped so one slow NATS
 // call doesn't stall the entire response.
 const metricTimeout = 3 * time.Second
+
+// The statuses of a check. Only the check of the reconcilers is paused.
+const (
+	checkOK     = "ok"
+	checkPaused = "paused"
+	checkError  = "error"
+)
 
 // Ready checks the controller's dependencies: nil when it can take
 // traffic.
@@ -94,18 +104,24 @@ func (h *Health) buildStatusResponse(
 	}
 
 	if h.Metrics != nil {
-		h.populateMetricsWithCache(ctx, &resp)
+		reconcilers := h.populateMetricsWithCache(ctx, &resp)
+		resp.Checks = append(resp.Checks, reconcilers)
+		// A pause is the choice of a person, so it does not degrade the status.
+		if reconcilers.Status == checkError {
+			resp.Status = "degraded"
+		}
 	}
 
 	return resp
 }
 
 // populateMetricsWithCache serves cached metrics if fresh enough,
-// otherwise fetches new metrics and caches them.
+// otherwise fetches new metrics and caches them. It returns the check of the
+// reconcilers, which is as old as the metrics.
 func (h *Health) populateMetricsWithCache(
 	ctx context.Context,
 	resp *api.StatusResponse,
-) {
+) api.Check {
 	h.metricsCacheMu.RLock()
 	cached := h.metricsCache
 	h.metricsCacheMu.RUnlock()
@@ -113,21 +129,25 @@ func (h *Health) populateMetricsWithCache(
 	if cached != nil && time.Since(cached.fetchedAt) < metricsCacheTTL {
 		copyMetricsFromCache(cached, resp)
 
-		return
+		return cached.reconcilers
 	}
 
 	// A registry read that failed is not cached, so the next request
 	// reads the bucket again.
-	if !h.populateMetrics(ctx, resp) {
-		return
+	reconcilers, complete := h.populateMetrics(ctx, resp)
+	if !complete {
+		return reconcilers
 	}
 
 	h.metricsCacheMu.Lock()
 	h.metricsCache = &cachedMetrics{
-		resp:      *resp,
-		fetchedAt: time.Now(),
+		resp:        *resp,
+		reconcilers: reconcilers,
+		fetchedAt:   time.Now(),
 	}
 	h.metricsCacheMu.Unlock()
+
+	return reconcilers
 }
 
 // copyMetricsFromCache copies metric fields from a cached response.
@@ -153,10 +173,52 @@ func check(
 	err error,
 ) api.Check {
 	if err != nil {
-		return api.Check{Name: name, Status: "error", Error: err.Error()}
+		return api.Check{Name: name, Status: checkError, Error: err.Error()}
 	}
 
-	return api.Check{Name: name, Status: "ok"}
+	return api.Check{Name: name, Status: checkOK}
+}
+
+// reconcilersCheck is the check of all the reconcilers, with the loops of the
+// agents and of NATS: error when one has an error or when the list does not read,
+// else paused when a person paused one. Its text has the names and not the errors:
+// a role that reads the health can lack the permission to read the reconcilers.
+func reconcilersCheck(
+	list []reconciler.Status,
+	err error,
+) api.Check {
+	c := api.Check{Name: "reconcilers", Status: checkOK}
+	if err != nil {
+		c.Status, c.Error = checkError, "the list of the reconcilers could not be read"
+
+		return c
+	}
+	var failed, paused, text []string
+	for _, st := range list {
+		switch {
+		case st.LastErr != "":
+			failed = append(failed, st.Name)
+		case st.Paused:
+			paused = append(paused, st.Name)
+		}
+	}
+	if len(paused) > 0 {
+		c.Status = checkPaused
+		text = []string{fmt.Sprintf("%d paused: %s", len(paused), strings.Join(paused, ", "))}
+	}
+	if len(failed) > 0 {
+		have := "have"
+		if len(failed) == 1 {
+			have = "has"
+		}
+		c.Status = checkError
+		text = append([]string{
+			fmt.Sprintf("%d %s an error: %s", len(failed), have, strings.Join(failed, ", ")),
+		}, text...)
+	}
+	c.Error = strings.Join(text, "; ")
+
+	return c
 }
 
 // lost is each component that the last read of the registry had and
@@ -193,12 +255,13 @@ func (h *Health) lost(
 
 // populateMetrics enriches the response with system metrics. All calls
 // run concurrently with per-metric timeouts. If one fails, log and skip.
-// complete is false when the registry read failed, or left out an entry,
-// so the caller does not cache the response.
+// reconcilers is the check of the reconcilers. complete is false when the
+// registry read failed, or left out an entry, so the caller does not cache the
+// response.
 func (h *Health) populateMetrics(
 	ctx context.Context,
 	resp *api.StatusResponse,
-) (complete bool) {
+) (reconcilers api.Check, complete bool) {
 	registryRead := false
 	var (
 		mu               sync.Mutex
@@ -210,6 +273,8 @@ func (h *Health) populateMetrics(
 		jobStats         *JobMetrics
 		agentStats       *AgentMetrics
 		componentEntries []ComponentEntry
+		loops            []reconciler.Status
+		loopsErr         error
 	)
 
 	collect := func(
@@ -320,7 +385,25 @@ func (h *Health) populateMetrics(
 		mu.Unlock()
 	})
 
+	collect(func(fnCtx context.Context) {
+		list, err := h.Metrics.GetReconcilers(fnCtx)
+		if err != nil {
+			h.logger.Warn("failed to list the reconcilers for status", slog.Any("error", err))
+		}
+		mu.Lock()
+		loops, loopsErr = list, err
+		mu.Unlock()
+	})
+
 	wg.Wait()
+
+	if registryRead {
+		// The list still has the error of the last run of health-metrics, which
+		// this read ends. The first read after an agent left is such an error.
+		loops = slices.DeleteFunc(loops, func(st reconciler.Status) bool {
+			return st.Name == healthmetrics.Reconciler.Name && st.LastErr != ""
+		})
+	}
 
 	resp.NATS = natsInfo
 
@@ -421,5 +504,5 @@ func (h *Health) populateMetrics(
 		}
 	}
 
-	return registryRead
+	return reconcilersCheck(loops, loopsErr), registryRead
 }

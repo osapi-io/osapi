@@ -518,7 +518,7 @@ func (m *Manager) controllers(
 
 // merged is st with the status on each host of a ModeEach reconciler: the
 // keys that wait in each queue, the most keys that one saw, the last run,
-// and the error of the first host whose last reconcile failed.
+// and the error of the first host that has one.
 func merged(
 	st Status,
 	each []Status,

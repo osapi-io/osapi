@@ -10,7 +10,7 @@ export interface ReconcilerHost {
   host: string;
   /** The keys that its sources saw. */
   keys: number;
-  /** The error of its last reconcile that failed. */
+  /** The error of the first key, by name, whose last outcome is error or ended. */
   last_error?: string;
   /** When it last reconciled a key. */
   last_run?: string;

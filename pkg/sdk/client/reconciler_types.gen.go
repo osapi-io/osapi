@@ -16,8 +16,8 @@ type ReconcilerDetail struct {
 	// The thing that it owns.
 	Kind string `json:"kind"`
 
-	// The error of its last reconcile that failed. In mode each, it starts with
-	// the host.
+	// The error of the first key, by name, whose last outcome is error or ended.
+	// In mode each, it starts with the host.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.
@@ -58,7 +58,7 @@ type ReconcilerHost struct {
 	// The keys that its sources saw.
 	Keys int `json:"keys"`
 
-	// The error of its last reconcile that failed.
+	// The error of the first key, by name, whose last outcome is error or ended.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.
@@ -111,8 +111,8 @@ type ReconcilerStatus struct {
 	// The thing that it owns.
 	Kind string `json:"kind"`
 
-	// The error of its last reconcile that failed. In mode each, it starts with
-	// the host.
+	// The error of the first key, by name, whose last outcome is error or ended.
+	// In mode each, it starts with the host.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.
