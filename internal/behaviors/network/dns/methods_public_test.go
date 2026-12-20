@@ -30,6 +30,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns"
 	"github.com/osapi-io/osapi/internal/behaviors/network/dns/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // MethodsPublicTestSuite covers what no example can: a rescue delay out of
@@ -50,7 +51,7 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 		validateFunc func()
 	}{
 		{
-			name: "when the rescue delay is out of range, it is invalid",
+			name: "when no rule checked an out-of-range rescue delay, the method fails",
 			validateFunc: func() {
 				_, err := dns.Update(
 					context.Background(),
@@ -61,7 +62,9 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 						RescueAfter:   "5s",
 					},
 				)
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorIs(err, rescue.ErrDelay)
+				// The rule rescue_after refuses the input, not the method.
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}
@@ -77,11 +80,13 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 		validateFunc func()
 	}{
 		{
-			name: "when the rescue delay is out of range, it is invalid",
+			name: "when no rule checked an out-of-range rescue delay, the method fails",
 			validateFunc: func() {
 				_, err := dns.Delete(context.Background(), s.mock,
 					dns.DeleteInput{InterfaceName: "eth0", RescueAfter: "11m"})
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorIs(err, rescue.ErrDelay)
+				// The rule rescue_after refuses the input, not the method.
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}

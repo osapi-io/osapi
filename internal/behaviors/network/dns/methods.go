@@ -22,9 +22,7 @@ package dns
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
 
@@ -43,8 +41,10 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
+	// The rule rescue_after refused a bad delay before the job, so an error
+	// here is a fault, not a refusal of the input.
 	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
-		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+		return Result{}, err
 	}
 	changed, err := p.Set(ctx, in)
 
@@ -58,7 +58,7 @@ func Delete(
 	in DeleteInput,
 ) (Result, error) {
 	if err := rescue.Delay(ctx, in.RescueAfter); err != nil {
-		return Result{}, fmt.Errorf("%w: %w", behavior.ErrInvalid, err)
+		return Result{}, err
 	}
 	changed, err := p.Remove(ctx, in.InterfaceName)
 
