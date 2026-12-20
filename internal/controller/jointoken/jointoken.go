@@ -268,7 +268,8 @@ func (s Store) release(
 }
 
 // check is the token, and its revision, when it admits now: ErrInvalid,
-// ErrExpired or ErrUsed when it does not. It takes no use.
+// ErrExpired or ErrUsed when it does not. It takes no use. A join has no
+// form, so the store checks its token: the token authorizes the join.
 func (s Store) check(
 	ctx context.Context,
 	token string,

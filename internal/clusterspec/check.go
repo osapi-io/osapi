@@ -122,7 +122,7 @@ func HostKeys(
 }
 
 // Check is each rule that s breaks and that a tag cannot say, as one error
-// that wraps ErrInvalid, or nil.
+// that wraps ErrInvalid, or nil. The rule cluster_spec of a request runs it.
 func Check(
 	s Spec,
 ) error {
