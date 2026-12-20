@@ -108,7 +108,7 @@ var Group = endpoint.Register(endpoint.Define(
 				"read the spec again. The next osapi cluster apply writes a new spec. To take\n"+
 				"osapi off a host, give its line remove: true in the spec instead.").
 		Example("--revision 3").
-		Check("client cluster get", "", "revision", "0").
+		Check("client cluster get", "", "revision", 0).
 		Errors(
 			endpoint.Conflict(clusterspec.ErrConflict,
 				"The spec changed after it was read, or there is none."),
