@@ -23,6 +23,8 @@ package install
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -462,11 +464,15 @@ func (r *run) owned(
 // range of ping of the agent. With Purge it also removes the config files
 // and the state directories. It keeps the users and the groups: a file
 // that a user owns can stay on the host, and a new user with its ID would
-// get it.
+// get it. When the agent of the host runs the uninstall of itself, a timer
+// does it later.
 func (l *linux) Uninstall(
 	ctx context.Context,
 	in DeleteInput,
 ) (Result, error) {
+	if l.later && has(in.Components, Agent) {
+		return l.uninstallLater(ctx, in)
+	}
 	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
 	// The agent first, then the controller, then NATS: the reverse of the
 	// install.
@@ -489,6 +495,46 @@ func (l *linux) Uninstall(
 			return r.result, err
 		}
 	}
+
+	return r.result, nil
+}
+
+// uninstallUnit is the transient unit that runs an uninstall of the agent
+// which the agent asked for. Its log has the steps of the uninstall.
+const uninstallUnit = "osapi-uninstall"
+
+// uninstallLater starts a transient timer of systemd that runs the uninstall
+// of in after agentDelay, in a unit of its own. The uninstall of the agent
+// stops the root broker and the agent, so it cannot run in the step that the
+// broker runs: the agent would not get the result. The timer runs the step
+// uninstall with the binary that runs, and not later, so it removes the
+// components. Its input is a property of the unit, which each user of the
+// host can read: it holds no secret. systemd can fire a timer up to a minute
+// late, so AccuracySec keeps it to agentDelay.
+func (l *linux) uninstallLater(
+	ctx context.Context,
+	in DeleteInput,
+) (Result, error) {
+	r := &run{l: l, result: Result{Steps: []Step{}}}
+	bin, err := executable()
+	if err != nil {
+		return r.result, fmt.Errorf("find the binary that runs: %w", err)
+	}
+	//nolint:errcheck // a list of strings and a bool marshal with no error
+	data, _ := json.Marshal(UninstallStepInput{
+		Components: names(in.Components), Purge: in.Purge,
+	})
+	if _, err := l.exec.RunCmd(ctx, "systemd-run", append([]string{
+		"--unit=" + uninstallUnit, "--on-active=" + agentDelay,
+		"--timer-property=AccuracySec=1s", "--collect",
+		"--description=osapi uninstall of the agent after its job",
+		"--property=StandardInput=data",
+		"--property=StandardInputData=" + base64.StdEncoding.EncodeToString(data),
+		bin,
+	}, behavior.PrivilegedArgs(name, stepUninstall)...)); err != nil {
+		return r.result, fmt.Errorf("uninstall the agent later: %w", err)
+	}
+	r.step(service.Name, methodDelete, agentUnit, true)
 
 	return r.result, nil
 }

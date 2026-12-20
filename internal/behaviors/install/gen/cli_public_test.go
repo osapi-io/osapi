@@ -42,12 +42,12 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"Remove an agent that the host does not have\" is run",
-			args: []string{"node", "install", "delete", "--target", "server1", "--components", "agent", "--purge"},
+			name: "when the example \"Remove a NATS server that the host does not have\" is run",
+			args: []string{"node", "install", "delete", "--target", "server1", "--components", "nats", "--purge"},
 			want: commandtest.Request{
 				Method: "DELETE",
 				Path:   "/api/node/server1/install",
-				Body:   "{\"components\":[\"agent\"],\"purge\":true}",
+				Body:   "{\"components\":[\"nats\"],\"purge\":true}",
 			},
 		},
 	}

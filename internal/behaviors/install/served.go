@@ -95,12 +95,13 @@ func (p served) Plan(
 	})
 }
 
-// Uninstall runs the removal of in in the step uninstall.
+// Uninstall runs the removal of in in the step uninstall. On a host with a
+// root broker, the agent runs it, so the step removes the agent later.
 func (p served) Uninstall(
 	ctx context.Context,
 	in DeleteInput,
 ) (Result, error) {
 	return host.Escalate[Result](ctx, p.h, name, stepUninstall, UninstallStepInput{
-		Components: names(in.Components), Purge: in.Purge,
+		Components: names(in.Components), Purge: in.Purge, Later: p.h.Root != nil,
 	})
 }

@@ -364,37 +364,18 @@ var Behavior = behavior.Register(behavior.Define(
 			"range of ping of the agent. With purge it also removes the config files and the "+
 			"state directories, and when it removes each component, all of /var/lib/osapi, "+
 			"so the host is new to osapi. It keeps the users and the groups: a file that a user owns "+
-			"can stay on the host, and a new user with its ID would get it.").
-		Example("Remove an agent that the host does not have",
-			DeleteInput{Components: []Part{Agent}, Purge: true},
+			"can stay on the host, and a new user with its ID would get it. When the agent of "+
+			"the host runs the delete and the components name agent, the delete stops the agent "+
+			"and the root broker that run it. Thus the step starts a timer of systemd, and its "+
+			"result has one step, the delete of the service agent. Five seconds later the timer "+
+			"removes each component that the request names. The log of the unit osapi-uninstall "+
+			"has each step: journalctl -u osapi-uninstall.").
+		Example("Remove a NATS server that the host does not have",
+			DeleteInput{Components: []Part{NATS}, Purge: true},
 			Result{Steps: []Step{
-				{Behavior: "service", Method: "delete", Item: "agent", Changed: false},
-				{Behavior: "service", Method: "delete", Item: "netplan-check@", Changed: false},
-				{Behavior: "service", Method: "delete", Item: "rescue@", Changed: false},
-				{Behavior: "service", Method: "delete", Item: "rescue-boot", Changed: false},
-				{Behavior: "service", Method: "delete", Item: "privileged@", Changed: false},
-				{Behavior: "service", Method: "delete", Item: "privileged.socket", Changed: false},
-				{Behavior: "sysctl", Method: "delete", Item: pingRange, Changed: false},
-				{Behavior: "file", Method: "delete", Item: AgentConfig, Changed: false},
-				{
-					Behavior: "file",
-					Method:   "delete",
-					Item:     "/etc/osapi/privileged/enabled",
-					Changed:  false,
-				},
-				{Behavior: "directory", Method: "delete", Item: AgentDir, Changed: false},
-				{
-					Behavior: "directory",
-					Method:   "delete",
-					Item:     "/var/lib/osapi/privileged",
-					Changed:  false,
-				},
-				{
-					Behavior: "directory",
-					Method:   "delete",
-					Item:     "/etc/osapi/privileged",
-					Changed:  false,
-				},
+				{Behavior: "service", Method: "delete", Item: "nats", Changed: false},
+				{Behavior: "file", Method: "delete", Item: NATSConfig, Changed: false},
+				{Behavior: "directory", Method: "delete", Item: NATSStoreDir, Changed: false},
 			}}, exampleHost...).
 		Fails("No component", DeleteInput{}, "components").
 		Fails("An empty list of components", DeleteInput{Components: []Part{}}, "min").

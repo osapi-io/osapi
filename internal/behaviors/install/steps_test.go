@@ -22,9 +22,11 @@ package install
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs"
@@ -279,25 +281,60 @@ func (s *StepsTestSuite) TestPlanStep() {
 func (s *StepsTestSuite) TestUninstallStep() {
 	tests := []struct {
 		name         string
-		h            host.Host
-		validateFunc func(Result, error)
+		platform     behavior.PlatformName
+		in           UninstallStepInput
+		validateFunc func(r Result, stdin string, err error)
 	}{
 		{
-			name: "when the chain does not build, it is the error and nothing is removed",
-			h: host.Host{
-				Platform: "darwin", FS: memfs.New(), Logger: slog.Default(),
-				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
-			},
-			validateFunc: func(r Result, err error) {
+			name:     "when the chain does not build, it is the error and nothing is removed",
+			platform: "darwin",
+			validateFunc: func(r Result, stdin string, err error) {
 				s.ErrorIs(err, behavior.ErrUnsupported)
 				s.Empty(r.Steps)
+				s.Empty(stdin)
+			},
+		},
+		{
+			name: "when the agent runs its own uninstall, the timer gets an input that the step " +
+				"takes, and that removes the agent at once",
+			platform: behavior.PlatformLinux,
+			in: UninstallStepInput{
+				Components: []string{"controller", "agent"}, Purge: true, Later: true,
+			},
+			validateFunc: func(r Result, stdin string, err error) {
+				s.Require().NoError(err)
+				s.True(r.Changed)
+				step := Behavior.PrivilegedStep(stepUninstall)
+				in, err := step.Decode(base64.NewDecoder(base64.StdEncoding,
+					strings.NewReader(stdin)))
+				s.Require().NoError(err)
+				s.Require().NoError(step.Check(in))
+				s.Equal(UninstallStepInput{
+					Components: []string{"controller", "agent"}, Purge: true,
+				}, in)
 			},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(uninstallStep(context.Background(), tc.h, UninstallStepInput{}))
+			var stdin string
+			exec := mocks.NewMockExec(gomock.NewController(s.T()))
+			exec.EXPECT().RunCmd(gomock.Any(), "systemd-run", gomock.Any()).AnyTimes().
+				DoAndReturn(func(_ context.Context, _ string, args []string) (string, error) {
+					for _, a := range args {
+						if v, ok := strings.CutPrefix(a, "--property=StandardInputData="); ok {
+							stdin = v
+						}
+					}
+
+					return "", nil
+				})
+			r, err := uninstallStep(context.Background(), host.Host{
+				Platform: tc.platform, FS: memfs.New(), Logger: slog.Default(), Exec: exec,
+				FileState: localstate.New(memfs.New(), localstate.DefaultDir),
+			}, tc.in)
+			tc.validateFunc(r, stdin, err)
 		})
 	}
 }
@@ -481,6 +518,43 @@ func (s *StepsTestSuite) TestServedInstall() {
 			}
 			_, err := served{h: h}.Install(context.Background(), tc.in)
 			tc.validateFunc(got, fs, err)
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestServedUninstall() {
+	tests := []struct {
+		name string
+		// broker is whether the host has a root broker, as one whose agent
+		// runs the uninstall has.
+		broker bool
+		want   UninstallStepInput
+	}{
+		{
+			name:   "when the agent runs the uninstall, the step removes the agent later",
+			broker: true,
+			want:   UninstallStepInput{Components: []string{"agent"}, Purge: true, Later: true},
+		},
+		{
+			name: "when osapi uninstall runs on the host, the step removes the agent at once",
+			want: UninstallStepInput{Components: []string{"agent"}, Purge: true},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			esc := mocks.NewMockEscalator(ctrl)
+			esc.EXPECT().Escalate(gomock.Any(), name, stepUninstall, tc.want).
+				Return([]byte(`{"changed":true,"steps":[]}`), nil)
+			h := host.Host{Escalator: esc}
+			if tc.broker {
+				h.Root = mocks.NewMockRoot(ctrl)
+			}
+			_, err := served{h: h}.Uninstall(context.Background(), DeleteInput{
+				Components: []Part{Agent}, Purge: true,
+			})
+			s.NoError(err)
 		})
 	}
 }

@@ -72,29 +72,13 @@ The behaviors that install calls, and each call that its examples make.
 | └─ file update          | content="agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333…            | changed=true path=/var/lib/osapi/osapi.sha256 sha256=9be1b1bc945f152f…        |
 | · └─ managedfile update | content="agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333…            | changed=true path=/var/lib/osapi/osapi.sha256                                 |
 
-## Remove an agent that the host does not have (delete)
+## Remove a NATS server that the host does not have (delete)
 
-| CALL                    | SENDS                                                   | GETS                                                                         |
-| ----------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| install delete          | components=\[agent] purge=true                          | changed=false steps=\[&#123;"behavior":"service","changed":false,"item":"ag… |
-| └─ service delete       | name=agent                                              | changed=false name=agent                                                     |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-agent.service            | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ service delete       | name=netplan-check@                                     | changed=false name=netplan-check@                                            |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-netplan-check@.service   | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ service delete       | name=rescue@                                            | changed=false name=rescue@                                                   |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-rescue@.service          | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ service delete       | name=rescue-boot                                        | changed=false name=rescue-boot                                               |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-rescue-boot.service      | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ service delete       | name=privileged@                                        | changed=false name=privileged@                                               |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-privileged@.service      | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ service delete       | name=privileged.socket                                  | changed=false name=privileged.socket                                         |
-| · └─ managedfile status | path=/etc/systemd/system/osapi-privileged.socket        | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
-| └─ sysctl delete        | key=net.ipv4.ping_group_range                           | changed=false key=net.ipv4.ping_group_range                                  |
-| · └─ managedfile delete | path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf | changed=false path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf        |
-| └─ file delete          | path=/etc/osapi/osapi.yaml                              | changed=false path=/etc/osapi/osapi.yaml                                     |
-| · └─ managedfile delete | path=/etc/osapi/osapi.yaml                              | changed=false path=/etc/osapi/osapi.yaml                                     |
-| └─ file delete          | path=/etc/osapi/privileged/enabled                      | changed=false path=/etc/osapi/privileged/enabled                             |
-| · └─ managedfile delete | path=/etc/osapi/privileged/enabled                      | changed=false path=/etc/osapi/privileged/enabled                             |
-| └─ directory delete     | path=/var/lib/osapi/agent recursive=true                | changed=false path=/var/lib/osapi/agent                                      |
-| └─ directory delete     | path=/var/lib/osapi/privileged recursive=true           | changed=false path=/var/lib/osapi/privileged                                 |
-| └─ directory delete     | path=/etc/osapi/privileged recursive=true               | changed=false path=/etc/osapi/privileged                                     |
+| CALL                    | SENDS                                       | GETS                                                                         |
+| ----------------------- | ------------------------------------------- | ---------------------------------------------------------------------------- |
+| install delete          | components=\[nats] purge=true               | changed=false steps=\[&#123;"behavior":"service","changed":false,"item":"na… |
+| └─ service delete       | name=nats                                   | changed=false name=nats                                                      |
+| · └─ managedfile status | path=/etc/systemd/system/osapi-nats.service | deployed=false record=&#123;"metadata":null,"path":"/etc/systemd/system/os…  |
+| └─ file delete          | path=/etc/osapi/nats.yaml                   | changed=false path=/etc/osapi/nats.yaml                                      |
+| · └─ managedfile delete | path=/etc/osapi/nats.yaml                   | changed=false path=/etc/osapi/nats.yaml                                      |
+| └─ directory delete     | path=/var/lib/osapi/nats recursive=true     | changed=false path=/var/lib/osapi/nats                                       |

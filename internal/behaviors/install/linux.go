@@ -129,8 +129,9 @@ type linux struct {
 	exec    host.Exec
 	fs      avfs.VFS
 	now     func() time.Time
-	// later is true when the agent of the host runs the install: the
-	// install restarts the agent after agentDelay, not at once.
+	// later is true when the agent of the host runs the install or the
+	// uninstall: the agent restarts, or goes away, after agentDelay, not at
+	// once.
 	later bool
 }
 
@@ -386,7 +387,7 @@ func sumsBody(
 }
 
 // agentDelay is how long the agent has to write the result of its job
-// before the install restarts it.
+// before the install restarts it, or the uninstall removes it.
 const agentDelay = "5s"
 
 // restartLater restarts the agent after agentDelay, in a transient timer of

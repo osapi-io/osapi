@@ -7341,7 +7341,7 @@
       ],
       "examples": [
         {
-          "doc": "Remove an agent that the host does not have",
+          "doc": "Remove a NATS server that the host does not have",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -7353,73 +7353,19 @@
                   {
                     "behavior": "service",
                     "changed": false,
-                    "item": "agent",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "netplan-check@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "rescue@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "rescue-boot",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "privileged@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "privileged.socket",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "sysctl",
-                    "changed": false,
-                    "item": "net.ipv4.ping_group_range",
+                    "item": "nats",
                     "method": "delete"
                   },
                   {
                     "behavior": "file",
                     "changed": false,
-                    "item": "/etc/osapi/osapi.yaml",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "file",
-                    "changed": false,
-                    "item": "/etc/osapi/privileged/enabled",
+                    "item": "/etc/osapi/nats.yaml",
                     "method": "delete"
                   },
                   {
                     "behavior": "directory",
                     "changed": false,
-                    "item": "/var/lib/osapi/agent",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "directory",
-                    "changed": false,
-                    "item": "/var/lib/osapi/privileged",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "directory",
-                    "changed": false,
-                    "item": "/etc/osapi/privileged",
+                    "item": "/var/lib/osapi/nats",
                     "method": "delete"
                   }
                 ]
@@ -7432,73 +7378,19 @@
                   {
                     "behavior": "service",
                     "changed": false,
-                    "item": "agent",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "netplan-check@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "rescue@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "rescue-boot",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "privileged@",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "service",
-                    "changed": false,
-                    "item": "privileged.socket",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "sysctl",
-                    "changed": false,
-                    "item": "net.ipv4.ping_group_range",
+                    "item": "nats",
                     "method": "delete"
                   },
                   {
                     "behavior": "file",
                     "changed": false,
-                    "item": "/etc/osapi/osapi.yaml",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "file",
-                    "changed": false,
-                    "item": "/etc/osapi/privileged/enabled",
+                    "item": "/etc/osapi/nats.yaml",
                     "method": "delete"
                   },
                   {
                     "behavior": "directory",
                     "changed": false,
-                    "item": "/var/lib/osapi/agent",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "directory",
-                    "changed": false,
-                    "item": "/var/lib/osapi/privileged",
-                    "method": "delete"
-                  },
-                  {
-                    "behavior": "directory",
-                    "changed": false,
-                    "item": "/etc/osapi/privileged",
+                    "item": "/var/lib/osapi/nats",
                     "method": "delete"
                   }
                 ]
@@ -7520,13 +7412,13 @@
             [
               "web-01",
               "ok",
-              "service, service, service, service, service, service, sysctl, file, file, directory, directory, directory",
+              "service, file, directory",
               ""
             ],
             [
               "web-02",
               "ok",
-              "service, service, service, service, service, service, sysctl, file, file, directory, directory, directory",
+              "service, file, directory",
               ""
             ]
           ],
