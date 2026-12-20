@@ -117,12 +117,15 @@ runs work for, as `osapi install --privileged` does, such as
 controller and each agent send their traces: in a new config of NATS and of the
 controller, and in the config of each agent, also one that the host has. It has
 the keys of `telemetry.tracing` of the config of a component: `otlp_endpoint`,
-and `tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate on each
-host to trust besides the roots of the system:
+`url`, and `tls` with `enabled`, `server_name` and `ca_file`, a PEM certificate
+on each host to trust besides the roots of the system. `url` is where a person
+opens the traces, such as Jaeger. Only the controller gets it, at the first
+reconcile, and `osapi client telemetry trace get` needs it:
 
 ```yaml
 tracing:
   otlp_endpoint: collector.example.com:4317
+  url: https://traces.example.com
   tls: { enabled: true, server_name: collector.example.com }
 ```
 

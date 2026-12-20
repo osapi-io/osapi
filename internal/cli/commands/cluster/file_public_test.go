@@ -120,6 +120,15 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when the URL of the traces is not a URL, it is refused",
+			file: clusterFile + "tracing: {otlp_endpoint: \"hub.example.com:4317\", " +
+				"url: \"hub.example.com:16686\"}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "URL")
+				s.ErrorContains(err, "http_url")
+			},
+		},
+		{
 			name: "when the config has a component that is not one, it is refused",
 			file: clusterFile + "config: {ui: {controller.ui.enabled: false}}\n",
 			validateFunc: func(_ cluster.File, err error) {
