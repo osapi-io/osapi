@@ -379,16 +379,20 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					if b.Name == "interface" {
 						defer func() { s.NoError(makeDummy()) }()
 					}
-					// A rename makes the host answer to its new name. The
-					// suite follows it there, so the restore reaches the host
-					// by the name that it has, then goes back to the target's
-					// own name. Registered first, so it runs last.
-					renames := b.Name == "hostname" && target != "_any"
-					var machineID string
-					if renames {
+					// A rename makes the host answer to its new name, which
+					// another host can have too: runs on two hosts at the same
+					// time rename both to the name of the example. So the target
+					// is the machine ID, until the host has its own name again.
+					// Registered first, so it runs last.
+					if b.Name == "hostname" && target != "_any" {
 						named := target
-						machineID = s.agentHostname("", named)
-						defer func() { target = named }()
+						machineID := s.agentHostname("", named)
+						s.Require().NotEmpty(machineID)
+						target = machineID
+						defer func() {
+							s.follow(machineID, named)
+							target = named
+						}()
 					}
 					defer s.restore(b)()
 					s.reset(b, ex.Input)
@@ -420,9 +424,6 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 						ran = ran || r["status"] == "ok"
 						if r["status"] == "ok" {
 							s.Equal(want, r["changed"])
-							if name, ok := r["name"].(string); renames && ok && name != "" {
-								target = s.follow(machineID, name)
-							}
 						}
 					}
 					if m.AlwaysChanges {
@@ -944,16 +945,10 @@ func (s *BehaviorSmokeSuite) restore(
 		return inputs
 	}
 	before := read()
-	// named is the target's name before the example: a rename moves the
-	// target to the new name, the update puts the old one back, and the
-	// read after it is by the old name.
-	named := target
-
 	return func() {
 		for _, in := range before {
 			s.results(commandLine(b, update, in))
 		}
-		target = named
 		s.T().Logf("%s is back as the example found it", b.Name)
 		s.Equal(before, read())
 	}
@@ -989,25 +984,19 @@ func (s *BehaviorSmokeSuite) agentHostname(
 	return ""
 }
 
-// follow is the name that the renamed agent answers to: name, once the agent
-// registers with it, or the name that the agent keeps, when its config pins
-// agent.hostname and the rename of the host does not change it.
+// follow waits until the agent with machineID reports the hostname name, for
+// at most 5 seconds.
 func (s *BehaviorSmokeSuite) follow(
 	machineID string,
 	name string,
-) string {
-	var got string
+) {
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		if got = s.agentHostname(machineID, ""); got == name {
-			return name
+		if s.agentHostname(machineID, "") == name {
+			return
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	if got == "" {
-		return name
-	}
-
-	return got
+	s.Failf("the agent did not take its name back", "machine %s is not %s", machineID, name)
 }
 
 func TestBehaviorSmokeSuite(t *testing.T) {
