@@ -73,6 +73,7 @@ type ControllerPublicTestSuite struct {
 
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
+	validation.RegisterHostnameValidator(nil)
 }
 
 func TestControllerPublicTestSuite(t *testing.T) {
@@ -698,6 +699,8 @@ func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
 			Verified:  true,
 		}
 	}
+	cordoned := agent("m-2", web)
+	cordoned.State = "Cordoned"
 	const held = "Body.name: the name is held by a different admitted machine: " +
 		"web-01 is a name of machine m-2; use a different name, or delete that machine first: " +
 		"osapi client admission delete --machine-id m-2 (rule free_hostname)"
@@ -759,6 +762,13 @@ func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
 				"rename each host by its own name (rule free_hostname)",
 		},
 		{
+			name:   "when a label is one host and a drained host, it is refused",
+			target: "group:web",
+			agents: []job.AgentInfo{agent("m-1", web), cordoned},
+			want: "Body.name: the target group:web is 2 hosts, and a hostname names one host: " +
+				"rename each host by its own name (rule free_hostname)",
+		},
+		{
 			name:   "when a label is one host, the request is valid",
 			target: "group:web",
 			agents: []job.AgentInfo{agent("m-1", web), agent("m-3", nil)},
@@ -793,7 +803,6 @@ func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
 				}).AnyTimes()
 			controller.ExportRegisterTargetValidator(jobs)
 			controller.ExportRegisterHostnameValidator(slog.New(slog.DiscardHandler), jobs, keys)
-			defer validation.RegisterHostnameValidator(nil)
 
 			// The target has rules of its own, whose errors are not of the name.
 			got, _ := validation.Struct(context.Background(), hostnamegen.UpdateRequest{

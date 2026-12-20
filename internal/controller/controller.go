@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Controller is the controller process.
@@ -378,6 +379,13 @@ func refuseHostname(
 		agents, err := jobs.ListAgents(ctx)
 		if err != nil {
 			return "", fmt.Errorf("list the agents to rename: %w", err)
+		}
+		// The consumers of a drained host stay, so it gets the job after its
+		// undrain.
+		for i := range agents {
+			if s := agents[i].State; s == types.AgentDraining || s == types.AgentCordoned {
+				agents[i].State = types.AgentReady
+			}
 		}
 		hosts := job.Recipients(agents, target, target)
 		if len(hosts) > 1 && target != job.AnyHost {

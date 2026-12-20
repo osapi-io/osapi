@@ -373,7 +373,8 @@ checks them. Each of them reads the names in the same way.
 
 A machine that asks for its own name passes, as after a rebuild that keeps the
 machine ID. One name is also not for more than one host: an update with the
-target `_all`, or a label, that is two or more hosts is a 400. With `_any`, the
+target `_all`, or a label, that is two or more hosts is a 400. A drained host is
+one of these hosts, because it gets the job after its undrain. With `_any`, the
 name must be free for each host that can take the job.
 
 After a rename by hand to a held name, the host is still admitted, and its key
@@ -389,6 +390,10 @@ machine is offline, the error says which machine holds the name, and which
 machine reports it too. The same rule selects the agent of
 `osapi client agent get`, `drain`, `undrain` and `config`: a drain of the held
 hostname never drains the renamed host. Use its machine ID there too.
+
+A controller keeps its list of agents for 5 seconds. Thus for up to 5 seconds
+after a name moves to a different machine, a job to that name can go to the
+machine that had it before. A target of the machine ID does not have this limit.
 
 To give the name to a different machine, rename the machine that holds it, or
 delete its admission.
