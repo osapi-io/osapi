@@ -213,7 +213,12 @@ var programNeeds = map[string][]Rule{
 
 // nameService are the files that the C library and Go read to resolve a name
 // or a user, in the agent and in each program that it runs.
-var nameService = []string{"/etc/host.conf", "/etc/hosts", "/etc/nsswitch.conf"}
+var nameService = []string{
+	"/etc/gai.conf",
+	"/etc/host.conf",
+	"/etc/hosts",
+	"/etc/nsswitch.conf",
+}
 
 // trustedCerts are the directories of the certificates that Go trusts for
 // TLS, on the Debian family and on the RHEL family.

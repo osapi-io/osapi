@@ -380,6 +380,10 @@ func (s *SecurityPolicyPublicTestSuite) TestModel() {
 					From: "the output of each check of a new config",
 				},
 				{
+					Access: securitypolicy.Read, Target: "/etc/gai.conf",
+					From: "the name service of the agent and of the programs that it runs",
+				},
+				{
 					Access: securitypolicy.Read, Target: "/etc/nsswitch.conf",
 					From: "the name service of the agent and of the programs that it runs",
 				},
