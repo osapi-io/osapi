@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">4. Join hosts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/join"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="4. Join hosts | OSAPI"><meta data-rh="true" name="description" content="Each managed host runs an agent. An agent gets no job until the controller"><meta data-rh="true" property="og:description" content="Each managed host runs an agent. An agent gets no job until the controller"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/join"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"4. Join hosts","item":"https://osapi-io.github.io/osapi/sidebar/operate/join"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -101,7 +101,7 @@ in <code>agent.pki.key_dir</code>:</p>
 
 
 
-<table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>agent.key</code>, <code>agent.pub</code></td><td>The signing key of the agent. The controller admitted it.</td></tr><tr><td><code>agent.ekey</code></td><td>The encryption key. Secrets sealed for this host open with it.</td></tr><tr><td><code>enrolled-controller.pub</code></td><td>The controller&#x27;s key. The agent checks each job with it.</td></tr><tr><td><code>nats.creds</code></td><td>Its NATS user, in operator mode. It renews it before it expires.</td></tr><tr><td><code>nats-join.json</code></td><td>Its NATS server and user, for static users.</td></tr><tr><td><code>nats-join-ca.pem</code></td><td>The certificate that the server showed, when no public CA issued it.</td></tr><tr><td><code>nats-cert-serial</code></td><td>The serial of the last record of the NATS certificate that the agent took. It refuses an older record.</td></tr></tbody></table>
+<table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>agent.key</code>, <code>agent.pub</code></td><td>The signing key of the agent. The controller admitted it.</td></tr><tr><td><code>agent.ekey</code></td><td>The encryption key. Secrets sealed for this host open with it.</td></tr><tr><td><code>enrolled-controller.pub</code></td><td>The controller&#x27;s key. The agent checks each job with it.</td></tr><tr><td><code>nats.creds</code></td><td>Its NATS user, in operator mode. It renews it before it expires.</td></tr><tr><td><code>nats-join.json</code></td><td>Its NATS server and user, for static users.</td></tr><tr><td><code>nats-join-ca.pem</code></td><td>The certificate of the server, when no public CA issued it: of the join, or of the last rotation.</td></tr><tr><td><code>nats-cert-serial</code></td><td>The serial of the last record of the NATS certificate that the agent took. It refuses an older record.</td></tr></tbody></table>
 <p>After the join, the agent checks the NATS server&#x27;s certificate in one of two
 ways:</p>
 <ul>
@@ -111,8 +111,9 @@ certificate against the host&#x27;s roots. Thus a renewal of the certificate
 changes nothing. The agent can dial an address that the certificate does not
 name, such as a private address of the server.</li>
 <li class="">No such CA issued it, as for osapi&#x27;s self-signed certificate. The agent trusts
-<code>nats-join-ca.pem</code>, the certificate that the join string pinned. A new
-certificate needs a join again of each agent.</li>
+<code>nats-join-ca.pem</code>, the certificate that the join string pinned.
+<code>osapi client pki nats rotate</code> gives each agent the new certificate, which the
+agent keeps in that file. A join again replaces the file.</li>
 </ul>
 <p>A <code>server_name</code>, a <code>ca_file</code> or a <code>fingerprint</code> in the agent&#x27;s own config wins
 over both.</p>
@@ -182,7 +183,7 @@ It writes the range in <code>/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf<
 operation that needs it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="admit-each-host-by-hand">Admit each host by hand<a href="#admit-each-host-by-hand" class="hash-link" aria-label="Direct link to Admit each host by hand" title="Direct link to Admit each host by hand" translate="no">​</a></h2>
 <p>An agent with no join string, and with its NATS settings in its config, asks to
-join at its first start. It asks again at each heartbeat until an admin decides.</p>
+join at its first start. It asks again each 10 seconds until an admin decides.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key get </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> agent                      </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># on the host: its machine ID, its fingerprint, and the admit command</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client admission list </span><span class="token parameter variable" style="color:#6b5cff">--state</span><span class="token plain"> pending         </span><span class="token comment" style="color:#8a8a8a;font-style:italic"># the hosts that wait</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client admission admit --machine-id </span><span class="token operator" style="color:#8a8a8a">&lt;</span><span class="token plain">id</span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--fingerprint</span><span class="token plain"> SHA256:</span><span class="token punctuation" style="color:#8a8a8a">..</span><span class="token plain">.</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client admission reject --machine-id </span><span class="token operator" style="color:#8a8a8a">&lt;</span><span class="token plain">id</span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--reason</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;unknown host&quot;</span><br></div></code></pre></div></div>
 <p>Compare the fingerprint that the host shows with the fingerprint of the pending
 record before you admit it. <code>controller.pki.auto_admit: true</code> admits each host
@@ -206,6 +207,12 @@ the host leaves no record.</li>
 string. On a host that you do not rebuild, stop the agent and empty its
 <code>agent.pki.key_dir</code> first. Then it makes new keys, and uses the join string of
 its config with a token that has a use left.</p>
+<p>A host of a cluster file leaves with <code>remove: true</code> on its line and a run of
+<code>osapi cluster apply</code>. The <code>cluster</code> reconciler removes osapi from the host
+through its agent, and then deletes the machine. A host that is off waits, with
+the note <code>pending removal</code>, until it answers. When
+<code>osapi client reconciler get --name cluster</code> shows the note <code>removed</code>, delete
+the line.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="move-hosts-to-a-different-nats-server">Move hosts to a different NATS server<a href="#move-hosts-to-a-different-nats-server" class="hash-link" aria-label="Direct link to Move hosts to a different NATS server" title="Direct link to Move hosts to a different NATS server" translate="no">​</a></h2>
 <p>Give NATS a DNS name, and set <code>controller.join.urls</code> to that name before the
 hosts join. Each agent keeps the name of its join in <code>nats-join.json</code>. It

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Components | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/components"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Components | OSAPI"><meta data-rh="true" name="description" content="osapi is one binary that runs three processes. The processes can be on one host"><meta data-rh="true" property="og:description" content="osapi is one binary that runs three processes. The processes can be on one host"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/components"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/components" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/components" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Components","item":"https://osapi-io.github.io/osapi/sidebar/architecture/components"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -100,6 +100,19 @@ the host. An operation of a behavior that is not enabled fails, and does not do
 something that you do not expect.
 <a class="" href="/osapi/sidebar/operate/secure/least-privilege">Least privilege</a> tells how to enable a
 behavior.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-background-loops">The background loops<a href="#the-background-loops" class="hash-link" aria-label="Direct link to The background loops" title="Direct link to The background loops" translate="no">​</a></h2>
+<p>Each background loop of the three processes is a
+<a class="" href="/osapi/sidebar/development/reconcilers">reconciler</a>, such as the heartbeat of an agent
+or the answer to the joins. Each loop has its own queue, so a slow read of NATS
+in one loop does not hold a different one. A run has a deadline, and a run that
+fails starts again.</p>
+<p><a class="" href="/osapi/sidebar/usage/cli/client/reconciler/list"><code>osapi client reconciler list</code></a> shows
+each loop with its process and its first error. Use it first when a part of
+osapi does not do its work. The controller reads the loops of an agent from its
+registration, when the key of the agent signed it.
+<a class="" href="/osapi/sidebar/usage/cli/client/health/status"><code>osapi client health status</code></a> shows
+<code>controller.pki</code> and <code>controller.heartbeat</code> as <code>error</code> while one of their loops
+has an error.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-each-process-needs">What each process needs<a href="#what-each-process-needs" class="hash-link" aria-label="Direct link to What each process needs" title="Direct link to What each process needs" translate="no">​</a></h2>
 
 
@@ -184,6 +197,6 @@ tell how the processes communicate.</li>
 and
 <a href="https://github.com/osapi-io/specs/blob/main/components/osapi/exec.md" target="_blank" rel="noopener noreferrer" class="">running commands</a>
 tell what the agent does on a host.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Overview</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/request-flow"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">How a request runs</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#nats-server" class="table-of-contents__link toc-highlight">NATS server</a></li><li><a href="#controller" class="table-of-contents__link toc-highlight">Controller</a></li><li><a href="#agent" class="table-of-contents__link toc-highlight">Agent</a></li><li><a href="#what-each-process-needs" class="table-of-contents__link toc-highlight">What each process needs</a></li><li><a href="#built-on" class="table-of-contents__link toc-highlight">Built on</a></li><li><a href="#design-details" class="table-of-contents__link toc-highlight">Design details</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Overview</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/request-flow"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">How a request runs</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#nats-server" class="table-of-contents__link toc-highlight">NATS server</a></li><li><a href="#controller" class="table-of-contents__link toc-highlight">Controller</a></li><li><a href="#agent" class="table-of-contents__link toc-highlight">Agent</a></li><li><a href="#the-background-loops" class="table-of-contents__link toc-highlight">The background loops</a></li><li><a href="#what-each-process-needs" class="table-of-contents__link toc-highlight">What each process needs</a></li><li><a href="#built-on" class="table-of-contents__link toc-highlight">Built on</a></li><li><a href="#design-details" class="table-of-contents__link toc-highlight">Design details</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Health checks | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Health checks | OSAPI"><meta data-rh="true" name="description" content="osapi has health endpoints for load balancers, monitoring systems and operations"><meta data-rh="true" property="og:description" content="osapi has health endpoints for load balancers, monitoring systems and operations"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Health checks","item":"https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -126,7 +126,8 @@ each one with its type, as the heartbeat does:</p>
 
 <table><thead><tr><th>Component</th><th>Sub-Components</th></tr></thead><tbody><tr><td>controller</td><td><code>controller.api</code>, <code>controller.heartbeat</code>, <code>controller.metrics</code>, <code>controller.notifier</code>, <code>controller.tracing</code></td></tr><tr><td>agent</td><td><code>agent.heartbeat</code>, <code>agent.metrics</code></td></tr><tr><td>nats</td><td><code>nats.server</code>, <code>nats.heartbeat</code>, <code>nats.metrics</code></td></tr></tbody></table>
 <p>Sub-components report a status (<code>ok</code>, <code>disabled</code>, or <code>error</code>) and an optional
-network address and URL. <code>osapi client health status</code> prints each one under its
+network address and URL. One with the status <code>error</code> also reports why, such as
+the loop that failed. <code>osapi client health status</code> prints each one under its
 component, as a tree. The controller also checks its connection to NATS and to
 KV for each answer. These are in <code>checks</code>, each with its name (<code>nats</code> or <code>kv</code>),
 its status and, when it failed, its error.</p>

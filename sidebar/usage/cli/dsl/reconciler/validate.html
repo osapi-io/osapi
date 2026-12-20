@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Validate | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/validate"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Validate | OSAPI"><meta data-rh="true" name="description" content="Check every reconciler against the rules of a definition."><meta data-rh="true" property="og:description" content="Check every reconciler against the rules of a definition."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/validate"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/validate" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/validate" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"Dsl","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/"},{"@type":"ListItem","position":4,"name":"Reconciler","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/"},{"@type":"ListItem","position":5,"name":"Validate","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/dsl/reconciler/validate"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -25,19 +25,26 @@ its second argument.</li>
 Kind(&quot;&lt;Thing&gt;&quot;), such as Kind(&quot;AgentHostname&quot;).</li>
 <li class=""><code>handler</code>: Define has a handler that reconciles one key. Fix: Give Define its
 third argument, a func(ctx, Deps, Request) (Result, error).</li>
-<li class=""><code>source</code>: The reconciler has at least one source: a Watch or an Every. Fix:
-Add Watch(bucket, pattern) for a state in a bucket, or Every(interval) for a
-state with no key.</li>
+<li class=""><code>source</code>: The reconciler has at least one source: a Watch, an Every or a Once.
+Fix: Add Watch(bucket, pattern) for a state in a bucket, or Every(interval)
+for a state with no key.</li>
 <li class=""><code>bucket</code>: A Watch names a bucket of Buckets(), and a pattern. Fix: Use a
 Bucket constant, such as BucketRegistry, and a pattern such as agents.&gt;.</li>
 <li class=""><code>every</code>: An Every has an interval of one second or more. Fix: Give Every a
 longer interval, such as time.Minute.</li>
+<li class=""><code>process</code>: The process is controller, agent or nats. A reconciler of an agent
+or of NATS has mode each and no Allows, because only the controller has the
+leases and runs a Fix. Fix: Leave the default, controller, or use InAgent() or
+InNATS() with Each(), and remove Allows.</li>
 <li class=""><code>mode</code>: The mode is leader or each. Fix: Leave the default, leader, or add
 Each().</li>
 <li class=""><code>workers</code>: Workers is one or more. Fix: Remove Workers for one worker, or give
 it a count above zero.</li>
 <li class=""><code>resync</code>: Resync is zero, which is no resync, or one minute or more. Fix:
 Remove Resync for the default of ten minutes, or give it one minute or more.</li>
+<li class=""><code>deadline</code>: Deadline is zero, which is no deadline, or one second or more.
+Fix: Remove Deadline for no deadline, or give it one second or more, such as
+10*time.Second.</li>
 <li class=""><code>allows</code>: Each permission of Allows is resource:verb, with a verb of osapi.
 Fix: Use the permission of the behavior method that Fix runs, such as
 hostname:write.</li>

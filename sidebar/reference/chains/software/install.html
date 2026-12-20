@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Install | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/chains/software/install"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Install | OSAPI"><meta data-rh="true" name="description" content="The behaviors that install calls, and each call that its examples make."><meta data-rh="true" property="og:description" content="The behaviors that install calls, and each call that its examples make."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/software/install"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/software/install" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/chains/software/install" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Chains","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/"},{"@type":"ListItem","position":3,"name":"Install","item":"https://osapi-io.github.io/osapi/sidebar/reference/chains/software/install"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -298,7 +298,7 @@
 
 
 <table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>install update</td><td>binary=/usr/local/bin/osapi components=[agent] labels={&quot;group&quot;:&quot;web&quot;}…</td><td>changed=true restarted=[osapi-agent] steps=[{&quot;behavior&quot;:&quot;file&quot;,&quot;chang…</td></tr><tr><td>└─ group create</td><td>name=osapi system=true</td><td>changed=false name=osapi</td></tr><tr><td>└─ group get</td><td>name=osapi</td><td>gid=999 name=osapi</td></tr><tr><td>└─ user create</td><td>gid=999 name=osapi no_home=true shell=/usr/sbin/nologin system=true</td><td>changed=false name=osapi</td></tr><tr><td>└─ group create</td><td>name=osapi-admin system=true</td><td>changed=false name=osapi-admin</td></tr><tr><td>└─ directory update</td><td>group=root mode=0755 owner=root path=/var/lib/osapi</td><td>changed=true path=/var/lib/osapi</td></tr><tr><td>└─ directory update</td><td>group=osapi mode=0711 owner=osapi path=/var/lib/osapi/agent</td><td>changed=true path=/var/lib/osapi/agent</td></tr><tr><td>└─ directory update</td><td>group=osapi-admin mode=2750 owner=osapi path=/var/lib/osapi/agent/pki</td><td>changed=true path=/var/lib/osapi/agent/pki</td></tr><tr><td>└─ directory update</td><td>group=root mode=0711 owner=root path=/var/lib/osapi/privileged</td><td>changed=true path=/var/lib/osapi/privileged</td></tr><tr><td>└─ directory update</td><td>group=root mode=0755 owner=root path=/etc/osapi/privileged</td><td>changed=true path=/etc/osapi/privileged</td></tr><tr><td>└─ file update</td><td>content=&lt;2 lines&gt; group=root mode=0644 owner=root path=/etc/osapi/pri…</td><td>changed=true path=/etc/osapi/privileged/enabled sha256=f74bdc5b744c62…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;2 lines&gt; content_type=raw group=root mode=0644 owner=root pa…</td><td>changed=true path=/etc/osapi/privileged/enabled</td></tr><tr><td>└─ group get</td><td>name=osapi</td><td>gid=999 name=osapi</td></tr><tr><td>└─ sysctl get</td><td>key=net.ipv4.ping_group_range</td><td>key=net.ipv4.ping_group_range managed=false value=&quot;0 2147483647&quot;</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/sysctl.d/osapi-ne…</td></tr><tr><td>└─ file update</td><td>content=&lt;5 lines&gt; group=osapi mode=0600 owner=osapi path=/etc/osapi/o…</td><td>changed=true path=/etc/osapi/osapi.yaml sha256=3a6f20d9c3de9cd007314a…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;5 lines&gt; content_type=raw group=osapi mode=0600 owner=osapi …</td><td>changed=true path=/etc/osapi/osapi.yaml</td></tr><tr><td>└─ service create</td><td>content=&lt;16 lines&gt; name=privileged.socket</td><td>changed=true name=privileged.socket</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged.socket</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;16 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege…</td><td>changed=true path=/etc/systemd/system/osapi-privileged.socket</td></tr><tr><td>└─ service create</td><td>content=&lt;19 lines&gt; name=privileged@</td><td>changed=true name=privileged@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;19 lines&gt; mode=0644 path=/etc/systemd/system/osapi-privilege…</td><td>changed=true path=/etc/systemd/system/osapi-privileged@.service</td></tr><tr><td>└─ service create</td><td>content=&lt;12 lines&gt; name=rescue-boot</td><td>changed=true name=rescue-boot</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-rescue-boot.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;12 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue-bo…</td><td>changed=true path=/etc/systemd/system/osapi-rescue-boot.service</td></tr><tr><td>└─ service create</td><td>content=&lt;9 lines&gt; name=rescue@</td><td>changed=true name=rescue@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-rescue@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;9 lines&gt; mode=0644 path=/etc/systemd/system/osapi-rescue@.se…</td><td>changed=true path=/etc/systemd/system/osapi-rescue@.service</td></tr><tr><td>└─ service create</td><td>content=&lt;8 lines&gt; name=netplan-check@</td><td>changed=true name=netplan-check@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-netplan-check@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;8 lines&gt; mode=0644 path=/etc/systemd/system/osapi-netplan-ch…</td><td>changed=true path=/etc/systemd/system/osapi-netplan-check@.service</td></tr><tr><td>└─ service create</td><td>content=&lt;39 lines&gt; name=agent</td><td>changed=true name=agent</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-agent.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>· └─ managedfile update</td><td>content=&lt;39 lines&gt; mode=0644 path=/etc/systemd/system/osapi-agent.ser…</td><td>changed=true path=/etc/systemd/system/osapi-agent.service</td></tr><tr><td>└─ service enable</td><td>name=rescue-boot</td><td>changed=false name=rescue-boot</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-rescue-boot.service</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ service enable</td><td>name=privileged.socket</td><td>changed=false name=privileged.socket</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged.socket</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ service start</td><td>name=privileged.socket</td><td>changed=false name=privileged.socket</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged.socket</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ service enable</td><td>name=agent</td><td>changed=false name=agent</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-agent.service</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ service start</td><td>name=agent</td><td>changed=false name=agent</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-agent.service</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ service restart</td><td>name=agent</td><td>changed=true name=agent</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-agent.service</td><td>deployed=true record={&quot;metadata&quot;:null,&quot;mode&quot;:&quot;0644&quot;,&quot;path&quot;:&quot;/etc/syst…</td></tr><tr><td>└─ file update</td><td>content=&quot;agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333…</td><td>changed=true path=/var/lib/osapi/osapi.sha256 sha256=9be1b1bc945f152f…</td></tr><tr><td>· └─ managedfile update</td><td>content=&quot;agent 282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333…</td><td>changed=true path=/var/lib/osapi/osapi.sha256</td></tr></tbody></table>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remove-an-agent-that-the-host-does-not-have-delete">Remove an agent that the host does not have (delete)<a href="#remove-an-agent-that-the-host-does-not-have-delete" class="hash-link" aria-label="Direct link to Remove an agent that the host does not have (delete)" title="Direct link to Remove an agent that the host does not have (delete)" translate="no">​</a></h2>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="remove-a-nats-server-that-the-host-does-not-have-delete">Remove a NATS server that the host does not have (delete)<a href="#remove-a-nats-server-that-the-host-does-not-have-delete" class="hash-link" aria-label="Direct link to Remove a NATS server that the host does not have (delete)" title="Direct link to Remove a NATS server that the host does not have (delete)" translate="no">​</a></h2>
 
 
 
@@ -339,86 +339,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>install delete</td><td>components=[agent] purge=true</td><td>changed=false steps=[{&quot;behavior&quot;:&quot;service&quot;,&quot;changed&quot;:false,&quot;item&quot;:&quot;ag…</td></tr><tr><td>└─ service delete</td><td>name=agent</td><td>changed=false name=agent</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-agent.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=netplan-check@</td><td>changed=false name=netplan-check@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-netplan-check@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=rescue@</td><td>changed=false name=rescue@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-rescue@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=rescue-boot</td><td>changed=false name=rescue-boot</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-rescue-boot.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=privileged@</td><td>changed=false name=privileged@</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged@.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ service delete</td><td>name=privileged.socket</td><td>changed=false name=privileged.socket</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-privileged.socket</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ sysctl delete</td><td>key=net.ipv4.ping_group_range</td><td>changed=false key=net.ipv4.ping_group_range</td></tr><tr><td>· └─ managedfile delete</td><td>path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf</td><td>changed=false path=/etc/sysctl.d/osapi-net.ipv4.ping_group_range.conf</td></tr><tr><td>└─ file delete</td><td>path=/etc/osapi/osapi.yaml</td><td>changed=false path=/etc/osapi/osapi.yaml</td></tr><tr><td>· └─ managedfile delete</td><td>path=/etc/osapi/osapi.yaml</td><td>changed=false path=/etc/osapi/osapi.yaml</td></tr><tr><td>└─ file delete</td><td>path=/etc/osapi/privileged/enabled</td><td>changed=false path=/etc/osapi/privileged/enabled</td></tr><tr><td>· └─ managedfile delete</td><td>path=/etc/osapi/privileged/enabled</td><td>changed=false path=/etc/osapi/privileged/enabled</td></tr><tr><td>└─ directory delete</td><td>path=/var/lib/osapi/agent recursive=true</td><td>changed=false path=/var/lib/osapi/agent</td></tr><tr><td>└─ directory delete</td><td>path=/var/lib/osapi/privileged recursive=true</td><td>changed=false path=/var/lib/osapi/privileged</td></tr><tr><td>└─ directory delete</td><td>path=/etc/osapi/privileged recursive=true</td><td>changed=false path=/etc/osapi/privileged</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/file"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">File</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#upgrade-the-agent-to-a-binary-from-the-object-store-on-a-host-that-has-its-config-update" class="table-of-contents__link toc-highlight">Upgrade the agent to a binary from the object store, on a host that has its config (update)</a></li><li><a href="#remove-an-agent-that-the-host-does-not-have-delete" class="table-of-contents__link toc-highlight">Remove an agent that the host does not have (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
+<table><thead><tr><th>CALL</th><th>SENDS</th><th>GETS</th></tr></thead><tbody><tr><td>install delete</td><td>components=[nats] purge=true</td><td>changed=false steps=[{&quot;behavior&quot;:&quot;service&quot;,&quot;changed&quot;:false,&quot;item&quot;:&quot;na…</td></tr><tr><td>└─ service delete</td><td>name=nats</td><td>changed=false name=nats</td></tr><tr><td>· └─ managedfile status</td><td>path=/etc/systemd/system/osapi-nats.service</td><td>deployed=false record={&quot;metadata&quot;:null,&quot;path&quot;:&quot;/etc/systemd/system/os…</td></tr><tr><td>└─ file delete</td><td>path=/etc/osapi/nats.yaml</td><td>changed=false path=/etc/osapi/nats.yaml</td></tr><tr><td>· └─ managedfile delete</td><td>path=/etc/osapi/nats.yaml</td><td>changed=false path=/etc/osapi/nats.yaml</td></tr><tr><td>└─ directory delete</td><td>path=/var/lib/osapi/nats recursive=true</td><td>changed=false path=/var/lib/osapi/nats</td></tr></tbody></table></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/reference/chains/services/service"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Service</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/reference/chains/config/file"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">File</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#chain" class="table-of-contents__link toc-highlight">Chain</a></li><li><a href="#upgrade-the-agent-to-a-binary-from-the-object-store-on-a-host-that-has-its-config-update" class="table-of-contents__link toc-highlight">Upgrade the agent to a binary from the object store, on a host that has its config (update)</a></li><li><a href="#remove-a-nats-server-that-the-host-does-not-have-delete" class="table-of-contents__link toc-highlight">Remove a NATS server that the host does not have (delete)</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

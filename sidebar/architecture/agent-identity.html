@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -112,7 +112,7 @@ The controller does not keep a request without a valid P-256 encryption key.</p>
 <li class="">
 <p><strong>The agent waits.</strong> The controller stores the request in a JetStream KV
 bucket. The agent goes into the pending state and waits. <strong>It publishes its
-request again at each heartbeat</strong> until the controller accepts it.</p>
+request again each 10 seconds</strong> until the controller accepts it.</p>
 <p>The first request goes over core NATS, which does not guarantee delivery. If
 the controller was down or a publish failed, the controller did not know the
 agent, and the agent stayed pending. A pending agent does not take jobs. Thus
@@ -219,9 +219,9 @@ them to the KV bucket. They use the same envelope.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="verification-and-failures">Verification and failures<a href="#verification-and-failures" class="hash-link" aria-label="Direct link to Verification and failures" title="Direct link to Verification and failures" translate="no">​</a></h3>
 <p>The agent verifies the envelope of each job before it runs the operation.
 Verification fails closed: the agent rejects the job and does not run it unless
-the job passes all checks. The agent writes one of three reasons to the log and
-records it as the termination reason of the job. Thus an operator can tell them
-apart:</p>
+the job passes all checks. The agent writes one of five reasons to the log,
+records it as the termination reason of the job, and ends the <code>job.process</code> span
+with it. Thus an operator can tell them apart:</p>
 <ul>
 <li class=""><strong>Not enrolled.</strong> The agent has no controller public key yet, because
 enrollment is pending or did not complete. osapi reports this separately from
@@ -233,10 +233,25 @@ or the envelope has no value in a required field.</li>
 controller key of the agent, with the next key during a rotation of the
 controller&#x27;s key, or with the previous key after it. Refer to
 <a href="#key-rotation" class="">Key rotation</a>.</li>
+<li class=""><strong>Different job.</strong> The signed <code>id</code> is not the job ID in the notification.</li>
+<li class=""><strong>Different subject.</strong> The signed <code>subject</code> is not the subject of the
+notification. The subject names the target of the job: a machine ID, a label,
+<code>_any</code> or <code>_all</code>.</li>
 </ul>
 <p>The controller also verifies the signature on the job response of an agent
 before it uses it as a result. A response that fails verification is a failed or
 missing result, never a successful result.</p>
+<p>The agent signs the ID of the job in its response. The controller uses a
+response only for the job that it names. For a job to one host, it uses only the
+response that the machine of that host signed. It skips a response of a
+different machine, and a verified response of a different job, and continues to
+wait for the response of the target. The same rule selects the result of a
+pending change, so the confirm goes to the target of the job. A job to <code>_any</code>,
+<code>_all</code> or a label has no one target, so the controller uses the response of each
+admitted machine. It shows each response with the hostname that it recorded for
+the machine that signed it.</p>
+<p>The controller also checks its own signature on a stored job before it shows the
+job or sends it again, and checks that the signed ID is the ID of that job.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="registration-signing">Registration signing<a href="#registration-signing" class="hash-link" aria-label="Direct link to Registration signing" title="Direct link to Registration signing" translate="no">​</a></h2>
 <p>An agent sends more than job responses. At each heartbeat, it writes its own
 entry in the agent registry again. Targeting reads that entry. It reads the
@@ -418,9 +433,8 @@ admitted. It checks the old signature against the admission. Then it writes the
 new keys and their fingerprint into the admission. The old signing key stays
 valid until <code>superseded_until</code>, <code>controller.pki.rotation_grace_period</code> from
 then. The command then moves the new keys in place of the old keys. The running
-agent reads them at its next heartbeat, and before it opens a sealed job. It
-keeps the old encryption key to open a job that the controller sealed before the
-rotation.</p>
+agent reads them in 10 seconds, and before it opens a sealed job. It keeps the
+old encryption key to open a job that the controller sealed before the rotation.</p>
 <p>A request that the controller already took gets the same answer again: the
 admission then holds the new keys, and the new key&#x27;s signature is the proof.
 Thus a rotation whose reply did not arrive completes when you run it again. A
@@ -430,15 +444,16 @@ longer matches the admission.</p>
 <p>The controller&#x27;s Ed25519 key signs each job, and each admitted agent verifies
 the job with it. The controller rotates this key with no new admission of the
 agents. The state bucket holds a record of the rotation at the key
-<code>pki.controller</code>. Each agent reads the record at each heartbeat.</p>
+<code>pki.controller</code>. The <code>agent-follow</code> loop of each agent reads the record each 10
+seconds.</p>
 <ol>
 <li class=""><code>osapi client pki key rotate</code> (<code>POST /api/pki/key</code>), or
 <code>osapi pki key rotate --name controller</code> on the controller&#x27;s host, starts the
 rotation. The controller makes the next key, <code>controller.next.key</code> and
 <code>controller.next.pub</code> in <code>controller.pki.key_dir</code>. It then writes a record
 with the current key and the next key. The current key signs the record.</li>
-<li class="">At its next heartbeat, each agent reads the record. When the controller key
-that the agent has signed it, the agent keeps the next key in
+<li class="">In 10 seconds, each agent reads the record. When the controller key that the
+agent has signed it, the agent keeps the next key in
 <code>enrolled-controller.next.pub</code>. From then on, it also accepts a job that the
 next key signs. Its signed registration reports the fingerprint of the next
 key, as <code>controller_key_next</code>.</li>
@@ -446,10 +461,15 @@ key, as <code>controller_key_next</code>.</li>
 <code>controller.pki.rotation_grace_period</code> (<code>24h</code>) has the next key, or when that
 period ends. Its <code>controller-key</code> <a class="" href="/osapi/sidebar/development/reconcilers">reconciler</a>
 examines the rotation each 10 seconds, in each controller, because the key
-files are on the host of the controller. The controller moves the next key in
-place of its key and signs with it. It then writes a record with the new key
-as the current key and the old key as the previous key, and an audit entry,
-<code>key.rotate</code>, with the fingerprints of the two keys. The record also keeps
+files are on the host of the controller. The controller keeps its public key
+as <code>controller.replaced.pub</code>, moves the next key in place of its key and
+signs with it. It then writes a record with the new key as the current key
+and the old key as the previous key, removes <code>controller.replaced.pub</code>, and
+writes an audit entry, <code>key.rotate</code>, with the fingerprints of the two keys. A
+controller that stopped before it wrote the record writes it at its next
+start or step, but only when the current key of the record of the rotation is
+the key in <code>controller.replaced.pub</code>. A controller that stopped before it
+removed the file removes it at its next start or step. The record also keeps
 each key that an earlier switch replaced, as a retired key, with the time of
 the switch that made it the previous key. The new key signs this record. The
 controller verifies a job that it stored with its current key, its previous
@@ -461,12 +481,20 @@ as unreadable, and the next record drops the key. Thus a leaked old key
 cannot sign a job in the queue that the controller accepts. Set the lifetime
 to the <code>ttl</code> of the jobs bucket, or longer, to keep each job readable until
 NATS deletes it.</li>
-<li class="">At its next heartbeat, each agent reads the record. The key that signed it is
-the next key that the agent has, which a rotation record that the current key
+<li class="">In 10 seconds, each agent reads the record. The key that signed it is the
+next key that the agent has, which a rotation record that the current key
 signed named. Thus the agent makes the next key its controller key, in
 <code>enrolled-controller.pub</code>, and keeps the old key as the previous key. The
 previous key still verifies the jobs that the old key signed before the
 switch.</li>
+<li class="">After the switch, and at its first step after a start, the controller signs
+again each stored agent config that its current key did not sign. The version
+and the values of the config do not change. An agent has only the current key
+and the previous key of the controller, so without this it refuses its config
+after two rotations. Each config that the controller signs again has an audit
+entry, <code>agent.config.sign</code>, with the machine ID. The controller does not sign
+a config that none of its keys signed, and logs a warning with the machine
+ID. Set such a config again with <code>osapi client agent config update</code>.</li>
 </ol>
 <p>The NATS server follows the same record, with the same rules. It reads the
 record when the record changes, and every 10 seconds. The controller does not
@@ -522,7 +550,9 @@ together.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrade-a-fleet">Upgrade a fleet<a href="#upgrade-a-fleet" class="hash-link" aria-label="Direct link to Upgrade a fleet" title="Direct link to Upgrade a fleet" translate="no">​</a></h2>
 <p>PKI is always on, and the settings <code>controller.pki.enabled</code> and
 <code>agent.pki.enabled</code> do not exist. Remove them from <code>osapi.yaml</code>: the config
-check refuses a key that it does not know. Do these steps in this order:</p>
+check refuses a key that it does not know. Do these steps in this order, with no
+wait between them: refer to
+<a class="" href="/osapi/sidebar/operate/fleet#upgrade-the-fleet">Upgrade the fleet</a>.</p>
 <ol>
 <li class="">Upgrade the controller. It makes its key pair in <code>controller.pki.key_dir</code> at
 its first start, and signs each job from then on.</li>

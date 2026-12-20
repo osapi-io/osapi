@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">2. NATS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="2. NATS | OSAPI"><meta data-rh="true" name="description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><meta data-rh="true" property="og:description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"2. NATS","item":"https://osapi-io.github.io/osapi/sidebar/operate/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -134,8 +134,8 @@ leaves the NATS process.</li>
 key of the current certificate signed it, NATS serves that certificate, and
 the serial is the one of the request. It writes the next certificate to the
 record.</li>
-<li class="">At its next heartbeat, each agent adds the next certificate to the ones
-that it trusts, and <code>osapi client agent get</code> shows it as <code>nats_cert_next</code>.</li>
+<li class="">In 10 seconds, each agent adds the next certificate to the ones that it
+trusts, and <code>osapi client agent get</code> shows it as <code>nats_cert_next</code>.</li>
 <li class="">When each admitted agent trusts it, or
 <code>controller.pki.rotation_grace_period</code> ends, the controller writes the
 switch, with the reason <code>trusted</code> or <code>grace</code>. NATS renames the next files
@@ -150,8 +150,8 @@ record of an earlier rotation that someone writes again changes nothing.</li>
 <code>osapi client pki nats get</code> shows the reason, and <code>requested_at</code> while NATS
 has not answered.</li>
 <li class="">An agent that was away for the whole overlap trusts the new certificate
-from the record at its next heartbeat, if it still has a connection.
-Otherwise, it joins again.</li>
+from the record in 10 seconds, if it still has a connection. Otherwise, it
+joins again.</li>
 </ul>
 <p>A certificate of your own, in <code>cert_file</code>, is served the same way when you
 replace its files. At each handshake, NATS reads them again and compares

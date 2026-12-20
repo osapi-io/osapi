@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Rotate | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/rotate"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Rotate | OSAPI"><meta data-rh="true" name="description" content="Rotate the agent&#x27;s keys, the controller&#x27;s key or the key of a vault."><meta data-rh="true" property="og:description" content="Rotate the agent&#x27;s keys, the controller&#x27;s key or the key of a vault."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/rotate"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/rotate" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/rotate" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/"},{"@type":"ListItem","position":2,"name":"CLI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/"},{"@type":"ListItem","position":3,"name":"PKI","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/"},{"@type":"ListItem","position":4,"name":"Key","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/"},{"@type":"ListItem","position":5,"name":"Rotate","item":"https://osapi-io.github.io/osapi/sidebar/usage/cli/pki/key/rotate"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -18,9 +18,9 @@ controller over NATS, as the agent connects, signed with the old signing key and
 the new one. The controller takes them in place of the admitted keys, with no
 new admission, and keeps the old signing key valid for
 controller.pki.rotation_grace_period. Then it moves the new keys in place, and a
-running agent reads them at its next heartbeat. A refusal removes the new keys.
-When the controller does not answer, the new keys stay, and a second rotation
-sends them again.</p>
+running agent reads them in 10 seconds. A refusal removes the new keys. When the
+controller does not answer, the new keys stay, and a second rotation sends them
+again.</p>
 <p>For a vault of type nats, it adds a new key to its key_file, encrypts each value
 of the vault again with it, then drops the old key. It connects to NATS as the
 controller does. A running controller reads the new key at its next call. A
@@ -28,10 +28,10 @@ rotation that stops leaves the old key in the file, and a second rotation
 completes it.</p>
 <p>For the controller, on the controller&#x27;s host, it makes the next key beside the
 current one, and writes a record that the current key signs to the state bucket.
-Each agent takes the next key at its next heartbeat. The controller switches to
-it when each admitted agent has it, or when controller.pki.rotation_grace_period
-ends, with no new admission. osapi client pki key rotate does the same from any
-host, through the API.</p>
+Each agent takes the next key in 10 seconds. The controller switches to it when
+each admitted agent has it, or when controller.pki.rotation_grace_period ends,
+with no new admission. osapi client pki key rotate does the same from any host,
+through the API.</p>
 <p>It refuses the JetStream key, with what to do instead: a new JetStream key makes
 the store unreadable.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi pki key rotate </span><span class="token punctuation" style="color:#8a8a8a">[</span><span class="token plain">flags</span><span class="token punctuation" style="color:#8a8a8a">]</span><br></div></code></pre></div></div>

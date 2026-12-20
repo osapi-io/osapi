@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Run the fleet | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Run the fleet | OSAPI"><meta data-rh="true" name="description" content="This page tells how to see the fleet, and how to change it after the setup."><meta data-rh="true" property="og:description" content="This page tells how to see the fleet, and how to change it after the setup."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/fleet" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Run the fleet","item":"https://osapi-io.github.io/osapi/sidebar/operate/fleet"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -47,19 +47,19 @@ the UI shows each agent as a card.</p>
 <p>The controller holds a config for each agent, by its machine ID. Thus you change
 the labels and the settings of an agent with no edit on the host:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent config update </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01 </span><span class="token parameter variable" style="color:#6b5cff">--labels</span><span class="token plain"> </span><span class="token assign-left variable" style="color:#6b5cff">group</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">db --max-jobs </span><span class="token number" style="color:#6b5cff">4</span><span class="token plain"> </span><span class="token punctuation" style="color:#8a8a8a">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  --log-level debug --facts-interval 5m</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent config get </span><span class="token parameter variable" style="color:#6b5cff">--hostname</span><span class="token plain"> web-01</span><br></div></code></pre></div></div>
-<p>The agent reads its config at each heartbeat. Thus the change applies in one
-heartbeat, 10 seconds. The labels of the config replace the labels of
-<code>agent.labels</code> with the same keys. The agent then consumes jobs on the subjects
-of its new labels, and writes <code>config_applied</code> to its timeline. Max jobs, from 1
-to 1000, replaces <code>agent.max_jobs</code>: the agent then runs at most that number of
-jobs at the same time. The log level, debug, info, warn or error, replaces the
-level of <code>--debug</code> or <code>debug</code>: the agent logs at it at once, with no restart.
-The facts interval, a Go duration such as <code>5m</code>, replaces <code>agent.facts.interval</code>:
-the agent collects its facts at it from then on. A setting that an update does
-not give takes the value of the agent&#x27;s config file again. Each update sets all
-of the config, so give the labels again when you change only a setting. Each
-update increments the version of the config. <code>agent list</code> shows the version that
-each agent applied, as <code>config_version</code>.</p>
+<p>The agent reads its config each 10 seconds. Thus the change applies in 10
+seconds. The labels of the config replace the labels of <code>agent.labels</code> with the
+same keys. The agent then consumes jobs on the subjects of its new labels, and
+writes <code>config_applied</code> to its timeline. Max jobs, from 1 to 1000, replaces
+<code>agent.max_jobs</code>: the agent then runs at most that number of jobs at the same
+time. The log level, debug, info, warn or error, replaces the level of <code>--debug</code>
+or <code>debug</code>: the agent logs at it at once, with no restart. The facts interval, a
+Go duration such as <code>5m</code>, replaces <code>agent.facts.interval</code>: the agent collects
+its facts at it from then on. A setting that an update does not give takes the
+value of the agent&#x27;s config file again. Each update sets all of the config, so
+give the labels again when you change only a setting. Each update increments the
+version of the config. <code>agent list</code> shows the version that each agent applied,
+as <code>config_version</code>.</p>
 <p>The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.</p>
 <p>The controller keeps each config in the <code>reconcile</code> bucket, which only the
@@ -88,10 +88,13 @@ its machine ID as the target, and rename it again:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client agent list</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> update </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> a1b2c3d4e5f6 </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> web-03</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrade-the-fleet">Upgrade the fleet<a href="#upgrade-the-fleet" class="hash-link" aria-label="Direct link to Upgrade the fleet" title="Direct link to Upgrade the fleet" translate="no">​</a></h2>
 <ol>
-<li class="">Upgrade the controller first. An agent newer than its controller can send
-what the controller does not know.</li>
-<li class="">Upgrade each agent. <code>agent list</code> shows the version of each agent. The UI
-shows the version on a card only when it is not the controller&#x27;s.</li>
+<li class="">Upgrade the controller and each agent together, to the same version. A job to
+an agent that is not upgraded yet runs on the host, but the controller does
+not use a response that does not name its job. Thus the job ends with
+<code>timeout waiting for job response</code>.</li>
+<li class="">Make sure that each agent has the version of the controller before you send a
+job. <code>agent list</code> shows the version of each agent. The UI shows the version
+on a card only when it is not the controller&#x27;s.</li>
 <li class="">In operator mode, make the NATS credentials again when the notes of the
 release say that a role has a new subject: <code>osapi nats auth operator create</code>.</li>
 </ol>
@@ -99,7 +102,8 @@ release say that a role has a new subject: <code>osapi nats auth operator create
 <p>In operator mode, the controller gives each agent its own NATS user, a JWT. With
 <code>controller.join.agent_ttl</code>, such as <code>24h</code>, the JWT expires. The agent renews it
 over NATS when a third of its life is left. The controller renews only a host
-that is admitted, for a request that its key signed.</p>
+that is admitted, for a request that its key signed, and only the NATS user of
+its last join. For a different NATS user, the host must join again.</p>
 <p><code>osapi client admission revoke</code>, <code>reject</code> and <code>delete</code> cut the host&#x27;s NATS user
 from the server at once. The controller adds the user to the revocations of
 osapi&#x27;s account, with the files that <code>osapi nats auth operator create</code> writes
@@ -131,7 +135,7 @@ too.</li>
 machine is admitted. Then it puts the new keys in the admission. No new
 admission is necessary.</li>
 <li class="">The command moves the new keys in place of the old keys. The agent reads them
-at its next heartbeat.</li>
+in 10 seconds.</li>
 <li class="">During <code>controller.pki.rotation_grace_period</code> (<code>24h</code>), the controller also
 accepts the old signing key, for a result that the agent signed before it
 read the new keys. The agent also opens a job that the controller sealed to
@@ -147,12 +151,12 @@ the same keys. The audit log records each rotation as <code>agent.key.rotate</co
 <ol>
 <li class="">The controller makes the next key, and gives it to the agents in a record
 that its current key signs.</li>
-<li class="">Each agent takes the next key at its next heartbeat.</li>
+<li class="">Each agent takes the next key in 10 seconds.</li>
 <li class="">The controller switches to the next key when each admitted agent has it, or
 when <code>controller.pki.rotation_grace_period</code> (<code>24h</code>) ends. Normally that takes
-one or two heartbeats.</li>
-<li class="">Each agent then takes the new key at its next heartbeat. The old key still
-verifies the jobs that it signed before the switch.</li>
+less than 20 seconds.</li>
+<li class="">Each agent then takes the new key in 10 seconds. The old key still verifies
+the jobs that it signed before the switch.</li>
 </ol>
 <p>Watch the progress:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client pki key get</span><br></div></code></pre></div></div>
