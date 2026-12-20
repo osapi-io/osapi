@@ -26,8 +26,11 @@
 package directory
 
 import (
+	"strings"
+
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // The directory of the examples. The integration test runs the write
@@ -65,6 +68,14 @@ var Behavior = behavior.Register(behavior.Define(
 	// The make step writes each path, so the unit of a step has no
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),
+	behavior.Validator("not_system_dir", notSystemDir,
+		rule.Describe("It is not a directory of the system, such as /etc or /run. A directory "+
+			"below one, such as /etc/app, is valid."),
+		"is a directory of the system"),
+	behavior.Validator("not_system_tree", notSystemTree,
+		rule.Describe("It is not one of these trees of the system, or below one: "+
+			strings.Join(SystemTrees, ", ")+"."),
+		"is in a tree of the system, which no application keeps its state in"),
 	behavior.Read("get", Get).
 		Describe("Show a directory, with its mode, owner and group").
 		Explain("Reads the directory at the path as root: whether it is there, its mode in "+
@@ -118,10 +129,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Removes the directory at the path. Without recursive, a directory that holds "+
 			"something is refused. With recursive, it removes each entry first, by its own "+
 			"path: a link in the directory is removed, not the file that it names. A path "+
-			"with no directory reports changed: false. A directory of the system, such as "+
-			"/etc or /var/lib, is refused. Each directory under /bin, /boot, /dev, /lib, "+
-			"/lib32, /lib64, /proc, /sbin, /sys, /usr, /var/lib/apt, /var/lib/dpkg, "+
-			"/var/lib/rpm and /var/lib/systemd is refused too, such as /usr/lib. With "+
+			"with no directory reports changed: false. A path of osapi, such as /etc/osapi, "+
+			"and a directory of the system, such as /etc or /var/lib, are refused. Each "+
+			"directory under "+strings.Join(SystemTrees, ", ")+" is refused too. With "+
 			"recursive, a tree that has a different mount in it, such as a bind mount, is "+
 			"refused before anything is removed.").
 		Example("Remove an empty directory", DeleteInput{Path: dir},
@@ -143,7 +153,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.ReadsNone(GetInput{Path: dir}, Entry{Path: dir, Exists: true}, "exists"),
 		).
 		Fails("A relative path", DeleteInput{Path: "var/lib/x"}, "clean_path").
-		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "of the system").
-		Fails("A directory under a tree of the system", DeleteInput{Path: "/usr/lib"},
-			"of the system"),
+		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi"}, "not_osapi_path").
+		Fails("A directory of the system", DeleteInput{Path: "/etc"}, "not_system_dir").
+		Fails("A directory in a tree of the system", DeleteInput{Path: "/etc/netplan"},
+			"not_system_tree"),
 ))
