@@ -176,6 +176,8 @@ func Run[Out any](
 		case errors.Is(err, job.ErrNotInstalled):
 			return out, refuse(behavior.ErrNotInstalled, err)
 		case errors.Is(err, job.ErrInvalid):
+			// Only the host knows this refusal, such as a path that is a
+			// directory: a rule of the request refuses what the controller knows.
 			return out, refuse(ErrInvalid, err)
 		case errors.As(err, &failed):
 			// The job ran and the provider refused it: the host's row
