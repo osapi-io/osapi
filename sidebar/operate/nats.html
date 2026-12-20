@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">2. NATS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="2. NATS | OSAPI"><meta data-rh="true" name="description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><meta data-rh="true" property="og:description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"2. NATS","item":"https://osapi-io.github.io/osapi/sidebar/operate/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.1baed112.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.4abc413b.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
 </head>
 <body>
@@ -115,7 +115,9 @@ uses those, and makes nothing.</p>
 <li class="">
 <p>NATS serves TLS by default. With no <code>cert_file</code>, the server makes a
 self-signed certificate, <code>nats.crt</code>, in <code>nats.server.key_dir</code> at its first
-start. The controller and an agent on the same host trust it with no setting.
+start. It names this host, <code>localhost</code> and the host of <code>nats.server.url</code>, so
+set the URL that the agents use before that start. <code>osapi install --url</code> sets
+it. The controller and an agent on the same host trust it with no setting.
 <code>osapi pki cert get --name nats</code> shows it. Each joined agent pins it, so
 <code>osapi pki cert rotate --name nats</code>, on the controller&#x27;s host, rotates it
 with an overlap and no restart:</p>
