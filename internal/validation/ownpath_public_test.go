@@ -124,27 +124,48 @@ func (s *OwnpathPublicTestSuite) TestInProcess() {
 	tests := []struct {
 		name string
 		ctx  context.Context
-		path string
+		in   any
+		tag  string
 		want string
 	}{
 		{
 			name: "when a request names a path of osapi, it is refused",
-			ctx:  context.Background(), path: "/etc/osapi/osapi.yaml",
+			ctx:  context.Background(), in: "/etc/osapi/osapi.yaml", tag: "not_osapi_path",
 			want: `"/etc/osapi/osapi.yaml" is a path of osapi, which osapi install and ` +
 				"the service behavior change (rule not_osapi_path)",
 		},
 		{
 			name: "when a request names another path, it passes",
-			ctx:  context.Background(), path: "/etc/app.conf",
+			ctx:  context.Background(), in: "/etc/app.conf", tag: "not_osapi_path",
 		},
 		{
 			name: "when a call in the process names a path of osapi, it passes",
-			ctx:  validation.InProcess(context.Background()), path: "/etc/osapi/osapi.yaml",
+			ctx:  validation.InProcess(context.Background()),
+			in:   "/etc/osapi/osapi.yaml", tag: "not_osapi_path",
+		},
+		{
+			name: "when a request gives an enabled list without install, it is refused",
+			ctx:  context.Background(), in: []string{"sysctl"}, tag: "has_install",
+			want: "add install to the list: without it, the host takes no later update " +
+				"(rule has_install)",
+		},
+		{
+			name: "when a request gives an enabled list with install, it passes",
+			ctx:  context.Background(), in: []string{"sysctl", "install"}, tag: "has_install",
+		},
+		{
+			name: "when a request gives an empty enabled list, it passes",
+			ctx:  context.Background(), in: []string{}, tag: "has_install",
+		},
+		{
+			name: "when a call in the process gives an enabled list without install, it passes",
+			ctx:  validation.InProcess(context.Background()), in: []string{"sysctl"},
+			tag: "has_install",
 		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			got, ok := validation.Var(tc.ctx, tc.path, "not_osapi_path")
+			got, ok := validation.Var(tc.ctx, tc.in, tc.tag)
 
 			s.Equal(tc.want == "", ok)
 			s.Equal(tc.want, got)

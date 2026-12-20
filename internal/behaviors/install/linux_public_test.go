@@ -1007,7 +1007,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when the install names behaviors, it writes the enabled list",
 			host: host{files: withConfig, ping: "0 10000"},
 			in: install.UpdateInput{
-				Components: agent, Binary: bin, Privileged: []string{"sysctl"},
+				Components: agent, Binary: bin, Privileged: []string{"sysctl", "install"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.Require().NoError(err)

@@ -23,13 +23,20 @@ package validation
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
 )
 
-// tagNotOsapiPath is the rule of a path that a request gives to a host.
-const tagNotOsapiPath = "not_osapi_path"
+// The rules that hold only a request: each passes with InProcess.
+const (
+	// tagNotOsapiPath is the rule of a path that a request gives to a host.
+	tagNotOsapiPath = "not_osapi_path"
+	// tagHasInstall is the rule of the enabled list of the root broker that a
+	// request gives to a host.
+	tagHasInstall = "has_install"
+)
 
 // osapiPaths are the paths of osapi on a host, as path.Match patterns: the
 // binary, the configs, the state, the runtime files, the AppArmor profile of the
@@ -108,4 +115,15 @@ func notOsapiPath(
 	fl validator.FieldLevel,
 ) bool {
 	return inProcess(ctx) || !OsapiPath(fl.Field().String())
+}
+
+// hasInstall checks that the enabled list in the field has install. An empty
+// list keeps the list that the host has.
+func hasInstall(
+	ctx context.Context,
+	fl validator.FieldLevel,
+) bool {
+	names, ok := fl.Field().Interface().([]string)
+
+	return inProcess(ctx) || ok && (len(names) == 0 || slices.Contains(names, "install"))
 }

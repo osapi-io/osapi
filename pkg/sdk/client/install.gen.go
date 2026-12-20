@@ -121,8 +121,9 @@ type InstallUpdateInput struct {
 	// install copies to binary first.
 	Object string `json:"object,omitempty"`
 
-	// The behaviors of the enabled list of the root broker; the list stays as it
-	// is when empty.
+	// The behaviors of the enabled list of the root broker, with install; the list
+	// stays as it is when empty. A list that is not empty has install, so that the
+	// host takes the next update.
 	Privileged []string `json:"privileged,omitempty"`
 
 	// Restart each component, also when nothing of it changed.
@@ -188,12 +189,13 @@ type InstallUpdateInput struct {
 // one when the binary changed, and each one with restart. It runs the chain as
 // root, in the privileged step install of the root broker, which is root
 // equivalent: a host runs it only when its admin ran sudo osapi agent
-// privileged enable --name install. With object and sha256, it first copies a
-// new binary from the object store to binary: the agent writes the object in
-// its state directory, and the step checks its SHA-256 as root and copies the
-// bytes that it checked. When the agent of the host runs the update, the step
-// restarts the agent five seconds later, so the agent writes the result of its
-// job first.
+// privileged enable --name install. Thus a list of privileged that is not
+// empty has install: without it, the host takes no later update. With object
+// and sha256, it first copies a new binary from the object store to binary:
+// the agent writes the object in its state directory, and the step checks its
+// SHA-256 as root and copies the bytes that it checked. When the agent of the
+// host runs the update, the step restarts the agent five seconds later, so the
+// agent writes the result of its job first.
 //
 // It sends PUT /api/node/{hostname}/install, and needs the permission
 // install:write.

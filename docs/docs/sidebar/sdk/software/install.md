@@ -84,11 +84,13 @@ the NATS server of the host. It restarts a service whose unit or config changed,
 each one when the binary changed, and each one with restart. It runs the chain
 as root, in the privileged step install of the root broker, which is root
 equivalent: a host runs it only when its admin ran sudo osapi agent privileged
-enable --name install. With object and sha256, it first copies a new binary from
-the object store to binary: the agent writes the object in its state directory,
-and the step checks its SHA-256 as root and copies the bytes that it checked.
-When the agent of the host runs the update, the step restarts the agent five
-seconds later, so the agent writes the result of its job first.
+enable --name install. Thus a list of privileged that is not empty has install:
+without it, the host takes no later update. With object and sha256, it first
+copies a new binary from the object store to binary: the agent writes the object
+in its state directory, and the step checks its SHA-256 as root and copies the
+bytes that it checked. When the agent of the host runs the update, the step
+restarts the agent five seconds later, so the agent writes the result of its job
+first.
 
 It sends `PUT /api/node/{hostname}/install`, and needs the permission
 `install:write`.
@@ -193,7 +195,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `NATSKeys`          | `map[string]string` | With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text.                                                                                                                              |
 | `NATSURL`           | `string`            | For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222.                                                                                                                      |
 | `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
-| `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker; the list stays as it is when empty.                                                                                                                                               |
+| `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker, with install; the list stays as it is when empty. A list that is not empty has install, so that the host takes the next update.                                                   |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |
 | `SHA256`            | `string`            | The SHA-256 of the object, which the install checks as root before the copy; give it with object.                                                                                                                                       |
 | `SigningKey`        | `string`            | For a host of the controller with no NATS: the key that signs and checks each token of the API. A secret: a reference, secret://<vault>/<key>, or the value.                                                                            |

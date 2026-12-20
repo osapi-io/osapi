@@ -68,7 +68,7 @@ export interface InstallUpdateRequest {
      */
   object?: string;
   /**
-     * The behaviors of the enabled list of the root broker; the list stays as it is when empty
+     * The behaviors of the enabled list of the root broker, with install; the list stays as it is when empty. A list that is not empty has install, so that the host takes the next update.
      * @items.minLength 1
      * @items.maxLength 64
      */

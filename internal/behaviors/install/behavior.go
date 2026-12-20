@@ -202,7 +202,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"service whose unit or config changed, each one when the binary changed, and "+
 			"each one with restart. It runs the chain as root, in the privileged step "+
 			"install of the root broker, which is root equivalent: a host runs it only "+
-			"when its admin ran sudo osapi agent privileged enable --name install. With object "+
+			"when its admin ran sudo osapi agent privileged enable --name install. Thus a list of "+
+			"privileged that is not empty has install: without it, the host takes no later "+
+			"update. With object "+
 			"and sha256, it first copies a new binary from the object store to binary: the agent "+
 			"writes the object in its state directory, and the step checks its SHA-256 as root "+
 			"and copies the bytes that it checked. When the agent of the host runs the update, "+
@@ -268,8 +270,12 @@ var Behavior = behavior.Register(behavior.Define(
 		}, "enum").
 		Fails("A behavior name over 64 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
-			Privileged: []string{strings.Repeat("a", 65)},
+			Privileged: []string{"install", strings.Repeat("a", 65)},
 		}, "max").
+		Fails("An enabled list without install", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
+			Privileged: []string{"sysctl"},
+		}, "has_install").
 		Fails("A relative binary", UpdateInput{
 			Components: []Part{NATS}, Binary: "osapi",
 		}, "startswith").
@@ -313,7 +319,7 @@ var Behavior = behavior.Register(behavior.Define(
 		}, "max").
 		Fails("An empty behavior name", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
-			Privileged: []string{""},
+			Privileged: []string{"install", ""},
 		}, "min").
 		Fails("Over 256 keys of NATS", UpdateInput{
 			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
