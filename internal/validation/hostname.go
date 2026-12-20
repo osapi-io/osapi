@@ -84,7 +84,7 @@ func withRefusal(
 	return context.WithValue(ctx, refusalKey{}, new(string))
 }
 
-// refusalOf is the reason that freeHostname put in ctx, or nothing.
+// refusalOf is the reason that passes put in ctx, or nothing.
 func refusalOf(
 	ctx context.Context,
 ) string {
@@ -123,14 +123,32 @@ func freeHostname(
 	if lookup == nil {
 		return true
 	}
+
+	return passes(ctx, fl, spanHostname,
+		"the controller could not read the names of the admitted machines: try again",
+		func(ctx context.Context, target string) (string, error) {
+			return (*lookup)(ctx, target, fl.Field().String())
+		})
+}
+
+// passes asks lookup why the target of the request refuses the field, and
+// keeps the reason for the hint of the rule. An error of lookup is a refusal
+// with the reason unread, and the span has its cause.
+func passes(
+	ctx context.Context,
+	fl validator.FieldLevel,
+	spanName string,
+	unread string,
+	lookup func(ctx context.Context, target string) (string, error),
+) bool {
 	target := targetOf(ctx, fl.Top())
 
-	ctx, span := opspan.Start(ctx, tracerName, spanHostname,
+	ctx, span := opspan.Start(ctx, tracerName, spanName,
 		attribute.String("osapi.target", target),
 	)
-	refusal, err := (*lookup)(ctx, target, fl.Field().String())
+	refusal, err := lookup(ctx, target)
 	if err := opspan.End(span, err); err != nil {
-		refusal = "the controller could not read the names of the admitted machines: try again"
+		refusal = unread
 	}
 	if r, ok := ctx.Value(refusalKey{}).(*string); ok {
 		*r = refusal

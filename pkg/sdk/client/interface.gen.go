@@ -54,7 +54,8 @@ type InterfaceCreateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// The static addresses, in CIDR notation, such as 192.0.2.5/24.
+	// The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a
+	// target of one host, not _all or a label of more hosts.
 	Addresses []string `json:"addresses,omitempty"`
 
 	// Take an IPv4 address from DHCP.
@@ -69,7 +70,8 @@ type InterfaceCreateInput struct {
 	// The IPv6 default gateway.
 	Gateway6 string `json:"gateway6,omitempty"`
 
-	// The MAC address to set.
+	// The MAC address to set. It needs a target of one host, not _all or a label
+	// of more hosts.
 	MACAddress string `json:"mac_address,omitempty"`
 
 	// The MTU, from 68 to 9000.
@@ -124,7 +126,8 @@ type InterfaceUpdateInput struct {
 	// @fact.interface.primary.
 	Name string `json:"-"`
 
-	// The static addresses, in CIDR notation, such as 192.0.2.5/24.
+	// The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a
+	// target of one host, not _all or a label of more hosts.
 	Addresses []string `json:"addresses,omitempty"`
 
 	// Take an IPv4 address from DHCP.
@@ -139,7 +142,8 @@ type InterfaceUpdateInput struct {
 	// The IPv6 default gateway.
 	Gateway6 string `json:"gateway6,omitempty"`
 
-	// The MAC address to set.
+	// The MAC address to set. It needs a target of one host, not _all or a label
+	// of more hosts.
 	MACAddress string `json:"mac_address,omitempty"`
 
 	// The MTU, from 68 to 9000.

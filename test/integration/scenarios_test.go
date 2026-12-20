@@ -51,6 +51,8 @@ func scenarios() []scenario {
 
 	out = append(out, hostnameScenarios()...)
 
+	out = append(out, oneHostScenarios()...)
+
 	out = append(out, liveWriteScenarios()...)
 
 	return append(out, pendingScenarios()...)
@@ -611,6 +613,41 @@ func hostnameScenarios() []scenario {
 			}},
 		},
 	}
+}
+
+// oneHostScenarios: a static address and a MAC address are for one host. It
+// needs two agents, as the lab has. No host has a config of osapi-none, so an
+// update that is not refused writes nothing.
+func oneHostScenarios() []scenario {
+	refused := func(what string, field string, flag string, value string) step {
+		return step{
+			name: what, fails: true,
+			cli: []string{
+				"client", "node", "interface", "update", "--target", "_all",
+				"--name", "osapi-none", flag, value, "--json",
+			},
+			checks: []check{
+				{path: "!all", op: "contains", want: "Body." + field + ": "},
+				{path: "!all", op: "contains", want: "a MAC address is for one host"},
+				{path: "!all", op: "contains", want: "(rule one_host)"},
+			},
+		}
+	}
+
+	return []scenario{{
+		name: "two hosts do not get one address", writeOp: "NETPLAN",
+		steps: []step{
+			{
+				name:   "the controller has two agents",
+				cli:    []string{"client", "agent", "list", "--json"},
+				skipIf: &check{path: "items[1].machine_id", op: "empty"},
+			},
+			refused("_all does not take one static address",
+				"addresses", "--addresses", "198.51.100.5/24"),
+			refused("_all does not take one MAC address",
+				"mac_address", "--mac-address", "52:54:00:aa:bb:cc"),
+		},
+	}}
 }
 
 // agentKey is a step that reads the fingerprint of the agent's keys on its

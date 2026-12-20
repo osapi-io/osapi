@@ -43,6 +43,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	hostnamegen "github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
+	ifacegen "github.com/osapi-io/osapi/internal/behaviors/network/iface/gen"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -65,6 +66,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type ControllerPublicTestSuite struct {
@@ -74,6 +76,7 @@ type ControllerPublicTestSuite struct {
 func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
 	validation.RegisterHostnameValidator(nil)
+	validation.RegisterOneHostValidator(nil)
 }
 
 func TestControllerPublicTestSuite(t *testing.T) {
@@ -682,6 +685,114 @@ func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 			controller.ExportRegisterTargetValidator(jobs)
 
 			s.Equal(tc.want, validation.ResolveTarget(context.Background(), "web-01"))
+		})
+	}
+}
+
+// TestOneHost sends the requests of an interface create and update through
+// their validate tags, as the routes do.
+func (s *ControllerPublicTestSuite) TestOneHost() {
+	web := map[string]string{"group": "web"}
+	agent := func(id string, labels map[string]string, state types.AgentState) job.AgentInfo {
+		return job.AgentInfo{
+			MachineID: id, Hostname: "host-" + id, Labels: labels, State: state, Verified: true,
+		}
+	}
+	two := []job.AgentInfo{
+		agent("m-1", web, types.AgentReady), agent("m-2", nil, types.AgentReady),
+	}
+	create := func(target string, body ifacegen.InterfaceCreateRequest) ifacegen.CreateRequest {
+		return ifacegen.CreateRequest{Hostname: target, Name: "eth0", Body: body}
+	}
+	addresses := []string{"192.0.2.5/24"}
+	address := ifacegen.InterfaceCreateRequest{Addresses: addresses}
+	refused := func(field string, target string) string {
+		return "Body." + field + ": the target " + target + " is 2 hosts, and a static address " +
+			"or a MAC address is for one host: send it to each host by its own name " +
+			"(rule one_host)"
+	}
+
+	tests := []struct {
+		name    string
+		in      any
+		agents  []job.AgentInfo
+		listErr error
+		want    string
+	}{
+		{
+			name: "when the target is one machine, an address is valid",
+			in:   create("m-1", address), agents: two,
+		},
+		{
+			name: "when the target is _any, it is one host",
+			in:   create("_any", address), agents: two,
+		},
+		{
+			name: "when _all is one host, an address is valid",
+			in:   create("_all", address), agents: two[:1],
+		},
+		{
+			name: "when _all is two hosts, an address is refused",
+			in:   create("_all", address), agents: two,
+			want: refused("addresses", "_all"),
+		},
+		{
+			name: "when _all is two hosts, a MAC address is refused",
+			in: create("_all", ifacegen.InterfaceCreateRequest{
+				MACAddress: "52:54:00:aa:bb:cc",
+			}),
+			agents: two,
+			want:   refused("mac_address", "_all"),
+		},
+		{
+			name: "when _all is two hosts, an update is refused too",
+			in: ifacegen.UpdateRequest{
+				Hostname: "_all", Name: "eth0",
+				Body: ifacegen.InterfaceUpdateRequest{Addresses: addresses},
+			},
+			agents: two,
+			want:   refused("addresses", "_all"),
+		},
+		{
+			name: "when _all is two hosts, DHCP is valid",
+			in:   create("_all", ifacegen.InterfaceCreateRequest{DHCP4: true}), agents: two,
+		},
+		{
+			name: "when a label is one host, an address is valid",
+			in:   create("group:web", address), agents: two,
+		},
+		{
+			name: "when a label is a host and a drained one, it is refused",
+			in:   create("group:web", address),
+			agents: []job.AgentInfo{
+				agent("m-1", web, types.AgentReady), agent("m-2", web, types.AgentDraining),
+			},
+			want: refused("addresses", "group:web"),
+		},
+		{
+			name: "when a label is a host and a cordoned one, it is refused",
+			in:   create("group:web", address),
+			agents: []job.AgentInfo{
+				agent("m-1", web, types.AgentReady), agent("m-2", web, types.AgentCordoned),
+			},
+			want: refused("addresses", "group:web"),
+		},
+		{
+			name: "when the agents cannot be listed, an address for more hosts is refused",
+			in:   create("_all", address), listErr: errBoom,
+			want: "Body.addresses: the controller could not count the hosts of the target: " +
+				"try again (rule one_host)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
+			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr).AnyTimes()
+			controller.ExportRegisterTargetValidator(jobs)
+
+			got, _ := validation.Struct(context.Background(), tc.in)
+			s.Equal(tc.want, got)
 		})
 	}
 }

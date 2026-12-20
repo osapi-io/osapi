@@ -222,12 +222,12 @@ The fields of each type are the properties of its schema in the API's spec.
 | Field         | Type            | Description                                                                                                                            |
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
-| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24.                                                                          |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a target of one host, not _all or a label of more hosts.        |
 | `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
 | `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
 | `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |
 | `Gateway6`    | `string`        | The IPv6 default gateway.                                                                                                              |
-| `MACAddress`  | `string`        | The MAC address to set.                                                                                                                |
+| `MACAddress`  | `string`        | The MAC address to set. It needs a target of one host, not _all or a label of more hosts.                                              |
 | `MTU`         | `int`           | The MTU, from 68 to 9000.                                                                                                              |
 | `RescueAfter` | `string`        | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
 | `Type`        | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                                                                   |
@@ -279,12 +279,12 @@ A `string`, one of `ethernet`, `dummy`.
 | Field         | Type            | Description                                                                                                                            |
 | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `Name`        | `string`        | The name of the path. The interface, such as eth0, or a fact such as @fact.interface.primary.                                          |
-| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24.                                                                          |
+| `Addresses`   | `[]string`      | The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a target of one host, not _all or a label of more hosts.        |
 | `DHCP4`       | `bool`          | Take an IPv4 address from DHCP.                                                                                                        |
 | `DHCP6`       | `bool`          | Take an IPv6 address from DHCP.                                                                                                        |
 | `Gateway4`    | `string`        | The IPv4 default gateway.                                                                                                              |
 | `Gateway6`    | `string`        | The IPv6 default gateway.                                                                                                              |
-| `MACAddress`  | `string`        | The MAC address to set.                                                                                                                |
+| `MACAddress`  | `string`        | The MAC address to set. It needs a target of one host, not _all or a label of more hosts.                                              |
 | `MTU`         | `int`           | The MTU, from 68 to 9000.                                                                                                              |
 | `RescueAfter` | `string`        | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty. |
 | `Type`        | `InterfaceType` | InterfaceType is the type of a network interface that osapi manages.                                                                   |

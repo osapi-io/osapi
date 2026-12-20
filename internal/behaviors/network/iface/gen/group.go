@@ -83,11 +83,11 @@ type InterfaceCreateRequest struct {
 	Type        types.InterfaceType `doc:"The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes" json:"type,omitempty" validate:"omitempty,enum"`
 	DHCP4       bool                `doc:"Take an IPv4 address from DHCP" json:"dhcp4,omitempty" validate:"omitempty"`
 	DHCP6       bool                `doc:"Take an IPv6 address from DHCP" json:"dhcp6,omitempty" validate:"omitempty"`
-	Addresses   []string            `doc:"The static addresses, in CIDR notation, such as 192.0.2.5/24" json:"addresses,omitempty" validate:"omitempty,max=16,dive,cidr"`
+	Addresses   []string            `doc:"The static addresses, in CIDR notation, such as 192.0.2.5/24" json:"addresses,omitempty" validate:"omitempty,max=16,one_host,dive,cidr"`
 	Gateway4    string              `doc:"The IPv4 default gateway" json:"gateway4,omitempty" validate:"omitempty,ipv4"`
 	Gateway6    string              `doc:"The IPv6 default gateway" json:"gateway6,omitempty" validate:"omitempty,ipv6"`
 	MTU         int                 `doc:"The MTU, from 68 to 9000" json:"mtu,omitempty" validate:"omitempty,min=68,max=9000"`
-	MACAddress  string              `doc:"The MAC address to set" json:"mac_address,omitempty" validate:"omitempty,mac_address"`
+	MACAddress  string              `doc:"The MAC address to set" json:"mac_address,omitempty" validate:"omitempty,mac_address,one_host"`
 	WakeOnLAN   bool                `doc:"Turn on wake-on-LAN" json:"wakeonlan,omitempty" validate:"omitempty"`
 	RescueAfter string              `doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty" json:"rescue_after,omitempty" validate:"omitempty,rescue_after"`
 }
@@ -128,11 +128,11 @@ type InterfaceUpdateRequest struct {
 	Type        types.InterfaceType `doc:"The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes" json:"type,omitempty" validate:"omitempty,enum"`
 	DHCP4       bool                `doc:"Take an IPv4 address from DHCP" json:"dhcp4,omitempty" validate:"omitempty"`
 	DHCP6       bool                `doc:"Take an IPv6 address from DHCP" json:"dhcp6,omitempty" validate:"omitempty"`
-	Addresses   []string            `doc:"The static addresses, in CIDR notation, such as 192.0.2.5/24" json:"addresses,omitempty" validate:"omitempty,max=16,dive,cidr"`
+	Addresses   []string            `doc:"The static addresses, in CIDR notation, such as 192.0.2.5/24" json:"addresses,omitempty" validate:"omitempty,max=16,one_host,dive,cidr"`
 	Gateway4    string              `doc:"The IPv4 default gateway" json:"gateway4,omitempty" validate:"omitempty,ipv4"`
 	Gateway6    string              `doc:"The IPv6 default gateway" json:"gateway6,omitempty" validate:"omitempty,ipv6"`
 	MTU         int                 `doc:"The MTU, from 68 to 9000" json:"mtu,omitempty" validate:"omitempty,min=68,max=9000"`
-	MACAddress  string              `doc:"The MAC address to set" json:"mac_address,omitempty" validate:"omitempty,mac_address"`
+	MACAddress  string              `doc:"The MAC address to set" json:"mac_address,omitempty" validate:"omitempty,mac_address,one_host"`
 	WakeOnLAN   bool                `doc:"Turn on wake-on-LAN" json:"wakeonlan,omitempty" validate:"omitempty"`
 	RescueAfter string              `doc:"How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty" json:"rescue_after,omitempty" validate:"omitempty,rescue_after"`
 }
