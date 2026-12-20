@@ -282,10 +282,10 @@ func (s *CertRotationPublicTestSuite) TestPreviousKey() {
 				pub, priv, err := ed25519.GenerateKey(rand.Reader)
 				s.Require().NoError(err)
 				s.keys.SetPreviousControllerPublicKey(pub)
-				s.record(pki.CertRecord{Serial: 5, Name: "nats", Current: []byte("x")}, priv)
+				s.record(pki.CertRecord{Serial: 5, Name: "nats", Current: s.next}, priv)
 				got, err := s.rotation(true).Status(context.Background())
 				s.Require().NoError(err)
-				s.Equal(pki.CertFingerprint([]byte("x")), got.Current)
+				s.Equal(pki.CertFingerprint(s.next), got.Current)
 			},
 		},
 	}
@@ -815,7 +815,7 @@ func (s *CertRotationPublicTestSuite) TestEarlierRecord() {
 			// A controller that started again.
 			r := s.rotation(true)
 			s.record(pki.CertRecord{
-				Serial: 3, Name: "nats", Current: []byte("old"), Next: []byte("old next"),
+				Serial: 3, Name: "nats", Current: s.next, Next: s.served,
 				StartedAt: s.now.Format(time.RFC3339Nano), Switch: pki.SwitchTrusted,
 			}, s.keys.PrivateKey())
 
