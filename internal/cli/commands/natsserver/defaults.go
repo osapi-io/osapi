@@ -22,6 +22,10 @@ package natsserver
 
 import "github.com/osapi-io/osapi/internal/config"
 
+// storageFile is the storage of each stream and bucket of the defaults: on
+// disk.
+const storageFile = "file"
+
 // Defaults are the defaults of the nats section of the config, which nats
 // start owns: the embedded server, and the names, limits and storage of each
 // stream and bucket that osapi makes. osapi config default get prints them.
@@ -46,34 +50,34 @@ var Defaults = config.NATS{
 	},
 	Stream: config.NATSStream{
 		Name: "JOBS", Subjects: "jobs.>", MaxAge: "24h", MaxMsgs: 10000,
-		Storage: "file", Discard: "old",
+		Storage: storageFile, Discard: "old",
 	},
 	KV: config.NATSKV{
-		Bucket: "job-queue", TTL: "1h", MaxBytes: 536870912, Storage: "file",
+		Bucket: "job-queue", TTL: "1h", MaxBytes: 536870912, Storage: storageFile,
 	},
-	DLQ: config.NATSDLQ{MaxAge: "168h", MaxMsgs: 1000, Storage: "file"},
+	DLQ: config.NATSDLQ{MaxAge: "168h", MaxMsgs: 1000, Storage: storageFile},
 	Audit: config.NATSAudit{
 		Stream: "AUDIT", Subject: "audit", MaxAge: "720h", MaxBytes: 52428800,
-		Storage: "file",
+		Storage: storageFile,
 	},
 	Registry: config.NATSRegistry{
 		Bucket:  "agent-registry",
 		TTL:     "30s",
-		Storage: "file",
+		Storage: storageFile,
 	},
-	Facts: config.NATSFacts{Bucket: "agent-facts", TTL: "5m", Storage: "file"},
-	State: config.NATSState{Bucket: "agent-state", Storage: "file"},
+	Facts: config.NATSFacts{Bucket: "agent-facts", TTL: "5m", Storage: storageFile},
+	State: config.NATSState{Bucket: "agent-state", Storage: storageFile},
 	Objects: config.NATSObjects{
 		Bucket: "file-objects",
 		// 1 GiB. JetStream stores at most 75% of the free disk of store_dir, and
 		// refuses a bucket that is larger: 10 GiB did not start on a host with
 		// 13 GB free (osapi-io/osapi#1989).
 		MaxBytes: 1073741824,
-		Storage:  "file",
+		Storage:  storageFile,
 	},
-	FileState:  config.NATSFileState{Bucket: "file-state", Storage: "file"},
-	Secrets:    config.NATSSecrets{Bucket: "secrets", History: 10, Storage: "file"},
-	Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment", Storage: "file"},
-	Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: "file"},
-	Cluster:    config.NATSCluster{Bucket: "cluster", Storage: "file"},
+	FileState:  config.NATSFileState{Bucket: "file-state", Storage: storageFile},
+	Secrets:    config.NATSSecrets{Bucket: "secrets", History: 10, Storage: storageFile},
+	Enrollment: config.NATSEnrollment{Bucket: "agent-enrollment", Storage: storageFile},
+	Reconcile:  config.NATSReconcile{Bucket: "reconcile", Storage: storageFile},
+	Cluster:    config.NATSCluster{Bucket: "cluster", Storage: storageFile},
 }
