@@ -21,10 +21,12 @@
 package controllercmd_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -42,6 +44,8 @@ type MethodsPublicTestSuite struct {
 
 // result is what Start made, and what its cleanup did.
 type result struct {
+	// log is what the start logged.
+	log string
 	// cfg is the config of the row.
 	cfg     config.Config
 	n       int
@@ -62,6 +66,16 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		newErr       error
 		validateFunc func(got result)
 	}{
+		{
+			name: "when the file has a key that osapi does not have, it warns of the key and starts",
+			validateFunc: func(got result) {
+				s.Require().NoError(got.err)
+				s.Equal(1, got.n)
+				s.Contains(got.log, "level=WARN")
+				s.Contains(got.log, "key=agent.nosuchkey")
+				s.Contains(got.log, "fix=\"Correct the name of the key, or remove it.")
+			},
+		},
 		{
 			name:       "when the metrics server makes its certificate, the controller keeps its audit entry",
 			metrics:    true,
@@ -134,10 +148,14 @@ func (s *MethodsPublicTestSuite) TestStart() {
 					KeyFile:  "/no/such.key",
 				}
 			}
+			var log bytes.Buffer
+			file := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			s.Require().NoError(os.WriteFile(file, []byte("agent:\n  nosuchkey: 1\n"), 0o600))
 			d := controllercmd.Deps{
-				Config:  cfg,
-				Logger:  slog.New(slog.DiscardHandler),
-				Version: "v1.2.3",
+				Config:     cfg,
+				ConfigFile: file,
+				Logger:     slog.New(slog.NewTextHandler(&log, nil)),
+				Version:    "v1.2.3",
 				Tracer: func(context.Context, string) (func(context.Context) error, error) {
 					return func(context.Context) error { stopped = true; return nil }, tc.tracerErr
 				},
@@ -155,6 +173,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 
 			r, err := controllercmd.Start(context.Background(), d)
 			tc.validateFunc(result{
+				log:     log.String(),
 				cfg:     cfg,
 				n:       len(r.Components),
 				opts:    opts,

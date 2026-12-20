@@ -27,12 +27,14 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
-// Start checks the host, starts the tracer, sets the namespace of the job
-// subjects, then makes the components. The tracer stops after them.
+// Start checks the host, warns of each key of the file that osapi does not
+// have, starts the tracer, sets the namespace of the job subjects, then makes
+// the components. The tracer stops after them.
 func Start(
 	ctx context.Context,
 	d Deps,
@@ -53,6 +55,7 @@ func Start(
 		slog.Int("agent.max_jobs", a.MaxJobs),
 		slog.String("agent.consumer.name", a.Consumer.Name),
 	)
+	config.WarnUnknown(d.Logger, d.ConfigFile)
 
 	stop, err := d.Tracer(ctx, "osapi-agent")
 	if err != nil {

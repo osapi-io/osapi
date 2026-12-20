@@ -21,10 +21,12 @@
 package natsserver_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -49,6 +51,8 @@ type MethodsPublicTestSuite struct {
 // error of Start, the version of the loops, the service of the tracer,
 // the spans that reached it, and whether it stopped.
 type startResult struct {
+	// log is what the start logged.
+	log string
 	// cfg is the config of the row.
 	cfg     config.Config
 	n       int
@@ -73,6 +77,16 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		tracerErr    error
 		validateFunc func(r startResult)
 	}{
+		{
+			name: "when the file has a key that osapi does not have, it warns of the key and starts",
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal(1, r.n)
+				s.Contains(r.log, "level=WARN")
+				s.Contains(r.log, "key=agent.nosuchkey")
+				s.Contains(r.log, "fix=\"Correct the name of the key, or remove it.")
+			},
+		},
 		{
 			name:           "when the metrics server is on and its certificate does not load, it is the error",
 			metrics:        true,
@@ -183,10 +197,14 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			defer otel.SetTracerProvider(previous)
 			var service string
 			var stopped bool
+			var log bytes.Buffer
+			file := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			s.Require().NoError(os.WriteFile(file, []byte("agent:\n  nosuchkey: 1\n"), 0o600))
 			d := natsserver.Deps{
-				Config:  cfg,
-				Logger:  slog.New(slog.DiscardHandler),
-				Version: "v1.2.3",
+				Config:     cfg,
+				ConfigFile: file,
+				Logger:     slog.New(slog.NewTextHandler(&log, nil)),
+				Version:    "v1.2.3",
 				Tracer: func(_ context.Context, name string) (func(context.Context) error, error) {
 					service = name
 					otel.SetTracerProvider(
@@ -210,6 +228,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 
 			r, err := natsserver.Start(context.Background(), d)
 			tc.validateFunc(startResult{
+				log: log.String(),
 				cfg: cfg, n: len(r.Components), version: version, err: err, service: service,
 				spans: spans, stopped: &stopped,
 				cleanup: func() { r.Cleanup(context.Background()) },
