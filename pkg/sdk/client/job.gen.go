@@ -127,7 +127,9 @@ type JobRetryInput struct {
 // Retry is the operation RetryJobByID: retry a job.
 //
 // Create a new job using the same operation data as an existing job. The
-// original job is preserved. Returns the new job ID.
+// original job is preserved. Returns the new job ID. The token also needs the
+// permission of the operation, such as `service:execute` for a job that
+// restarted a service.
 //
 // It sends POST /api/job/{id}/retry, and needs the permission job:write.
 func (s *JobService) Retry(

@@ -281,7 +281,7 @@ export const getRetryJobByIDUrl = (id: string,) => {
 }
 
 /**
- * Create a new job using the same operation data as an existing job. The original job is preserved. Returns the new job ID.
+ * Create a new job using the same operation data as an existing job. The original job is preserved. Returns the new job ID. The token also needs the permission of the operation, such as `service:execute` for a job that restarted a service.
  * @summary Retry a job
  */
 export const retryJobByID = async (id: string,

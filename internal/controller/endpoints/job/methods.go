@@ -81,12 +81,9 @@ func Get(
 	d Deps,
 	in GetInput,
 ) (DetailResponse, error) {
-	qj, err := d.Jobs.GetJobStatus(ctx, in.ID)
-	if apierr.IsMissing(err) || (err == nil && !authtoken.Sees(ctx, qj.Target)) {
-		return DetailResponse{}, endpoint.Errorf(ErrNotFound, "job %s not found", in.ID)
-	}
+	qj, err := visible(ctx, d, in.ID)
 	if err != nil {
-		return DetailResponse{}, endpoint.Internal("failed to get job", err)
+		return DetailResponse{}, err
 	}
 
 	out := summary(qj)
@@ -150,8 +147,8 @@ func Delete(
 	return struct{}{}, nil
 }
 
-// Retry sends a new job with the operation of an old one. The old job
-// stays.
+// Retry sends a new job with the operation of an old one, when the token may
+// send that operation itself. The old job stays.
 func Retry(
 	ctx context.Context,
 	d Deps,
@@ -169,21 +166,31 @@ func Retry(
 	}
 
 	// A job outside the scope of the token does not exist for it.
-	old, err := visible(ctx, d, in.ID)
+	qj, err := visible(ctx, d, in.ID)
 	if err != nil {
 		return CreateJobResponse{}, err
 	}
-	if err := recheck(ctx, old, target); err != nil {
+	if qj.Operation == nil {
+		return CreateJobResponse{}, endpoint.Errorf(ErrNoOperation,
+			"job %s has no operation data to run again", in.ID)
+	}
+	op, _ := qj.Operation["type"].(string)
+	b, m := operationMethod(op)
+	if m == nil {
+		return CreateJobResponse{}, endpoint.Errorf(ErrNotPermitted,
+			"job %s runs %q, which is not an operation that a token can send", in.ID, op)
+	}
+	if perm := b.Permission(m.PermissionVerb()); !authtoken.Granted(ctx, perm) {
+		return CreateJobResponse{}, endpoint.Errorf(ErrNotPermitted,
+			"Insufficient permissions. Job %s runs %s, which needs %s", in.ID, op, perm)
+	}
+	if err := recheck(ctx, qj, m, target); err != nil {
 		return CreateJobResponse{}, err
 	}
 
 	result, err := d.Jobs.RetryJob(ctx, in.ID, in.Body.TargetHostname)
 	if apierr.IsMissing(err) {
 		return CreateJobResponse{}, endpoint.Errorf(ErrNotFound, "job %s not found", in.ID)
-	}
-	if errors.Is(err, job.ErrNoOperationData) {
-		return CreateJobResponse{}, endpoint.Errorf(ErrNoOperation,
-			"job %s has no operation data to run again", in.ID)
 	}
 	if errors.Is(err, job.ErrSealedJob) {
 		return CreateJobResponse{}, endpoint.Errorf(ErrSealed,
@@ -219,24 +226,37 @@ func visible(
 	return qj, nil
 }
 
-// recheck holds the input of old to the rules of its method again, now for
+// operationMethod is the method that op names, such as sysctl set for
+// behavior.sysctl.set, with its behavior. The method is nil when op names none
+// of a registered behavior.
+func operationMethod(
+	op string,
+) (*behavior.Behavior, *behavior.Method) {
+	rest, ok := strings.CutPrefix(op, job.CategoryBehavior+".")
+	name, method, _ := strings.Cut(rest, ".")
+	b := behavior.Lookup(name)
+	if !ok || b == nil {
+		return nil, nil
+	}
+
+	return b, b.Method(method)
+}
+
+// recheck holds the input of old to the rules of its method m again, now for
 // target: the body of a retry has no input, and a rule such as free_hostname
-// can refuse now what it passed then. A sealed job and a job that is not a
-// method of a behavior are for RetryJob to answer.
+// can refuse now what it passed then. A sealed job is for RetryJob to answer.
 func recheck(
 	ctx context.Context,
 	old *job.QueuedJob,
+	m *behavior.Method,
 	target string,
 ) error {
-	kind, _ := old.Operation["type"].(string)
-	name, method, _ := strings.Cut(strings.TrimPrefix(kind, job.CategoryBehavior+"."), ".")
-	b := behavior.Lookup(name)
-	if _, sealed := old.Operation["sealed_keys"]; sealed || b == nil || b.Method(method) == nil {
+	if _, sealed := old.Operation["sealed_keys"]; sealed {
 		return nil
 	}
 	//nolint:errcheck // the data is JSON that the job stored
 	data, _ := json.Marshal(old.Operation["data"])
-	if err := b.Method(method).Check(validation.WithTarget(ctx, target), data); err != nil {
+	if err := m.Check(validation.WithTarget(ctx, target), data); err != nil {
 		return endpoint.Errorf(behavior.ErrInvalid, "job %s: %s", old.ID, err)
 	}
 

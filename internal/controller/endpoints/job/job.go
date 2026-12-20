@@ -42,6 +42,9 @@ var (
 	ErrSealed = errors.New("job holds sealed secrets")
 	// ErrOutOfScope is a retry to a target outside the token's target scope.
 	ErrOutOfScope = errors.New("target is outside the token's target scope")
+	// ErrNotPermitted is a retry of an operation that the token does not have
+	// the permission of, or that no token can send.
+	ErrNotPermitted = errors.New("the token does not have the permission of the operation")
 )
 
 // retryInvalid is the description of the 400 of a retry.
@@ -148,7 +151,9 @@ var Group = endpoint.Register(endpoint.Define(
 		ID("RetryJobByID").
 		Describe("Retry a job").
 		Explain("Create a new job using the same operation data as an existing job. "+
-			"The original job is preserved. Returns the new job ID.").
+			"The original job is preserved. Returns the new job ID. The token also needs "+
+			"the permission of the operation, such as `service:execute` for a job that "+
+			"restarted a service.").
 		Returns("The retry job was created successfully.").
 		Status(http.StatusCreated).
 		Location("job_id").
@@ -156,7 +161,9 @@ var Group = endpoint.Register(endpoint.Define(
 			"The new job has the same operation as the old job, on the same queue. The\n"+
 				"original job stays in the history. Its timeline gets a `retried` event that\n"+
 				"links to the new job. A job with secrets cannot run again, because its secrets\n"+
-				"are sealed to its own ID: send the request again.").
+				"are sealed to its own ID: send the request again. The token also needs the\n"+
+				"permission of the operation, such as `service:execute` for a job that\n"+
+				"restarted a service.").
 		Example("--id 550e8400-e29b-41d4-a716-446655440000").
 		Prints(sampleRetry).
 		Check("client job get", "--id {out.job_id}", "id", "{out.job_id}").
@@ -166,7 +173,11 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Invalid(ErrNoOperation, retryInvalid),
 			endpoint.Invalid(behavior.ErrInvalid, retryInvalid),
 			endpoint.Forbidden(ErrOutOfScope,
-				"Insufficient permissions, or a target outside the token's target scope."),
+				"The token does not have job:write or the permission of the job's operation, "+
+					"or the target is outside its target scope."),
+			endpoint.Forbidden(ErrNotPermitted,
+				"The token does not have job:write or the permission of the job's operation, "+
+					"or the target is outside its target scope."),
 			endpoint.Conflict(ErrSealed,
 				"The job holds secrets sealed to its own ID. Send the request again instead."),
 		),

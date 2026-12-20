@@ -39,7 +39,8 @@ osapi client job retry --id <job> --json         # a new job with the same opera
 ```
 
 A dead letter stays in the stream until its max age (`nats.dlq.max_age`); retry
-makes a new job and leaves the dead letter as it was.
+makes a new job and leaves the dead letter as it was. A retry needs `job:write`
+and also the permission of the operation of the job, or it is `forbidden`.
 
 Start any component with `--debug` for its log, and read that log before you
 change the config.

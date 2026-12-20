@@ -514,7 +514,7 @@ paths:
       x-osapi-method: get
   /api/job/{id}/retry:
     post:
-      description: Create a new job using the same operation data as an existing job. The original job is preserved. Returns the new job ID.
+      description: Create a new job using the same operation data as an existing job. The original job is preserved. Returns the new job ID. The token also needs the permission of the operation, such as `service:execute` for a job that restarted a service.
       operationId: RetryJobByID
       parameters:
         - description: UUID of the job to retry.
@@ -560,7 +560,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Insufficient permissions, or a target outside the token's target scope.
+          description: The token does not have job:write or the permission of the job's operation, or the target is outside its target scope.
         "404":
           content:
             application/json:
