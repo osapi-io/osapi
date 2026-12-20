@@ -252,6 +252,7 @@ var opDetail = map[string][]string{
 	"traces.read":       {"osapi.trace.id"},
 	"validate.target":   {targetAttr},
 	"validate.hostname": {targetAttr},
+	"validate.one_host": {targetAttr},
 	"target.resolve":    {targetAttr},
 }
 

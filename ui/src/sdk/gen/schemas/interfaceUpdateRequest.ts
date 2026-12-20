@@ -8,7 +8,7 @@ import type { InterfaceType } from './interfaceType';
 
 export interface InterfaceUpdateRequest {
   /**
-     * The static addresses, in CIDR notation, such as 192.0.2.5/24
+     * The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a target of one host, not _all or a label of more hosts.
      * @maxItems 16
      */
   addresses?: string[];
@@ -21,7 +21,7 @@ export interface InterfaceUpdateRequest {
   /** The IPv6 default gateway */
   gateway6?: string;
   /**
-     * The MAC address to set
+     * The MAC address to set. It needs a target of one host, not _all or a label of more hosts.
      * @pattern ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$
      */
   mac_address?: string;

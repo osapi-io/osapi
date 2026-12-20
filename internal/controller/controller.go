@@ -317,8 +317,8 @@ func (c *Controller) Vaults() *vault.Set {
 	return c.vaults
 }
 
-// registerTargetValidator lets the validation of a target look up the
-// agents that the job client knows.
+// registerTargetValidator lets the validation of a target, and of a value that
+// is for one host, look up the agents that the job client knows.
 func registerTargetValidator(
 	jobs jobclient.JobClient,
 ) {
@@ -343,6 +343,50 @@ func registerTargetValidator(
 			return targets, nil
 		},
 	)
+	validation.RegisterOneHostValidator(
+		func(ctx context.Context, target string) (string, error) {
+			return refuseManyHosts(ctx, jobs, target)
+		},
+	)
+}
+
+// refuseManyHosts says that target is more than one host, with their number,
+// or nothing when it is one. _any is one host.
+func refuseManyHosts(
+	ctx context.Context,
+	jobs jobclient.JobClient,
+	target string,
+) (string, error) {
+	if !job.IsBroadcastTarget(target) {
+		return "", nil
+	}
+	hosts, err := hostsOf(ctx, jobs, target)
+	if err != nil || len(hosts) < 2 {
+		return "", err
+	}
+
+	return fmt.Sprintf("the target %s is %d hosts, and a static address or a MAC address is "+
+		"for one host: send it to each host by its own name", target, len(hosts)), nil
+}
+
+// hostsOf is each host that target names, also a drained or a cordoned one:
+// its consumers stay, so it gets the job after its undrain.
+func hostsOf(
+	ctx context.Context,
+	jobs jobclient.JobClient,
+	target string,
+) ([]job.AgentInfo, error) {
+	agents, err := jobs.ListAgents(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list the agents of the target: %w", err)
+	}
+	for i := range agents {
+		if s := agents[i].State; s == types.AgentDraining || s == types.AgentCordoned {
+			agents[i].State = types.AgentReady
+		}
+	}
+
+	return job.Recipients(agents, target, target), nil
 }
 
 // registerHostnameValidator lets the validation of a new hostname look up the
@@ -380,18 +424,10 @@ func refuseHostname(
 ) (string, error) {
 	machines := []string{validation.ResolveTarget(ctx, target)}
 	if target == job.AnyHost || job.IsBroadcastTarget(target) {
-		agents, err := jobs.ListAgents(ctx)
+		hosts, err := hostsOf(ctx, jobs, target)
 		if err != nil {
-			return "", fmt.Errorf("list the agents to rename: %w", err)
+			return "", err
 		}
-		// The consumers of a drained host stay, so it gets the job after its
-		// undrain.
-		for i := range agents {
-			if s := agents[i].State; s == types.AgentDraining || s == types.AgentCordoned {
-				agents[i].State = types.AgentReady
-			}
-		}
-		hosts := job.Recipients(agents, target, target)
 		if len(hosts) > 1 && target != job.AnyHost {
 			return fmt.Sprintf("the target %s is %d hosts, and a hostname names one host: "+
 				"rename each host by its own name", target, len(hosts)), nil

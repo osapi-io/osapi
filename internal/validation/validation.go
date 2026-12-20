@@ -256,6 +256,9 @@ func init() {
 	// of the admitted machines.
 	register(instance.RegisterValidationCtx(tagFreeHostname, freeHostname))
 
+	// one_host passes until RegisterOneHostValidator gives it the agents.
+	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
+
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
@@ -473,6 +476,8 @@ func init() {
 	rule.RegisterLookup(tagFreeHostname, rule.Describe(
 		"It is not the hostname or the machine ID of a different admitted machine, online or "+
 			"offline, and the target is one host."))
+	rule.RegisterLookup(tagOneHost, rule.Describe(
+		"It needs a target of one host, not _all or a label of more hosts."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -660,6 +665,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			fe.Value())
 	},
 	tagFreeHostname: func(ctx context.Context, _ validator.FieldError) string {
+		return refusalOf(ctx)
+	},
+	tagOneHost: func(ctx context.Context, _ validator.FieldError) string {
 		return refusalOf(ctx)
 	},
 	"port_mapping": func(_ context.Context, fe validator.FieldError) string {

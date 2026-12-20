@@ -32,7 +32,11 @@ own:
   MTU, MAC and Wake-on-LAN of the named interface. `dhcp4` and `dhcp6` are
   `false` unless you give them, so the interface has only the addresses that you
   give. A gateway is a default route: Netplan deprecates `gateway4` and
-  `gateway6`.
+  `gateway6`. A static address and a MAC address are for one host. Thus osapi
+  refuses `--addresses` and `--mac-address` when the target is `_all`, or a
+  label, of more than one host, and the error has the number of hosts. It counts
+  a drained and a cordoned host too. `_any` is one host, and DHCP is valid for
+  many.
 - **Dummy interfaces**: `create` and `update` take `--type`, `ethernet` (the
   default) or `dummy`. An `ethernet` is an interface that the host has, and its
   config goes in the Netplan section that `netplan status` gives for it. A

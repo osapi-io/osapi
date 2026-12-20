@@ -15887,14 +15887,14 @@ components:
     InterfaceCreateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a target of one host, not _all or a label of more hosts.
           items:
             format: cidr
             type: string
           maxItems: 16
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,max=16,dive,cidr
+            validate: omitempty,max=16,one_host,dive,cidr
         dhcp4:
           description: Take an IPv4 address from DHCP
           type: boolean
@@ -15918,11 +15918,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,ipv6
         mac_address:
-          description: The MAC address to set
+          description: The MAC address to set. It needs a target of one host, not _all or a label of more hosts.
           pattern: ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,mac_address
+            validate: omitempty,mac_address,one_host
         mtu:
           description: The MTU, from 68 to 9000
           maximum: 9000
@@ -16078,14 +16078,14 @@ components:
     InterfaceUpdateRequest:
       properties:
         addresses:
-          description: The static addresses, in CIDR notation, such as 192.0.2.5/24
+          description: The static addresses, in CIDR notation, such as 192.0.2.5/24. It needs a target of one host, not _all or a label of more hosts.
           items:
             format: cidr
             type: string
           maxItems: 16
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,max=16,dive,cidr
+            validate: omitempty,max=16,one_host,dive,cidr
         dhcp4:
           description: Take an IPv4 address from DHCP
           type: boolean
@@ -16109,11 +16109,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,ipv6
         mac_address:
-          description: The MAC address to set
+          description: The MAC address to set. It needs a target of one host, not _all or a label of more hosts.
           pattern: ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,mac_address
+            validate: omitempty,mac_address,one_host
         mtu:
           description: The MTU, from 68 to 9000
           maximum: 9000
