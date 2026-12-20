@@ -97,6 +97,9 @@ type Record struct {
 	// record; PreviousFingerprint is that record's fingerprint.
 	Previous            types.AdmissionState `json:"previous,omitempty"`
 	PreviousFingerprint string               `json:"previous_fingerprint,omitempty"`
+	// Records are each record of the machine that Merge made this one from,
+	// by statePrecedence. They can have different hostnames.
+	Records []Record `json:"-"`
 }
 
 // List returns each machine's admission record, one per machine, in
@@ -219,7 +222,7 @@ func (w *Watcher) list(
 
 	records := make([]Record, 0, len(byMachine))
 	for _, rs := range byMachine {
-		records = append(records, merge(rs))
+		records = append(records, Merge(rs))
 	}
 	sort.Slice(records, func(a, b int) bool {
 		if records[a].Hostname != records[b].Hostname {
@@ -251,13 +254,13 @@ func (w *Watcher) get(
 		return Record{}, fmt.Errorf("%w: %s", ErrNotFound, machineID)
 	}
 
-	return merge(rs), nil
+	return Merge(rs), nil
 }
 
-// merge is a machine's record from all of its records: the first by
-// statePrecedence, and, when that one is pending, the state and the
-// fingerprint of the next.
-func merge(
+// Merge is a machine's record from rs, its records, of which there is at
+// least one: the first by statePrecedence, and, when that one is pending, the
+// state and the fingerprint of the next.
+func Merge(
 	rs []Record,
 ) Record {
 	sort.Slice(rs, func(a, b int) bool {
@@ -268,6 +271,7 @@ func merge(
 		r.Previous = rs[1].State
 		r.PreviousFingerprint = rs[1].Fingerprint
 	}
+	r.Records = rs
 
 	return r
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/pki/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
@@ -116,6 +117,7 @@ func (s *TLSPublicTestSuite) fleet() {
 func (s *TLSPublicTestSuite) TestTLSSections() {
 	tests := []struct {
 		name         string
+		scope        []string
 		deps         func() pkiEndpoint.Deps
 		in           pkiEndpoint.TLSListInput
 		setup        func()
@@ -166,6 +168,17 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 				s.Require().NoError(err)
 				s.Require().Equal(1, got.Total)
 				s.Equal(pkiEndpoint.ComponentNATS, got.Items[0].Component)
+			},
+		},
+		{
+			name:  "a scoped token gets and counts only the sections of its hosts",
+			scope: []string{"web-01"},
+			deps:  s.deps, setup: s.fleet,
+			validateFunc: func(got pkiEndpoint.TLSList, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal(1, got.Total)
+				s.Equal("web-01", got.Items[0].Hostname)
 			},
 		},
 		{
@@ -259,7 +272,8 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			tc.validateFunc(pkiEndpoint.TLSSections(context.Background(), tc.deps(), tc.in))
+			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			tc.validateFunc(pkiEndpoint.TLSSections(ctx, tc.deps(), tc.in))
 		})
 	}
 }
@@ -267,6 +281,7 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 func (s *TLSPublicTestSuite) TestTLSSection() {
 	tests := []struct {
 		name         string
+		scope        []string
 		in           pkiEndpoint.TLSGetInput
 		setup        func()
 		validateFunc func(pkiEndpoint.TLS, error)
@@ -294,6 +309,18 @@ func (s *TLSPublicTestSuite) TestTLSSection() {
 			},
 		},
 		{
+			name:  "an agent outside the scope of the token is not found",
+			scope: []string{"web-01"},
+			in: pkiEndpoint.TLSGetInput{
+				Component: pkiEndpoint.ComponentAgent,
+				Hostname:  "web-02",
+			},
+			setup: s.fleet,
+			validateFunc: func(_ pkiEndpoint.TLS, err error) {
+				s.ErrorIs(err, pkiEndpoint.ErrNoComponent)
+			},
+		},
+		{
 			name:  "a component that the host does not have is not found",
 			in:    pkiEndpoint.TLSGetInput{Component: pkiEndpoint.ComponentAgent},
 			setup: s.fleet,
@@ -316,7 +343,8 @@ func (s *TLSPublicTestSuite) TestTLSSection() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			tc.validateFunc(pkiEndpoint.TLSSection(context.Background(), s.deps(), tc.in))
+			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			tc.validateFunc(pkiEndpoint.TLSSection(ctx, s.deps(), tc.in))
 		})
 	}
 }

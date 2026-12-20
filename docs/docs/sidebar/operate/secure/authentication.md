@@ -109,20 +109,48 @@ a host. A retry of a job must name a target in the scope, because a retry
 without a target goes to `_any`. The audit log records the scope of the token
 with each entry, and the UI shows it on the Roles page and in each audit entry.
 
-The scope also limits what the token reads of the jobs, the traces and the audit
-log. The token sees a record only when the target of the record is in the scope:
+The scope also limits what the token reads of the jobs and of the hosts. The
+token sees a record only when the target of the record is in the scope:
 
 - A job: its target, such as `group:web.dev` or `web-01`.
 - An audit entry: the `{hostname}` of a `/api/node/{hostname}/` request. An
   entry of a request with no target, such as a read of the jobs, has no target.
 - A trace: each `osapi.target` that its spans record. The token sees the trace
   only when a span records a target, and each target is in the scope.
+- An agent, a certificate, a TLS section, a stale file deployment, a component
+  of the health status, and an agent that a key rotation waits for: the hostname
+  of its host. The certificates and the TLS sections of the controller have the
+  hostname of the controller.
+- An admission record: the hostname that the machine gave. A label of the scope
+  covers a machine only when its agent is in the registry. Thus a new machine
+  needs a scope that names its hostname.
 
 A record with no target, or with the target `_all` or `_any`, is hidden from a
 scoped token. A list leaves out each record that the token does not see, and its
 counts include only the records that the token sees. A get, a delete or a retry
 of a hidden record gets `404 Not Found`, the same as a record that does not
-exist. A token without targets sees each record.
+exist. An agent is different: its path names the host, so a get of an agent
+outside the scope gets `403 Forbidden`. A token without targets sees each
+record.
+
+A machine can have more than one admission record: an admitted machine can ask
+again with a different hostname. The token sees only the records in its scope.
+An admit, a reject or a delete changes each record of the machine, so each one
+must be in the scope. A revoke changes only the admitted record. If a record
+that the decision changes is outside the scope, the decision gets
+`404 Not Found`.
+
+The scope does not limit the reads of osapi itself. A token with the permission
+sees all of these:
+
+- The health status: the counts of the jobs, the streams and the stores. The
+  count of the agents is absent for a scoped token.
+- The reconcilers: the keys of their results can name hosts.
+- The cluster spec: it names each host of osapi.
+- The vaults: the targets of a vault can name hosts.
+
+To hide the reconcilers, the cluster spec and the vaults from a token, give it a
+list of permissions without `reconciler:read`, `cluster:read` and `secret:read`.
 
 ## Roles and permissions
 

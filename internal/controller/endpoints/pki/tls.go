@@ -28,6 +28,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -45,7 +46,8 @@ var now = time.Now
 
 // TLSSections is the TLS section of the controller, of the NATS server and
 // of each agent, or of those that the input names. Each section's
-// certificates are those of pki cert list, of its host and its component.
+// certificates are those of pki cert list, of its host and its component. A
+// scoped token gets only the sections of its hosts.
 func TLSSections(
 	ctx context.Context,
 	d Deps,
@@ -80,7 +82,8 @@ func TLSSections(
 	out := TLSList{Items: []TLS{}}
 	for _, s := range sections {
 		if (in.Hostname == "" || s.Hostname == in.Hostname) &&
-			(in.Component == "" || s.Component == in.Component) {
+			(in.Component == "" || s.Component == in.Component) &&
+			authtoken.Sees(ctx, s.Hostname) {
 			out.Items = append(out.Items, s)
 		}
 	}

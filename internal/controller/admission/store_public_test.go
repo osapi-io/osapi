@@ -306,6 +306,26 @@ func (s *StorePublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the machine asked again with a different hostname returns each record",
+			validateFunc: func() {
+				s.put(
+					admission.AcceptedKVPrefix+"m-ok",
+					admission.AcceptedAgent{MachineID: "m-ok", Hostname: "web-02"},
+				)
+				s.pending("m-ok", "web-01")
+
+				got, err := s.watcher.Get(context.Background(), "m-ok")
+
+				s.Require().NoError(err)
+				s.Equal("web-01", got.Hostname)
+				s.Require().Len(got.Records, 2)
+				s.Equal("web-01", got.Records[0].Hostname)
+				s.Equal(types.AdmissionPending, got.Records[0].State)
+				s.Equal("web-02", got.Records[1].Hostname)
+				s.Equal(types.AdmissionAdmitted, got.Records[1].State)
+			},
+		},
+		{
 			name: "when the machine has no record returns ErrNotFound",
 			validateFunc: func() {
 				_, err := s.watcher.Get(context.Background(), "m-none")

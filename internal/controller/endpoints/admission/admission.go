@@ -85,7 +85,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Get a machine's admission record", "").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
 		Prints(samplePending).
-		Errors(endpoint.NotFound(ErrNotFound, "No admission record for the machine.")),
+		Errors(endpoint.NotFound(ErrNotFound,
+			"No admission record for the machine, or none in the token's target scope.")),
 	endpoint.Post[AdmitInput, struct{}]("admit").
 		AdminOnly().
 		Fails("a machine ID over 255 characters", AdmitInput{MachineID: long, Body: AdmitRequest{Fingerprint: "SHA256:x"}}).
@@ -109,7 +110,10 @@ var Group = endpoint.Register(endpoint.Define(
 				"hostname.").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...").
 		Errors(
-			endpoint.NotFound(ErrNotFound, "No pending request from the machine."),
+			endpoint.NotFound(
+				ErrNotFound,
+				"No pending request from the machine, or a record of it is outside the token's target scope.",
+			),
 			endpoint.Conflict(ErrMismatch, admitConflict),
 			endpoint.Conflict(job.ErrHostnameHeld, admitConflict),
 		),
@@ -127,7 +131,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Returns("The machine is rejected.").
 		Command("Reject a pending machine", "").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --reason \"unknown host\"").
-		Errors(endpoint.NotFound(ErrNotFound, "No pending request from the machine.")),
+		Errors(endpoint.NotFound(
+			ErrNotFound,
+			"No pending request from the machine, or a record of it is outside the token's target scope.",
+		)),
 	endpoint.Post[MachineInput, struct{}]("revoke").
 		AdminOnly().
 		Fails("a machine ID over 255 characters", MachineInput{MachineID: long}).
@@ -143,7 +150,8 @@ var Group = endpoint.Register(endpoint.Define(
 			"The controller removes the key of the machine. Its responses and its\n"+
 				"registration stop verifying at once, so a target does not find it.").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
-		Errors(endpoint.NotFound(ErrNotFound, "No admitted machine with the ID.")),
+		Errors(endpoint.NotFound(ErrNotFound,
+			"No admitted machine with the ID, or it is outside the token's target scope.")),
 	endpoint.Delete[MachineInput, struct{}]("delete").
 		AdminOnly().
 		Fails("a machine ID over 255 characters", MachineInput{MachineID: long}).
@@ -160,7 +168,8 @@ var Group = endpoint.Register(endpoint.Define(
 				"revoke, it keeps no record, so a machine that asks again is new. Use it\n"+
 				"before a machine is rebuilt or removed.").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3").
-		Errors(endpoint.NotFound(ErrNotFound, "No record of the machine.")),
+		Errors(endpoint.NotFound(ErrNotFound,
+			"No record of the machine, or a record of it is outside the token's target scope.")),
 ))
 
 // long is a name over the 255 characters a name may have, for the inputs

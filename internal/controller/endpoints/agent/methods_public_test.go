@@ -33,6 +33,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/agent"
@@ -97,6 +98,7 @@ func (s *MethodsPublicTestSuite) TestFacts() {
 func (s *MethodsPublicTestSuite) TestList() {
 	tests := []struct {
 		name         string
+		scope        []string
 		setup        func()
 		validateFunc func(agent.ListAgentsResponse, error)
 	}{
@@ -116,6 +118,21 @@ func (s *MethodsPublicTestSuite) TestList() {
 					got.Items[1].State,
 					"an agent that reported no state is Ready",
 				)
+			},
+		},
+		{
+			name:  "when the token has a scope, only the agents of its hosts are listed and counted",
+			scope: []string{"server2"},
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{Hostname: "server1"}, {Hostname: "server2"},
+				}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, got.TotalItems)
+				s.Require().Len(got.Items, 1)
+				s.Equal("server2", got.Items[0].Hostname)
 			},
 		},
 		{
@@ -143,7 +160,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			tc.validateFunc(agent.List(s.ctx, s.deps(), agent.ListInput{}))
+			ctx := authtoken.WithTargets(s.ctx, tc.scope)
+			tc.validateFunc(agent.List(ctx, s.deps(), agent.ListInput{}))
 		})
 	}
 }

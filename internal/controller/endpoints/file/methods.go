@@ -28,11 +28,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -215,7 +217,7 @@ func Delete(
 // never stale, and a record without the object's SHA-256 is stale until the
 // next deploy writes it. A record is keyed by the machine ID of its host,
 // which a rename does not change, and the registry gives the hostname of
-// each machine now.
+// each machine now. A scoped token gets only the deploys on its hosts.
 func Stale(
 	ctx context.Context,
 	d Deps,
@@ -275,6 +277,9 @@ func Stale(
 	if err := nameHosts(ctx, d.Agents, stale); err != nil {
 		return StaleDeploymentsResponse{}, err
 	}
+	stale = slices.DeleteFunc(stale, func(s StaleDeployment) bool {
+		return !authtoken.Sees(ctx, s.Hostname)
+	})
 
 	return StaleDeploymentsResponse{Items: stale, TotalItems: len(stale)}, nil
 }

@@ -117,7 +117,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--component agent --hostname web-01").
 		Example("--component controller").
 		Prints(sampleTLS.Items[0]).
-		Errors(endpoint.NotFound(ErrNoComponent, "The host has no such component.")).
+		Errors(endpoint.NotFound(ErrNoComponent,
+			"The host has no such component, or it is outside the token's target scope.")).
 		Fails("a component that is not one", TLSGetInput{Component: "ui"}).
 		Fails("a hostname over 255 characters",
 			TLSGetInput{Component: ComponentAgent, Hostname: strings.Repeat("a", 256)}),
@@ -138,7 +139,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name api").
 		Example("--name agent-metrics --hostname web-01").
 		Prints(sampleCert).
-		Errors(endpoint.NotFound(ErrNotFound, "The host has no certificate with that name.")).
+		Errors(endpoint.NotFound(
+			ErrNotFound,
+			"The host has no certificate with that name, or it is outside the token's target scope.",
+		)).
 		Fails("a name over 64 characters", GetInput{Name: strings.Repeat("a", 65)}).
 		Fails("a hostname over 255 characters",
 			GetInput{Name: sampleCertName, Hostname: strings.Repeat("a", 256)}),

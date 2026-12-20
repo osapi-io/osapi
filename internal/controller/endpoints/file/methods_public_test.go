@@ -519,6 +519,7 @@ func (s *MethodsPublicTestSuite) TestStale() {
 	tests := []struct {
 		name         string
 		noStates     bool
+		scope        []string
 		setup        func()
 		validateFunc func(file.StaleDeploymentsResponse, error)
 	}{
@@ -698,6 +699,29 @@ func (s *MethodsPublicTestSuite) TestStale() {
 			},
 		},
 		{
+			name:  "when the token has a scope, only the deploys on its hosts are listed and counted",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.states.EXPECT().Keys(gomock.Any()).
+					Return([]string{key(id("1")), key(id("2")), key(id("3"))}, nil)
+				s.states.EXPECT().Get(gomock.Any(), gomock.Any()).
+					Return(entry{value: state("f", "/etc/a", "old", false)}, nil).Times(3)
+				s.objects.EXPECT().Info(gomock.Any(), "f").
+					Return(nil, jetstream.ErrObjectNotFound).Times(3)
+				// The registry has no agent of the third machine.
+				registry(
+					job.AgentInfo{MachineID: id("1"), Hostname: "web-01"},
+					job.AgentInfo{MachineID: id("2"), Hostname: "web-02"},
+				)
+			},
+			validateFunc: func(got file.StaleDeploymentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal(1, got.TotalItems)
+				s.Equal("web-01", got.Items[0].Hostname)
+			},
+		},
+		{
 			name:  "when the keys cannot be read, it is a 500",
 			setup: func() { s.states.EXPECT().Keys(gomock.Any()).Return(nil, errBoom) },
 			validateFunc: func(_ file.StaleDeploymentsResponse, err error) {
@@ -735,7 +759,8 @@ func (s *MethodsPublicTestSuite) TestStale() {
 			if tc.noStates {
 				d.States = nil
 			}
-			tc.validateFunc(file.Stale(context.Background(), d, file.StaleInput{}))
+			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			tc.validateFunc(file.Stale(ctx, d, file.StaleInput{}))
 		})
 	}
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	store "github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/admission"
@@ -118,6 +119,15 @@ func internal(err error) bool {
 	return errors.As(err, &e)
 }
 
+// renamed is a machine that is admitted as web-02 and asked again as web-01.
+var renamed = store.Merge([]store.Record{
+	{
+		MachineID: "m-1", Hostname: "web-02", Fingerprint: "SHA256:old",
+		State: types.AdmissionAdmitted,
+	},
+	{MachineID: "m-1", Hostname: "web-01", State: types.AdmissionPending},
+})
+
 func (s *MethodsPublicTestSuite) TestList() {
 	records := []store.Record{
 		{
@@ -186,6 +196,29 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Require().NoError(err)
 				s.Equal(1, got.TotalItems)
 				s.Equal("m-new", got.Items[0].MachineID)
+			},
+		},
+		{
+			name: "when the token has a scope returns and counts only the records of its hosts",
+			validateFunc: func() {
+				s.store.EXPECT().List(gomock.Any()).Return([]store.Record{
+					store.Merge([]store.Record{
+						{MachineID: "m-on", Hostname: "web-01", State: types.AdmissionAdmitted},
+					}),
+					renamed,
+				}, nil)
+				s.fleet()
+
+				got, err := admission.List(
+					authtoken.WithTargets(context.Background(), []string{"web-02"}),
+					s.deps(),
+					admission.ListInput{State: types.AdmissionAdmitted},
+				)
+
+				s.Require().NoError(err)
+				s.Require().Equal(1, got.TotalItems)
+				s.Equal("m-1", got.Items[0].MachineID)
+				s.Equal("web-02", got.Items[0].Hostname)
 			},
 		},
 		{
@@ -258,6 +291,56 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the scope has the host of the admitted record returns that record",
+			validateFunc: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil)
+				s.fleet()
+
+				got, err := admission.Get(
+					authtoken.WithTargets(context.Background(), []string{"web-02"}),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-1"},
+				)
+
+				s.Require().NoError(err)
+				s.Equal("web-02", got.Hostname)
+				s.Equal(types.AdmissionAdmitted, got.State)
+			},
+		},
+		{
+			name: "when the scope has the host of the request returns it without the record beside it",
+			validateFunc: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil)
+				s.fleet()
+
+				got, err := admission.Get(
+					authtoken.WithTargets(context.Background(), []string{"web-01"}),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-1"},
+				)
+
+				s.Require().NoError(err)
+				s.Equal("web-01", got.Hostname)
+				s.Equal(types.AdmissionPending, got.State)
+				s.Empty(got.Previous)
+				s.Empty(got.PreviousFingerprint)
+			},
+		},
+		{
+			name: "when no record of the machine has a host in the scope is not found",
+			validateFunc: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil)
+
+				_, err := admission.Get(
+					authtoken.WithTargets(context.Background(), []string{"web-03"}),
+					s.deps(),
+					admission.MachineInput{MachineID: "m-1"},
+				)
+
+				s.True(is(err, admission.ErrNotFound))
+			},
+		},
+		{
 			name: "when the machine has no record is not found",
 			validateFunc: func() {
 				s.store.EXPECT().Get(gomock.Any(), "m-x").Return(store.Record{}, store.ErrNotFound)
@@ -295,9 +378,9 @@ func (s *MethodsPublicTestSuite) TestGet() {
 }
 
 func (s *MethodsPublicTestSuite) TestDecisions() {
-	admit := func(d admission.Deps) error {
+	admit := func(ctx context.Context, d admission.Deps) error {
 		_, err := admission.Admit(
-			context.Background(),
+			ctx,
 			d,
 			admission.AdmitInput{
 				MachineID: "m-1",
@@ -306,9 +389,9 @@ func (s *MethodsPublicTestSuite) TestDecisions() {
 		)
 		return err
 	}
-	reject := func(d admission.Deps) error {
+	reject := func(ctx context.Context, d admission.Deps) error {
 		_, err := admission.Reject(
-			context.Background(),
+			ctx,
 			d,
 			admission.RejectInput{
 				MachineID: "m-1",
@@ -317,27 +400,37 @@ func (s *MethodsPublicTestSuite) TestDecisions() {
 		)
 		return err
 	}
-	revoke := func(d admission.Deps) error {
+	revoke := func(ctx context.Context, d admission.Deps) error {
 		_, err := admission.Revoke(
-			context.Background(),
+			ctx,
 			d,
 			admission.MachineInput{MachineID: "m-1"},
 		)
 		return err
 	}
-	del := func(d admission.Deps) error {
+	del := func(ctx context.Context, d admission.Deps) error {
 		_, err := admission.Delete(
-			context.Background(),
+			ctx,
 			d,
 			admission.MachineInput{MachineID: "m-1"},
 		)
 		return err
 	}
 
+	// web01 is a machine that is admitted as web-01 and asked again as web-01.
+	web01 := store.Merge([]store.Record{
+		{MachineID: "m-1", Hostname: "web-01", State: types.AdmissionAdmitted},
+		{MachineID: "m-1", Hostname: "web-01", State: types.AdmissionPending},
+	})
+	request := store.Merge([]store.Record{
+		{MachineID: "m-1", Hostname: "web-01", State: types.AdmissionPending},
+	})
+
 	tests := []struct {
 		name  string
+		scope []string
 		setup func()
-		call  func(admission.Deps) error
+		call  func(context.Context, admission.Deps) error
 		kind  error
 		code  int
 	}{
@@ -424,13 +517,142 @@ func (s *MethodsPublicTestSuite) TestDecisions() {
 			call:  del,
 			code:  500,
 		},
+		{
+			name:  "when the host of the machine is in the scope, admit acts on it",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil)
+				s.store.EXPECT().Admit(gomock.Any(), "m-1", "SHA256:ab").Return(nil)
+			},
+			call: admit,
+		},
+		{
+			name:  "when the host of the machine is outside the scope, admit is not found",
+			scope: []string{"web-02"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil) },
+			call:  admit,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the host of the machine is in the scope, reject acts on it",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil)
+				s.store.EXPECT().Reject(gomock.Any(), "m-1", "unknown").Return(nil)
+			},
+			call: reject,
+		},
+		{
+			name:  "when the host of the machine is outside the scope, reject is not found",
+			scope: []string{"web-02"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil) },
+			call:  reject,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the host of the machine is in the scope, revoke acts on it",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil)
+				s.store.EXPECT().Revoke(gomock.Any(), "m-1").Return(nil)
+			},
+			call: revoke,
+		},
+		{
+			name:  "when the host of the machine is outside the scope, revoke is not found",
+			scope: []string{"web-02"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil) },
+			call:  revoke,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the host of the machine is in the scope, delete acts on it",
+			scope: []string{"web-01"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil)
+				s.store.EXPECT().Delete(gomock.Any(), "m-1").Return(nil)
+			},
+			call: del,
+		},
+		{
+			name:  "when the host of the machine is outside the scope, delete is not found",
+			scope: []string{"web-02"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(web01, nil) },
+			call:  del,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the request and not of the admitted record, admit is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil) },
+			call:  admit,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the request and not of the admitted record, reject is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil) },
+			call:  reject,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the request and not of the admitted record, delete is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil) },
+			call:  del,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the admitted record and not of the request, delete is not found",
+			scope: []string{"web-02"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil) },
+			call:  del,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the request and not of the admitted record, revoke is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil) },
+			call:  revoke,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the scope has the host of the admitted record, revoke acts on it",
+			scope: []string{"web-02"},
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), "m-1").Return(renamed, nil)
+				s.store.EXPECT().Revoke(gomock.Any(), "m-1").Return(nil)
+			},
+			call: revoke,
+		},
+		{
+			name:  "when a scoped token revokes a machine that only asked is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(request, nil) },
+			call:  revoke,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when a scoped token names a machine with no record is not found",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(store.Record{}, store.ErrNotFound) },
+			call:  revoke,
+			kind:  admission.ErrNotFound,
+		},
+		{
+			name:  "when the record that the scope needs cannot be read is a 500",
+			scope: []string{"web-01"},
+			setup: func() { s.store.EXPECT().Get(gomock.Any(), "m-1").Return(store.Record{}, errors.New("kv down")) },
+			call:  revoke,
+			code:  500,
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			err := tc.call(s.deps())
+			err := tc.call(authtoken.WithTargets(context.Background(), tc.scope), s.deps())
 
 			switch {
 			case tc.kind != nil:

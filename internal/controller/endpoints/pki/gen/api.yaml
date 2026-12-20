@@ -513,7 +513,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The host has no certificate with that name.
+          description: The host has no certificate with that name, or it is outside the token's target scope.
         "500":
           content:
             application/json:
@@ -821,7 +821,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The host has no such component.
+          description: The host has no such component, or it is outside the token's target scope.
         "500":
           content:
             application/json:
