@@ -56,6 +56,20 @@ func (mr *MockKVMockRecorder) KVCreate(ctx, bucket, key, value any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "KVCreate", reflect.TypeOf((*MockKV)(nil).KVCreate), ctx, bucket, key, value)
 }
 
+// KVDeleteRevision mocks base method.
+func (m *MockKV) KVDeleteRevision(ctx context.Context, bucket, key string, revision uint64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "KVDeleteRevision", ctx, bucket, key, revision)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// KVDeleteRevision indicates an expected call of KVDeleteRevision.
+func (mr *MockKVMockRecorder) KVDeleteRevision(ctx, bucket, key, revision any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "KVDeleteRevision", reflect.TypeOf((*MockKV)(nil).KVDeleteRevision), ctx, bucket, key, revision)
+}
+
 // KVGet mocks base method.
 func (m *MockKV) KVGet(ctx context.Context, bucket, key string) (jetstream.KeyValueEntry, error) {
 	m.ctrl.T.Helper()

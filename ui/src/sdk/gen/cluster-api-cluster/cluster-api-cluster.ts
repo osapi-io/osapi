@@ -7,11 +7,87 @@
 import type {
   ClusterDetail,
   ClusterUpdateResult,
+  DeleteClusterParams,
   ErrorResponse,
   PutClusterBody
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
+
+export type deleteClusterResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteClusterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteClusterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteClusterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteClusterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteClusterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteClusterResponse503 = {
+  data: ErrorResponse
+  status: 503
+}
+
+export type deleteClusterResponseSuccess = (deleteClusterResponse204) & {
+  headers: Headers;
+};
+export type deleteClusterResponseError = (deleteClusterResponse400 | deleteClusterResponse401 | deleteClusterResponse403 | deleteClusterResponse409 | deleteClusterResponse500 | deleteClusterResponse503) & {
+  headers: Headers;
+};
+
+export type deleteClusterResponse = (deleteClusterResponseSuccess | deleteClusterResponseError)
+
+export const getDeleteClusterUrl = (params: DeleteClusterParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/cluster?${stringifiedParams}` : `/api/cluster`
+}
+
+/**
+ * Deletes the Cluster spec at the revision that the caller read. It removes nothing from a host: each host keeps osapi and its config, and the Cluster reconciler no longer changes it. The result of each host goes at the next resync of the reconciler, in an hour or less. An update after it names revision 0. To take osapi off a host, give its line remove in the spec instead.
+ * @summary Delete the Cluster spec
+ */
+export const deleteCluster = async (params: DeleteClusterParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteClusterResponse> => {
+
+  return apiFetch<deleteClusterResponse>(getDeleteClusterUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
 
 export type getClusterResponse200 = {
   data: ClusterDetail

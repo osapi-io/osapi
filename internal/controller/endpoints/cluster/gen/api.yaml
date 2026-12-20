@@ -217,6 +217,71 @@ info:
 openapi: 3.0.0
 paths:
   /api/cluster:
+    delete:
+      description: 'Deletes the Cluster spec at the revision that the caller read. It removes nothing from a host: each host keeps osapi and its config, and the Cluster reconciler no longer changes it. The result of each host goes at the next resync of the reconciler, in an hour or less. An update after it names revision 0. To take osapi off a host, give its line remove in the spec instead.'
+      operationId: DeleteCluster
+      parameters:
+        - description: The revision that the caller read. A different revision is 409.
+          in: query
+          name: revision
+          required: true
+          schema:
+            example: 3
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: required,min=1
+      responses:
+        "204":
+          description: The spec is deleted.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized - API key required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden - Insufficient permissions
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The spec changed after it was read, or there is none.
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: An error on the controller.
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The config names no bucket for the spec.
+      security:
+        - BearerAuth:
+            - cluster:write
+      summary: Delete the Cluster spec
+      tags:
+        - cluster
+      x-osapi-area: fleet
+      x-osapi-examples:
+        - doc: Delete the Cluster spec
+          input:
+            revision: 3
+      x-osapi-method: delete
     get:
       description: 'Returns the Cluster spec and its revision: each host of osapi, its roles, its labels and its enabled list, the version of osapi, and the config of each component. A controller with no spec returns revision 0 and no spec.'
       operationId: GetCluster

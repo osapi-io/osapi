@@ -202,8 +202,15 @@ a 409: get the spec again. Only an admin can update it.
 ```sh
 osapi client cluster get --json                                     # the spec and its revision
 osapi client cluster update --file cluster.yaml --revision 3 --json # the new revision
+osapi client cluster delete --revision 4 --json                     # no spec
 osapi client reconciler get --name cluster --json                   # the result of each host
 ```
+
+A delete removes nothing from a host: each host keeps osapi and its config, and
+the Cluster reconciler no longer changes it. The result of each host goes in an
+hour or less. The next `osapi cluster apply` writes a new spec, and the next
+update gives revision 0. Only an admin can delete the spec, and a different
+revision is a 409. To take osapi off a host, use `remove: true` instead.
 
 The Cluster reconciler runs `install update` on the agent of each host of the
 spec: its roles, its labels, its enabled list, and the binary of its platform.

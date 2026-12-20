@@ -288,6 +288,7 @@ type OperationID string
 // The values of OperationID.
 const (
 	OperationIDAdmitMachine             OperationID = "AdmitMachine"
+	OperationIDDeleteCluster            OperationID = "DeleteCluster"
 	OperationIDDeleteFileByName         OperationID = "DeleteFileByName"
 	OperationIDDeleteJobByID            OperationID = "DeleteJobByID"
 	OperationIDDeleteMachine            OperationID = "DeleteMachine"

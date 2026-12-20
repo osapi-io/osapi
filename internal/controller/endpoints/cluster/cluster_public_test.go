@@ -311,6 +311,46 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantCode:  http.StatusServiceUnavailable,
 			wantError: "the controller cannot read the machine ID of its host",
 		},
+		{
+			name:     "when an admin deletes the spec at the revision that it read, it is a 204",
+			method:   http.MethodDelete,
+			path:     "/api/cluster?revision=3",
+			token:    token(types.RoleAdmin),
+			setup:    func() { s.store.EXPECT().Delete(gomock.Any(), uint64(3)).Return(nil) },
+			wantCode: http.StatusNoContent,
+		},
+		{
+			name:   "when the spec to delete changed after the read, it is a 409",
+			method: http.MethodDelete,
+			path:   "/api/cluster?revision=3",
+			token:  token(types.RoleAdmin),
+			setup: func() {
+				s.store.EXPECT().Delete(gomock.Any(), uint64(3)).Return(clusterspec.ErrConflict)
+			},
+			wantCode: http.StatusConflict,
+		},
+		{
+			name:   "when a delete names no revision, it is a 400",
+			method: http.MethodDelete, path: "/api/cluster", token: token(types.RoleAdmin),
+			setup:    func() {},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "when an operator deletes the spec, it is a 403",
+			method:   http.MethodDelete,
+			path:     "/api/cluster?revision=3",
+			token:    token(types.RoleOperator),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
+		{
+			name:     "when automation deletes the spec, it is a 403",
+			method:   http.MethodDelete,
+			path:     "/api/cluster?revision=3",
+			token:    token(types.RoleAutomation),
+			setup:    func() {},
+			wantCode: http.StatusForbidden,
+		},
 	}
 
 	for _, tc := range tests {
@@ -349,6 +389,11 @@ func (s *ClusterPublicTestSuite) TestOff() {
 			method:   http.MethodPut,
 			wantCode: http.StatusServiceUnavailable,
 		},
+		{
+			name:     "when there is no bucket, a delete is a 503",
+			method:   http.MethodDelete,
+			wantCode: http.StatusServiceUnavailable,
+		},
 	}
 
 	for _, tc := range tests {
@@ -358,7 +403,7 @@ func (s *ClusterPublicTestSuite) TestOff() {
 			e := echo.New()
 			srv.Mount(e, gen.Routes(srv))
 			body, contentType := s.form(specYAML, "")
-			req := httptest.NewRequest(tc.method, "/api/cluster", body)
+			req := httptest.NewRequest(tc.method, "/api/cluster?revision=3", body)
 			req.Header.Set("Content-Type", contentType)
 			req.Header.Set("Authorization", "Bearer "+token(types.RoleAdmin))
 			rec := httptest.NewRecorder()

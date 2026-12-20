@@ -11,10 +11,11 @@ which the Cluster reconciler makes true on each host.
 
 ## Methods
 
-| Method                                   | Returns                          | Permission      | Description             |
-| ---------------------------------------- | -------------------------------- | --------------- | ----------------------- |
-| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`       | `cluster:read`  | Get the Cluster spec.   |
-| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]` | `cluster:write` | Write the Cluster spec. |
+| Method                                   | Returns                          | Permission      | Description              |
+| ---------------------------------------- | -------------------------------- | --------------- | ------------------------ |
+| [`Get(ctx)`](#get)                       | `*Response[ClusterDetail]`       | `cluster:read`  | Get the Cluster spec.    |
+| [`Delete(ctx, revision)`](#delete)       | `error`                          | `cluster:write` | Delete the Cluster spec. |
+| [`Update(ctx, revision, file)`](#update) | `*Response[ClusterUpdateResult]` | `cluster:write` | Write the Cluster spec.  |
 
 ### Get
 
@@ -38,6 +39,33 @@ Get the Cluster spec, `go run cluster.go get`:
 
 ```go
 resp, err := c.Cluster.Get(ctx)
+```
+
+### Delete
+
+```go
+func (s *ClusterService) Delete(
+	ctx context.Context,
+	revision int,
+) error
+```
+
+Delete the Cluster spec.
+
+Deletes the Cluster spec at the revision that the caller read. It removes
+nothing from a host: each host keeps osapi and its config, and the Cluster
+reconciler no longer changes it. The result of each host goes at the next resync
+of the reconciler, in an hour or less. An update after it names revision 0. To
+take osapi off a host, give its line remove in the spec instead.
+
+It sends `DELETE /api/cluster`, and needs the permission `cluster:write`.
+
+The examples of the method's definition:
+
+Delete the Cluster spec, `go run cluster.go delete`:
+
+```go
+err := c.Cluster.Delete(ctx, 3)
 ```
 
 ### Update

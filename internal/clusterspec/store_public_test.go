@@ -240,6 +240,46 @@ func (s *StorePublicTestSuite) TestPut() {
 	}
 }
 
+func (s *StorePublicTestSuite) TestDelete() {
+	tests := []struct {
+		name         string
+		err          error
+		validateFunc func(error)
+	}{
+		{
+			name: "when the spec is at the revision that was read, it goes",
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.Contains(s.span("cluster.delete"), attribute.Int64("osapi.cluster.revision", 3))
+			},
+		},
+		{
+			name: "when the spec changed after the read, it is ErrConflict",
+			err:  fmt.Errorf("delete: %w", jetstream.ErrKeyRevisionMismatch),
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrConflict)
+			},
+		},
+		{
+			name: "when the delete fails, it is the error",
+			err:  errors.New("no NATS"),
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "delete the Cluster spec: no NATS")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.kv.EXPECT().
+				KVDeleteRevision(gomock.Any(), "cluster", "spec", uint64(3)).
+				Return(tc.err)
+
+			tc.validateFunc(clusterspec.New(s.kv, "cluster").Delete(s.ctx, 3))
+		})
+	}
+}
+
 func TestStorePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(StorePublicTestSuite))
 }

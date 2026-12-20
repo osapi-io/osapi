@@ -132,9 +132,12 @@ func (s *CommandSmokeSuite) TestExamples() {
 				case natsCluster && strings.HasPrefix(c.path, "client pki nats"):
 					s.T().
 						Skip("reads the certificate of osapi's NATS server: the cluster mode has none")
-				case natsCluster && c.path == "client cluster update":
+				case natsCluster && c.path == "client cluster update",
+					natsCluster && c.path == "client cluster delete":
 					s.T().
 						Skip("names the host of osapi's NATS server: the cluster mode has none")
+				case deployment() && c.path == "client cluster delete":
+					s.T().Skip("deletes the Cluster spec of the deployment")
 				}
 				// A command that reads the files of a component on its host
 				// runs against a fixture server of the suite's own when the
@@ -536,6 +539,8 @@ func (f *fixtures) value(
 		f.once("cluster.yaml", f.clusterFile)
 
 		return f.made["cluster revision"]
+	case c.path == "client cluster delete" && v == "3":
+		return f.clusterRevision()
 	case v == "/etc/osapi/nats":
 		// Each kind of setup, such as operator, has a directory of its own:
 		// a create refuses a directory with a setup in it, and the update of
@@ -565,9 +570,9 @@ hosts:
 // path: the spec that the controller has, so the example changes nothing, or
 // clusterSpec when it has none. It makes the revision that it read as
 // "cluster revision", which the example names. A deployment with no spec
-// skips the example: the route has no delete, so the suite cannot remove
-// the spec that it writes. The suite's own server goes at the end, and its
-// Cluster reconciler is paused, so clusterSpec changes no host.
+// skips the example: its Cluster reconciler would make the spec true on the
+// hosts. The suite's own server goes at the end, and its Cluster reconciler is
+// paused, so clusterSpec changes no host.
 func (f *fixtures) clusterFile() string {
 	var resp struct {
 		Revision int             `json:"revision"`
@@ -576,7 +581,7 @@ func (f *fixtures) clusterFile() string {
 	f.json(&resp, "client", "cluster", "get")
 	if resp.Revision == 0 && deployment() {
 		f.s.T().
-			Skip("the deployment has no Cluster spec, and the suite cannot remove one that it writes")
+			Skip("the deployment has no Cluster spec, and one that the suite writes changes its hosts")
 	}
 	data := []byte(resp.Spec)
 	if resp.Revision == 0 {
@@ -591,6 +596,17 @@ func (f *fixtures) clusterFile() string {
 	f.made["cluster revision"] = strconv.Itoa(resp.Revision)
 
 	return path
+}
+
+// clusterRevision is the revision of the spec that the example of cluster update
+// wrote, which the example of cluster delete names.
+func (f *fixtures) clusterRevision() string {
+	var resp struct {
+		Revision int `json:"revision"`
+	}
+	f.json(&resp, "client", "cluster", "get")
+
+	return strconv.Itoa(resp.Revision)
 }
 
 // example is the words of an example of c with the suite's values, and what

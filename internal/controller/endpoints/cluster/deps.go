@@ -49,4 +49,5 @@ type Components interface {
 type Store interface {
 	Get(ctx context.Context) (clusterspec.Spec, uint64, error)
 	Put(ctx context.Context, spec clusterspec.Spec, read uint64) (uint64, error)
+	Delete(ctx context.Context, read uint64) error
 }

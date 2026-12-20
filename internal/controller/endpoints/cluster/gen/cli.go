@@ -48,9 +48,28 @@ var clusterUpdateCmd = &cobra.Command{
 	Use:   "update",
 }
 
+var clusterDeleteCmd = &cobra.Command{
+	Annotations: map[string]string{
+		reference.Permission: "cluster:write",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client cluster delete --revision 3\n\x1b[38;2;103;234;147m✓\x1b[0m cluster deleted\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the command prints:\n\n```json\n{\"name\":\"cluster\",\"result\":\"deleted\"}\n```",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client cluster delete --revision 3",
+	Long:    "It removes nothing from a host: each host keeps osapi and its config, and the\nCluster reconciler no longer changes it. A different revision is a conflict:\nread the spec again. The next osapi cluster apply writes a new spec. To take\nosapi off a host, give its line remove: true in the spec instead.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		revision, _ := cmd.Flags().GetInt("revision")
+
+		endpointcommand.Run(cmd, cluster.Group, "delete", cluster.DeleteInput{Revision: revision})
+	},
+	Short: "Delete the Cluster spec",
+	Use:   "delete",
+}
+
 func init() {
 	clusterUpdateCmd.Flags().Int("revision", 0, "The revision that the writer read, 0 when the controller has no spec. A different revision is 409")
 	clusterUpdateCmd.Flags().String("file", "", "Path to the local file with the spec, as YAML or JSON")
 	_ = clusterUpdateCmd.MarkFlagRequired("file")
-	clicommand.AddCommands(cluster.Group, clusterGetCmd, clusterUpdateCmd)
+	clusterDeleteCmd.Flags().Int("revision", 0, "The revision that the caller read. A different revision is 409")
+	_ = clusterDeleteCmd.MarkFlagRequired("revision")
+	clicommand.AddCommands(cluster.Group, clusterGetCmd, clusterUpdateCmd, clusterDeleteCmd)
 }

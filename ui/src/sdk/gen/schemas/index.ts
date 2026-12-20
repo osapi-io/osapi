@@ -80,6 +80,7 @@ export * from './cryptoReport';
 export * from './deadLetter';
 export * from './deadLetterList';
 export * from './deadLetterOperation';
+export * from './deleteClusterParams';
 export * from './directoryDeleteRequest';
 export * from './directoryDeleteResponse';
 export * from './directoryEntry';

@@ -1564,6 +1564,13 @@ const sidebar: SidebarsConfig = {
           items: [
             {
               type: "doc",
+              id: "gen/api/delete-cluster",
+              label: "Delete the Cluster spec",
+              className: "api-method delete",
+              key: "fleet-cluster-api-cluster-gen-api-delete-cluster",
+            },
+            {
+              type: "doc",
               id: "gen/api/get-cluster",
               label: "Get the Cluster spec",
               className: "api-method get",

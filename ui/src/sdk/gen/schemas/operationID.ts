@@ -13,6 +13,7 @@ export type OperationID = typeof OperationID[keyof typeof OperationID];
 
 export const OperationID = {
   AdmitMachine: 'AdmitMachine',
+  DeleteCluster: 'DeleteCluster',
   DeleteFileByName: 'DeleteFileByName',
   DeleteJobByID: 'DeleteJobByID',
   DeleteMachine: 'DeleteMachine',

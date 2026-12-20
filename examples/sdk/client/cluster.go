@@ -32,6 +32,7 @@ var examples = []struct {
 }{
 	{"get", "Get the Cluster spec", runGet},
 	{"update", "Write the Cluster spec", runUpdate},
+	{"delete", "Delete the Cluster spec", runDelete},
 }
 
 // runGet runs the example get: get the Cluster spec.
@@ -63,6 +64,19 @@ func runUpdate(
 	}
 
 	return show(resp.Data)
+}
+
+// runDelete runs the example delete: delete the Cluster spec.
+func runDelete(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	if err := c.Cluster.Delete(ctx, 3); err != nil {
+		return err
+	}
+	fmt.Println("done")
+
+	return nil
 }
 
 func main() {

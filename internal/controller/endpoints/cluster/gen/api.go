@@ -26,6 +26,12 @@ func Routes(
 			Permission: "cluster:write",
 			Handler:    server.Serve(s, cluster.Group, "update", cluster.Update, decodeUpdate),
 		},
+		{
+			Method:     http.MethodDelete,
+			Path:       "/api/cluster",
+			Permission: "cluster:write",
+			Handler:    server.Serve(s, cluster.Group, "delete", cluster.Delete, decodeDelete),
+		},
 	}
 }
 

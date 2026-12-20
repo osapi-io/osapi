@@ -17,16 +17,18 @@ The Cluster spec: the hosts of osapi and what each runs.
 | Description | The Cluster spec: the hosts of osapi and what each runs |
 | Area        | fleet                                                   |
 
-### Methods (2)
+### Methods (3)
 
-| NAME   | VERB | PATH         | PERMISSION    | OPERATION ID |
-| ------ | ---- | ------------ | ------------- | ------------ |
-| get    | GET  | /api/cluster | cluster:read  | GetCluster   |
-| update | PUT  | /api/cluster | cluster:write | PutCluster   |
+| NAME   | VERB   | PATH         | PERMISSION    | OPERATION ID  |
+| ------ | ------ | ------------ | ------------- | ------------- |
+| get    | GET    | /api/cluster | cluster:read  | GetCluster    |
+| update | PUT    | /api/cluster | cluster:write | PutCluster    |
+| delete | DELETE | /api/cluster | cluster:write | DeleteCluster |
 
-### Types (2)
+### Types (3)
 
 | NAME   | INPUT                                      | OUTPUT                              |
 | ------ | ------------------------------------------ | ----------------------------------- |
 | get    | GetInput                                   | Detail &#123; revision, spec &#125; |
 | update | UpdateInput &#123; revision, file\* &#125; | UpdateResult &#123; revision &#125; |
+| delete | DeleteInput &#123; revision\* &#125;       |                                     |

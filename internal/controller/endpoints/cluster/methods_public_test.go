@@ -280,6 +280,43 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 	}
 }
 
+func (s *MethodsPublicTestSuite) TestDelete() {
+	tests := []struct {
+		name  string
+		none  bool
+		setup func()
+		want  error
+	}{
+		{
+			name:  "when the spec is at the revision, it goes",
+			setup: func() { s.store.EXPECT().Delete(gomock.Any(), uint64(3)).Return(nil) },
+		},
+		{
+			name: "when the spec changed after the read, it is ErrConflict",
+			setup: func() {
+				s.store.EXPECT().Delete(gomock.Any(), uint64(3)).Return(clusterspec.ErrConflict)
+			},
+			want: clusterspec.ErrConflict,
+		},
+		{
+			name:  "when the controller has no bucket for the spec, it is ErrOff",
+			none:  true,
+			setup: func() {},
+			want:  cluster.ErrOff,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+
+			_, err := cluster.Delete(s.request, s.deps(tc.none), cluster.DeleteInput{Revision: 3})
+
+			s.ErrorIs(err, tc.want)
+		})
+	}
+}
+
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }
