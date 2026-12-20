@@ -23,6 +23,7 @@ package pki
 import (
 	"crypto/ecdh"
 	"crypto/ed25519"
+	"crypto/hpke"
 	"crypto/x509"
 )
 
@@ -56,4 +57,54 @@ func SetMarshalEncryptionKeyFn(
 func ResetEncryptionKeyFns() {
 	generateEncryptionKeyFn = generateEncryptionKey
 	marshalEncryptionKeyFn = x509.MarshalPKCS8PrivateKey
+}
+
+// baseSuites is the suite table before a test adds a row.
+var baseSuites = suites
+
+// AddSuite adds s to the suite table, so a test reads a record of a suite
+// that the table did not have before.
+func AddSuite(
+	s Suite,
+) {
+	suites = append(suites, s)
+}
+
+// ResetSuites restores the suite table.
+func ResetSuites() {
+	suites = baseSuites
+}
+
+// Hybrid is the row of the hybrid suite.
+func Hybrid() Suite {
+	return suites[0]
+}
+
+// MLDSAOnly is a suite of id that signs with ML-DSA-65 alone and seals with
+// ML-KEM-768 alone: a row that a later release can add.
+func MLDSAOnly(
+	id byte,
+) Suite {
+	return Suite{
+		ID:          id,
+		Name:        "mldsa",
+		Signs:       []SignPart{mldsa65Part},
+		KEM:         hpke.MLKEM768(),
+		KDF:         hpke.HKDFSHA256(),
+		EncSize:     1088,
+		KEMSeedSize: 64,
+		SealName:    "HPKE MLKEM768, then AES-256-GCM",
+	}
+}
+
+// BadSeed is a suite of id with an ML-DSA-65 part of a 16-byte seed, a size
+// that ML-DSA-65 refuses: a key of the suite has no public key and does not
+// sign.
+func BadSeed(
+	id byte,
+) Suite {
+	part := mldsa65Part
+	part.SeedSize = 16
+
+	return Suite{ID: id, Name: "bad-seed", Signs: []SignPart{part}}
 }

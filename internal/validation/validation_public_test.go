@@ -1663,6 +1663,32 @@ func (s *ValidationPublicTestSuite) TestSigningKey() {
 	})
 }
 
+func (s *ValidationPublicTestSuite) TestSuite() {
+	tests := []struct {
+		name         string
+		suite        string
+		wantContains string
+	}{
+		{name: "the hybrid suite passes", suite: "hybrid"},
+		{
+			name:         "a suite that the table does not have is refused",
+			suite:        "rsa",
+			wantContains: `unknown suite "rsa"`,
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			type crypto struct {
+				Suite string `validate:"omitempty,suite"`
+			}
+			errMsg, ok := validation.Struct(context.Background(), crypto{Suite: tt.suite})
+			s.Equal(tt.wantContains == "", ok)
+			s.Contains(errMsg, tt.wantContains)
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestAccountName() {
 	tests := []struct {
 		name         string

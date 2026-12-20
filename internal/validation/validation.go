@@ -40,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/facts"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/internal/wiring"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -558,6 +559,8 @@ func init() {
 	rule.Register("cert_fingerprint", rule.Pattern(certFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
+	rule.Register("suite", rule.Describe("It names a suite of the suite table: "+
+		strings.Join(pki.SuiteNames(), ", ")+"."))
 	// The limit of jsonmax is in the doc of the field.
 	rule.Register("jsonmax", rule.None)
 	// A pattern cannot say what these check: a target the controller
@@ -598,6 +601,13 @@ func init() {
 	// Problem of the type, such as cluster.Hosts, says what is.
 	register(instance.RegisterValidation("no_problem", func(fl validator.FieldLevel) bool {
 		return problemOf(fl.Field().Interface()) == ""
+	}))
+
+	// suite accepts the name of a suite of the suite table.
+	register(instance.RegisterValidation("suite", func(fl validator.FieldLevel) bool {
+		_, err := pki.SuiteByName(fl.Field().String())
+
+		return err == nil
 	}))
 
 	// signing_key rejects a JWT signing key shorter than MinSigningKeyLen,
@@ -817,6 +827,11 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	"no_problem": func(_ context.Context, fe validator.FieldError) string {
 		return problemOf(fe.Value())
+	},
+	"suite": func(_ context.Context, fe validator.FieldError) string {
+		_, err := pki.SuiteByName(fmt.Sprint(fe.Value()))
+
+		return err.Error()
 	},
 }
 
