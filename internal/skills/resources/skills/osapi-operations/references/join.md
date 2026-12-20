@@ -30,6 +30,18 @@ sudo osapi uninstall --json                   # stop and remove the services
 sudo osapi uninstall --purge --json           # also the config and the keys
 ```
 
+A machine with no SSH, such as a cloud machine at its first boot, gets osapi and
+joins with `install.sh` of the release. First read "Join a machine with no SSH"
+on the docs' page
+[Operate → Join hosts](https://osapi-io.github.io/osapi/sidebar/operate/join#join-a-machine-with-no-ssh).
+It has the cloud-init file, who can read the join string there, and the upgrade
+of such a machine.
+
+```sh
+sudo sh install.sh                                      # the latest release, with no service
+sudo sh install.sh --version v0.4.0 --join join.txt     # that release, and the agent
+```
+
 Change the behaviors that the broker serves later, on the host, as root:
 
 ```sh

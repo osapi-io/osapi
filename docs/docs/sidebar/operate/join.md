@@ -184,6 +184,109 @@ systemctl status osapi-agent osapi-privileged.socket
 Do not run the agent as root. The agent never needs root: the broker does each
 operation that needs it.
 
+## Join a machine with no SSH
+
+Nothing connects to the machine that joins. It gets osapi from GitHub with the
+install script of the release, and joins over NATS. The script runs on Linux and
+macOS, on `amd64` and `arm64`. v0.3.0 and the releases before it have no script.
+
+### 1. Set up the first machine
+
+The first machine runs NATS and the controller. Install them, and make a join
+token with one use for each other machine:
+
+```bash
+curl -fsSLO https://github.com/osapi-io/osapi/releases/latest/download/install.sh
+sudo sh install.sh
+sudo osapi install --url https://ops.example.ts.net
+sudo osapi -f /etc/osapi/controller.yaml controller join token create --expires 1h --uses 3 --labels group=web
+```
+
+The script compares the binary with `checksums.txt`. When the machine has the
+[GitHub CLI](https://cli.github.com), it also verifies the attestation of the
+binary. The output names the version and the check. If a check fails, the script
+installs nothing. To check the script itself, verify `install.sh` as
+[Verify a release](secure/verify-a-release.md) verifies a binary.
+
+### 2. Install each other machine
+
+Put the join string in the file `join.txt` on the machine, with mode 0600. Then
+run the script with `--join`. It installs osapi, and then the agent as a
+service:
+
+```bash
+curl -fsSLO https://github.com/osapi-io/osapi/releases/latest/download/install.sh
+sudo sh install.sh --join join.txt
+rm join.txt
+```
+
+- `--version v0.4.0` installs that release. Use the version of the controller.
+- `--join -` reads the join string from standard input. It does not work in
+  `curl ... | sh`, where standard input is the script.
+- The script refuses a join string as the value of `--join`, because `ps` shows
+  it.
+
+### Join at the first boot
+
+A cloud machine can join at its first boot. Give this file to cloud-init, as the
+user data of the machine:
+
+```yaml
+#cloud-config
+packages: [curl]
+write_files:
+  - path: /run/osapi-join.txt
+    permissions: '0600'
+    content: 'tls://nats.example.ts.net:4222?creds=...&fp=...&token=...'
+runcmd:
+  - curl -fsSLo /run/install.sh
+    https://github.com/osapi-io/osapi/releases/download/v0.4.0/install.sh
+  - sh /run/install.sh --version v0.4.0 --join /run/osapi-join.txt
+  - rm -f /run/osapi-join.txt
+```
+
+If the machine does not join, read `/var/log/cloud-init-output.log` on it.
+
+The last line removes the file, but the user data keeps the join string. These
+can read the user data:
+
+- root on the machine, in the copy that cloud-init keeps
+- each process on the machine, when the metadata service of the cloud gives the
+  user data with no login
+- each person whose cloud account can read the settings of the machine
+
+Each of them can join a machine with the string while the token has a use left.
+That machine gets the labels of the token and the jobs for those labels. Thus
+give the token a short life and only the uses that you need. Revoke a token that
+has uses left when all the machines joined:
+`osapi controller join token revoke --id <id>`. Put no other secret in the user
+data.
+
+### Upgrade such a machine
+
+`osapi cluster apply` connects over SSH, so it does not upgrade these machines.
+Upgrade each one in one of two ways:
+
+- On the machine, run the script with no `--join`. Then run
+  `sudo osapi install --agent`, which restarts the agent with the new binary.
+
+- Through the controller. First, let the machine take an install from the
+  controller. Run this on it one time, or add it to `runcmd` with no `sudo`:
+
+  ```bash
+  sudo osapi agent privileged enable --name install
+  ```
+
+  A controller that can install a binary has root on the machine. Then upload
+  the new binary, and upgrade the machines of its CPU. The SHA-256 of the binary
+  is in `checksums.txt` of its release:
+
+  ```bash
+  osapi client file upload --name osapi-0.5.0 --file osapi_0.5.0_linux_amd64
+  osapi client node install update --target group:web --components agent \
+      --binary /usr/local/bin/osapi --object osapi-0.5.0 --sha256 <sha256>
+  ```
+
 ## Admit each host by hand
 
 An agent with no join string, and with its NATS settings in its config, asks to
@@ -207,6 +310,7 @@ with no admin. Use it only on a test fleet.
   one machine ID are one host to osapi.
 - Put the join string in the image or in the launch template, with a token that
   has enough uses and an expiry later than the life of the image.
+  [Others can read it there](#join-at-the-first-boot).
 - Target the hosts by their labels, such as `--target group:web`, not by their
   hostnames.
 - Set `controller.pki.delete_after`, such as `24h`. Then the `stale-machine`
