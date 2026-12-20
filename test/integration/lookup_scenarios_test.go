@@ -58,6 +58,17 @@ func lookupScenarios() []scenario {
 				cli:  []string{"client", "file", "delete", "--name", object, "--json"},
 			}},
 		},
+		{
+			// The controller runs on the host of the suite's agent.
+			name: "the controller that answers is not removed through itself", ownServer: true,
+			steps: []step{
+				lookupRefused(
+					"the delete refuses the controller", "components", "idle_components",
+					"client", "node", "install", "delete", "--target", "{target}",
+					"--components", "controller",
+				),
+			},
+		},
 	}
 }
 

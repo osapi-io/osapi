@@ -34,6 +34,7 @@ import (
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"go.opentelemetry.io/otel/metric"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
@@ -206,6 +207,18 @@ func SetHostnameFn(
 // ResetHostnameFn puts back the function that returns the name of the host.
 func ResetHostnameFn() {
 	hostnameFn = os.Hostname
+}
+
+// SetIdentityFn replaces how the controller reads the machine ID of its host.
+func SetIdentityFn(
+	fn func(avfs.VFS, string) (*identity.Identity, error),
+) {
+	identityFn = fn
+}
+
+// ResetIdentityFn puts back how the controller reads that machine ID.
+func ResetIdentityFn() {
+	identityFn = identity.GetIdentity
 }
 
 // ExportProvided is the deps that the controller gives its reconcilers.

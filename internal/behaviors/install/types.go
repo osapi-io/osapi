@@ -94,8 +94,8 @@ type GetInput struct {
 
 // DeleteInput names the components to remove.
 type DeleteInput struct {
-	Components []Part `json:"components"      validate:"required,min=1,dive,enum" doc:"The components to remove: nats, controller and agent"   telemetry:"attr"`
-	Purge      bool   `json:"purge,omitempty" validate:"omitempty"                doc:"Also remove the config files and the state directories"`
+	Components []Part `json:"components"      validate:"required,min=1,idle_components,dive,enum" doc:"The components to remove: nats, controller and agent"   telemetry:"attr"`
+	Purge      bool   `json:"purge,omitempty" validate:"omitempty"                                doc:"Also remove the config files and the state directories"`
 }
 
 // Step is one call of a behavior that the install made, or would make.

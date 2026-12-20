@@ -257,6 +257,7 @@ func init() {
 	register(instance.RegisterValidationCtx(tagFreeHostname, freeHostname))
 	// The rules of lookup.go pass until the controller gives them a lookup.
 	register(instance.RegisterValidationCtx(RuleInstallObject, lookedUp))
+	register(instance.RegisterValidationCtx(RuleIdleComponents, lookedUp))
 
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
@@ -496,6 +497,8 @@ func init() {
 		"A list that is not empty has install, so that the host takes the next update."))
 	rule.RegisterLookup(RuleInstallObject, rule.Describe(
 		"It is an osapi binary for Linux and for the CPU of each host of the target."))
+	rule.RegisterLookup(RuleIdleComponents, rule.Describe(
+		"It has no nats and no controller that runs now on a host of the target."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -682,9 +685,10 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 				"not starting or ending with a dash",
 			fe.Value())
 	},
-	tagFreeHostname:   refusalHint,
-	tagOneHost:        refusalHint,
-	RuleInstallObject: refusalHint,
+	tagFreeHostname:    refusalHint,
+	tagOneHost:         refusalHint,
+	RuleInstallObject:  refusalHint,
+	RuleIdleComponents: refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",

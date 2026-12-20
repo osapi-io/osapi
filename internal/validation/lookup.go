@@ -31,9 +31,15 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
-// RuleInstallObject is the rule of the object that install update copies: it is
-// osapi for each host of the target.
-const RuleInstallObject = "install_object"
+// The rules that the controller checks with a lookup, each the tag of a field.
+const (
+	// RuleInstallObject is the rule of the object that install update copies:
+	// it is osapi for each host of the target.
+	RuleInstallObject = "install_object"
+	// RuleIdleComponents is the rule of the components that install delete
+	// removes: no host of the target runs NATS or a controller of them now.
+	RuleIdleComponents = "idle_components"
+)
 
 // ErrUnread is a value that was not checked, because the controller could not
 // read what a rule checks it against: the same input can pass later.
@@ -53,6 +59,8 @@ var unread = map[string]string{
 	tagOneHost:      "the controller could not count the hosts of the target: try again",
 	RuleInstallObject: "the controller could not read the object, or the agents of the target: " +
 		"try again",
+	RuleIdleComponents: "the controller could not read which components run, or the agents of " +
+		"the target: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when

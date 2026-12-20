@@ -28,6 +28,7 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"strings"
 	"testing"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -35,6 +36,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	installgen "github.com/osapi-io/osapi/internal/behaviors/install/gen"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/job"
@@ -68,6 +70,7 @@ func (s *LookupsPublicTestSuite) SetupSubTest() {
 
 func (s *LookupsPublicTestSuite) TearDownSubTest() {
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
+	validation.RegisterLookup(validation.RuleIdleComponents, nil)
 	controller.ResetReadBuildInfo()
 }
 
@@ -225,6 +228,100 @@ func (s *LookupsPublicTestSuite) TestInstallObject() {
 				s.Equal(tc.want, got)
 			}
 			s.Contains(s.log.String(), tc.wantLog)
+		})
+	}
+}
+
+// TestIdleComponents sends the request of an install delete through its
+// validate tags, as the route does. NATS runs on web-01 and web-02, where it
+// has no machine ID, and a controller on web-02, which was web-03 at its start,
+// and on mac-01.
+func (s *LookupsPublicTestSuite) TestIdleComponents() {
+	const unread = "Body.components: the controller could not read which components run, or the " +
+		"agents of the target: try again (rule idle_components)"
+	tests := []struct {
+		name    string
+		target  string
+		parts   []install.Part
+		runErr  error
+		listErr error
+		want    string
+	}{
+		{
+			name:   "when only the agent goes, the request is valid on each host",
+			target: "_all", parts: []install.Part{install.Agent},
+		},
+		{
+			name:   "when no component of the request runs on the host, the request is valid",
+			target: "m-3", parts: []install.Part{install.NATS, install.Controller, install.Agent},
+		},
+		{
+			name:   "when another component runs on the host, the request is valid",
+			target: "m-1", parts: []install.Part{install.Controller},
+		},
+		{
+			name:   "when NATS runs on the machine, it is refused",
+			target: "m-1", parts: []install.Part{install.NATS},
+			want: "Body.components: nats runs on web-01, and this request needs it: run " +
+				"sudo osapi uninstall on that host (rule idle_components)",
+		},
+		{
+			name:   "when NATS has no machine ID, the name of its host is refused",
+			target: "m-2", parts: []install.Part{install.NATS},
+			want: "Body.components: nats runs on web-02, and this request needs it: run " +
+				"sudo osapi uninstall on that host (rule idle_components)",
+		},
+		{
+			name:   "when the host took the old name of a controller, the request is valid",
+			target: "m-3", parts: []install.Part{install.Controller},
+		},
+		{
+			name:   "when a Mac runs a controller, install skips it",
+			target: "m-4", parts: []install.Part{install.Controller},
+		},
+		{
+			name:   "when a controller has a new hostname, its machine is refused",
+			target: "m-2", parts: []install.Part{install.Agent, install.Controller},
+			want: "Body.components: controller runs on web-02, and this request needs it: run " +
+				"sudo osapi uninstall on that host (rule idle_components)",
+		},
+		{
+			name:   "when a component runs on one host of the target, it is refused",
+			target: "_all", parts: []install.Part{install.Controller},
+			want: "Body.components: controller runs on web-02, and this request needs it: run " +
+				"sudo osapi uninstall on that host (rule idle_components)",
+		},
+		{
+			name:   "when the components do not read, it is refused",
+			target: "m-3", parts: []install.Part{install.NATS}, runErr: errBoom, want: unread,
+		},
+		{
+			name:   "when the agents do not read, it is refused",
+			target: "m-3", parts: []install.Part{install.NATS}, listErr: errBoom, want: unread,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.jobs.EXPECT().ListAgents(gomock.Any()).Return(lookupAgents(), tc.listErr).AnyTimes()
+			s.jobs.EXPECT().ListComponents(gomock.Any()).Return([]job.ComponentRegistration{
+				{Type: "nats", Hostname: "old-name", MachineID: "m-1"},
+				{Type: "nats", Hostname: "web-02"},
+				{Type: "controller", Hostname: "web-03", MachineID: "m-2"},
+				{Type: "controller", Hostname: "mac-01"},
+			}, tc.runErr).AnyTimes()
+
+			got, ok := validation.Struct(context.Background(), installgen.DeleteRequest{
+				Hostname: tc.target,
+				Body:     installgen.InstallDeleteRequest{Components: tc.parts},
+			})
+
+			// The target has a rule of its own, which reads the agents too.
+			if _, body, found := strings.Cut(got, "; "); found {
+				got = body
+			}
+			s.Equal(tc.want, got)
+			s.Equal(tc.want == "", ok)
 		})
 	}
 }
