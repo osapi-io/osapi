@@ -128,6 +128,21 @@ and for audit. The agent does not use it to decide if it must write.
 
 The file-state KV has no TTL. Thus the deploy state stays until you remove it.
 
+## Protected paths
+
+A request cannot deploy or remove a file at a path of osapi. The controller
+returns **400 Bad Request** for these paths, and for each path below them:
+
+- The binary, `/usr/local/bin/osapi`
+- `/etc/osapi`, `/var/lib/osapi` and `/run/osapi`
+- The AppArmor profile of the agent, `/etc/apparmor.d/osapi-agent`, and the
+  links that disable it
+- Each unit of systemd whose name starts with `osapi-`, its drop-ins and its
+  links
+
+`osapi install` writes these paths, and the `service` behavior writes the units
+of your services.
+
 ## Protected objects
 
 Files with the `osapi/` name prefix are protected. An upload or a delete of an

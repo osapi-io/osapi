@@ -245,6 +245,20 @@ func (s *TelemetryPublicTestSuite) TestInvoke() {
 	}
 }
 
+// pathIn is an input whose path a request may not give as a path of osapi.
+type pathIn struct {
+	Path string `json:"path" validate:"required,not_osapi_path" doc:"The path"`
+}
+
+// pathOf is a method that answers with the path of its input.
+func pathOf(
+	_ context.Context,
+	_ testProvider,
+	in pathIn,
+) (entry, error) {
+	return entry{Key: in.Path}, nil
+}
+
 func (s *TelemetryPublicTestSuite) TestCall() {
 	b := top()
 	tests := []struct {
@@ -300,6 +314,22 @@ func (s *TelemetryPublicTestSuite) TestCall() {
 				s.ErrorContains(err, "method list")
 				s.ErrorContains(err, "required")
 				s.Equal(codes.Error, s.spans.Ended()[0].Status().Code)
+			},
+		},
+		{
+			name: "a path of osapi runs the method, which a request may not name",
+			validateFunc: func() {
+				files := behavior.Define("files", "Files", behavior.Node,
+					behavior.Read("list", pathOf))
+				in := pathIn{Path: "/etc/osapi/osapi.yaml"}
+
+				out, err := behavior.Call(context.Background(), files, pathOf, testProvider{}, in)
+
+				s.Require().NoError(err)
+				s.Equal(in.Path, out.Key)
+				s.ErrorContains(files.Method("list").
+					Check(context.Background(), []byte(`{"path":"/etc/osapi/osapi.yaml"}`)),
+					"rule not_osapi_path")
 			},
 		},
 		{

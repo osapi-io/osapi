@@ -34,6 +34,9 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
 	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type LayoutPublicTestSuite struct {
@@ -269,6 +272,34 @@ func (s *LayoutPublicTestSuite) TestDefaults() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, tc.got)
+		})
+	}
+}
+
+// TestOsapiPaths: a request cannot name a path that the install makes, as the
+// rule not_osapi_path knows each one.
+func (s *LayoutPublicTestSuite) TestOsapiPaths() {
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "when it is the binary", path: install.Binary},
+		{name: "when it is the SHA-256 of the binary", path: install.BinarySum},
+		{name: "when it is the state", path: install.StateDir},
+		{name: "when it is the config of NATS", path: install.NATSConfig},
+		{name: "when it is the config of the controller", path: install.ControllerConfig},
+		{name: "when it is the config of the agent", path: install.AgentConfig},
+		{name: "when it is the unit of the agent", path: install.AgentUnit},
+		{name: "when it is the AppArmor profile of the agent", path: install.ProfileFile},
+		{name: "when it is the SELinux module", path: install.PolicyFile},
+		{name: "when it is the socket of the broker", path: privileged.Socket},
+		{name: "when it is the enabled list of the broker", path: privileged.EnabledPath},
+		{name: "when it is the directory of the rescue", path: rescue.RescueDir},
+		{name: "when it is the directory of the checks", path: rescue.CheckDir},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.True(validation.OsapiPath(tc.path))
 		})
 	}
 }
