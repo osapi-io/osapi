@@ -73,13 +73,13 @@ func (s *FilePublicTestSuite) TestLoad() {
 		{
 			name: "when the file has a config, it has the keys of each component as text",
 			file: clusterFile + "config:\n" +
-				"  nats: {nats.server.tls.cert_file: /etc/osapi/tls/nats.crt}\n" +
+				"  nats: {nats.server.metrics.enabled: false}\n" +
 				"  controller: {controller.pki.delete_after: 24h, telemetry.tracing.enabled: false}\n" +
 				"  agent: {agent.max_jobs: 8}\n",
 			validateFunc: func(f cluster.File, err error) {
 				s.Require().NoError(err)
 				s.Equal(clusterspec.Config{
-					NATS: map[string]string{"nats.server.tls.cert_file": "/etc/osapi/tls/nats.crt"},
+					NATS: map[string]string{"nats.server.metrics.enabled": "false"},
 					Controller: map[string]string{
 						"controller.pki.delete_after": "24h", "telemetry.tracing.enabled": "false",
 					},
@@ -90,7 +90,8 @@ func (s *FilePublicTestSuite) TestLoad() {
 		{
 			name: "when the config breaks rules of the Cluster spec, the error has each one",
 			file: clusterFile + "config:\n" +
-				"  nats: {controller.pki.delete_after: 24h}\n" +
+				"  nats: {controller.pki.delete_after: 24h, " +
+				"nats.server.tls.cert_file: /etc/osapi/tls/nats.crt}\n" +
 				"  controller: {controller.pki.delete_after: soon}\n" +
 				"  agent: {agent.nats.namespace: prod}\n",
 			validateFunc: func(_ cluster.File, err error) {
@@ -98,6 +99,7 @@ func (s *FilePublicTestSuite) TestLoad() {
 					err,
 					"config.nats: controller.pki.delete_after is not a key of the nats",
 				)
+				s.ErrorContains(err, "config.nats: nats.server.tls.cert_file is the TLS of NATS")
 				s.ErrorContains(
 					err,
 					"config.controller: controller.pki.delete_after breaks the rule",

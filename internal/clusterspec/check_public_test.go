@@ -58,7 +58,7 @@ func valid() clusterspec.Spec {
 			},
 		},
 		Config: clusterspec.Config{
-			NATS: map[string]string{"nats.server.port": "4222"},
+			NATS: map[string]string{"nats.server.metrics.port": "9092"},
 			Controller: map[string]string{
 				"controller.api.job_timeout":              "5m",
 				"controller.client.security.bearer_token": "secret://default/token",
@@ -219,6 +219,63 @@ func (s *CheckPublicTestSuite) TestCheck() {
 				}
 			},
 		},
+		{
+			name: "when the config has a key that cuts a host from the cluster",
+			change: func(sp *clusterspec.Spec) {
+				sp.Config = clusterspec.Config{
+					NATS: map[string]string{
+						"nats.server.host": "127.0.0.1", "nats.server.port": "4223",
+						"nats.server.url":                "tls://nats.example.com:4222",
+						"nats.server.store_dir":          "/srv/nats",
+						"nats.server.key_dir":            "/srv/pki",
+						"nats.server.namespace":          "prod",
+						"nats.server.tls.cert_file":      "/etc/osapi/tls/nats.crt",
+						"nats.server.tls.key_file":       "/etc/osapi/tls/nats.key",
+						"nats.server.auth.type":          "none",
+						"nats.registry.bucket":           "other",
+						"nats.stream.name":               "OTHER",
+						"nats.kv.storage":                "memory",
+						"nats.replicas":                  "3",
+						"nats.server.jetstream.key_file": "/srv/key",
+					},
+					Controller: map[string]string{
+						"controller.api.port": "9443", "controller.pki.key_dir": "/srv/pki",
+						"controller.join.signing_key_file": "/srv/signing.nk",
+					},
+					Agent: map[string]string{
+						"agent.hostname": "web", "agent.pki.key_dir": "/srv/pki",
+						"nats.registry.bucket": "other",
+					},
+				}
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				for _, want := range []string{
+					"nats.server.host is where each host reaches NATS",
+					"nats.server.port is where each host reaches NATS",
+					"nats.server.url is where each host reaches NATS",
+					"nats.server.store_dir is where NATS has its store",
+					"nats.server.key_dir is where NATS has its keys",
+					"nats.server.jetstream.key_file is the key of the store",
+					"nats.server.namespace is a name in the store of NATS",
+					"nats.server.tls.cert_file is the TLS of NATS",
+					"nats.server.tls.key_file is the TLS of NATS",
+					"nats.server.auth.type is a key of the NATS connection",
+					"config.nats: nats.registry.bucket is a name in the store of NATS",
+					"nats.stream.name is a name in the store of NATS",
+					"nats.kv.storage does not change after NATS made the store",
+					"nats.replicas is for a cluster of NATS servers",
+					"controller.api.port is where a person reaches the controller",
+					"controller.pki.key_dir is where the component has its key",
+					"controller.join.signing_key_file is a key of the NATS connection",
+					"agent.hostname is the name of one host",
+					"agent.pki.key_dir is where the component has its key",
+					"config.agent: nats.registry.bucket is a name in the store of NATS",
+				} {
+					s.ErrorContains(err, want)
+				}
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -227,6 +284,36 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			tc.change(&sp)
 
 			tc.validateFunc(clusterspec.Check(sp))
+		})
+	}
+}
+
+func (s *CheckPublicTestSuite) TestHostKeys() {
+	tests := []struct {
+		name string
+		role clusterspec.HostRole
+		want string
+		not  string
+	}{
+		{
+			name: "when the role is nats, it has the keys of the server and the store",
+			role: clusterspec.RoleNATS, want: "nats.server.tls.cert_file", not: "agent.hostname",
+		},
+		{
+			name: "when the role is controller, it has its own keys and those of the store",
+			role: clusterspec.RoleController, want: "nats.registry.bucket", not: "agent.hostname",
+		},
+		{
+			name: "when the role is agent, it has no key that the spec takes",
+			role: clusterspec.RoleAgent, want: "agent.hostname", not: "agent.max_jobs",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got := clusterspec.HostKeys(tc.role)
+
+			s.Contains(got, tc.want)
+			s.NotContains(got, tc.not)
 		})
 	}
 }

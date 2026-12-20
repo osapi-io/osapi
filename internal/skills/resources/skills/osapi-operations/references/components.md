@@ -152,18 +152,21 @@ needs at its first start goes in `/etc/osapi/nats.yaml` or
 too. The install adds no key to a file that is there, so give the file each key
 that `osapi install` writes.
 
-A certificate of your own for NATS is such a key, although NATS starts without
-it. Only in `config`, it stops a new cluster: the controller and the agents
+`config` refuses a key that can cut a host from the cluster: its name, its port,
+its key directory, its NATS connection, and the names of the stream and the
+buckets. Such a key goes only in the file of the host, and the reconciler keeps
+it there.
+
+A certificate of your own for NATS is such a key. The controller and the agents
 trust the certificate of the first start, and refuse the next one. Before the
 first apply:
 
 - Put `nats.server.tls.cert_file` and `nats.server.tls.key_file` in
-  `/etc/osapi/nats.yaml`, and in `config`. NATS reads the key as the system user
-  `osapi-nats`, which the install makes: make that user first.
+  `/etc/osapi/nats.yaml`. NATS reads the key as the system user `osapi-nats`,
+  which the install makes: make that user first.
 - Put `controller.nats.urls` in `/etc/osapi/controller.yaml`, with a host that
   the certificate names. For a CA that the system does not trust, put
-  `controller.nats.tls.ca_file` there too. `config` refuses the keys of
-  `controller.nats`, and the reconciler keeps those of the host.
+  `controller.nats.tls.ca_file` there too.
 
 A file with `tracing` cannot have a `telemetry.tracing` key in `config`. Each
 apply writes the spec from the file, so a key that only
@@ -245,8 +248,9 @@ note of a host is `no upgrade: the controller is newer than the spec`. A host
 runs the install only after `sudo osapi agent privileged enable --name install`.
 A host whose agent is not admitted waits one minute and runs again. The
 reconciler writes the config of each component of such a host from the keys of
-`config` in the spec. The NATS settings that the join wrote stay. An edit of the
-file goes at the next reconcile, so put the key in the spec.
+`config` in the spec. The NATS settings that the join wrote stay, and so does
+each key that `config` refuses. Another edit of the file goes at the next
+reconcile, so put the key in the spec.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:

@@ -22,6 +22,7 @@ package clusterspec
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -43,9 +44,82 @@ var (
 // start, from a reference: the spec takes a secret only there.
 var resolved = []string{"controller.client.security.bearer_token"}
 
-// natsConnection are the keys of the NATS connection of a component, which
-// its join wrote. The reconciler does not change them (osapi-io/osapi#1524).
-var natsConnection = []string{"agent.nats.", "controller.nats.", "nats.server.auth."}
+// joinWrote is why the spec takes no key of the NATS connection of a
+// component: its join wrote it, and the reconciler does not change it
+// (osapi-io/osapi#1524).
+const joinWrote = "is a key of the NATS connection, which the join wrote"
+
+// hostKeys are the keys, as patterns, that config of the spec does not take,
+// each with the reason: another value cuts a host, or each host, from the
+// cluster, and then no job of the reconciler corrects it. A host keeps the
+// value of its own file.
+var hostKeys = []struct{ pattern, why string }{
+	{"agent.nats.*", joinWrote},
+	{"controller.nats.*", joinWrote},
+	{"nats.server.auth.*", joinWrote},
+	{"controller.join.*_file", joinWrote},
+	{"controller.join.scoped", joinWrote},
+	{"agent.hostname", "is the name of one host: each agent would get the same one"},
+	{"*.pki.key_dir", "is where the component has its key: with a new key, no host trusts it"},
+	{"nats.server.key_dir", "is where NATS has its keys: with new ones, no host connects"},
+	{"nats.server.store_dir", "is where NATS has its store: a new one has no state of the cluster"},
+	{"nats.server.jetstream.key_file", "is the key of the store of NATS, which no other key reads"},
+	{"nats.server.tls.*", "is the TLS of NATS, whose certificate each host trusts"},
+	{"nats.server.host", natsAddress},
+	{"nats.server.port", natsAddress},
+	{NATSURL, natsAddress},
+	{"controller.api.port", "is where a person reaches the controller: url of the spec has it"},
+	{"nats.server.namespace", storeName},
+	{"nats.*.bucket", storeName},
+	{"nats.stream.name", storeName},
+	{"nats.stream.subjects", storeName},
+	{"nats.audit.stream", storeName},
+	{"nats.audit.subject", storeName},
+	{"nats.*.storage", "does not change after NATS made the store: NATS would not start"},
+	{
+		"nats.*replicas",
+		"is for a cluster of NATS servers, and the spec has one: NATS would not start",
+	},
+}
+
+// The reasons that more than one key of hostKeys has.
+const (
+	natsAddress = "is where each host reaches NATS, which its join wrote"
+	storeName   = "is a name in the store of NATS, which each component must have the same"
+)
+
+// NATSURL is the key of where an agent reaches NATS.
+const NATSURL = "nats.server.url"
+
+// hostKey is why the spec does not take the key name, or "" when it does.
+func hostKey(
+	name string,
+) string {
+	for _, k := range hostKeys {
+		//nolint:errcheck // each pattern is of this file, and the test runs each
+		if ok, _ := path.Match(k.pattern, name); ok {
+			return k.why
+		}
+	}
+
+	return ""
+}
+
+// HostKeys are the keys of role that the spec does not take, and whose value
+// the install keeps from the file of the host.
+func HostKeys(
+	role HostRole,
+) []string {
+	var out []string
+	for _, k := range config.Keys() {
+		first, _, _ := strings.Cut(k.Name, ".")
+		if (first == string(role) || first == string(RoleNATS)) && hostKey(k.Name) != "" {
+			out = append(out, k.Name)
+		}
+	}
+
+	return out
+}
 
 // Check is each rule that s breaks and that a tag cannot say, as one error
 // that wraps ErrInvalid, or nil.
@@ -135,9 +209,9 @@ func (c Config) Problems() []string {
 }
 
 // KeyProblems are the rules that the config of role breaks: a key that is
-// not of the component, a key of a list or a map, a key of its NATS
-// connection, a secret that is not a reference, and a value that breaks
-// the rule of its key.
+// not of the component, a key of a list or a map, a key of hostKeys, a
+// secret that is not a reference, and a value that breaks the rule of its
+// key.
 func KeyProblems(
 	role HostRole,
 	values map[string]string,
@@ -164,10 +238,8 @@ func KeyProblems(
 			problems = append(problems, at+" is not a key of the "+string(role))
 		case k.Type == "list" || k.Type == "map":
 			problems = append(problems, at+" holds a "+k.Type+", which the spec does not take")
-		case slices.ContainsFunc(natsConnection, func(p string) bool {
-			return strings.HasPrefix(n, p)
-		}):
-			problems = append(problems, at+" is a key of the NATS connection, which the join wrote")
+		case hostKey(n) != "":
+			problems = append(problems, at+" "+hostKey(n))
 		case k.Secret && !slices.Contains(resolved, n):
 			problems = append(problems, at+" is a secret, which a component resolves only in "+
 				strings.Join(resolved, ", "))

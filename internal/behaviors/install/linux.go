@@ -603,7 +603,7 @@ func (r *run) controller(
 		in.SigningKey); err != nil {
 		return err
 	}
-	fresh := controllerConfig(creds, in.URL, in.tracing())
+	fresh := controllerConfig(creds, in.URL, decode(r.configs[NATSConfig]), in.tracing())
 	if in.NATSURL != "" {
 		if fresh, err = r.remoteNATS(ctx, fresh, in.NATSURL, in.NATSCA); err != nil {
 			return err
@@ -819,11 +819,12 @@ func (r *run) agent(
 
 // managed is f, the config of component c that a new install writes, as a
 // host of the Cluster spec gets it when in is managed: f with the value of
-// each key of kept that the file of the host has, which the join wrote, and
-// each key of keys as its type. Thus the file has no edit of an admin: an
-// edit goes in the spec. keys obey the rules of a key of the spec, as the
-// route of the spec checks them: a key of c, no key of its NATS connection,
-// and a secret only as a reference. A key that breaks one, and a file that
+// each key of kept that the file of the host has, which the join wrote, with
+// the value of the file for each key that the spec does not take, such as a
+// certificate of the operator, and each key of keys as its type. Thus the
+// file has no other edit of an admin: an edit goes in the spec. keys obey
+// the rules of a key of the spec, as the route of the spec checks them: a
+// key of c, no key of clusterspec.HostKeys, and a secret only as a reference. A key that breaks one, and a file that
 // the check of the config refuses, are ErrConfig, and the host keeps the
 // file that it has. With in not managed, f is as it is.
 func (l *linux) managed(
@@ -851,6 +852,16 @@ func (l *linux) managed(
 		for _, k := range kept {
 			path := strings.Split(k, ".")
 			setKey(out, path, valueAt(have, path))
+		}
+		// The URL of NATS follows the URL of the spec, on the port of the file.
+		for _, k := range clusterspec.HostKeys(clusterspec.HostRole(c)) {
+			path := strings.Split(k, ".")
+			if v := valueAt(have, path); v != nil && k != clusterspec.NATSURL {
+				setKey(out, path, v)
+			}
+		}
+		if u := natsURL(in.URL, out); c == NATS && u != "" {
+			setKey(out, strings.Split(clusterspec.NATSURL, "."), u)
 		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return f, fmt.Errorf("read %s: %w", f.path, err)
