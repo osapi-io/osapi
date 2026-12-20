@@ -190,6 +190,7 @@ func (d *linux) reaches(
 	if len(all) == 0 {
 		all = []string{"none"}
 	}
+	// Only the host has the networks of the interface: no rule can see them.
 	err = fmt.Errorf("%w: %s cannot reach the gateway %s, which is in no network of it: %s",
 		behavior.ErrInvalid, name, via, strings.Join(all, ", "))
 	if readErr != nil {
