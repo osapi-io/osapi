@@ -1346,7 +1346,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			host: host{
 				files: withMap(natsReady, install.ControllerConfig,
 					"controller: {nats: {host: hub, auth: {type: user_pass, username: c}}, "+
-						"api: {port: 9090}}\n"),
+						"api: {port: 9090, host: 192.0.2.9}}\n"),
 				ping: "0 2147483647", deployed: deployed,
 			},
 			in: install.UpdateInput{
@@ -1359,7 +1359,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Contains(got, "    nats:\n        auth:\n            type: user_pass\n"+
 					"            username: c\n        host: hub\n")
 				s.Contains(got, "        job_timeout: 5m\n")
-				s.NotContains(got, "9090")
+				s.Contains(got, "        port: 9090\n")
+				s.NotContains(got, "192.0.2.9")
 			},
 		},
 		{
@@ -1383,8 +1384,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				Binary:     bin,
 				Managed:    true,
 				AgentKeys: map[string]string{
-					"nats.kv.bucket":       "one",
-					"nats.registry.bucket": "one",
+					"agent.metrics.tls.cert_file": "/etc/osapi/tls/agent.crt",
 				},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
@@ -1478,19 +1478,65 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			name: "when NATS is of the Cluster spec, its config keeps its auth and takes the keys",
 			host: host{
 				files: withMap(natsReady, install.NATSConfig,
-					"nats: {server: {auth: {type: operator}, port: 4223}}\n"),
+					"nats: {server: {auth: {type: operator}, metrics: {port: 9093}}}\n"),
 				ping: "0 2147483647", deployed: deployed,
 			},
 			in: install.UpdateInput{
 				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
-				NATSKeys: map[string]string{"nats.server.port": "4224"},
+				NATSKeys: map[string]string{"nats.server.metrics.port": "9094"},
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				got := deployed[install.NATSConfig]
 				s.Contains(got, "        auth:\n            type: operator\n")
-				s.Contains(got, "        port: 4224\n")
-				s.NotContains(got, "4223")
+				s.Contains(got, "            port: 9094\n")
+				s.NotContains(got, "9093")
+			},
+		},
+		{
+			name: "when the host has its own address, store and certificate of NATS, a run of the " +
+				"Cluster spec keeps them, and each URL has the host of the spec and the port of the file",
+			host: host{
+				files: withMap(natsReady, install.NATSConfig,
+					"nats: {registry: {bucket: hosts}, server: {host: 192.0.2.10, port: 4223, "+
+						"url: \"tls://old.example.com:4223\", store_dir: /srv/nats, "+
+						"tls: {cert_file: /etc/osapi/tls/nats.crt, key_file: /etc/osapi/tls/nats.key}}}\n"),
+				ping: "0 2147483647", deployed: deployed,
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
+				Managed: true, URL: "https://ops.example.com",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("# Written by osapi install.\nnats:\n"+
+					"    registry:\n        bucket: hosts\n"+
+					"    server:\n        host: 192.0.2.10\n"+
+					"        key_dir: /var/lib/osapi/nats/pki\n        port: 4223\n"+
+					"        store_dir: /srv/nats\n        tls:\n"+
+					"            cert_file: /etc/osapi/tls/nats.crt\n"+
+					"            key_file: /etc/osapi/tls/nats.key\n"+
+					"        url: tls://ops.example.com:4223\n", deployed[install.NATSConfig])
+				s.Contains(deployed[install.ControllerConfig],
+					"        urls:\n            - tls://ops.example.com:4223\n")
+			},
+		},
+		{
+			name: "when a key of the spec cuts the agent from the cluster, it is ErrConfig, and the " +
+				"name of the host stays",
+			host: host{
+				files: map[string]string{install.AgentConfig: "agent: {join: " +
+					"\"tls://nats.example.com:4222?token=t\", hostname: web-1}\n"},
+				ping: "0 2147483647",
+			},
+			in: install.UpdateInput{
+				Components: agent, Binary: bin, Managed: true,
+				AgentKeys: map[string]string{"agent.hostname": "web"},
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, "config.agent: agent.hostname is the name of one host")
+				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
 			},
 		},
 		{

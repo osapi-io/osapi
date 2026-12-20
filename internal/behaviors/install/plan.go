@@ -136,7 +136,7 @@ func (r *run) planController(
 		return err
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
-	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, tracing{}),
+	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, nil, tracing{}),
 		controllerUnits(bin, statErr == nil)); err != nil {
 		return err
 	}

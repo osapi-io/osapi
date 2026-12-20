@@ -109,7 +109,7 @@ func ControllerConfigBody(
 	url string,
 	in UpdateInput,
 ) string {
-	return string(controllerConfig(creds, url, in.tracing()).body)
+	return string(controllerConfig(creds, url, nil, in.tracing()).body)
 }
 
 // NATSConfigBody is the body of the config of NATS, with the tracing of in,

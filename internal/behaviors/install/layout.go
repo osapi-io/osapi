@@ -21,6 +21,7 @@
 package install
 
 import (
+	"fmt"
 	"net"
 	neturl "net/url"
 	"path/filepath"
@@ -273,7 +274,7 @@ func natsConfig(
 	t tracing,
 ) fileItem {
 	server := map[string]any{"store_dir": NATSStoreDir, cfgKeyDir: NATSKeyDir}
-	if u := natsURL(url); u != "" {
+	if u := natsURL(url, nil); u != "" {
 		server["url"] = u
 		server["host"] = "0.0.0.0"
 	}
@@ -289,25 +290,33 @@ func natsConfig(
 const natsPort = "4222"
 
 // natsURL is where an agent reaches the NATS of this host, with TLS: the host
-// of url, the URL of the controller, on the port of NATS. It is empty for no
-// url.
+// of url, the URL of the controller, on the port that conf, the config of NATS,
+// has, or natsPort. It is empty for no url.
 func natsURL(
 	url string,
+	conf map[string]any,
 ) string {
 	u, err := neturl.Parse(url)
 	if url == "" || err != nil {
 		return ""
 	}
 
-	return "tls://" + net.JoinHostPort(u.Hostname(), natsPort)
+	port := valueAt(conf, []string{cmdNATS, "server", "port"})
+	if port == nil {
+		port = natsPort
+	}
+
+	return "tls://" + net.JoinHostPort(u.Hostname(), fmt.Sprint(port))
 }
 
 // controllerConfig is the config of the controller: its key directory, the
 // URL where a person reaches its API and its UI, TLS for an https URL, with
-// the credentials of NATS, the paths of each copy, and the tracing of t.
+// the credentials of NATS, the paths of each copy, and the tracing of t. nats
+// is the config of the NATS of this host, or nil.
 func controllerConfig(
 	creds bool,
 	url string,
+	nats map[string]any,
 	t tracing,
 ) fileItem {
 	join := map[string]any{}
@@ -323,7 +332,7 @@ func controllerConfig(
 		controller["ui"] = map[string]any{"url": url}
 		// The join string of each agent carries where it reaches NATS:
 		// the host of the URL, on the port of NATS.
-		if u := natsURL(url); u != "" {
+		if u := natsURL(url, nats); u != "" {
 			join["urls"] = []string{u}
 		}
 	}
