@@ -21,13 +21,10 @@
 package cli_test
 
 import (
-	"bytes"
-	"fmt"
-	"log/slog"
-	"os"
 	"testing"
 
-	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
+	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/osapi-io/gohai/pkg/gohai/family"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/cli"
@@ -41,229 +38,56 @@ func TestValidatePublicTestSuite(t *testing.T) {
 	suite.Run(t, new(ValidatePublicTestSuite))
 }
 
-func (suite *ValidatePublicTestSuite) TearDownTest() {
-	cli.ResetPlatformFn()
-	_ = os.Unsetenv("IGNORE_LINUX")
-}
-
-func (suite *ValidatePublicTestSuite) TestReadPlatform() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "it reads the OS of the host",
-			validateFunc: func() {
-				info, err := cli.ExportReadPlatform()
-				suite.Require().NoError(err)
-				suite.NotEmpty(info.OS)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		suite.Run(tc.name, tc.validateFunc)
-	}
-}
-
 func (suite *ValidatePublicTestSuite) TestValidateDistribution() {
+	const families = " is not one of [debian suse fedora rhel]"
+
 	tests := []struct {
-		name        string
-		ignoreLinux bool
-		hostInfoFn  func() (*platform.Info, error)
-		wantErr     string
+		name      string
+		osRelease string
+		wantErr   string
 	}{
+		{name: "when ubuntu returns no error", osRelease: "ID=ubuntu\nID_LIKE=debian\n"},
+		{name: "when debian returns no error", osRelease: "ID=debian\n"},
+		{name: "when fedora returns no error", osRelease: "ID=fedora\n"},
 		{
-			name: "when host info fails returns the error",
-			hostInfoFn: func() (*platform.Info, error) {
-				return nil, fmt.Errorf("host info failed")
-			},
-			wantErr: "get host info: host info failed",
+			name:      "when openSUSE returns no error",
+			osRelease: "ID=\"opensuse-leap\"\nID_LIKE=\"suse opensuse\"\n",
+		},
+		{name: "when rhel returns no error", osRelease: "ID=\"rhel\"\nID_LIKE=\"fedora\"\n"},
+		{
+			name:      "when a rebuild of rhel returns no error",
+			osRelease: "ID=\"centos\"\nID_LIKE=\"rhel fedora\"\n",
 		},
 		{
-			name:        "when IGNORE_LINUX is set returns early",
-			ignoreLinux: true,
-			hostInfoFn: func() (*platform.Info, error) {
-				return &platform.Info{
-					Name:    "darwin",
-					Version: "14.0",
-				}, nil
-			},
+			name:      "when the family has no provider returns the error",
+			osRelease: "ID=alpine\n",
+			wantErr:   `os family not supported: "alpine"` + families,
 		},
 		{
-			name: "when the version is supported returns no error",
-			hostInfoFn: func() (*platform.Info, error) {
-				return &platform.Info{
-					Name:    "ubuntu",
-					Version: "24.04",
-				}, nil
-			},
+			name:      "when the platform has no family returns the error",
+			osRelease: "ID=nixos\n",
+			wantErr:   `os family not supported: "nixos"` + families,
 		},
 		{
-			name: "when the version is not supported returns the error",
-			hostInfoFn: func() (*platform.Info, error) {
-				return &platform.Info{
-					Name:    "centos",
-					Version: "8",
-				}, nil
-			},
-			wantErr: "os family not supported: centos 8 is not a supported distribution",
+			name:      "when the host names no platform returns the error",
+			osRelease: "NAME=other\n",
+			wantErr:   `os family not supported: ""` + families,
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			if tc.ignoreLinux {
-				_ = os.Setenv("IGNORE_LINUX", "1")
-			} else {
-				_ = os.Unsetenv("IGNORE_LINUX")
-			}
-			cli.SetPlatformFn(tc.hostInfoFn)
+			fs := memfs.New()
+			suite.Require().NoError(fs.MkdirAll("/etc", 0o755))
+			suite.Require().NoError(fs.WriteFile("/etc/os-release", []byte(tc.osRelease), 0o644))
 
-			var buf bytes.Buffer
-			err := cli.ValidateDistribution(slog.New(slog.NewTextHandler(&buf, nil)))
+			err := cli.ValidateDistribution(family.FromFS(fs))
 
 			if tc.wantErr != "" {
 				suite.EqualError(err, tc.wantErr)
 				return
 			}
 			suite.NoError(err)
-		})
-	}
-}
-
-func (suite *ValidatePublicTestSuite) TestIsOSFamilySupported() {
-	tests := []struct {
-		name         string
-		distro       string
-		version      string
-		wantFamily   string
-		validateFunc func(bool)
-	}{
-		{
-			name:    "when darwin is not supported",
-			distro:  "darwin",
-			version: "14.0",
-			validateFunc: func(got bool) {
-				suite.Equal(false, got)
-			},
-		},
-		{
-			name:       "when debian 12 is supported",
-			distro:     "debian",
-			version:    "12",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when debian 12 point release is supported",
-			distro:     "debian",
-			version:    "12.13",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when debian 13 is supported",
-			distro:     "debian",
-			version:    "13",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when ubuntu 20.04 is supported",
-			distro:     "ubuntu",
-			version:    "20.04",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when ubuntu 22.04 is supported",
-			distro:     "ubuntu",
-			version:    "22.04",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when ubuntu 24.04 is supported",
-			distro:     "ubuntu",
-			version:    "24.04",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when ubuntu 26.04 is supported",
-			distro:     "ubuntu",
-			version:    "26.04",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when Ubuntu with uppercase is supported",
-			distro:     "Ubuntu",
-			version:    "24.04",
-			wantFamily: "Debian",
-			validateFunc: func(got bool) {
-				suite.Equal(true, got)
-			},
-		},
-		{
-			name:       "when unsupported distro returns false",
-			distro:     "centos",
-			version:    "8",
-			wantFamily: "",
-			validateFunc: func(got bool) {
-				suite.Equal(false, got)
-			},
-		},
-		{
-			name:       "when unsupported version returns false",
-			distro:     "ubuntu",
-			version:    "18.04",
-			wantFamily: "",
-			validateFunc: func(got bool) {
-				suite.Equal(false, got)
-			},
-		},
-		{
-			name:       "when empty distro returns false",
-			distro:     "",
-			version:    "24.04",
-			wantFamily: "",
-			validateFunc: func(got bool) {
-				suite.Equal(false, got)
-			},
-		},
-		{
-			name:       "when empty version returns false",
-			distro:     "ubuntu",
-			version:    "",
-			wantFamily: "",
-			validateFunc: func(got bool) {
-				suite.Equal(false, got)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		suite.Run(tc.name, func() {
-			family, ok := cli.IsOSFamilySupported(tc.distro, tc.version)
-
-			suite.Equal(tc.wantFamily, family)
-			tc.validateFunc(ok)
 		})
 	}
 }
