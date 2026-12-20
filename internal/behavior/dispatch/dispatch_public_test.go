@@ -43,7 +43,7 @@ type provider struct{}
 
 type kvIn struct {
 	Key     string            `json:"key"     validate:"omitempty"`
-	Content string            `json:"content" validate:"omitempty" template:"vars"`
+	Content string            `json:"content" validate:"omitempty,template=vars"`
 	Vars    map[string]string `json:"vars"    validate:"omitempty"`
 }
 
@@ -491,14 +491,6 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				var internal *endpoint.InternalError
 				s.ErrorAs(err, &internal)
 			},
-		},
-		{
-			name:    "when a template reads a var it does not have, it is ErrInvalid and no job is sent",
-			method:  "set",
-			target:  "server1",
-			input:   kvIn{Content: "{{.Vars.missing}}"},
-			setup:   func() {},
-			wantErr: func(err error) { s.ErrorIs(err, dispatch.ErrInvalid) },
 		},
 		{
 			name: "when the controller refused a host's result, its row is failed",

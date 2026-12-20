@@ -51,10 +51,9 @@ const RowStatusDoc = "What happened on the host. ok: it ran and succeeded. faile
 	"answer, so nobody knows if it ran. pending: a change that can cut the host off ran, " +
 	"and waits for the confirm of the controller."
 
-// ErrInvalid is an input that the route's validate tags cannot see as
-// wrong: a template that reads a var that its behavior does not have, or an
-// input that the host refuses, such as a path that is a directory. The
-// group of each method maps it to 400.
+// ErrInvalid is an input that the host refuses and that the route's validate
+// tags cannot see as wrong, such as a path that is a directory. The group of
+// each method maps it to 400.
 var ErrInvalid = behavior.ErrInvalid
 
 // JobClient is the part of the job client a behavior's routes use: a read
@@ -120,9 +119,6 @@ func Run[Out any](
 ) (Out, error) {
 	var out Out
 	m := b.Method(method)
-	if msg, ok := behavior.CheckTemplates(input); !ok {
-		return out, fmt.Errorf("%w: %s", ErrInvalid, msg)
-	}
 	// The controller step, such as a password hash, runs here, so what the
 	// job keeps has no plain secret.
 	input, err := b.RunBefore(ctx, m, input)

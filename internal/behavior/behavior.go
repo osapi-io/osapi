@@ -673,9 +673,6 @@ func check(
 	if msg, ok := validation.Struct(ctx, in); !ok {
 		return fmt.Errorf("method %s: %s", m.Name, msg)
 	}
-	if msg, ok := CheckTemplates(in); !ok {
-		return fmt.Errorf("method %s: %s", m.Name, msg)
-	}
 
 	return nil
 }

@@ -22,6 +22,7 @@ package behavior
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"reflect"
 	"slices"
@@ -29,12 +30,15 @@ import (
 	"text/template"
 	"text/template/parse"
 
+	"github.com/go-playground/validator/v10"
+
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // TemplateData is what a template that a behavior renders can read. A field
-// tagged template:"<vars>" holds such a template, and the input field named
-// <vars> holds its .Vars.
+// with the rule template=<vars> holds such a template, and the input field
+// named <vars> holds its .Vars.
 type TemplateData struct {
 	// Facts are the facts of the agent that renders the template, by their
 	// JSON names, such as architecture.
@@ -80,7 +84,7 @@ type TemplateField struct {
 	vars  []int
 }
 
-// TemplateFields are the fields of t tagged template:"<vars>".
+// TemplateFields are the fields of t with the rule template=<vars>.
 func TemplateFields(
 	t reflect.Type,
 ) []TemplateField {
@@ -94,7 +98,7 @@ func TemplateFields(
 	var out []TemplateField
 	for i := range t.NumField() {
 		f := t.Field(i)
-		vars, ok := f.Tag.Lookup("template")
+		vars, ok := templateVars(f)
 		if !ok || !f.IsExported() {
 			continue
 		}
@@ -110,53 +114,66 @@ func TemplateFields(
 	return out
 }
 
-// CheckTemplates checks each template field of in before a job is queued: it
-// parses, it starts each field with .Facts, .Vars or .Hostname, and each
-// .Vars.<name> it reads is in its vars. Facts are known only on each host, so
-// they are not checked here. The message names the field and what is wrong.
-func CheckTemplates(
-	in any,
+// templateVars is <vars> of the rule template=<vars> of f, and whether f has
+// the rule.
+func templateVars(
+	f reflect.StructField,
 ) (string, bool) {
-	v := reflect.ValueOf(in)
-	for v.Kind() == reflect.Pointer {
-		if v.IsNil() {
-			return "", true
+	for r := range strings.SplitSeq(f.Tag.Get("validate"), ",") {
+		if vars, ok := strings.CutPrefix(r, validation.RuleTemplate+"="); ok {
+			return vars, true
 		}
-		v = v.Elem()
-	}
-	if v.Kind() != reflect.Struct {
-		return "", true
 	}
 
-	for _, tf := range TemplateFields(v.Type()) {
-		text, _ := v.FieldByIndex(tf.index).Interface().(string)
-		t, err := template.New(tf.Field).Parse(text)
-		if err != nil {
-			return fmt.Sprintf("%s is not a template: %v", tf.Field, err), false
-		}
+	return "", false
+}
 
-		var given map[string]string
-		if tf.vars != nil {
-			given, _ = v.FieldByIndex(tf.vars).Interface().(map[string]string)
+// The lookup of the rule template, which validation cannot have: it cannot
+// import this package.
+func init() {
+	validation.RegisterLookup(validation.RuleTemplate, checkTemplate)
+}
+
+// checkTemplate says why the template in fl does not render on a host, before
+// a job is queued: it does not parse, it starts a field with other than
+// .Facts, .Vars or .Hostname, or it reads a .Vars.<name> that the field that
+// the rule names does not have. Facts are known only on each host, so they
+// are not checked here.
+func checkTemplate(
+	_ context.Context,
+	_ string,
+	fl validator.FieldLevel,
+) (string, error) {
+	if fl.Field().Kind() != reflect.String {
+		return "is not a template", nil
+	}
+	parent := reflect.Indirect(fl.Parent())
+	self, _ := parent.Type().FieldByName(fl.StructFieldName())
+	t, err := template.New(jsontag.Name(self)).Parse(fl.Field().String())
+	if err != nil {
+		return fmt.Sprintf("is not a template: %v", err), nil
+	}
+
+	var given map[string]string
+	for i := range parent.NumField() {
+		if f := parent.Type().Field(i); f.IsExported() && jsontag.Name(f) == fl.Param() {
+			given, _ = parent.Field(i).Interface().(map[string]string)
 		}
-		for _, field := range readsOf(t.Root, true) {
-			switch {
-			case !slices.Contains(templateFields, field[0]):
-				return fmt.Sprintf(
-					"%s reads .%s; a template reads only .Facts, .Vars and .Hostname",
-					tf.Field,
-					strings.Join(field, "."),
-				), false
-			case field[0] == "Vars" && len(field) > 1:
-				if _, ok := given[field[1]]; !ok {
-					return fmt.Sprintf("%s reads .Vars.%s, which %s does not have",
-						tf.Field, field[1], tf.Vars), false
-				}
+	}
+	for _, field := range readsOf(t.Root, true) {
+		switch {
+		case !slices.Contains(templateFields, field[0]):
+			return fmt.Sprintf("reads .%s; a template reads only .Facts, .Vars and .Hostname",
+				strings.Join(field, ".")), nil
+		case field[0] == "Vars" && len(field) > 1:
+			if _, ok := given[field[1]]; !ok {
+				return fmt.Sprintf("reads .Vars.%s, which %s does not have",
+					field[1], fl.Param()), nil
 			}
 		}
 	}
 
-	return "", true
+	return "", nil
 }
 
 // readsOf are the fields that node reads from the template's data, each as

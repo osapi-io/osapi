@@ -74,10 +74,11 @@ The rules:
 - `span`: A write records on its span the item that it acts on, so that a trace
   shows what each call changed. Fix: Name the item with .Key("field"). A method
   without a key, such as a create, tags that field telemetry:"attr".
-- `template`: A field tagged template:"&lt;vars&gt;" is a string, and
+- `template`: A field with the rule template=&lt;vars&gt; is a string, and
   &lt;vars&gt; is the JSON name of an input field of type map\[string]string.
-  Fix: Tag the string field that holds the template with template:"vars", and
-  add Vars map\[string]string `json:"vars"` to the input.
+  Fix: Give the string field that holds the template the rule
+  validate:"template=vars", and add Vars map\[string]string `json:"vars"` to the
+  input.
 - `validate`: Each input field has a validate tag: its rules, or omitempty for
   an optional field with none. The spec carries the whole tag, and the server
   answers 400 to a value that breaks it. Fix: Add validate:"..." to the field,

@@ -103,8 +103,8 @@ const (
 	//
 	// Checks has the requirement and the fix of each rule.
 	RuleSpan = "span"
-	// RuleTemplate: a field tagged template:"<vars>" is a string, and <vars>
-	// names an input field of type map[string]string.
+	// RuleTemplate: a field with the rule template=<vars> is a string, and
+	// <vars> names an input field of type map[string]string.
 	RuleTemplate = "template"
 	// RuleTag: each struct tag of an input field has a known key
 	// (command.KnownTags), telemetry is "attr" on an input or an output
@@ -634,7 +634,7 @@ func ValidateBehavior(
 					add(
 						m.Name,
 						RuleTemplate,
-						"input field %s is tagged template but is %s, not a string",
+						"input field %s has the rule template but is %s, not a string",
 						tf.Field,
 						f.Type,
 					)

@@ -716,7 +716,7 @@ func TagProblems(
 var KnownTags = []string{
 	"audit", "before", "default", "doc", "empty", "example", "flag", "form", "in", "json", "label",
 	"mapstructure", "none", "param", "pattern", "prefix", "render",
-	"short", "table", "telemetry", "template", "title", "validate", "yaml",
+	"short", "table", "telemetry", "title", "validate", "yaml",
 }
 
 // TagKeys are the keys of tag, in order, by the convention that

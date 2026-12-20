@@ -28,28 +28,29 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // deployIn holds a template and its vars.
 type deployIn struct {
-	Content string            `json:"content" template:"vars"`
+	Content string            `json:"content" validate:"template=vars"`
 	Vars    map[string]string `json:"vars"`
 }
 
 // noVarsIn names a vars field that it does not have.
 type noVarsIn struct {
-	Content string `json:"content" template:"vars"`
+	Content string `json:"content" validate:"template=vars"`
 }
 
 // notTextIn tags a field that is not a string.
 type notTextIn struct {
-	Content int               `json:"content" template:"vars"`
+	Content int               `json:"content" validate:"template=vars"`
 	Vars    map[string]string `json:"vars"`
 }
 
 // wrongVarsIn has vars of the wrong type.
 type wrongVarsIn struct {
-	Content string         `json:"content" template:"vars"`
+	Content string         `json:"content" validate:"template=vars"`
 	Vars    map[string]int `json:"vars"`
 }
 
@@ -193,7 +194,7 @@ func (s *TemplatePublicTestSuite) TestCheck() {
 	}
 }
 
-func (s *TemplatePublicTestSuite) TestCheckTemplates() {
+func (s *TemplatePublicTestSuite) TestCheckTemplate() {
 	vars := map[string]string{"region": "west"}
 
 	tests := []struct {
@@ -214,7 +215,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 				Content: "{{if .Vars.zone}}x{{else}}{{.Vars.region}}{{end}}",
 				Vars:    vars,
 			},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name: "when range and with change the dot their bodies are not read",
@@ -227,7 +228,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 		{
 			name:    "when index reads a var that is not given",
 			in:      deployIn{Content: `{{index .Vars "zone"}}`, Vars: vars},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name: "when index reads a var that is given, or reads by a variable",
@@ -239,7 +240,7 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 		{
 			name:    "when $ reads a var that is not given",
 			in:      deployIn{Content: "{{$.Vars.zone}}", Vars: vars},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name: "when $ reads a var inside range, it is checked",
@@ -247,17 +248,17 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 				Content: "{{range .Facts.interfaces}}{{$.Vars.zone}}{{end}}",
 				Vars:    vars,
 			},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name:    "when index reads a var through $ that is not given",
 			in:      deployIn{Content: `{{index $.Vars "zone"}}`, Vars: vars},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name:    "when $ reads another field",
 			in:      deployIn{Content: "{{$.Secret}}"},
-			wantMsg: "content reads .Secret; a template reads only .Facts, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Facts, .Vars and .Hostname",
 		},
 		{
 			name: "when $ reads the data it has, or a declared variable is read",
@@ -274,30 +275,33 @@ func (s *TemplatePublicTestSuite) TestCheckTemplates() {
 		{
 			name:    "when the template does not parse",
 			in:      deployIn{Content: "{{.Vars"},
-			wantMsg: "content is not a template",
+			wantMsg: "content: is not a template: template: content:1: unclosed action",
 		},
 		{
 			name:    "when the template reads another field",
 			in:      deployIn{Content: "{{.Secret}}"},
-			wantMsg: "content reads .Secret; a template reads only .Facts, .Vars and .Hostname",
+			wantMsg: "content: reads .Secret; a template reads only .Facts, .Vars and .Hostname",
 		},
 		{
 			name:    "when the template reads a var that is not given",
 			in:      &deployIn{Content: "{{.Vars.zone}}", Vars: vars},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
 		{
 			name:    "when the input has no vars field every var is missing",
 			in:      noVarsIn{Content: "{{.Vars.zone}}"},
-			wantMsg: "content reads .Vars.zone, which vars does not have",
+			wantMsg: "content: reads .Vars.zone, which vars does not have",
 		},
-		{name: "when the input is a nil pointer", in: (*deployIn)(nil)},
-		{name: "when the input is not a struct", in: "x"},
+		{
+			name:    "when the field is not a string",
+			in:      notTextIn{Content: 1},
+			wantMsg: "content: is not a template (rule template)",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			msg, ok := behavior.CheckTemplates(tc.in)
+			msg, ok := validation.Struct(context.Background(), tc.in)
 			if tc.wantMsg == "" {
 				s.True(ok)
 
@@ -326,7 +330,7 @@ func (s *TemplatePublicTestSuite) TestTemplateRule() {
 		{
 			name:    "when the template field is not a string",
 			m:       behavior.Write("create", deployNotText),
-			wantMsg: "is tagged template but is int, not a string",
+			wantMsg: "has the rule template but is int, not a string",
 		},
 		{
 			name:    "when the vars are not map[string]string",

@@ -52,6 +52,10 @@ const (
 	// RuleClusterServers is the rule of the hosts of a Cluster spec: NATS and
 	// the controller stay on their machines.
 	RuleClusterServers = "cluster_servers"
+	// RuleTemplate is the rule template=<vars> of a field that holds a
+	// template: it parses, and it reads only the data that a host gives it
+	// and the vars that the field <vars> has.
+	RuleTemplate = "template"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -77,6 +81,7 @@ var unread = map[string]string{
 	RuleScheduleCommand: "the controller could not read the object: try again",
 	RuleRetryJob:        "the controller could not read the job: try again",
 	RuleClusterSpec:     "the controller could not read the spec: try again",
+	RuleTemplate:        "the controller could not read the template: try again",
 	RuleClusterServers: "the controller could not read the machines of NATS and of the " +
 		"controller, or the spec that it has: try again",
 }
