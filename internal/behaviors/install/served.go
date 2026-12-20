@@ -27,10 +27,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 )
+
+// ErrOlderJob is a job that the agent gets after it ran a newer install with
+// Managed. Each job has the Cluster spec of its time, so an older install would
+// put back an older binary and an older config, and an older delete would take
+// osapi off a host that the spec names again.
+var ErrOlderJob = errors.New("the host ran a newer install of the Cluster spec, so this " +
+	"job changes nothing")
 
 // served is the provider of install on a Linux host. Each method runs the
 // chain of the install as root, in its privileged step: through the root
@@ -51,11 +61,17 @@ func newLinux(
 // host does not have as its binary, it first writes the object at Staged, for
 // the step to check and copy as root, and removes it after the step. On a host
 // with a root broker, the agent runs the install, so the step restarts the
-// agent later.
+// agent later. A job with Managed that is older than the last one that ran is
+// ErrOlderJob.
 func (p served) Install(
 	ctx context.Context,
 	in UpdateInput,
 ) (Result, error) {
+	if in.Managed {
+		if err := p.claim(ctx); err != nil {
+			return Result{}, err
+		}
+	}
 	si := stepInputOf(in)
 	switch {
 	case in.Object == "":
@@ -72,6 +88,47 @@ func (p served) Install(
 	si.Later = p.h.Root != nil
 
 	return host.Escalate[Result](ctx, p.h, name, stepInstall, si)
+}
+
+// claim records the job of ctx at SpecJob as the newest one of the Cluster
+// spec, or is ErrOlderJob when a newer one is there.
+func (p served) claim(
+	ctx context.Context,
+) error {
+	if err := p.inOrder(ctx); err != nil {
+		return err
+	}
+	created := behavior.JobCreated(ctx)
+	if created.IsZero() {
+		return nil
+	}
+
+	return p.write(ctx, SpecJob, []byte(created.Format(time.RFC3339)))
+}
+
+// inOrder is ErrOlderJob when the host ran an install of the Cluster spec that
+// is newer than the job of ctx. NATS delivers a job that the agent could not
+// read again after minutes, and a newer job can run before that. A recorded
+// time that is not past is of a controller with a wrong clock, and refuses no
+// job. A run with no job, such as osapi install or osapi uninstall, has no
+// order.
+func (p served) inOrder(
+	ctx context.Context,
+) error {
+	created := behavior.JobCreated(ctx)
+	if created.IsZero() {
+		return nil
+	}
+	data, err := p.h.FS.ReadFile(SpecJob)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", SpecJob, err)
+	}
+	newest, err := time.Parse(time.RFC3339, string(data))
+	if err == nil && created.Before(newest) && newest.Before(p.h.Time()) {
+		return ErrOlderJob
+	}
+
+	return nil
 }
 
 // installed is whether the host has the binary of in already. A binary that
@@ -102,11 +159,21 @@ func (p served) stage(
 	if err != nil {
 		return err
 	}
+
+	return p.write(ctx, Staged, content)
+}
+
+// write writes content at path, a file in AgentDir, as the agent.
+func (p served) write(
+	ctx context.Context,
+	path string,
+	content []byte,
+) error {
 	if err := p.h.FS.MkdirAll(AgentDir, 0o711); err != nil {
 		return err
 	}
 
-	return atomicfile.Write(ctx, p.h.FS, Staged, content, 0o600)
+	return atomicfile.Write(ctx, p.h.FS, path, content, 0o600)
 }
 
 // Plan runs the plan of in in the read step plan.
@@ -121,11 +188,16 @@ func (p served) Plan(
 }
 
 // Uninstall runs the removal of in in the step uninstall. On a host with a
-// root broker, the agent runs it, so the step removes the agent later.
+// root broker, the agent runs it, so the step removes the agent later. A job
+// that is older than the last install with Managed is ErrOlderJob.
 func (p served) Uninstall(
 	ctx context.Context,
 	in DeleteInput,
 ) (Result, error) {
+	if err := p.inOrder(ctx); err != nil {
+		return Result{}, err
+	}
+
 	return host.Escalate[Result](ctx, p.h, name, stepUninstall, UninstallStepInput{
 		Components: names(in.Components), Purge: in.Purge, Later: p.h.Root != nil,
 	})

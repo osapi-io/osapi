@@ -241,7 +241,7 @@ func (s *ClientPublicTestSuite) TestOrigin() {
 		s.Run(tc.name, func() {
 			ctx := context.Background()
 			if tc.job {
-				ctx = behavior.WithJob(ctx, tc.wantJob, tc.wantBy)
+				ctx = behavior.WithJob(ctx, tc.wantJob, tc.wantBy, time.Time{})
 			}
 			var parent trace.Span
 			if tc.trace {

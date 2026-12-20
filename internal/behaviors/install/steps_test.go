@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
@@ -395,8 +396,31 @@ func (s *StepsTestSuite) TestServedInstall() {
 		Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Object: "osapi-1.1.0",
 		SHA256: "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
 	}
+	managed := UpdateInput{
+		Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+	}
+	now := time.Date(2026, 12, 20, 9, 4, 44, 0, time.UTC)
+	// ranAt is a host that ran a job of the Cluster spec made at text.
+	ranAt := func(text string) func() avfs.VFS {
+		return func() avfs.VFS {
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll(AgentDir, 0o755))
+			s.Require().NoError(fs.WriteFile(SpecJob, []byte(text), 0o600))
+
+			return fs
+		}
+	}
+	// newest is the time at SpecJob of fs.
+	newest := func(fs avfs.VFS) string {
+		data, err := fs.ReadFile(SpecJob)
+		s.Require().NoError(err)
+
+		return string(data)
+	}
 	tests := []struct {
 		name string
+		// created is when the controller made the job; zero is no job.
+		created time.Time
 		// objects is the object store of the host; nil is none.
 		objects func(*gomock.Controller) host.Objects
 		fs      func() avfs.VFS
@@ -552,6 +576,73 @@ func (s *StepsTestSuite) TestServedInstall() {
 				s.Empty(got.SHA256)
 			},
 		},
+		{
+			name:    "when the job of the spec is the first one, it runs and the host keeps its time",
+			created: now.Add(-time.Minute),
+			in:      managed,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.NotNil(got)
+				s.Equal("2026-12-20T09:03:44Z", newest(fs))
+			},
+		},
+		{
+			name:    "when a newer job of the spec ran, the older one changes nothing",
+			created: now.Add(-7 * time.Minute),
+			fs:      ranAt("2026-12-20T09:04:28Z"),
+			in:      managed,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.ErrorIs(err, ErrOlderJob)
+				s.Nil(got)
+				s.Equal("2026-12-20T09:04:28Z", newest(fs))
+			},
+		},
+		{
+			name:    "when the same job comes again, it runs",
+			created: now.Add(-time.Minute),
+			fs:      ranAt("2026-12-20T09:03:44Z"),
+			in:      managed,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.NotNil(got)
+			},
+		},
+		{
+			name:    "when the time of the newest job is not past, the job runs and replaces it",
+			created: now.Add(-time.Minute),
+			fs:      ranAt("2027-12-20T09:03:44Z"),
+			in:      managed,
+			validateFunc: func(got *UpdateStepInput, fs avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.NotNil(got)
+				s.Equal("2026-12-20T09:03:44Z", newest(fs))
+			},
+		},
+		{
+			name:    "when an older job is not of the spec, it runs",
+			created: now.Add(-7 * time.Minute),
+			fs:      ranAt("2026-12-20T09:04:28Z"),
+			in:      UpdateInput{Components: []Part{Agent}, Binary: "/usr/local/bin/osapi"},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.NotNil(got)
+			},
+		},
+		{
+			name:    "when the time of the newest job cannot be read, it is the error",
+			created: now,
+			fs: func() avfs.VFS {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(SpecJob, 0o755))
+
+				return fs
+			},
+			in: managed,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorContains(err, "read "+SpecJob)
+				s.Nil(got)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -573,23 +664,34 @@ func (s *StepsTestSuite) TestServedInstall() {
 
 					return []byte(`{"changed":true,"steps":[]}`), nil
 				})
-			h := host.Host{FS: fs, Escalator: esc, Root: mocks.NewMockRoot(ctrl)}
+			h := host.Host{
+				FS: fs, Escalator: esc, Root: mocks.NewMockRoot(ctrl),
+				Now: func() time.Time { return now },
+			}
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
 			}
-			_, err := served{h: h}.Install(context.Background(), tc.in)
+			ctx := behavior.WithJob(context.Background(), "job-1", "", tc.created)
+			_, err := served{h: h}.Install(ctx, tc.in)
 			tc.validateFunc(got, fs, err)
 		})
 	}
 }
 
 func (s *StepsTestSuite) TestServedUninstall() {
+	now := time.Date(2026, 12, 20, 9, 10, 0, 0, time.UTC)
 	tests := []struct {
 		name string
+		// created is when the controller made the job; zero is no job.
+		created time.Time
+		// newest is the time at SpecJob; "" is a host with no file.
+		newest string
 		// broker is whether the host has a root broker, as one whose agent
 		// runs the uninstall has.
 		broker bool
 		want   UninstallStepInput
+		// wantErr is the error of a job that runs no step; nil is a step.
+		wantErr error
 	}{
 		{
 			name:   "when the agent runs the uninstall, the step removes the agent later",
@@ -600,22 +702,44 @@ func (s *StepsTestSuite) TestServedUninstall() {
 			name: "when osapi uninstall runs on the host, the step removes the agent at once",
 			want: UninstallStepInput{Components: []string{"agent"}, Purge: true},
 		},
+		{
+			name:    "when the job is newer than the last install of the spec, it runs",
+			created: now.Add(-time.Minute),
+			newest:  "2026-12-20T09:04:28Z",
+			broker:  true,
+			want:    UninstallStepInput{Components: []string{"agent"}, Purge: true, Later: true},
+		},
+		{
+			name:    "when a newer install of the spec ran, the older job changes nothing",
+			created: time.Date(2026, 12, 20, 8, 57, 42, 0, time.UTC),
+			newest:  "2026-12-20T09:04:28Z",
+			broker:  true,
+			wantErr: ErrOlderJob,
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			ctrl := gomock.NewController(s.T())
 			esc := mocks.NewMockEscalator(ctrl)
-			esc.EXPECT().Escalate(gomock.Any(), name, stepUninstall, tc.want).
-				Return([]byte(`{"changed":true,"steps":[]}`), nil)
-			h := host.Host{Escalator: esc}
+			if tc.wantErr == nil {
+				esc.EXPECT().Escalate(gomock.Any(), name, stepUninstall, tc.want).
+					Return([]byte(`{"changed":true,"steps":[]}`), nil)
+			}
+			fs := memfs.New()
+			if tc.newest != "" {
+				s.Require().NoError(fs.MkdirAll(AgentDir, 0o755))
+				s.Require().NoError(fs.WriteFile(SpecJob, []byte(tc.newest), 0o600))
+			}
+			h := host.Host{FS: fs, Escalator: esc, Now: func() time.Time { return now }}
 			if tc.broker {
 				h.Root = mocks.NewMockRoot(ctrl)
 			}
-			_, err := served{h: h}.Uninstall(context.Background(), DeleteInput{
-				Components: []Part{Agent}, Purge: true,
-			})
-			s.NoError(err)
+			_, err := served{h: h}.Uninstall(
+				behavior.WithJob(context.Background(), "job-1", "", tc.created),
+				DeleteInput{Components: []Part{Agent}, Purge: true},
+			)
+			s.ErrorIs(err, tc.wantErr)
 		})
 	}
 }

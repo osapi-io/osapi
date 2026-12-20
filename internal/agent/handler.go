@@ -539,8 +539,12 @@ func (a *Agent) handleJobMessage(
 		}
 	}
 
-	// Each request to the root broker names the job and who made it.
-	ctx = behavior.WithJob(ctx, jobRequest.JobID, jobRequest.RequestedBy)
+	// Each request to the root broker names the job and who made it. A time
+	// that does not parse is the zero time, which orders no job.
+	createdText, _ := jobData["created"].(string)
+	//nolint:errcheck // see above
+	created, _ := time.Parse(time.RFC3339, createdText)
+	ctx = behavior.WithJob(ctx, jobRequest.JobID, jobRequest.RequestedBy, created)
 
 	// Process the job
 	a.logger.InfoContext(
