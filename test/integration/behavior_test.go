@@ -379,12 +379,13 @@ func (s *BehaviorSmokeSuite) TestWrites() {
 					if b.Name == "interface" {
 						defer func() { s.NoError(makeDummy()) }()
 					}
-					// A rename makes the host answer to its new name, which
-					// another host can have too: runs on two hosts at the same
-					// time rename both to the name of the example. So the target
-					// is the machine ID, until the host has its own name again.
+					// The controller gives no work to a host that takes the name
+					// of another, and runs on two hosts at the same time rename
+					// both. So each run has its own names. The target is the
+					// machine ID, until the host has its own name again.
 					// Registered first, so it runs last.
 					if b.Name == "hostname" && target != "_any" {
+						ex = s.ownHostnames(ex)
 						named := target
 						machineID := s.agentHostname("", named)
 						s.Require().NotEmpty(machineID)
@@ -727,6 +728,37 @@ func madeBy(
 	}
 
 	return m
+}
+
+// ownHostnames is ex, an example of hostname, with the prefix of this run on
+// each name: of its input, its Given calls and its read backs.
+func (s *BehaviorSmokeSuite) ownHostnames(
+	ex behavior.Example,
+) behavior.Example {
+	own := func(v any) any {
+		if v == nil || reflect.TypeOf(v).Kind() != reflect.Struct {
+			return v
+		}
+		c := reflect.New(reflect.TypeOf(v)).Elem()
+		c.Set(reflect.ValueOf(v))
+		if f := c.FieldByName("Name"); f.IsValid() && f.Kind() == reflect.String && f.Len() > 0 {
+			f.SetString(s.prefix + f.String())
+		}
+
+		return c.Interface()
+	}
+	ex.Input = own(ex.Input)
+	ex.Given = slices.Clone(ex.Given)
+	for i := range ex.Given {
+		ex.Given[i].Input = own(ex.Given[i].Input)
+	}
+	ex.ReadBacks = slices.Clone(ex.ReadBacks)
+	for i := range ex.ReadBacks {
+		ex.ReadBacks[i].Input = own(ex.ReadBacks[i].Input)
+		ex.ReadBacks[i].Want = own(ex.ReadBacks[i].Want)
+	}
+
+	return ex
 }
 
 // ownObjects is ex with each object that it stores renamed to a name of
