@@ -273,11 +273,10 @@ func natsConfig(
 		server["url"] = u
 		server["host"] = "0.0.0.0"
 	}
-	// Maps of strings marshal with no error.
-	out, _ := yaml.Marshal(t.into(map[string]any{"nats": map[string]any{"server": server}}))
 
 	return fileItem{
-		path: NATSConfig, body: comment(out), mode: "0600",
+		path: NATSConfig, mode: "0600",
+		body:  encode(t.into(map[string]any{cmdNATS: map[string]any{"server": server}})),
 		owner: initsys.NATSUser, group: initsys.NATSUser, config: true,
 	}
 }
@@ -342,10 +341,10 @@ func controllerConfig(
 	if len(join) > 0 {
 		controller["join"] = join
 	}
-	out, _ := yaml.Marshal(t.into(map[string]any{"controller": controller}))
 
 	return fileItem{
-		path: ControllerConfig, body: comment(out), mode: "0600",
+		path: ControllerConfig, mode: "0600",
+		body:  encode(t.into(map[string]any{cmdController: controller})),
 		owner: initsys.ControllerUser, group: initsys.ControllerUser, config: true,
 	}
 }
@@ -404,11 +403,9 @@ func agentConfig(
 	if len(labels) > 0 {
 		agent["labels"] = labels
 	}
-	cfg := t.into(map[string]any{cfgAgent: agent})
-	out, _ := yaml.Marshal(cfg)
 
 	return fileItem{
-		path: AgentConfig, body: comment(out), mode: "0600",
+		path: AgentConfig, body: encode(t.into(map[string]any{cfgAgent: agent})), mode: "0600",
 		owner: initsys.AgentUser, group: initsys.AgentUser, config: true,
 	}
 }
@@ -459,11 +456,26 @@ func setKey(
 	m[path[last]] = v
 }
 
-// comment is body with the header of the install above it.
-func comment(
-	body []byte,
+// encode is cfg, the config of a component, as YAML with the header of the
+// install above it.
+func encode(
+	cfg map[string]any,
 ) []byte {
+	//nolint:errcheck // a map of the install, or one that YAML parsed, marshals with no error
+	body, _ := yaml.Marshal(cfg)
+
 	return append([]byte("# "+header[0]+"\n"), body...)
+}
+
+// decode is the map of body, a config that encode wrote.
+func decode(
+	body []byte,
+) map[string]any {
+	out := map[string]any{}
+	//nolint:errcheck // what encode wrote parses with no error
+	_ = yaml.Unmarshal(body, &out)
+
+	return out
 }
 
 // natsUnits is the unit of NATS.
