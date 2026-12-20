@@ -189,7 +189,10 @@ func (w *Watcher) DeleteStale(
 	if left := after - nowFn().Sub(at); left > 0 {
 		return left, nil
 	}
+	summary := "hostname=" + r.Hostname + " last_seen=" + at.UTC().Format(time.RFC3339)
 	if err := w.deleteMachine(ctx, machineID); err != nil {
+		w.recordDelete(ctx, audit.ActorSystem, "delete_after", machineID, summary, err)
+
 		return 0, err
 	}
 	deleted = 1
@@ -201,9 +204,7 @@ func (w *Watcher) DeleteStale(
 	)
 	w.event(ctx, machineID, r.Hostname, "deleted",
 		"deleted by delete_after: not seen since "+at.UTC().Format(time.RFC3339))
-	w.record(ctx, audit.Change(ctx, audit.ActorSystem, "delete_after", "agent.delete",
-		machineID, http.StatusOK,
-		"hostname="+r.Hostname+" last_seen="+at.UTC().Format(time.RFC3339)))
+	w.recordDelete(ctx, audit.ActorSystem, "delete_after", machineID, summary, nil)
 
 	return 0, nil
 }
