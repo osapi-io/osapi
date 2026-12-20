@@ -62,6 +62,8 @@ type startResult struct {
 	spans   *tracetest.SpanRecorder
 	stopped *bool
 	cleanup func()
+	// notified are the states that systemd got.
+	notified []string
 }
 
 func (s *MethodsPublicTestSuite) TestStart() {
@@ -75,6 +77,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		// loopsErr is the error of the start of the loops of the server.
 		loopsErr     error
 		tracerErr    error
+		notifyErr    error
 		validateFunc func(r startResult)
 	}{
 		{
@@ -85,6 +88,21 @@ func (s *MethodsPublicTestSuite) TestStart() {
 				s.Contains(r.log, "level=WARN")
 				s.Contains(r.log, "key=agent.nosuchkey")
 				s.Contains(r.log, "fix=\"Correct the name of the key, or remove it.")
+			},
+		},
+		{
+			name: "when it starts, systemd gets that NATS is ready",
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal([]string{"READY=1"}, r.notified)
+			},
+		},
+		{
+			name:      "when systemd does not get the state, NATS runs",
+			notifyErr: errors.New("no socket"),
+			validateFunc: func(r startResult) {
+				s.Require().NoError(r.err)
+				s.Equal(1, r.n)
 			},
 		},
 		{
@@ -129,6 +147,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			validateFunc: func(r startResult) {
 				s.EqualError(r.err, "start the NATS server: port in use")
 				s.True(*r.stopped)
+				s.Empty(r.notified)
 			},
 		},
 		{
@@ -200,6 +219,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			var log bytes.Buffer
 			file := filepath.Join(s.T().TempDir(), "osapi.yaml")
 			s.Require().NoError(os.WriteFile(file, []byte("agent:\n  nosuchkey: 1\n"), 0o600))
+			var notified []string
 			d := natsserver.Deps{
 				Config:     cfg,
 				ConfigFile: file,
@@ -224,13 +244,18 @@ func (s *MethodsPublicTestSuite) TestStart() {
 
 					return srv, tc.newErr
 				},
+				Notify: func(state string) error {
+					notified = append(notified, state)
+
+					return tc.notifyErr
+				},
 			}
 
 			r, err := natsserver.Start(context.Background(), d)
 			tc.validateFunc(startResult{
 				log: log.String(),
 				cfg: cfg, n: len(r.Components), version: version, err: err, service: service,
-				spans: spans, stopped: &stopped,
+				spans: spans, stopped: &stopped, notified: notified,
 				cleanup: func() { r.Cleanup(context.Background()) },
 			})
 			if err == nil {

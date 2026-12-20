@@ -509,6 +509,44 @@ func (s *LoadPublicTestSuite) TestCheck() {
 	}
 }
 
+func (s *LoadPublicTestSuite) TestDecode() {
+	tests := []struct {
+		name         string
+		data         string
+		validateFunc func(c config.Config, err error)
+	}{
+		{
+			name: "when the data has a key, it has it, with the default of each other key",
+			data: "nats: {server: {namespace: prod}}\n",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("prod", c.NATS.Server.Namespace)
+				s.Equal("operator", c.NATS.Server.Auth.Type)
+			},
+		},
+		{
+			name: "when there is no data, it is the defaults",
+			validateFunc: func(c config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("osapi", c.NATS.Server.Namespace)
+			},
+		},
+		{
+			name: "when the data is not YAML, it is an error",
+			data: "agent: [\n",
+			validateFunc: func(_ config.Config, err error) {
+				s.Error(err)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(config.Decode([]byte(tc.data)))
+		})
+	}
+}
+
 func (s *LoadPublicTestSuite) TestCheckData() {
 	tests := []struct {
 		name string

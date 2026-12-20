@@ -116,6 +116,19 @@ func CheckData(
 	ctx context.Context,
 	data []byte,
 ) []Problem {
+	c, err := Decode(data)
+	if err != nil {
+		return withFixes([]Problem{{Rule: RuleParse, Message: err.Error()}})
+	}
+
+	return Problems(ctx, &c)
+}
+
+// Decode is the config of data, the content of a config file of YAML, with
+// each default and no environment variable. It does not check it.
+func Decode(
+	data []byte,
+) (Config, error) {
 	v := viper.New()
 	v.SetConfigType("yaml")
 	for _, k := range keysFn() {
@@ -129,11 +142,8 @@ func CheckData(
 		defaultReplicas(v)
 		err = v.Unmarshal(&c, decodeHook())
 	}
-	if err != nil {
-		return withFixes([]Problem{{Rule: RuleParse, Message: err.Error()}})
-	}
 
-	return Problems(ctx, &c)
+	return c, err
 }
 
 // DefaultFile is the config file that osapi reads when -f and

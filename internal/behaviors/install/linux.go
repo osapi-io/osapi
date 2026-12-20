@@ -21,7 +21,6 @@
 package install
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -41,7 +40,6 @@ import (
 	"time"
 
 	"github.com/avfs/avfs"
-	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
@@ -238,7 +236,11 @@ func (l *linux) Install(
 		var err error
 		switch c {
 		case NATS:
-			err = r.nats(ctx, in)
+			// A new binary signs the credentials of NATS again at its start:
+			// NATS starts again before the controller gets its copy of them.
+			if err = r.nats(ctx, in); err == nil {
+				err = r.restart(ctx, in, NATS, newBinary[NATS])
+			}
 		case Controller:
 			err = r.controller(ctx, in)
 		case Agent:
@@ -248,21 +250,10 @@ func (l *linux) Install(
 			return r.result, err
 		}
 	}
-	for _, name := range r.restarts(in, newBinary) {
-		changed := true
-		if name == agentUnit && l.later {
-			err = l.restartLater(ctx)
-		} else {
-			var res service.Result
-			res, err = behavior.Call(ctx, service.Behavior, service.Restart, l.units,
-				service.RestartInput{Name: name})
-			changed = err == nil && res.Changed
-		}
-		if err != nil {
+	for _, c := range []Part{Controller, Agent} {
+		if err := r.restart(ctx, in, c, newBinary[c]); err != nil {
 			return r.result, err
 		}
-		r.step(service.Name, methodRestart, name, changed)
-		r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
 	}
 	if _, err := r.file(ctx, fileItem{
 		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
@@ -274,28 +265,45 @@ func (l *linux) Install(
 	return r.result, nil
 }
 
-// restarts are the services to start again: each whose unit or config
-// changed and that was running before, or each with a new binary or with
+// restart starts the service of c again when the run installs c and did not
+// start it: when its unit or its config changed, or with a new binary or with
 // Restart.
-func (r *run) restarts(
+func (r *run) restart(
+	ctx context.Context,
 	in UpdateInput,
-	newBinary map[Part]bool,
-) []string {
-	var out []string
-	for _, c := range []Part{NATS, Controller, Agent} {
-		name := map[Part]string{
-			NATS: natsUnit, Controller: controllerUnit,
-			Agent: agentUnit,
-		}[c]
-		if !has(in.Components, c) || r.changed["started:"+name] {
-			continue
-		}
-		if in.Restart || newBinary[c] || r.changed[name] {
-			out = append(out, name)
-		}
+	c Part,
+	newBinary bool,
+) error {
+	name := unitOf[c]
+	if !has(in.Components, c) || !r.restarts(name, in.Restart || newBinary) {
+		return nil
 	}
+	changed := true
+	var err error
+	if name == agentUnit && r.l.later {
+		err = r.l.restartLater(ctx)
+	} else {
+		var res service.Result
+		res, err = behavior.Call(ctx, service.Behavior, service.Restart, r.l.units,
+			service.RestartInput{Name: name})
+		changed = err == nil && res.Changed
+	}
+	if err != nil {
+		return err
+	}
+	r.step(service.Name, methodRestart, name, changed)
+	r.result.Restarted = append(r.result.Restarted, "osapi-"+name)
 
-	return out
+	return nil
+}
+
+// restarts is whether the service name starts again: the run did not start
+// it, and its unit or its config changed, or force.
+func (r *run) restarts(
+	name string,
+	force bool,
+) bool {
+	return !r.changed["started:"+name] && (force || r.changed[name])
 }
 
 // checkJoin refuses a join string for a host that has the config of the
@@ -333,18 +341,7 @@ func (l *linux) checkJoin(
 func checkTrust(
 	data []byte,
 ) error {
-	v := viper.New()
-	v.SetConfigType("yaml")
-	for _, k := range config.Keys() {
-		if k.Default != nil {
-			v.SetDefault(k.Name, k.Default)
-		}
-	}
-	var c config.Config
-	err := v.ReadConfig(bytes.NewReader(data))
-	if err == nil {
-		err = v.Unmarshal(&c)
-	}
+	c, err := config.Decode(data)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", AgentConfig, err)
 	}
@@ -528,23 +525,6 @@ func (r *run) nats(
 	return nil
 }
 
-// natsServer is the part of the config of NATS that tells which files NATS
-// makes at its first start.
-type natsServer struct {
-	NATS struct {
-		Server struct {
-			Auth struct {
-				Type         string `yaml:"type"`
-				ResolverFile string `yaml:"resolver_file"`
-			} `yaml:"auth"`
-			TLS struct {
-				Enabled  *bool  `yaml:"enabled"`
-				CertFile string `yaml:"cert_file"`
-			} `yaml:"tls"`
-		} `yaml:"server"`
-	} `yaml:"nats"`
-}
-
 // natsFiles are the files that NATS makes at its first start with the
 // config on the host: the certificate of its TLS, and in operator mode the
 // credentials of the controller. Each is the default. A config that an
@@ -553,20 +533,27 @@ type natsServer struct {
 func natsFiles(
 	data []byte,
 ) ([]string, error) {
-	var c natsServer
-	if err := yaml.Unmarshal(data, &c); err != nil {
+	c, err := config.Decode(data)
+	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", NATSConfig, err)
 	}
-	s := c.NATS.Server
 	var files []string
-	if (s.TLS.Enabled == nil || *s.TLS.Enabled) && s.TLS.CertFile == "" {
+	if tls := c.NATS.Server.TLS; tls.Enabled && tls.CertFile == "" {
 		files = append(files, filepath.Join(natsTLS, "nats.crt"))
 	}
-	if (s.Auth.Type == "" || s.Auth.Type == "operator") && s.Auth.ResolverFile == "" {
+	if makesOperator(c) {
 		files = append(files, filepath.Join(natsAuth, controllerCreds))
 	}
 
 	return files, nil
+}
+
+// makesOperator is whether NATS with the config c makes its credentials, and
+// signs them again at its start.
+func makesOperator(
+	c config.Config,
+) bool {
+	return c.NATS.Server.Auth.Type == "operator" && c.NATS.Server.Auth.ResolverFile == ""
 }
 
 // controller makes the user, the directories, the copy of the credentials

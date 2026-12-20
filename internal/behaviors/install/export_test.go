@@ -170,3 +170,10 @@ var (
 	origSpecsOf     = specsOf
 	origExecutable  = executable
 )
+
+// NATSUnit is the unit of NATS with the binary bin.
+func NATSUnit(
+	bin string,
+) string {
+	return string(natsUnits(bin)[0].body)
+}

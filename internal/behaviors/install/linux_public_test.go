@@ -60,6 +60,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/user"
 	usermocks "github.com/osapi-io/osapi/internal/behaviors/user/mocks"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -84,6 +85,8 @@ const (
 	// natsCopy is the copy of the credentials of NATS that the controller
 	// reads.
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
+	// natsSeedCopy is the copy of a key of NATS, which a new signature keeps.
+	natsSeedCopy = "/var/lib/osapi/controller/nats-auth/agent-signing.nk"
 	// binSum is the content of install.BinarySum after an install of each
 	// component with the binary of the tests, whose content is "osapi".
 	binSum = "nats 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\ncontroller 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\nagent 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
@@ -156,6 +159,9 @@ type host struct {
 	// fs, when set, is the filesystem of the host, which a row reads after
 	// the install.
 	fs avfs.VFS
+	// acted, when set, runs at each action on a service, such as
+	// "restart:nats": what the service does then.
+	acted func(action string)
 }
 
 // calls are the calls that the providers got, by name, such as
@@ -354,6 +360,10 @@ func (s *LinuxPublicTestSuite) provider(
 		})
 	units.EXPECT().Act(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, action string, name string) (bool, error) {
+			if h.acted != nil {
+				h.acted(action + ":" + name)
+			}
+
 			return h.changed["unit."+action], call("unit."+action, name)
 		})
 	units.EXPECT().Services(gomock.Any()).AnyTimes().
@@ -574,6 +584,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
 	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
+	// signs is a host whose NATS signs its credentials again at its start.
+	signs := memfs.New()
 	// big is a binary over the 1 MiB that the guard of a step reads.
 	big := strings.Repeat("a", 1<<20+1)
 	tests := []updateRow{
@@ -812,6 +824,39 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.Require().NoError(err)
 				s.Equal([]string{"osapi-nats", "osapi-controller", "osapi-agent"}, r.Restarted)
 				s.has(got, "unit.restart:nats", "unit.restart:controller", "unit.restart:agent")
+			},
+		},
+		{
+			name: "when the binary is new, the controller gets the credentials that NATS signs " +
+				"again at its restart",
+			host: host{
+				files: map[string]string{
+					natsCert: "c", natsCreds: "old", natsCopy: "old", controllerKey: "pub",
+					install.BinarySum: "nats old\ncontroller old\n",
+				},
+				fs: signs, state: "running", enabled: true, deployed: deployed,
+				acted: func(action string) {
+					if action == "restart:nats" {
+						s.Require().
+							NoError(signs.WriteFile(natsCreds, []byte("signed again"), 0o600))
+					}
+				},
+			},
+			readFile: func(_ context.Context, dir string, name string) ([]byte, error) {
+				if name != "controller.creds" {
+					return []byte("key"), nil
+				}
+
+				return signs.ReadFile(dir + "/" + name)
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
+			},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("signed again", deployed[natsCopy])
+				s.Equal([]string{"osapi-nats", "osapi-controller"}, r.Restarted)
+				s.before(got, "file.deploy:"+natsCopy, "unit.restart:controller")
 			},
 		},
 		{
@@ -2230,6 +2275,20 @@ func (s *LinuxPublicTestSuite) TestNATSAuthFiles() {
 	}
 }
 
+// signedFS has the credentials of NATS, which this binary signed, and the copy
+// of the controller.
+func (s *LinuxPublicTestSuite) signedFS() avfs.VFS {
+	vfs := memfs.New()
+	c, err := config.Decode(nil)
+	s.Require().NoError(err)
+	s.Require().NoError(vfs.MkdirAll(natsAuthDirFile, 0o755))
+	_, err = natsauth.Operator(context.Background(), vfs, natsAuthDirFile,
+		c.NATS.Server.Namespace, c.NATS)
+	s.Require().NoError(err)
+
+	return vfs
+}
+
 func (s *LinuxPublicTestSuite) TestGet() {
 	all := []install.Part{install.NATS, install.Controller, install.Agent}
 	// newHost has the files that NATS makes, and each write changes it.
@@ -2333,6 +2392,68 @@ func (s *LinuxPublicTestSuite) TestGet() {
 			in: install.GetInput{
 				Components: []install.Part{install.Controller},
 			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy,
+				})
+			},
+		},
+		{
+			name: "when a new binary signs the credentials again, the plan changes the copy of each " +
+				"file that it signs",
+			host: host{
+				files: map[string]string{natsCreds: "cred", natsCopy: "cred", natsSeedCopy: "cred"},
+				modes: map[string]fs.FileMode{natsCopy: 0o640, natsSeedCopy: 0o640},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				restart := slices.Index(r.Steps, install.Step{
+					Behavior: "service", Method: "restart", Item: "nats", Changed: true,
+				})
+				update := slices.Index(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy, Changed: true,
+				})
+				s.Greater(update, restart)
+				s.NotEqual(-1, restart)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsSeedCopy,
+				})
+			},
+		},
+		{
+			name: "when a new binary gives each role the same permissions, the plan keeps the copy",
+			host: host{
+				fs:    s.signedFS(),
+				files: map[string]string{natsCopy: "cred"},
+				modes: map[string]fs.FileMode{natsCopy: 0o640},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS, install.Controller}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "restart", Item: "nats", Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "file", Method: "update", Item: natsCopy,
+				})
+			},
+		},
+		{
+			name: "when NATS does not start again, the plan keeps the copy",
+			host: host{
+				files: map[string]string{
+					natsCreds: "cred", natsCopy: "cred", install.BinarySum: binSum,
+					install.NATSConfig:                       "nats: {}\n",
+					"/etc/systemd/system/osapi-nats.service": install.NATSUnit(bin),
+				},
+				modes: map[string]fs.FileMode{natsCopy: 0o640},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS, install.Controller}},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
 				s.Contains(r.Steps, install.Step{

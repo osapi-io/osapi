@@ -58,4 +58,6 @@ type Deps struct {
 		cfg config.NATS,
 		mp *sdkmetric.MeterProvider,
 	) (Server, error)
+	// Notify tells systemd the state of this process, such as READY=1.
+	Notify func(state string) error
 }

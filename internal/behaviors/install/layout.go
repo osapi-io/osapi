@@ -491,7 +491,8 @@ func decode(
 	return out
 }
 
-// natsUnits is the unit of NATS.
+// natsUnits is the unit of NATS. A start of it returns when NATS is ready,
+// after it signed its credentials: the install then copies them.
 func natsUnits(
 	bin string,
 ) []unit {
@@ -499,7 +500,7 @@ func natsUnits(
 		Name: "osapi-" + natsUnit, Description: "osapi NATS server",
 		Args:    []string{bin, "-f", NATSConfig, cmdNATS, cmdStart},
 		Header:  header,
-		Sandbox: initsys.NATSSandbox(),
+		Sandbox: append([]string{"Type=notify"}, initsys.NATSSandbox()...),
 	})}}
 }
 
