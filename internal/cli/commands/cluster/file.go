@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -36,6 +35,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
+	"github.com/osapi-io/osapi/internal/cli/commands/natsserver"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/validation"
 )
@@ -45,11 +45,11 @@ import (
 const defaultFile = "osapi-cluster.yaml"
 
 // Load reads the cluster file at path, and checks it before the command
-// connects to a host: one host has the controller, and NATS with it until
-// osapi-io/osapi#1991 is built, no other host has NATS, each host has an
-// agent, no address is in the file two times, the host of the controller has
-// no remove, only a host with remove has a machine ID, and the config obeys
-// the rules of the Cluster spec. A file with no url gets the one of defaultURL.
+// connects to a host: one host has NATS and one has the controller, the same
+// or two, each host has an agent, no address is in the file two times, the
+// hosts of NATS and of the controller have no remove, only a host with remove
+// has a machine ID, and the config obeys the rules of the Cluster spec. A file
+// with no url gets the one of defaultURL.
 func Load(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -72,7 +72,6 @@ func Load(
 	if problems := f.configProblems(); len(problems) > 0 {
 		return File{}, fmt.Errorf("%s: %s", path, strings.Join(problems, "; "))
 	}
-	controllers := 0
 	seen := map[string]bool{}
 	for _, h := range f.Hosts {
 		if seen[h.Address] {
@@ -86,23 +85,20 @@ func Load(
 					"a label has no , and no =", path, h.Address, k, v)
 			}
 		}
-		controller := slices.Contains(h.Roles, RoleController)
-		nats := slices.Contains(h.Roles, RoleNATS)
 		switch {
-		case controller && !nats, nats && !controller:
-			return File{}, fmt.Errorf("%s: the host %s: %w", path, h.Address, errSplit)
-		case h.Remove && controller:
-			return File{}, fmt.Errorf("%s: the host %s has remove and the controller: the "+
-				"controller and NATS do the removal, so their host cannot leave", path, h.Address)
+		case h.Remove && (h.has(RoleController) || h.has(RoleNATS)):
+			return File{}, fmt.Errorf(
+				"%s: the host %s has remove and the role nats or controller: "+
+					"the controller and NATS do the removal, so their host cannot leave",
+				path,
+				h.Address,
+			)
 		case h.MachineID != "" && !h.Remove:
 			return File{}, fmt.Errorf("%s: the host %s has machine_id and no remove: apply reads "+
 				"the machine ID of a host that stays from its agent", path, h.Address)
-		case !slices.Contains(h.Roles, RoleAgent):
+		case !h.has(RoleAgent):
 			return File{}, fmt.Errorf("%s: the host %s has no agent: each host that the "+
 				"command installs runs one", path, h.Address)
-		}
-		if controller {
-			controllers++
 		}
 	}
 	for p := range f.Binaries {
@@ -114,12 +110,58 @@ func Load(
 			)
 		}
 	}
-	if controllers != 1 {
-		return File{}, fmt.Errorf("%s: %d hosts have the controller: give it to one", path,
-			controllers)
-	}
 
 	return f, nil
+}
+
+// Problem is what is wrong with the roles of hs, or "": one host has NATS,
+// and one has the controller, the same or two.
+func (hs Hosts) Problem() string {
+	for _, r := range []Role{RoleController, RoleNATS} {
+		n := 0
+		for _, h := range hs {
+			if h.has(r) {
+				n++
+			}
+		}
+		if n != 1 {
+			return fmt.Sprintf("%d hosts have the role %s: give it to one", n, r)
+		}
+	}
+
+	return ""
+}
+
+// with is the host of hs that has the role r. Load checks that there is one.
+func (hs Hosts) with(
+	r Role,
+) Host {
+	for _, h := range hs {
+		if h.has(r) {
+			return h
+		}
+	}
+
+	return Host{}
+}
+
+// has reports whether h has the role r.
+func (h Host) has(
+	r Role,
+) bool {
+	return slices.Contains(h.Roles, r)
+}
+
+// split reports whether NATS and the controller are on two hosts.
+func (f File) split() bool {
+	return !f.Hosts.with(RoleNATS).has(RoleController)
+}
+
+// natsURL is where each host reaches NATS when it is on a host of its own:
+// the address of that host in f.
+func (f File) natsURL() string {
+	return "tls://" + net.JoinHostPort(hostOf(f.Hosts.with(RoleNATS).Address),
+		strconv.Itoa(natsserver.Defaults.Server.Port))
 }
 
 // configProblems are the rules that the config of f breaks: those of the
@@ -146,14 +188,12 @@ func (f File) configProblems() []string {
 // host has the controller. It is https, as an http URL turns the TLS of the
 // API off.
 func (f File) defaultURL() string {
-	i := slices.IndexFunc(f.Hosts, func(h Host) bool {
-		return slices.Contains(h.Roles, RoleController)
-	})
-	if i < 0 {
+	h := f.Hosts.with(RoleController)
+	if h.Address == "" {
 		return ""
 	}
 
-	return "https://" + net.JoinHostPort(hostOf(f.Hosts[i].Address),
+	return "https://" + net.JoinHostPort(hostOf(h.Address),
 		strconv.Itoa(controllercmd.Defaults.API.Port))
 }
 
@@ -168,24 +208,21 @@ func hostOf(
 // platforms are the platforms of a host, which a release has a binary of.
 var platforms = []string{"linux/amd64", "linux/arm64"}
 
-// errSplit is NATS and the controller on different hosts, which the
-// install cannot do until osapi-io/osapi#1991 is built: the install of the
-// controller reads files that NATS makes on the same host.
-var errSplit = errors.New("give nats and controller to the same host: " +
-	"the install of the controller reads files that NATS makes on its host")
-
-// ordered are the hosts of f, the host of the controller first: each other
-// host joins it.
+// ordered are the hosts of f: the host of NATS, then that of the controller,
+// which needs NATS, then each other host, which joins the controller.
 func (f File) ordered() []Host {
-	var first, rest []Host
-	for _, h := range f.Hosts {
-		if slices.Contains(h.Roles, RoleController) {
-			first = append(first, h)
-
-			continue
+	out := slices.Clone(f.Hosts)
+	rank := func(h Host) int {
+		switch {
+		case h.has(RoleNATS):
+			return 0
+		case h.has(RoleController):
+			return 1
 		}
-		rest = append(rest, h)
-	}
 
-	return append(first, rest...)
+		return 2
+	}
+	slices.SortStableFunc(out, func(a, b Host) int { return rank(a) - rank(b) })
+
+	return out
 }

@@ -538,7 +538,7 @@ func init() {
 	// parser reads, or a length that is config. The spec shows the type.
 	for _, tag := range []string{
 		"valid_target", "alphanum_or_fact", "ip_or_fact", "go_duration",
-		"signing_key",
+		"signing_key", "no_problem",
 	} {
 		rule.Register(tag, rule.None)
 	}
@@ -567,12 +567,30 @@ func init() {
 		return ok && v.Valid()
 	}))
 
+	// no_problem accepts a value whose type finds nothing wrong with it:
+	// Problem of the type, such as cluster.Hosts, says what is.
+	register(instance.RegisterValidation("no_problem", func(fl validator.FieldLevel) bool {
+		return problemOf(fl.Field().Interface()) == ""
+	}))
+
 	// signing_key rejects a JWT signing key shorter than MinSigningKeyLen,
 	// so a weak or placeholder value is caught at startup instead of
 	// silently signing tokens with a brute-forceable secret.
 	register(instance.RegisterValidation("signing_key", func(fl validator.FieldLevel) bool {
 		return len(fl.Field().String()) >= MinSigningKeyLen
 	}))
+}
+
+// problemOf is what Problem of the type of v finds wrong with v, or "".
+func problemOf(
+	v any,
+) string {
+	p, ok := v.(interface{ Problem() string })
+	if !ok {
+		return "its type has no Problem"
+	}
+
+	return p.Problem()
 }
 
 // customHints maps validator tags to a hint appended to the default error.
@@ -763,6 +781,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			"signing key must be at least %d characters; generate one with: openssl rand -hex 32",
 			MinSigningKeyLen,
 		)
+	},
+	"no_problem": func(_ context.Context, fe validator.FieldError) string {
+		return problemOf(fe.Value())
 	},
 }
 

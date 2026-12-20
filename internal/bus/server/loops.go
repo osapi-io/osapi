@@ -143,15 +143,16 @@ func (s *Server) registration(
 
 // followControllerKey follows the rotation of the controller's key, and then
 // the rotation of the server's certificate, one time. It reads controller.pub
-// again while it has no key, because the install copies the key after the
-// controller starts. A part that fails does not hold the other ones.
+// again each time, also when it has a key: the install copies the key after the
+// controller starts, and osapi cluster apply gives a server that missed a
+// rotation its key again. A part that fails does not hold the other ones.
 func (s *Server) followControllerKey(
 	ctx context.Context,
 ) error {
 	s.keyMu.Lock()
 	defer s.keyMu.Unlock()
 
-	return errors.Join(s.follower.Load(), s.follower.Follow(ctx), s.certs.Follow(ctx))
+	return errors.Join(s.follower.Load(ctx), s.follower.Follow(ctx), s.certs.Follow(ctx))
 }
 
 // serveControllerKey subscribes to the keys that a controller on a different

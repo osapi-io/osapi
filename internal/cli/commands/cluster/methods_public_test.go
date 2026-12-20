@@ -28,7 +28,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -428,6 +427,12 @@ const askedAgainID = "8f14e45fceea167a5a36dedd4bea2543"
 // adminToken is the admin token that the controller of a test makes.
 const adminToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
 
+// oldToken is the token of a config of the CLI that an earlier run wrote.
+const oldToken = "old"
+
+// probe is in the command that looks for files on a host.
+const probe = `if [ -e "$f" ]`
+
 // cliConfig is the config of the CLI that apply writes beside the cluster
 // file of a test.
 const cliConfig = "/home/alice/osapi.yaml"
@@ -450,36 +455,115 @@ func failing(
 	return out
 }
 
-// natsAuth and signedWith are the keys of NATS on a host that osapi
-// install installed, and the record of the build that signed them.
+// natsAuth is the directory of the keys of NATS on a host that osapi install
+// installed.
+const natsAuth = "/var/lib/osapi/nats/pki/nats-auth"
+
+// splitFile has NATS and the controller on two hosts, and one agent. The
+// order of its lines is not that of the install.
+const splitFile = `url: https://ops.example.com
+ssh: {user: alice, key: ~/.ssh/id_ed25519}
+hosts:
+  - {address: 192.0.2.12, roles: [agent]}
+  - {address: 192.0.2.11, roles: [controller, agent], labels: {group: web}}
+  - {address: 192.0.2.10, roles: [nats, agent]}
+`
+
+// The keys of NATS and of the controller on their hosts, and the commands of
+// splitFile that carry them.
 const (
-	natsAuth   = "/var/lib/osapi/nats/pki/nats-auth"
-	signedWith = natsAuth + "/signed-with"
+	natsCert      = "/var/lib/osapi/nats/pki/tls/nats.crt"
+	natsNext      = "/var/lib/osapi/nats/pki/tls/nats.next.crt"
+	natsTrusts    = "/var/lib/osapi/nats/pki/controller.pub"
+	controllerPub = "/var/lib/osapi/controller/pki/controller.pub"
+	controllerKey = "/var/lib/osapi/controller/pki/controller.key"
+
+	installNATS = "sudo -n /usr/local/bin/osapi install --nats " +
+		"--nats-url tls://192.0.2.10:4222"
+	installController = "sudo -n /usr/local/bin/osapi install --controller " +
+		"--url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth - " +
+		"--labels group=web"
+	copyKey = `sudo -n -u osapi-nats sh -c 'umask 022 && cat > "$1.new" && ` +
+		`mv -f "$1.new" "$1"' sh ` + natsTrusts
 )
 
-// signDir is the directory that mktemp makes on a host of a test.
-const signDir = "/tmp/tmp.sign"
+// natsSecret starts each file of nats-auth of a test.
+const natsSecret = "SecretOfNATSWithMoreThanOnePieceOfSixteen"
 
-// signAnswers are the answers of the host of the controller to a new sign
-// of the permissions of NATS: an older build in signed-with, the keys of
-// NATS, and the files of the update. kv replace each answer of its key.
-func signAnswers(
-	kv ...any,
-) map[string]sshexec.Result {
-	a := map[string]sshexec.Result{
-		"cat " + signedWith:   {Stdout: []byte("an older build\n")},
-		"test -e " + natsAuth: {},
-		"mktemp -d":           {Stdout: []byte(signDir + "\n")},
-		"operator update": {Stdout: []byte(`{"files":[` +
-			`{"role":"controller","path":"` + signDir + `/controller.creds"},` +
-			`{"role":"osapi","path":"` + signDir + `/osapi-nats.yaml"},` +
-			`{"role":"server","path":"` + signDir + `/resolver.conf"}]}`)},
+// splitHosts are the hosts of splitFile after the first install: NATS has its
+// keys, its certificate and each file that the controller takes, and the
+// controller has its key. files replace the files of NATS, none for "".
+func splitHosts(
+	files map[string]string,
+) map[string]*fakeHost {
+	nats := map[string]string{
+		natsAuth + "/operator.nk": natsSecret, natsCert: "nats.crt\n",
 	}
-	for i := 0; i < len(kv); i += 2 {
-		a[kv[i].(string)] = kv[i+1].(sshexec.Result)
+	for _, name := range install.Credentials() {
+		nats[natsAuth+"/"+name] = natsSecret + " " + name
+	}
+	for path, data := range files {
+		nats[path] = data
+		if data == "" {
+			delete(nats, path)
+		}
 	}
 
-	return a
+	return map[string]*fakeHost{
+		"192.0.2.10": {files: nats},
+		"192.0.2.11": {files: map[string]string{
+			controllerKey: "the key", controllerPub: "controller.pub\n",
+		}},
+		"192.0.2.12": {},
+	}
+}
+
+// splitFails are splitHosts, where each command of the host at address that
+// has part in it fails.
+func splitFails(
+	address string,
+	part string,
+) map[string]*fakeHost {
+	hosts := splitHosts(nil)
+	hosts[address].fail = map[string]error{part: errBoom}
+
+	return hosts
+}
+
+// storedSpec gives the controller a spec with the roles on the hosts at nats
+// and at controller.
+func storedSpec(
+	nats string,
+	controller string,
+) func(a *controllerAPI) {
+	return func(a *controllerAPI) {
+		a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+			{
+				Address: nats, MachineID: machineID(nats),
+				Roles: []clusterspec.HostRole{clusterspec.RoleNATS, clusterspec.RoleAgent},
+			},
+			{
+				Address: controller, MachineID: machineID(controller),
+				Roles: []clusterspec.HostRole{clusterspec.RoleController, clusterspec.RoleAgent},
+			},
+		}}
+	}
+}
+
+// changes are the commands of hosts that change a host.
+func changes(
+	hosts map[string]*fakeHost,
+) []string {
+	var out []string
+	for _, h := range hosts {
+		for _, cmd := range h.got {
+			if strings.Contains(cmd, "osapi install") || strings.Contains(cmd, "cat >") {
+				out = append(out, cmd)
+			}
+		}
+	}
+
+	return out
 }
 
 // releaseURL is the release v1.0.0.
@@ -542,6 +626,10 @@ type fakeHost struct {
 	// late is how many times pki key get exits 1 before the agent has its
 	// key.
 	late int
+	// files are the keys and the certificates on the host, by path.
+	files map[string]string
+	// on, when set, gets each command before its answer.
+	on func(cmd string)
 }
 
 // machineID is the machine ID of the agent of the host at address.
@@ -558,6 +646,9 @@ func (h *fakeHost) run(
 	stdin []byte,
 ) (sshexec.Result, error) {
 	h.got = append(h.got, cmd)
+	if h.on != nil {
+		h.on(cmd)
+	}
 	if stdin != nil {
 		h.stdin[cmd] = string(stdin)
 	}
@@ -571,10 +662,24 @@ func (h *fakeHost) run(
 			return res, nil
 		}
 	}
+	last := cmd[strings.LastIndex(cmd, " ")+1:]
 	switch {
-	case strings.Contains(cmd, "test -e "+natsAuth):
-		// NATS of a host of a test has no keys yet.
-		return sshexec.Result{Code: 1}, nil
+	case strings.Contains(cmd, probe):
+		var out string
+		for _, p := range strings.Fields(cmd[strings.Index(cmd, " sh /"):]) {
+			if _, ok := h.files[p]; ok {
+				out += p + "\n"
+			}
+		}
+
+		return sshexec.Result{Stdout: []byte(out)}, nil
+	case strings.Contains(cmd, " head -c 1048576 "):
+		data, ok := h.files[last]
+		if !ok {
+			return sshexec.Result{Code: 1, Stderr: []byte("no such file")}, nil
+		}
+
+		return sshexec.Result{Stdout: []byte(data)}, nil
 	case strings.Contains(cmd, "test -e /etc/osapi/osapi.yaml"):
 		if h.agent {
 			return sshexec.Result{}, nil
@@ -677,7 +782,7 @@ func (s *MethodsPublicTestSuite) deps(
 		},
 		// The API of the test answers in the place of the URL of the file.
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
-			s.Contains([]string{adminToken, s.saved}, token)
+			s.Contains([]string{adminToken, oldToken, s.saved}, token)
 			srv := s.api.tls
 			if strings.HasPrefix(url, "http://") {
 				srv = s.api.plain
@@ -716,8 +821,17 @@ func (s *MethodsPublicTestSuite) etc(
 	s.Require().NoError(d.FS.WriteFile("/etc/osapi/osapi-cluster.yaml", []byte(clusterFile), 0o600))
 }
 
+// errBoom is the error of a step that fails.
+var errBoom = errors.New("boom")
+
 func (s *MethodsPublicTestSuite) TestApply() {
-	errBoom := errors.New("boom")
+	// stored is a computer whose config of the CLI reaches the controller of the
+	// test, as an earlier run wrote it.
+	stored := func(d *cluster.Deps) {
+		s.Require().NoError(d.FS.WriteFile(cliConfig, []byte("controller: {client: {"+
+			"url: https://ops.example.com, tls: {fingerprint: \""+s.api.fingerprint+"\"}, "+
+			"security: {bearer_token: "+oldToken+"}}}\n"), 0o600))
+	}
 	// apply are the deps of a row that reads the files after the run, and
 	// logs what a row that sets the default logger logged.
 	var apply cluster.Deps
@@ -1367,25 +1481,17 @@ telemetry:
 					Object:   "osapi-0.9.0-linux-amd64", SHA256: "earlier",
 				}}}
 			},
-			edit: func(d *cluster.Deps) {
-				dial := d.Dial
-				d.Dial = func(
-					ctx context.Context, address string, user string, key []byte, ag agent.Agent,
-					via ...sshexec.Hop,
-				) (cluster.Shell, error) {
-					if address == "192.0.2.11" {
-						s.Equal(clusterspec.Spec{Version: "0.9.0", Hosts: []clusterspec.Host{
-							{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
-							{
-								Address: "192.0.2.11", MachineID: machineID("192.0.2.11"),
-								Labels: map[string]string{"group": "web"},
-							},
-						}}, s.api.spec)
-					}
-
-					return dial(ctx, address, user, key, ag, via...)
+			hosts: map[string]*fakeHost{"192.0.2.11": {on: func(cmd string) {
+				if strings.Contains(cmd, "osapi install") {
+					s.Equal(clusterspec.Spec{Version: "0.9.0", Hosts: []clusterspec.Host{
+						{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
+						{
+							Address: "192.0.2.11", MachineID: machineID("192.0.2.11"),
+							Labels: map[string]string{"group": "web"},
+						},
+					}}, s.api.spec)
 				}
-			},
+			}}},
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Len(s.api.specs, 2)
@@ -1402,7 +1508,7 @@ telemetry:
 			},
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "write the Cluster spec")
-				s.Empty(hosts["192.0.2.11"].got)
+				s.NotContains(strings.Join(hosts["192.0.2.11"].got, "\n"), "osapi install")
 			},
 		},
 		{
@@ -1499,19 +1605,11 @@ telemetry:
 		},
 		{
 			name: "when the controller cannot read the spec again before the write, it fails",
-			edit: func(d *cluster.Deps) {
-				dial := d.Dial
-				d.Dial = func(
-					ctx context.Context, address string, user string, key []byte, ag agent.Agent,
-					via ...sshexec.Hop,
-				) (cluster.Shell, error) {
-					if address == "192.0.2.11" {
-						s.api.status["GET cluster"] = http.StatusServiceUnavailable
-					}
-
-					return dial(ctx, address, user, key, ag, via...)
+			hosts: map[string]*fakeHost{"192.0.2.11": {on: func(cmd string) {
+				if strings.Contains(cmd, "osapi install") {
+					s.api.status["GET cluster"] = http.StatusServiceUnavailable
 				}
-			},
+			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "read the Cluster spec")
 			},
@@ -1977,169 +2075,6 @@ telemetry:
 			api: func(a *controllerAPI) { a.status["PUT config"] = http.StatusForbidden },
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "set the labels of the agent 192.0.2.11")
-			},
-		},
-		{
-			name: "when the host of the controller gets a new build, the update signs the " +
-				"permissions of NATS again in a directory of root, before the install",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: signAnswers()}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				h := hosts["192.0.2.10"]
-				got := h.got[slices.Index(h.got, "sudo -n -u osapi-nats cat "+signedWith):]
-				copyIn := cluster.Quote([]string{
-					"sudo", "-n", "sh", "-c", cluster.CopyIn, "sh", signDir, natsAuth,
-					"operator.nk", "account.nk", "agent-signing.nk", "join-signing.nk",
-					"resolver.conf", "operator-signing.nk", "system-signing.nk",
-					"controller-key-signing.nk",
-				})
-				copyOut := cluster.Quote([]string{
-					"sudo", "-n", "sh", "-c", cluster.CopyOut, "sh", signDir, natsAuth,
-					"controller.creds", "resolver.conf",
-				})
-				record := `sudo -n -u osapi-nats sh -c 'umask 077 && cat > "$1"' sh ` + signedWith
-				want := []string{
-					"sudo -n -u osapi-nats cat " + signedWith,
-					"sudo -n -u osapi-nats test -e " + natsAuth + "/operator.nk",
-					"sudo -n mktemp -d",
-					copyIn,
-					"sudo -n /usr/local/bin/osapi -f /etc/osapi/controller.yaml nats auth " +
-						"operator update --out " + signDir + " --json",
-					copyOut,
-					"sudo -n rm -rf " + signDir,
-					"sudo -n /usr/local/bin/osapi install --url https://ops.example.com",
-					record,
-				}
-				s.Equal(want, got[:len(want)])
-				// No file of NATS crosses the connection: the only input is
-				// the SHA-256 of the build, after the binary.
-				s.Equal(map[string]string{
-					upload: "osapi binary", record: sha256Hex("osapi binary") + "\n",
-				}, h.stdin)
-				// Root reaches the directory of NATS only through the user of
-				// NATS: in the two scripts, and in each other command.
-				var root []string
-				for _, cmd := range h.got {
-					if strings.Contains(cmd, natsAuth) && cmd != copyIn && cmd != copyOut &&
-						!strings.HasPrefix(cmd, "sudo -n -u osapi-nats ") {
-						root = append(root, cmd)
-					}
-				}
-				s.Empty(root)
-				for _, cmd := range hosts["192.0.2.11"].got {
-					s.NotContains(cmd, natsAuth)
-				}
-			},
-		},
-		{
-			name: "when " + "head -c" + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"head -c": errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-				s.Contains(hosts["192.0.2.10"].got, "sudo -n rm -rf "+signDir)
-			},
-		},
-		{
-			name: "when " + natsAuth + " controller.creds" + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(),
-				fail:    map[string]error{natsAuth + " controller.creds": errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-				s.Contains(hosts["192.0.2.10"].got, "sudo -n rm -rf "+signDir)
-			},
-		},
-		{
-			name: "when the permissions are signed with this build, it signs nothing",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: signAnswers(
-				"cat "+signedWith, sshexec.Result{Stdout: []byte(sha256Hex("osapi binary") + "\n")},
-			)}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				for _, cmd := range hosts["192.0.2.10"].got {
-					s.NotContains(cmd, "mktemp")
-					s.NotContains(cmd, "operator update")
-					s.NotContains(cmd, "sh "+signedWith)
-				}
-			},
-		},
-		{
-			name: "when NATS has no keys yet, it signs nothing and records the build after the install",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: signAnswers(
-				"test -e "+natsAuth, sshexec.Result{Code: 1},
-			)}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.Require().NoError(err)
-				got := strings.Join(hosts["192.0.2.10"].got, "\n")
-				s.Contains(got, "sh "+signedWith)
-				s.NotContains(got, "operator update")
-			},
-		},
-		{
-			name: "when the update does not print its files, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {answers: signAnswers(
-				"operator update", sshexec.Result{Stdout: []byte(`{}`)},
-			)}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "on 192.0.2.10, the files of the update")
-				s.Contains(hosts["192.0.2.10"].got, "sudo -n rm -rf "+signDir)
-			},
-		},
-		{
-			name: "when " + "cat " + signedWith + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"cat " + signedWith: errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when " + "test -e " + natsAuth + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"test -e " + natsAuth: errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when " + "mktemp" + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"mktemp": errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when " + "operator update" + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"operator update": errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when " + "rm -rf" + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"rm -rf": errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
-			},
-		},
-		{
-			name: "when " + "sh " + signedWith + " fails on the host of the controller, it is the error",
-			hosts: map[string]*fakeHost{"192.0.2.10": {
-				answers: signAnswers(), fail: map[string]error{"sh " + signedWith: errBoom},
-			}},
-			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
@@ -3019,6 +2954,351 @@ telemetry:
 			},
 		},
 		{
+			name: "when NATS and the controller are on two hosts, it installs NATS, then the " +
+				"controller with the files of NATS, then each agent, and NATS trusts the controller",
+			file:  splitFile + "tracing: {otlp_endpoint: \"hub.example.com:4317\"}\n",
+			hosts: splitHosts(nil),
+			edit: func(d *cluster.Deps) {
+				apply = *d
+				logs.Reset()
+				slog.SetDefault(slog.New(slog.NewTextHandler(&logs,
+					&slog.HandlerOptions{Level: slog.LevelDebug})))
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				addresses := make([]string, 0, len(out.Hosts))
+				for _, h := range out.Hosts {
+					addresses = append(addresses, h.Address)
+				}
+				s.Equal([]string{"192.0.2.11", "192.0.2.10", "192.0.2.12"}, addresses)
+				var installs []string
+				for _, sp := range s.recorder.Ended() {
+					for _, a := range sp.Attributes() {
+						if cmd := a.Value.String(); strings.Contains(cmd, "osapi install") ||
+							cmd == strings.ReplaceAll(copyKey, "'", "") {
+							installs = append(installs, cmd)
+						}
+					}
+				}
+				const tracing = " --tracing hub.example.com:4317"
+				const agent = "sudo -n /usr/local/bin/osapi install --agent --join -"
+				s.Equal([]string{
+					installNATS + tracing,
+					installController + tracing,
+					strings.ReplaceAll(copyKey, "'", ""),
+					agent + tracing,
+					agent + tracing,
+				}, installs)
+				want := map[string]string{"nats.crt": "nats.crt\n"}
+				for _, name := range install.Credentials() {
+					want[name] = natsSecret + " " + name
+				}
+				var got map[string]string
+				s.Require().NoError(json.Unmarshal(
+					[]byte(hosts["192.0.2.11"].stdin[installController+tracing]), &got))
+				s.Equal(want, got)
+				s.Equal("controller.pub\n", hosts["192.0.2.10"].stdin[copyKey])
+				s.Equal([]string{"nats", "agent"}, []string{
+					string(s.api.spec.Hosts[1].Roles[0]), string(s.api.spec.Hosts[1].Roles[1]),
+				})
+
+				// A file of NATS is only in the standard input of the install: in no
+				// span, no log, no command and no file of this computer.
+				var all []string
+				for _, h := range hosts {
+					all = append(all, h.got...)
+				}
+				s.NotContains(strings.Join(all, "\n"), natsSecret)
+				s.NotContains(logs.String(), natsSecret)
+				s.Empty(audittest.Leaks(natsSecret, nil, s.recorder.Ended()))
+				s.NoError(
+					apply.FS.WalkDir("/home", func(path string, e os.DirEntry, err error) error {
+						if err != nil || e.IsDir() {
+							return err
+						}
+						data, err := apply.FS.ReadFile(path)
+						s.NotContains(string(data), natsSecret)
+
+						return err
+					}),
+				)
+			},
+		},
+		{
+			name: "when the hosts of the two roles have the agent and NATS has the key of the " +
+				"controller, a second run does the same installs with no join token and no copy",
+			file: splitFile,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(map[string]string{natsTrusts: "controller.pub\n"})
+				for _, h := range hosts {
+					h.agent, h.sum = true, thisSum
+				}
+
+				return hosts
+			}(),
+			edit: stored, api: storedSpec("192.0.2.10", "192.0.2.11"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				const agent = "sudo -n /usr/local/bin/osapi install --agent"
+				s.Contains(hosts["192.0.2.10"].got, installNATS)
+				s.Contains(hosts["192.0.2.10"].got, agent)
+				s.Contains(hosts["192.0.2.11"].got, installController)
+				s.Contains(hosts["192.0.2.12"].got, agent)
+				s.NotContains(hosts["192.0.2.10"].got, copyKey)
+				for _, h := range hosts {
+					s.NotContains(strings.Join(h.got, "\n"), "join token create")
+				}
+			},
+		},
+		{
+			name: "when a run stopped after the install of NATS, the next run continues",
+			file: splitFile,
+			hosts: func() map[string]*fakeHost {
+				hosts := splitHosts(nil)
+				made := hosts["192.0.2.11"].files
+				hosts["192.0.2.11"].files = nil
+				// The controller makes its key at its first start.
+				hosts["192.0.2.11"].on = func(cmd string) {
+					if strings.Contains(cmd, "osapi install") {
+						hosts["192.0.2.11"].files = made
+					}
+				}
+
+				return hosts
+			}(),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.10"].got, installNATS)
+				s.Contains(hosts["192.0.2.11"].got, installController)
+				s.Equal("controller.pub\n", hosts["192.0.2.10"].stdin[copyKey])
+			},
+		},
+		{
+			name: "when NATS trusts an older key of the controller, such as after a run that " +
+				"stopped after the install of the controller, it gets the key",
+			file:  splitFile,
+			hosts: splitHosts(map[string]string{natsTrusts: "older\n"}),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal("controller.pub\n", hosts["192.0.2.10"].stdin[copyKey])
+			},
+		},
+		{
+			name: "when the certificate of NATS rotates, the controller gets the two",
+			file: splitFile, hosts: splitHosts(map[string]string{natsNext: "nats.next.crt\n"}),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.11"].stdin[installController],
+					`"nats.crt":"nats.crt\nnats.next.crt\n"`)
+			},
+		},
+		{
+			name: "when NATS has a certificate of the operator, the controller gets none",
+			file: splitFile, hosts: splitHosts(map[string]string{natsCert: ""}),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Contains(hosts["192.0.2.11"].stdin[installController], "controller.creds")
+				s.NotContains(hosts["192.0.2.11"].stdin[installController], "nats.crt")
+			},
+		},
+		{
+			name: "when NATS on its own host gets a new build, the controller takes its files " +
+				"after its install, which starts NATS on the build that signs them",
+			file: splitFile, hosts: splitHosts(nil),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				got := hosts["192.0.2.10"].got
+				s.Less(slices.Index(got, installNATS), slices.Index(got,
+					"sudo -n -u osapi-nats head -c 1048576 "+natsAuth+"/controller.creds"))
+				s.NotContains(strings.Join(got, "\n"), "operator update")
+			},
+		},
+		{
+			name:  "when NATS has no nats-auth, it stops before the install of the controller",
+			file:  splitFile,
+			hosts: splitHosts(map[string]string{natsAuth + "/controller.creds": ""}),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "on 192.0.2.10: NATS has no nats-auth")
+				s.NotContains(hosts["192.0.2.11"].got, installController)
+			},
+		},
+		{
+			name:  "when a credential of NATS cannot be read, it is the error",
+			file:  splitFile,
+			hosts: splitHosts(map[string]string{natsAuth + "/account.jwt": ""}),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "account.jwt exited 1: no such file")
+				s.NotContains(hosts["192.0.2.11"].got, installController)
+			},
+		},
+		{
+			name: "when the check of the keys fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", probe),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the copy of osapi to the host of NATS fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", "uname"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the install of NATS fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", installNATS),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the look for the credentials of NATS fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", "sh "+natsAuth+"/controller.creds"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the read of the certificate of NATS fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", "1048576 "+natsCert),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the read of the key that NATS trusts fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", "1048576 "+natsTrusts),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the copy of the key of the controller fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.10", `mv -f "$1.new"`),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the install of the controller fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.11", installController),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the read of the key of the controller fails, it is the error",
+			file: splitFile, hosts: splitFails("192.0.2.11", "1048576 "+controllerPub),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the stored spec has the controller on another host, such as with the two roles " +
+				"swapped, it is refused before a connection",
+			file: splitFile,
+			edit: stored,
+			api:  storedSpec("192.0.2.11", "192.0.2.10"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					cliConfig+": the host 192.0.2.10 has the role controller, and "+
+						"the file gives it to 192.0.2.11",
+				)
+				s.ErrorContains(
+					err,
+					"run osapi cluster reset with the old file, then osapi cluster apply",
+				)
+				s.ErrorContains(err, "osapi client cluster update")
+				s.Empty(hosts["192.0.2.10"].got)
+				s.Empty(hosts["192.0.2.11"].got)
+			},
+		},
+		{
+			name: "when the stored spec has NATS at another address, it is refused before a connection",
+			file: splitFile,
+			edit: stored,
+			api:  storedSpec("192.0.2.13", "192.0.2.11"),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.13 has the role nats, and the file gives it to "+
+						"192.0.2.10",
+				)
+				s.NotContains(err.Error(), "osapi client cluster update")
+				s.Empty(hosts["192.0.2.10"].got)
+			},
+		},
+		{
+			name: "when an agent of the file has the keys of NATS, it is refused before a change",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.12": {files: map[string]string{natsAuth + "/operator.nk": "k"}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.12 has the role nats, and the file gives it to "+
+						"192.0.2.10",
+				)
+				s.Empty(changes(hosts))
+			},
+		},
+		{
+			name: "when the host of NATS has the key of the controller, it is refused before a change",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {files: map[string]string{
+					natsAuth + "/operator.nk": "k", controllerKey: "k",
+				}},
+				"192.0.2.12": {},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.10 has the role controller, and the file gives "+
+						"it to 192.0.2.11",
+				)
+				s.Empty(changes(hosts))
+			},
+		},
+		{
+			name: "when only the controller has its key, it is refused before a change",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.11": {files: map[string]string{controllerKey: "k"}},
+				"192.0.2.12": {},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.11 has the role controller, and its NATS is not "+
+						"on 192.0.2.10",
+				)
+				s.Empty(changes(hosts))
+			},
+		},
+		{
+			name: "when NATS trusts a controller and the host of the controller has no key, it is " +
+				"refused before a change",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {files: map[string]string{
+					natsAuth + "/operator.nk": "k", natsTrusts: "k",
+				}},
+				"192.0.2.12": {},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.10 has the role nats, and its controller is not "+
+						"on 192.0.2.11",
+				)
+				s.Empty(changes(hosts))
+			},
+		},
+		{
 			name: "when the private key of the jump host cannot be read, it is the error",
 			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
 				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com, key: /no/such/key}}", 1),
@@ -3087,7 +3367,6 @@ telemetry:
 }
 
 func (s *MethodsPublicTestSuite) TestReset() {
-	errBoom := errors.New("boom")
 	tests := []struct {
 		name         string
 		hosts        map[string]*fakeHost
@@ -3112,6 +3391,16 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				}
 				s.Contains(names, "cluster.reset")
 				s.Contains(names, "cluster.ssh")
+			},
+		},
+		{
+			name: "when NATS and the controller are on two hosts, it removes the agents, then the " +
+				"controller, and NATS last",
+			file:  splitFile,
+			hosts: splitHosts(nil),
+			validateFunc: func(_ cluster.ResetOutput, dialed []string, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"192.0.2.12", "192.0.2.11", "192.0.2.10"}, dialed)
 			},
 		},
 		{
@@ -3286,143 +3575,6 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				cluster.ResetInput{File: "/home/alice/cluster.yaml"},
 			)
 			tc.validateFunc(out, dialed, hosts, err)
-		})
-	}
-}
-
-// TestSign runs the scripts of the sign of the permissions of NATS, with a
-// sudo that records each call with its user, as "<user> <command>", and runs
-// the command as this user. NATS in a call is the directory of NATS.
-func (s *MethodsPublicTestSuite) TestSign() {
-	const head = "osapi-nats head -c 1048577 NATS/"
-	const write = `osapi-nats sh -c umask 077 && cat > "$1" sh NATS/`
-	tests := []struct {
-		name string
-		// script is CopyIn or CopyOut, which copies names from from to to.
-		script string
-		from   map[string]string
-		names  []string
-		// calls are the calls of sudo that the script makes.
-		calls []string
-		// validateFunc gets the files of to, the standard error and the
-		// error of the run.
-		validateFunc func(to map[string]string, stderr string, err error)
-	}{
-		{
-			name:   "when each key is there, copy in reads it as the user of NATS, mode 0600",
-			script: cluster.CopyIn,
-			from:   map[string]string{"operator.nk": "seed", "resolver.conf": "conf"},
-			names:  []string{"operator.nk", "resolver.conf"},
-			calls: []string{
-				"osapi-nats test -e NATS/operator.nk", head + "operator.nk",
-				"osapi-nats test -e NATS/resolver.conf", head + "resolver.conf",
-			},
-			validateFunc: func(to map[string]string, _ string, err error) {
-				s.Require().NoError(err)
-				s.Equal(map[string]string{
-					"operator.nk": "seed 0600", "resolver.conf": "conf 0600",
-				}, to)
-			},
-		},
-		{
-			name:   "when a key is not there, copy in skips it",
-			script: cluster.CopyIn,
-			from:   map[string]string{"operator.nk": "seed"},
-			names:  []string{"operator.nk", "operator-signing.nk"},
-			calls: []string{
-				"osapi-nats test -e NATS/operator.nk", head + "operator.nk",
-				"osapi-nats test -e NATS/operator-signing.nk",
-			},
-			validateFunc: func(to map[string]string, _ string, err error) {
-				s.Require().NoError(err)
-				s.Equal(map[string]string{"operator.nk": "seed 0600"}, to)
-			},
-		},
-		{
-			name:   "when a file is over the limit, copy in fails",
-			script: cluster.CopyIn,
-			from: map[string]string{
-				"resolver.conf": strings.Repeat("a", cluster.MaxKeyFile+1),
-			},
-			names: []string{"resolver.conf"},
-			calls: []string{"osapi-nats test -e NATS/resolver.conf", head + "resolver.conf"},
-			validateFunc: func(_ map[string]string, stderr string, err error) {
-				s.Error(err)
-				s.Contains(stderr, "resolver.conf has more than 1048576 bytes")
-			},
-		},
-		{
-			name:   "when a file is at the limit, copy in copies it",
-			script: cluster.CopyIn,
-			from: map[string]string{
-				"resolver.conf": strings.Repeat("a", cluster.MaxKeyFile),
-			},
-			names: []string{"resolver.conf"},
-			calls: []string{"osapi-nats test -e NATS/resolver.conf", head + "resolver.conf"},
-			validateFunc: func(to map[string]string, _ string, err error) {
-				s.Require().NoError(err)
-				s.Len(to["resolver.conf"], cluster.MaxKeyFile+len(" 0600"))
-			},
-		},
-		{
-			name:   "when the update wrote files, copy out writes each as the user of NATS, mode 0600",
-			script: cluster.CopyOut,
-			from:   map[string]string{"controller.creds": "creds", "resolver.conf": "conf"},
-			names:  []string{"controller.creds", "resolver.conf"},
-			calls:  []string{write + "controller.creds", write + "resolver.conf"},
-			validateFunc: func(to map[string]string, _ string, err error) {
-				s.Require().NoError(err)
-				s.Equal(map[string]string{
-					"controller.creds": "creds 0600", "resolver.conf": "conf 0600",
-				}, to)
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			root := s.T().TempDir()
-			bin, from, to, log := root+"/bin", root+"/from", root+"/to", root+"/sudo.log"
-			for _, d := range []string{bin, from, to} {
-				s.Require().NoError(os.Mkdir(d, 0o700))
-			}
-			s.Require().NoError(os.WriteFile(bin+"/sudo", []byte("#!/bin/sh\nu=root\n"+
-				"while [ \"$1\" = -n ] || [ \"$1\" = -u ]; do\n"+
-				"  if [ \"$1\" = -u ]; then u=$2; shift; fi\n  shift\ndone\n"+
-				"echo \"$u $*\" >> \"$SUDO_LOG\"\nexec \"$@\"\n"), 0o700))
-			for name, body := range tc.from {
-				s.Require().NoError(os.WriteFile(from+"/"+name, []byte(body), 0o600))
-			}
-			// CopyIn reads from natsAuth into the directory, and CopyOut
-			// the other way: each takes the directory, then natsAuth.
-			dir, nats := to, from
-			if tc.script == cluster.CopyOut {
-				dir, nats = from, to
-			}
-			cmd := exec.CommandContext(s.T().Context(), "sh",
-				append([]string{"-c", tc.script, "sh", dir, nats}, tc.names...)...)
-			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "SUDO_LOG="+log)
-			var stderr bytes.Buffer
-			cmd.Stderr = &stderr
-			err := cmd.Run()
-			data, rerr := os.ReadFile(log)
-			s.Require().NoError(rerr)
-			calls := strings.Split(
-				strings.TrimSpace(strings.ReplaceAll(string(data), nats, "NATS")),
-				"\n",
-			)
-			s.Equal(tc.calls, calls)
-			got := map[string]string{}
-			entries, rerr := os.ReadDir(to)
-			s.Require().NoError(rerr)
-			for _, e := range entries {
-				data, rerr := os.ReadFile(to + "/" + e.Name())
-				s.Require().NoError(rerr)
-				info, ierr := e.Info()
-				s.Require().NoError(ierr)
-				got[e.Name()] = fmt.Sprintf("%s %04o", data, info.Mode().Perm())
-			}
-			tc.validateFunc(got, stderr.String(), err)
 		})
 	}
 }

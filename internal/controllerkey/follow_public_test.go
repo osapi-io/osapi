@@ -189,14 +189,28 @@ func (s *FollowPublicTestSuite) TestLoad() {
 			},
 		},
 		{
-			name: "when the process has a current key, the file does not replace it",
+			name: "when the process has another current key, the key of the file replaces it",
 			setup: func(_ *controllerkey.Follower, keys *pki.Manager) {
 				keys.SetControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, pemOf(current), 0o644))
 			},
 			validateFunc: func(keys *pki.Manager) {
-				s.Equal(next, keys.ControllerPublicKey())
+				s.Equal(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
+				name, path := s.spanOf()
+				s.Equal("controller_key.trust", name)
+				s.Equal(currentFile+".trusted", path)
+			},
+		},
+		{
+			name: "when the trust of the key does not write, the process does not take it",
+			setup: func(f *controllerkey.Follower, _ *pki.Manager) {
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, pemOf(current), 0o644))
+				f.FS = failing(s.fs, avfs.FnRename)
+			},
+			wantErr: "keep the trust of the controller key: ",
+			validateFunc: func(keys *pki.Manager) {
+				s.Nil(keys.ControllerPublicKey())
 			},
 		},
 		{
@@ -216,9 +230,9 @@ func (s *FollowPublicTestSuite) TestLoad() {
 		},
 		{
 			name: "when the next key does not read, the error names the file",
-			setup: func(f *controllerkey.Follower, keys *pki.Manager) {
-				keys.SetControllerPublicKey(current)
-				f.FS = failing(s.fs, avfs.FnOpenFile)
+			setup: func(*controllerkey.Follower, *pki.Manager) {
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile, pemOf(current), 0o644))
+				s.Require().NoError(s.fs.Mkdir(nextFile, 0o700))
 			},
 			wantErr: "read " + nextFile,
 		},
@@ -230,15 +244,112 @@ func (s *FollowPublicTestSuite) TestLoad() {
 			f := s.follower(keys)
 			tc.setup(&f, keys)
 
-			err := f.Load()
+			err := f.Load(context.Background())
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
-
-				return
+			} else {
+				s.Require().NoError(err)
 			}
-			s.Require().NoError(err)
-			tc.validateFunc(keys)
+			if tc.validateFunc != nil {
+				tc.validateFunc(keys)
+			}
+		})
+	}
+}
+
+// TestTrust is the audit entry of each key that a process takes from
+// CurrentFile: one for each key, also across a start and a rotation.
+func (s *FollowPublicTestSuite) TestTrust() {
+	first, _ := s.key()
+	second, secondPriv := s.key()
+
+	tests := []struct {
+		name string
+		// steps are what the process does after its first pass, which takes
+		// the first key: "pass", "start" of a new process, "copy" of the
+		// second key to the file, or "switch" to the second key.
+		steps []string
+		// want are the keys of the entries controller_key.trust, in order.
+		want []ed25519.PublicKey
+		// current is the key that the process has at the end.
+		current ed25519.PublicKey
+	}{
+		{
+			name:  "when the file stays the same, each pass and each start write no entry",
+			steps: []string{"pass", "start", "pass"},
+			want:  []ed25519.PublicKey{first}, current: first,
+		},
+		{
+			name:  "when the file gets another key, the next pass takes it, with its entry",
+			steps: []string{"copy", "pass", "pass"},
+			want:  []ed25519.PublicKey{first, second}, current: second,
+		},
+		{
+			name:  "when the file gets another key while the process is down, the start takes it",
+			steps: []string{"copy", "start"},
+			want:  []ed25519.PublicKey{first, second}, current: second,
+		},
+		{
+			name:  "when a rotation switched the key, the next start writes no entry of it",
+			steps: []string{"switch", "pass", "start"},
+			want:  []ed25519.PublicKey{first}, current: second,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The audit log sends the entry of a file that is on the disk,
+			// so the files of this test are.
+			dir := s.T().TempDir()
+			f := s.follower(pki.New(osfs.NewWithNoIdm(), dir, "nats"))
+			f.FS = osfs.NewWithNoIdm()
+			f.CurrentFile = filepath.Join(dir, "controller.pub")
+			f.NextFile = filepath.Join(dir, "controller.next.pub")
+			f.Pending.Dir = dir
+			f.Pending.User = "nats"
+			var got []string
+			writer := auditmocks.NewMockWriter(s.ctrl)
+			writer.EXPECT().Write(gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, e audit.Entry) error {
+					if e.Action == "controller_key.trust" {
+						s.Equal(audit.ActorSystem, e.Actor)
+						s.Equal("nats", e.User)
+						s.Equal("controller-key", e.Target)
+						got = append(got, e.RequestSummary)
+					}
+					return nil
+				}).AnyTimes()
+			f.Audit = writer
+			s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(first), 0o644))
+			s.Require().NoError(f.Load(context.Background()))
+
+			for _, step := range tc.steps {
+				switch step {
+				case "copy":
+					s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(second), 0o644))
+					continue
+				case "switch":
+					f.Keys.SetNextControllerPublicKey(second)
+					s.Require().NoError(os.WriteFile(f.NextFile+".endorsed",
+						[]byte(pki.FingerprintOf(second)), 0o644))
+					rec := pki.ControllerKeyRecord{Serial: 2, Current: second}
+					rec.Sign(secondPriv)
+					s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+					s.Require().NoError(f.Follow(context.Background()))
+					continue
+				case "start":
+					f.Keys = pki.New(osfs.NewWithNoIdm(), dir, "nats")
+				}
+				s.Require().NoError(f.Load(context.Background()))
+			}
+
+			var want []string
+			for _, key := range tc.want {
+				want = append(want, "file="+f.CurrentFile+" key="+pki.FingerprintOf(key))
+			}
+			s.Equal(want, got)
+			s.Equal(tc.current, f.Keys.ControllerPublicKey())
 		})
 	}
 }
@@ -463,6 +574,25 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NotNil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when the switch does not write its trust, the current key stays",
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+				next, nextPriv := s.key()
+				keys.SetNextControllerPublicKey(next)
+				s.endorse(next)
+				s.Require().NoError(avfs.WriteFile(s.fs, currentFile+".trusted",
+					[]byte(pki.FingerprintOf(current)), 0o644))
+				f.FS = failing(s.fs, avfs.FnRename)
+				rec := pki.ControllerKeyRecord{Serial: 3, Current: next}
+				rec.Sign(nextPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			wantErr: "keep the controller's new key: ",
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
+				s.NoFileExists(currentFile)
 			},
 		},
 		{
@@ -860,7 +990,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			err := f.Take(context.Background(), key, "m-2")
 			if tc.restart {
 				f.Keys = pki.New(osfs.NewWithNoIdm(), dir, "nats")
-				s.Require().NoError(f.Load())
+				s.Require().NoError(f.Load(context.Background()))
 			}
 			other, otherPriv := s.key()
 			if tc.endorse == "other" {

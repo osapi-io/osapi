@@ -82,13 +82,5 @@ var (
 	ErrPin    = errPin
 )
 
-// CopyIn, CopyOut and MaxKeyFile are the scripts of the sign and the most
-// bytes of a file that it reads, for a test.
-var (
-	CopyIn     = copyIn
-	CopyOut    = copyOut
-	MaxKeyFile = maxKeyFile
-)
-
 // Quote is quote, the command line of words, for a test.
 var Quote = quote

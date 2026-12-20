@@ -145,18 +145,38 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
-			name: "when the controller has no NATS, it is refused",
+			name: "when no host has NATS, it is refused",
 			file: head + "  - {address: a, roles: [controller, agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "the host a: give nats and controller to the same host")
+				s.EqualError(
+					err,
+					"/c.yaml: Hosts: 0 hosts have the role nats: give it to one (rule no_problem)",
+				)
 			},
 		},
 		{
-			name: "when NATS is on a host with no controller, it is refused",
+			name: "when two hosts have NATS, it is refused",
 			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
 				"  - {address: b, roles: [nats, agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "the host b: give nats and controller to the same host")
+				s.ErrorContains(err, "2 hosts have the role nats: give it to one")
+			},
+		},
+		{
+			name: "when NATS and the controller are on two hosts, the default url is that of the controller",
+			file: noURL + "  - {address: a, roles: [nats, agent]}\n" +
+				"  - {address: b, roles: [controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://b:8080", f.URL)
+			},
+		},
+		{
+			name: "when the host of NATS leaves, it is refused",
+			file: head + "  - {address: a, roles: [nats, agent], remove: true}\n" +
+				"  - {address: b, roles: [controller, agent]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "the host a has remove and the role nats or controller")
 			},
 		},
 		{
@@ -226,14 +246,14 @@ func (s *FilePublicTestSuite) TestLoad() {
 			name: "when the file has no url and no controller, the error is about the controller",
 			file: noURL + "  - {address: a, roles: [agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.EqualError(err, "/c.yaml: 0 hosts have the controller: give it to one")
+				s.ErrorContains(err, "0 hosts have the role controller: give it to one")
 			},
 		},
 		{
 			name: "when no host has the controller, it is refused",
 			file: head + "  - {address: a, roles: [agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "0 hosts have the controller")
+				s.ErrorContains(err, "0 hosts have the role controller")
 			},
 		},
 		{
@@ -241,7 +261,7 @@ func (s *FilePublicTestSuite) TestLoad() {
 			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
 				"  - {address: b, roles: [nats, controller, agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "2 hosts have the controller")
+				s.ErrorContains(err, "2 hosts have the role controller")
 			},
 		},
 		{
@@ -277,7 +297,7 @@ func (s *FilePublicTestSuite) TestLoad() {
 			name: "when the host of the controller leaves, it is refused",
 			file: head + "  - {address: a, roles: [nats, controller, agent], remove: true}\n",
 			validateFunc: func(_ cluster.File, err error) {
-				s.ErrorContains(err, "the host a has remove and the controller")
+				s.ErrorContains(err, "the host a has remove and the role nats or controller")
 			},
 		},
 		{

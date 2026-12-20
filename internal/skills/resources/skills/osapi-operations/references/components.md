@@ -48,16 +48,16 @@ content.
 `osapi cluster apply` installs each host of a cluster file from your computer,
 over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
 the file needs sudo with no password. It runs `osapi install --url` on the host
-of the controller, and `osapi install --agent` with a join token of one use on
-each other host. The join token has the labels of the host. On a host with the
-config of an agent, it runs the install again with no join token. Thus a second
-run gives each host the build of this run and the labels of the file, and
-restarts each component whose binary or config changed. It then reads the config
-that the controller keeps for the agent of each such host, and sets the labels
-of the file there when they differ: the agent applies them at once, with no
-restart. Each host names its agent with `hostname`. Two hosts with one name stop
-the run, and so does an agent that has neither the name nor an address of its
-host. For an https URL, it trusts only the certificate whose fingerprint the
+of NATS and the controller, and `osapi install --agent` with a join token of one
+use on each other host. The join token has the labels of the host. On a host
+with the config of an agent, it runs the install again with no join token. Thus
+a second run gives each host the build of this run and the labels of the file,
+and restarts each component whose binary or config changed. It then reads the
+config that the controller keeps for the agent of each such host, and sets the
+labels of the file there when they differ: the agent applies them at once, with
+no restart. Each host names its agent with `hostname`. Two hosts with one name
+stop the run, and so does an agent that has neither the name nor an address of
+its host. For an https URL, it trusts only the certificate whose fingerprint the
 host of the controller reports (`osapi pki cert get --name api`), so a
 self-signed certificate works. Then it enables `install` on each host, uploads
 the binary of each platform to the object store, and writes the Cluster spec
@@ -94,15 +94,42 @@ tells what to do:
   again by itself. After an `ended`, run
   `osapi client reconciler run --name cluster`, which tries each host now.
 
-`osapi cluster reset` removes osapi from each host of the file, the agents first
-and the host of the controller last. It needs no controller, and skips a host
-with no osapi. A host with `remove: true` that does not answer is `unreachable`,
-and the run continues.
+`osapi cluster reset` removes osapi from each host of the file, the agents
+first, then the host of the controller, and that of NATS last. It needs no
+controller, and skips a host with no osapi. A host with `remove: true` that does
+not answer is `unreachable`, and the run continues.
 
 With no `--file`, apply reads `osapi-cluster.yaml` in the directory of the osapi
 config file, which `-f` or `OSAPI_OSAPIFILE` names: `/etc/osapi` by default. A
 new cluster has no config file yet: apply then runs on the defaults. Reset
 always needs `--file`, as it purges each host of the file.
+
+NATS and the controller can be on two hosts from the first apply:
+
+```yaml
+hosts:
+  - { address: nats.example.com, roles: [nats, agent] }
+  - { address: 192.0.2.11, roles: [controller, agent] }
+  - { address: 192.0.2.12, roles: [agent] }
+```
+
+Apply installs NATS first. Then it copies the credentials and the certificate
+that NATS made to the host of the controller over SSH, and the public key of the
+controller to the host of NATS. No file on your computer has them. A run that
+stopped continues when you run apply again.
+
+- Each host reaches NATS at `tls://<address>:4222`, with the address of the
+  file. Open port 4222 of the host of NATS to each other host.
+- The address of the host of NATS is in the config of each host, so it cannot
+  change. When it can change, give the host a DNS name in the file.
+- NATS and the controller do not move to a different host, also when one host
+  has the two. Apply refuses such a file before it changes a host, and names the
+  host that has the role. A different host needs a new cluster:
+  `osapi cluster reset` with the old file, then `osapi cluster apply`. When a
+  host of the old file is gone, first put the new host in its place in that
+  file.
+- NATS with static users, or with a `resolver_file`, has no credentials that
+  apply can copy. Then give `nats` and `controller` to one host.
 
 `url` is where a person reaches the controller. A file with no `url` gets
 `https://<address>:8080`, with the address of the host of the controller. Give
@@ -201,19 +228,15 @@ command goes through to each host, as `ProxyJump` of OpenSSH does:
 and the key of the jump host are those of `ssh` when the file gives none. The
 key of the jump host must also be in `~/.ssh/known_hosts`.
 
-The host of the controller also has NATS: the install of the controller reads
-the files that NATS makes on its host. On that host, a new build first signs the
-permissions of the roles of NATS again with `osapi nats auth operator update`,
-with the same keys, so a new subject or bucket of the build is not refused. The
-update runs as root in a directory of its own, and the user of NATS copies its
-files into `/var/lib/osapi/nats/pki/nats-auth`. The file `signed-with` there
-records the build that signed them. NATS listens on each interface of that host
-on port 4222, so that the agents of the other hosts join it: open the port to
-them. The command copies osapi of this build to a host whose binary does not
-have its SHA-256, also a different build of the same version: this binary, or
-for a host of another OS or CPU the path that `binaries` of the file gives, such
-as `binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads
-the binary of the release of this build. A host whose binary has the SHA-256 of
+A new build restarts NATS, which signs the permissions of its roles again with
+the same keys, so a new subject or bucket of the build is not refused. NATS
+listens on each interface of that host on port 4222, so that the agents of the
+other hosts join it: open the port to them. The command copies osapi of this
+build to a host whose binary does not have its SHA-256, also a different build
+of the same version: this binary, or for a host of another OS or CPU the path
+that `binaries` of the file gives, such as
+`binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads the
+binary of the release of this build. A host whose binary has the SHA-256 of
 `checksums.txt` needs no download of the binary, and a run downloads the binary
 of each platform once.
 
@@ -293,8 +316,8 @@ cases need more:
   `removed`.
 
 To add the host again, delete `remove` and `machine_id` from its line, and run
-apply. The host of the controller and NATS cannot leave. `machine_id` is only
-for a line with `remove`.
+apply. The hosts of the controller and of NATS cannot leave. `machine_id` is
+only for a line with `remove`.
 
 A line that goes with no `remove` changes nothing on the host. Apply lists each
 such host that the controller still admits in `dropped`, with the `line` that

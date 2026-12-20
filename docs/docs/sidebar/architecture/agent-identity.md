@@ -548,10 +548,13 @@ wait for NATS before the switch. Thus a server that reads the record only every
 10 seconds can see only the switch record, and a server does not trust a key
 that no rotation record named. It keeps the controller's key as `controller.pub`
 and the next key as `controller.next.pub` in `nats.server.key_dir`, with
-mode 0644. It reads `controller.pub` again at each pass until the file is there:
-a copy of `controller.pub` of `controller.pki.key_dir`. Each change of one of
-its key files has a span and an audit entry of the actor `system` and the user
-`nats`, with the file and no key.
+mode 0644. It reads `controller.pub`, a copy of `controller.pub` of
+`controller.pki.key_dir`, again at each pass, also when it has a key. It takes a
+new key with no restart, so a server that missed a rotation gets the key again
+from `osapi cluster apply`. It writes the audit entry `controller_key.trust`
+with the fingerprint of the key, one time for each key: `controller.pub.trusted`
+has the last one. Each change of one of its key files has a span and an audit
+entry of the actor `system` and the user `nats`, with the file and no key.
 
 A controller on a different host from NATS sends its key to NATS one time, as a
 request on `<namespace>.controller.key`, with a credential for one use that
