@@ -1134,6 +1134,15 @@ func (s *WatcherPublicTestSuite) TestKVPrefix() {
 // testEncryptionKey is a public P-256 key in pki.EncryptionKeyEncoding.
 const testEncryptionKey = "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs"
 
+// The public keys of four example NATS users. Their seeds are 32 bytes of 0, 1,
+// 2 and 3.
+const (
+	testUserKey0 = "UA5WUJ54Z23KILLCUOUNAKTPBVZWKMQVO4O6EQ5GHLAERIMLLHNCTYM5"
+	testUserKey1 = "UCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVZ45L"
+	testUserKey2 = "UCATS5YOVB6ROX2WUNKGNQ2MP3GMXDMKSG2O4N5CLX3A6W4PZGZZJPJO"
+	testUserKey3 = "UDWUSKGGFDI4FRXK5EBTRECZSVQSSWJHHJOGH6JWG3AUMFFMQ435C2U4"
+)
+
 // testFingerprint is the fingerprint of the keys of makeEnrollmentMsg.
 var testFingerprint = pki.FingerprintOfKeys([]byte("test-pubkey"), testEncryptionKey)
 

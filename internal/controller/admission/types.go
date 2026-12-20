@@ -78,6 +78,9 @@ type AcceptedAgent struct {
 	// which it sent at its join. A NATS server's auth callout admits a
 	// connection with this key, and no other, as this agent.
 	NATSUserKey string `json:"nats_user_key,omitempty"`
+	// ReplacedNATSUserKeys are the NATS users that the agent had before it
+	// joined again with NATSUserKey, until each one is revoked.
+	ReplacedNATSUserKeys []string `json:"replaced_nats_user_keys,omitempty"`
 
 	// SupersededKey is the key replaced by the most recent rotation. It is
 	// absent unless a rotation is inside its grace period.

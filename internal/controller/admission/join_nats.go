@@ -208,9 +208,7 @@ func (w *Watcher) joinReply(
 
 	user, err := agent(req)
 	if err == nil {
-		// As at a renewal: a removal that comes after this read revokes the
-		// user too.
-		_, err = w.readAdmitted(ctx, req.MachineID)
+		err = w.refuseNATSUser(ctx, req.MachineID, req.NATSUserKey)
 	}
 	if err == nil && user.Password != "" {
 		user, err = sealPassword(req, user)

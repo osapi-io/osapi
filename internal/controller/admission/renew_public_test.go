@@ -97,9 +97,9 @@ func (s *StorePublicTestSuite) renewDuring(
 	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp,
-		AcceptedAt: s.at, NATSUserKey: "UA1",
+		AcceptedAt: s.at, NATSUserKey: testUserKey1,
 	})
-	r := pki.RenewRequest{MachineID: "m-1", NATSUserKey: "UA1", At: s.at.Unix()}
+	r := pki.RenewRequest{MachineID: "m-1", NATSUserKey: testUserKey1, At: s.at.Unix()}
 	r.Sign(priv)
 	data, err := json.Marshal(r)
 	s.Require().NoError(err)
@@ -112,7 +112,7 @@ func (s *StorePublicTestSuite) renewDuring(
 	}
 	revoker := admissionMocks.NewMockRevoker(s.ctrl)
 	revoker.EXPECT().
-		Revoke(gomock.Any(), "UA1").
+		Revoke(gomock.Any(), testUserKey1).
 		DoAndReturn(func(context.Context, string) error {
 			refused()
 
@@ -134,23 +134,35 @@ func (s *StorePublicTestSuite) TestRenew() {
 	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
+		NATSUserKey: testUserKey1,
 	})
 	s.put(admission.AcceptedKVPrefix+"m-2", admission.AcceptedAgent{
 		MachineID: "m-2", Hostname: "web-02", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
+		NATSUserKey: testUserKey1,
 	})
 	s.put(admission.RevokedKVPrefix()+"m-2", admission.Record{MachineID: "m-2"})
 	// Another controller deleted m-3, and the cache still has its record.
 	s.put(admission.AcceptedKVPrefix+"m-3", admission.AcceptedAgent{
 		MachineID: "m-3", Hostname: "web-03", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
+		NATSUserKey: testUserKey1,
 	})
 	_, err = s.watcher.LookupAgentKey(context.Background(), "m-3")
 	s.Require().NoError(err)
 	delete(s.kv.data, admission.AcceptedKVPrefix+"m-3")
 	s.put(admission.AcceptedKVPrefix+"m-4", admission.AcceptedAgent{
 		MachineID: "m-4", Hostname: "web-04", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
+		NATSUserKey: testUserKey1,
+	})
+	// m-5 joined with another NATS user key, and m-6 with none.
+	s.put(admission.AcceptedKVPrefix+"m-5", admission.AcceptedAgent{
+		MachineID: "m-5", Hostname: "web-05", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
+		NATSUserKey: testUserKey3,
+	})
+	s.put(admission.AcceptedKVPrefix+"m-6", admission.AcceptedAgent{
+		MachineID: "m-6", Hostname: "web-06", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
 	})
 	request := func(machineID string, at time.Time, key ed25519.PrivateKey) []byte {
-		r := pki.RenewRequest{MachineID: machineID, NATSUserKey: "UA1", At: at.Unix()}
+		r := pki.RenewRequest{MachineID: machineID, NATSUserKey: testUserKey1, At: at.Unix()}
 		r.Sign(key)
 		data, err := json.Marshal(r)
 		s.Require().NoError(err)
@@ -175,7 +187,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 			name:    "an admitted machine gets a new JWT",
 			data:    request("m-1", now, priv),
 			mint:    mint,
-			wantJWT: "jwt-for-UA1-m-1",
+			wantJWT: "jwt-for-" + testUserKey1 + "-m-1",
 		},
 		{
 			name:    "a request that is not JSON",
@@ -272,6 +284,18 @@ func (s *StorePublicTestSuite) TestRenew() {
 			},
 			wantErr: "the controller could not renew: ",
 		},
+		{
+			name:    "a machine that joined with another NATS user key",
+			data:    request("m-5", now, priv),
+			mint:    mint,
+			wantErr: "the NATS user key is not the one that the machine joined with; join again",
+		},
+		{
+			name:    "a machine that joined with no NATS user key",
+			data:    request("m-6", now, priv),
+			mint:    mint,
+			wantErr: "the NATS user key is not the one that the machine joined with; join again",
+		},
 	}
 	log := &joinLog{}
 	s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
@@ -314,7 +338,10 @@ func (s *StorePublicTestSuite) TestRenew() {
 		s.Equal("agent.nats.renew", e.Action)
 		codes = append(codes, e.ResponseCode)
 	}
-	s.Equal([]int{200, 400, 400, 403, 403, 403, 500, 500, 403, 400, 500, 403, 500}, codes)
+	s.Equal(
+		[]int{200, 400, 400, 403, 403, 403, 500, 500, 403, 400, 500, 403, 500, 403, 403},
+		codes,
+	)
 	s.Equal("m-1", log.entries[0].Target)
 	// The renewal continues the trace of its message.
 	s.Equal(messageSpan.TraceID().String(), log.entries[0].TraceID)

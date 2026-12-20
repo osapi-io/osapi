@@ -456,7 +456,7 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 }
 
 func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
-	const userKey = "UAUSER"
+	const userKey = testUserKey1
 	withUser := func(natsUser string) []byte {
 		data, err := json.Marshal(admission.AcceptedAgent{
 			MachineID:   "machine-001",

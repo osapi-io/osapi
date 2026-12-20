@@ -117,7 +117,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 	admitted := admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: oldPub, EncryptionKey: oldEkey,
 		Fingerprint: pki.FingerprintOfKeys(oldPub, oldEkey), AcceptedAt: s.at,
-		NATSUserKey: "UA1",
+		NATSUserKey: testUserKey1,
 	}
 
 	tests := []struct {
@@ -340,7 +340,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 				s.Require().NoError(json.Unmarshal(data, &after))
 				s.Equal(tt.wantKey, after.PublicKey)
 				s.Equal(tt.wantSuperseded, after.SupersededKey)
-				s.Equal("UA1", after.NATSUserKey, "the rest of the admission stays")
+				s.Equal(testUserKey1, after.NATSUserKey, "the rest of the admission stays")
 				s.Equal(cmp.Or(tt.wantHostname, "web-01"), after.Hostname)
 				if tt.wantSuperseded != nil {
 					s.Equal(s.at.Add(tt.grace), after.SupersededUntil)

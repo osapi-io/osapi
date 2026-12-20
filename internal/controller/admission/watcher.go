@@ -97,13 +97,14 @@ type Watcher struct {
 	// audit is the audit log of the changes the watcher makes on its own,
 	// or nil.
 	audit audit.Writer
-	// revoker cuts the NATS user of a machine that the watcher removes, or
-	// nil, when the NATS setup has no revocation.
+	// revoker cuts the NATS user of a machine that the watcher removes, or that
+	// joins with a new one, or nil, when the NATS setup has no revocation.
 	revoker Revoker
 }
 
 // SetRevoker sets what cuts the NATS user of each machine that the watcher
-// removes: a revocation, a rejection or a delete.
+// removes, by a revocation, a rejection or a delete, and the user that a
+// machine had before it joined again.
 func (w *Watcher) SetRevoker(
 	r Revoker,
 ) {
