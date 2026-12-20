@@ -100,8 +100,8 @@ func (s *GohaiPublicTestSuite) TestGet() {
 			name: "when the PID is above the largest pid_t",
 			pid:  4294967297,
 			validateFunc: func(got process.Entry, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
-				s.EqualError(err, "process 4294967297: invalid input")
+				s.NotErrorIs(err, behavior.ErrInvalid)
+				s.EqualError(err, "process 4294967297: out of the range of a PID")
 				s.Zero(got)
 			},
 		},
@@ -109,7 +109,7 @@ func (s *GohaiPublicTestSuite) TestGet() {
 			name: "when the PID is below 1",
 			pid:  0,
 			validateFunc: func(got process.Entry, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.NotErrorIs(err, behavior.ErrInvalid)
 				s.Zero(got)
 			},
 		},

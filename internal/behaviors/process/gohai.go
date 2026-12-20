@@ -77,14 +77,15 @@ func entries(
 }
 
 // Get is the process with the PID, read through gohai. A PID outside 1 to
-// the largest pid_t is invalid, so that the conversion cannot wrap it to
-// a different process.
+// the largest pid_t fails, so that the conversion cannot wrap it to a
+// different process. It is not a refusal: the rules min and max of the PID
+// refused such an input before the job.
 func (g *gohai) Get(
 	ctx context.Context,
 	pid int,
 ) (Entry, error) {
 	if pid < 1 || pid > math.MaxInt32 {
-		return Entry{}, fmt.Errorf("process %d: %w", pid, behavior.ErrInvalid)
+		return Entry{}, fmt.Errorf("process %d: out of the range of a PID", pid)
 	}
 	p, err := process.Read(ctx, g.src, int32(pid))
 	if err != nil {
