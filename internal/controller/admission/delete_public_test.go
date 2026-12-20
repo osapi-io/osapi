@@ -306,7 +306,7 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 			},
 		},
 		{
-			name: "when the delete fails returns the error and writes no audit entry",
+			name: "when the delete fails returns the error, which the audit entry has",
 			setup: func(seen *admissionMocks.MockSeen) {
 				s.admitted("m-1", s.at.Add(-48*time.Hour))
 				s.kv.failDelete = admission.AcceptedKVPrefix
@@ -316,7 +316,10 @@ func (s *StorePublicTestSuite) TestDeleteStale() {
 			validateFunc: func(_ time.Duration, err error, log *joinLog, deleted int64) {
 				s.ErrorContains(err, "kv: down")
 				s.Zero(deleted)
-				s.Empty(log.entries)
+				s.Require().Len(log.entries, 1)
+				s.Equal("delete_after", log.entries[0].User)
+				s.Equal(http.StatusInternalServerError, log.entries[0].ResponseCode)
+				s.Contains(log.entries[0].RequestSummary, "kv: down")
 			},
 		},
 	}
