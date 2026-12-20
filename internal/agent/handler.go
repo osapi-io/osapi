@@ -949,8 +949,8 @@ func methodOf(
 }
 
 // openJob is the Opener of the sealed secrets of req: the job key that the
-// controller sealed to this agent, opened with its P-256 key. A job with
-// no key for this agent, or an agent with no P-256 key, is
+// controller sealed to this agent, opened with its encryption key. A job
+// with no key for this agent, or an agent with no encryption key, is
 // seal.ErrNotSealedToAgent.
 func (a *Agent) openJob(
 	req job.Request,
@@ -960,11 +960,11 @@ func (a *Agent) openJob(
 		return nil, seal.ErrNotSealedToAgent
 	}
 	a.reloadKeys()
-	o, err := seal.Open(req.JobID, sealed, req.SealedFrom, a.pkiManager.EncryptionKey())
+	o, err := seal.Open(req.JobID, sealed, a.pkiManager.EncryptionKey())
 	// A job that the controller sealed just before a rotation is sealed to
 	// the key that the rotation replaced.
 	if prev := a.pkiManager.PreviousEncryptionKey(); err != nil && prev != nil {
-		if o, prevErr := seal.Open(req.JobID, sealed, req.SealedFrom, prev); prevErr == nil {
+		if o, prevErr := seal.Open(req.JobID, sealed, prev); prevErr == nil {
 			return o, nil
 		}
 	}

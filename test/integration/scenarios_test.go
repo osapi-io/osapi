@@ -821,7 +821,7 @@ func keyRotationScenarios() []scenario {
 				},
 				agentKey("after", "{dir:agent}",
 					check{path: "fingerprint", op: "==", want: "{before}"},
-					check{op: "nofile", want: "{dir:agent}/agent.next.key"}),
+					check{op: "nofile", want: "{dir:agent}/agent.next.skey"}),
 			},
 		},
 		{
@@ -1096,9 +1096,9 @@ func sealScenarios() []scenario {
 			},
 		},
 		{
-			name: "each admitted agent has a P-256 encryption key",
+			name: "each admitted agent has an encryption key of a suite",
 			steps: []step{admitted("read the admitted keys",
-				check{path: "items[*].encryption_key", op: "p256"},
+				check{path: "items[*].encryption_key", op: "encryptionkey"},
 				check{path: "items[*].fingerprint", op: "prefix", want: "SHA256:"})},
 		},
 		{
@@ -1322,7 +1322,7 @@ func pkiScenarios() []scenario {
 		"the controller's key, by name",
 		[]string{"key", "get", "--name", "controller", "--json"},
 		check{path: "fingerprint", op: "==", want: "{ctl}"},
-		check{path: "algorithm", op: "==", want: "Ed25519"},
+		check{path: "algorithm", op: "==", want: "Ed25519 and ML-DSA-65"},
 		check{path: "state", op: "==", want: "ok"},
 		check{op: "file", want: "{ctlFile}"},
 	)

@@ -149,7 +149,7 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Forbidden(jointoken.ErrExpired, "The token has expired."),
 			endpoint.Forbidden(jointoken.ErrUsed, "The token has no use left."),
 			endpoint.Forbidden(admission.ErrJoinSignature, "The request is not signed by the key that it asks to admit."),
-			endpoint.Invalid(admission.ErrJoinEncryptionKey, "The encryption key is not a public P-256 key. An agent with an older key makes a new one and joins again."),
+			endpoint.Invalid(admission.ErrJoinEncryptionKey, "The encryption key is not a public key of a suite that the controller has. An agent with an older key makes a new one and joins again."),
 			endpoint.Unavailable(admission.ErrNoJoinTokens, "This controller takes no join."),
 			endpoint.Conflict(admission.ErrMachineAdmitted, joinConflict),
 			endpoint.Conflict(job.ErrHostnameHeld, joinConflict),

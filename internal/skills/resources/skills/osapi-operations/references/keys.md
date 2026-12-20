@@ -13,12 +13,13 @@ osapi client pki key get --json                   # the controller's key, and it
 osapi client pki key rotate --json                # rotate the controller's key, from any host, with no new admission
 ```
 
-The keys are `controller` (Ed25519, signs jobs), `agent` (Ed25519) and
-`agent-encryption` (ECDH P-256) of the agent, `jetstream` (the key of the NATS
-store, AES-256-GCM), and `vault:<name>` (AES-256-GCM) for each vault of type
-nats. A public key shows its fingerprint; a secret key shows its ID, the first
-16 hex digits of its SHA-256, never the key. The agent's fingerprint covers both
-of its keys, as its admission does.
+The keys are `controller` (Ed25519 and ML-DSA-65, signs jobs), `agent` (Ed25519
+and ML-DSA-65) and `agent-encryption` (HPKE MLKEM768-P256, then AES-256-GCM) of
+the agent, `jetstream` (the key of the NATS store, AES-256-GCM), and
+`vault:<name>` (AES-256-GCM) for each vault of type nats. A public key shows its
+fingerprint; a secret key shows its ID, the first 16 hex digits of its SHA-256,
+never the key. The agent's fingerprint covers both of its keys, as its admission
+does.
 
 Each key is in the list, with a `state`: `ok`; `not made`, when its component
 has not made it on this host; `off`, for a store with no `key_file`; or

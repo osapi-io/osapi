@@ -11,7 +11,6 @@ package mocks
 
 import (
 	context "context"
-	ed25519 "crypto/ed25519"
 	reflect "reflect"
 
 	pki "github.com/osapi-io/osapi/internal/pki"
@@ -43,10 +42,10 @@ func (m *MockKeys) EXPECT() *MockKeysMockRecorder {
 }
 
 // ControllerPublicKey mocks base method.
-func (m *MockKeys) ControllerPublicKey() ed25519.PublicKey {
+func (m *MockKeys) ControllerPublicKey() pki.PublicKey {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ControllerPublicKey")
-	ret0, _ := ret[0].(ed25519.PublicKey)
+	ret0, _ := ret[0].(pki.PublicKey)
 	return ret0
 }
 
@@ -57,10 +56,10 @@ func (mr *MockKeysMockRecorder) ControllerPublicKey() *gomock.Call {
 }
 
 // NextControllerPublicKey mocks base method.
-func (m *MockKeys) NextControllerPublicKey() ed25519.PublicKey {
+func (m *MockKeys) NextControllerPublicKey() pki.PublicKey {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NextControllerPublicKey")
-	ret0, _ := ret[0].(ed25519.PublicKey)
+	ret0, _ := ret[0].(pki.PublicKey)
 	return ret0
 }
 
@@ -71,7 +70,7 @@ func (mr *MockKeysMockRecorder) NextControllerPublicKey() *gomock.Call {
 }
 
 // RotateControllerKey mocks base method.
-func (m *MockKeys) RotateControllerKey(next ed25519.PublicKey) {
+func (m *MockKeys) RotateControllerKey(next pki.PublicKey) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "RotateControllerKey", next)
 }
@@ -83,7 +82,7 @@ func (mr *MockKeysMockRecorder) RotateControllerKey(next any) *gomock.Call {
 }
 
 // SetControllerPublicKey mocks base method.
-func (m *MockKeys) SetControllerPublicKey(key ed25519.PublicKey) {
+func (m *MockKeys) SetControllerPublicKey(key pki.PublicKey) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "SetControllerPublicKey", key)
 }
@@ -95,7 +94,7 @@ func (mr *MockKeysMockRecorder) SetControllerPublicKey(key any) *gomock.Call {
 }
 
 // SetNextControllerPublicKey mocks base method.
-func (m *MockKeys) SetNextControllerPublicKey(key ed25519.PublicKey) {
+func (m *MockKeys) SetNextControllerPublicKey(key pki.PublicKey) {
 	m.ctrl.T.Helper()
 	m.ctrl.Call(m, "SetNextControllerPublicKey", key)
 }

@@ -32,14 +32,16 @@ var (
 	APITokens = Algorithm{
 		Name: "API tokens", Algorithm: "HMAC-SHA256 (HS256)", Approved: true, OnlyMode: true,
 	}
-	// Signatures sign and verify jobs, joins, admissions and registrations.
+	// Signatures sign and verify jobs, joins, admissions and registrations,
+	// with the signing key of the suite of the process.
 	Signatures = Algorithm{
-		Name: "job, join and admission signatures", Algorithm: "Ed25519",
+		Name: "job, join and admission signatures", Algorithm: pki.CurrentSuite().SignName(),
 		Approved: true, OnlyMode: true,
 	}
-	// Seal seals each secret of a job to the agents that run it.
+	// Seal seals each secret of a job to the agents that run it, with the
+	// encryption key of the suite of the process.
 	Seal = Algorithm{
-		Name: "secrets sealed to agents", Algorithm: "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+		Name: "secrets sealed to agents", Algorithm: pki.CurrentSuite().SealName,
 		Approved: true, OnlyMode: true,
 	}
 	// Vault encrypts the values of the controller's vault.
@@ -48,8 +50,10 @@ var (
 	}
 	// NATSAuth signs and verifies the NATS operator, account and user JWTs.
 	NATSAuth = Algorithm{
-		Name: "NATS operator, account and user JWTs", Algorithm: "Ed25519 (nkeys)",
-		Approved: true, OnlyMode: true,
+		Name:      "NATS operator, account and user JWTs",
+		Algorithm: pki.CurrentSuite().NATSKey + " (nkeys)",
+		Approved:  true,
+		OnlyMode:  true,
 	}
 	// Store encrypts the JetStream store of the NATS server.
 	Store = Algorithm{

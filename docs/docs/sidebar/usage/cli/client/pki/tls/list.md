@@ -78,7 +78,7 @@ With `--json`, the API's response:
       "algorithms": [
         {
           "name": "secrets sealed to agents",
-          "algorithm": "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+          "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
           "approved": true,
           "only_mode": true
         },

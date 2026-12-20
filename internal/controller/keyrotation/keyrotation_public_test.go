@@ -22,8 +22,6 @@ package keyrotation_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -152,7 +150,7 @@ func (s *KeyRotationPublicTestSuite) next() *pki.Manager {
 
 // rotating is a record of a rotation to next that the current key signed.
 func (s *KeyRotationPublicTestSuite) rotating(
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) pki.ControllerKeyRecord {
 	rec := pki.ControllerKeyRecord{
 		Serial: 1, Current: s.keys.PublicKey(), Next: next, StartedAt: s.now,
@@ -188,7 +186,7 @@ func (s *KeyRotationPublicTestSuite) moved(
 
 // switched is the record of a switch from previous to the current key.
 func (s *KeyRotationPublicTestSuite) switched(
-	previous ed25519.PublicKey,
+	previous pki.PublicKey,
 ) pki.ControllerKeyRecord {
 	rec := pki.ControllerKeyRecord{
 		Serial: 2, Current: s.keys.PublicKey(), Previous: previous, SwitchedAt: s.now,
@@ -220,7 +218,7 @@ func (s *KeyRotationPublicTestSuite) halfway(
 // forged is a record of a rotation to next that a key which the controller
 // never had signed, with that key as current.
 func (s *KeyRotationPublicTestSuite) forged(
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) pki.ControllerKeyRecord {
 	pub, priv := s.foreign()
 	rec := pki.ControllerKeyRecord{Serial: 8, Current: pub, Next: next, StartedAt: s.now}
@@ -230,8 +228,8 @@ func (s *KeyRotationPublicTestSuite) forged(
 }
 
 // foreign is a key that the controller does not have.
-func (s *KeyRotationPublicTestSuite) foreign() (ed25519.PublicKey, ed25519.PrivateKey) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+func (s *KeyRotationPublicTestSuite) foreign() (pki.PublicKey, pki.PrivateKey) {
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	return pub, priv
@@ -371,7 +369,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 			},
 			validateFunc: func(st keyrotation.Status) {
 				s.NotEmpty(st.Next)
-				s.Equal([]ed25519.PublicKey{s.keys.PublicKey()}, s.keys.StoredRecordKeys())
+				s.Equal([]pki.PublicKey{s.keys.PublicKey()}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
@@ -439,7 +437,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 						var got pki.ControllerKeyRecord
 						s.Require().NoError(json.Unmarshal(data, &got))
 						s.Equal(uint64(5), got.Serial)
-						s.Equal(old, ed25519.PublicKey(got.Previous))
+						s.Equal(old, pki.PublicKey(got.Previous))
 						s.Equal([]pki.RetiredKey{{Key: retired, RetiredAt: s.now}}, got.Retired)
 
 						return 8, nil
@@ -727,7 +725,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 		noAudit      bool
 		wantSwitched bool
 		wantErr      string
-		validateFunc func(old ed25519.PublicKey)
+		validateFunc func(old pki.PublicKey)
 	}{
 		{
 			name: "it switches when each agent has the next key, and audits the switch with no key",
@@ -741,7 +739,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 						var rec pki.ControllerKeyRecord
 						s.Require().NoError(json.Unmarshal(data, &rec))
 						s.True(rec.SignedBy(next.PublicKey()))
-						s.Equal(next.PublicKey(), ed25519.PublicKey(rec.Current))
+						s.Equal(next.PublicKey(), pki.PublicKey(rec.Current))
 						s.False(rec.Rotating())
 						s.Equal(uint64(2), rec.Serial)
 
@@ -749,7 +747,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					})
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Equal(s.keys.PublicKey(), s.keys.ControllerPublicKey())
 				s.Equal(old, s.keys.PreviousControllerPublicKey())
@@ -786,7 +784,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					Return(uint64(3), nil)
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Len(s.entries, 1)
 			},
@@ -804,7 +802,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			},
 			noAudit:      true,
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Empty(s.entries)
 			},
@@ -817,7 +815,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					Return(s.entry(s.rotating(next.PublicKey()), 2), nil)
 				s.agents("")
 			},
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Equal(old, s.keys.PublicKey())
 			},
 		},
@@ -833,7 +831,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					Return(uint64(3), nil)
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 			},
 		},
@@ -851,10 +849,10 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 						var done pki.ControllerKeyRecord
 						s.Require().NoError(json.Unmarshal(data, &done))
 						s.True(done.SignedBy(next.PublicKey()))
-						s.Equal(next.PublicKey(), ed25519.PublicKey(done.Current))
+						s.Equal(next.PublicKey(), pki.PublicKey(done.Current))
 						s.Equal(rec.Current, done.Previous)
 						s.Equal(
-							ed25519.PublicKey(rec.Current),
+							pki.PublicKey(rec.Current),
 							s.keys.PreviousControllerPublicKey(),
 						)
 						s.False(done.Rotating())
@@ -863,7 +861,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					})
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Equal(old, s.keys.PublicKey())
 			},
 		},
@@ -881,7 +879,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					Return(uint64(3), nil)
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Equal(old, s.keys.PreviousControllerPublicKey())
 				s.noReplaced()
@@ -911,7 +909,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					})
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.NotEqual(old, s.keys.PublicKey())
 				s.Equal(old, s.keys.PreviousControllerPublicKey())
 				s.noReplaced()
@@ -925,7 +923,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
 					Return(s.entry(s.switched(old), 3), nil)
 			},
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Equal(old, s.keys.PublicKey())
 				s.noReplaced()
 			},
@@ -975,7 +973,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					})
 			},
 			wantSwitched: true,
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Require().Len(s.entries, 3)
 				s.Equal("key.rotate", s.entries[0].Action)
 				for i, machineID := range []string{"m-1", "m-2"} {
@@ -1004,7 +1002,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).Return([]string{"m-1"}, nil)
 			},
 			again: 2,
-			validateFunc: func(ed25519.PublicKey) {
+			validateFunc: func(pki.PublicKey) {
 				s.Require().Len(s.entries, 1)
 				s.Equal("m-1", s.entries[0].Target)
 			},
@@ -1023,7 +1021,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				)
 			},
 			again: 2,
-			validateFunc: func(ed25519.PublicKey) {
+			validateFunc: func(pki.PublicKey) {
 				s.Require().Len(s.entries, 2)
 				s.Equal("m-1", s.entries[0].Target)
 				s.Equal("m-2", s.entries[1].Target)
@@ -1053,7 +1051,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).
 					DoAndReturn(func(context.Context) ([]string, error) {
 						s.Equal(
-							[]ed25519.PublicKey{s.keys.PublicKey(), previous, retired},
+							[]pki.PublicKey{s.keys.PublicKey(), previous, retired},
 							s.keys.StoredRecordKeys(),
 						)
 
@@ -1061,7 +1059,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 					})
 			},
 			configs: func() {},
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Equal(old, s.keys.PublicKey())
 			},
 		},
@@ -1072,8 +1070,8 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
 					Return(s.entry(s.forged(s.keys.PublicKey()), 2), nil)
 			},
-			validateFunc: func(old ed25519.PublicKey) {
-				s.Equal([]ed25519.PublicKey{old}, s.keys.StoredRecordKeys())
+			validateFunc: func(old pki.PublicKey) {
+				s.Equal([]pki.PublicKey{old}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
@@ -1097,7 +1095,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			setup: func() {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
 			},
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				s.Equal(old, s.keys.PublicKey())
 			},
 		},
@@ -1156,7 +1154,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
 			wantErr: "keep the public key that the next one replaces: ",
-			validateFunc: func(old ed25519.PublicKey) {
+			validateFunc: func(old pki.PublicKey) {
 				reloaded := pki.New(s.fs, "/ctl", "controller")
 				s.Require().NoError(reloaded.Load())
 				s.Equal(old, reloaded.PublicKey())
@@ -1168,7 +1166,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.now = s.now.Add(2 * time.Hour)
-				s.keys = pki.New(failing(s.fs, avfs.FnRename, ".next.key"), "/ctl", "controller")
+				s.keys = pki.New(failing(s.fs, avfs.FnRename, ".next.skey"), "/ctl", "controller")
 				s.Require().NoError(s.keys.Load())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
@@ -1234,13 +1232,13 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 func (s *KeyRotationPublicTestSuite) TestLoad() {
 	tests := []struct {
 		name         string
-		setup        func() ed25519.PublicKey
+		setup        func() pki.PublicKey
 		wantErr      string
-		validateFunc func(want ed25519.PublicKey)
+		validateFunc func(want pki.PublicKey)
 	}{
 		{
 			name: "after a switch, the previous key verifies again",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				old, _ := s.foreign()
 				rec := pki.ControllerKeyRecord{
 					Serial:   2,
@@ -1252,13 +1250,13 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return old
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(want, s.keys.PreviousControllerPublicKey())
 			},
 		},
 		{
 			name: "after a switch, each retired key verifies the stored records again",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				old, _ := s.foreign()
 				retired, _ := s.foreign()
 				rec := pki.ControllerKeyRecord{
@@ -1272,13 +1270,13 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return retired
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Contains(s.keys.StoredRecordKeys(), want)
 			},
 		},
 		{
 			name: "a retired key past its lifetime verifies no stored record",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				old, _ := s.foreign()
 				expired, _ := s.foreign()
 				rec := pki.ControllerKeyRecord{
@@ -1295,13 +1293,13 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return expired
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.NotContains(s.keys.StoredRecordKeys(), want)
 			},
 		},
 		{
 			name: "a stopped switch retires the previous key in its record",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				previous, _ := s.foreign()
 				// The previous key stopped signing at the last switch.
@@ -1326,13 +1324,13 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return previous
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Contains(s.keys.StoredRecordKeys(), want)
 			},
 		},
 		{
 			name: "a switch that stopped after its renames writes its record",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				oldPub, next := s.keys.PublicKey(), s.next()
 				rec := s.rotating(next.PublicKey())
 				s.moved(next)
@@ -1342,45 +1340,45 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 						var done pki.ControllerKeyRecord
 						s.Require().NoError(json.Unmarshal(data, &done))
 						s.True(done.SignedBy(s.keys.PublicKey()))
-						s.Equal(oldPub, ed25519.PublicKey(done.Previous))
+						s.Equal(oldPub, pki.PublicKey(done.Previous))
 
 						return 5, nil
 					})
 
 				return oldPub
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(want, s.keys.PreviousControllerPublicKey())
 			},
 		},
 		{
 			name: "a record of a switch from a key that the controller did not move out changes nothing",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				s.moved(s.next())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
 					Return(s.entry(s.forged(s.keys.PublicKey()), 4), nil)
 
 				return s.keys.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
-				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			validateFunc: func(want pki.PublicKey) {
+				s.Equal([]pki.PublicKey{want}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
 			name: "a record of a switch, when the controller moved no key out, changes nothing",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
 					Return(s.entry(s.forged(s.keys.PublicKey()), 4), nil)
 
 				return s.keys.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
-				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			validateFunc: func(want pki.PublicKey) {
+				s.Equal([]pki.PublicKey{want}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
 			name: "the record of a rotation, again after its switch has a record, changes nothing",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.moved(next)
@@ -1392,13 +1390,13 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return s.keys.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
-				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			validateFunc: func(want pki.PublicKey) {
+				s.Equal([]pki.PublicKey{want}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
 			name: "a switch that stopped after its record removes the key that it moved out, so its rotation record, again, changes nothing",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.moved(next)
@@ -1408,19 +1406,19 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 					s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 6), nil),
 				)
 				s.Require().NoError(s.rotation().Load(context.Background()))
-				s.Equal(ed25519.PublicKey(rec.Current), s.keys.PreviousControllerPublicKey())
+				s.Equal(pki.PublicKey(rec.Current), s.keys.PreviousControllerPublicKey())
 				s.noReplaced()
 				s.restart()
 
 				return s.keys.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
-				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			validateFunc: func(want pki.PublicKey) {
+				s.Equal([]pki.PublicKey{want}, s.keys.StoredRecordKeys())
 			},
 		},
 		{
 			name: "a switch that stopped between its renames, with a record from a key that the controller did not move out, finishes only the renames",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				s.halfway(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
@@ -1428,16 +1426,16 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return s.keys.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(
-					[]ed25519.PublicKey{s.keys.PublicKey(), want},
+					[]pki.PublicKey{s.keys.PublicKey(), want},
 					s.keys.StoredRecordKeys(),
 				)
 			},
 		},
 		{
 			name: "a key that moved out and does not read",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.moved(next)
@@ -1455,7 +1453,7 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 		},
 		{
 			name: "a key that moved out and is not removed: the switch is done",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				old, next := s.keys.PublicKey(), s.next()
 				rec := s.rotating(next.PublicKey())
 				s.moved(next)
@@ -1471,24 +1469,24 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return old
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(want, s.keys.PreviousControllerPublicKey())
 			},
 		},
 		{
 			name: "with no record, it changes nothing",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
 
 				return nil
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(want, s.keys.PreviousControllerPublicKey())
 			},
 		},
 		{
 			name: "a switch that stopped between its renames finishes them and writes its record",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.halfway(next)
@@ -1504,17 +1502,19 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 
 				return next.PublicKey()
 			},
-			validateFunc: func(want ed25519.PublicKey) {
+			validateFunc: func(want pki.PublicKey) {
 				s.Equal(want, s.keys.PublicKey())
-				s.Equal(want, ed25519.PublicKey(s.keys.PrivateKey().Public().(ed25519.PublicKey)))
+				got, err := s.keys.PrivateKey().Public()
+				s.Require().NoError(err)
+				s.Equal(want, got)
 				s.Equal(want, s.keys.ControllerPublicKey())
 				data := []byte("signed")
-				s.True(ed25519.Verify(s.keys.PublicKey(), data, s.keys.Sign(data)))
+				s.True(pki.Verified(s.keys.PublicKey(), data, s.keys.Sign(data)))
 			},
 		},
 		{
 			name: "a switch that stopped between its renames, to a key that is not on the host",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				next := s.next()
 				other, _ := s.foreign()
 				rec := s.rotating(other)
@@ -1527,7 +1527,7 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 		},
 		{
 			name: "a record that does not read",
-			setup: func() ed25519.PublicKey {
+			setup: func() pki.PublicKey {
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, errors.New("timeout"))
 
 				return nil

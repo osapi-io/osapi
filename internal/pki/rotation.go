@@ -21,7 +21,6 @@
 package pki
 
 import (
-	"crypto/ed25519"
 	"time"
 )
 
@@ -36,10 +35,10 @@ func (m *Manager) VerifyWithGrace(
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	for _, key := range []ed25519.PublicKey{
+	for _, key := range []PublicKey{
 		m.controllerPubKey, m.previousControllerPubKey, m.nextControllerPubKey,
 	} {
-		if len(key) == ed25519.PublicKeySize && ed25519.Verify(key, data, signature) {
+		if Verified(key, data, signature) {
 			return true
 		}
 	}
@@ -51,7 +50,7 @@ func (m *Manager) VerifyWithGrace(
 // becomes the previous one, which still verifies, and the next one is
 // cleared.
 func (m *Manager) RotateControllerKey(
-	newKey ed25519.PublicKey,
+	newKey PublicKey,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -63,7 +62,7 @@ func (m *Manager) RotateControllerKey(
 // PreviousControllerPublicKey returns the previous controller public
 // key, if any. This is the key that was current before the last
 // rotation.
-func (m *Manager) PreviousControllerPublicKey() ed25519.PublicKey {
+func (m *Manager) PreviousControllerPublicKey() PublicKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -73,7 +72,7 @@ func (m *Manager) PreviousControllerPublicKey() ed25519.PublicKey {
 // SetPreviousControllerPublicKey sets the previous controller key, such as
 // the one that a controller read from its rotation record at its start.
 func (m *Manager) SetPreviousControllerPublicKey(
-	key ed25519.PublicKey,
+	key PublicKey,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -82,7 +81,7 @@ func (m *Manager) SetPreviousControllerPublicKey(
 
 // NextControllerPublicKey is the key that the controller switches to, as
 // its rotation record gave it, or nil.
-func (m *Manager) NextControllerPublicKey() ed25519.PublicKey {
+func (m *Manager) NextControllerPublicKey() PublicKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -92,7 +91,7 @@ func (m *Manager) NextControllerPublicKey() ed25519.PublicKey {
 // SetNextControllerPublicKey sets the key that the controller switches to.
 // Nil clears it.
 func (m *Manager) SetNextControllerPublicKey(
-	key ed25519.PublicKey,
+	key PublicKey,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -117,20 +116,20 @@ func (m *Manager) SetRetiredControllerKeys(
 // previous and each retired key that has not expired, in that order. A
 // message from the network is verified with VerifyWithGrace, which takes no
 // retired key.
-func (m *Manager) StoredRecordKeys() []ed25519.PublicKey {
+func (m *Manager) StoredRecordKeys() []PublicKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	now := time.Now()
-	keys := make([]ed25519.PublicKey, 0, 3+len(m.retiredControllerKeys))
-	for _, k := range []ed25519.PublicKey{
+	keys := make([]PublicKey, 0, 3+len(m.retiredControllerKeys))
+	for _, k := range []PublicKey{
 		m.controllerPubKey, m.nextControllerPubKey, m.previousControllerPubKey,
 	} {
-		if len(k) == ed25519.PublicKeySize {
+		if CheckPublicKey(k) == nil {
 			keys = append(keys, k)
 		}
 	}
 	for _, k := range m.retiredControllerKeys {
-		if len(k.Key) == ed25519.PublicKeySize && !k.Expired(now, m.retiredKeyLifetime) {
+		if CheckPublicKey(k.Key) == nil && !k.Expired(now, m.retiredKeyLifetime) {
 			keys = append(keys, k.Key)
 		}
 	}

@@ -23,7 +23,6 @@ package keyrotation
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,7 +45,7 @@ type Rotation struct {
 	mu sync.Mutex
 	// signedWith is the key of the last scan of the agent configs that had
 	// no error, or nil before the first one. mu guards it.
-	signedWith ed25519.PublicKey
+	signedWith pki.PublicKey
 }
 
 // New is a Rotation with cfg.
@@ -98,7 +97,7 @@ func (r *Rotation) read(
 func (r *Rotation) write(
 	ctx context.Context,
 	rec pki.ControllerKeyRecord,
-	priv ed25519.PrivateKey,
+	priv pki.PrivateKey,
 	revision uint64,
 ) error {
 	rec.Sign(priv)

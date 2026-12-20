@@ -22,10 +22,7 @@ package server_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -72,9 +69,9 @@ func (s *ControllerKeyPublicTestSuite) TearDownSubTest() {
 
 // keyPEM is the PEM file of key.
 func keyPEM(
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
-	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
+	return pki.PublicKeyPEM(key)
 }
 
 // putRecord writes rec to the state bucket of cfg, as the controller does.
@@ -97,9 +94,9 @@ func (s *ControllerKeyPublicTestSuite) putRecord(
 }
 
 func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
-	current, priv, err := ed25519.GenerateKey(rand.Reader)
+	current, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	next, _, err := ed25519.GenerateKey(rand.Reader)
+	next, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
 	rec.Sign(priv)
@@ -259,7 +256,7 @@ func (s *ControllerKeyPublicTestSuite) send(
 	cfg config.NATS,
 	user nkeys.KeyPair,
 	file string,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) pki.ControllerKeyReply {
 	pub, err := user.PublicKey()
 	s.Require().NoError(err)
@@ -284,7 +281,7 @@ func (s *ControllerKeyPublicTestSuite) send(
 func (s *ControllerKeyPublicTestSuite) request(
 	user nkeys.KeyPair,
 	file string,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
 	req := pki.ControllerKeyRequest{Key: key, MachineID: "m-2"}
 	if file != "" {
@@ -308,7 +305,7 @@ func (s *ControllerKeyPublicTestSuite) request(
 }
 
 func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
-	key, _, err := ed25519.GenerateKey(rand.Reader)
+	key, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	tests := []struct {

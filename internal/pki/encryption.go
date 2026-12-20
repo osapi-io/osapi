@@ -21,18 +21,11 @@
 package pki
 
 import (
-	"bytes"
 	"context"
-	"crypto/ecdh"
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/elliptic"
-	"crypto/rand"
+	"crypto/hpke"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -42,16 +35,17 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 )
 
-// The encryption key of an agent is an ECDH key on P-256, a FIPS 140-3
-// approved curve. Its private key is in {prefix}.ekey as a PKCS #8 PEM
-// block. Its public key, in the join request and the admission record, is
-// EncryptionKeyEncoding of the 65 bytes of the uncompressed point.
+// The encryption key of an agent is a KEM key of its suite, which the seal
+// of a job key uses with HPKE. Its private key is in {prefix}.kkey: the suite
+// ID, then the seed of the key. Its public key, in the join request and the
+// admission record, is EncryptionKeyEncoding of the suite ID and the public
+// key.
 
 // EncryptionKeyEncoding is the text form of a public encryption key.
 var EncryptionKeyEncoding = base64.RawURLEncoding
 
 // encryptionKeySuffix is the file of the encryption key, after the prefix.
-const encryptionKeySuffix = ".ekey"
+const encryptionKeySuffix = ".kkey"
 
 // EncryptionPublicKeySuffix is the file of the public part of the
 // encryption key alone, after the prefix: EncryptionKeyEncoding of the
@@ -63,25 +57,68 @@ const EncryptionPublicKeySuffix = ".epub"
 // encryptionPublicKeyMode is the mode of the {prefix}.epub file.
 const encryptionPublicKeyMode = 0o640
 
-// oldEncryptionKeySuffix is the file of the X25519 key that an agent had
-// before. Its admission does not hold the new key, so the agent joins again.
-const oldEncryptionKeySuffix = ".xkey"
+// oldEncryptionKeySuffixes are the files of the encryption keys that an
+// agent had before: the P-256 key and the X25519 key. Its admission does not
+// hold the new key, so the agent joins again.
+var oldEncryptionKeySuffixes = []string{".ekey", ".xkey"}
 
-// generateEncryptionKey makes a new P-256 ECDH key.
-func generateEncryptionKey() (*ecdh.PrivateKey, error) {
-	return ecdh.P256().GenerateKey(rand.Reader)
+// EncryptionKey is the private encryption key of an agent, as its file has
+// it: the suite ID, then the seed of the KEM key of the suite.
+type EncryptionKey []byte
+
+// GenerateEncryptionKey makes an encryption key in the suite of the process.
+func GenerateEncryptionKey() (EncryptionKey, error) {
+	s := CurrentSuite()
+	k, err := s.KEM.GenerateKey()
+	if err != nil {
+		return nil, err
+	}
+	seed, err := k.Bytes()
+	if err != nil {
+		return nil, err
+	}
+
+	return append(EncryptionKey{s.ID}, seed...), nil
 }
 
 // generateEncryptionKeyFn makes the encryption key. Overridable in tests via
 // export_test.go.
-var generateEncryptionKeyFn = generateEncryptionKey
+var generateEncryptionKeyFn = GenerateEncryptionKey
 
-// marshalEncryptionKeyFn is the PKCS #8 form of a key. Overridable in tests
-// via export_test.go.
-var marshalEncryptionKeyFn = x509.MarshalPKCS8PrivateKey
+// Open is the suite of k and its HPKE private key.
+func (k EncryptionKey) Open() (*Suite, hpke.PrivateKey, error) {
+	if len(k) == 0 {
+		return nil, nil, errors.New("encryption key: empty")
+	}
+	s, err := SuiteByID(k[0])
+	if err != nil {
+		return nil, nil, fmt.Errorf("encryption key: %w", err)
+	}
+	if len(k) != 1+s.KEMSeedSize {
+		return nil, nil, fmt.Errorf("encryption key: %d bytes, suite %s has %d",
+			len(k), s.Name, 1+s.KEMSeedSize)
+	}
+	priv, err := s.KEM.NewPrivateKey(k[1:])
+	if err != nil {
+		return nil, nil, fmt.Errorf("encryption key: %w", err)
+	}
 
-// EncryptionPublicKey returns the public P-256 key in EncryptionKeyEncoding,
-// or an empty string when the manager has none.
+	return s, priv, nil
+}
+
+// Public is the public key of k in EncryptionKeyEncoding.
+func (k EncryptionKey) Public() (string, error) {
+	s, priv, err := k.Open()
+	if err != nil {
+		return "", err
+	}
+
+	return EncryptionKeyEncoding.EncodeToString(
+		append([]byte{s.ID}, priv.PublicKey().Bytes()...)), nil
+}
+
+// EncryptionPublicKey returns the public encryption key in
+// EncryptionKeyEncoding, or an empty string when the manager has none.
 func (m *Manager) EncryptionPublicKey() string {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -89,8 +126,9 @@ func (m *Manager) EncryptionPublicKey() string {
 	return m.encryptionPublicKey
 }
 
-// EncryptionKey returns the P-256 ECDH key, or nil when the manager has none.
-func (m *Manager) EncryptionKey() *ecdh.PrivateKey {
+// EncryptionKey returns the private encryption key, or nil when the manager
+// has none.
+func (m *Manager) EncryptionKey() EncryptionKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -99,75 +137,74 @@ func (m *Manager) EncryptionKey() *ecdh.PrivateKey {
 
 // PreviousEncryptionKey returns the encryption key that the last Reload
 // replaced, or nil when no Reload replaced one.
-func (m *Manager) PreviousEncryptionKey() *ecdh.PrivateKey {
+func (m *Manager) PreviousEncryptionKey() EncryptionKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	return m.previousEncryptionKey
 }
 
-// ParseEncryptionKey is the public P-256 key that key holds in
-// EncryptionKeyEncoding.
+// ParseEncryptionKey is the suite and the HPKE public key that key holds in
+// EncryptionKeyEncoding. An ID that the suite table does not have is an
+// error that names the ID.
 func ParseEncryptionKey(
 	key string,
-) (*ecdh.PublicKey, error) {
+) (*Suite, hpke.PublicKey, error) {
 	raw, err := EncryptionKeyEncoding.DecodeString(key)
 	if err != nil {
-		return nil, fmt.Errorf("encryption key: %w", err)
+		return nil, nil, fmt.Errorf("encryption key: %w", err)
 	}
-	pub, err := ecdh.P256().NewPublicKey(raw)
+	if len(raw) == 0 {
+		return nil, nil, errors.New("encryption key: empty")
+	}
+	s, err := SuiteByID(raw[0])
 	if err != nil {
-		return nil, fmt.Errorf("encryption key: %w", err)
+		return nil, nil, fmt.Errorf("encryption key: %w", err)
+	}
+	pub, err := s.KEM.NewPublicKey(raw[1:])
+	if err != nil {
+		return nil, nil, fmt.Errorf("encryption key: %w", err)
 	}
 
-	return pub, nil
+	return s, pub, nil
 }
 
-// EncodeEncryptionKey is pub in EncryptionKeyEncoding.
-func EncodeEncryptionKey(
-	pub *ecdh.PublicKey,
-) string {
-	return EncryptionKeyEncoding.EncodeToString(pub.Bytes())
-}
-
-// ValidEncryptionKey reports whether key is a public P-256 key in
-// EncryptionKeyEncoding.
+// ValidEncryptionKey reports whether key is a public encryption key of a
+// suite of the table in EncryptionKeyEncoding.
 func ValidEncryptionKey(
 	key string,
 ) bool {
-	_, err := ParseEncryptionKey(key)
+	_, _, err := ParseEncryptionKey(key)
 
 	return err == nil
 }
 
 // FingerprintOfKeys returns the fingerprint that covers an agent's two public
-// keys: the SHA-256 of the 32 bytes of the Ed25519 key, then the 65 bytes of
-// the P-256 key, as "SHA256:<hex>". An operator who admits it admits both
-// keys. It is empty when the signing key is empty or the encryption key is
-// not a public P-256 key, so a record without both keys never reports a
-// fingerprint that admits it.
+// keys: the SHA-256 of the public signing key, then the public encryption
+// key, each with its suite ID, as "SHA256:<hex>". An operator who admits it
+// admits both keys and their suite. It is empty when the signing key is empty
+// or the encryption key is not valid, so a record without both keys never
+// reports a fingerprint that admits it.
 func FingerprintOfKeys(
-	signingKey ed25519.PublicKey,
+	signingKey PublicKey,
 	encryptionKey string,
 ) string {
-	if len(signingKey) == 0 {
+	if len(signingKey) == 0 || !ValidEncryptionKey(encryptionKey) {
 		return ""
 	}
-	pub, err := ParseEncryptionKey(encryptionKey)
-	if err != nil {
-		return ""
-	}
+	//nolint:errcheck // ValidEncryptionKey decoded it
+	raw, _ := EncryptionKeyEncoding.DecodeString(encryptionKey)
 
 	h := sha256.New()
 	_, _ = h.Write(signingKey)
-	_, _ = h.Write(pub.Bytes())
+	_, _ = h.Write(raw)
 
 	return "SHA256:" + hex.EncodeToString(h.Sum(nil))
 }
 
-// loadOrGenerateEncryptionKey loads the P-256 key from {prefix}.ekey, or
-// makes and saves one when the file does not exist, and then removes the
-// X25519 key of an older agent, {prefix}.xkey. A file it cannot read or
+// loadOrGenerateEncryptionKey loads the key from {prefix}.kkey, or makes and
+// saves one when the file does not exist, and then removes the keys of an
+// older agent, {prefix}.ekey and {prefix}.xkey. A file it cannot read or
 // parse is an error, as for the signing key: a new key is not the admitted
 // one.
 func (m *Manager) loadOrGenerateEncryptionKey(
@@ -194,28 +231,26 @@ func (m *Manager) loadOrGenerateEncryptionKey(
 	if err != nil {
 		return fmt.Errorf("generate encryption key: %w", err)
 	}
-	der, err := marshalEncryptionKeyFn(key)
+	s, _, err := key.Open()
 	if err != nil {
-		return fmt.Errorf("encode encryption key: %w", err)
+		return fmt.Errorf("generate encryption key: %w", err)
 	}
 	if err := m.fs.MkdirAll(m.keyDir, keyDirMode); err != nil {
 		return fmt.Errorf("create key directory: %w", err)
 	}
-	if err := atomicfile.Write(
-		ctx,
-		m.fs,
-		path,
-		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}),
-		privateKeyMode,
-	); err != nil {
+	if err := m.makeKey(ctx, path, s.SealName, func(ctx context.Context) error {
+		return atomicfile.Write(ctx, m.fs, path, key, privateKeyMode)
+	}); err != nil {
 		return fmt.Errorf("write encryption key: %w", err)
 	}
-	old := filepath.Join(m.keyDir, m.keyPrefix+oldEncryptionKeySuffix)
-	if err := m.fs.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("remove the old encryption key %s: %w", old, err)
+	for _, suffix := range oldEncryptionKeySuffixes {
+		old := filepath.Join(m.keyDir, m.keyPrefix+suffix)
+		if err := m.fs.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove the old encryption key %s: %w", old, err)
+		}
 	}
-	m.encryptionKey = key
-	m.encryptionPublicKey = EncodeEncryptionKey(key.PublicKey())
+	//nolint:errcheck // key.Open opened it, as setEncryptionKey does
+	_ = m.setEncryptionKey(path, key)
 
 	return m.writeEncryptionPublicKey(ctx)
 }
@@ -240,44 +275,33 @@ func (m *Manager) writeEncryptionPublicKey(
 	return nil
 }
 
-// ParseEncryptionPublicKeyFile is the public P-256 key in data, the text of
-// an {prefix}.epub file, in EncryptionKeyEncoding.
+// ParseEncryptionPublicKeyFile is the public encryption key in data, the
+// text of an {prefix}.epub file, in EncryptionKeyEncoding.
 func ParseEncryptionPublicKeyFile(
 	data []byte,
 ) (string, error) {
 	key := strings.TrimSpace(string(data))
-	if _, err := ParseEncryptionKey(key); err != nil {
+	if _, _, err := ParseEncryptionKey(key); err != nil {
 		return "", err
 	}
 
 	return key, nil
 }
 
-// ParseEncryptionKeyFile is the P-256 key in data, the PKCS #8 PEM block of
-// an {prefix}.ekey file.
+// ParseEncryptionKeyFile is the encryption key in data, the content of an
+// {prefix}.kkey file.
 func ParseEncryptionKeyFile(
 	data []byte,
-) (*ecdh.PrivateKey, error) {
-	block, _ := pem.Decode(bytes.TrimSpace(data))
-	if block == nil || block.Type != "PRIVATE KEY" {
-		return nil, errors.New("no PRIVATE KEY PEM block")
-	}
-	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	if err != nil {
+) (EncryptionKey, error) {
+	key := EncryptionKey(data)
+	if _, _, err := key.Open(); err != nil {
 		return nil, err
 	}
-	ec, ok := parsed.(*ecdsa.PrivateKey)
-	if !ok || ec.Curve != elliptic.P256() {
-		return nil, errors.New("not a P-256 key")
-	}
-	// A P-256 ecdsa key is always a valid ecdh key.
-	//nolint:errcheck // a P-256 ecdsa key is always a valid ecdh key
-	key, _ := ec.ECDH()
 
 	return key, nil
 }
 
-// setEncryptionKey parses a PKCS #8 PEM block of a P-256 key into the
+// setEncryptionKey parses the content of a {prefix}.kkey file into the
 // manager.
 func (m *Manager) setEncryptionKey(
 	path string,
@@ -287,8 +311,10 @@ func (m *Manager) setEncryptionKey(
 	if err != nil {
 		return fmt.Errorf("decode encryption key %s: %w", path, err)
 	}
+	//nolint:errcheck // ParseEncryptionKeyFile opened it
+	pub, _ := key.Public()
 	m.encryptionKey = key
-	m.encryptionPublicKey = EncodeEncryptionKey(key.PublicKey())
+	m.encryptionPublicKey = pub
 
 	return nil
 }

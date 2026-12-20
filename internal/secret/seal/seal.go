@@ -20,30 +20,26 @@
 
 // Package seal keeps the secret values of a job from each reader but its
 // target agents. The controller makes a new random 256-bit key for each job,
-// encrypts each value with it (AES-256-GCM), and seals the job key to the
-// P-256 ECDH key of each target agent. Each algorithm is FIPS 140-3
-// approved, from the Go standard library.
+// encrypts each value with it, and seals the job key to the encryption key of
+// each target agent with HPKE. The suite table of package pki selects each
+// algorithm, and each is FIPS 140-3 approved, from the Go standard library.
 //
-// A job has one ephemeral P-256 key, From, that seals its key to each agent.
-// For an agent with the public key R, the key-encryption key is
-// HKDF-SHA256 of the ECDH secret of From and R, with no salt and the info
-// "osapi-seal-v1" || From || R (each the 65 bytes of its uncompressed
-// point). The sealed key is base64url, with no padding, of the 12-byte nonce,
-// the job key encrypted with AES-256-GCM, and its 16-byte tag; the job ID is
-// the additional data. A sealed value is Prefix, then base64url of the nonce,
-// the value encrypted with the job key, and the tag, with the job ID as the
-// additional data. Thus a value or a key that somebody copies to a different
-// job does not open.
+// For an agent with the public key R of suite S, hpke.NewSender of R gets
+// the info "osapi-seal-v2" and the export-only AEAD, and Export of the job ID
+// gives the 32-byte key-encryption key. The sealed key is base64url, with no
+// padding, of the ID of S, the encapsulation, and the job key encrypted with
+// the AEAD of S under the key-encryption key. A sealed value is Prefix, then
+// base64url of the suite ID, and the value encrypted with the job key. The
+// additional data of each is the suite ID and the job ID. Thus a value or a
+// key that somebody copies to a different job, or gives a different ID, does
+// not open.
 package seal
 
 import (
 	"context"
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/ecdh"
-	"crypto/hkdf"
+	"crypto/hpke"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -56,11 +52,8 @@ import (
 // Prefix starts each sealed value in the data of a job.
 const Prefix = "sealed:"
 
-// kdfInfo starts the HKDF info of each key-encryption key.
-const kdfInfo = "osapi-seal-v1"
-
-// keySize is the size of a job key and of a key-encryption key: AES-256.
-const keySize = 32
+// info is the HPKE info of each seal of a job key.
+const info = "osapi-seal-v2"
 
 // ErrNotSealedToAgent is the error of a job that has sealed values, but no
 // job key for this agent, such as an agent that joined after the
@@ -70,128 +63,147 @@ var ErrNotSealedToAgent = errors.New("the job was not sealed to this agent")
 // encoding is the text form of a sealed value and of a sealed key.
 var encoding = base64.RawURLEncoding
 
+// newSender is hpke.NewSender, and sealAEAD is SealAEAD of a suite.
+// Overridable in tests via export_test.go.
+var (
+	newSender = hpke.NewSender
+	sealAEAD  = (*pki.Suite).SealAEAD
+)
+
 // Sealer seals the values of one job.
 type Sealer struct {
 	jobID string
 	key   []byte
+	suite *pki.Suite
 	aead  cipher.AEAD
-	from  *ecdh.PrivateKey
 }
 
-// New is a Sealer for the job jobID, with a new random job key, and a new
-// P-256 key that seals the job key to each agent.
+// New is a Sealer for the job jobID, with a new random job key, which seals
+// each value in the suite of the process.
 func New(
 	jobID string,
 ) (*Sealer, error) {
-	key := make([]byte, keySize)
+	s := pki.CurrentSuite()
+	key := make([]byte, s.SealKeySize())
 	_, _ = rand.Read(key)
-	from, err := createKey()
+	aead, err := sealAEAD(s, key)
 	if err != nil {
-		return nil, fmt.Errorf("make the key that seals the job key: %w", err)
+		return nil, fmt.Errorf("make the job key: %w", err)
 	}
 
-	return &Sealer{jobID: jobID, key: key, aead: gcm(key), from: from}, nil
+	return &Sealer{jobID: jobID, key: key, suite: s, aead: aead}, nil
 }
 
-// createKey makes a P-256 ECDH key. A test replaces it.
-var createKey = func() (*ecdh.PrivateKey, error) {
-	return ecdh.P256().GenerateKey(rand.Reader)
+// additional is the additional data of a seal of suite id for jobID.
+func additional(
+	id byte,
+	jobID string,
+) []byte {
+	return append([]byte{id}, jobID...)
 }
 
-// gcm is AES-256-GCM with key, which makes a random 12-byte nonce for each
-// Seal and puts it in front of the ciphertext: the form of GCM that FIPS
-// 140-3 mode approves for a caller. A key of keySize bytes is always a
-// valid AES key.
-func gcm(
-	key []byte,
-) cipher.AEAD {
-	//nolint:errcheck // a key of keySize bytes is valid
-	block, _ := aes.NewCipher(key)
-	//nolint:errcheck // AES has a 16-byte block
-	aead, _ := cipher.NewGCMWithRandomNonce(block)
-
-	return aead
-}
-
-// From is the public P-256 key that seals the job key, in
-// pki.EncryptionKeyEncoding. The agent needs it to open the job key.
-func (s *Sealer) From() string {
-	return pki.EncodeEncryptionKey(s.from.PublicKey())
-}
-
-// Value is v sealed with the job key: Prefix, then the nonce, the
-// ciphertext and the tag.
+// Value is v sealed with the job key: Prefix, then the suite ID, the nonce,
+// the ciphertext and the tag.
 func (s *Sealer) Value(
 	v secret.Value,
 ) string {
-	return Prefix + encoding.EncodeToString(
-		s.aead.Seal(nil, nil, []byte(v.Reveal()), []byte(s.jobID)))
+	sealed := s.aead.Seal(
+		[]byte{s.suite.ID},
+		nil,
+		[]byte(v.Reveal()),
+		additional(s.suite.ID, s.jobID),
+	)
+
+	return Prefix + encoding.EncodeToString(sealed)
 }
 
-// KeyFor is the job key sealed to recipient, the public P-256 key of an
-// agent in pki.EncryptionKeyEncoding.
+// KeyFor is the job key sealed to recipient, the public encryption key of
+// an agent in pki.EncryptionKeyEncoding, in the suite of that key.
 func (s *Sealer) KeyFor(
 	recipient string,
 ) (string, error) {
-	pub, err := pki.ParseEncryptionKey(recipient)
+	suite, pub, err := pki.ParseEncryptionKey(recipient)
 	if err != nil {
 		return "", fmt.Errorf("seal the job key: %w", err)
 	}
-	kek := wrapKey(s.from, s.from.PublicKey(), pub, pub)
+	enc, sender, err := newSender(pub, suite.KDF, hpke.ExportOnly(), []byte(info))
+	if err != nil {
+		return "", fmt.Errorf("seal the job key: %w", err)
+	}
+	//nolint:errcheck // an export of SealKeySize bytes does not fail, and sealAEAD refuses a nil key
+	kek, _ := sender.Export(s.jobID, suite.SealKeySize())
+	aead, err := sealAEAD(suite, kek)
+	if err != nil {
+		return "", fmt.Errorf("seal the job key: %w", err)
+	}
+	sealed := append([]byte{suite.ID}, enc...)
+	sealed = aead.Seal(sealed, nil, s.key, additional(suite.ID, s.jobID))
 
-	return encoding.EncodeToString(gcm(kek).Seal(nil, nil, s.key, []byte(s.jobID))), nil
-}
-
-// wrapKey is the key-encryption key of the ECDH secret of own and peer, for
-// the key that sender sealed to recipient. ECDH of two valid P-256 keys,
-// and HKDF-SHA256 of keySize bytes, do not fail.
-func wrapKey(
-	own *ecdh.PrivateKey,
-	sender *ecdh.PublicKey,
-	recipient *ecdh.PublicKey,
-	peer *ecdh.PublicKey,
-) []byte {
-	//nolint:errcheck // two valid P-256 keys do not fail
-	shared, _ := own.ECDH(peer)
-	info := kdfInfo + string(sender.Bytes()) + string(recipient.Bytes())
-	//nolint:errcheck // keySize bytes do not fail
-	kek, _ := hkdf.Key(sha256.New, shared, nil, info, keySize)
-
-	return kek
+	return encoding.EncodeToString(sealed), nil
 }
 
 // Opener opens the sealed values of one job.
 type Opener struct {
 	jobID string
-	aead  cipher.AEAD
+	key   []byte
 }
 
-// Open is the Opener of the job jobID: own, the P-256 key of the agent,
-// opens sealedKey, the job key that from sealed to it.
+// Open is the Opener of the job jobID: own, the encryption key of the agent,
+// opens sealedKey, the job key that the controller sealed to it. A sealed key
+// of a suite that the table does not have, or that is not the suite of own,
+// is an error that names its ID.
 func Open(
 	jobID string,
 	sealedKey string,
-	from string,
-	own *ecdh.PrivateKey,
+	own pki.EncryptionKey,
 ) (*Opener, error) {
 	raw, err := encoding.DecodeString(sealedKey)
 	if err != nil {
 		return nil, fmt.Errorf("open the job key: %w", err)
 	}
-	sender, err := pki.ParseEncryptionKey(from)
+	if len(raw) == 0 {
+		return nil, errors.New("open the job key: it is empty")
+	}
+	suite, priv, err := own.Open()
 	if err != nil {
 		return nil, fmt.Errorf("open the job key: %w", err)
 	}
-	kek := wrapKey(own, sender, own.PublicKey(), sender)
-	key, err := gcm(kek).Open(nil, nil, raw, []byte(jobID))
-	if err != nil || len(key) != keySize {
+	if raw[0] != suite.ID {
+		return nil, fmt.Errorf(
+			"open the job key: suite ID %d is not suite ID %d of the key of this agent",
+			raw[0],
+			suite.ID,
+		)
+	}
+	if len(raw) < 1+suite.EncSize {
+		return nil, errors.New("open the job key: it is too short")
+	}
+	r, err := hpke.NewRecipient(
+		raw[1:1+suite.EncSize],
+		priv,
+		suite.KDF,
+		hpke.ExportOnly(),
+		[]byte(info),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("open the job key: %w", err)
+	}
+	//nolint:errcheck // an export of SealKeySize bytes does not fail, and sealAEAD refuses a nil key
+	kek, _ := r.Export(jobID, suite.SealKeySize())
+	aead, err := sealAEAD(suite, kek)
+	if err != nil {
+		return nil, fmt.Errorf("open the job key: %w", err)
+	}
+	key, err := aead.Open(nil, nil, raw[1+suite.EncSize:], additional(suite.ID, jobID))
+	if err != nil || len(key) != suite.SealKeySize() {
 		return nil, errors.New("open the job key: it is not sealed to this agent for this job")
 	}
 
-	return &Opener{jobID: jobID, aead: gcm(key)}, nil
+	return &Opener{jobID: jobID, key: key}, nil
 }
 
-// Value is the value that v, a sealed value, holds.
+// Value is the value that v, a sealed value, holds. A value of a suite that
+// the table does not have is an error that names its ID.
 func (o *Opener) Value(
 	v secret.Value,
 ) (secret.Value, error) {
@@ -200,10 +212,18 @@ func (o *Opener) Value(
 		return "", errors.New("a secret of the job is not sealed")
 	}
 	raw, err := encoding.DecodeString(text)
-	if err != nil {
+	if err != nil || len(raw) == 0 {
 		return "", errors.New("a sealed secret of the job is not valid")
 	}
-	plain, err := o.aead.Open(nil, nil, raw, []byte(o.jobID))
+	suite, err := pki.SuiteByID(raw[0])
+	if err != nil {
+		return "", fmt.Errorf("a sealed secret of the job: %w", err)
+	}
+	aead, err := sealAEAD(suite, o.key)
+	if err != nil {
+		return "", fmt.Errorf("a sealed secret of the job: %w", err)
+	}
+	plain, err := aead.Open(nil, nil, raw[1:], additional(suite.ID, o.jobID))
 	if err != nil {
 		return "", errors.New("a sealed secret of the job does not open")
 	}
@@ -232,35 +252,34 @@ func OpenerFrom(
 	return o
 }
 
-// One seals the one value v to recipient, the public P-256 key of an
-// agent in pki.EncryptionKeyEncoding, for id, as a job seals each value:
-// the sealed value, the public key that sealed it, and the sealed key.
+// One seals the one value v to recipient, the public encryption key of an
+// agent in pki.EncryptionKeyEncoding, for id, as a job seals each value: the
+// sealed value and the sealed key.
 func One(
 	id string,
 	recipient string,
 	v secret.Value,
-) (value string, from string, key string, err error) {
+) (value string, key string, err error) {
 	s, err := New(id)
 	if err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
 	if key, err = s.KeyFor(recipient); err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
 
-	return s.Value(v), s.From(), key, nil
+	return s.Value(v), key, nil
 }
 
-// OpenOne is the value that One sealed for id, with from and key, opened
-// with own, the P-256 key of the agent.
+// OpenOne is the value that One sealed for id, with key, opened with own,
+// the encryption key of the agent.
 func OpenOne(
 	id string,
 	value string,
-	from string,
 	key string,
-	own *ecdh.PrivateKey,
+	own pki.EncryptionKey,
 ) (secret.Value, error) {
-	o, err := Open(id, key, from, own)
+	o, err := Open(id, key, own)
 	if err != nil {
 		return "", err
 	}

@@ -84,8 +84,8 @@ in `agent.pki.key_dir`:
 
 | File                      | What it is                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `agent.key`, `agent.pub`  | The signing key of the agent. The controller admitted it.                                              |
-| `agent.ekey`              | The encryption key. Secrets sealed for this host open with it.                                         |
+| `agent.skey`, `agent.pub` | The signing key of the agent. The controller admitted it.                                              |
+| `agent.kkey`              | The encryption key. Secrets sealed for this host open with it.                                         |
 | `enrolled-controller.pub` | The controller's key. The agent checks each job with it.                                               |
 | `nats.creds`              | Its NATS user, in operator mode. It renews it before it expires.                                       |
 | `nats-join.json`          | Its NATS server, its user for static users, and the SHA-256 of the join string.                        |

@@ -22,9 +22,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -94,8 +91,8 @@ type ClientPublicTestSuite struct {
 	jobsClient     *client.Client
 	ctx            context.Context
 	mockNC         *jobmocks.MockNATSClient
-	web            *ecdh.PrivateKey
-	db             *ecdh.PrivateKey
+	web            pki.EncryptionKey
+	db             pki.EncryptionKey
 }
 
 func (s *ClientPublicTestSuite) SetupTest() {
@@ -112,9 +109,9 @@ func (s *ClientPublicTestSuite) SetupTest() {
 	s.jobsClient, err = newTrusted(s.mockNATSClient, opts)
 	s.Require().NoError(err)
 	s.mockNC = jobmocks.NewMockNATSClient(s.mockCtrl)
-	s.web, err = ecdh.P256().GenerateKey(rand.Reader)
+	s.web, err = pki.GenerateEncryptionKey()
 	s.Require().NoError(err)
-	s.db, err = ecdh.P256().GenerateKey(rand.Reader)
+	s.db, err = pki.GenerateEncryptionKey()
 	s.Require().NoError(err)
 }
 
@@ -544,7 +541,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 
 				// The stored record holds a different key, so the signature
 				// does not verify.
-				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -1873,7 +1870,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 			name: "a response that the admitted key did not sign is a refused row",
 			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, _ := newSigner(s.mockCtrl)
-				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -2522,18 +2519,21 @@ func (s *ClientPublicTestSuite) newClientSeal(
 }
 
 func (s *ClientPublicTestSuite) pub(
-	kp *ecdh.PrivateKey,
+	kp pki.EncryptionKey,
 ) string {
-	return pki.EncodeEncryptionKey(kp.PublicKey())
+	pub, err := kp.Public()
+	s.Require().NoError(err)
+
+	return pub
 }
 
 // opened is the env of req's data, opened by own, the key of the agent id.
 func (s *ClientPublicTestSuite) opened(
 	req *job.Request,
 	id string,
-	own *ecdh.PrivateKey,
+	own pki.EncryptionKey,
 ) map[string]secret.Value {
-	o, err := seal.Open(req.JobID, req.SealedKeys[id], req.SealedFrom, own)
+	o, err := seal.Open(req.JobID, req.SealedKeys[id], own)
 	s.Require().NoError(err)
 	var in createInput
 	s.Require().NoError(json.Unmarshal(req.Data, &in))
@@ -2633,8 +2633,32 @@ func (s *ClientPublicTestSuite) TestRequest() {
 				s.Equal(map[string]secret.Value{"TOKEN": "hunter2"}, s.opened(req, "m-db", s.db))
 				op := client.ExportOperation(req)
 				s.Equal(req.SealedKeys, op["sealed_keys"])
-				s.Equal(req.SealedFrom, op["sealed_from"])
+				s.NotContains(op, "sealed_from")
 			},
+		},
+		{
+			name: "when the job is sealed to more agents than one NATS message holds, it is refused",
+			store: func() client.AgentKeyStore {
+				keys := map[string]string{}
+				for i := range 500 {
+					keys[fmt.Sprintf("m-%03d", i)] = s.pub(s.web)
+				}
+
+				return s.store(keys)
+			},
+			setup: func() {
+				regs := make([]job.AgentRegistration, 0, 500)
+				for i := range 500 {
+					regs = append(regs, job.AgentRegistration{
+						MachineID: fmt.Sprintf("m-%03d", i),
+						Hostname:  fmt.Sprintf("host-%03d", i),
+					})
+				}
+				s.registry(regs...)
+			},
+			target:  "_all",
+			data:    input,
+			wantErr: "the sealed job is too large: the job is sealed to 500 agents",
 		},
 		{
 			name: "when the target is one host, the job key is sealed only to it",
@@ -2665,7 +2689,7 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			wantErr: "list the agents to seal the job to",
 		},
 		{
-			name: "when the key of an agent is not a P-256 key, it is an error",
+			name: "when the key of an agent is not a key of a suite, it is an error",
 			store: func() client.AgentKeyStore {
 				return s.store(map[string]string{"m-web": "not-a-key"})
 			},

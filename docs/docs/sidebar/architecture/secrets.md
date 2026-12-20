@@ -84,17 +84,23 @@ stores the job (`request` in `internal/job/client`, and `internal/secret/seal`):
 
 1. It makes a new random 256-bit job key, and encrypts each `secret.Value` that
    is not empty with it, with AES-256-GCM and a new random 12-byte nonce for
-   each value. The job ID is the additional data, so a value that somebody
-   copies to a different job does not open. `secret.PlainFunc` writes each value
-   as `sealed:` and base64url of the nonce, the ciphertext and the tag.
-2. It makes a new P-256 key for the job, and seals the job key to the P-256 key
-   of each agent that the target can reach. `job.Recipients` gives the agents:
-   each agent that takes jobs for `_all`, `_any` or a label, and the agent of
-   one host. The admission store gives the P-256 key of each agent.
+   each value. The suite ID and the job ID are the additional data, so a value
+   that somebody copies to a different job does not open. `secret.PlainFunc`
+   writes each value as `sealed:` and base64url of the suite ID, the nonce, the
+   ciphertext and the tag.
+2. It seals the job key to the encryption key of each agent that the target can
+   reach, with HPKE, in the suite of the key of that agent. `job.Recipients`
+   gives the agents: each agent that takes jobs for `_all`, `_any` or a label,
+   and the agent of one host. The admission store gives the encryption key of
+   each agent.
 3. The operation of the job has `sealed_keys`, a map from machine ID to the
-   sealed job key, and `sealed_from`, the public P-256 key that sealed them. The
-   controller signs the job as before, so an agent knows that the controller
-   sealed it.
+   sealed job key. Each sealed key has its own encapsulation. The controller
+   signs the job as before, so an agent knows that the controller sealed it.
+
+A sealed key for one agent is 1,214 bytes, and the envelope of the job encodes
+the payload in base64 again. Thus a job with a secret for more than about 450
+agents is larger than the 1 MiB maximum payload of NATS. The job client refuses
+it before it publishes, with an error that gives the number of agents.
 
 ```mermaid
 sequenceDiagram
@@ -104,12 +110,12 @@ sequenceDiagram
     participant P as Provider
 
     C->>C: make a job key, encrypt each secret of the input with it
-    C->>C: seal the job key to the P-256 key of each agent of the target
+    C->>C: seal the job key to the encryption key of each agent of the target
     C->>C: sign the job
-    C->>N: write the job: sealed values, sealed_keys, sealed_from
+    C->>N: write the job: sealed values, sealed_keys
     N->>A: deliver the job
     A->>A: verify the controller's signature
-    A->>A: open its job key with its P-256 key, then each value
+    A->>A: open its job key with its encryption key, then each value
     A->>P: call the method with the plain values
     Note over A,P: the plain values live only in this call
 ```
@@ -117,24 +123,26 @@ sequenceDiagram
 ### The wire format
 
 Each algorithm of the seal is a FIPS 140-3 approved algorithm, from the Go
-standard library: ECDH on P-256 (`crypto/ecdh`), HKDF-SHA256 (`crypto/hkdf`) and
-AES-256-GCM (`crypto/aes`, `crypto/cipher`). The seal has one construction, and
-no other algorithm. Each text below is base64url with no padding.
+standard library. The suite table in `internal/pki/suite.go` selects each one.
+The `hybrid` suite, ID 1, uses HPKE (`crypto/hpke`) with the KEM MLKEM768-P256,
+HKDF-SHA256 and the export-only AEAD, and AES-256-GCM (`crypto/aes`,
+`crypto/cipher`). Each text below is base64url with no padding.
 
-| Item                 | Form                                                                                                                                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A public key         | The 65 bytes of the uncompressed P-256 point.                                                                                                                                                                          |
-| `sealed_from`        | The public key of the P-256 key that the controller makes for the job.                                                                                                                                                 |
-| A key-encryption key | HKDF-SHA256 of the ECDH secret of `sealed_from` and the key of the agent. It has no salt. Its info is `osapi-seal-v1`, then the 65 bytes of `sealed_from`, then the 65 bytes of the key of the agent. It has 32 bytes. |
-| A sealed job key     | The 12-byte nonce, then the 32-byte job key that AES-256-GCM encrypts with the key-encryption key, then the 16-byte tag. The job ID is the additional data.                                                            |
-| A sealed value       | `sealed:`, then the 12-byte nonce, the value that AES-256-GCM encrypts with the job key, and the 16-byte tag. The job ID is the additional data.                                                                       |
+| Item                 | Form                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A public key         | The suite ID, then the 1,249-byte MLKEM768-P256 public key.                                                                                                              |
+| A key-encryption key | `hpke.NewSender` of the key of the agent, with the info `osapi-seal-v2`. `Sender.Export` of the job ID gives 32 bytes. The agent does the same with `hpke.NewRecipient`. |
+| A sealed job key     | The suite ID, the 1,153-byte encapsulation, then the 12-byte nonce, the job key that AES-256-GCM encrypts with the key-encryption key, and the 16-byte tag.              |
+| A sealed value       | `sealed:`, then the suite ID, the 12-byte nonce, the value that AES-256-GCM encrypts with the job key, and the 16-byte tag.                                              |
 
-Each nonce is random, from `cipher.NewGCMWithRandomNonce`. FIPS 140-3 only mode
-refuses a GCM nonce that the caller selects. The agent refuses a sealed key or a
-sealed value that is too short, that somebody changed, that is for a different
-job, or that was sealed to a different key.
+The additional data of a sealed key and of a sealed value is the suite ID, then
+the job ID. Each nonce is random, from `cipher.NewGCMWithRandomNonce`. FIPS
+140-3 only mode refuses a GCM nonce that the caller selects. The agent refuses a
+sealed key or a sealed value of a suite ID that its table does not have, with an
+error that names the ID. It also refuses one that is too short, that somebody
+changed, that is for a different job, or that was sealed to a different key.
 
-The agent opens its own job key with its P-256 key when it takes the job
+The agent opens its own job key with its encryption key when it takes the job
 (`openJob` in `internal/agent`). The dispatch of a behavior decodes the input
 into the type of the method, opens each `secret.Value` with `secret.Map`, and
 gives the provider the input. The values live only in that call.
@@ -142,12 +150,12 @@ gives the provider the input. The values live only in that call.
 An agent with no key in `sealed_keys` fails the job with
 `seal.ErrNotSealedToAgent`, "the job was not sealed to this agent", and does not
 run it. Such an agent joined after the controller queued the job, or has no
-P-256 key.
+encryption key.
 
-The controller always has the P-256 key of each admitted agent, because PKI is
-always on. A job client with no agent keys, such as the one of an agent, refuses
-a job with a secret with `client.ErrNoAgentKeys`. Thus no secret goes in a job
-as plain text.
+The controller always has the encryption key of each admitted agent, because PKI
+is always on. A job client with no agent keys, such as the one of an agent,
+refuses a job with a secret with `client.ErrNoAgentKeys`. Thus no secret goes in
+a job as plain text.
 
 A `.Before` step can still change a secret to a value made from it, such as a
 password to its hash. A secret that the step leaves set is sealed, not refused.

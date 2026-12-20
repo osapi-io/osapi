@@ -476,7 +476,7 @@ const (
 	natsNext      = "/var/lib/osapi/nats/pki/tls/nats.next.crt"
 	natsTrusts    = "/var/lib/osapi/nats/pki/controller.pub"
 	controllerPub = "/var/lib/osapi/controller/pki/controller.pub"
-	controllerKey = "/var/lib/osapi/controller/pki/controller.key"
+	controllerKey = "/var/lib/osapi/controller/pki/controller.skey"
 
 	installNATS = "sudo -n /usr/local/bin/osapi install --nats " +
 		"--nats-url tls://192.0.2.10:4222"

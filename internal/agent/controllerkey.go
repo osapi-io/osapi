@@ -22,7 +22,6 @@ package agent
 
 import (
 	"context"
-	"crypto/ed25519"
 	"path/filepath"
 
 	"github.com/avfs/avfs"
@@ -100,7 +99,7 @@ func writeControllerKey(
 	ctx context.Context,
 	fsys avfs.VFS,
 	path string,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) error {
 	return controllerkey.Write(ctx, fsys, path, key, controllerKeyMode)
 }

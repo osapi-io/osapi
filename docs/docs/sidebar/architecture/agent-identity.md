@@ -52,9 +52,11 @@ Enrollment page to manage pending agents.
 
 ## PKI enrollment
 
-PKI is always on. osapi uses Ed25519 key pairs. They give each agent a
-cryptographic identity, and they sign the jobs. An agent takes no job until the
-controller admits it.
+PKI is always on. osapi uses the key pairs of its suite table. The `hybrid`
+suite, the default of `crypto.suite`, signs with Ed25519 and ML-DSA-65, and
+seals with HPKE MLKEM768-P256. The keys give each agent a cryptographic
+identity, and they sign the jobs. An agent takes no job until the controller
+admits it.
 
 ### Enrollment flow
 
@@ -67,7 +69,7 @@ sequenceDiagram
     participant C as Controller
     participant O as Administrator
 
-    A->>A: make agent.key and agent.ekey in key_dir
+    A->>A: make agent.skey and agent.kkey in key_dir
     A->>N: publish osapi.enroll.request (machine ID, hostname, public keys)
     N->>C: deliver the request
     C->>N: record the machine as pending in the enrollment bucket
@@ -88,12 +90,12 @@ with no administrator. A join token also admits at once
    makes two keys in `agent.pki.key_dir` (`/var/lib/osapi/agent/pki` by
    default):
 
-   | File         | Mode | Key                                                      |
-   | ------------ | ---- | -------------------------------------------------------- |
-   | `agent.key`  | 0600 | Ed25519 signing key. It signs results.                   |
-   | `agent.pub`  | 0640 | The public half of the signing key.                      |
-   | `agent.ekey` | 0600 | P-256 ECDH encryption key, as a PKCS #8 PEM private key. |
-   | `agent.epub` | 0640 | The public part of the encryption key, as text.          |
+   | File         | Mode | Key                                                                   |
+   | ------------ | ---- | --------------------------------------------------------------------- |
+   | `agent.skey` | 0600 | Signing key: the suite ID, then the seed of Ed25519 and of ML-DSA-65. |
+   | `agent.pub`  | 0640 | The public half of the signing key, with its suite ID.                |
+   | `agent.kkey` | 0600 | Encryption key: the suite ID, then the seed of the MLKEM768-P256 key. |
+   | `agent.epub` | 0640 | The public part of the encryption key, as text.                       |
 
    The agent writes `agent.epub` at each start. `osapi pki key list` reads the
    fingerprint of the agent from `agent.pub` and `agent.epub`. Thus a person who
@@ -105,20 +107,21 @@ with no administrator. A join token also admits at once
    key only when its file does not exist.
 
    The user that runs the agent must own the directory. The agent does not
-   replace a key that it cannot read, or half of a key pair, or an `agent.ekey`
-   that is not a P-256 key. It writes the error to the log and stops. A new key
-   is not the key that the controller accepted. Thus a host with a replaced key
-   gets no work until you enroll it again. If you change the user of the agent,
-   also change the owner of the directory
+   replace a key that it cannot read, or half of a key pair, or a key of a suite
+   that its table does not have. It writes the error to the log and stops. A new
+   key is not the key that the controller accepted. Thus a host with a replaced
+   key gets no work until you enroll it again. If you change the user of the
+   agent, also change the owner of the directory
    (`chown -R osapi /var/lib/osapi/agent/pki`).
 
 1. **The agent sends an enrollment request.** It publishes a request to the
    controller through NATS. The request has its machine ID, hostname, the two
    public keys and the fingerprint. The public encryption key is base64url, with
-   no padding, of the 65 bytes of the uncompressed P-256 point. The fingerprint
-   is the SHA-256 of the 32 bytes of the Ed25519 public key, then those 65
-   bytes. Thus the administrator who admits the fingerprint admits the two keys.
-   The controller does not keep a request without a valid P-256 encryption key.
+   no padding, of the suite ID and the key. The fingerprint is the SHA-256 of
+   the public signing key, then the public encryption key, each with its suite
+   ID. Thus the administrator who admits the fingerprint admits the two keys and
+   their suite. The controller does not keep a request without a valid
+   encryption key.
 
 1. **The agent waits.** The controller stores the request in a JetStream KV
    bucket. The agent goes into the pending state and waits. **It publishes its
@@ -144,12 +147,24 @@ with no administrator. A join token also admits at once
 ### An agent admitted with an X25519 key
 
 Before osapi-io/osapi#1382, the encryption key of an agent was an X25519 key in
-`agent.xkey`. FIPS 140-3 does not approve X25519. When you upgrade the agent, it
-makes a new P-256 key in `agent.ekey` and removes `agent.xkey`. Its fingerprint
-changes. Its admitted record holds the old X25519 key, and the controller cannot
-seal a secret to that key. Thus a job with a secret for that agent fails at the
-controller with `seal the job key`. A job with no secret continues to operate.
-Admit the agent again with its new key:
+`agent.xkey`. Before osapi-io/osapi#2171, the agent had an Ed25519 key in
+`agent.key` and a P-256 key in `agent.ekey`, and the controller had an Ed25519
+key in `controller.key`. Each key, signature and sealed value now starts with
+the ID of its suite, and a reader refuses a record with no suite ID. Thus the
+upgrade is one switch:
+
+1. Let the job queue empty. A job from before does not verify, and its sealed
+   values do not open.
+1. Upgrade the controller and the agents. Each process makes its new keys in
+   `{prefix}.skey` and `agent.kkey`, and removes its old key files. NATS takes
+   the new `controller.pub` as it takes the first key.
+1. Admit each agent again, as below. The agent gets the new key of the
+   controller with its admission.
+
+The fingerprint of an upgraded agent changes. Its admitted record holds the old
+key, and the controller cannot seal a secret to that key. Thus a job with a
+secret for that agent fails at the controller with `seal the job key`. Admit the
+agent again with its new key:
 
 1. On the machine, delete `enrolled-controller.pub` in `agent.pki.key_dir`, and
    restart the agent. It sends a new enrollment request with the two keys. An
@@ -255,13 +270,13 @@ and delete a host, and that make a join token.
 
 ## Job signing
 
-The controller signs each job payload with its Ed25519 private key before it
+The controller signs each job payload with its private signing key before it
 stores the job in the KV bucket. The payload is in a `SignedEnvelope`:
 
 ```json
 {
   "payload": "<raw job JSON>",
-  "signature": "<Ed25519 signature bytes>",
+  "signature": "<the suite ID, the Ed25519 signature, the ML-DSA-65 signature>",
   "fingerprint": "sha256:a1b2c3..."
 }
 ```
@@ -487,7 +502,7 @@ longer matches the admission.
 
 ### The controller's key
 
-The controller's Ed25519 key signs each job, and each admitted agent verifies
+The controller's signing key signs each job, and each admitted agent verifies
 the job with it. The controller rotates this key with no new admission of the
 agents. The state bucket holds a record of the rotation at the key
 `pki.controller`. The `agent-follow` loop of each agent reads the record each 10
@@ -621,13 +636,11 @@ wait between them: refer to
 The agent and the controller have different key directories by default,
 `/var/lib/osapi/agent/pki` and `/var/lib/osapi/controller/pki`. An operator can
 set one directory for both. The controller keeps its own key pair as
-`controller.key` and `controller.pub`. The agent keeps the key that the
+`controller.skey` and `controller.pub`. The agent keeps the key that the
 controller sent it as `enrolled-controller.pub`. Thus an agent that shares the
 directory of the controller does not take the controller's own `controller.pub`
 as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
-`controller.pub`, so it skipped enrollment on that host and no job ran. An agent
-admitted before then still reads its `controller.pub`, but only when no
-`controller.key` is beside it.
+`controller.pub`, so it skipped enrollment on that host and no job ran.
 
 ## Configuration
 

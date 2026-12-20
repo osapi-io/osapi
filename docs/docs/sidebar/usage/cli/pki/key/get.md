@@ -30,8 +30,8 @@ $ osapi pki key get --name agent
   [38;2;10;143;176mKind:[0m         signing
   [38;2;10;143;176mComponent:[0m    agent
   [38;2;10;143;176mState:[0m        ok
-  [38;2;10;143;176mFile:[0m         /var/lib/osapi/agent/pki/agent.key
-  [38;2;10;143;176mAlgorithm:[0m    Ed25519
+  [38;2;10;143;176mFile:[0m         /var/lib/osapi/agent/pki/agent.skey
+  [38;2;10;143;176mAlgorithm:[0m    Ed25519 and ML-DSA-65
   [38;2;10;143;176mApproved:[0m     yes
   [38;2;10;143;176mFingerprint:[0m  SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
   [38;2;10;143;176mTo admit:[0m     osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b
@@ -46,8 +46,8 @@ With `--json`, the command prints:
   "kind": "signing",
   "component": "agent",
   "state": "ok",
-  "file": "/var/lib/osapi/agent/pki/agent.key",
-  "algorithm": "Ed25519",
+  "file": "/var/lib/osapi/agent/pki/agent.skey",
+  "algorithm": "Ed25519 and ML-DSA-65",
   "approved": true,
   "fingerprint": "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
   "admit": "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 --fingerprint SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",

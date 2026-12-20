@@ -23,9 +23,6 @@ package admission_test
 import (
 	"cmp"
 	"context"
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -83,25 +80,27 @@ func (s *StorePublicTestSuite) rotate(
 	return reply
 }
 
-// encryptionKey is a new public P-256 key in pki.EncryptionKeyEncoding.
+// encryptionKey is a new public encryption key in pki.EncryptionKeyEncoding.
 func encryptionKey() string {
 	//nolint:errcheck // a key from crypto/rand does not fail
-	k, _ := ecdh.P256().GenerateKey(rand.Reader)
+	k, _ := pki.GenerateEncryptionKey()
+	//nolint:errcheck // a new key opens
+	pub, _ := k.Public()
 
-	return pki.EncodeEncryptionKey(k.PublicKey())
+	return pub
 }
 
 func (s *StorePublicTestSuite) TestRotate() {
-	oldPub, oldPriv, err := ed25519.GenerateKey(rand.Reader)
+	oldPub, oldPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	newPub, newPriv, err := ed25519.GenerateKey(rand.Reader)
+	newPub, newPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	_, otherPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	oldEkey, newEkey := encryptionKey(), encryptionKey()
 	newFP := pki.FingerprintOfKeys(newPub, newEkey)
 
-	request := func(edit func(r *pki.RotateRequest), current, next ed25519.PrivateKey) []byte {
+	request := func(edit func(r *pki.RotateRequest), current, next pki.PrivateKey) []byte {
 		r := pki.RotateRequest{
 			MachineID: "m-1", PublicKey: newPub, EncryptionKey: newEkey, At: s.at.Unix(),
 		}
@@ -131,8 +130,8 @@ func (s *StorePublicTestSuite) TestRotate() {
 		// wantKey is the signing key that the admission holds after, nil when
 		// there is no admission, and wantSuperseded the one it keeps for the
 		// grace period. wantHostname is its name, or web-01 when it is empty.
-		wantKey        ed25519.PublicKey
-		wantSuperseded ed25519.PublicKey
+		wantKey        pki.PublicKey
+		wantSuperseded pki.PublicKey
 		wantHostname   string
 	}{
 		{
@@ -191,11 +190,11 @@ func (s *StorePublicTestSuite) TestRotate() {
 			wantKey:  oldPub,
 		},
 		{
-			name: "a new encryption key that is not a P-256 key",
+			name: "a new encryption key that is not a key of a suite",
 			data: request(func(r *pki.RotateRequest) {
 				r.EncryptionKey = "no"
 			}, oldPriv, newPriv),
-			wantErr:  "the new encryption key is not a P-256 key",
+			wantErr:  "the new encryption key is not a key of a suite of the suite table",
 			wantCode: 400,
 			wantKey:  oldPub,
 		},

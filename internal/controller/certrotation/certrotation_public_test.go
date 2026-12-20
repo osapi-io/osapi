@@ -23,8 +23,6 @@ package certrotation_test
 import (
 	"context"
 	"crypto"
-	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -174,7 +172,7 @@ func (s *CertRotationPublicTestSuite) rotation(
 // record is rec, signed with priv, as KVGet returns it at revision 3.
 func (s *CertRotationPublicTestSuite) record(
 	rec pki.CertRecord,
-	priv ed25519.PrivateKey,
+	priv pki.PrivateKey,
 ) {
 	rec.Sign(priv)
 	data, err := json.Marshal(rec)
@@ -268,7 +266,7 @@ func (s *CertRotationPublicTestSuite) verify(
 	data []byte,
 	signature []byte,
 ) bool {
-	return ed25519.Verify(s.keys.PublicKey(), data, signature)
+	return pki.Verified(s.keys.PublicKey(), data, signature)
 }
 
 func (s *CertRotationPublicTestSuite) TestPreviousKey() {
@@ -279,7 +277,7 @@ func (s *CertRotationPublicTestSuite) TestPreviousKey() {
 		{
 			name: "a record that the controller's previous key signed is its own",
 			validateFunc: func() {
-				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				s.keys.SetPreviousControllerPublicKey(pub)
 				s.record(pki.CertRecord{Serial: 5, Name: "nats", Current: s.next}, priv)
@@ -549,7 +547,7 @@ func (s *CertRotationPublicTestSuite) TestStep() {
 		{
 			name: "a request that no controller key signed is no record",
 			setup: func() {
-				_, other, err := ed25519.GenerateKey(rand.Reader)
+				_, other, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				s.record(s.request(), other)
 			},

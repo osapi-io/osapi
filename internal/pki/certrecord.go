@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"crypto"
 	"crypto/ecdsa"
-	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -114,9 +113,9 @@ func (r CertRecord) signed() []byte {
 
 // Sign signs the record with priv, the controller's private key.
 func (r *CertRecord) Sign(
-	priv ed25519.PrivateKey,
+	priv PrivateKey,
 ) {
-	r.Signature = ed25519.Sign(priv, r.signed())
+	r.Signature = Sign(priv, r.signed())
 }
 
 // SignedWith reports whether verify, such as the VerifyWithGrace of an
@@ -125,7 +124,7 @@ func (r *CertRecord) Sign(
 func (r CertRecord) SignedWith(
 	verify func(data []byte, signature []byte) bool,
 ) bool {
-	return len(r.Signature) == ed25519.SignatureSize &&
+	return CheckSignature(r.Signature) == nil &&
 		oneCert(r.Current) && oneCert(r.Next) &&
 		verify(r.signed(), r.Signature)
 }

@@ -30,7 +30,7 @@ var sampleExpires = time.Date(2031, 11, 25, 12, 0, 0, 0, time.UTC)
 var sampleList = ListOutput{Items: []Item{
 	{
 		Kind: KindKey, Name: "controller", Component: sampleComponent, State: "ok",
-		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: "Ed25519",
+		File: "/var/lib/osapi/controller/pki/controller.skey", Algorithm: "Ed25519 and ML-DSA-65",
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	},
 	{

@@ -23,6 +23,7 @@ package client
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -757,11 +758,13 @@ func operation(
 	}
 	if len(req.SealedKeys) > 0 {
 		op["sealed_keys"] = req.SealedKeys
-		op["sealed_from"] = req.SealedFrom
 	}
 
 	return op
 }
+
+// maxPayload is the default maximum payload of a NATS message, 1 MiB.
+const maxPayload = 1 << 20
 
 // newSealer makes the Sealer of a job. A test replaces it.
 var newSealer = seal.New
@@ -812,7 +815,6 @@ func (c *Client) request(
 		return nil, fmt.Errorf("marshal data: %w", err)
 	}
 	req.Data = dataBytes
-	req.SealedFrom = sealer.From()
 	req.SealedKeys = map[string]string{}
 
 	agents, err := c.ListAgents(ctx)
@@ -835,6 +837,21 @@ func (c *Client) request(
 			return nil, err
 		}
 		req.SealedKeys[a.MachineID] = sealed
+	}
+
+	// The envelope encodes the payload in base64 again, so a job sealed to
+	// too many agents is larger than NATS takes.
+	size := len(req.Data)
+	for id, key := range req.SealedKeys {
+		size += len(id) + len(key) + len(`"":"",`)
+	}
+	if base64.StdEncoding.EncodedLen(size) > maxPayload {
+		return nil, fmt.Errorf(
+			"%w: the job is sealed to %d agents, and is larger than the %d-byte maximum payload of NATS; target fewer agents",
+			ErrTooLarge,
+			len(req.SealedKeys),
+			maxPayload,
+		)
 	}
 
 	return req, nil

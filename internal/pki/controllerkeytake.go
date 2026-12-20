@@ -50,7 +50,7 @@ func ControllerKeyInbox(
 // the user JWT of its credential, and the signature of the user nkey of
 // that credential, which proves that the sender holds it.
 type ControllerKeyRequest struct {
-	// Key is the Ed25519 public key of the controller.
+	// Key is the public signing key of the controller.
 	Key []byte `json:"key"`
 	// MachineID is the machine ID of the host of the controller, which the
 	// audit entry names.

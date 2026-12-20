@@ -22,7 +22,6 @@ package client
 
 import (
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"time"
 
@@ -44,11 +43,11 @@ type PKISigner interface {
 	Fingerprint() string
 	// ControllerPublicKey returns the controller's public key for verifying
 	// controller-signed messages. Returns nil if not set.
-	ControllerPublicKey() ed25519.PublicKey
+	ControllerPublicKey() pki.PublicKey
 	// StoredRecordKeys returns each controller key that verifies a record
 	// the controller stored, such as a job: the current one and each one a
 	// rotation replaced.
-	StoredRecordKeys() []ed25519.PublicKey
+	StoredRecordKeys() []pki.PublicKey
 }
 
 // AgentKey is what the controller holds for an accepted agent: the key its
@@ -60,14 +59,14 @@ type AgentKey struct {
 	// a different hostname is not this agent's to answer for.
 	Hostname string
 	// PublicKey is the key recorded at acceptance.
-	PublicKey ed25519.PublicKey
+	PublicKey pki.PublicKey
 	// SupersededKey is the key a rotation replaced, kept acceptable until
 	// SupersededUntil so a message signed moments before the rotation is not
 	// rejected for arriving late. Absent outside a rotation window.
-	SupersededKey ed25519.PublicKey
+	SupersededKey pki.PublicKey
 	// SupersededUntil is the instant the superseded key stops being accepted.
 	SupersededUntil time.Time
-	// EncryptionKey is the public P-256 key of the agent, in
+	// EncryptionKey is the public encryption key of the agent, in
 	// pki.EncryptionKeyEncoding, that the controller seals the secrets of a job to. Empty for an
 	// agent that enrolled before agents had one.
 	EncryptionKey string
@@ -82,12 +81,12 @@ type AgentKey struct {
 // after the window, that key is no longer this agent's.
 func (k *AgentKey) AcceptableKeys(
 	now time.Time,
-) []ed25519.PublicKey {
+) []pki.PublicKey {
 	if k == nil {
 		return nil
 	}
 
-	keys := make([]ed25519.PublicKey, 0, 2)
+	keys := make([]pki.PublicKey, 0, 2)
 
 	if len(k.PublicKey) > 0 {
 		keys = append(keys, k.PublicKey)
@@ -140,6 +139,9 @@ var (
 	// job with a secret, which it cannot seal, and each response of an
 	// agent, which it cannot verify. The controller always has them.
 	ErrNoAgentKeys = errors.New("the job client has no agent keys")
+	// ErrTooLarge is a job with a secret, sealed to so many agents that it
+	// is larger than the maximum payload of NATS.
+	ErrTooLarge = errors.New("the sealed job is too large")
 
 	// ErrNotSigned means a stored value that is not a signed envelope. A
 	// reader refuses it.

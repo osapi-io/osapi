@@ -21,8 +21,6 @@
 package pki_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"testing"
 	"time"
 
@@ -37,11 +35,11 @@ type ControllerKeyPublicTestSuite struct {
 }
 
 func (s *ControllerKeyPublicTestSuite) TestRecord() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	otherPub, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	nextPub, _, err := ed25519.GenerateKey(rand.Reader)
+	nextPub, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	started := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	signed := func() pki.ControllerKeyRecord {
@@ -54,7 +52,7 @@ func (s *ControllerKeyPublicTestSuite) TestRecord() {
 	tests := []struct {
 		name        string
 		record      func() pki.ControllerKeyRecord
-		key         ed25519.PublicKey
+		key         pki.PublicKey
 		wantSigned  bool
 		wantRotates bool
 	}{
@@ -74,7 +72,7 @@ func (s *ControllerKeyPublicTestSuite) TestRecord() {
 		{
 			name:        "a key of the wrong size does not verify it",
 			record:      signed,
-			key:         ed25519.PublicKey{1, 2, 3},
+			key:         pki.PublicKey{1, 2, 3},
 			wantRotates: true,
 		},
 		{
@@ -188,8 +186,8 @@ func (s *ControllerKeyPublicTestSuite) TestRecord() {
 // stored: the current, the next, the previous and each retired key that has
 // not expired, in that order, and no key that is not set.
 func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
-	keyOf := func() ed25519.PublicKey {
-		pub, _, err := ed25519.GenerateKey(rand.Reader)
+	keyOf := func() pki.PublicKey {
+		pub, _, err := pki.GenerateKey()
 		s.Require().NoError(err)
 
 		return pub
@@ -199,7 +197,7 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 	tests := []struct {
 		name     string
 		setup    func(m *pki.Manager)
-		wantKeys []ed25519.PublicKey
+		wantKeys []pki.PublicKey
 	}{
 		{
 			name: "each key that is set, in order",
@@ -212,7 +210,7 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 					time.Hour,
 				)
 			},
-			wantKeys: []ed25519.PublicKey{current, next, previous, retired},
+			wantKeys: []pki.PublicKey{current, next, previous, retired},
 		},
 		{
 			name: "a retired key past its lifetime is left out",
@@ -223,7 +221,7 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 					{Key: retired, RetiredAt: time.Now()},
 				}, time.Hour)
 			},
-			wantKeys: []ed25519.PublicKey{current, retired},
+			wantKeys: []pki.PublicKey{current, retired},
 		},
 		{
 			name: "with no lifetime, a retired key does not expire",
@@ -233,7 +231,7 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 					{Key: expired, RetiredAt: time.Now().Add(-1000 * time.Hour)},
 				}, 0)
 			},
-			wantKeys: []ed25519.PublicKey{current, expired},
+			wantKeys: []pki.PublicKey{current, expired},
 		},
 		{
 			name: "a key that is not set, or of the wrong size, is left out",
@@ -244,12 +242,12 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 					{Key: retired, RetiredAt: time.Now()},
 				}, time.Hour)
 			},
-			wantKeys: []ed25519.PublicKey{current, retired},
+			wantKeys: []pki.PublicKey{current, retired},
 		},
 		{
 			name:     "no key",
 			setup:    func(*pki.Manager) {},
-			wantKeys: []ed25519.PublicKey{},
+			wantKeys: []pki.PublicKey{},
 		},
 	}
 
@@ -263,12 +261,12 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 
 	// A record signed with a retired key past its lifetime, as a leaked old
 	// key would sign it, is verified by no stored record key.
-	forgedCurrent, _, err := ed25519.GenerateKey(rand.Reader)
+	forgedCurrent, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	leaked, leakedPriv, err := ed25519.GenerateKey(rand.Reader)
+	leaked, leakedPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	data := []byte("a forged stored job")
-	sig := ed25519.Sign(leakedPriv, data)
+	sig := pki.Sign(leakedPriv, data)
 
 	yRefusesForgedRecordTests := []struct {
 		name      string
@@ -289,7 +287,7 @@ func (s *ControllerKeyPublicTestSuite) TestStoredRecordKeys() {
 			)
 			got := false
 			for _, k := range m.StoredRecordKeys() {
-				got = got || ed25519.Verify(k, data, sig)
+				got = got || pki.Verified(k, data, sig)
 			}
 			s.Equal(tc.want, got)
 		})

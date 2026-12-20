@@ -21,8 +21,6 @@
 package job_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"testing"
 	"time"
@@ -30,17 +28,18 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 type RegistrationPublicTestSuite struct {
 	suite.Suite
 
-	pub  ed25519.PublicKey
-	priv ed25519.PrivateKey
+	pub  pki.PublicKey
+	priv pki.PrivateKey
 }
 
 func (s *RegistrationPublicTestSuite) SetupTest() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.pub, s.priv = pub, priv
 }
@@ -51,7 +50,7 @@ func (s *RegistrationPublicTestSuite) signed(
 ) job.AgentRegistration {
 	s.T().Helper()
 
-	reg.Signature = ed25519.Sign(s.priv, job.RegistrationSigningBytes(&reg))
+	reg.Signature = pki.Sign(s.priv, job.RegistrationSigningBytes(&reg))
 
 	return reg
 }
@@ -69,20 +68,20 @@ func (s *RegistrationPublicTestSuite) base() job.AgentRegistration {
 func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 	tests := []struct {
 		name         string
-		build        func() (job.AgentRegistration, ed25519.PublicKey)
+		build        func() (job.AgentRegistration, pki.PublicKey)
 		validateFunc func(bool)
 	}{
 		{
 			name: "accepts a registration signed by the stored key",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				return s.signed(s.base()), s.pub
 			},
 			validateFunc: func(ok bool) { s.True(ok) },
 		},
 		{
 			name: "rejects a signature from another key",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
-				other, _, err := ed25519.GenerateKey(rand.Reader)
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				other, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 
 				return s.signed(s.base()), other
@@ -91,28 +90,28 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects an unsigned registration",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				return s.base(), s.pub
 			},
 			validateFunc: func(ok bool) { s.False(ok) },
 		},
 		{
 			name: "rejects when no key is supplied",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				return s.signed(s.base()), nil
 			},
 			validateFunc: func(ok bool) { s.False(ok) },
 		},
 		{
-			name: "rejects a key that is not 32 bytes",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
-				return s.signed(s.base()), ed25519.PublicKey("short")
+			name: "rejects a key of a suite that the table does not have",
+			build: func() (job.AgentRegistration, pki.PublicKey) {
+				return s.signed(s.base()), pki.PublicKey("short")
 			},
 			validateFunc: func(ok bool) { s.False(ok) },
 		},
 		{
 			name: "accepts a registration with the controller keys, signed",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.ControllerKey = "SHA256:current"
 				reg.ControllerKeyNext = "SHA256:next"
@@ -123,7 +122,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a next controller key that the agent did not sign",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.ControllerKey = "SHA256:current"
 				reg = s.signed(reg)
@@ -135,7 +134,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "accepts a registration with the next NATS certificate, signed",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.NATSCertNext = "SHA256:nats-next"
 
@@ -145,7 +144,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a next NATS certificate that the agent did not sign",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.NATSCertNext = "SHA256:nats-next"
 
@@ -155,7 +154,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "accepts a registration with loops, after the JSON of the registry",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.Loops = []job.Loop{
 					{
@@ -176,7 +175,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a loop whose error the agent did not sign",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.Loops = []job.Loop{{Name: "agent-facts", LastErr: "no bucket", Retries: 2}}
 				reg = s.signed(reg)
@@ -188,7 +187,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a changed hostname",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.Hostname = "web-02"
 
@@ -198,7 +197,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a changed machine ID",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.MachineID = "machine-evil"
 
@@ -208,7 +207,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a state lifted out of Pending",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.base()
 				reg.State = "Pending"
 				reg = s.signed(reg)
@@ -220,7 +219,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects an altered label, which is a routing input",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.Labels = map[string]string{"group": "db", "env": "prod"}
 
@@ -230,7 +229,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects an added label",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.Labels["tier"] = "edge"
 
@@ -240,7 +239,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a changed fingerprint",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.Fingerprint = "SHA256:someone-else"
 
@@ -250,7 +249,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "ignores fields that only report, so a heartbeat stays valid",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				reg := s.signed(s.base())
 				reg.Uptime = 1234
 				reg.AgentVersion = "9.9.9"
@@ -261,7 +260,7 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 		},
 		{
 			name: "rejects a nil registration",
-			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+			build: func() (job.AgentRegistration, pki.PublicKey) {
 				return job.AgentRegistration{}, s.pub
 			},
 			validateFunc: func(ok bool) { s.False(ok) },

@@ -21,9 +21,8 @@
 package pki
 
 import (
+	"bytes"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/pem"
@@ -39,26 +38,30 @@ import (
 )
 
 const (
-	pemPrivateKeyType = "ED25519 PRIVATE KEY"
-	pemPublicKeyType  = "ED25519 PUBLIC KEY"
+	// pemPublicKeyType is the PEM block of a public signing key: the suite
+	// ID, then the public key of each part.
+	pemPublicKeyType = "OSAPI PUBLIC KEY"
+
+	// signingKeySuffix is the file of the private signing key, after the
+	// prefix: the suite ID, then the seed of each part.
+	signingKeySuffix = ".skey"
+
+	// oldSigningKeySuffix is the file of the Ed25519 key that a process had
+	// before the suite table.
+	oldSigningKeySuffix = ".key"
 
 	keyDirMode     = 0o700
 	privateKeyMode = 0o600
 	publicKeyMode  = 0o640
 )
 
-// generateKeyPairFn is the function used to generate Ed25519 keypairs.
+// generateKeyPairFn is the function used to generate signing keys.
 // Overridable in tests via export_test.go.
-var generateKeyPairFn = defaultGenerateKeyPair
-
-// defaultGenerateKeyPair generates a new Ed25519 keypair using crypto/rand.
-func defaultGenerateKeyPair() (ed25519.PublicKey, ed25519.PrivateKey, error) {
-	return ed25519.GenerateKey(rand.Reader)
-}
+var generateKeyPairFn = GenerateKey
 
 // New creates a PKI Manager with the given filesystem, key directory path,
 // and key prefix (e.g., "agent" or "controller"). The prefix determines
-// the key filenames: {prefix}.key and {prefix}.pub, and {prefix}.ekey when
+// the key filenames: {prefix}.skey and {prefix}.pub, and {prefix}.kkey when
 // the manager has an encryption key (WithEncryptionKey).
 func New(
 	fs avfs.VFS,
@@ -79,14 +82,16 @@ func New(
 	return m
 }
 
-// LoadOrGenerate loads existing PEM-encoded Ed25519 keys from disk, or
-// generates and saves a new keypair when neither file exists. A key file it
-// cannot read, or one half of a pair, is an error rather than a reason to
+// LoadOrGenerate loads the signing key from disk, or generates and saves a
+// new one in the suite of the process when neither file exists. A key file
+// it cannot read, or one half of a pair, is an error rather than a reason to
 // generate: a new key is not the one the controller accepted, so replacing it
-// drops the host out of targeting until an operator enrolls it again.
+// drops the host out of targeting until an operator enrolls it again. The
+// Ed25519 key of a process from before the suite table, {prefix}.key, is
+// replaced: the process makes a new key and removes it.
 //
-// A manager made WithEncryptionKey then loads or generates its P-256 encryption key by
-// the same rules.
+// A manager made WithEncryptionKey then loads or generates its encryption
+// key by the same rules.
 func (m *Manager) LoadOrGenerate(
 	ctx context.Context,
 ) error {
@@ -101,12 +106,12 @@ func (m *Manager) LoadOrGenerate(
 	return m.loadOrGenerateEncryptionKey(ctx)
 }
 
-// loadOrGenerateSigningKey loads or generates the Ed25519 keypair.
+// loadOrGenerateSigningKey loads or generates the signing key.
 func (m *Manager) loadOrGenerateSigningKey(
 	ctx context.Context,
 ) error {
-	privPath := filepath.Join(m.keyDir, m.keyPrefix+".key")
-	pubPath := filepath.Join(m.keyDir, m.keyPrefix+".pub")
+	privPath, pubPath, _ := m.paths()
+	oldPath := filepath.Join(m.keyDir, m.keyPrefix+oldSigningKeySuffix)
 
 	privData, privErr := m.fs.ReadFile(privPath)
 	pubData, pubErr := m.fs.ReadFile(pubPath)
@@ -127,7 +132,8 @@ func (m *Manager) loadOrGenerateSigningKey(
 		}
 	}
 
-	if privErr == nil || pubErr == nil {
+	_, oldErr := m.fs.Stat(oldPath)
+	if privErr == nil || (pubErr == nil && oldErr != nil) {
 		return fmt.Errorf(
 			"only one of %s and %s exists; the agent does not replace half a keypair",
 			privPath, pubPath,
@@ -142,19 +148,26 @@ func (m *Manager) loadOrGenerateSigningKey(
 	m.publicKey = pub
 	m.privateKey = priv
 
-	return m.saveKeys(ctx, privPath, pubPath)
+	if err := m.saveKeys(ctx, privPath, pubPath); err != nil {
+		return err
+	}
+	if err := m.fs.Remove(oldPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the old signing key %s: %w", oldPath, err)
+	}
+
+	return nil
 }
 
-// PublicKey returns the Ed25519 public key.
-func (m *Manager) PublicKey() ed25519.PublicKey {
+// PublicKey returns the public signing key.
+func (m *Manager) PublicKey() PublicKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	return m.publicKey
 }
 
-// PrivateKey returns the Ed25519 private key.
-func (m *Manager) PrivateKey() ed25519.PrivateKey {
+// PrivateKey returns the private signing key.
+func (m *Manager) PrivateKey() PrivateKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -176,14 +189,14 @@ func (m *Manager) Fingerprint() string {
 	return FingerprintOf(m.publicKey)
 }
 
-// FingerprintOf returns the SHA256 fingerprint of the given public key in
-// the format "SHA256:<hex>". Returns an empty string when the key is empty,
-// so a record without a key never reports a fingerprint.
+// FingerprintOf returns the SHA256 fingerprint of the given public key, with
+// its suite ID, in the format "SHA256:<hex>". Returns an empty string when
+// the key is empty, so a record without a key never reports a fingerprint.
 //
 // Callers that hold a bare public key rather than a Manager use this, which
 // keeps one digest format across the codebase.
 func FingerprintOf(
-	pubKey ed25519.PublicKey,
+	pubKey PublicKey,
 ) string {
 	if len(pubKey) == 0 {
 		return ""
@@ -202,13 +215,13 @@ func (m *Manager) Sign(
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	return ed25519.Sign(m.privateKey, data)
+	return Sign(m.privateKey, data)
 }
 
 // SetControllerPublicKey stores the controller's public key for
 // verifying controller-signed messages.
 func (m *Manager) SetControllerPublicKey(
-	key ed25519.PublicKey,
+	key PublicKey,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -216,17 +229,18 @@ func (m *Manager) SetControllerPublicKey(
 }
 
 // ControllerPublicKey returns the stored controller public key.
-func (m *Manager) ControllerPublicKey() ed25519.PublicKey {
+func (m *Manager) ControllerPublicKey() PublicKey {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	return m.controllerPubKey
 }
 
-// ParsePublicKeyPEM parses a PEM-encoded Ed25519 public key.
+// ParsePublicKeyPEM parses a PEM-encoded public signing key. A key of a
+// suite that the table does not have is an error that names its ID.
 func ParsePublicKeyPEM(
 	pemData []byte,
-) (ed25519.PublicKey, error) {
+) (PublicKey, error) {
 	block, _ := pem.Decode(pemData)
 	if block == nil {
 		return nil, fmt.Errorf("failed to decode PEM block")
@@ -239,74 +253,51 @@ func ParsePublicKeyPEM(
 		)
 	}
 
-	if len(block.Bytes) != ed25519.PublicKeySize {
-		return nil, fmt.Errorf(
-			"public key is %d bytes, expected %d",
-			len(block.Bytes), ed25519.PublicKeySize,
-		)
+	if err := CheckPublicKey(block.Bytes); err != nil {
+		return nil, err
 	}
 
-	return ed25519.PublicKey(block.Bytes), nil
+	return PublicKey(block.Bytes), nil
 }
 
-// loadKeys parses PEM-encoded private and public key data into the
-// manager's key fields. A key of the wrong size is an error that names the
-// file: ed25519 panics on a wrong size.
+// PublicKeyPEM is pub as a PEM block, the form of a .pub file.
+func PublicKeyPEM(
+	pub PublicKey,
+) []byte {
+	return pem.EncodeToMemory(&pem.Block{Type: pemPublicKeyType, Bytes: pub})
+}
+
+// loadKeys parses the private and public key data into the manager's key
+// fields. A key of a suite that the table does not have, or of the wrong
+// size, is an error that names the file.
 func (m *Manager) loadKeys(
 	privPath string,
 	privData []byte,
 	pubPath string,
 	pubData []byte,
 ) error {
-	privBlock, _ := pem.Decode(privData)
-	if privBlock == nil {
-		return fmt.Errorf("decode private key PEM: no valid block found")
+	priv := PrivateKey(privData)
+	if _, err := priv.suiteOf(); err != nil {
+		return fmt.Errorf("decode %s: %w", privPath, err)
 	}
 
-	if privBlock.Type != pemPrivateKeyType {
-		return fmt.Errorf(
-			"decode private key PEM: unexpected block type %q",
-			privBlock.Type,
-		)
-	}
-
-	pubBlock, _ := pem.Decode(pubData)
-	if pubBlock == nil {
-		return fmt.Errorf("decode public key PEM: no valid block found")
-	}
-
-	if pubBlock.Type != pemPublicKeyType {
-		return fmt.Errorf(
-			"decode public key PEM: unexpected block type %q",
-			pubBlock.Type,
-		)
-	}
-
-	if len(privBlock.Bytes) != ed25519.SeedSize {
-		return fmt.Errorf(
-			"private key %s is %d bytes, expected %d",
-			privPath, len(privBlock.Bytes), ed25519.SeedSize,
-		)
-	}
-
-	if len(pubBlock.Bytes) != ed25519.PublicKeySize {
-		return fmt.Errorf(
-			"public key %s is %d bytes, expected %d",
-			pubPath, len(pubBlock.Bytes), ed25519.PublicKeySize,
-		)
+	pub, err := ParsePublicKeyPEM(pubData)
+	if err != nil {
+		return fmt.Errorf("decode %s: %w", pubPath, err)
 	}
 
 	// The two can be of different pairs: a rotation of the controller's key
 	// that stopped between its renames leaves the next private key beside
 	// the current public key, and keyrotation finishes the renames.
-	m.privateKey = ed25519.NewKeyFromSeed(privBlock.Bytes)
-	m.publicKey = ed25519.PublicKey(pubBlock.Bytes)
+	m.privateKey = bytes.Clone(priv)
+	m.publicKey = pub
 
 	return nil
 }
 
-// saveKeys writes PEM-encoded private and public keys to disk,
-// creating the key directory if needed.
+// saveKeys writes the private and public keys to disk, creating the key
+// directory if needed. The write of the private key has the audit entry
+// key.create.
 func (m *Manager) saveKeys(
 	ctx context.Context,
 	privPath string,
@@ -316,37 +307,44 @@ func (m *Manager) saveKeys(
 		return fmt.Errorf("create key directory: %w", err)
 	}
 
-	privPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  pemPrivateKeyType,
-		Bytes: m.privateKey.Seed(),
-	})
-
-	if err := atomicfile.Write(
-		ctx,
-		m.fs,
-		privPath,
-		privPEM,
-		m.privateMode(),
-	); err != nil {
+	alg := CurrentSuite().SignName()
+	if s, err := m.privateKey.suiteOf(); err == nil {
+		alg = s.SignName()
+	}
+	if err := m.makeKey(ctx, privPath, alg, func(ctx context.Context) error {
+		return atomicfile.Write(ctx, m.fs, privPath, m.privateKey, m.privateMode())
+	}); err != nil {
 		return fmt.Errorf("write private key: %w", err)
 	}
-
-	pubPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  pemPublicKeyType,
-		Bytes: m.publicKey,
-	})
 
 	if err := atomicfile.Write(
 		ctx,
 		m.fs,
 		pubPath,
-		pubPEM,
+		PublicKeyPEM(m.publicKey),
 		publicKeyMode,
 	); err != nil {
 		return fmt.Errorf("write public key: %w", err)
 	}
 
 	return nil
+}
+
+// makeKey runs write, which makes the key file path, through the Maker of
+// the manager: the audit entry key.create, with the name of the key and its
+// algorithm, and the span pki.key.create. Neither has the key.
+func (m *Manager) makeKey(
+	ctx context.Context,
+	path string,
+	algorithm string,
+	write func(ctx context.Context) error,
+) error {
+	if m.maker == nil {
+		return write(ctx)
+	}
+
+	return m.maker(ctx, "pki.key.create", path, "key.create", m.keyPrefix,
+		"file="+path+" algorithm="+algorithm, write)
 }
 
 // privateMode is the mode of the private key: 0640 for a manager made

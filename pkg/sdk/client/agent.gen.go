@@ -93,8 +93,10 @@ func (s *AgentService) Facts(
 // AgentJoinInput is the input of AgentService.Join. A field of the path goes
 // in the path, and each other field in the body.
 type AgentJoinInput struct {
-	// The agent's public P-256 encryption key: base64url, with no padding, of the
-	// 65-byte uncompressed point.
+	// The agent's public encryption key: base64url, with no padding, of its suite
+	// ID and the key. The suite gives its size: 1,250 bytes for hybrid. It starts
+	// with the ID of a suite of the suite table, and has the size of a key or a
+	// signature of that suite.
 	EncryptionKey string `json:"encryption_key"`
 
 	// The hostname of the host.
@@ -103,10 +105,15 @@ type AgentJoinInput struct {
 	// The machine ID of the host.
 	MachineID string `json:"machine_id"`
 
-	// The agent's Ed25519 signing key, in base64.
+	// The agent's public signing key, with its suite ID, in base64. The suite
+	// gives its size: 1,985 bytes for hybrid. It starts with the ID of a suite of
+	// the suite table, and has the size of a key or a signature of that suite.
 	PublicKey string `json:"public_key"`
 
-	// The signature of the request by the signing key, in base64.
+	// The signature of the request by the signing key, with its suite ID, in
+	// base64. The suite gives its size: 3,374 bytes for hybrid. It starts with the
+	// ID of a suite of the suite table, and has the size of a key or a signature
+	// of that suite.
 	Signature string `json:"signature"`
 
 	// The join token, osapi_jt_<id>.<secret>, from osapi controller join token

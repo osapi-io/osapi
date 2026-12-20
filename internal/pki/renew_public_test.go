@@ -20,8 +20,6 @@
 package pki_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -38,9 +36,9 @@ func TestRenewPublicTestSuite(t *testing.T) {
 }
 
 func (s *RenewPublicTestSuite) TestVerify() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	other, _, err := ed25519.GenerateKey(rand.Reader)
+	other, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	isTrue := func(got bool) { s.True(got) }
@@ -49,7 +47,7 @@ func (s *RenewPublicTestSuite) TestVerify() {
 	tests := []struct {
 		name   string
 		unsign bool
-		key    ed25519.PublicKey
+		key    pki.PublicKey
 		// after changes the request after it is signed.
 		after        func(r *pki.RenewRequest)
 		validateFunc func(got bool)

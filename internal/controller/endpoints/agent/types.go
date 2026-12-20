@@ -167,18 +167,18 @@ type JoinInput struct {
 // JoinRequest is what an agent sends to join: the join token, who it is, its
 // two public keys, and its signature over them with its signing key.
 type JoinRequest struct {
-	Token         secret.Value `json:"token"          validate:"required,max=256"        mask:"password" doc:"The join token, osapi_jt_<id>.<secret>, from osapi controller join token create."`
-	MachineID     string       `json:"machine_id"     validate:"required,min=1,max=255"                  doc:"The machine ID of the host."`
-	Hostname      string       `json:"hostname"       validate:"required,min=1,max=255"                  doc:"The hostname of the host."`
-	PublicKey     string       `json:"public_key"     validate:"required,max=128,base64"                 doc:"The agent's Ed25519 signing key, in base64."`
-	EncryptionKey string       `json:"encryption_key" validate:"required,max=128"                        doc:"The agent's public P-256 encryption key: base64url, with no padding, of the 65-byte uncompressed point."`
-	Signature     string       `json:"signature"      validate:"required,max=256,base64"                 doc:"The signature of the request by the signing key, in base64."`
+	Token         secret.Value `json:"token"          validate:"required,max=256"              mask:"password" doc:"The join token, osapi_jt_<id>.<secret>, from osapi controller join token create."`
+	MachineID     string       `json:"machine_id"     validate:"required,min=1,max=255"                        doc:"The machine ID of the host."`
+	Hostname      string       `json:"hostname"       validate:"required,min=1,max=255"                        doc:"The hostname of the host."`
+	PublicKey     string       `json:"public_key"     validate:"required,suite_signing_key"                    doc:"The agent's public signing key, with its suite ID, in base64. The suite gives its size: 1,985 bytes for hybrid."`
+	EncryptionKey string       `json:"encryption_key" validate:"required,suite_encryption_key"                 doc:"The agent's public encryption key: base64url, with no padding, of its suite ID and the key. The suite gives its size: 1,250 bytes for hybrid."`
+	Signature     string       `json:"signature"      validate:"required,suite_signature"                      doc:"The signature of the request by the signing key, with its suite ID, in base64. The suite gives its size: 3,374 bytes for hybrid."`
 }
 
 // JoinResponse is the controller's answer to a join that admits.
 type JoinResponse struct {
 	_                   struct{} `title:"Join"`
-	ControllerPublicKey string   `             json:"controller_public_key" doc:"The controller's Ed25519 public key, in base64, which the agent keeps and checks each job with."`
+	ControllerPublicKey string   `             json:"controller_public_key" doc:"The controller's public signing key, with its suite ID, in base64, which the agent keeps and checks each job with."`
 }
 
 // ConfigGetInput names the agent whose config is read.

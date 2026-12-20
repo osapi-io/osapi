@@ -182,8 +182,8 @@ type FactKeysResponse struct {
 
 // JoinResponse is the JoinResponse of the spec.
 type JoinResponse struct {
-	// The controller's Ed25519 public key, in base64, which the agent keeps and
-	// checks each job with.
+	// The controller's public signing key, with its suite ID, in base64, which the
+	// agent keeps and checks each job with.
 	ControllerPublicKey string `json:"controller_public_key"`
 }
 

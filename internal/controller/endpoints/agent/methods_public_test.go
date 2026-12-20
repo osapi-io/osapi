@@ -22,7 +22,6 @@ package agent_test
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -598,7 +597,7 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 // TestSpecEnums: the spec's AgentState and ConditionType have each value
 // of their type, so a client checks a value when it compiles.
 func (s *MethodsPublicTestSuite) TestJoin() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	in := agent.JoinInput{Body: agent.JoinRequest{
 		Token:         "osapi_jt_t1.secret",
@@ -606,7 +605,7 @@ func (s *MethodsPublicTestSuite) TestJoin() {
 		Hostname:      "web-01",
 		PublicKey:     base64.StdEncoding.EncodeToString(pub),
 		EncryptionKey: "XKEY",
-		Signature:     base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte("x"))),
+		Signature:     base64.StdEncoding.EncodeToString(pki.Sign(priv, []byte("x"))),
 	}}
 
 	tests := []struct {
@@ -617,10 +616,10 @@ func (s *MethodsPublicTestSuite) TestJoin() {
 			name: "when the token admits, the answer is the controller's key",
 			validateFunc: func() {
 				joiner := mocks.NewMockJoiner(s.ctrl)
-				ctrlKey := make(ed25519.PublicKey, ed25519.PublicKeySize)
+				ctrlKey := make(pki.PublicKey, ed25519.PublicKeySize)
 				joiner.EXPECT().
 					Join(gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, req pki.JoinRequest) (ed25519.PublicKey, error) {
+					DoAndReturn(func(_ context.Context, req pki.JoinRequest) (pki.PublicKey, error) {
 						s.Equal("osapi_jt_t1.secret", req.Token)
 						s.Equal(pub, req.PublicKey, "the key, decoded from base64")
 						s.Equal("XKEY", req.EncryptionKey)

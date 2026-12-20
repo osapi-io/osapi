@@ -21,8 +21,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"testing"
@@ -70,7 +68,7 @@ func (s *StorePublicTestSuite) joinWithUserKey(
 	user nkeys.KeyPair,
 ) {
 	s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	userPub, err := user.PublicKey()
 	s.Require().NoError(err)
@@ -79,7 +77,7 @@ func (s *StorePublicTestSuite) joinWithUserKey(
 		MachineID:     "m-1",
 		Hostname:      "web-01",
 		PublicKey:     pub,
-		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		EncryptionKey: testEncryptionKey,
 		NATSUserKey:   userPub,
 	}
 	r.Sign(priv)

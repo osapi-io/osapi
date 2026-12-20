@@ -22,8 +22,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -35,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -43,15 +42,15 @@ import (
 // verifies against the public key returned alongside it.
 func newSigner(
 	ctrl *gomock.Controller,
-) (*jobmocks.MockPKISigner, ed25519.PublicKey) {
+) (*jobmocks.MockPKISigner, pki.PublicKey) {
 	//nolint:errcheck // a key from crypto/rand does not fail
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, _ := pki.GenerateKey()
 
 	m := jobmocks.NewMockPKISigner(ctrl)
 	m.EXPECT().
 		Sign(gomock.Any()).
 		DoAndReturn(func(data []byte) []byte {
-			return ed25519.Sign(priv, data)
+			return pki.Sign(priv, data)
 		}).
 		AnyTimes()
 	m.EXPECT().Fingerprint().Return("SHA256:test-fingerprint").AnyTimes()
@@ -66,20 +65,20 @@ func newSigner(
 // messages against it.
 func newSignerWithControllerKey(
 	ctrl *gomock.Controller,
-) (*jobmocks.MockPKISigner, ed25519.PublicKey) {
+) (*jobmocks.MockPKISigner, pki.PublicKey) {
 	//nolint:errcheck // a key from crypto/rand does not fail
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, _ := pki.GenerateKey()
 
 	m := jobmocks.NewMockPKISigner(ctrl)
 	m.EXPECT().
 		Sign(gomock.Any()).
 		DoAndReturn(func(data []byte) []byte {
-			return ed25519.Sign(priv, data)
+			return pki.Sign(priv, data)
 		}).
 		AnyTimes()
 	m.EXPECT().Fingerprint().Return("SHA256:test-fingerprint").AnyTimes()
 	m.EXPECT().ControllerPublicKey().Return(pub).AnyTimes()
-	m.EXPECT().StoredRecordKeys().Return([]ed25519.PublicKey{pub}).AnyTimes()
+	m.EXPECT().StoredRecordKeys().Return([]pki.PublicKey{pub}).AnyTimes()
 
 	return m, pub
 }
@@ -101,12 +100,12 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 		name         string
 		payload      []byte
 		setupFn      func()
-		validateFunc func([]byte, error, ed25519.PublicKey)
+		validateFunc func([]byte, error, pki.PublicKey)
 	}{
 		{
 			name:    "when wrapping valid payload",
 			payload: []byte(`{"id":"test-job","operation":{"type":"node.hostname.get"}}`),
-			validateFunc: func(result []byte, err error, pubKey ed25519.PublicKey) {
+			validateFunc: func(result []byte, err error, pubKey pki.PublicKey) {
 				s.NoError(err)
 
 				payload := []byte(`{"id":"test-job","operation":{"type":"node.hostname.get"}}`)
@@ -117,13 +116,13 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 				s.NotEmpty(envelope.Signature)
 				s.Equal("SHA256:test-fingerprint", envelope.Fingerprint)
 
-				s.True(ed25519.Verify(pubKey, payload, envelope.Signature))
+				s.True(pki.Verified(pubKey, payload, envelope.Signature))
 			},
 		},
 		{
 			name:    "when wrapping empty payload",
 			payload: []byte{},
-			validateFunc: func(result []byte, err error, pubKey ed25519.PublicKey) {
+			validateFunc: func(result []byte, err error, pubKey pki.PublicKey) {
 				s.NoError(err)
 
 				payload := []byte{}
@@ -134,7 +133,7 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 				s.NotEmpty(envelope.Signature)
 				s.Equal("SHA256:test-fingerprint", envelope.Fingerprint)
 
-				s.True(ed25519.Verify(pubKey, payload, envelope.Signature))
+				s.True(pki.Verified(pubKey, payload, envelope.Signature))
 			},
 		},
 		{
@@ -145,7 +144,7 @@ func (s *SigningPublicTestSuite) TestWrapInSignedEnvelope() {
 					return nil, errors.New("marshal error")
 				})
 			},
-			validateFunc: func(_ []byte, err error, _ ed25519.PublicKey) {
+			validateFunc: func(_ []byte, err error, _ pki.PublicKey) {
 				s.Error(err)
 				s.Contains(err.Error(), "marshal signed envelope")
 			},
@@ -171,13 +170,13 @@ func (s *SigningPublicTestSuite) TestUnwrapSignedEnvelope() {
 	signer, pubKey := newSigner(gomock.NewController(s.T()))
 	wrapped, err := client.ExportWrapInSignedEnvelope(signer, "", []byte(`{"id":"test"}`))
 	s.Require().NoError(err)
-	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	otherPub, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	tests := []struct {
 		name    string
 		data    []byte
-		pubKey  ed25519.PublicKey
+		pubKey  pki.PublicKey
 		want    []byte
 		wantErr error
 		errText string
@@ -200,10 +199,16 @@ func (s *SigningPublicTestSuite) TestUnwrapSignedEnvelope() {
 			errText: "invalid signature",
 		},
 		{
-			name:    "when the key is not 32 bytes, it is refused",
+			name:    "when the key is of a suite that the table does not have, it is refused",
 			data:    wrapped,
-			pubKey:  ed25519.PublicKey("short"),
-			errText: "the signer's key is 5 bytes, expected 32",
+			pubKey:  pki.PublicKey("short"),
+			errText: "invalid signature on signed envelope: public key: unknown suite ID 115",
+		},
+		{
+			name:    "when the key is not the size of its suite, it is refused",
+			data:    wrapped,
+			pubKey:  pubKey[:40],
+			errText: "public key: 40 bytes, suite hybrid has 1985",
 		},
 		{
 			name:    "when the value is plain JSON, it is refused",
@@ -374,7 +379,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 
 				// The stored record holds a different key entirely: this is
 				// the forged response the advisory describes.
-				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+				otherPub, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				s.store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -628,7 +633,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 
 			// The agent still signs with the key the rotation replaced.
 			oldSigner, oldPub := newSigner(s.mockCtrl)
-			currentPub, _, err := ed25519.GenerateKey(rand.Reader)
+			currentPub, _, err := pki.GenerateKey()
 			s.Require().NoError(err)
 
 			s.store.EXPECT().
@@ -658,20 +663,20 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 // may be signed with, and when the replaced one stops counting.
 func (s *SigningPublicTestSuite) TestAcceptableKeys() {
 	now := time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
-	current, _, err := ed25519.GenerateKey(rand.Reader)
+	current, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	old, _, err := ed25519.GenerateKey(rand.Reader)
+	old, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	tests := []struct {
 		name         string
 		key          *client.AgentKey
-		validateFunc func([]ed25519.PublicKey)
+		validateFunc func([]pki.PublicKey)
 	}{
 		{
 			name: "outside a rotation only the current key counts",
 			key:  &client.AgentKey{PublicKey: current},
-			validateFunc: func(keys []ed25519.PublicKey) {
+			validateFunc: func(keys []pki.PublicKey) {
 				s.Len(keys, 1)
 				s.Equal(current, keys[0])
 			},
@@ -683,7 +688,7 @@ func (s *SigningPublicTestSuite) TestAcceptableKeys() {
 				SupersededKey:   old,
 				SupersededUntil: now.Add(time.Hour),
 			},
-			validateFunc: func(keys []ed25519.PublicKey) {
+			validateFunc: func(keys []pki.PublicKey) {
 				s.Len(keys, 2)
 				s.Equal(current, keys[0])
 				s.Equal(old, keys[1])
@@ -696,7 +701,7 @@ func (s *SigningPublicTestSuite) TestAcceptableKeys() {
 				SupersededKey:   old,
 				SupersededUntil: now.Add(-time.Second),
 			},
-			validateFunc: func(keys []ed25519.PublicKey) {
+			validateFunc: func(keys []pki.PublicKey) {
 				s.Len(keys, 1)
 				s.Equal(current, keys[0])
 			},
@@ -704,7 +709,7 @@ func (s *SigningPublicTestSuite) TestAcceptableKeys() {
 		{
 			name: "a removed record offers no keys",
 			key:  nil,
-			validateFunc: func(keys []ed25519.PublicKey) {
+			validateFunc: func(keys []pki.PublicKey) {
 				s.Empty(keys)
 			},
 		},

@@ -61,7 +61,7 @@ func cryptoScenarios() []scenario {
 						{
 							path: "registry[type=controller].crypto.algorithms[name=secrets sealed to agents].algorithm",
 							op:   "==",
-							want: "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+							want: "HPKE MLKEM768-P256, then AES-256-GCM",
 						},
 						{
 							path: "registry[type=controller].crypto.algorithms[name=API tokens].only_mode",

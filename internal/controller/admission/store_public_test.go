@@ -22,7 +22,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"hash/fnv"
@@ -228,7 +227,7 @@ type StorePublicTestSuite struct {
 	kv      *fakeKV
 	nc      *admissionMocks.MockNATSSubscriber
 	watcher *admission.Watcher
-	key     ed25519.PublicKey
+	key     pki.PublicKey
 	fp      string
 	at      time.Time
 }
@@ -251,7 +250,7 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 	pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
 	pkiProvider.EXPECT().
 		PublicKey().
-		Return(make(ed25519.PublicKey, ed25519.PublicKeySize)).
+		Return(testPublicKey).
 		AnyTimes()
 	s.watcher = admission.NewWatcher(
 		slog.Default(),
@@ -263,11 +262,11 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 		"osapi",
 	)
 	var err error
-	s.key, _, err = ed25519.GenerateKey(nil)
+	s.key, _, err = pki.GenerateKey()
 	s.Require().NoError(err)
 	s.fp = pki.FingerprintOfKeys(
 		s.key,
-		"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		testEncryptionKey,
 	)
 	s.at = time.Date(2026, 11, 19, 1, 0, 0, 0, time.UTC)
 	admission.SetNowFn(func() time.Time { return s.at })
@@ -284,7 +283,7 @@ func (s *StorePublicTestSuite) other() *admission.Watcher {
 	pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
 	pkiProvider.EXPECT().
 		PublicKey().
-		Return(make(ed25519.PublicKey, ed25519.PublicKeySize)).
+		Return(testPublicKey).
 		AnyTimes()
 
 	return admission.NewWatcher(
@@ -329,7 +328,7 @@ func (s *StorePublicTestSuite) pending(
 		MachineID:     machineID,
 		Hostname:      hostname,
 		PublicKey:     s.key,
-		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		EncryptionKey: testEncryptionKey,
 		Fingerprint:   "SHA256:self-reported",
 		RequestedAt:   s.at,
 	})
@@ -378,7 +377,7 @@ func (s *StorePublicTestSuite) TestList() {
 			s.Equal(types.AdmissionPending, got[2].State)
 			s.Equal(s.fp, got[2].Fingerprint, "the fingerprint of the keys the request carries")
 			s.Equal(
-				"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+				testEncryptionKey,
 				got[2].EncryptionKey,
 			)
 			s.Empty(got[2].Previous)
@@ -602,7 +601,7 @@ func (s *StorePublicTestSuite) TestAdmit() {
 			validateFunc: func() {
 				s.pending("m-1", "web-01")
 				s.duringRead(admission.KVPrefix()+"m-1", 2, func() {
-					key, _, err := ed25519.GenerateKey(nil)
+					key, _, err := pki.GenerateKey()
 					s.Require().NoError(err)
 					s.put(admission.KVPrefix()+"m-1", admission.PendingAgent{
 						MachineID: "m-1", Hostname: "web-01", PublicKey: key,
@@ -702,7 +701,7 @@ func (s *StorePublicTestSuite) TestAdmit() {
 				pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
 				pkiProvider.EXPECT().
 					PublicKey().
-					Return(make(ed25519.PublicKey, ed25519.PublicKeySize))
+					Return(testPublicKey)
 				w := admission.NewWatcher(
 					slog.Default(),
 					nc,
@@ -1149,9 +1148,9 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 // for web-09.
 func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	ctx := context.Background()
-	oldPub, oldPriv, err := ed25519.GenerateKey(nil)
+	oldPub, oldPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	newPub, newPriv, err := ed25519.GenerateKey(nil)
+	newPub, newPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	join := func(id string) func() error {
@@ -1186,7 +1185,7 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 		refused int
 		holders int
 		// wantKey is the key of m-1 after, or nil when it is not admitted.
-		wantKey ed25519.PublicKey
+		wantKey pki.PublicKey
 	}{
 		{
 			name:    "when machines join with one free name, one is admitted",
@@ -1242,7 +1241,7 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 			s.Equal(tt.refused, refused)
 
 			holders := 0
-			var key ed25519.PublicKey
+			var key pki.PublicKey
 			for k, data := range s.kv.data {
 				if !strings.HasPrefix(k, admission.AcceptedKVPrefix) {
 					continue

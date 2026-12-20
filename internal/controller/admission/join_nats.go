@@ -235,7 +235,7 @@ func sealPassword(
 	user pki.JoinNATS,
 ) (pki.JoinNATS, error) {
 	var err error
-	user.Password, user.PasswordFrom, user.PasswordKey, err = seal.One(
+	user.Password, user.PasswordKey, err = seal.One(
 		pki.JoinPasswordID(req.MachineID), req.EncryptionKey, secret.Value(user.Password))
 
 	return user, err

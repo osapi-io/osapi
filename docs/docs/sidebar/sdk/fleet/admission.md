@@ -190,22 +190,22 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### Admission
 
-| Field                 | Type             | Description                                                                               |
-| --------------------- | ---------------- | ----------------------------------------------------------------------------------------- |
-| `AdmittedAt`          | `time.Time`      | When the node was admitted.                                                               |
-| `DecidedAt`           | `time.Time`      | When the node was rejected or revoked.                                                    |
-| `EncryptionKey`       | `string`         | The node's public P-256 encryption key, which the fingerprint covers.                     |
-| `Fingerprint`         | `string`         | The fingerprint of the node's two public keys: signing and encryption.                    |
-| `Hostname`            | `string`         | The hostname the node gave.                                                               |
-| `JoinToken`           | `string`         | On an admitted record that a join made, the ID of the join token that admitted the node.  |
-| `LastSeen`            | `time.Time`      | When the node last reported.                                                              |
-| `MachineID`           | `string`         | The machine ID of the node.                                                               |
-| `Online`              | `bool`           | Whether the node is running now: it is in the registry.                                   |
-| `Previous`            | `AdmissionState` | The state of a node's admission record: pending, admitted, rejected or revoked.           |
-| `PreviousFingerprint` | `string`         | On a pending record, the fingerprint of the earlier record; a different one is a new key. |
-| `Reason`              | `string`         | Why the node was rejected.                                                                |
-| `RequestedAt`         | `time.Time`      | When the node asked to join.                                                              |
-| `State`               | `AdmissionState` | The state of a node's admission record: pending, admitted, rejected or revoked.           |
+| Field                 | Type             | Description                                                                                      |
+| --------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `AdmittedAt`          | `time.Time`      | When the node was admitted.                                                                      |
+| `DecidedAt`           | `time.Time`      | When the node was rejected or revoked.                                                           |
+| `EncryptionKey`       | `string`         | The node's public encryption key, with its suite ID, in base64url, which the fingerprint covers. |
+| `Fingerprint`         | `string`         | The fingerprint of the node's two public keys: signing and encryption.                           |
+| `Hostname`            | `string`         | The hostname the node gave.                                                                      |
+| `JoinToken`           | `string`         | On an admitted record that a join made, the ID of the join token that admitted the node.         |
+| `LastSeen`            | `time.Time`      | When the node last reported.                                                                     |
+| `MachineID`           | `string`         | The machine ID of the node.                                                                      |
+| `Online`              | `bool`           | Whether the node is running now: it is in the registry.                                          |
+| `Previous`            | `AdmissionState` | The state of a node's admission record: pending, admitted, rejected or revoked.                  |
+| `PreviousFingerprint` | `string`         | On a pending record, the fingerprint of the earlier record; a different one is a new key.        |
+| `Reason`              | `string`         | Why the node was rejected.                                                                       |
+| `RequestedAt`         | `time.Time`      | When the node asked to join.                                                                     |
+| `State`               | `AdmissionState` | The state of a node's admission record: pending, admitted, rejected or revoked.                  |
 
 ### AdmissionAdmitInput
 

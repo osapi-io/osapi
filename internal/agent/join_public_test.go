@@ -22,8 +22,6 @@ package agent_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -131,7 +129,7 @@ func enrollWithJoin(
 }
 
 func (s *JoinPublicTestSuite) TestJoin() {
-	ctrlKey, _, err := ed25519.GenerateKey(rand.Reader)
+	ctrlKey, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	good := base64.StdEncoding.EncodeToString(ctrlKey)
 

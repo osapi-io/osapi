@@ -134,9 +134,9 @@ the job, and that has an encryption key:
 - An agent that joins after that has no key in the job. It fails the job with
   the reason `the job was not sealed to this agent`, and does not run it. Run
   the job again.
-- An agent that was admitted with an X25519 key, before osapi-io/osapi#1382, has
-  no P-256 key in its admitted record. The controller cannot seal the job to it,
-  and the job fails with `seal the job key`. Admit the agent again, as
+- An agent that was admitted with an older key, before osapi-io/osapi#2171, has
+  no key of a suite in its admitted record. The controller cannot seal the job
+  to it, and the job fails with `seal the job key`. Admit the agent again, as
   [Agent identity](../../architecture/agent-identity.md#an-agent-admitted-with-an-x25519-key)
   tells.
 

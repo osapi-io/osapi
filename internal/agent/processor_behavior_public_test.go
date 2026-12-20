@@ -22,8 +22,6 @@ package agent_test
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -248,14 +246,15 @@ func (s *ProcessorBehaviorPublicTestSuite) TestNewBehaviorProcessor() {
 // TestSealedSecrets: the dispatch opens each sealed secret of the job with
 // the Opener of the job, before the provider runs.
 func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {
-	own, err := ecdh.P256().GenerateKey(rand.Reader)
+	own, err := pki.GenerateEncryptionKey()
 	s.Require().NoError(err)
-	pub := pki.EncodeEncryptionKey(own.PublicKey())
+	pub, err := own.Public()
+	s.Require().NoError(err)
 	sealer, err := seal.New("job-1")
 	s.Require().NoError(err)
 	key, err := sealer.KeyFor(pub)
 	s.Require().NoError(err)
-	opener, err := seal.Open("job-1", key, sealer.From(), own)
+	opener, err := seal.Open("job-1", key, own)
 	s.Require().NoError(err)
 	sealed := map[string]string{"m-1": key}
 
@@ -304,7 +303,6 @@ func (s *ProcessorBehaviorPublicTestSuite) TestSealedSecrets() {
 				Operation:  "greeting.login",
 				Data:       json.RawMessage(tc.data),
 				SealedKeys: sealed,
-				SealedFrom: sealer.From(),
 			})
 
 			switch {

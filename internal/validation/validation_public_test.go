@@ -22,6 +22,7 @@ package validation_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -30,6 +31,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -1661,6 +1663,83 @@ func (s *ValidationPublicTestSuite) TestSigningKey() {
 		s.Contains(errMsg, "signing_key")
 		s.Contains(errMsg, "openssl rand -hex 32")
 	})
+}
+
+func (s *ValidationPublicTestSuite) TestSuiteProblem() {
+	pub, priv, err := pki.GenerateKey()
+	s.Require().NoError(err)
+	enc, err := pki.GenerateEncryptionKey()
+	s.Require().NoError(err)
+	encPub, err := enc.Public()
+	s.Require().NoError(err)
+	b64 := base64.StdEncoding.EncodeToString
+	sig := pki.Sign(priv, []byte("x"))
+
+	type join struct {
+		PublicKey     string `validate:"required,suite_signing_key"`
+		EncryptionKey string `validate:"required,suite_encryption_key"`
+		Signature     string `validate:"required,suite_signature"`
+	}
+	valid := join{PublicKey: b64(pub), EncryptionKey: encPub, Signature: b64(sig)}
+
+	tests := []struct {
+		name         string
+		change       func(j *join)
+		wantContains []string
+	}{
+		{name: "keys and a signature of the hybrid suite pass", change: func(*join) {}},
+		{
+			name:   "a signing key of the size of an Ed25519 key is refused",
+			change: func(j *join) { j.PublicKey = b64(make([]byte, 32)) },
+			wantContains: []string{
+				"(rule suite_signing_key)", "public key: unknown suite ID 0",
+			},
+		},
+		{
+			name:         "a signing key that is not base64 is refused",
+			change:       func(j *join) { j.PublicKey = "!" },
+			wantContains: []string{"it is not base64"},
+		},
+		{
+			name:   "a signing key with one part cut is refused",
+			change: func(j *join) { j.PublicKey = b64(pub[:33]) },
+			wantContains: []string{
+				"public key: 33 bytes, suite hybrid has 1985",
+			},
+		},
+		{
+			name: "an encryption key of a suite that the table does not have is refused",
+			change: func(j *join) {
+				raw, err := pki.EncryptionKeyEncoding.DecodeString(encPub)
+				s.Require().NoError(err)
+				j.EncryptionKey = pki.EncryptionKeyEncoding.EncodeToString(
+					append([]byte{7}, raw[1:]...),
+				)
+			},
+			wantContains: []string{
+				"(rule suite_encryption_key)", "encryption key: unknown suite ID 7",
+			},
+		},
+		{
+			name:   "a signature with its ML-DSA-65 part cut is refused",
+			change: func(j *join) { j.Signature = b64(sig[:65]) },
+			wantContains: []string{
+				"(rule suite_signature)", "signature: 65 bytes, suite hybrid has 3374",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			j := valid
+			tt.change(&j)
+			errMsg, ok := validation.Struct(context.Background(), j)
+			s.Equal(len(tt.wantContains) == 0, ok)
+			for _, want := range tt.wantContains {
+				s.Contains(errMsg, want)
+			}
+		})
+	}
 }
 
 func (s *ValidationPublicTestSuite) TestSuite() {

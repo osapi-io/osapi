@@ -11,7 +11,6 @@ package mocks
 
 import (
 	context "context"
-	ed25519 "crypto/ed25519"
 	reflect "reflect"
 	time "time"
 
@@ -20,6 +19,7 @@ import (
 	client "github.com/osapi-io/nats-client/pkg/client"
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	jointoken "github.com/osapi-io/osapi/internal/controller/jointoken"
+	pki "github.com/osapi-io/osapi/internal/pki"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -115,10 +115,10 @@ func (m *MockPKIProvider) EXPECT() *MockPKIProviderMockRecorder {
 }
 
 // PublicKey mocks base method.
-func (m *MockPKIProvider) PublicKey() ed25519.PublicKey {
+func (m *MockPKIProvider) PublicKey() pki.PublicKey {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PublicKey")
-	ret0, _ := ret[0].(ed25519.PublicKey)
+	ret0, _ := ret[0].(pki.PublicKey)
 	return ret0
 }
 

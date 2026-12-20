@@ -76,13 +76,13 @@ With `--json`, the API's response:
         "algorithms": [
           {
             "name": "job, join and admission signatures",
-            "algorithm": "Ed25519",
+            "algorithm": "Ed25519 and ML-DSA-65",
             "approved": true,
             "only_mode": true
           },
           {
             "name": "secrets sealed to agents",
-            "algorithm": "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+            "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
             "approved": true,
             "only_mode": true
           },

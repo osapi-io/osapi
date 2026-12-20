@@ -23,9 +23,6 @@ package pki
 import (
 	"bytes"
 	"context"
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -36,8 +33,8 @@ import (
 )
 
 // nextSuffix follows the prefix of the keys that a rotation makes before
-// the controller takes them: agent.next.key, agent.next.pub,
-// agent.next.ekey and agent.next.epub.
+// the controller takes them: agent.next.skey, agent.next.pub,
+// agent.next.kkey and agent.next.epub.
 const nextSuffix = ".next"
 
 // replacedSuffix follows the prefix of the public key that KeepReplaced
@@ -59,7 +56,7 @@ func (m *Manager) pathsOf(
 ) (string, string, string) {
 	base := filepath.Join(m.keyDir, prefix)
 
-	return base + ".key", base + ".pub", base + encryptionKeySuffix
+	return base + signingKeySuffix, base + ".pub", base + encryptionKeySuffix
 }
 
 // moves are the renames of a Promote of the keys in from, in their order:
@@ -91,7 +88,7 @@ func (m *Manager) Load() error {
 // read is the manager's keys on the host. The private key must be the pair
 // of the public one: a rotation that is halfway through its renames is not
 // a pair, and is an error.
-func (m *Manager) read() (ed25519.PublicKey, ed25519.PrivateKey, *ecdh.PrivateKey, error) {
+func (m *Manager) read() (PublicKey, PrivateKey, EncryptionKey, error) {
 	privPath, pubPath, ekeyPath := m.paths()
 	want := []string{privPath, pubPath}
 	if m.withEncryption {
@@ -112,10 +109,10 @@ func (m *Manager) read() (ed25519.PublicKey, ed25519.PrivateKey, *ecdh.PrivateKe
 	if err := keys.loadKeys(privPath, data[0], pubPath, data[1]); err != nil {
 		return nil, nil, nil, err
 	}
-	if !bytes.Equal(keys.privateKey.Public().(ed25519.PublicKey), keys.publicKey) {
+	if pub, err := keys.privateKey.Public(); err != nil || !bytes.Equal(pub, keys.publicKey) {
 		return nil, nil, nil, fmt.Errorf("%s is not the pair of %s", privPath, pubPath)
 	}
-	var ekey *ecdh.PrivateKey
+	var ekey EncryptionKey
 	if m.withEncryption {
 		k, err := ParseEncryptionKeyFile(data[2])
 		if err != nil {
@@ -129,19 +126,21 @@ func (m *Manager) read() (ed25519.PublicKey, ed25519.PrivateKey, *ecdh.PrivateKe
 
 // set makes pub, priv and ekey the manager's keys.
 func (m *Manager) set(
-	pub ed25519.PublicKey,
-	priv ed25519.PrivateKey,
-	ekey *ecdh.PrivateKey,
+	pub PublicKey,
+	priv PrivateKey,
+	ekey EncryptionKey,
 ) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if ekey != nil && m.encryptionKey != nil && !m.encryptionKey.Equal(ekey) {
+	if ekey != nil && m.encryptionKey != nil && !bytes.Equal(m.encryptionKey, ekey) {
 		m.previousEncryptionKey = m.encryptionKey
 	}
 	m.publicKey, m.privateKey = pub, priv
 	if ekey != nil {
+		//nolint:errcheck // read parsed the key
+		pub, _ := ekey.Public()
 		m.encryptionKey = ekey
-		m.encryptionPublicKey = EncodeEncryptionKey(ekey.PublicKey())
+		m.encryptionPublicKey = pub
 	}
 }
 
@@ -156,7 +155,7 @@ func (m *Manager) Reload() (bool, error) {
 	}
 	m.mu.RLock()
 	same := bytes.Equal(pub, m.publicKey) &&
-		(ekey == nil || (m.encryptionKey != nil && m.encryptionKey.Equal(ekey)))
+		(ekey == nil || bytes.Equal(m.encryptionKey, ekey))
 	m.mu.RUnlock()
 	if same {
 		return false, nil
@@ -215,7 +214,7 @@ func (m *Manager) replacedPath() string {
 func (m *Manager) KeepReplaced(
 	ctx context.Context,
 ) error {
-	data := pem.EncodeToMemory(&pem.Block{Type: pemPublicKeyType, Bytes: m.PublicKey()})
+	data := PublicKeyPEM(m.PublicKey())
 	if err := atomicfile.Write(ctx, m.fs, m.replacedPath(), data, publicKeyMode); err != nil {
 		return fmt.Errorf("keep the public key that the next one replaces: %w", err)
 	}
@@ -225,7 +224,7 @@ func (m *Manager) KeepReplaced(
 
 // Replaced is the public key that KeepReplaced kept, also after a restart,
 // or nil when the host keeps none.
-func (m *Manager) Replaced() (ed25519.PublicKey, error) {
+func (m *Manager) Replaced() (PublicKey, error) {
 	path := m.replacedPath()
 	data, err := m.fs.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -285,7 +284,7 @@ func (m *Manager) promotePublicEncryptionKey(
 // key does not verify, so each signature fails until the renames finish.
 func (m *Manager) Resume(
 	ctx context.Context,
-	want ed25519.PublicKey,
+	want PublicKey,
 ) (bool, error) {
 	fromPriv, fromPub, fromEkey := m.pathsOf(m.keyPrefix + nextSuffix)
 	moves := m.moves(fromPriv, fromPub, fromEkey)
@@ -351,19 +350,19 @@ func (m *Manager) ResumeNext(
 	if err != nil {
 		return false, fmt.Errorf("read key %s: %w", fromPub, err)
 	}
-	block, _ := pem.Decode(data)
-	if block == nil || block.Type != pemPublicKeyType {
-		return false, fmt.Errorf("decode key %s: no public key PEM block", fromPub)
+	want, err := ParsePublicKeyPEM(data)
+	if err != nil {
+		return false, fmt.Errorf("decode key %s: %w", fromPub, err)
 	}
 
-	return m.Resume(ctx, ed25519.PublicKey(block.Bytes))
+	return m.Resume(ctx, want)
 }
 
 // pairOf is whether the keys in privPath and pubPath are a pair, of want.
 func (m *Manager) pairOf(
 	privPath string,
 	pubPath string,
-	want ed25519.PublicKey,
+	want PublicKey,
 ) bool {
 	priv, err := m.fs.ReadFile(privPath)
 	if err != nil {
@@ -378,8 +377,9 @@ func (m *Manager) pairOf(
 		return false
 	}
 
-	return bytes.Equal(keys.publicKey, want) &&
-		bytes.Equal(keys.privateKey.Public().(ed25519.PublicKey), want)
+	derived, err := keys.privateKey.Public()
+
+	return err == nil && bytes.Equal(keys.publicKey, want) && bytes.Equal(derived, want)
 }
 
 // Drop removes the manager's keys from the host: the keys of a rotation

@@ -22,8 +22,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -40,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 type LoopsPublicTestSuite struct {
@@ -62,16 +61,16 @@ func (s *LoopsPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *LoopsPublicTestSuite) TestListLoops() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	_, other, err := ed25519.GenerateKey(rand.Reader)
+	_, other, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	failed := []job.Loop{{Name: "agent-facts", LastErr: "no bucket", Retries: 2}}
 	follow := []job.Loop{{Name: "nats-follow"}}
 	// agent is the registration of web-01, signed with key.
-	agent := func(key ed25519.PrivateKey) []byte {
+	agent := func(key pki.PrivateKey) []byte {
 		reg := job.AgentRegistration{MachineID: "m-1", Hostname: "web-01", Loops: failed}
-		reg.Signature = ed25519.Sign(key, job.RegistrationSigningBytes(&reg))
+		reg.Signature = pki.Sign(key, job.RegistrationSigningBytes(&reg))
 		data, err := json.Marshal(reg)
 		s.Require().NoError(err)
 

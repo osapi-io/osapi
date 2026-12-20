@@ -18,45 +18,51 @@ to a program that uses it.
 
 ## The seal and the agent keys
 
-The seal of job secrets and the encryption key of each agent use only approved
-algorithms from the Go standard library:
+The seal of job secrets, the signatures and the keys of each agent use only
+approved algorithms from the Go standard library. The suite table of osapi
+selects each algorithm, and the setting `crypto.suite` names the suite of each
+key that a process makes. Its default is `hybrid`:
 
-| Part                       | Algorithm                                |
-| -------------------------- | ---------------------------------------- |
-| The encryption key         | ECDH on P-256, in `agent.ekey`           |
-| The key-encryption key     | HKDF-SHA256 of the ECDH secret           |
-| The job key and each value | AES-256-GCM, with a random 12-byte nonce |
-| The fingerprint            | SHA-256                                  |
-| The signing key            | Ed25519                                  |
+| Part                       | Algorithm                                                    |
+| -------------------------- | ------------------------------------------------------------ |
+| The encryption key         | ML-KEM-768 and P-256 (MLKEM768-P256), in `agent.kkey`        |
+| The key-encryption key     | HPKE with HKDF-SHA256 and the export-only AEAD               |
+| The job key and each value | AES-256-GCM, with a random 12-byte nonce                     |
+| The fingerprint            | SHA-256                                                      |
+| The signing key            | Ed25519 and ML-DSA-65, in `agent.skey` and `controller.skey` |
 
+A verifier needs both parts of a signature. Each public key, signature, sealed
+key and sealed value starts with the one-byte ID of its suite, and a reader
+refuses an ID that its table does not have.
 [Secrets](../../architecture/secrets.md#the-wire-format) has the wire format.
 
-Before osapi-io/osapi#1382, the encryption key was an X25519 key in
-`agent.xkey`, and the seal used NaCl `box` and XChaCha20-Poly1305. An agent that
-you upgrade makes a new P-256 key and removes `agent.xkey`. Its fingerprint
-changes, so it must join again.
+A process from before the suite table had an Ed25519 key in `agent.key` or
+`controller.key`, and a P-256 key in `agent.ekey`. An upgraded process makes new
+keys in `agent.skey`, `controller.skey` and `agent.kkey`, and removes the old
+files. Its fingerprint changes, so each agent joins again.
 [Agent identity](../../architecture/agent-identity.md#an-agent-admitted-with-an-x25519-key)
-has the procedure. Until it joins again, a job with a secret for that agent
-fails at the controller.
+has the procedure. Let the job queue empty first: a reader refuses a job from
+before the upgrade.
 
 ## The FIPS build
 
 Each release has two binaries for each platform: `osapi` and `osapi-fips`. The
 two binaries have the same code. The release builds `osapi-fips` with
-`GOFIPS140=v1.0.0`:
+`GOFIPS140=v1.26.0`:
 
-- It links the frozen Go Cryptographic Module v1.0.0, the version that the Go
-  team sent to the CMVP for validation.
+- It links the frozen Go Cryptographic Module v1.26.0. It is the first module
+  with ML-DSA. The toolchain lists it as in process, not as certified. The
+  module v1.0.0 returns an error for each ML-DSA key.
 - It starts in FIPS 140-3 mode (`GODEBUG=fips140=on`). In this mode, the
   standard library uses only the module, and does its self-tests at startup.
 
 To see the settings of a binary, run `go version -m osapi-fips`. It shows
-`GOFIPS140=v1.0.0` and `DefaultGODEBUG=fips140=on`.
+`GOFIPS140=v1.26.0` and `DefaultGODEBUG=fips140=on`.
 
 To build it from the source:
 
 ```bash
-GOFIPS140=v1.0.0 go build -o osapi-fips .
+GOFIPS140=v1.26.0 go build -o osapi-fips .
 ```
 
 ## FIPS 140-3 only mode

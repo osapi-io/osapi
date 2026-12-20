@@ -22,8 +22,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 
@@ -117,7 +115,7 @@ func joinRequestOf(
 	ekey string,
 ) pki.JoinRequest {
 	//nolint:errcheck // a key from crypto/rand does not fail
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pub, priv, _ := pki.GenerateKey()
 	r := pki.JoinRequest{
 		Token:         token,
 		MachineID:     id,
@@ -154,7 +152,7 @@ func (s *StorePublicTestSuite) rejoin(
 	joinToken string,
 	revoker admission.Revoker,
 ) func() error {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, EncryptionKey: testEncryptionKey,
@@ -188,7 +186,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 		key, err := s.watcher.Join(context.Background(), req)
 
 		s.Require().NoError(err)
-		s.Len(key, ed25519.PublicKeySize, "the controller's key, for the agent to keep")
+		s.Len(key, 1985, "the controller's key, for the agent to keep")
 		got, err := s.watcher.Get(context.Background(), "m-1")
 		s.Require().NoError(err)
 		s.Equal(types.AdmissionAdmitted, got.State)
@@ -215,7 +213,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 			key, err := s.watcher.Join(context.Background(), req)
 
 			s.Require().NoError(err)
-			s.Len(key, ed25519.PublicKeySize)
+			s.Len(key, 1985)
 			s.Equal(1, calls, "one use of the token")
 
 			bad := joinRequest("not-a-token")
@@ -257,7 +255,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 			released := []string{}
 			s.watcher.SetJoinTokens(tokensOf{calls: &calls, released: &released}.
 				mock(gomock.NewController(s.T())))
-			pub, priv, err := ed25519.GenerateKey(rand.Reader)
+			pub, priv, err := pki.GenerateKey()
 			s.Require().NoError(err)
 			req := pki.JoinRequest{
 				Token: "osapi_jt_t1.c2VjcmV0", MachineID: "m-1", Hostname: "web-01",
@@ -446,9 +444,9 @@ func (s *StorePublicTestSuite) TestJoin() {
 		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
-	s.Run("when the encryption key is not a P-256 key, nothing is admitted", func() {
+	s.Run("when the encryption key is not a key of a suite, nothing is admitted", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		pub, priv, err := pki.GenerateKey()
 		s.Require().NoError(err)
 		req := pki.JoinRequest{
 			Token:         "osapi_jt_t1.secret",
@@ -468,7 +466,7 @@ func (s *StorePublicTestSuite) TestJoin() {
 	s.Run("when the NATS user key is not a user public key, the join changes nothing", func() {
 		calls := 0
 		s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		pub, priv, err := pki.GenerateKey()
 		s.Require().NoError(err)
 		req := pki.JoinRequest{
 			Token: "osapi_jt_t1.c2VjcmV0", MachineID: "m-1", Hostname: "web-01",
@@ -596,14 +594,14 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 	s.Run("when a join through the API has no NATS user key, it records no NATS user", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		pub, priv, err := pki.GenerateKey()
 		s.Require().NoError(err)
 		req := pki.JoinRequest{
 			Token:         "osapi_jt_t1.secret",
 			MachineID:     "m-1",
 			Hostname:      "web-01",
 			PublicKey:     pub,
-			EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+			EncryptionKey: testEncryptionKey,
 		}
 		req.Sign(priv)
 

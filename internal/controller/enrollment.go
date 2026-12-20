@@ -179,10 +179,15 @@ func startEnrollment(
 		return enrollment{}, fmt.Errorf("create the enrollment KV bucket: %w", err)
 	}
 
-	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, componentController, pki.WithAdminRead())
+	// A key that the controller makes has the audit entry key.create, which
+	// waits in the pending file until the audit log has it.
+	p := Pending(cfg, log)
+	keys := pki.New(osfs.New(), cfg.Controller.PKI.KeyDir, componentController,
+		pki.WithAdminRead(), pki.WithMaker(p.Make))
 	if err := keys.LoadOrGenerate(ctx); err != nil {
 		return enrollment{}, fmt.Errorf("load or generate controller keypair: %w", err)
 	}
+	p.Send(ctx, auditLog)
 	// The controller verifies the job records that it signed with its own
 	// key: a reader refuses a record that it cannot verify.
 	keys.SetControllerPublicKey(keys.PublicKey())

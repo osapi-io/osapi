@@ -21,17 +21,11 @@
 package pki_test
 
 import (
+	"bytes"
 	"context"
-	"crypto/ecdh"
-	"crypto/ecdsa"
-	"crypto/ed25519"
-	"crypto/elliptic"
-	"crypto/fips140"
-	"crypto/rand"
+	"crypto/hpke"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/hex"
-	"encoding/pem"
 	"errors"
 	"os"
 	"strings"
@@ -55,6 +49,31 @@ func TestEncryptionPublicTestSuite(t *testing.T) {
 
 func (s *EncryptionPublicTestSuite) TearDownSubTest() {
 	pki.ResetEncryptionKeyFns()
+	s.Require().NoError(pki.UseSuite(""))
+}
+
+func (s *EncryptionPublicTestSuite) TearDownTest() {
+	pki.ResetSuites()
+}
+
+// keyKEM is a KEM whose GenerateKey gives back key and err.
+type keyKEM struct {
+	hpke.KEM
+	key hpke.PrivateKey
+	err error
+}
+
+func (k keyKEM) GenerateKey() (hpke.PrivateKey, error) {
+	return k.key, k.err
+}
+
+// seedless is a KEM key that does not give its seed.
+type seedless struct {
+	hpke.PrivateKey
+}
+
+func (seedless) Bytes() ([]byte, error) {
+	return nil, errors.New("no seed")
 }
 
 // failOn makes a failfs over base that fails fn on a path, or the new path
@@ -97,21 +116,19 @@ func (s *EncryptionPublicTestSuite) withSigningKey() avfs.VFS {
 	return base
 }
 
-// pemOf is key as the PKCS #8 PEM block that the agent writes.
-func (s *EncryptionPublicTestSuite) pemOf(
-	key any,
-) []byte {
-	der, err := x509.MarshalPKCS8PrivateKey(key)
-	s.Require().NoError(err)
+// withKeyFile is withSigningKey with data in agent.kkey.
+func (s *EncryptionPublicTestSuite) withKeyFile(
+	data []byte,
+) func() avfs.VFS {
+	return func() avfs.VFS {
+		base := s.withSigningKey()
+		s.Require().NoError(base.WriteFile("/keys/agent.kkey", data, 0o600))
 
-	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
+		return base
+	}
 }
 
 func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
-	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	s.Require().NoError(err)
-	_, ed, err := ed25519.GenerateKey(rand.Reader)
-	s.Require().NoError(err)
 	tests := []struct {
 		name         string
 		fs           func() avfs.VFS
@@ -120,9 +137,10 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 		validateFunc func(m *pki.Manager, fs avfs.VFS)
 	}{
 		{
-			name: "when no keys exist it makes both, and removes an old X25519 key",
+			name: "when no keys exist it makes both, and removes the old P-256 and X25519 keys",
 			fs: func() avfs.VFS {
 				base := s.withSigningKey()
+				s.Require().NoError(base.WriteFile("/keys/agent.ekey", []byte("PEM"), 0o600))
 				s.Require().NoError(base.WriteFile("/keys/agent.xkey", []byte("SXA..."), 0o600))
 
 				return base
@@ -130,11 +148,14 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 			validateFunc: func(m *pki.Manager, fs avfs.VFS) {
 				s.NotNil(m.EncryptionKey())
 				s.True(pki.ValidEncryptionKey(m.EncryptionPublicKey()))
-				data, err := fs.ReadFile("/keys/agent.ekey")
+				data, err := fs.ReadFile("/keys/agent.kkey")
 				s.Require().NoError(err)
-				s.Contains(string(data), "BEGIN PRIVATE KEY")
-				_, err = fs.Stat("/keys/agent.xkey")
-				s.ErrorIs(err, os.ErrNotExist, "the X25519 key is gone")
+				s.Len(data, 33)
+				s.Equal(byte(1), data[0])
+				for _, old := range []string{"/keys/agent.ekey", "/keys/agent.xkey"} {
+					_, err = fs.Stat(old)
+					s.ErrorIs(err, os.ErrNotExist)
+				}
 				epub, err := fs.ReadFile("/keys/agent.epub")
 				s.Require().NoError(err)
 				s.Equal(m.EncryptionPublicKey()+"\n", string(epub))
@@ -196,69 +217,43 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 		},
 		{
 			name:         "when the key file cannot be read it is not replaced",
-			fs:           func() avfs.VFS { return failOn(s.withSigningKey(), avfs.FnReadFile, ".ekey") },
+			fs:           func() avfs.VFS { return failOn(s.withSigningKey(), avfs.FnReadFile, ".kkey") },
 			wantContains: "does not replace a key it cannot read",
 		},
 		{
-			name: "when the key file is not PEM",
-			fs: func() avfs.VFS {
-				base := s.withSigningKey()
-				s.Require().NoError(base.WriteFile("/keys/agent.ekey", []byte("junk"), 0o600))
-
-				return base
-			},
-			wantContains: "no PRIVATE KEY PEM block",
+			name:         "when the key file is empty",
+			fs:           s.withKeyFile(nil),
+			wantContains: "decode encryption key /keys/agent.kkey: encryption key: empty",
 		},
 		{
-			name: "when the key file is not PKCS #8",
-			fs: func() avfs.VFS {
-				base := s.withSigningKey()
-				s.Require().NoError(base.WriteFile("/keys/agent.ekey",
-					pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("x")}), 0o600))
-
-				return base
-			},
-			wantContains: "decode encryption key",
+			name:         "when the key file has a suite ID that the table does not have",
+			fs:           s.withKeyFile(append([]byte{7}, make([]byte, 32)...)),
+			wantContains: "encryption key: unknown suite ID 7",
 		},
 		{
-			name: "when the key file is a P-384 key",
-			fs: func() avfs.VFS {
-				base := s.withSigningKey()
-				s.Require().NoError(base.WriteFile("/keys/agent.ekey", s.pemOf(p384), 0o600))
-
-				return base
-			},
-			wantContains: "not a P-256 key",
-		},
-		{
-			name: "when the key file is an Ed25519 key",
-			fs: func() avfs.VFS {
-				base := s.withSigningKey()
-				s.Require().NoError(base.WriteFile("/keys/agent.ekey", s.pemOf(ed), 0o600))
-
-				return base
-			},
-			wantContains: "not a P-256 key",
+			name:         "when the key file is not the size of its suite",
+			fs:           s.withKeyFile([]byte{1, 2, 3}),
+			wantContains: "encryption key: 3 bytes, suite hybrid has 33",
 		},
 		{
 			name: "when making the key fails",
 			fs:   s.withSigningKey,
 			setupFn: func() {
-				pki.SetGenerateEncryptionKeyFn(func() (*ecdh.PrivateKey, error) {
+				pki.SetGenerateEncryptionKeyFn(func() (pki.EncryptionKey, error) {
 					return nil, errors.New("entropy exhausted")
 				})
 			},
 			wantContains: "generate encryption key: entropy exhausted",
 		},
 		{
-			name: "when encoding the key fails",
+			name: "when the key that it makes is not of a suite of the table",
 			fs:   s.withSigningKey,
 			setupFn: func() {
-				pki.SetMarshalEncryptionKeyFn(func(any) ([]byte, error) {
-					return nil, errors.New("no encoding")
+				pki.SetGenerateEncryptionKeyFn(func() (pki.EncryptionKey, error) {
+					return pki.EncryptionKey{7}, nil
 				})
 			},
-			wantContains: "encode encryption key: no encoding",
+			wantContains: "generate encryption key: encryption key: unknown suite ID 7",
 		},
 		{
 			name:         "when the key directory cannot be made",
@@ -296,26 +291,32 @@ func (s *EncryptionPublicTestSuite) TestLoadOrGenerate() {
 }
 
 func (s *EncryptionPublicTestSuite) TestFingerprintOfKeys() {
-	sig, _, err := ed25519.GenerateKey(rand.Reader)
+	sig, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+	enc, err := pki.GenerateEncryptionKey()
 	s.Require().NoError(err)
-	encPub := pki.EncodeEncryptionKey(enc.PublicKey())
+	encPub, err := enc.Public()
+	s.Require().NoError(err)
+	raw, err := pki.EncryptionKeyEncoding.DecodeString(encPub)
+	s.Require().NoError(err)
 	h := sha256.New()
 	h.Write(sig)
-	h.Write(enc.PublicKey().Bytes())
+	h.Write(raw)
 
 	tests := []struct {
 		name         string
-		sig          ed25519.PublicKey
+		sig          pki.PublicKey
 		encPub       string
 		validateFunc func(got string)
 	}{
 		{
-			name:   "when both keys are set, it is the signing key, then the 65 bytes of the encryption key",
+			name:   "when both keys are set, it is the signing key, then the encryption key, each with its suite ID",
 			sig:    sig,
 			encPub: encPub,
 			validateFunc: func(got string) {
+				s.Len(sig, 1985)
+				s.Len(raw, 1250)
+				s.Equal(byte(1), raw[0])
 				s.Equal("SHA256:"+hex.EncodeToString(h.Sum(nil)), got)
 			},
 		},
@@ -380,44 +381,152 @@ func (s *EncryptionPublicTestSuite) TestParseEncryptionPublicKeyFile() {
 	}
 }
 
-func (s *EncryptionPublicTestSuite) TestValidEncryptionKey() {
-	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+func (s *EncryptionPublicTestSuite) TestParseEncryptionKey() {
+	enc, err := pki.GenerateEncryptionKey()
 	s.Require().NoError(err)
-	var x *ecdh.PrivateKey
-	fips140.WithoutEnforcement(func() { x, err = ecdh.X25519().GenerateKey(rand.Reader) })
+	pub, err := enc.Public()
 	s.Require().NoError(err)
-
-	isTrue := func(got bool) { s.True(got) }
-	isFalse := func(got bool) { s.False(got) }
+	raw, err := pki.EncryptionKeyEncoding.DecodeString(pub)
+	s.Require().NoError(err)
+	encode := pki.EncryptionKeyEncoding.EncodeToString
 
 	tests := []struct {
 		name         string
 		key          string
-		validateFunc func(got bool)
+		wantContains string
 	}{
 		{
-			name:         "when it is a P-256 point, it is valid",
-			key:          pki.EncodeEncryptionKey(enc.PublicKey()),
-			validateFunc: isTrue,
+			name: "when it is a key of a suite of the table, it is valid",
+			key:  pub,
 		},
 		{
 			name:         "when it is empty, it is not valid",
-			validateFunc: isFalse,
+			wantContains: "encryption key: empty",
 		},
 		{
 			name:         "when it is not base64, it is not valid",
 			key:          "not base64!",
-			validateFunc: isFalse,
+			wantContains: "encryption key: illegal base64",
 		},
 		{
-			name:         "when it is an X25519 key, it is not a P-256 point",
-			key:          pki.EncryptionKeyEncoding.EncodeToString(x.PublicKey().Bytes()),
-			validateFunc: isFalse,
+			name:         "when its suite ID is not in the table, the error names the ID",
+			key:          encode(append([]byte{7}, raw[1:]...)),
+			wantContains: "encryption key: unknown suite ID 7",
+		},
+		{
+			name:         "when it is not the size of its suite, it is not valid",
+			key:          encode(raw[:65]),
+			wantContains: "encryption key:",
 		},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.validateFunc(pki.ValidEncryptionKey(tt.key))
+			suite, got, err := pki.ParseEncryptionKey(tt.key)
+			s.Equal(tt.wantContains == "", pki.ValidEncryptionKey(tt.key))
+			if tt.wantContains != "" {
+				s.ErrorContains(err, tt.wantContains)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal("hybrid", suite.Name)
+			s.Equal(raw[1:], got.Bytes())
+		})
+	}
+}
+
+func (s *EncryptionPublicTestSuite) TestGenerateEncryptionKey() {
+	kem := pki.Hybrid().KEM
+	seeded, err := kem.GenerateKey()
+	s.Require().NoError(err)
+	pki.AddSuite(pki.Suite{ID: 3, Name: "no-key", KEM: keyKEM{KEM: kem, err: errors.New("no key")}})
+	pki.AddSuite(pki.Suite{ID: 4, Name: "no-seed", KEM: keyKEM{KEM: kem, key: seedless{seeded}}})
+
+	tests := []struct {
+		name         string
+		suite        string
+		validateFunc func(key pki.EncryptionKey, err error)
+	}{
+		{
+			name:  "it is a key of the suite of the process",
+			suite: "hybrid",
+			validateFunc: func(key pki.EncryptionKey, err error) {
+				s.Require().NoError(err)
+				suite, _, err := key.Open()
+				s.Require().NoError(err)
+				s.Equal(byte(1), suite.ID)
+			},
+		},
+		{
+			name:  "when the KEM makes no key, there is no key",
+			suite: "no-key",
+			validateFunc: func(key pki.EncryptionKey, err error) {
+				s.EqualError(err, "no key")
+				s.Nil(key)
+			},
+		},
+		{
+			name:  "when the key of the KEM gives no seed, there is no key",
+			suite: "no-seed",
+			validateFunc: func(key pki.EncryptionKey, err error) {
+				s.EqualError(err, "no seed")
+				s.Nil(key)
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.Require().NoError(pki.UseSuite(tt.suite))
+			tt.validateFunc(pki.GenerateEncryptionKey())
+		})
+	}
+}
+
+func (s *EncryptionPublicTestSuite) TestEncryptionKeyOpen() {
+	enc, err := pki.GenerateEncryptionKey()
+	s.Require().NoError(err)
+	pki.AddSuite(pki.Suite{ID: 3, Name: "short-seed", KEM: hpke.MLKEM768P256(), KEMSeedSize: 16})
+
+	tests := []struct {
+		name         string
+		key          pki.EncryptionKey
+		wantContains string
+	}{
+		{
+			name: "when it is a key of a suite of the table, it opens",
+			key:  enc,
+		},
+		{
+			name:         "when its suite ID is not in the table, the error names the ID",
+			key:          append(pki.EncryptionKey{9}, enc[1:]...),
+			wantContains: "encryption key: unknown suite ID 9",
+		},
+		{
+			name:         "when it is empty",
+			wantContains: "encryption key: empty",
+		},
+		{
+			name:         "when the KEM of its suite refuses its seed",
+			key:          append(pki.EncryptionKey{3}, make([]byte, 16)...),
+			wantContains: "encryption key: hpke: invalid hybrid KEM secret length",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			suite, priv, err := tt.key.Open()
+			_, pubErr := tt.key.Public()
+			if tt.wantContains != "" {
+				s.ErrorContains(err, tt.wantContains)
+				s.ErrorContains(pubErr, tt.wantContains)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Require().NoError(pubErr)
+			s.Equal(byte(1), suite.ID)
+			seed, err := priv.Bytes()
+			s.Require().NoError(err)
+			s.True(bytes.Equal(enc[1:], seed))
 		})
 	}
 }
@@ -444,8 +553,9 @@ func (s *EncryptionPublicTestSuite) TestFingerprint() {
 				s.Empty(m.EncryptionPublicKey())
 				s.Nil(m.EncryptionKey())
 				s.Equal(pki.FingerprintOf(m.PublicKey()), m.Fingerprint())
-				_, err := fs.Stat("/keys/agent.ekey")
+				_, err := fs.Stat("/keys/agent.kkey")
 				s.ErrorIs(err, os.ErrNotExist)
+				s.True(strings.HasPrefix(m.Fingerprint(), "SHA256:"))
 			},
 		},
 	}

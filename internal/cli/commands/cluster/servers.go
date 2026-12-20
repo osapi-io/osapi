@@ -141,7 +141,7 @@ var (
 		filepath.Join(config.NATSTLSDir(install.NATSKeyDir), "nats.key"),
 	}
 	natsTrusts    = config.NATSControllerKey(install.NATSKeyDir)
-	controllerKey = filepath.Join(install.ControllerKeyDir, "controller.key")
+	controllerKey = filepath.Join(install.ControllerKeyDir, "controller.skey")
 )
 
 // checkKeys refuses f when a host of shells has the keys of NATS or of the

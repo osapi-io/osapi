@@ -193,7 +193,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		ctl := pki.New(s.fs, "/ctl", "controller")
 		s.Require().NoError(ctl.LoadOrGenerate(context.Background()))
 		s.Equal(ctl.Fingerprint(), keys["controller"].Fingerprint)
-		s.Equal("/ctl/controller.key", keys["controller"].File)
+		s.Equal("/ctl/controller.skey", keys["controller"].File)
 		agt := pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey())
 		s.Require().NoError(agt.LoadOrGenerate(context.Background()))
 		s.Equal(
@@ -224,8 +224,8 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Require().NoError(s.fs.MkdirAll("/ctl", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/ctl/controller.pub", []byte("x"), 0o644))
 		s.Require().NoError(s.fs.MkdirAll("/agt", 0o700))
-		s.Require().NoError(s.fs.WriteFile("/agt/agent.key", []byte("x"), 0o600))
-		s.Require().NoError(s.fs.WriteFile("/agt/agent.ekey", []byte("x"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.skey", []byte("x"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.kkey", []byte("x"), 0o600))
 		s.Require().NoError(s.fs.WriteFile("/agt/agent.epub", []byte("not a key"), 0o640))
 		s.Require().NoError(s.fs.MkdirAll("/nats", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/nats/js.key", []byte("  \n"), 0o600))
@@ -235,7 +235,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		d.LookupEnv = func(string) (string, bool) { return "", false }
 		keys := byName(pkikey.Keys(d))
 		s.Equal(
-			"unreadable: half a key pair: /ctl/controller.key is not there",
+			"unreadable: half a key pair: /ctl/controller.skey is not there",
 			keys["controller"].State,
 		)
 		s.Equal("unreadable: half a key pair: /agt/agent.pub is not there", keys["agent"].State)
@@ -247,7 +247,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 	s.Run("a private encryption key with no public file says that the agent writes it", func() {
 		s.Require().NoError(s.fs.MkdirAll("/agt", 0o700))
-		s.Require().NoError(s.fs.WriteFile("/agt/agent.ekey", []byte("x"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/agt/agent.kkey", []byte("x"), 0o600))
 		keys := byName(pkikey.Keys(s.deps()))
 		s.Equal(
 			"unreadable: /agt/agent.epub is not there: the agent writes it at its start",
@@ -262,7 +262,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			_, err := pkikey.Create(context.Background(), d, pkikey.CreateInput{Name: n})
 			s.Require().NoError(err)
 		}
-		d.FS = denied(s.fs, "/nats/js.key", "/agt/agent.ekey")
+		d.FS = denied(s.fs, "/nats/js.key", "/agt/agent.kkey")
 		got, err := pkikey.List(context.Background(), d, pkikey.ListInput{})
 		s.Require().NoError(err)
 		keys := byName(got.Items)
@@ -284,9 +284,9 @@ func (s *MethodsPublicTestSuite) TestList() {
 
 	s.Run("a public key that is not PEM, or a file that cannot be read", func() {
 		s.Require().NoError(s.fs.MkdirAll("/ctl", 0o700))
-		s.Require().NoError(s.fs.WriteFile("/ctl/controller.key", []byte("x"), 0o600))
+		s.Require().NoError(s.fs.WriteFile("/ctl/controller.skey", []byte("x"), 0o600))
 		s.Require().NoError(s.fs.WriteFile("/ctl/controller.pub", []byte("x"), 0o644))
-		s.Require().NoError(s.fs.MkdirAll("/agt/agent.key", 0o700))
+		s.Require().NoError(s.fs.MkdirAll("/agt/agent.skey", 0o700))
 		s.Require().NoError(s.fs.WriteFile("/agt/agent.pub", []byte("x"), 0o644))
 		keys := byName(pkikey.Keys(s.deps()))
 		s.Contains(keys["controller"].State, "unreadable: /ctl/controller.pub: ")
@@ -473,7 +473,7 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 			setup: func(*pkikey.Deps) {
 				s.Require().
 					NoError(pki.New(s.fs, "/agt", "agent").LoadOrGenerate(context.Background()))
-				s.Require().NoError(s.fs.WriteFile("/agt/agent.key", []byte("not PEM"), 0o600))
+				s.Require().NoError(s.fs.WriteFile("/agt/agent.skey", []byte("not PEM"), 0o600))
 			},
 			wantErr: "make the agent key in /agt: ",
 		},
@@ -614,8 +614,8 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 					NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 				d.RotateAgent = func(context.Context) (string, error) {
 					s.Require().NoError(s.fs.Remove("/agt/agent.pub"))
-					s.Require().NoError(s.fs.Remove("/agt/agent.key"))
-					s.Require().NoError(s.fs.Remove("/agt/agent.ekey"))
+					s.Require().NoError(s.fs.Remove("/agt/agent.skey"))
+					s.Require().NoError(s.fs.Remove("/agt/agent.kkey"))
 					s.Require().
 						NoError(pki.New(s.fs, "/agt", "agent", pki.WithEncryptionKey()).LoadOrGenerate(context.Background()))
 

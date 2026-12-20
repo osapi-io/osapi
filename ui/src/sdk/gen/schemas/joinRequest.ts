@@ -6,10 +6,7 @@
  */
 
 export interface JoinRequest {
-  /**
-     * The agent's public P-256 encryption key: base64url, with no padding, of the 65-byte uncompressed point.
-     * @maxLength 128
-     */
+  /** The agent's public encryption key: base64url, with no padding, of its suite ID and the key. The suite gives its size: 1,250 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite. */
   encryption_key: string;
   /**
      * The hostname of the host.
@@ -23,15 +20,9 @@ export interface JoinRequest {
      * @maxLength 255
      */
   machine_id: string;
-  /**
-     * The agent's Ed25519 signing key, in base64.
-     * @maxLength 128
-     */
+  /** The agent's public signing key, with its suite ID, in base64. The suite gives its size: 1,985 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite. */
   public_key: string;
-  /**
-     * The signature of the request by the signing key, in base64.
-     * @maxLength 256
-     */
+  /** The signature of the request by the signing key, with its suite ID, in base64. The suite gives its size: 3,374 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite. */
   signature: string;
   /**
      * The join token, osapi_jt_<id>.<secret>, from osapi controller join token create. A secret: a reference, secret://<vault>/<key>, or the value.

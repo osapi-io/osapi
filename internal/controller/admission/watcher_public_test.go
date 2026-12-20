@@ -22,7 +22,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -58,7 +57,7 @@ type WatcherPublicTestSuite struct {
 	mockPKI   *admissionMocks.MockPKIProvider
 	watcher   *admission.Watcher
 	fixedTime time.Time
-	pubKey    ed25519.PublicKey
+	pubKey    pki.PublicKey
 }
 
 func (s *WatcherPublicTestSuite) SetupTest() {
@@ -68,7 +67,7 @@ func (s *WatcherPublicTestSuite) SetupTest() {
 	s.mockKV = admissionMocks.NewMockKVStore(s.mockCtrl)
 	s.mockPKI = admissionMocks.NewMockPKIProvider(s.mockCtrl)
 	s.fixedTime = time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
-	s.pubKey = make(ed25519.PublicKey, ed25519.PublicKeySize)
+	s.pubKey = testPublicKey
 
 	admission.SetNowFn(func() time.Time { return s.fixedTime })
 
@@ -1150,8 +1149,16 @@ func (s *WatcherPublicTestSuite) TestKVPrefix() {
 	}
 }
 
-// testEncryptionKey is a public P-256 key in pki.EncryptionKeyEncoding.
-const testEncryptionKey = "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs"
+// testEncryptionKey is a public encryption key in pki.EncryptionKeyEncoding.
+var testEncryptionKey = encryptionKey()
+
+// testPublicKey is a public signing key, such as the controller's.
+var testPublicKey = func() pki.PublicKey {
+	//nolint:errcheck // a key from crypto/rand does not fail
+	pub, _, _ := pki.GenerateKey()
+
+	return pub
+}()
 
 // The public keys of four example NATS users. Their seeds are 32 bytes of 0, 1,
 // 2 and 3.

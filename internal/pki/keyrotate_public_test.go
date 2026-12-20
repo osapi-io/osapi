@@ -22,8 +22,6 @@ package pki_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"errors"
 	"os"
 	"strings"
@@ -139,11 +137,11 @@ func (s *KeyRotatePublicTestSuite) TestLoad() {
 			name: "the private key is not a key",
 			fs: func() avfs.VFS {
 				fs, _ := made(s)
-				s.Require().NoError(fs.WriteFile("/keys/agent.key", []byte("no"), 0o600))
+				s.Require().NoError(fs.WriteFile("/keys/agent.skey", []byte("no"), 0o600))
 
 				return fs
 			},
-			wantErr: "decode private key PEM",
+			wantErr: "decode /keys/agent.skey: private key: unknown suite ID 110",
 		},
 		{
 			name: "the private key is not the pair of the public key",
@@ -162,12 +160,12 @@ func (s *KeyRotatePublicTestSuite) TestLoad() {
 			name: "the encryption key is not a key",
 			fs: func() avfs.VFS {
 				fs, _ := made(s, pki.WithEncryptionKey())
-				s.Require().NoError(fs.WriteFile("/keys/agent.ekey", []byte("no"), 0o600))
+				s.Require().NoError(fs.WriteFile("/keys/agent.kkey", []byte("no"), 0o600))
 
 				return fs
 			},
 			opts:    []pki.Option{pki.WithEncryptionKey()},
-			wantErr: "decode encryption key /keys/agent.ekey",
+			wantErr: "decode encryption key /keys/agent.kkey",
 		},
 	}
 	for _, tt := range tests {
@@ -228,9 +226,9 @@ func (s *KeyRotatePublicTestSuite) TestReload() {
 			name: "the keys are halfway through the renames of a rotation",
 			change: func(fs avfs.VFS) {
 				otherFS, _ := made(s)
-				priv, err := otherFS.ReadFile("/keys/agent.key")
+				priv, err := otherFS.ReadFile("/keys/agent.skey")
 				s.Require().NoError(err)
-				s.Require().NoError(fs.WriteFile("/keys/agent.key", priv, 0o600))
+				s.Require().NoError(fs.WriteFile("/keys/agent.skey", priv, 0o600))
 			},
 			opts:    []pki.Option{pki.WithEncryptionKey()},
 			wantErr: "is not the pair of",
@@ -284,9 +282,9 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 		},
 		{
 			name:    "the new keys cannot be read or written",
-			fs:      func(fs avfs.VFS) avfs.VFS { return failing(fs, avfs.FnOpenFile, ".next.key") },
+			fs:      func(fs avfs.VFS) avfs.VFS { return failing(fs, avfs.FnOpenFile, ".next.skey") },
 			opt:     pki.WithEncryptionKey(),
-			wantErr: "/keys/agent.next.key",
+			wantErr: "/keys/agent.next.skey",
 		},
 	}
 	for _, tt := range tests {
@@ -305,10 +303,10 @@ func (s *KeyRotatePublicTestSuite) TestNext() {
 			again, err := m.Next(context.Background())
 			s.Require().NoError(err)
 			s.Equal(next.Fingerprint(), again.Fingerprint())
-			key, err := fs.Stat("/keys/agent.next.key")
+			key, err := fs.Stat("/keys/agent.next.skey")
 			s.Require().NoError(err)
 			s.Equal(tt.wantMode, key.Mode().Perm())
-			_, err = fs.Stat("/keys/agent.next.ekey")
+			_, err = fs.Stat("/keys/agent.next.kkey")
 			s.Equal(tt.wantEncryption, err == nil)
 		})
 	}
@@ -326,8 +324,8 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 		{
 			name:    "a key cannot be moved",
 			fn:      avfs.FnRename,
-			fail:    ".next.ekey",
-			wantErr: "move /keys/agent.next.ekey to /keys/agent.ekey",
+			fail:    ".next.kkey",
+			wantErr: "move /keys/agent.next.kkey to /keys/agent.kkey",
 		},
 		{
 			name:    "the public encryption key cannot be written",
@@ -366,7 +364,7 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			loaded := pki.New(base, "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(loaded.Load())
 			s.Equal(next.Fingerprint(), loaded.Fingerprint())
-			_, err = base.Stat("/keys/agent.next.key")
+			_, err = base.Stat("/keys/agent.next.skey")
 			s.Error(err)
 			// Only KeepReplaced keeps the old public key.
 			_, err = base.Stat("/keys/agent.replaced.pub")
@@ -498,8 +496,8 @@ func (s *KeyRotatePublicTestSuite) TestForgetReplaced() {
 
 func (s *KeyRotatePublicTestSuite) TestResume() {
 	moves := [][2]string{
-		{"/keys/agent.next.ekey", "/keys/agent.ekey"},
-		{"/keys/agent.next.key", "/keys/agent.key"},
+		{"/keys/agent.next.kkey", "/keys/agent.kkey"},
+		{"/keys/agent.next.skey", "/keys/agent.skey"},
 		{"/keys/agent.next.pub", "/keys/agent.pub"},
 	}
 	tests := []struct {
@@ -526,7 +524,7 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 		},
 		{
 			name:    "a next key that is gone after one that is not is not a Promote",
-			removed: "/keys/agent.next.key",
+			removed: "/keys/agent.next.skey",
 		},
 		{
 			name:  "keys that are not the pair of the next key",
@@ -535,11 +533,11 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 		},
 		{
 			name: "a key that does not read",
-			fail: avfs.FnStat, wantErr: "read key /keys/agent.next.ekey",
+			fail: avfs.FnStat, wantErr: "read key /keys/agent.next.kkey",
 		},
 		{
 			name:  "a private key whose file does not read",
-			moved: []int{0}, fail: avfs.FnReadFile, suffix: "agent.next.key",
+			moved: []int{0}, fail: avfs.FnReadFile, suffix: "agent.next.skey",
 			wantErr: "are not the pair of the next key",
 		},
 		{
@@ -555,12 +553,12 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 		{
 			name:  "a key that does not move",
 			moved: []int{0}, fail: avfs.FnRename,
-			wantErr: "move /keys/agent.next.key to /keys/agent.key",
+			wantErr: "move /keys/agent.next.skey to /keys/agent.skey",
 		},
 		{
 			name:  "keys that do not load after the moves",
-			moved: []int{0}, fail: avfs.FnReadFile, suffix: "/agent.ekey",
-			wantErr: "read key /keys/agent.ekey",
+			moved: []int{0}, fail: avfs.FnReadFile, suffix: "/agent.kkey",
+			wantErr: "read key /keys/agent.kkey",
 		},
 	}
 	for _, tt := range tests {
@@ -582,7 +580,7 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 				s.Require().NoError(base.WriteFile(tt.garbage, []byte("nope"), 0o600))
 			}
 			if tt.other {
-				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				want = pub
 			}
@@ -619,8 +617,8 @@ func (s *KeyRotatePublicTestSuite) TestResume() {
 
 func (s *KeyRotatePublicTestSuite) TestResumeNext() {
 	moves := [][2]string{
-		{"/keys/agent.next.ekey", "/keys/agent.ekey"},
-		{"/keys/agent.next.key", "/keys/agent.key"},
+		{"/keys/agent.next.kkey", "/keys/agent.kkey"},
+		{"/keys/agent.next.skey", "/keys/agent.skey"},
 		{"/keys/agent.next.pub", "/keys/agent.pub"},
 	}
 	tests := []struct {
@@ -696,14 +694,14 @@ func (s *KeyRotatePublicTestSuite) TestDrop() {
 		wantErr string
 	}{
 		{name: "removes the keys"},
-		{name: "a key cannot be removed", fail: true, wantErr: "remove /keys/agent.next.key"},
+		{name: "a key cannot be removed", fail: true, wantErr: "remove /keys/agent.next.skey"},
 	}
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			base, _ := made(s, pki.WithEncryptionKey())
 			fs := base
 			if tt.fail {
-				fs = failing(base, avfs.FnRemove, ".next.key")
+				fs = failing(base, avfs.FnRemove, ".next.skey")
 			}
 			m := pki.New(fs, "/keys", "agent", pki.WithEncryptionKey())
 			s.Require().NoError(m.Load())

@@ -117,7 +117,7 @@ func sealedReply(
 	}
 	if r.NATS.Password != "" {
 		var err error
-		r.NATS.Password, r.NATS.PasswordFrom, r.NATS.PasswordKey, err = seal.One(
+		r.NATS.Password, r.NATS.PasswordKey, err = seal.One(
 			pki.JoinPasswordID(req.MachineID), req.EncryptionKey, secret.Value(r.NATS.Password))
 		if err != nil {
 			return nil, err

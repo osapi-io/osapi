@@ -64,8 +64,8 @@ type CertFollowerPublicTestSuite struct {
 	dir              string
 	current, curKey  []byte
 	next, nextKey    []byte
-	pub              ed25519.PublicKey
-	priv             ed25519.PrivateKey
+	pub              pki.PublicKey
+	priv             pki.PrivateKey
 	store            map[string][]byte
 	putErr           error
 	entries          []audit.Entry
@@ -84,7 +84,7 @@ func (s *CertFollowerPublicTestSuite) SetupSubTest() {
 	s.Require().NoError(err)
 	s.next, s.nextKey, err = config.NewSelfSigned()
 	s.Require().NoError(err)
-	s.pub, s.priv, err = ed25519.GenerateKey(rand.Reader)
+	s.pub, s.priv, err = pki.GenerateKey()
 	s.Require().NoError(err)
 	s.write("nats.crt", s.current)
 	s.write("nats.key", s.curKey)
@@ -173,7 +173,7 @@ func (s *CertFollowerPublicTestSuite) follower() server.CertFollower {
 		Log:    slog.New(slog.DiscardHandler),
 		KV:     kv,
 		Bucket: state,
-		Verify: func(data []byte, sig []byte) bool { return ed25519.Verify(s.pub, data, sig) },
+		Verify: func(data []byte, sig []byte) bool { return pki.Verified(s.pub, data, sig) },
 		TLS:    config.ServerTLS{Enabled: true},
 		Dir:    s.dir,
 		Pending: audit.Pending{
@@ -303,7 +303,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 		{
 			name: "a request that no controller key that NATS trusts signed makes nothing",
 			setup: func(*server.CertFollower) {
-				_, other, err := ed25519.GenerateKey(rand.Reader)
+				_, other, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				rec := request()
 				rec.Sign(other)

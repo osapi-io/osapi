@@ -23,7 +23,6 @@ package client
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -117,9 +117,8 @@ func (c *Client) openAgentConfig(
 			"the config of %s names the machine %q", machineID, s.MachineID)
 	}
 	if c.pkiSigner == nil || !slices.ContainsFunc(c.pkiSigner.StoredRecordKeys(),
-		func(key ed25519.PublicKey) bool {
-			return len(key) == ed25519.PublicKeySize &&
-				ed25519.Verify(key, s.payload(), s.Signature)
+		func(key pki.PublicKey) bool {
+			return pki.Verified(key, s.payload(), s.Signature)
 		}) {
 		return signedAgentConfig{}, fmt.Errorf(
 			"the config of %s is not signed by a key of the controller", machineID)
@@ -178,7 +177,7 @@ func (c *Client) signAgentConfigs(
 
 			continue
 		}
-		// An Ed25519 signature is the same each time, so the current key
+		// A signature of a suite is the same each time, so the current key
 		// signed a config whose signature does not change.
 		signature := c.pkiSigner.Sign(s.payload())
 		if bytes.Equal(signature, s.Signature) {

@@ -22,8 +22,6 @@ package agent_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -171,14 +169,14 @@ func (s *HandlerPublicTestSuite) TearDownTest() {
 // sealedJobs is a controller key pair, and an agent PKI manager with an
 // encryption key that the controller seals job keys to.
 type sealedJobs struct {
-	controllerPub  ed25519.PublicKey
-	controllerPriv ed25519.PrivateKey
+	controllerPub  pki.PublicKey
+	controllerPriv pki.PrivateKey
 	agentPKI       *pki.Manager
 }
 
 // newSealedJobs makes the keys of sealedJobs.
 func (s *HandlerPublicTestSuite) newSealedJobs() sealedJobs {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	m := pki.New(memfs.New(), "/tmp/pki", "agent", pki.WithEncryptionKey())
 	s.Require().NoError(m.LoadOrGenerate(context.Background()))
@@ -204,13 +202,12 @@ func (s *HandlerPublicTestSuite) sealedJobData(
 			"type":        "network.ping.do",
 			"data":        map[string]any{"address": "1.1.1.1"},
 			"sealed_keys": map[string]string{"m-1": key},
-			"sealed_from": sealer.From(),
 		},
 	})
 	s.Require().NoError(err)
 	envelope, err := json.Marshal(job.SignedEnvelope{
 		Payload:     payload,
-		Signature:   ed25519.Sign(k.controllerPriv, payload),
+		Signature:   pki.Sign(k.controllerPriv, payload),
 		Fingerprint: "SHA256:ctrl",
 	})
 	s.Require().NoError(err)
@@ -246,7 +243,7 @@ func (s *HandlerPublicTestSuite) expectSealedJob(
 // enrolled gives the agent a PKI manager that has the controller's public
 // key.
 func (s *HandlerPublicTestSuite) enrolled(
-	controllerPub ed25519.PublicKey,
+	controllerPub pki.PublicKey,
 ) {
 	m := pki.New(memfs.New(), "/tmp/pki", "agent")
 	s.Require().NoError(m.LoadOrGenerate(context.Background()))
@@ -1559,7 +1556,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 			setupMocks: func() {
 				s.expectSealedJob(sealed, "sealed-none", types.AgentJobStatusFailed)
-				// An enrolled agent with no P-256 encryption key.
+				// An enrolled agent with no encryption key.
 				noXKey := pki.New(memfs.New(), "/tmp/pki", "agent")
 				s.Require().NoError(noXKey.LoadOrGenerate(context.Background()))
 				noXKey.SetControllerPublicKey(sealed.controllerPub)
@@ -1581,7 +1578,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				)
 				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
-					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
+					Signature:   pki.Sign(sealed.controllerPriv, payload),
 					Fingerprint: "SHA256:ctrl",
 				})
 				s.Require().NoError(err)
@@ -1650,7 +1647,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				)
 				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
-					Signature:   ed25519.Sign(sealed.controllerPriv, payload),
+					Signature:   pki.Sign(sealed.controllerPriv, payload),
 					Fingerprint: "SHA256:ctrl",
 				})
 				s.Require().NoError(err)
@@ -1873,7 +1870,7 @@ func (s *HandlerPublicTestSuite) TestExtractChanged() {
 
 func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 	// Generate a keypair for signing.
-	controllerPub, controllerPriv, err := ed25519.GenerateKey(rand.Reader)
+	controllerPub, controllerPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	tests := []struct {
@@ -1905,7 +1902,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			},
 			data: func() []byte {
 				payload := []byte(`{"id":"signed-test"}`)
-				sig := ed25519.Sign(controllerPriv, payload)
+				sig := pki.Sign(controllerPriv, payload)
 				envelope := job.SignedEnvelope{
 					Payload:     payload,
 					Signature:   sig,
@@ -1957,7 +1954,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			},
 			data: func() []byte {
 				payload := []byte(`{"id":"no-ctrl-key"}`)
-				sig := ed25519.Sign(controllerPriv, payload)
+				sig := pki.Sign(controllerPriv, payload)
 				envelope := job.SignedEnvelope{
 					Payload:     payload,
 					Signature:   sig,
@@ -2016,7 +2013,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 				// Simulate a rotation: controllerPub is now "previous",
 				// and a freshly generated key is current.
 				m.SetControllerPublicKey(controllerPub)
-				newPub, _, genErr := ed25519.GenerateKey(rand.Reader)
+				newPub, _, genErr := pki.GenerateKey()
 				s.Require().NoError(genErr)
 				m.RotateControllerKey(newPub)
 				return m
@@ -2024,7 +2021,7 @@ func (s *HandlerPublicTestSuite) TestUnwrapJobEnvelope() {
 			data: func() []byte {
 				payload := []byte(`{"id":"rotation-grace"}`)
 				// Signed with the now-previous key.
-				sig := ed25519.Sign(controllerPriv, payload)
+				sig := pki.Sign(controllerPriv, payload)
 				envelope := job.SignedEnvelope{
 					Payload:     payload,
 					Signature:   sig,
@@ -2338,7 +2335,6 @@ func (s *HandlerPublicTestSuite) TestOpenJob() {
 		return job.Request{
 			JobID:      "job-1",
 			SealedKeys: map[string]string{"m-1": key},
-			SealedFrom: sealer.From(),
 		}
 	}
 	// rotate moves new keys in place on disk, as osapi pki key rotate

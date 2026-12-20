@@ -22,7 +22,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -51,7 +50,7 @@ type KeyStoreAdapterPublicTestSuite struct {
 	mockPKI   *admissionMocks.MockPKIProvider
 	watcher   *admission.Watcher
 	fixedTime time.Time
-	pubKey    ed25519.PublicKey
+	pubKey    pki.PublicKey
 }
 
 func (s *KeyStoreAdapterPublicTestSuite) SetupTest() {
@@ -61,7 +60,7 @@ func (s *KeyStoreAdapterPublicTestSuite) SetupTest() {
 	s.mockKV = admissionMocks.NewMockKVStore(s.mockCtrl)
 	s.mockPKI = admissionMocks.NewMockPKIProvider(s.mockCtrl)
 	s.fixedTime = time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
-	s.pubKey = make(ed25519.PublicKey, ed25519.PublicKeySize)
+	s.pubKey = testPublicKey
 
 	s.watcher = admission.NewWatcher(
 		slog.Default(),
@@ -163,7 +162,7 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 					MachineID:     "machine-001",
 					Hostname:      "web-01",
 					PublicKey:     s.pubKey,
-					EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+					EncryptionKey: testEncryptionKey,
 					Fingerprint:   pki.FingerprintOf(s.pubKey),
 					AcceptedAt:    s.fixedTime,
 				}
@@ -180,9 +179,9 @@ func (s *KeyStoreAdapterPublicTestSuite) TestLookupAgentKey() {
 				s.Require().NoError(err)
 				s.Equal("machine-001", key.MachineID)
 				s.Equal("web-01", key.Hostname)
-				s.Equal(ed25519.PublicKey(s.pubKey), key.PublicKey)
+				s.Equal(pki.PublicKey(s.pubKey), key.PublicKey)
 				s.Equal(
-					"BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+					testEncryptionKey,
 					key.EncryptionKey,
 				)
 			},

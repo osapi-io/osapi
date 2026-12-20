@@ -22,7 +22,6 @@ package pki
 
 import (
 	"bytes"
-	"crypto/ed25519"
 )
 
 // JoinRequest is what an agent sends to POST /api/agent/join: the join
@@ -33,7 +32,7 @@ type JoinRequest struct {
 	Token         string
 	MachineID     string
 	Hostname      string
-	PublicKey     ed25519.PublicKey
+	PublicKey     PublicKey
 	EncryptionKey string
 	// NATSUserKey is the public key (U...) of the agent's own NATS user, for
 	// a join in operator mode: the controller mints a JWT for it. The seed
@@ -69,24 +68,23 @@ func (r JoinRequest) signed() []byte {
 
 // Sign signs r with priv, the private key of r.PublicKey.
 func (r *JoinRequest) Sign(
-	priv ed25519.PrivateKey,
+	priv PrivateKey,
 ) {
-	r.Signature = ed25519.Sign(priv, r.signed())
+	r.Signature = Sign(priv, r.signed())
 }
 
 // Verify reports whether r's signature is by the private key of
 // r.PublicKey.
 func (r JoinRequest) Verify() bool {
-	return len(r.PublicKey) == ed25519.PublicKeySize &&
-		ed25519.Verify(r.PublicKey, r.signed(), r.Signature)
+	return Verified(r.PublicKey, r.signed(), r.Signature)
 }
 
 // JoinReply is the controller's reply to a join over NATS: its public key,
 // and the NATS user that the agent connects with after the join. Error is
 // why the join did not admit, and the other fields are empty then.
 type JoinReply struct {
-	ControllerPublicKey ed25519.PublicKey `json:"controller_public_key,omitempty"`
-	NATS                JoinNATS          `json:"nats"`
+	ControllerPublicKey PublicKey `json:"controller_public_key,omitempty"`
+	NATS                JoinNATS  `json:"nats"`
 	// Labels are the labels of the join token, which the agent takes.
 	Labels map[string]string `json:"labels,omitempty"`
 	Error  string            `json:"error,omitempty"`
@@ -96,11 +94,9 @@ type JoinReply struct {
 type JoinNATS struct {
 	Username string `json:"username,omitempty"`
 	// Password is, in a reply, sealed to the encryption key of the join
-	// request, for JoinPasswordID of the machine. PasswordFrom and
-	// PasswordKey open it.
-	Password     string `json:"password,omitempty"`
-	PasswordFrom string `json:"password_from,omitempty"`
-	PasswordKey  string `json:"password_key,omitempty"`
+	// request, for JoinPasswordID of the machine. PasswordKey opens it.
+	Password    string `json:"password,omitempty"`
+	PasswordKey string `json:"password_key,omitempty"`
 	// JWT is, in operator mode, the user JWT of the agent's NATS user key.
 	JWT string `json:"jwt,omitempty"`
 	// Callout is, with a NATS server's auth callout, that the agent
