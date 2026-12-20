@@ -327,19 +327,18 @@ type runner struct {
 	def  *Definition
 	deps any
 
-	mu    sync.Mutex
-	q     *queue
+	mu sync.Mutex
+	q  *queue
+	// known is each key that a source put. It is false for a key that only the
+	// map of a source gave, which is not a key of a bucket.
 	known map[string]bool
 	// fresh is each key of known that a watch put since its last
 	// reconcile: it is in its bucket, so the reconcile does not read it.
-	fresh map[string]bool
-	// forgotten is each key that a reconcile forgot, and whose handler put
-	// it in the queue again: its next reconcile reads it again too.
-	forgotten map[string]bool
-	paused    bool
-	gate      chan struct{}
-	lastRun   time.Time
-	lastErr   string
+	fresh   map[string]bool
+	paused  bool
+	gate    chan struct{}
+	lastRun time.Time
+	lastErr string
 	// retries is the count of failures of the last key since its last
 	// success.
 	retries int
@@ -474,7 +473,7 @@ func (r *runner) term(
 ) {
 	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
-	r.q, r.known, r.fresh, r.forgotten = q, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	r.q, r.known, r.fresh = q, map[string]bool{}, map[string]bool{}
 	r.mu.Unlock()
 	defer func() {
 		q.stop()
@@ -483,6 +482,7 @@ func (r *runner) term(
 		r.mu.Unlock()
 	}()
 
+	r.stored(ctx, q)
 	for _, src := range r.def.Sources {
 		if src.Bucket != "" {
 			go r.watch(ctx, q, r.m.cfg.Buckets[src.Bucket], src.Pattern, src.Keys)
@@ -506,6 +506,26 @@ func (r *runner) term(
 	r.writeStatus(ctx, leader)
 	go r.every(ctx, r.m.renew, func() { r.writeStatus(ctx, leader) })
 	wg.Wait()
+}
+
+// stored puts the key of each stored result in q: a key that went while no
+// controller ran the reconciler is in no watch, and its reconcile removes its
+// result. A read that fails keeps the results until the next start.
+func (r *runner) stored(
+	ctx context.Context,
+	q *queue,
+) {
+	if r.m.local() {
+		return
+	}
+	results, err := r.m.results(ctx, keyResult+r.def.Name+r.own()+".>")
+	if err != nil {
+		r.m.cfg.Log.Warn("read the stored results of a reconciler",
+			slog.String("name", r.def.Name), slog.String("error", err.Error()))
+	}
+	for _, res := range results {
+		q.add(res.Key)
+	}
 }
 
 // every runs fn at each interval until ctx ends.
@@ -582,7 +602,9 @@ func (r *runner) drain(
 			for _, k := range queued {
 				switch {
 				case put && keys != nil:
-					r.known[k] = true
+					if _, ok := r.known[k]; !ok {
+						r.known[k] = false
+					}
 				case put:
 					r.known[k] = true
 					r.fresh[k] = true
@@ -602,9 +624,7 @@ func (r *runner) drain(
 }
 
 // requeue puts each key that the sources of the reconciler saw in q, and
-// Tick for a reconciler with an Every or a Once source. It holds the lock of the keys
-// while it puts them, so a reconcile that forgets a key sees whether this
-// put it in the queue.
+// Tick for a reconciler with an Every or a Once source.
 func (r *runner) requeue(
 	q *queue,
 ) {
@@ -664,8 +684,9 @@ func (r *runner) reconcile(
 		attribute.String("osapi.reconciler.key", key))
 	defer r.begin(key)()
 	r.mu.Lock()
-	known, fresh, forgotten := r.known[key], r.fresh[key], r.forgotten[key]
+	fresh := r.fresh[key]
 	delete(r.fresh, key)
+	_, known := r.known[key]
 	r.mu.Unlock()
 	var err error
 	//nolint:errcheck // End returns err, which the status has
@@ -676,6 +697,14 @@ func (r *runner) reconcile(
 		// The lease ended or the controller stops: the next holder runs
 		// the key again.
 		return
+	}
+	if !known && key != Tick && errors.Is(err, jetstream.ErrInvalidKey) {
+		// A person ran a key that no bucket can hold. Each run of it fails, so
+		// it ends here: no run comes after it, and it has no result.
+		r.m.cfg.Log.Warn("a reconcile ran a key that no bucket can hold",
+			slog.String("name", r.def.Name), slog.String("key", key),
+			slog.String("error", err.Error()))
+		res, err = Result{Forget: true}, nil
 	}
 	out := KeyResult{Key: key, Host: r.m.cfg.Host, Note: res.Note, Time: r.m.now().UTC()}
 	switch {
@@ -708,21 +737,13 @@ func (r *runner) reconcile(
 	r.mu.Lock()
 	r.lastRun, r.lastErr, r.retries = out.Time, out.Error, out.Retries
 	r.mu.Unlock()
-	// A key whose TTL ended leaves no delete marker, so the watch does not
-	// forget it: the reconcile that finds it gone forgets it, and removes
-	// its result, so the resync does not run it and its result does not
-	// stay. A run that the handler put in the queue again reads it again.
-	// A key that the handler forgot goes in the same way.
-	if err == nil && (res.Forget || (known || forgotten) && !fresh && r.gone(ctx, key)) {
-		r.forget(ctx, q, key)
+	// The result of a key ends with the key: with a delete marker, with a TTL
+	// that ended, which leaves no marker, and with a Forget of the handler. A
+	// run that the handler asked for after that writes no result either.
+	if err == nil && (res.Forget || !fresh && r.gone(ctx, key)) {
+		r.forget(ctx, key)
 
 		return
-	}
-	if err == nil && forgotten {
-		// The key is in its bucket again.
-		r.mu.Lock()
-		delete(r.forgotten, key)
-		r.mu.Unlock()
 	}
 	if r.m.local() {
 		return
@@ -759,14 +780,20 @@ func (r *runner) handle(
 	return res, fmt.Errorf("%w of %s: %w", ErrDeadline, r.def.Deadline, err)
 }
 
-// gone is whether key, which a watch put, is in none of the buckets that
-// the reconciler watches with no map of keys. A read that fails is not
-// gone. A key that a map gave is not a key of a bucket, so it is never
-// gone: its reconcile decides.
+// gone is whether key is in none of the buckets that the reconciler watches
+// with no map of keys. A read that fails is not gone. Tick, and a key that a map
+// gave, are not keys of a bucket, so they are never gone: the handler decides.
 func (r *runner) gone(
 	ctx context.Context,
 	key string,
 ) bool {
+	r.mu.Lock()
+	watched, known := r.known[key]
+	r.mu.Unlock()
+	clock := func(src Source) bool { return src.Bucket == "" }
+	if known && !watched || key == Tick && slices.ContainsFunc(r.def.Sources, clock) {
+		return false
+	}
 	read := false
 	for _, src := range r.def.Sources {
 		if src.Bucket == "" || src.Keys != nil {
@@ -774,7 +801,8 @@ func (r *runner) gone(
 		}
 		read = true
 		_, err := r.m.cfg.KV.KVGet(ctx, r.m.cfg.Buckets[src.Bucket], key)
-		if !errors.Is(err, jetstream.ErrKeyNotFound) {
+		// A person can run a key that no bucket can hold.
+		if !errors.Is(err, jetstream.ErrKeyNotFound) && !errors.Is(err, jetstream.ErrInvalidKey) {
 			return false
 		}
 	}
@@ -783,22 +811,14 @@ func (r *runner) gone(
 }
 
 // forget drops key from the keys that the reconciler saw, unless a watch put
-// it again, and removes its result. A key that runs again, as its handler
-// asked or as a resync put it in q while it ran, stays forgotten until a
-// reconcile finds it in its bucket, or ends with no run after it.
+// it again, and removes its result.
 func (r *runner) forget(
 	ctx context.Context,
-	q *queue,
 	key string,
 ) {
 	r.mu.Lock()
 	if !r.fresh[key] {
 		delete(r.known, key)
-	}
-	if q.scheduled(key) {
-		r.forgotten[key] = true
-	} else {
-		delete(r.forgotten, key)
 	}
 	r.mu.Unlock()
 	if r.m.local() {

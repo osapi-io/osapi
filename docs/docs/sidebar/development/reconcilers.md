@@ -64,13 +64,15 @@ state, and fixes the difference. Its result tells the framework what to do next:
 A handler must be safe to run again with the same key. The resync runs each key
 again, and a key can change while the handler runs.
 
-A key of a watched bucket whose TTL ended leaves no delete marker. The handler
-runs for it as for each other key. When the reconcile ends with no error and the
-key is in no watched bucket, the framework forgets the key and removes its
-result. Thus the resync does not run the key again, and its result does not
-stay. A run that the handler puts in the queue again, or that a resync put in
-the queue while the key ran, also reads the key, and writes no result while the
-key is gone.
+The result of a key ends with the key. The handler runs for a key that a delete
+or a TTL removed, as for each other key. When the reconcile ends with no error
+and the key is in no watched bucket, the framework forgets the key and removes
+its result. Thus the resync does not run the key again. A read that fails keeps
+the key. A run that the handler asks for after that also reads the key, and
+writes no result while the key is gone. The start of a reconciler also runs the
+key of each stored result, for a key that went while no process ran it. A person
+can run a key that no bucket can hold, such as a key with a space. Its reconcile
+can fail, but it has no result and does not run again.
 
 A watch with `WatchKeys` maps each key that changes to other keys, such as the
 key `spec` of the Cluster spec to the machine ID of each host that the spec

@@ -1088,7 +1088,7 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
-			name: "when a key is deleted, the reconciler reconciles it and forgets it",
+			name: "when a key is deleted, the reconciler reconciles it, forgets it and removes its result",
 			validateFunc: func(nc *natsclient.Client) {
 				c := &calls{}
 				_, err := nc.KVPut(
@@ -1111,7 +1111,9 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					),
 				)
 				s.Eventually(
-					func() bool { return c.count("agents.web-01") == 1 },
+					func() bool {
+						return outcomes(m, "web")["agents.web-01"] == reconciler.OutcomeDone
+					},
 					wait,
 					10*time.Millisecond,
 				)
@@ -1120,7 +1122,40 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					NoError(nc.KVDelete(context.Background(), registryBucket, "agents.web-01"))
 
 				s.Eventually(func() bool {
-					return c.count("agents.web-01") == 2 && statusOf(m, "web").Keys == 0
+					return c.count("agents.web-01") == 2 && statusOf(m, "web").Keys == 0 &&
+						len(outcomes(m, "web")) == 0
+				}, wait, 10*time.Millisecond)
+			},
+		},
+		{
+			name: "when a key went while no controller ran, the start reconciles it and removes its result",
+			validateFunc: func(nc *natsclient.Client) {
+				for key, result := range map[string]string{
+					"result.web.agents.web-01": `{"key":"agents.web-01","outcome":"done"}`,
+					"result.web.agents.web-02": `{"key":"agents.web-02","outcome":"done"}`,
+					"result.web.agents.web-03": `not a result`,
+				} {
+					_, err := nc.KVPut(context.Background(), reconcileBucket, key, []byte(result))
+					s.Require().NoError(err)
+				}
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				c := &calls{}
+
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c,
+						reconciler.Watch(reconciler.BucketRegistry, "agents.>")))
+
+				s.Eventually(func() bool {
+					got := outcomes(m, "web")
+
+					return c.count("agents.web-02") == 1 && len(got) == 1 &&
+						got["agents.web-01"] == reconciler.OutcomeDone
 				}, wait, 10*time.Millisecond)
 			},
 		},
