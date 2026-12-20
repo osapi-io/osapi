@@ -34,6 +34,7 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"github.com/osapi-io/osapi/internal/cli/reference"
+	"github.com/osapi-io/osapi/internal/cli/termtext"
 	"github.com/osapi-io/osapi/internal/jsontag"
 )
 
@@ -324,6 +325,7 @@ func (c Column) format(
 ) string {
 	n, isNumber := v.(float64)
 	s, isString := v.(string)
+	s = termtext.Clean(s)
 	switch {
 	case c.Render == RenderBytes && isNumber:
 		return p.Bytes(int64(n))
@@ -422,7 +424,8 @@ func isItems(
 // scalar is the text of a value with no render tag: a bool is yes or no, a
 // whole number has no decimals, a list of values is joined with commas, an
 // object of values is its key:value pairs, and a list or object with more
-// in it is a count, which --json prints all of.
+// in it is a count, which --json prints all of. A control character in a
+// text shows as its escape.
 func scalar(
 	v any,
 ) string {
@@ -460,12 +463,12 @@ func scalar(
 		sort.Strings(keys)
 		parts := make([]string, 0, len(keys))
 		for _, k := range keys {
-			parts = append(parts, k+":"+scalar(t[k]))
+			parts = append(parts, termtext.Clean(k)+":"+scalar(t[k]))
 		}
 
 		return strings.Join(parts, ", ")
 	default:
-		return fmt.Sprint(t)
+		return termtext.Clean(fmt.Sprint(t))
 	}
 }
 
@@ -1071,7 +1074,7 @@ func free(
 	sort.Strings(keys)
 	pairs := make([]string, 0, 2*len(keys))
 	for _, k := range keys {
-		pairs = append(pairs, k, scalar(obj[k]))
+		pairs = append(pairs, termtext.Clean(k), scalar(obj[k]))
 	}
 	p.KV(pairs...)
 }

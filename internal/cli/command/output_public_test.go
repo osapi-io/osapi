@@ -363,6 +363,20 @@ func (s *OutputPublicTestSuite) TestOutput() {
 			want:   "# Zzderive\nOn: yes\nCount: 2\nTags: a\nEnv: a:b\nName: x\n# Meta\nk: v\n",
 		},
 		{
+			name:   "when a text has a control character, it shows as its escape",
+			method: "values",
+			answer: `{"tags":["a\u001b[2J"],"meta":{"k\u001b":"v\u009b"},"env":{"a":"\u001b]52;c;aGk=\u0007"}}`,
+			want: "# Zzderive\nTags: a\\x1b[2J\nEnv: a:\\x1b]52;c;aGk=\\x07\n" +
+				"# Meta\nk\\x1b: v\\x9b\n",
+		},
+		{
+			name:   "when --json is given, a control character does not change",
+			method: "values",
+			answer: `{"name":"a\u001b[2J"}`,
+			json:   true,
+			want:   `{"name":"a\u001b[2J"}`,
+		},
+		{
 			name:   "when the output is not an object or a list, it has only its heading",
 			method: "map",
 			answer: `{"a":"b"}`,
@@ -592,6 +606,18 @@ func (s *OutputPublicTestSuite) TestFormat() {
 		{"an object of values", "plain", map[string]any{"b": "2", "a": "1"}, "a:1, b:2"},
 		{"an object of objects", "plain", map[string]any{"a": map[string]any{}}, "1 field"},
 		{"another value", "plain", "text", "text"},
+		{"a value with an ESC", "plain", "a\x1bb", `a\x1bb`},
+		{"a value with an OSC 52", "plain", "\x1b]52;c;aGk=\a", `\x1b]52;c;aGk=\x07`},
+		{"a value with a newline and a tab", "plain", "a\n\tb", "a\n\tb"},
+		{"a status with a C1 character", "status", "ok\u009b2J", `<ok\x9b2J>`},
+		{"a cut value with a CSI", "short", "\x1b[2J", `\x1...`},
+		{"a list with a CSI", "plain", []any{"a\x1b[2J", "b"}, `a\x1b[2J, b`},
+		{
+			"an object with an ESC in a key and a value",
+			"plain",
+			map[string]any{"k\x1b": "v\x1b"},
+			`k\x1b:v\x1b`,
+		},
 	}
 
 	for _, tc := range tests {
