@@ -208,18 +208,14 @@ func (c Config) Problems() []string {
 	)
 }
 
-// KeyProblems are the rules that the config of role breaks: a key that is
-// not of the component, a key of a list or a map, a key of hostKeys, a
-// secret that is not a reference, and a value that breaks the rule of its
-// key.
+// KeyProblems are the rules that the config of role breaks: the KeyProblem
+// of each key, a secret that is not a reference, and a value that breaks the
+// rule of its key.
 func KeyProblems(
 	role HostRole,
 	values map[string]string,
 ) []string {
-	keys := map[string]config.Key{}
-	for _, k := range config.Keys() {
-		keys[k.Name] = k
-	}
+	keys := keysByName()
 	names := make([]string, 0, len(values))
 	for n := range values {
 		names = append(names, n)
@@ -229,20 +225,12 @@ func KeyProblems(
 	v := validation.Instance()
 	for _, n := range names {
 		at := fmt.Sprintf("config.%s: %s", role, n)
-		k, ok := keys[n]
-		first, _, _ := strings.Cut(n, ".")
+		if why := keyProblem(role, n, keys); why != "" {
+			problems = append(problems, at+" "+why)
+			continue
+		}
+		k := keys[n]
 		switch {
-		case !ok:
-			problems = append(problems, at+" is no key of osapi: osapi config list has the keys")
-		case first != string(role) && first != "nats" && first != "telemetry":
-			problems = append(problems, at+" is not a key of the "+string(role))
-		case k.Type == "list" || k.Type == "map":
-			problems = append(problems, at+" holds a "+k.Type+", which the spec does not take")
-		case hostKey(n) != "":
-			problems = append(problems, at+" "+hostKey(n))
-		case k.Secret && !slices.Contains(resolved, n):
-			problems = append(problems, at+" is a secret, which a component resolves only in "+
-				strings.Join(resolved, ", "))
 		case k.Secret:
 			if !strings.HasPrefix(values[n], "secret://") {
 				problems = append(problems,
@@ -259,4 +247,49 @@ func KeyProblems(
 	}
 
 	return problems
+}
+
+// KeyProblem is why the config of role does not take the key name, or ""
+// when it takes it. It reads only the name, so a rule of a request has it.
+func KeyProblem(
+	role HostRole,
+	name string,
+) string {
+	return keyProblem(role, name, keysByName())
+}
+
+// keyProblem is KeyProblem with keys, the keys of osapi by their names: a
+// key that is not of the component, a key of a list or a map, a key of
+// hostKeys, and a secret that no component resolves.
+func keyProblem(
+	role HostRole,
+	name string,
+	keys map[string]config.Key,
+) string {
+	k, ok := keys[name]
+	first, _, _ := strings.Cut(name, ".")
+	switch {
+	case !ok:
+		return "is no key of osapi: osapi config list has the keys"
+	case first != string(role) && first != "nats" && first != "telemetry":
+		return "is not a key of the " + string(role)
+	case k.Type == "list" || k.Type == "map":
+		return "holds a " + k.Type + ", which the spec does not take"
+	case hostKey(name) != "":
+		return hostKey(name)
+	case k.Secret && !slices.Contains(resolved, name):
+		return "is a secret, which a component resolves only in " + strings.Join(resolved, ", ")
+	}
+
+	return ""
+}
+
+// keysByName are the keys of osapi by their names.
+func keysByName() map[string]config.Key {
+	keys := map[string]config.Key{}
+	for _, k := range config.Keys() {
+		keys[k.Name] = k
+	}
+
+	return keys
 }

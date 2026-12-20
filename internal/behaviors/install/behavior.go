@@ -33,6 +33,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -89,6 +90,21 @@ func manyKeys() map[string]string {
 	return keys
 }
 
+// configKey is the rule of a key of the config of role in update: the keys
+// that config.<role> of the Cluster spec takes. The step checks each value.
+func configKey(
+	role clusterspec.HostRole,
+) behavior.Option {
+	spec := "config." + string(role) + " of the Cluster spec"
+
+	return behavior.Validator(string(role)+"_config_key",
+		func(name string) bool { return clusterspec.KeyProblem(role, name) == "" },
+		rule.Describe("Each key is one that "+spec+" takes: a key of the "+string(role)+
+			" in osapi config list, and not a list, a map, a key that each host keeps or a "+
+			"secret that no component resolves."),
+		"is not a key that "+spec+" takes")
+}
+
 // Behavior is the install definition.
 var Behavior = behavior.Register(behavior.Define(
 	"install", "The install of osapi on a host",
@@ -110,6 +126,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"other files of nats-auth that the controller uses, and nats.crt."),
 		"is not a JSON object of controller.creds and the other files of NATS that the "+
 			"controller takes"),
+	configKey(clusterspec.RoleNATS),
+	configKey(clusterspec.RoleController),
+	configKey(clusterspec.RoleAgent),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
@@ -348,6 +367,18 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
 			AgentKeys: manyKeys(),
 		}, "max").
+		Fails("A key of NATS that osapi does not have", UpdateInput{
+			Components: []Part{NATS}, Binary: "/usr/local/bin/osapi", Managed: true,
+			NATSKeys: map[string]string{"nats.example": "x"},
+		}, "nats_config_key").
+		Fails("A key of the controller that each host keeps", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", Managed: true,
+			ControllerKeys: map[string]string{"controller.api.port": "8080"},
+		}, "controller_config_key").
+		Fails("A key of the controller in the keys of the agent", UpdateInput{
+			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
+			AgentKeys: map[string]string{"controller.api.port": "8080"},
+		}, "agent_config_key").
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",
 			Object: strings.Repeat("a", 256), SHA256: newSum,

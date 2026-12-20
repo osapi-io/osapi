@@ -1507,7 +1507,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		},
 		{
 			name: "when a key is of the NATS connection, a secret, another component or no " +
-				"key, it is ErrConfig, and the kept settings stay",
+				"key, the rule of a key refuses it, and the kept settings stay",
 			host: host{files: withConfig, ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: agent, Binary: bin, Managed: true,
@@ -1517,15 +1517,12 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, install.ErrConfig)
-				for _, want := range []string{
-					"agent.nats.client_name is a key of the NATS connection",
-					"agent.join is a secret",
-					"controller.api.port is not a key of the agent",
-					"agent.nope is no key of osapi",
+				for _, key := range []string{
+					"agent.nats.client_name", "agent.join", "controller.api.port", "agent.nope",
 				} {
-					s.ErrorContains(err, want)
+					s.ErrorContains(err, "agent_keys["+key+"]")
 				}
+				s.ErrorContains(err, "agent_config_key")
 				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
 			},
 		},
@@ -1591,8 +1588,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when a key of the spec cuts the agent from the cluster, it is ErrConfig, and the " +
-				"name of the host stays",
+			name: "when a key of the spec cuts the agent from the cluster, the rule of a key " +
+				"refuses it, and the name of the host stays",
 			host: host{
 				files: map[string]string{install.AgentConfig: "agent: {join: " +
 					"\"tls://nats.example.com:4222?token=t\", hostname: web-1}\n"},
@@ -1603,8 +1600,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				AgentKeys: map[string]string{"agent.hostname": "web"},
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, install.ErrConfig)
-				s.ErrorContains(err, "config.agent: agent.hostname is the name of one host")
+				s.ErrorContains(err, "agent_keys[agent.hostname]")
+				s.ErrorContains(err, "agent_config_key")
 				s.NotContains([]string(*got), "file.deploy:"+install.AgentConfig)
 			},
 		},
