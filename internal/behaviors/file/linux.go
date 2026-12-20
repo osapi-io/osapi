@@ -178,6 +178,7 @@ func (l *linux) Status(
 	}
 	switch {
 	case now.Dir:
+		// Only the host knows that the path is a directory now.
 		return Status{}, fmt.Errorf("%s: a directory, not a file: %w", path, behavior.ErrInvalid)
 	case record.PendingJob != "":
 		// A change that waits for the controller's confirm is not a drift:

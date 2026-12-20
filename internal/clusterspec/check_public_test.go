@@ -318,6 +318,40 @@ func (s *CheckPublicTestSuite) TestHostKeys() {
 	}
 }
 
+func (s *CheckPublicTestSuite) TestKeyProblem() {
+	tests := []struct {
+		name string
+		role clusterspec.HostRole
+		key  string
+		want string
+	}{
+		{
+			name: "when the key is of the role, it is taken",
+			role: clusterspec.RoleAgent, key: "agent.max_jobs", want: "",
+		},
+		{
+			name: "when the key is a resolved secret, it is taken",
+			role: clusterspec.RoleController, key: "controller.client.security.bearer_token",
+			want: "",
+		},
+		{
+			name: "when the key is of another role, it is refused",
+			role: clusterspec.RoleAgent, key: "controller.api.port",
+			want: "is not a key of the agent",
+		},
+		{
+			name: "when each host keeps the key, it is refused",
+			role: clusterspec.RoleAgent, key: "agent.hostname",
+			want: "is the name of one host: each agent would get the same one",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, clusterspec.KeyProblem(tc.role, tc.key))
+		})
+	}
+}
+
 func TestCheckPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(CheckPublicTestSuite))
 }

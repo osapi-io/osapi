@@ -474,6 +474,8 @@ func (r *run) upgrade(
 	if got := sumOf(data); got != in.SHA256 {
 		return fmt.Errorf("the binary of the upgrade has the SHA-256 %s, not %s", got, in.SHA256)
 	}
+	// Only the step has the bytes that it copies: the agent staged them after
+	// the rule install_object checked the object.
 	if why := BuildOf(r.l.buildInfo, data).Refusal(runtime.GOARCH); why != "" {
 		return fmt.Errorf("%w: the binary of the upgrade %s", behavior.ErrInvalid, why)
 	}
@@ -832,6 +834,8 @@ func (l *linux) managed(
 			NATS: {clusterspec.NATSURL, "nats.server.host"}, Controller: {joinURLs},
 		}[c]...)
 	}
+	// The rule of each key refuses a key first. The step checks the value of
+	// each key as root, as the rule of a value comes from its key.
 	if problems := clusterspec.KeyProblems(clusterspec.HostRole(c), keys); len(problems) > 0 {
 		return f, fmt.Errorf("%w: %s", ErrConfig, strings.Join(problems, "; "))
 	}

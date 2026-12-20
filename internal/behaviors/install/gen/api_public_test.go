@@ -768,6 +768,36 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a key of NATS that osapi does not have, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["nats"],"binary":"/usr/local/bin/osapi","managed":true,"nats_keys":{"nats.example":"x"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a key of the controller that each host keeps, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["controller"],"binary":"/usr/local/bin/osapi","managed":true,"controller_keys":{"controller.api.port":"8080"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a key of the controller in the keys of the agent, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","managed":true,"agent_keys":{"controller.api.port":"8080"}}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent an object name over 255 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,

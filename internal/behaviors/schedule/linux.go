@@ -278,6 +278,7 @@ func (d *linux) calendar(
 		return fmt.Errorf("systemd-analyze calendar: %w", err)
 	}
 	if result.ExitCode != 0 {
+		// Only systemd on the host knows each calendar that it takes.
 		return fmt.Errorf(
 			"calendar %q: systemd does not take it: %w",
 			calendar,
@@ -325,7 +326,8 @@ func (d *linux) command(
 // which a prefix of systemd such as - or + is not, a word that is only ;,
 // which starts a second command, a \, and a quote with no end, which
 // systemd does not load. The controller checks a raw object with it before
-// the job.
+// the job. The host checks each one again, after it renders a template with
+// its facts, which only the host has.
 func CheckCommand(
 	line string,
 ) error {
