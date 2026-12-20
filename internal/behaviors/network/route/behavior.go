@@ -116,13 +116,19 @@ func osapi0Keyfile(
 
 // osapi0Host is a host with osapi0, which netplan does not manage, so
 // netplan status does not list it. On NetworkManager, osapi made it, so it
-// has a profile of osapi.
+// has a profile of osapi. It has the addresses that the integration tests
+// give it, whose networks have the gateways of the examples.
 var osapi0Host = []behavior.HostOption{
 	behavior.Exists("/sys/class/net/osapi0/ifindex", "3"),
 	behavior.Exists("/sys/class/net/osapi0/flags", "0x82"),
+	behavior.Prints("ip -o addr show", "3: osapi0    inet 198.51.100.5/24 scope global osapi0\n"+
+		"3: osapi0    inet6 2001:db8::5/64 scope global\n"),
 	behavior.Prints("netplan status --format json", `{"lo":{"type":"ethernet"}}`),
 	behavior.Exists(netconfig.KeyfileOf("osapi0"), osapi0Keyfile()),
 }
+
+// enp0s1Address is the address of enp0s1, whose network has the gateway of v4.
+const enp0s1Address = "2: enp0s1    inet 198.51.100.7/24 scope global enp0s1\n"
 
 // writes is osapi0Host, what a write of osapi0's routes runs with netplan,
 // and what the example adds.
@@ -257,7 +263,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"that is the interface's own, and applies it. A route osapi already has, the "+
 			"same, does not change; one to the same destination by another gateway or "+
 			"metric is refused: update changes it. A default route is refused: the "+
-			"interface behavior sets the gateway. An interface the host does not have is "+
+			"interface behavior sets the gateway. A gateway that is in no network of the "+
+			"interface is refused, because the host adds no route through it: give the "+
+			"interface an address in that network first. An interface the host does not have is "+
 			"not found. An interface that a match defines, such as cloud-init's all for "+
 			"en*, is refused, because the route would go on each interface the match "+
 			"takes. On the families with NetworkManager, the route goes in the profile of "+
@@ -296,6 +304,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A gateway of the other family",
 			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "2001:db8::1"},
 			"not an address of the family", osapi0Host...).
+		Fails("A gateway that the interface cannot reach",
+			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "192.0.2.1"},
+			"osapi0 cannot reach the gateway 192.0.2.1", osapi0Host...).
 		Fails("Another route to a destination osapi has",
 			CreateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "198.51.100.2"},
 			"update changes it", append(slices.Clone(osapi0Host), behavior.After(v4))...).
@@ -307,6 +318,7 @@ var Behavior = behavior.Register(behavior.Define(
 			}, "also takes enp0s2",
 			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
+			behavior.Prints("ip -o addr show", enp0s1Address),
 			behavior.Prints("netplan status --format json",
 				`{"enp0s1":{"type":"ethernet","id":"all"},"enp0s2":{"type":"ethernet","id":"all"}}`),
 		).
@@ -315,6 +327,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"any interface it matches later",
 			onDebian,
 			behavior.Exists("/sys/class/net/enp0s1/ifindex", "2"),
+			behavior.Prints("ip -o addr show", enp0s1Address),
 			behavior.Prints("netplan status --format json", `{"enp0s1":{"type":"ethernet","id":"all"}}`),
 		).
 		Fails("An interface the host does not have",
@@ -365,6 +378,10 @@ var Behavior = behavior.Register(behavior.Define(
 			)...,
 		).
 		Fails("A destination osapi has no route to", UpdateInput(v4), "not found", osapi0Host...).
+		Fails("A gateway that the interface cannot reach",
+			UpdateInput{Name: "osapi0", Destination: "203.0.113.0/24", Via: "192.0.2.1"},
+			"osapi0 cannot reach the gateway 192.0.2.1",
+			append(slices.Clone(osapi0Host), behavior.After(v4))...).
 		Fails("A rescue delay over 10m", UpdateInput(withRescue(Route(v4), "11m")), "(rule rescue_after)").
 		Fails("A default route",
 			UpdateInput{Name: "osapi0", Destination: "::/0", Via: "2001:db8::1"},

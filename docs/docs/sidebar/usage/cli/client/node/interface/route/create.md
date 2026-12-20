@@ -7,11 +7,13 @@ Adds the route to the interface's netplan file, such as
 that is the interface's own, and applies it. A route osapi already has, the
 same, does not change; one to the same destination by another gateway or metric
 is refused: update changes it. A default route is refused: the interface
-behavior sets the gateway. An interface the host does not have is not found. An
-interface that a match defines, such as cloud-init's all for en\*, is refused,
-because the route would go on each interface the match takes. On the families
-with NetworkManager, the route goes in the profile of osapi of the interface,
-such as osapi-osapi0 in
+behavior sets the gateway. A gateway that is in no network of the interface is
+refused, because the host adds no route through it: give the interface an
+address in that network first. An interface the host does not have is not found.
+An interface that a match defines, such as cloud-init's all for en\*, is
+refused, because the route would go on each interface the match takes. On the
+families with NetworkManager, the route goes in the profile of osapi of the
+interface, such as osapi-osapi0 in
 /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as
 an item of ipv4.routes or ipv6.routes. In a container it reports skipped.
 
@@ -215,22 +217,23 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                                 | Flags                                                                               | Fails with                     |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------ |
-| A default route                                      | `--name osapi0 --destination 0.0.0.0/0 --via 198.51.100.1`                          | (rule not_default_route)       |
-| A gateway of the other family                        | `--name osapi0 --destination 203.0.113.0/24 --via 2001:db8::1`                      | not an address of the family   |
-| Another route to a destination osapi has             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2`                     | update changes it              |
-| An interface in a match that takes other interfaces  | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | also takes enp0s2              |
-| An interface in a match that takes it alone, for now | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | any interface it matches later |
-| An interface the host does not have                  | `--name eth9 --destination 203.0.113.0/24 --via 198.51.100.1`                       | not found                      |
-| A rescue delay under 15s                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after 5s`   | (rule rescue_after)            |
-| A destination that is not CIDR                       | `--name osapi0 --destination 192.0.2.0 --via 198.51.100.1`                          | destination                    |
-| A gateway that is not an address                     | `--name osapi0 --destination 203.0.113.0/24 --via gateway`                          | via                            |
-| A metric below 0                                     | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric -1`         | metric                         |
-| A metric over 4294967295                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric 4294967296` | metric                         |
-| A name that is not an interface name                 | `--name 'eth0;reboot' --destination 203.0.113.0/24 --via 198.51.100.1`              | name                           |
-| A name that is the name of a DNS file                | `--name dns-osapi0 --destination 203.0.113.0/24 --via 198.51.100.1`                 | (rule interface_name)          |
-| A rescue delay that is not a duration                | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after soon` | rescue_after                   |
+| Call                                                 | Flags                                                                               | Fails with                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| A default route                                      | `--name osapi0 --destination 0.0.0.0/0 --via 198.51.100.1`                          | (rule not_default_route)                  |
+| A gateway of the other family                        | `--name osapi0 --destination 203.0.113.0/24 --via 2001:db8::1`                      | not an address of the family              |
+| A gateway that the interface cannot reach            | `--name osapi0 --destination 203.0.113.0/24 --via 192.0.2.1`                        | osapi0 cannot reach the gateway 192.0.2.1 |
+| Another route to a destination osapi has             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2`                     | update changes it                         |
+| An interface in a match that takes other interfaces  | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | also takes enp0s2                         |
+| An interface in a match that takes it alone, for now | `--name enp0s1 --destination 203.0.113.0/24 --via 198.51.100.1`                     | any interface it matches later            |
+| An interface the host does not have                  | `--name eth9 --destination 203.0.113.0/24 --via 198.51.100.1`                       | not found                                 |
+| A rescue delay under 15s                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after 5s`   | (rule rescue_after)                       |
+| A destination that is not CIDR                       | `--name osapi0 --destination 192.0.2.0 --via 198.51.100.1`                          | destination                               |
+| A gateway that is not an address                     | `--name osapi0 --destination 203.0.113.0/24 --via gateway`                          | via                                       |
+| A metric below 0                                     | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric -1`         | metric                                    |
+| A metric over 4294967295                             | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --metric 4294967296` | metric                                    |
+| A name that is not an interface name                 | `--name 'eth0;reboot' --destination 203.0.113.0/24 --via 198.51.100.1`              | name                                      |
+| A name that is the name of a DNS file                | `--name dns-osapi0 --destination 203.0.113.0/24 --via 198.51.100.1`                 | (rule interface_name)                     |
+| A rescue delay that is not a duration                | `--name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1 --rescue-after soon` | rescue_after                              |
 
 ## Permission
 

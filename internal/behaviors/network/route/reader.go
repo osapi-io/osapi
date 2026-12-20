@@ -45,8 +45,8 @@ func (r *reader) Routes(
 	if err != nil {
 		return nil, err
 	}
-	if !has(info, name) {
-		return nil, fmt.Errorf("interface %q: %w", name, behavior.ErrNotFound)
+	if _, err := find(info, name); err != nil {
+		return nil, err
 	}
 	out := entries(info, func(rt network.Route) bool { return rt.Interface == name })
 	// A read in part gives each route the parts that failed; with no
@@ -75,18 +75,18 @@ func (r *reader) read(
 	return info, err, nil
 }
 
-// has reports whether the host has the interface.
-func has(
+// find is the interface of the host, or not found.
+func find(
 	info *network.Info,
 	name string,
-) bool {
+) (network.Interface, error) {
 	for _, i := range info.Interfaces {
 		if i.Name == name {
-			return true
+			return i, nil
 		}
 	}
 
-	return false
+	return network.Interface{}, fmt.Errorf("interface %q: %w", name, behavior.ErrNotFound)
 }
 
 // entries is the routes of info that keep accepts.
