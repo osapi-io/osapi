@@ -101,6 +101,10 @@ type Result struct {
 	// Note is what the handler tells a person about the key, such as
 	// "pending removal". The result of the key has it, also with an error.
 	Note string
+	// Revision is the revision of the desired state that the handler read, or 0
+	// for a reconciler whose desired state has none. The result of the key has
+	// it, also with an error, so a writer of the state can wait for the key.
+	Revision uint64
 }
 
 // Request is one reconcile: the key, and the reconciler that runs it.
@@ -162,10 +166,12 @@ type KeyResult struct {
 	Host    string  `json:"host,omitempty"`
 	Outcome Outcome `json:"outcome"`
 	// Note is the Note of the Result.
-	Note    string    `json:"note,omitempty"`
-	Error   string    `json:"error,omitempty"`
-	Retries int       `json:"retries"`
-	Time    time.Time `json:"time"`
+	Note string `json:"note,omitempty"`
+	// Revision is the Revision of the Result.
+	Revision uint64    `json:"revision,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Retries  int       `json:"retries"`
+	Time     time.Time `json:"time"`
 }
 
 // KV is the access to NATS that the manager uses. A *natsclient.Client is

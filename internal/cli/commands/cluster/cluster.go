@@ -95,13 +95,26 @@ var Group = command.Register(command.Define(
 			"To add the host again, delete remove and machine_id from its line. A\n"+
 			"line that goes with no remove changes nothing on the host: the run\n"+
 			"names each such host that the controller still admits, with the line\n"+
-			"that removes it.").
+			"that removes it.\n"+
+			"The run then waits until the Cluster reconciler is done with the new\n"+
+			"revision of the spec on each host that stays. It ends with exit code 1\n"+
+			"when no other host is done in 5 minutes, when the reconciler ended the\n"+
+			"work on each host that is left, or when the reconciler is paused. It\n"+
+			"still prints its output, with the reason of each late host in error,\n"+
+			"and it wrote osapi.yaml before the wait. Fix the cause that the error\n"+
+			"names. The reconciler tries a host with an error again by itself, and\n"+
+			"osapi client reconciler run --name cluster tries each host now. osapi\n"+
+			"client reconciler get --name cluster shows the result of each host.\n"+
+			"For a host with no admitted agent, start its agent or run apply again.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
 		Example("--file osapi-cluster.yaml", "A host with remove: true is leaving. A host whose "+
 			"line is gone keeps osapi, and the run names it").
 		Prints(sampleDrop).
+		Example("--file osapi-cluster.yaml", "A late host has the reason in error, and the exit "+
+			"code is 1").
+		Prints(sampleLate).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+

@@ -734,7 +734,9 @@ func (r *runner) reconcile(
 			slog.String("error", err.Error()))
 		res, err = Result{Forget: true}, nil
 	}
-	out := KeyResult{Key: key, Host: r.m.cfg.Host, Note: res.Note, Time: r.m.now().UTC()}
+	out := KeyResult{
+		Key: key, Host: r.m.cfg.Host, Note: res.Note, Revision: res.Revision, Time: r.m.now().UTC(),
+	}
 	switch {
 	case errors.Is(err, ErrEnded):
 		q.forget(key)

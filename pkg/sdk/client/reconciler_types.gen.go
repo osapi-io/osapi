@@ -90,6 +90,11 @@ type ReconcilerKeyResult struct {
 	// The failures since the last success.
 	Retries int `json:"retries"`
 
+	// The revision of the desired state that the reconcile read, such as the
+	// revision of the Cluster spec. A reconciler whose desired state has no
+	// revision gives none.
+	Revision int `json:"revision,omitempty"`
+
 	// When it ran.
 	Time time.Time `json:"time"`
 }

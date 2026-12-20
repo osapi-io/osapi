@@ -13635,6 +13635,10 @@ components:
           description: The failures since the last success.
           example: 0
           type: integer
+        revision:
+          description: The revision of the desired state that the reconcile read, such as the revision of the Cluster spec. A reconciler whose desired state has no revision gives none.
+          example: 3
+          type: integer
         time:
           description: When it ran.
           format: date-time

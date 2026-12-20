@@ -64,7 +64,8 @@ const adminSubject = "osapi-cluster-apply"
 // of this run, and the values of the file. It gives the URL and a new admin
 // token, and writes them to the config of the CLI beside the cluster file,
 // unless that is the config of an agent that the run installed here. A host
-// with remove gets no connection: the Cluster reconciler removes it.
+// with remove gets no connection: the Cluster reconciler removes it. At the end
+// it waits until the Cluster reconciler gave each other host its config.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -144,15 +145,15 @@ func Apply(
 	}
 	// This computer is a host of the file, and the run installed its agent: cli
 	// is the config of that agent now, and the output has the token.
-	if agentIn(d.FS, filepath.Dir(cli)) {
-		return out, nil
+	if !agentIn(d.FS, filepath.Dir(cli)) {
+		if err := writeClient(ctx, d.FS, cli, f.URL, controller.pin, out.Token); err != nil {
+			return out, err
+		}
+		out.Config = cli
 	}
-	if err := writeClient(ctx, d.FS, cli, f.URL, controller.pin, out.Token); err != nil {
-		return out, err
-	}
-	out.Config = cli
+	err = waitHosts(ctx, c, &out)
 
-	return out, nil
+	return out, err
 }
 
 // Reset removes osapi from each host of the cluster file over SSH, with

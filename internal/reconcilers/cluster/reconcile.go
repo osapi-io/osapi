@@ -67,10 +67,23 @@ func Reconcile(
 	d Deps,
 	r reconciler.Request,
 ) (reconciler.Result, error) {
-	spec, _, err := d.Spec.Get(ctx)
+	spec, revision, err := d.Spec.Get(ctx)
 	if err != nil {
 		return reconciler.Result{}, err
 	}
+	res, err := host(ctx, d, r, spec)
+	res.Revision = revision
+
+	return res, err
+}
+
+// host is Reconcile with the spec that it read.
+func host(
+	ctx context.Context,
+	d Deps,
+	r reconciler.Request,
+	spec clusterspec.Spec,
+) (reconciler.Result, error) {
 	// A key that the spec does not name goes from the resync, also when the
 	// controller has no spec.
 	i := slices.IndexFunc(spec.Hosts, func(h clusterspec.Host) bool {

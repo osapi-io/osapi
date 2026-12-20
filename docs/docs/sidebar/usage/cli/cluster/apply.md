@@ -56,7 +56,16 @@ With none, the run stops. Delete the line when osapi client reconciler get
 --name cluster shows the note removed. To add the host again, delete remove and
 machine_id from its line. A line that goes with no remove changes nothing on the
 host: the run names each such host that the controller still admits, with the
-line that removes it.
+line that removes it. The run then waits until the Cluster reconciler is done
+with the new revision of the spec on each host that stays. It ends with exit
+code 1 when no other host is done in 5 minutes, when the reconciler ended the
+work on each host that is left, or when the reconciler is paused. It still
+prints its output, with the reason of each late host in error, and it wrote
+osapi.yaml before the wait. Fix the cause that the error names. The reconciler
+tries a host with an error again by itself, and osapi client reconciler run
+--name cluster tries each host now. osapi client reconciler get --name cluster
+shows the result of each host. For a host with no admitted agent, start its
+agent or run apply again.
 
 ```bash
 osapi cluster apply [flags]
@@ -69,6 +78,9 @@ osapi cluster apply [flags]
 osapi cluster apply --file osapi-cluster.yaml
 
 # A host with remove: true is leaving. A host whose line is gone keeps osapi, and the run names it
+osapi cluster apply --file osapi-cluster.yaml
+
+# A late host has the reason in error, and the exit code is 1
 osapi cluster apply --file osapi-cluster.yaml
 ```
 
@@ -162,6 +174,46 @@ With `--json`, the command prints:
       "address": "192.0.2.12",
       "machine_id": "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
       "line": "- {address: 192.0.2.12, machine_id: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, roles: [agent], remove: true}"
+    }
+  ]
+}
+```
+
+A late host has the reason in error, and the exit code is 1:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m          https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+  [38;2;10;143;176mRevision:[0m     3
+  [38;2;10;143;176mConfig:[0m       osapi.yaml
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE    [0m[38;2;176;48;176mERROR[0m
+  192.0.2.10  nats, controller, agent  updated
+  192.0.2.11  agent                    updated  the registry has no admitted agent for it
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "revision": 3,
+  "config": "osapi.yaml",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "updated"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "updated",
+      "error": "the registry has no admitted agent for it"
     }
   ]
 }

@@ -195,7 +195,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
 				s.Equal(reconciler.Result{
-					Note: "no upgrade: the controller is newer than the spec",
+					Note: "no upgrade: the controller is newer than the spec", Revision: 3,
 				}, res)
 			},
 		},
@@ -208,7 +208,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			setup: update("osapi-0.3.0-linux-amd64", "a1"),
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Zero(res)
+				s.Equal(reconciler.Result{Revision: 3}, res)
 			},
 		},
 		{
@@ -220,7 +220,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			setup: update("osapi-0.3.0-linux-amd64", "a1"),
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Zero(res)
+				s.Equal(reconciler.Result{Revision: 3}, res)
 			},
 		},
 		{
@@ -247,7 +247,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Zero(res)
+				s.Equal(reconciler.Result{Revision: 3}, res)
 			},
 		},
 		{
@@ -256,7 +256,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			setup: alone(controllerID, "0.3.0"),
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Zero(res)
+				s.Equal(reconciler.Result{Revision: 3}, res)
 			},
 		},
 		{
@@ -297,8 +297,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
 					Return(errors.New("the fix failed on web-01"))
 			},
-			validateFunc: func(_ reconciler.Result, err error) {
+			validateFunc: func(res reconciler.Result, err error) {
 				s.ErrorContains(err, "the fix failed on web-01")
+				s.Equal(uint64(3), res.Revision)
 			},
 		},
 		{
@@ -345,7 +346,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Equal(reconciler.Result{Forget: true}, res)
+				s.Equal(reconciler.Result{Forget: true, Revision: 3}, res)
 			},
 		},
 		{
@@ -380,7 +381,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Equal(reconciler.Result{Note: "removed"}, res)
+				s.Equal(reconciler.Result{Note: "removed", Revision: 3}, res)
 			},
 		},
 		{
@@ -389,7 +390,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			setup: func() { s.leaving("", admission.ErrNotFound) },
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Equal(reconciler.Result{Note: "removed"}, res)
+				s.Equal(reconciler.Result{Note: "removed", Revision: 3}, res)
 			},
 		},
 		{
@@ -398,7 +399,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			setup: func() { s.leaving(types.AdmissionRevoked, nil) },
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Equal(reconciler.Result{Note: "removed"}, res)
+				s.Equal(reconciler.Result{Note: "removed", Revision: 3}, res)
 			},
 		},
 		{
@@ -410,7 +411,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
-				s.Equal(reconciler.Result{RequeueAfter: time.Minute, Note: "pending removal"}, res)
+				s.Equal(reconciler.Result{
+					RequeueAfter: time.Minute, Note: "pending removal", Revision: 3,
+				}, res)
 			},
 		},
 		{
