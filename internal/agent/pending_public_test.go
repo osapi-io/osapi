@@ -437,7 +437,7 @@ func (s *PendingPublicTestSuite) TestHandle() {
 				HasJobResponse(gomock.Any(), pendingJobID, gomock.Any()).
 				Return(false, nil)
 			s.jobs.EXPECT().GetJobData(gomock.Any(), "jobs."+pendingJobID).Return(signedJob(`{
-				"id": "`+pendingJobID+`", "operation": {"type": "test.do", "data": {}}}`), nil)
+				"id": "`+pendingJobID+`", "subject": "jobs.modify.host.test-agent", "operation": {"type": "test.do", "data": {}}}`), nil)
 			s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 				types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).Return(nil)
 			s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,

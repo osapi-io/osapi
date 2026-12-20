@@ -530,7 +530,8 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.test-job-key").
 					Return(signedJob(`{
-						"id": "test-job-123",
+						"id": "test-job-key",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}

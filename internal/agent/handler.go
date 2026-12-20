@@ -33,7 +33,6 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 
@@ -43,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret/seal"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -61,6 +61,9 @@ var (
 	// against the cached controller key (or the previous key, during a
 	// rotation grace period).
 	ErrJobSignatureInvalid = errors.New("invalid controller signature on job data")
+	// ErrJobNotBound means the signed job data is of a different job, or for
+	// a different subject, than the notification that named it.
+	ErrJobNotBound = errors.New("signed job data is not the job of the notification")
 )
 
 // The keys of the data of a status event that more than one event has.
@@ -300,7 +303,8 @@ func (a *Agent) runJob(
 
 // terminateMessage tells JetStream not to redeliver msg, then returns err
 // unchanged. Used for pre-execution failures that redelivery can never fix:
-// a malformed payload, an unparsable subject, or a failed signature.
+// a malformed payload, an unparsable subject, a failed signature, or a job
+// that is not the one of the notification.
 func (a *Agent) terminateMessage(
 	msg jetstream.Msg,
 	reason string,
@@ -320,7 +324,7 @@ func (a *Agent) terminateMessage(
 func (a *Agent) handleJobMessage(
 	ctx context.Context,
 	msg jetstream.Msg,
-) error {
+) (err error) {
 	// Extract the key (job ID) from the message data
 	jobKey := string(msg.Data())
 
@@ -341,8 +345,11 @@ func (a *Agent) handleJobMessage(
 	// the KV bucket below are in the trace of the request that sent the job.
 	// ctx carries the trace of the request that sent the job: nats-client
 	// reads it from the headers of the message.
-	ctx, span := otel.Tracer("osapi-agent").Start(ctx, "job.process")
-	defer span.End()
+	// The span of a job that the agent refuses has the job, the host and the
+	// reason.
+	ctx, span := opspan.Root(ctx, "osapi-agent", "job.process", attribute.String("job.id", jobKey))
+	span.SetAttributes(a.identityAttrs()...)
+	defer func() { err = opspan.End(span, err) }()
 
 	// A redelivered message for a job this agent already answered must not
 	// run the operation again. The response and terminal status are
@@ -418,6 +425,19 @@ func (a *Agent) handleJobMessage(
 			errors.New("invalid job format: missing id"))
 	}
 
+	// The signature shows that the controller wrote the job. The ID and the
+	// subject that it covers show that it is the job of this notification, for
+	// this agent: the key of the job and the notification are not signed.
+	if jobID != jobKey {
+		return a.terminateMessage(msg, "job id does not match the notification",
+			fmt.Errorf("%w: signed id %q, job key %q", ErrJobNotBound, jobID, jobKey))
+	}
+	if subject, _ := jobData["subject"].(string); subject != msg.Subject() {
+		return a.terminateMessage(msg, "job subject does not match the notification",
+			fmt.Errorf("%w: signed subject %q, notification subject %q",
+				ErrJobNotBound, subject, msg.Subject()))
+	}
+
 	// Extract the operation data
 	operationData, ok := jobData["operation"].(map[string]interface{})
 	if !ok {
@@ -443,12 +463,10 @@ func (a *Agent) handleJobMessage(
 	operation := strings.Join(parts[1:], ".")
 
 	span.SetAttributes(
-		attribute.String("job.id", jobID),
 		attribute.String("job.category", category),
 		attribute.String("job.operation", operation),
 		attribute.String("job.type", operationType),
 	)
-	span.SetAttributes(a.identityAttrs()...)
 
 	// Convert operation data to job.Request
 	// operationData came from json.Unmarshal, so Marshal always succeeds.

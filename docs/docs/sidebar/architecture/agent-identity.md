@@ -273,9 +273,9 @@ them to the KV bucket. They use the same envelope.
 
 The agent verifies the envelope of each job before it runs the operation.
 Verification fails closed: the agent rejects the job and does not run it unless
-the job passes all checks. The agent writes one of three reasons to the log and
-records it as the termination reason of the job. Thus an operator can tell them
-apart:
+the job passes all checks. The agent writes one of five reasons to the log,
+records it as the termination reason of the job, and ends the `job.process` span
+with it. Thus an operator can tell them apart:
 
 - **Not enrolled.** The agent has no controller public key yet, because
   enrollment is pending or did not complete. osapi reports this separately from
@@ -287,6 +287,10 @@ apart:
   controller key of the agent, with the next key during a rotation of the
   controller's key, or with the previous key after it. Refer to
   [Key rotation](#key-rotation).
+- **Different job.** The signed `id` is not the job ID in the notification.
+- **Different subject.** The signed `subject` is not the subject of the
+  notification. The subject names the target of the job: a machine ID, a label,
+  `_any` or `_all`.
 
 The controller also verifies the signature on the job response of an agent
 before it uses it as a result. A response that fails verification is a failed or
