@@ -110,11 +110,13 @@ func (s *SpanPublicTestSuite) TestQuery() {
 			},
 		},
 		{
-			name:    "when no agent answers marks collect as an error",
+			name:    "when the agent does not answer collect has its timeout",
 			timeout: true,
 			validate: func(spans map[string]sdktrace.ReadOnlySpan, _ trace.SpanContext, _ trace.SpanContext) {
 				s.Require().NotNil(spans["job.collect"])
-				s.Equal(codes.Error, spans["job.collect"].Status().Code)
+				s.Contains(attrMap(spans["job.collect"]), "job.answered=0")
+				s.Contains(attrMap(spans["job.collect"]), "job.timed_out=1")
+				s.Equal(codes.Unset, spans["job.collect"].Status().Code)
 				s.Equal(codes.Unset, spans["job.publish"].Status().Code)
 			},
 		},

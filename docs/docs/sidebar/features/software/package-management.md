@@ -57,9 +57,10 @@ process holds the lock, such as a timer that refreshes the index. The error
 names the package manager and says that it is busy: zypper exits 7, and dnf
 prints `Failed to obtain rpm transaction lock`. osapi does not retry, because
 the call of the API is synchronous: a wait longer than
-`controller.api.job_timeout` gives the caller a timeout while the install
-continues. Run the call again when the other process is done. This applies to
-install, remove and the refresh of the index.
+`controller.api.job_timeout` gives the caller a `timeout` row and the ID of the
+job while the install continues. `osapi client job get --id` follows it. Run the
+call again when the other process is done. This applies to install, remove and
+the refresh of the index.
 
 ### The package index
 

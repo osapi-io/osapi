@@ -68,20 +68,25 @@ func init() {
 	confirmFn = sendConfirm
 }
 
-// sendConfirm sends the confirm job of jobID to the agent of machineID.
+// sendConfirm sends the confirm job of jobID to the agent of machineID. An
+// agent that does not answer in time is an error: nobody knows if the change
+// is confirmed.
 func sendConfirm(
 	ctx context.Context,
 	c *Client,
 	machineID string,
 	jobID string,
 ) error {
-	_, _, err := c.Modify(
+	_, resp, err := c.Modify(
 		ctx,
 		machineID,
 		job.PendingCategory,
 		job.OperationType(job.PendingCategory+"."+job.PendingConfirm),
 		map[string]string{keyJobID: jobID},
 	)
+	if err == nil && resp.Status == types.AgentJobStatusTimeout {
+		return job.NewResponseError(resp)
+	}
 
 	return err
 }

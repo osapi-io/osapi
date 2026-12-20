@@ -321,7 +321,18 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					},
 				)
 			},
-			expectedErr: "failed to publish and wait",
+			validateFunc: func(jobID string, resp *job.Response) {
+				// The job is sent, and the agent can still run it: the caller
+				// gets its ID to follow it.
+				s.NotEmpty(jobID)
+				s.Equal(&job.Response{
+					JobID:     jobID,
+					Hostname:  target,
+					Status:    types.AgentJobStatusTimeout,
+					ErrorCode: job.ErrorCodeTimeout,
+					Error:     "timeout: agent did not respond",
+				}, resp)
+			},
 		},
 		{
 			name: "when unmarshal error on response",
@@ -333,11 +344,12 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					s.mockNATSClient,
 					subject,
 					&publishAndWaitMockOpts{
-						responseData: "not-valid-json",
+						responseData: string(envelope(testAgentPriv, "m-server1",
+							[]byte("not-valid-json"))),
 					},
 				)
 			},
-			expectedErr: "failed to publish and wait",
+			expectedErr: "payload is not a response",
 		},
 		{
 			name: "when an answer of an older job comes first it waits for the answer of this job",
@@ -408,7 +420,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 					},
 				)
 			},
-			expectedErr: "timeout waiting for job response",
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal(target, resp.Hostname)
+				s.Equal(types.AgentJobStatusTimeout, resp.Status)
+			},
 		},
 	}
 
@@ -476,14 +491,15 @@ func (s *ClientPublicTestSuite) TestQuery() {
 			&publishAndWaitMockOpts{closeWatch: true},
 		)
 
-		_, _, err = c.Query(
+		_, resp, err := c.Query(
 			s.ctx,
 			"server1",
 			"node",
 			job.OperationType("node.hostname.get"),
 			nil,
 		)
-		s.ErrorContains(err, "timeout waiting for job response")
+		s.Require().NoError(err)
+		s.Equal(types.AgentJobStatusTimeout, resp.Status)
 	})
 
 	// Covers the single-target response path
@@ -1259,7 +1275,7 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			},
 		},
 		{
-			name: "when broadcast times out with no responses returns error",
+			name: "when nobody answers and no agent is expected the target is one timeout row",
 			data: nil,
 			setupMocks: func() *client.Client {
 				opts := &client.Options{
@@ -1282,7 +1298,43 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 				)
 				return c
 			},
-			expectedErr: "timeout waiting for broadcast responses: no agents responded",
+			validateFunc: func(jobID string, results map[string]*job.Response) {
+				s.NotEmpty(jobID)
+				s.Equal(map[string]*job.Response{target: {
+					JobID:     jobID,
+					Hostname:  target,
+					Status:    types.AgentJobStatusTimeout,
+					ErrorCode: job.ErrorCodeTimeout,
+					Error:     "timeout: agent did not respond",
+				}}, results)
+			},
+		},
+		{
+			name: "when nobody answers each expected agent is a timeout row",
+			data: nil,
+			setupMocks: func() *client.Client {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1", "server2"})
+				setupPublishAndCollectMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					&publishAndCollectMockOpts{
+						mockError: errors.New("timeout"),
+						errorMode: errorOnTimeout,
+					},
+				)
+
+				return s.newClient(50*time.Millisecond, "registry")
+			},
+			validateFunc: func(jobID string, results map[string]*job.Response) {
+				s.NotEmpty(jobID)
+				s.Len(results, 2)
+				for _, host := range []string{"server1", "server2"} {
+					s.Require().Contains(results, host)
+					s.Equal(types.AgentJobStatusTimeout, results[host].Status)
+				}
+			},
 		},
 	}
 

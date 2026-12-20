@@ -163,8 +163,13 @@ A change reports `changed`. It is false when the host already had the requested
 state. Thus the same request, when you run it a second time, changes nothing.
 
 A broadcast waits for each agent that it expects. If an agent does not answer in
-the timeout, the result gets a `timeout` row for it. Thus the response always
-tells what happened on each host that the request targeted.
+`controller.api.job_timeout`, the result gets a `timeout` row for it. A request
+to one host gets the same row. When nobody answers and the controller expects no
+agent, the result has one `timeout` row with the target as its host name. Thus
+the response always tells what happened on each host that the request targeted.
+
+The response of a timeout also has the `job_id`, because the job can still run.
+Do not send the request again. Follow the job with its ID.
 
 ## Jobs after the request
 

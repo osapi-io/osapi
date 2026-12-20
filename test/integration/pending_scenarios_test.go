@@ -49,8 +49,7 @@ func hasNetplan() step {
 // the agent off from NATS is rolled back by the rescue on the host.
 func pendingScenarios() []scenario {
 	// cut is the interface that cuts the agent off. Its name has the run's
-	// stamp, so the run finds its own job when the runs on other targets of
-	// the same controller make the same change.
+	// stamp, so each run makes its own.
 	cut := "osapi{stamp}"
 
 	return []scenario{
@@ -168,23 +167,9 @@ func pendingScenarios() []scenario {
 						"--name", cut, "--type", "dummy", "--addresses", "{nats}/32",
 						"--rescue-after", "30s",
 					},
-					anyExit: true,
-				},
-				// The controller stops waiting before the agent answers, so the
-				// step above prints no job_id. The audit entry of the create
-				// has it, when the request ends. Its path has the interface,
-				// whose name has the run's stamp, so the entry is the run's
-				// own. The job list can give the job with no operation while
-				// the rescue rolls it back (osapi-io/osapi#2156).
-				{
-					name:  "read the job of the change",
-					wait:  15 * time.Second,
-					pause: time.Second,
-					cli: []string{
-						"client", "audit", "list", "--json", "--writes", "--limit", "100",
-						"--operation", "/api/node/{target}/interface/" + cut,
-					},
-					capture: map[string]string{"tried": "items[method=POST].job_id"},
+					// The answer has the job_id also when the controller stops
+					// waiting before the agent answers: its row is then a timeout.
+					capture: map[string]string{"tried": "job_id"},
 				},
 				{
 					name:  "the agent answers again after the rescue",

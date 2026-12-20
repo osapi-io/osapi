@@ -109,8 +109,8 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
 
 1. Upgrade the controller and each agent together, to the same version. A job to
    an agent that is not upgraded yet runs on the host, but the controller does
-   not use a response that does not name its job. Thus the job ends with
-   `timeout waiting for job response`.
+   not use a response that does not name its job. Thus the row of the host is
+   `timeout`.
 1. Make sure that each agent has the version of the controller before you send a
    job. `agent list` shows the version of each agent. The UI shows the version
    on a card only when it is not the controller's.
