@@ -35,8 +35,8 @@ type UpdateInput struct {
 
 // DeleteInput names the directory to remove.
 type DeleteInput struct {
-	Path      string `json:"path"                validate:"required,clean_path" doc:"Absolute path of the directory"                                                       telemetry:"attr"`
-	Recursive bool   `json:"recursive,omitempty" validate:"omitempty"           doc:"Also remove what the directory holds; without it, only an empty directory is removed"`
+	Path      string `json:"path"                validate:"required,clean_path,not_osapi_path,not_system_dir,not_system_tree" doc:"Absolute path of the directory"                                                       telemetry:"attr"`
+	Recursive bool   `json:"recursive,omitempty" validate:"omitempty"                                                         doc:"Also remove what the directory holds; without it, only an empty directory is removed"`
 }
 
 // Entry is a directory of the host.

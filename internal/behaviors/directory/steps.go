@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -91,10 +92,12 @@ var System = []string{
 
 // SystemTrees are the directories that the remove step refuses, with each
 // directory below them: the programs and the libraries of the system, the
-// file systems of the kernel, and the databases of the package managers. No
-// application keeps its own state there.
+// file systems of the kernel, the databases of the package managers, and the
+// configs of systemd and of the network. No application keeps its own state
+// there.
 var SystemTrees = []string{
 	"/bin", "/boot", "/dev", "/lib", "/lib32", "/lib64", "/proc", "/sbin", "/sys", "/usr",
+	"/etc/NetworkManager", "/etc/netplan", "/etc/systemd",
 	"/var/lib/apt", "/var/lib/dpkg", "/var/lib/rpm", "/var/lib/systemd",
 }
 
@@ -173,18 +176,27 @@ func checkRemove(
 	if err := clean(p); err != nil {
 		return err
 	}
-	for _, s := range System {
-		if p == s {
-			return fmt.Errorf("%s %w", p, ErrSystem)
-		}
-	}
-	for _, s := range SystemTrees {
-		if p == s || strings.HasPrefix(p, s+"/") {
-			return fmt.Errorf("%s %w", p, ErrSystem)
-		}
+	if !notSystemDir(p) || !notSystemTree(p) {
+		return fmt.Errorf("%s %w", p, ErrSystem)
 	}
 
 	return nil
+}
+
+// notSystemDir reports whether p is no directory of System.
+func notSystemDir(
+	p string,
+) bool {
+	return !slices.Contains(System, p)
+}
+
+// notSystemTree reports whether p is none of SystemTrees and in none of them.
+func notSystemTree(
+	p string,
+) bool {
+	return !slices.ContainsFunc(SystemTrees, func(tree string) bool {
+		return p == tree || strings.HasPrefix(p, tree+"/")
+	})
 }
 
 // clean refuses a path that is not absolute and clean.

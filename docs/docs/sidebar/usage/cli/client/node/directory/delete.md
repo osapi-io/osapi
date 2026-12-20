@@ -5,12 +5,13 @@ Remove a directory.
 Removes the directory at the path. Without recursive, a directory that holds
 something is refused. With recursive, it removes each entry first, by its own
 path: a link in the directory is removed, not the file that it names. A path
-with no directory reports changed: false. A directory of the system, such as
-/etc or /var/lib, is refused. Each directory under /bin, /boot, /dev, /lib,
-/lib32, /lib64, /proc, /sbin, /sys, /usr, /var/lib/apt, /var/lib/dpkg,
-/var/lib/rpm and /var/lib/systemd is refused too, such as /usr/lib. With
-recursive, a tree that has a different mount in it, such as a bind mount, is
-refused before anything is removed.
+with no directory reports changed: false. A path of osapi, such as /etc/osapi,
+and a directory of the system, such as /etc or /var/lib, are refused. Each
+directory under /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys,
+/usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt,
+/var/lib/dpkg, /var/lib/rpm, /var/lib/systemd is refused too. With recursive, a
+tree that has a different mount in it, such as a bind mount, is refused before
+anything is removed.
 
 ```bash
 osapi client node directory delete [flags]
@@ -166,11 +167,12 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                   | Flags              | Fails with    |
-| -------------------------------------- | ------------------ | ------------- |
-| A relative path                        | `--path var/lib/x` | clean_path    |
-| A directory of the system              | `--path /etc`      | of the system |
-| A directory under a tree of the system | `--path /usr/lib`  | of the system |
+| Call                                | Flags                 | Fails with      |
+| ----------------------------------- | --------------------- | --------------- |
+| A relative path                     | `--path var/lib/x`    | clean_path      |
+| A path of osapi                     | `--path /etc/osapi`   | not_osapi_path  |
+| A directory of the system           | `--path /etc`         | not_system_dir  |
+| A directory in a tree of the system | `--path /etc/netplan` | not_system_tree |
 
 ## Permission
 

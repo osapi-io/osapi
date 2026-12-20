@@ -55,6 +55,13 @@ func (s *LinuxPublicTestSuite) TestInProcess() {
 			wantErr: directory.ErrSpecialMode,
 		},
 		{
+			name: "when the path is in a tree of the system, delete refuses it",
+			run: func(ctx context.Context, p directory.Provider) (bool, error) {
+				return p.Remove(ctx, "/etc/netplan", true)
+			},
+			wantErr: directory.ErrSystem,
+		},
+		{
 			name: "when the host has no broker, update makes the directory in this process",
 			run: func(ctx context.Context, p directory.Provider) (bool, error) {
 				return p.Set(ctx, directory.Dir{Path: dir, Mode: 0o2770, Group: "app"})

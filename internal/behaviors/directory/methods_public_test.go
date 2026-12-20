@@ -176,6 +176,59 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 	}
 }
 
+// TestPaths: a request may not name a path of osapi or of the system, and may
+// name a directory of an application below one.
+func (s *MethodsPublicTestSuite) TestPaths() {
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		want   string
+	}{
+		{
+			name: "when delete names the state of osapi", method: "delete",
+			path: "/var/lib/osapi/agent", want: "rule not_osapi_path",
+		},
+		{
+			name: "when delete names a directory of the system", method: "delete",
+			path: "/var/lib", want: "rule not_system_dir",
+		},
+		{
+			name: "when delete names the drop-ins of a unit", method: "delete",
+			path: "/etc/systemd/system/app.service.d", want: "rule not_system_tree",
+		},
+		{
+			name: "when delete names the configs of netplan", method: "delete",
+			path: "/etc/netplan", want: "rule not_system_tree",
+		},
+		{
+			name: "when delete names a directory of NetworkManager", method: "delete",
+			path: "/etc/NetworkManager/conf.d", want: "rule not_system_tree",
+		},
+		{
+			name: "when delete names a directory of an application", method: "delete",
+			path: "/etc/app",
+		},
+		{
+			name: "when delete names a directory beside a tree", method: "delete",
+			path: "/etc/netplan-app",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			err := directory.Behavior.Method(tc.method).Check(
+				context.Background(), []byte(`{"path":"`+tc.path+`","mode":"0700"}`))
+
+			if tc.want == "" {
+				s.NoError(err)
+
+				return
+			}
+			s.ErrorContains(err, tc.want)
+		})
+	}
+}
+
 func TestMethodsPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(MethodsPublicTestSuite))
 }

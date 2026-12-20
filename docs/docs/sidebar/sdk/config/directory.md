@@ -103,12 +103,13 @@ Remove a directory.
 Removes the directory at the path. Without recursive, a directory that holds
 something is refused. With recursive, it removes each entry first, by its own
 path: a link in the directory is removed, not the file that it names. A path
-with no directory reports changed: false. A directory of the system, such as
-/etc or /var/lib, is refused. Each directory under /bin, /boot, /dev, /lib,
-/lib32, /lib64, /proc, /sbin, /sys, /usr, /var/lib/apt, /var/lib/dpkg,
-/var/lib/rpm and /var/lib/systemd is refused too, such as /usr/lib. With
-recursive, a tree that has a different mount in it, such as a bind mount, is
-refused before anything is removed.
+with no directory reports changed: false. A path of osapi, such as /etc/osapi,
+and a directory of the system, such as /etc or /var/lib, are refused. Each
+directory under /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys,
+/usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt,
+/var/lib/dpkg, /var/lib/rpm, /var/lib/systemd is refused too. With recursive, a
+tree that has a different mount in it, such as a bind mount, is refused before
+anything is removed.
 
 It sends `DELETE /api/node/{hostname}/directory`, and needs the permission
 `directory:write`.
@@ -136,10 +137,10 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### DirectoryDeleteInput
 
-| Field       | Type     | Description                                                                                           |
-| ----------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `Path`      | `string` | Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. |
-| `Recursive` | `bool`   | Also remove what the directory holds; without it, only an empty directory is removed.                 |
+| Field       | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Path`      | `string` | Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run. A directory below one, such as /etc/app, is valid. It is not one of these trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd. |
+| `Recursive` | `bool`   | Also remove what the directory holds; without it, only an empty directory is removed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### DirectoryEntry
 
