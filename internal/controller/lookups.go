@@ -21,9 +21,11 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"debug/buildinfo"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -33,12 +35,16 @@ import (
 	"sync"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/google/uuid"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
+	"github.com/osapi-io/osapi/internal/controller/api/apierr"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
+	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -52,8 +58,8 @@ var readBuildInfo = buildinfo.Read
 const maxCommand = 1 << 20
 
 // lookups checks the input of a request against what the controller knows: the
-// objects of the Object Store, and the components and the agents of the
-// registry.
+// objects of the Object Store, the components and the agents of the registry,
+// and the jobs.
 type lookups struct {
 	jobs   jobclient.JobClient
 	nc     fileBuckets
@@ -78,6 +84,7 @@ func registerLookups(
 ) {
 	l := &lookups{jobs: jobs, nc: nc, bucket: bucket, builds: map[string]install.Build{}}
 	registerLookup(log, validation.RuleIdleComponents, l.idleComponents)
+	registerLookup(log, validation.RuleRetryJob, l.retryJob)
 	if bucket != "" {
 		registerLookup(log, validation.RuleInstallObject, l.installObject)
 		registerLookup(log, validation.RuleScheduleCommand, l.scheduleCommand)
@@ -168,6 +175,53 @@ func (l *lookups) idleComponents(
 					"sudo osapi uninstall on that host", c.Type, h.Hostname), nil
 			}
 		}
+	}
+
+	return "", nil
+}
+
+// retryJob says why a retry cannot send its job again. On the ID, the job has
+// no operation data. On the target, a rule of the job's method refuses its
+// stored input for that target now, such as a hostname that a different
+// admitted machine has. It passes what the handler answers first: a job that
+// the token does not see, a target outside its scope, and an operation that
+// the token cannot send.
+func (l *lookups) retryJob(
+	ctx context.Context,
+	_ string,
+	fl validator.FieldLevel,
+) (string, error) {
+	in, _ := reflect.Indirect(fl.Top()).Interface().(jobEndpoint.RetryInput)
+	target := cmp.Or(in.Body.TargetHostname, job.AnyHost)
+	// The rule uuid of the ID refuses an ID that is not a UUID.
+	if uuid.Validate(in.ID) != nil || !authtoken.InScope(ctx, target) {
+		return "", nil
+	}
+	qj, err := l.jobs.GetJobStatus(ctx, in.ID)
+	if apierr.IsMissing(err) || err == nil && !authtoken.Sees(ctx, qj.Target) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if fl.StructFieldName() == "ID" {
+		if qj.Operation == nil {
+			return fmt.Sprintf("job %s has no operation data to run again", in.ID), nil
+		}
+
+		return "", nil
+	}
+	// The rule valid_target of the target comes next, and the job client
+	// refuses a job whose secrets are sealed to its own ID.
+	_, sealed := qj.Operation["sealed_keys"]
+	m, err := jobEndpoint.Sendable(ctx, qj)
+	if _, valid := validation.Var(ctx, target, "valid_target"); !valid || sealed || err != nil {
+		return "", nil
+	}
+	//nolint:errcheck // the data is JSON that the job stored
+	data, _ := json.Marshal(qj.Operation["data"])
+	if err := m.Check(validation.WithTarget(ctx, target), data); err != nil {
+		return fmt.Sprintf("job %s: %s", in.ID, err), nil
 	}
 
 	return "", nil

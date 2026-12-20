@@ -1206,7 +1206,8 @@ func (e *InternalError) Unwrap() error {
 }
 
 // Invalid maps err to 400: a request that is well formed, but that the
-// method cannot do, such as a retry of a job with nothing to run again.
+// method cannot do, such as a path that the host refuses because it is a
+// directory.
 func Invalid(
 	err error,
 	doc string,

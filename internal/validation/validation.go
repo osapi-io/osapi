@@ -259,6 +259,7 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleInstallObject, lookedUp))
 	register(instance.RegisterValidationCtx(RuleIdleComponents, lookedUp))
 	register(instance.RegisterValidationCtx(RuleScheduleCommand, lookedUp))
+	register(instance.RegisterValidationCtx(RuleRetryJob, lookedUp))
 
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
@@ -507,6 +508,9 @@ func init() {
 	rule.RegisterLookup(RuleScheduleCommand, rule.Describe(
 		"The object exists, and a raw one is one command line that starts with an absolute "+
 			"path, with no \\ and no ; word."))
+	rule.RegisterLookup(RuleRetryJob, rule.Describe(
+		"The job has operation data, and the rules of its method accept that data for the "+
+			"target of the retry."))
 	rule.RegisterLookup(tagClusterServers, rule.Describe(
 		"The host with nats is the machine of the NATS server, and the host with controller is "+
 			"the machine of the controller. With two hosts, the host with nats keeps its address."))
@@ -719,6 +723,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleInstallObject:   refusalHint,
 	RuleIdleComponents:  refusalHint,
 	RuleScheduleCommand: refusalHint,
+	RuleRetryJob:        refusalHint,
 	tagClusterServers:   refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

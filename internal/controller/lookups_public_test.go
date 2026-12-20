@@ -22,6 +22,7 @@ package controller_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -36,10 +37,12 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	installgen "github.com/osapi-io/osapi/internal/behaviors/install/gen"
 	"github.com/osapi-io/osapi/internal/behaviors/schedule"
 	"github.com/osapi-io/osapi/internal/controller"
+	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
@@ -75,6 +78,8 @@ func (s *LookupsPublicTestSuite) TearDownSubTest() {
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
 	validation.RegisterLookup(validation.RuleIdleComponents, nil)
 	validation.RegisterLookup(validation.RuleScheduleCommand, nil)
+	validation.RegisterLookup(validation.RuleRetryJob, nil)
+	validation.RegisterHostnameValidator(nil)
 	controller.ResetReadBuildInfo()
 }
 
@@ -418,6 +423,134 @@ func (s *LookupsPublicTestSuite) TestScheduleCommand() {
 				s.Equal(tc.want, got)
 				s.Equal(tc.want == "", ok)
 			}
+		})
+	}
+}
+
+// TestRetryJob checks a retry of a job that gave web-01 the hostname held-01,
+// which a different admitted machine has now.
+func (s *LookupsPublicTestSuite) TestRetryJob() {
+	const id = "550e8400-e29b-41d4-a716-446655440000"
+	const unread = "the controller could not read the job: try again (rule retry_job)"
+	stored := func(edit func(*job.QueuedJob)) *job.QueuedJob {
+		qj := &job.QueuedJob{ID: id, Target: "web-01", Operation: map[string]any{
+			"type": "behavior.hostname.update",
+			"data": map[string]any{"name": "held-01"},
+		}}
+		if edit != nil {
+			edit(qj)
+		}
+
+		return qj
+	}
+	tests := []struct {
+		name   string
+		id     string
+		target string
+		scope  []string
+		role   types.Role
+		edit   func(*job.QueuedJob)
+		getErr error
+		want   string
+	}{
+		{
+			name:   "when the stored input is free now, the retry is valid",
+			target: "web-01",
+			edit:   func(qj *job.QueuedJob) { qj.Operation["data"] = map[string]any{"name": "free-01"} },
+		},
+		{
+			name:   "when a rule refuses the stored input for the target, the target is refused",
+			target: "web-01",
+			want: "Body.target_hostname: job " + id + ": method update: name: web-01 cannot be " +
+				"held-01 (rule free_hostname) (rule retry_job)",
+		},
+		{
+			name: "when the retry has no target, the stored input is checked for _any",
+			want: "Body.target_hostname: job " + id + ": method update: name: _any cannot be " +
+				"held-01 (rule free_hostname) (rule retry_job)",
+		},
+		{
+			name:   "when the job has no operation data, the ID is refused",
+			target: "web-01",
+			edit:   func(qj *job.QueuedJob) { qj.Operation = nil },
+			want:   "id: job " + id + " has no operation data to run again (rule retry_job)",
+		},
+		{
+			name:   "when the job is not there, the handler answers 404",
+			target: "web-01", getErr: job.ErrNotFound,
+		},
+		{
+			name:   "when a scoped token does not see the job, the handler answers 404",
+			target: "web-02", scope: []string{"web-02"},
+		},
+		{
+			name:  "when the target is outside the scope of the token, the handler answers 403",
+			scope: []string{"web-01"},
+			edit:  func(qj *job.QueuedJob) { qj.Operation = nil },
+		},
+		{
+			name:   "when no token can send the operation, the handler answers 403",
+			target: "web-01",
+			edit:   func(qj *job.QueuedJob) { qj.Operation["type"] = "behavior.nothing.update" },
+		},
+		{
+			name:   "when the token does not have the permission of the operation, the handler answers 403",
+			target: "web-01",
+			role:   types.RoleRead,
+		},
+		{
+			name:   "when the job holds sealed secrets, the job client answers 409",
+			target: "web-01",
+			edit:   func(qj *job.QueuedJob) { qj.Operation["sealed_keys"] = map[string]any{"m-1": "key"} },
+		},
+		{
+			name:   "when the target is not valid, only its own rule refuses it",
+			target: "web 01!",
+			want:   `Body.target_hostname: target agent "web 01!" not found (rule valid_target)`,
+		},
+		{
+			name: "when the ID is not a UUID, only its own rule refuses it",
+			id:   "not-a-uuid", target: "web-01",
+			want: "id: is not valid (rule uuid)",
+		},
+		{
+			name:   "when the job does not read, it is refused",
+			target: "web-01", getErr: errBoom,
+			want: "id: " + unread + "; Body.target_hostname: " + unread,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			validation.RegisterHostnameValidator(
+				func(_ context.Context, target string, name string) (string, error) {
+					if name == "held-01" {
+						return target + " cannot be " + name, nil
+					}
+
+					return "", nil
+				})
+			s.jobs.EXPECT().ListAgents(gomock.Any()).Return(lookupAgents(), nil).AnyTimes()
+			var qj *job.QueuedJob
+			if tc.getErr == nil {
+				qj = stored(tc.edit)
+			}
+			s.jobs.EXPECT().GetJobStatus(gomock.Any(), id).Return(qj, tc.getErr).AnyTimes()
+			perms, _ := authtoken.RolePermissions(cmp.Or(tc.role, types.RoleAdmin))
+			granted := map[authtoken.Permission]bool{}
+			for _, p := range perms {
+				granted[p] = true
+			}
+			ctx := authtoken.WithPermissions(
+				authtoken.WithTargets(context.Background(), tc.scope), granted)
+
+			got, ok := validation.Struct(ctx, jobEndpoint.RetryInput{
+				ID:   cmp.Or(tc.id, id),
+				Body: jobEndpoint.RetryJobRequest{TargetHostname: tc.target},
+			})
+
+			s.Equal(tc.want, got)
+			s.Equal(tc.want == "", ok)
 		})
 	}
 }

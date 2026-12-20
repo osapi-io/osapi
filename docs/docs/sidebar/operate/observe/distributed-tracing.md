@@ -92,6 +92,7 @@ event.
 | `validate.install_object`                                       | `osapi-controller` | `osapi.target`. A check of the binary of an install, and of the CPU of each host of the target                     |
 | `validate.idle_components`                                      | `osapi-controller` | `osapi.target`. A check that no component of an install delete runs on a host of the target                        |
 | `validate.schedule_command`                                     | `osapi-controller` | `osapi.target`. A check that the object of a schedule is one command                                               |
+| `validate.retry_job`                                            | `osapi-controller` | A read of the job of a retry, with `job.get` under it, and a check of its stored input for the target              |
 | `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it                          |
 | `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                                |
 | `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                                      |
