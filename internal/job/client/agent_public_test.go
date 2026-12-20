@@ -393,6 +393,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 				tt.changed,
 				tt.steps,
 			))
+			s.Equal(tt.jobID, stored.JobID)
 			s.Equal(tt.steps, stored.Steps, "the steps are in what the KV holds")
 			s.Equal(
 				tt.errorCode,
@@ -1991,18 +1992,31 @@ func envelope(
 	return data
 }
 
-// agentSigned is the response resp as the agent that it names writes it:
-// signed, from m-<hostname>.
+// agentSigned is the response resp, as the agent writes it at key,
+// responses.<job>.<host>.<time>: signed, from m-<hostname>. The job and the
+// hostname are the ones of the key, unless resp names its own. A watch has
+// no host in its pattern, responses.<job>.>, so there a response with no
+// hostname is from the machine m-.
 func agentSigned(
+	key string,
 	resp []byte,
 ) []byte {
-	var r struct {
-		Hostname string `json:"hostname"`
+	parts := strings.Split(key, ".")
+	hostname := strings.TrimSuffix(parts[2], ">")
+	var r map[string]any
+	if json.Unmarshal(resp, &r) != nil {
+		return envelope(testAgentPriv, "m-"+hostname, resp)
 	}
-	//nolint:errcheck // resp is JSON that the agent wrote
-	_ = json.Unmarshal(resp, &r)
+	if _, ok := r["job_id"]; !ok {
+		r["job_id"] = parts[1]
+		//nolint:errcheck // a map from JSON always marshals
+		resp, _ = json.Marshal(r)
+	}
+	if name, ok := r["hostname"].(string); ok {
+		hostname = name
+	}
 
-	return envelope(testAgentPriv, "m-"+r.Hostname, resp)
+	return envelope(testAgentPriv, "m-"+hostname, resp)
 }
 
 // controllerSigned is the job record as the controller writes it.
@@ -2047,7 +2061,7 @@ func signerOf(
 	case strings.HasPrefix(key, "jobs."):
 		return controllerSigned
 	case strings.HasPrefix(key, "responses."):
-		return agentSigned
+		return func(resp []byte) []byte { return agentSigned(key, resp) }
 	default:
 		return nil
 	}

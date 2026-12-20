@@ -158,6 +158,10 @@ func (c *Client) results(
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("list the results of %s: %w", jobID, err)
 	}
+	subject, err := c.subjectOf(ctx, jobID)
+	if err != nil || subject == "" {
+		return nil, "", nil, err
+	}
 	var pendingAt string
 	var pending *job.Response
 	for _, key := range keys {
@@ -169,7 +173,7 @@ func (c *Client) results(
 		if err != nil {
 			return nil, "", nil, readError("result", key, err)
 		}
-		resp, err := c.verifyResponse(ctx, entry.Value())
+		resp, err := c.verifyResponse(ctx, jobID, subject, entry.Value())
 		if err != nil {
 			continue
 		}
@@ -182,6 +186,27 @@ func (c *Client) results(
 	}
 
 	return nil, pendingAt, pending, nil
+}
+
+// subjectOf is the subject in the record of the job jobID, which names the
+// machine that can answer it, or "" for a job whose record is gone.
+func (c *Client) subjectOf(
+	ctx context.Context,
+	jobID string,
+) (string, error) {
+	entry, err := c.natsClient.KVGet(ctx, c.jobsBucket, "jobs."+jobID)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", readError("job", jobID, err)
+	}
+	jobData, err := c.jobRecord(entry.Value())
+	if err != nil {
+		return "", err
+	}
+
+	return getStringField(jobData, keySubject), nil
 }
 
 // unmark deletes the marker key: its change is settled.

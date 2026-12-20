@@ -199,11 +199,18 @@ func (c *Client) firstRefusal(
 // acceptance, so an accepted agent cannot answer for a host it did not enrol
 // as.
 //
+// The response must also be of the job: its signed job ID is jobID, and for a
+// job whose subject names one machine, that machine signed it. The key of a
+// response is not signed, so it shows neither. An empty subject checks no
+// machine.
+//
 // Every rejection carries a distinct cause. There is no path that returns the
 // payload unverified.
 func verifyAgentResponse(
 	ctx context.Context,
 	store AgentKeyStore,
+	jobID string,
+	subject string,
 	data []byte,
 ) (*job.Response, error) {
 	var envelope job.SignedEnvelope
@@ -214,6 +221,13 @@ func verifyAgentResponse(
 	if len(envelope.Payload) == 0 || len(envelope.Signature) == 0 ||
 		envelope.MachineID == "" {
 		return nil, ErrResponseNotSigned
+	}
+
+	// A response of a different machine is not the answer of the job, so it
+	// is skipped before its signature is checked.
+	if id := targetMachine(subject); id != "" && id != job.SanitizeHostname(envelope.MachineID) {
+		return nil, fmt.Errorf("%w: machine %s answered a job for %s",
+			ErrResponseNotForJob, envelope.MachineID, id)
 	}
 
 	record, err := store.LookupAgentKey(ctx, envelope.MachineID)
@@ -244,6 +258,11 @@ func verifyAgentResponse(
 		)
 	}
 
+	if response.JobID != jobID {
+		return nil, fmt.Errorf("%w: machine %s answered job %q, not %q",
+			ErrResponseNotForJob, envelope.MachineID, response.JobID, jobID)
+	}
+
 	// The machine ID and its key are the agent's identity: the job went to
 	// that machine, and its key signed the answer. The hostname is a name
 	// for a person, which a rename changes before the record follows it.
@@ -254,6 +273,21 @@ func verifyAgentResponse(
 	response.MachineID = envelope.MachineID
 
 	return &response, nil
+}
+
+// targetMachine is the machine ID, as a subject holds it, of the one machine
+// that a job on subject goes to, or "" when any agent, each agent or the
+// agents of a label can answer. An agent consumes jobs by its machine ID, not
+// by its hostname.
+func targetMachine(
+	subject string,
+) string {
+	_, target, err := job.ParseSubject(subject)
+	if err != nil || target == job.AnyHost || job.IsBroadcastTarget(target) {
+		return ""
+	}
+
+	return target
 }
 
 // hostnameUpdate is the operation of the hostname behavior's update.

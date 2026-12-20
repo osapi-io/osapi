@@ -300,8 +300,44 @@ func (s *SigningPublicTestSuite) signedResponse(
 }
 
 func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
+	// verified is the response payload, signed by the key that the record of
+	// machine-001 has.
+	verified := func(payload string) func() []byte {
+		return func() []byte {
+			signer, pub := newSigner(s.mockCtrl)
+			s.store.EXPECT().
+				LookupAgentKey(gomock.Any(), "machine-001").
+				Return(&client.AgentKey{
+					MachineID: "machine-001",
+					Hostname:  "web-01",
+					PublicKey: pub,
+				}, nil)
+
+			return s.signedResponse(signer, "machine-001", []byte(payload))
+		}
+	}
+	const answer = `{"job_id":"job-1","status":"completed","hostname":"web-01"}`
+	// unread is answer signed by machine-001, whose key is never looked up.
+	unread := func() []byte {
+		signer, _ := newSigner(s.mockCtrl)
+
+		return s.signedResponse(signer, "machine-001", []byte(answer))
+	}
+	isAnswer := func(response *job.Response, err error) {
+		s.Require().NoError(err)
+		s.Equal("job-1", response.JobID)
+		s.Equal("machine-001", response.MachineID)
+	}
+	notForJob := func(response *job.Response, err error) {
+		s.Require().ErrorIs(err, client.ErrResponseNotForJob)
+		s.NotErrorIs(err, client.ErrResponseSignatureInvalid)
+		s.Nil(response)
+	}
+
 	tests := []struct {
-		name         string
+		name string
+		// subject is the subject of the job, which is job-1.
+		subject      string
 		setupData    func() []byte
 		setupMock    func()
 		validateFunc func(*job.Response, error)
@@ -321,7 +357,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"machine-001",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -351,7 +387,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"machine-001",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -378,7 +414,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"machine-evil",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -398,7 +434,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"machine-001",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -419,7 +455,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"machine-001",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -443,7 +479,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 		{
 			name: "rejects an unsigned response",
 			setupData: func() []byte {
-				return []byte(`{"status":"completed","hostname":"web-01"}`)
+				return []byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`)
 			},
 			validateFunc: func(response *job.Response, err error) {
 				s.Require().Error(err)
@@ -461,7 +497,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				return s.signedResponse(
 					signer,
 					"",
-					[]byte(`{"status":"completed","hostname":"web-01"}`),
+					[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 				)
 			},
 			validateFunc: func(response *job.Response, err error) {
@@ -491,6 +527,56 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 				s.Contains(err.Error(), "not a response")
 			},
 		},
+		{
+			name:         "refuses a verified response of an older job",
+			subject:      "jobs.query.host.machine_001",
+			setupData:    verified(`{"job_id":"job-0","status":"completed","hostname":"web-01"}`),
+			validateFunc: notForJob,
+		},
+		{
+			name:         "refuses a verified response that names no job",
+			subject:      "jobs.query._all",
+			setupData:    verified(`{"status":"completed","hostname":"web-01"}`),
+			validateFunc: notForJob,
+		},
+		{
+			name:         "accepts the response of the machine that the job is for",
+			subject:      "osapi.jobs.modify.host.machine_001",
+			setupData:    verified(answer),
+			validateFunc: isAnswer,
+		},
+		{
+			name:         "refuses a response of a machine that the job is not for, before it reads its key",
+			subject:      "jobs.modify.host.machine_002",
+			setupData:    unread,
+			validateFunc: notForJob,
+		},
+		{
+			// A machine ID is permanent and a hostname is not, so the name
+			// of the host does not make it the target.
+			name:         "refuses a machine whose hostname is the machine ID of the target",
+			subject:      "jobs.modify.host.web_01",
+			setupData:    unread,
+			validateFunc: notForJob,
+		},
+		{
+			name:         "accepts each machine for a broadcast",
+			subject:      "jobs.modify._all",
+			setupData:    verified(answer),
+			validateFunc: isAnswer,
+		},
+		{
+			name:         "accepts each machine for a job to any host",
+			subject:      "jobs.query._any",
+			setupData:    verified(answer),
+			validateFunc: isAnswer,
+		},
+		{
+			name:         "accepts each machine for a label, also one with the key host",
+			subject:      "jobs.query.label.host.web",
+			setupData:    verified(answer),
+			validateFunc: isAnswer,
+		},
 	}
 
 	for _, tt := range tests {
@@ -501,7 +587,7 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 			}
 
 			tt.validateFunc(
-				client.ExportVerifyAgentResponse(s.ctx, s.store, data),
+				client.ExportVerifyAgentResponse(s.ctx, s.store, "job-1", tt.subject, data),
 			)
 		})
 	}
@@ -558,10 +644,12 @@ func (s *SigningPublicTestSuite) TestVerifyAgentResponse() {
 			data := s.signedResponse(
 				oldSigner,
 				"machine-001",
-				[]byte(`{"status":"completed","hostname":"web-01"}`),
+				[]byte(`{"job_id":"job-1","status":"completed","hostname":"web-01"}`),
 			)
 
-			tt.validateFunc(client.ExportVerifyAgentResponse(s.ctx, s.store, data))
+			tt.validateFunc(client.ExportVerifyAgentResponse(
+				s.ctx, s.store, "job-1", "jobs.query.host.machine_001", data,
+			))
 		})
 	}
 }

@@ -24,6 +24,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -423,9 +424,18 @@ func (c *Client) publishAndWait(
 				continue
 			}
 
+			response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
+			// A response of a different job or machine is not the answer
+			// of this job, so it does not end the wait for that answer.
+			if errors.Is(verifyErr, ErrResponseNotForJob) {
+				c.logger.WarnContext(ctx, "skipped a response that is not of this job",
+					slog.String(keyJobID, jobID),
+					slog.String("error", verifyErr.Error()))
+
+				continue
+			}
 			// A response that does not verify cannot be trusted, so it is
 			// a job failure, not data.
-			response, verifyErr := c.verifyResponse(ctx, entry.Value())
 			if verifyErr != nil {
 				c.refused(ctx, jobID, verifyErr)
 
@@ -616,7 +626,7 @@ func (c *Client) publishAndCollect(
 			// dropped. The agent that sent it then shows as missing rather
 			// than answered, and surfaces as a timeout for that hostname if
 			// it never sends a good response.
-			response, verifyErr := c.verifyResponse(ctx, entry.Value())
+			response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
 			if verifyErr != nil {
 				c.logger.WarnContext(
 					ctx, "broadcast response verification failed",
@@ -787,17 +797,19 @@ func (c *Client) sign(
 	return wrapInSignedEnvelope(c.pkiSigner, c.machineID, payload)
 }
 
-// verifyResponse is the response of an agent, verified against the key
-// stored for the agent that claims to have sent it. A job client with no
+// verifyResponse is the response of an agent to the job jobID on subject,
+// verified against the key stored for the agent that claims to have sent it. A job client with no
 // agent keys refuses each response, so no unsigned response is read as an
 // answer.
 func (c *Client) verifyResponse(
 	ctx context.Context,
+	jobID string,
+	subject string,
 	data []byte,
 ) (*job.Response, error) {
 	if c.agentKeyStore == nil {
 		return nil, ErrNoAgentKeys
 	}
 
-	return verifyAgentResponse(ctx, c.agentKeyStore, data)
+	return verifyAgentResponse(ctx, c.agentKeyStore, jobID, subject, data)
 }

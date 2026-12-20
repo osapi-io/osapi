@@ -21,6 +21,7 @@
 package client_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -86,6 +87,8 @@ const (
 	rolledBack   = `{"status":"failed","error_code":"rolled_back",` +
 		`"error":"rolled back: the controller did not hear from web-1","hostname":"web-1"}`
 	completed = `{"status":"completed","hostname":"web-1"}`
+	// toWeb1 is the record of job-2, a job to one host.
+	toWeb1 = `{"id":"job-2","subject":"jobs.modify.host.m_web_1"}`
 )
 
 // settled is what one SettlePending did.
@@ -115,6 +118,9 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 		// gone. None is no key. failRead is a result whose read fails.
 		results  map[string]string
 		failRead string
+		// record is the record of the job; empty is toWeb1, and gone none.
+		record string
+		gone   bool
 		// later are results that the agent writes after the first settle,
 		// which runs again then.
 		later   map[string]string
@@ -192,6 +198,91 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 				s.Equal(200, r.entries[0].ResponseCode)
 				s.Equal("pending.rollback", r.entries[1].Action)
 				s.Equal(audit.ActorAgent, r.entries[1].Actor)
+			},
+		},
+		{
+			name:   "when a machine that is not the target completed the change, the target still gets its confirm",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": `{"status":"completed","hostname":"web-2"}`,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.False(r.deleted)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.3"}`, r.put)
+			},
+		},
+		{
+			name:   "when a machine that is not the target has a pending result, the confirm is sent to the target",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": `{"status":"pending","hostname":"web-2"}`,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.JSONEq(`{"tried":"responses.job-2.web-1.3"}`, r.put)
+			},
+		},
+		{
+			name:   "when a machine that is not the target rolled back, the change waits with no rollback entry",
+			marker: "{}",
+			results: map[string]string{
+				"responses.job-2.web-1.3": pendingValue,
+				"responses.job-2.web-1.4": `{"status":"failed","error_code":"rolled_back","hostname":"web-2"}`,
+			},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+				s.False(r.deleted)
+				s.Require().Len(r.entries, 1)
+				s.Equal("pending.confirm", r.entries[0].Action)
+			},
+		},
+		{
+			name:    "when the change is of a broadcast, the machine of its result gets the confirm",
+			marker:  "{}",
+			record:  `{"id":"job-2","subject":"jobs.modify._all"}`,
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal([]string{"m-web-1/job-2"}, r.confirmed)
+			},
+		},
+		{
+			name:    "when the record of the job is gone, no result is used",
+			marker:  "{}",
+			gone:    true,
+			results: map[string]string{"responses.job-2.web-1.3": pendingValue},
+			validateFunc: func(r settled) {
+				s.NoError(r.err)
+				s.Equal(15*time.Second, r.wait)
+				s.Empty(r.confirmed)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:     "when the record of the job cannot be read, it is an error, and the marker stays",
+			marker:   "{}",
+			failRead: "jobs.job-2",
+			results:  map[string]string{"responses.job-2.web-1.3": completed},
+			validateFunc: func(r settled) {
+				s.ErrorIs(r.err, errDown)
+				s.False(r.deleted)
+			},
+		},
+		{
+			name:    "when the record of the job does not parse, it is an error, and the marker stays",
+			marker:  "{}",
+			record:  "not json",
+			results: map[string]string{"responses.job-2.web-1.3": completed},
+			validateFunc: func(r settled) {
+				s.ErrorContains(r.err, "failed to parse job data")
+				s.False(r.deleted)
 			},
 		},
 		{
@@ -516,12 +607,14 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 				DoAndReturn(func(_ context.Context, _, k string) (jetstream.KeyValueEntry, error) {
 					v, ok := results[k]
 					switch {
+					case k == tc.failRead:
+						return nil, errDown
+					case k == "jobs.job-2" && !tc.gone:
+						return s.entry(k, cmp.Or(tc.record, toWeb1)), nil
 					case k == marker && tc.markerErr != nil:
 						return nil, tc.markerErr
 					case k == marker && value != "":
 						return s.entry(marker, value), nil
-					case k == tc.failRead:
-						return nil, errDown
 					case !ok || v == "":
 						return nil, jetstream.ErrKeyNotFound
 					}

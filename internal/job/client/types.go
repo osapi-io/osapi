@@ -155,6 +155,10 @@ var (
 	// re-enrolls.
 	ErrResponseKeyUnknown = errors.New("no stored key for responding agent")
 
+	// ErrResponseNotForJob means the response verified, but it is of a
+	// different job, or of a machine that the job did not go to.
+	ErrResponseNotForJob = errors.New("response is not of this job")
+
 	// ErrResponseStoreUnavailable means the store could not be read. It is
 	// never mistaken for "no stored key".
 	ErrResponseStoreUnavailable = errors.New("agent key store unavailable")
