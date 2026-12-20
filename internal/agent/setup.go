@@ -133,7 +133,7 @@ func Setup(
 		platform:  plat,
 		container: containerFn(ctx),
 	}
-	e.fileStateBucket, e.objects = openFiles(ctx, e, conn.NATS, namespace, cfg.NATS)
+	e.fileStateBucket, e.objects = fileStores(conn.NATS, namespace, cfg.NATS)
 	if e.fileStateBucket != "" {
 		e.fileState = conn.NATS
 	}
@@ -190,23 +190,12 @@ func (a *Agent) SubComponents() map[string]job.SubComponentInfo {
 	return a.subComponents
 }
 
-// fileStores is the access to NATS that openFiles uses. A *natsclient.Client
-// is one.
-type fileStores interface {
-	ObjectReader
-	ObjectStoreStatus(ctx context.Context, bucket string) (jetstream.ObjectStoreStatus, error)
-	KVStatus(ctx context.Context, bucket string) (jetstream.KeyValueStatus, error)
-	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
-	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
-}
-
-// openFiles returns the file-state bucket and the objects that behaviors
-// read. Each is empty if cfg names no Object Store or file-state bucket, or
-// if either does not open. The agent runs without the file operations then.
-func openFiles(
-	ctx context.Context,
-	e hostEnv,
-	nc fileStores,
+// fileStores returns the file-state bucket and the objects that behaviors
+// read, or neither if cfg names no Object Store or no file-state bucket: the
+// agent runs without the file operations then. It does not ask NATS for them,
+// because a NATS that restarts while the agent starts has them for the next job.
+func fileStores(
+	store ObjectReader,
 	namespace string,
 	cfg config.NATS,
 ) (string, host.Objects) {
@@ -214,29 +203,11 @@ func openFiles(
 		return "", nil
 	}
 
-	objBucket := job.ApplyNamespaceToInfraName(namespace, cfg.Objects.Bucket)
-	if _, err := nc.ObjectStoreStatus(ctx, objBucket); err != nil {
-		e.log.Warn(
-			"Object Store not available, file operations disabled",
-			slog.String("bucket", objBucket),
-			slog.String("error", err.Error()),
-		)
-		return "", nil
-	}
-
-	// The agent opens the buckets and does not make them: its NATS user
-	// cannot. osapi nats setup makes them.
-	fileState := job.ApplyNamespaceToInfraName(namespace, cfg.FileState.Bucket)
-	if _, err := nc.KVStatus(ctx, fileState); err != nil {
-		e.log.Warn(
-			"file state KV not available, file operations disabled",
-			slog.String("bucket", fileState),
-			slog.String("error", err.Error()),
-		)
-		return "", nil
-	}
-
-	return fileState, storeObjects{store: nc, bucket: objBucket}
+	return job.ApplyNamespaceToInfraName(namespace, cfg.FileState.Bucket),
+		storeObjects{
+			store:  store,
+			bucket: job.ApplyNamespaceToInfraName(namespace, cfg.Objects.Bucket),
+		}
 }
 
 // ObjectReader reads the objects of the Object Store bucket. A
