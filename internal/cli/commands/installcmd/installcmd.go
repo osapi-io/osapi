@@ -36,6 +36,10 @@ const (
 	exampleNATS = "tls://192.0.2.10:4222"
 )
 
+// exampleNATSAuth is a valid --nats-auth, so that a row that breaks a
+// different rule does not also break nats_files.
+const exampleNATSAuth = `{"controller.creds":"x"}`
+
 // Group is the install group's definition. It is flat, so its methods are
 // commands of the root: osapi install and osapi uninstall.
 var Group = command.Register(command.Define(
@@ -91,10 +95,10 @@ var Group = command.Register(command.Define(
 		}).
 		Fails("--nats with --controller", InstallInput{
 			NATS: true, Controller: true, URL: exampleURL,
-			NATSURL: exampleNATS, NATSAuth: "{}",
+			NATSURL: exampleNATS, NATSAuth: exampleNATSAuth,
 		}).
 		Fails("--controller with --agent", InstallInput{
-			Agent: true, Controller: true, NATSURL: exampleNATS, NATSAuth: "{}",
+			Agent: true, Controller: true, NATSURL: exampleNATS, NATSAuth: exampleNATSAuth,
 		}).
 		Fails("--nats with no --nats-url", InstallInput{NATS: true}).
 		Fails("a --nats-url with no --nats and no --controller", InstallInput{
@@ -111,11 +115,15 @@ var Group = command.Register(command.Define(
 			Controller: true, URL: exampleURL, NATSURL: exampleNATS,
 		}).
 		Fails("a --nats-auth with no --controller", InstallInput{
-			URL: exampleURL, NATSAuth: "{}",
+			URL: exampleURL, NATSAuth: exampleNATSAuth,
 		}).
 		Fails("a --nats-auth of more than 65536 characters", InstallInput{
 			Controller: true, URL: exampleURL, NATSURL: exampleNATS,
-			NATSAuth: secret.Value(strings.Repeat("a", 65537)),
+			NATSAuth: secret.Value(`{"controller.creds":"` + strings.Repeat("a", 65536) + `"}`),
+		}).
+		Fails("a --nats-auth with a file that the controller does not take", InstallInput{
+			Controller: true, URL: exampleURL, NATSURL: exampleNATS,
+			NATSAuth: `{"controller.creds":"x","other.creds":"x"}`,
 		}).
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Agent: true, Join: secret.Value("tls://" + strings.Repeat("a", 8193)),

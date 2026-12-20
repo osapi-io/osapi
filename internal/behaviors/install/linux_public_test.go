@@ -1729,37 +1729,37 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the files of NATS are not a JSON object, it is an invalid input with no content",
+			name: "when the files of NATS are not a JSON object, it fails with no content",
 			in: install.UpdateInput{
 				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
 				NATSAuth: "creds-of-the-controller",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.NotErrorIs(err, behavior.ErrInvalid)
 				s.ErrorContains(err, "the files of NATS are not a JSON object")
 				s.NotContains(err.Error(), "creds-of")
 			},
 		},
 		{
-			name: "when the files of NATS have one that the controller does not take, it is an invalid input",
+			name: "when the files of NATS have one that the controller does not take, it fails",
 			in: install.UpdateInput{
 				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
 				NATSAuth: `{"controller.creds":"c","../../etc/shadow":"x"}`,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.NotErrorIs(err, behavior.ErrInvalid)
 				s.ErrorContains(err, "the files of NATS have ../../etc/shadow")
 				s.NotContains([]string(*got), "file.deploy:"+natsCopy)
 			},
 		},
 		{
-			name: "when the files of NATS have no credentials of the controller, it is an invalid input",
+			name: "when the files of NATS have no credentials of the controller, it fails",
 			in: install.UpdateInput{
 				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
 				NATSAuth: `{"agent-signing.nk":"x"}`,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.NotErrorIs(err, behavior.ErrInvalid)
 				s.ErrorContains(err, "the files of NATS have no controller.creds")
 			},
 		},
@@ -2567,7 +2567,8 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				Components: []install.Part{install.Controller}, NATSAuth: "creds",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "the files of NATS are not a JSON object")
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 		{
@@ -3275,6 +3276,38 @@ func (s *LinuxPublicTestSuite) TestPartValid() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Equal(tc.want, tc.component.Valid())
+		})
+	}
+}
+
+func (s *LinuxPublicTestSuite) TestValidRemoteFiles() {
+	tests := []struct {
+		name string
+		text string
+		want bool
+	}{
+		{
+			name: "when the text has the credentials of the controller and the certificate, it is valid",
+			text: `{"controller.creds":"c","nats.crt":"x"}`,
+			want: true,
+		},
+		{
+			name: "when the text is not a JSON object, it is not valid",
+			text: "creds-of-the-controller",
+		},
+		{
+			name: "when the text has a file that the controller does not take, it is not valid",
+			text: `{"controller.creds":"c","other.creds":"x"}`,
+		},
+		{
+			name: "when the text has no credentials of the controller, it is not valid",
+			text: `{"nats.crt":"x"}`,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, install.ValidRemoteFiles(tc.text))
 		})
 	}
 }

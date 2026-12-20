@@ -611,27 +611,36 @@ func (r *run) newAuth() bool {
 // remoteFiles are the files of text, a JSON object of each file that the
 // controller takes from the host of NATS and its content: those of
 // credentials, and natsCert. Another file, and an object with no credentials
-// of the controller, are an invalid input.
+// of the controller, fail. It is not a refusal: the rule nats_files of osapi
+// install refused such a text before the install.
 func remoteFiles(
 	text string,
 ) (map[string]string, error) {
 	var files map[string]string
 	if err := json.Unmarshal([]byte(text), &files); err != nil {
-		return nil, fmt.Errorf("%w: the files of NATS are not a JSON object of each name and "+
-			"its content", behavior.ErrInvalid)
+		return nil, errors.New("the files of NATS are not a JSON object of each name and " +
+			"its content")
 	}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		if name != natsCert && !slices.Contains(credentials, name) {
-			return nil, fmt.Errorf("%w: the files of NATS have %s, which the controller does "+
-				"not take", behavior.ErrInvalid, name)
+			return nil, fmt.Errorf("the files of NATS have %s, which the controller does "+
+				"not take", name)
 		}
 	}
 	if files[controllerCreds] == "" {
-		return nil, fmt.Errorf("%w: the files of NATS have no %s", behavior.ErrInvalid,
-			controllerCreds)
+		return nil, fmt.Errorf("the files of NATS have no %s", controllerCreds)
 	}
 
 	return files, nil
+}
+
+// validRemoteFiles is the rule nats_files: text is as remoteFiles takes it.
+func validRemoteFiles(
+	text string,
+) bool {
+	_, err := remoteFiles(text)
+
+	return err == nil
 }
 
 // remoteItems are files, from remoteFiles, as the install writes them on the
