@@ -336,13 +336,13 @@ paths:
             schema:
               properties:
                 file:
-                  description: The spec, as YAML or JSON.
+                  description: The spec, as YAML or JSON. It breaks no rule of the Cluster spec.
                   format: binary
                   maxLength: 1048576
                   minLength: 1
                   type: string
                   x-oapi-codegen-extra-tags:
-                    validate: required,min=1,max=1048576
+                    validate: required,min=1,max=1048576,cluster_spec
                 revision:
                   default: 0
                   description: The revision that the writer read, 0 when the controller has no spec. A different revision is 409.
@@ -366,7 +366,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The spec breaks a rule.
+          description: The request is not valid.
         "401":
           content:
             application/json:
@@ -396,7 +396,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The controller cannot read its machine ID.
+          description: The config names no bucket for the spec.
       security:
         - BearerAuth:
             - cluster:write

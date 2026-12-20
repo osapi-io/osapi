@@ -263,6 +263,10 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleIdleComponents, lookedUp))
 	register(instance.RegisterValidationCtx(RuleScheduleCommand, lookedUp))
 	register(instance.RegisterValidationCtx(RuleRetryJob, lookedUp))
+	register(instance.RegisterValidationCtx(RuleClusterServers, lookedUp))
+	// cluster_spec has the lookup that package clusterspec gives at its
+	// start, so it refuses a spec wherever the type of the spec is.
+	register(instance.RegisterValidationCtx(RuleClusterSpec, lookedUp))
 
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
@@ -274,9 +278,6 @@ func init() {
 	// has_install refuses, in a request, an enabled list of the root broker
 	// without install: the host would then take no later update.
 	register(instance.RegisterValidationCtx(tagHasInstall, hasInstall))
-
-	// cluster_servers passes with no check of WithServers.
-	register(instance.RegisterValidationCtx(tagClusterServers, clusterServers))
 
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
@@ -525,7 +526,9 @@ func init() {
 	rule.RegisterLookup(RuleRetryJob, rule.Describe(
 		"The job has operation data, and the rules of its method accept that data for the "+
 			"target of the retry."))
-	rule.RegisterLookup(tagClusterServers, rule.Describe(
+	rule.Register(RuleClusterSpec, rule.Describe(
+		"It breaks no rule of the Cluster spec."))
+	rule.RegisterLookup(RuleClusterServers, rule.Describe(
 		"The host with nats is the machine of the NATS server, and the host with controller is "+
 			"the machine of the controller. With two hosts, the host with nats keeps its address."))
 	rule.Register("port_mapping", rule.All(
@@ -738,7 +741,8 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleIdleComponents:  refusalHint,
 	RuleScheduleCommand: refusalHint,
 	RuleRetryJob:        refusalHint,
-	tagClusterServers:   refusalHint,
+	RuleClusterServers:  refusalHint,
+	RuleClusterSpec:     refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",

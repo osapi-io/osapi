@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type ClusterPublicTestSuite struct {
@@ -46,6 +47,7 @@ func TestClusterPublicTestSuite(t *testing.T) {
 func (s *ClusterPublicTestSuite) TearDownSubTest() {
 	controller.ResetExecutableFn()
 	controller.ResetIdentityFn()
+	validation.RegisterLookup(validation.RuleClusterServers, nil)
 }
 
 func (s *ClusterPublicTestSuite) TestClusterDeps() {

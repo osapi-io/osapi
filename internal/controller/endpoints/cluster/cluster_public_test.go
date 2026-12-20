@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -143,8 +144,11 @@ func (s *ClusterPublicTestSuite) serve(
 	tok string,
 	machineID string,
 ) *httptest.ResponseRecorder {
-	srv := server.New(slog.New(slog.DiscardHandler), authtoken.Keys{signingKey}, nil,
-		cluster.Deps{Store: s.store, Components: s.components, MachineID: machineID})
+	deps := cluster.Deps{Store: s.store, Components: s.components, MachineID: machineID}
+	// The controller gives the rule cluster_servers its lookup, as here.
+	validation.RegisterLookup(validation.RuleClusterServers, cluster.RefuseServers(deps))
+	defer validation.RegisterLookup(validation.RuleClusterServers, nil)
+	srv := server.New(slog.New(slog.DiscardHandler), authtoken.Keys{signingKey}, nil, deps)
 	e := echo.New()
 	srv.Mount(e, gen.Routes(srv))
 	body, contentType := s.form(spec, revision)
@@ -281,10 +285,11 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantError: "hosts: 192.0.2.20 has the role nats, and the address of NATS is 192.0.2.10",
 		},
 		{
-			name:   "when the spec breaks a rule, it is a 400",
+			name:   "when the spec breaks a rule, it is a 400 on file, and nothing is read",
 			method: http.MethodPut, path: "/api/cluster", spec: "url: x\nhosts: []\n",
-			token: token(types.RoleAdmin), setup: func() { s.stored("") },
-			wantCode: http.StatusBadRequest,
+			token: token(types.RoleAdmin), setup: func() {},
+			wantCode:  http.StatusBadRequest,
+			wantError: "file: the Cluster spec is not valid",
 		},
 		{
 			name:   "when the spec changed after the read, it is a 409",
@@ -298,18 +303,23 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusConflict,
 		},
 		{
-			name:   "when the registry has no NATS server, it is a 503",
+			name:   "when the registry has no NATS server, it is a 400 that says to try again",
 			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
 			token: token(types.RoleAdmin), setup: func() { s.nats() },
-			wantCode: http.StatusServiceUnavailable,
+			wantCode:  http.StatusBadRequest,
+			wantError: "try again (rule cluster_servers)",
 		},
 		{
-			name:   "when the controller cannot read its machine ID, it is a 503",
-			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
-			token: token(types.RoleAdmin), controller: "none",
-			setup:     func() { s.nats(natsHost) },
-			wantCode:  http.StatusServiceUnavailable,
-			wantError: "the controller cannot read the machine ID of its host",
+			name:       "when the controller cannot read its machine ID, it is a 400 that says to try again",
+			method:     http.MethodPut,
+			path:       "/api/cluster",
+			spec:       specYAML,
+			revision:   "3",
+			token:      token(types.RoleAdmin),
+			controller: "none",
+			setup:      func() { s.nats(natsHost) },
+			wantCode:   http.StatusBadRequest,
+			wantError:  "try again (rule cluster_servers)",
 		},
 		{
 			name:     "when an admin deletes the spec at the revision that it read, it is a 204",

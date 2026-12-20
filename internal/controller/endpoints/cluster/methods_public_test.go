@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // specYAML is a spec that obeys each rule.
@@ -179,7 +180,6 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			name: "when the spec obeys each rule, it is written on the revision that was read",
 			in:   cluster.UpdateInput{Revision: 3, File: []byte(specYAML)},
 			setup: func() {
-				s.runs()
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					DoAndReturn(func(_ context.Context, sp clusterspec.Spec, _ uint64) (uint64, error) {
 						s.Equal("https://ops.example.com", sp.URL)
@@ -189,70 +189,21 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			validateFunc: func(r cluster.UpdateResult, err error) {
 				s.Require().NoError(err)
 				s.Equal(4, r.Revision)
-				s.lookup(codes.Unset)
+				s.Empty(s.recorder.Ended())
 			},
 		},
 		{
-			name:  "when the spec breaks a rule, it is invalid, and nothing is written",
+			name:  "when the file is not a spec, it is invalid, and nothing is written",
 			in:    cluster.UpdateInput{File: []byte("url: [")},
-			setup: s.runs,
+			setup: func() {},
 			validateFunc: func(_ cluster.UpdateResult, err error) {
 				s.ErrorIs(err, clusterspec.ErrInvalid)
-			},
-		},
-		{
-			name: "when NATS runs on another machine, it is invalid, and nothing is written",
-			in:   cluster.UpdateInput{File: []byte(specYAML)},
-			setup: func() {
-				s.registry(nil, job.ComponentRegistration{
-					Type: "nats", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
-				})
-				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
-			},
-			validateFunc: func(_ cluster.UpdateResult, err error) {
-				s.ErrorIs(err, clusterspec.ErrInvalid)
-				s.ErrorContains(err, "hosts: 192.0.2.10 has the role nats and the machine ID "+
-					"eccbc87e4b5ce2fe28308fd9f2a7baf3, and nats runs on the machine "+
-					"d530664edc1c431eb5ef1e9dfd6617a5")
-			},
-		},
-		{
-			name: "when no NATS server of the registry has a machine ID, it is ErrNoNATS",
-			in:   cluster.UpdateInput{File: []byte(specYAML)},
-			setup: func() {
-				s.registry(nil, job.ComponentRegistration{Type: "controller", MachineID: "x"},
-					job.ComponentRegistration{Type: "nats"})
-			},
-			validateFunc: func(_ cluster.UpdateResult, err error) {
-				s.ErrorIs(err, cluster.ErrNoNATS)
-				s.lookup(codes.Error)
-			},
-		},
-		{
-			name:  "when the registry cannot be read, it is the error",
-			in:    cluster.UpdateInput{File: []byte(specYAML)},
-			setup: func() { s.registry(errors.New("no registry")) },
-			validateFunc: func(_ cluster.UpdateResult, err error) {
-				s.EqualError(err, "find the host of NATS: no registry")
-			},
-		},
-		{
-			name: "when the stored spec cannot be read, it is the error",
-			in:   cluster.UpdateInput{File: []byte(specYAML)},
-			setup: func() {
-				s.registry(nil, natsHost)
-				s.store.EXPECT().Get(gomock.Any()).
-					Return(clusterspec.Spec{}, uint64(0), errors.New("no NATS"))
-			},
-			validateFunc: func(_ cluster.UpdateResult, err error) {
-				s.EqualError(err, "no NATS")
 			},
 		},
 		{
 			name: "when the spec changed after the read, it is ErrConflict",
 			in:   cluster.UpdateInput{Revision: 3, File: []byte(specYAML)},
 			setup: func() {
-				s.runs()
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					Return(uint64(0), errors.Join(clusterspec.ErrConflict))
 			},
@@ -276,6 +227,86 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			tc.setup()
 
 			tc.validateFunc(cluster.Update(s.request, s.deps(tc.none), tc.in))
+		})
+	}
+}
+
+func (s *MethodsPublicTestSuite) TestRefuseServers() {
+	// unread is the refusal of a spec whose servers the lookup cannot read.
+	const unread = "hosts: the controller could not read the machines of NATS and of the " +
+		"controller, or the spec that it has: try again (rule cluster_servers)"
+	tests := []struct {
+		name         string
+		setup        func()
+		validateFunc func(error)
+	}{
+		{
+			name:  "when NATS and the controller run on the hosts of the spec, it passes",
+			setup: s.runs,
+			validateFunc: func(err error) {
+				s.Require().NoError(err)
+				s.lookup(codes.Unset)
+			},
+		},
+		{
+			name: "when NATS runs on another machine, the spec is refused on hosts",
+			setup: func() {
+				s.registry(nil, job.ComponentRegistration{
+					Type: "nats", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
+				})
+				s.store.EXPECT().Get(gomock.Any()).Return(clusterspec.Spec{}, uint64(0), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "hosts: 192.0.2.10 has the role nats and the machine ID "+
+					"eccbc87e4b5ce2fe28308fd9f2a7baf3, and nats runs on the machine "+
+					"d530664edc1c431eb5ef1e9dfd6617a5")
+				s.lookup(codes.Unset)
+			},
+		},
+		{
+			name: "when no NATS server of the registry has a machine ID, the spec is refused",
+			setup: func() {
+				s.registry(nil, job.ComponentRegistration{Type: "controller", MachineID: "x"},
+					job.ComponentRegistration{Type: "nats"})
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, unread)
+				s.lookup(codes.Error)
+			},
+		},
+		{
+			name:  "when the registry cannot be read, the spec is refused",
+			setup: func() { s.registry(errors.New("no registry")) },
+			validateFunc: func(err error) {
+				s.ErrorContains(err, unread)
+				s.lookup(codes.Error)
+			},
+		},
+		{
+			name: "when the stored spec cannot be read, the spec is refused",
+			setup: func() {
+				s.registry(nil, natsHost)
+				s.store.EXPECT().Get(gomock.Any()).
+					Return(clusterspec.Spec{}, uint64(0), errors.New("no NATS"))
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, unread)
+				s.lookup(codes.Error)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			validation.RegisterLookup(validation.RuleClusterServers,
+				cluster.RefuseServers(s.deps(false)))
+			defer validation.RegisterLookup(validation.RuleClusterServers, nil)
+
+			_, err := clusterspec.Parse(s.request, []byte(specYAML))
+
+			tc.validateFunc(err)
 		})
 	}
 }
