@@ -89,7 +89,7 @@ in `agent.pki.key_dir`:
 | `enrolled-controller.pub` | The controller's key. The agent checks each job with it.                                               |
 | `nats.creds`              | Its NATS user, in operator mode. It renews it before it expires.                                       |
 | `nats-join.json`          | Its NATS server and user, for static users.                                                            |
-| `nats-join-ca.pem`        | The certificate that the server showed, when no public CA issued it.                                   |
+| `nats-join-ca.pem`        | The certificate of the server, when no public CA issued it: of the join, or of the last rotation.      |
 | `nats-cert-serial`        | The serial of the last record of the NATS certificate that the agent took. It refuses an older record. |
 
 After the join, the agent checks the NATS server's certificate in one of two
@@ -101,8 +101,9 @@ ways:
   changes nothing. The agent can dial an address that the certificate does not
   name, such as a private address of the server.
 - No such CA issued it, as for osapi's self-signed certificate. The agent trusts
-  `nats-join-ca.pem`, the certificate that the join string pinned. A new
-  certificate needs a join again of each agent.
+  `nats-join-ca.pem`, the certificate that the join string pinned.
+  `osapi client pki nats rotate` gives each agent the new certificate, which the
+  agent keeps in that file. A join again replaces the file.
 
 A `server_name`, a `ca_file` or a `fingerprint` in the agent's own config wins
 over both.

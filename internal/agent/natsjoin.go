@@ -30,6 +30,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	iofs "io/fs"
 	"log/slog"
 	"maps"
 	"net"
@@ -69,7 +70,8 @@ const natsCreds = "nats.creds"
 const natsUserSeed = "nats-user.nk"
 
 // natsJoinCA is the file in key_dir of the certificate that the NATS server
-// showed at the join, which the agent trusts after it.
+// showed at the join, which the agent trusts after it. followNATSCert keeps
+// the certificate of a rotation in it, so a start does not write it again.
 const natsJoinCA = "nats-join-ca.pem"
 
 // errNATSJoinString is a join string that is not nats:// or tls:// with a token.
@@ -445,16 +447,19 @@ func keepJoin(
 		}
 	}
 	var written []string
+	discard := func() {
+		for _, w := range written {
+			//nolint:errcheck // best effort: the error of the caller is returned
+			_ = fs.Remove(w)
+		}
+	}
 	write := func(
 		path string,
 		data []byte,
 		mode os.FileMode,
 	) error {
 		if err := atomicfile.Write(ctx, fs, path, data, mode); err != nil {
-			for _, w := range written {
-				//nolint:errcheck // best effort: the error of the write is returned
-				_ = fs.Remove(w)
-			}
+			discard()
 
 			return err
 		}
@@ -495,6 +500,14 @@ func keepJoin(
 			s.CA += string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}))
 		}
 	}
+	// applyJoin keeps the file that is there, and this one is of an earlier
+	// join.
+	if err := fs.Remove(filepath.Join(keyDir, natsJoinCA)); err != nil &&
+		!errors.Is(err, iofs.ErrNotExist) {
+		discard()
+
+		return savedJoin{}, err
+	}
 	//nolint:errcheck // a saved join of strings always marshals
 	out, _ := json.Marshal(s)
 	if err := write(filepath.Join(keyDir, NATSJoinFile), out, 0o600); err != nil {
@@ -533,13 +546,13 @@ func applyJoin(
 		// With a fingerprint, the connection does not read a ca_file.
 		if n.TLS.CAFile == "" && n.TLS.Fingerprint == "" && s.CA != "" {
 			ca := filepath.Join(cfg.Agent.PKI.KeyDir, natsJoinCA)
-			if err := atomicfile.Write(
-				ctx,
-				fs,
-				ca,
-				[]byte(s.CA),
-				0o640,
-			); err != nil {
+			// The file can hold the certificate of a rotation, which is later
+			// than the one of the join.
+			_, err := avfs.ReadFile(fs, ca)
+			if errors.Is(err, iofs.ErrNotExist) {
+				err = atomicfile.Write(ctx, fs, ca, []byte(s.CA), 0o640)
+			}
+			if err != nil {
 				return cfg, err
 			}
 			n.TLS.CAFile = ca

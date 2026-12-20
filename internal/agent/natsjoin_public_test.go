@@ -259,6 +259,8 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 		renewedCA, renewed *x509.Certificate
 		dialed             *natsclient.Options
 	)
+	// base is the file system below the one of the row that fails a read.
+	var base avfs.VFS
 	connects := func(
 		auth natsclient.AuthOptions,
 		inbox string,
@@ -954,7 +956,84 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 			},
 		},
 		{
-			name: "when the certificate cannot be kept it is an error",
+			// followNATSCert keeps the certificate of a rotation in the file.
+			name: "when a rotation changed the certificate, a start keeps the new one",
+			setup: func() {
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
+				saved, err := json.Marshal(
+					map[string]any{"urls": []string{"tls://hub:4222"}, "ca": "joined"},
+				)
+				s.Require().NoError(err)
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/nats-join-ca.pem", []byte("rotated"), 0o640))
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal("/pki/nats-join-ca.pem", got.Agent.NATS.TLS.CAFile)
+				data, err := avfs.ReadFile(s.fs, "/pki/nats-join-ca.pem")
+				s.Require().NoError(err)
+				s.Equal("rotated", string(data))
+			},
+		},
+		{
+			name: "when the agent joins again, it replaces the certificate of its earlier join",
+			setup: func() {
+				trust()
+				_, leaf = issued(s.T(), "hub.example.ts.net")
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/nats-join-ca.pem", []byte("earlier"), 0o640))
+				tlsJoin([]*x509.Certificate{leaf})
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.Require().NoError(err)
+				data, err := avfs.ReadFile(s.fs, "/pki/nats-join-ca.pem")
+				s.Require().NoError(err)
+				s.Equal(string(pem.EncodeToMemory(
+					&pem.Block{Type: "CERTIFICATE", Bytes: leaf.Raw})), string(data))
+			},
+		},
+		{
+			name: "when the certificate of an earlier join cannot be removed, it keeps no join",
+			setup: func() {
+				trust()
+				_, leaf = issued(s.T(), "hub.example.ts.net")
+				s.Require().NoError(s.fs.MkdirAll("/pki/nats-join-ca.pem/x", 0o700))
+				tlsJoin([]*x509.Certificate{leaf})
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "keep the join: ")
+				_, statErr := s.fs.Stat("/pki/" + agent.NATSJoinFile)
+				s.ErrorIs(statErr, fs.ErrNotExist)
+				_, statErr = s.fs.Stat("/pki/" + agent.EnrolledControllerKey)
+				s.ErrorIs(statErr, fs.ErrNotExist)
+			},
+		},
+		{
+			name: "when the certificate cannot be read, it is an error and the file stays",
+			setup: func() {
+				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
+				saved, err := json.Marshal(
+					map[string]any{"urls": []string{"tls://hub:4222"}, "ca": "joined"},
+				)
+				s.Require().NoError(err)
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
+				s.Require().
+					NoError(avfs.WriteFile(s.fs, "/pki/nats-join-ca.pem", []byte("rotated"), 0o640))
+				base = s.fs
+				s.fs = failOn(s.fs, avfs.FnOpenFile, "/nats-join-ca.pem")
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "permission denied")
+				data, err := avfs.ReadFile(base, "/pki/nats-join-ca.pem")
+				s.Require().NoError(err)
+				s.Equal("rotated", string(data))
+			},
+		},
+		{
+			name: "when the certificate cannot be written it is an error",
 			setup: func() {
 				s.cfg.Agent.Join = "tls://hub:4222?token=t&fp=SHA256:00"
 				saved, err := json.Marshal(
@@ -963,10 +1042,10 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				s.Require().NoError(err)
 				s.Require().
 					NoError(avfs.WriteFile(s.fs, "/pki/"+agent.NATSJoinFile, saved, 0o600))
-				s.Require().NoError(s.fs.MkdirAll("/pki/nats-join-ca.pem/x", 0o700))
+				s.fs = failOn(s.fs, avfs.FnRename, "/nats-join-ca.pem", true)
 			},
 			validateFunc: func(_ config.Config, err error) {
-				s.Error(err)
+				s.ErrorContains(err, "permission denied")
 			},
 		},
 	}
