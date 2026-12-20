@@ -127,6 +127,11 @@ func (s *AnswerPublicTestSuite) TestAnswer() {
 		nats.CustomInboxPrefix(bus.Inbox(bus.RoleAgent)+"agent"))
 	s.Require().NoError(err)
 	defer agent.Close()
+	// Subscribe returns before the server has the subscription.
+	s.Require().Eventually(func() bool {
+		_, err := agent.Request("osapi.join.renew", []byte("ready"), time.Second)
+		return err == nil
+	}, 5*time.Second, 10*time.Millisecond)
 	refusals := make(chan error, 1)
 	agent2, err := nats.Connect(url, nats.UserInfo("agent2", "a2"),
 		nats.CustomInboxPrefix(bus.Inbox(bus.RoleAgent)+"agent2"),
