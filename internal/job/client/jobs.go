@@ -86,7 +86,9 @@ func (c *Client) CreateJob(
 		return nil, fmt.Errorf("invalid job type %q", jobType)
 	}
 
-	notificationSubject := job.BuildSubjectFromTarget(prefix, c.resolveTarget(ctx, targetHostname))
+	// An agent consumes the jobs of its machine ID, not of its hostname.
+	notificationSubject := job.BuildSubjectFromTarget(
+		prefix, c.resolveTarget(ctx, targetHostname))
 
 	// Generate job ID
 	jobID := uuid.New().String()
