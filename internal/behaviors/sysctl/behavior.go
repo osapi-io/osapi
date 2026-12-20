@@ -30,6 +30,8 @@
 package sysctl
 
 import (
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/area"
@@ -42,10 +44,47 @@ import (
 // keyPattern is a sysctl parameter name: letters, digits, dots, underscores
 // and hyphens. A slash or a space is refused, so a key cannot leave the
 // directory in a file name. The first character is a letter or a digit, so
-// sysctl does not read the key as an option, such as -p.
-const keyPattern = `^[a-zA-Z0-9][a-zA-Z0-9._-]*$`
+// sysctl does not read the key as an option, such as -p. Each dot is between
+// two parts that are not empty: sysctl -w sets net..ipv4.ip_default_ttl as
+// net.ipv4.ip_default_ttl, but the patterns of network and refused do not
+// match the first spelling.
+const keyPattern = `^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$`
 
 var keyRE = pattern.New(keyPattern)
+
+// network are the parameters under net. that can cut the host off from
+// osapi, as path.Match patterns: a usual value of each changes the
+// addresses or the routes of the host, the hop limit of its packets, or
+// which packets and neighbors it answers
+// (Documentation/networking/ip-sysctl.rst). A tuning key, such as
+// net.core.*, net.ipv4.tcp_* or net.ipv4.ip_nonlocal_bind, is not one.
+// net.ipv4.ip_forward is not one either: a host of containers sets it.
+var network = []string{
+	"net.ipv[46].conf.*.forwarding",
+	"net.ipv[46].conf.*.accept_redirects",
+	"net.ipv4.conf.*.secure_redirects",
+	"net.ipv4.conf.*.send_redirects",
+	"net.ipv4.conf.*.rp_filter",
+	"net.ipv4.conf.*.arp_*",
+	"net.ipv6.conf.*.disable_ipv6",
+	"net.ipv6.conf.*.accept_ra*",
+	"net.ipv6.conf.*.autoconf",
+	"net.ipv6.conf.*.addr_gen_mode",
+	"net.ipv6.conf.*.hop_limit",
+	"net.ipv4.ip_default_ttl",
+}
+
+// networkSafe reports whether no pattern of network matches key. A pattern
+// that does not parse matches each key, as in checkRefused.
+func networkSafe(
+	key string,
+) bool {
+	return !slices.ContainsFunc(network, func(p string) bool {
+		ok, err := path.Match(p, key)
+
+		return ok || err != nil
+	})
+}
 
 // Behavior is the sysctl definition. Everything else, the routes, the agent's
 // dispatch, the CLI commands, the spec and the docs, is built from it.
@@ -69,8 +108,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.CLI,
 	behavior.Validator("sysctl_key", keyRE.MatchString,
 		func(t rule.Target) { t.Pattern(keyPattern) },
-		"is not a valid sysctl key: it starts with a letter or a digit, "+
-			"and has only letters, digits, dots, underscores and hyphens"),
+		"is not a valid sysctl key: it starts with a letter or a digit, has only letters, "+
+			"digits, dots, underscores and hyphens, and has no two dots together and no dot at the end"),
 	// sysctl_value and sysctl_settable are what the steps of sysctl allow as
 	// root, so the API refuses the rest and sends no job.
 	behavior.Validator("sysctl_value", confValue.MatchString,
@@ -83,6 +122,15 @@ var Behavior = behavior.Register(behavior.Define(
 				"root, or that weakens a defense of the host: " + strings.Join(refused, ", ") + ".")
 		},
 		"is a kernel parameter that osapi refuses to set"),
+	// sysctl_network keeps osapi in contact with the host. delete does not
+	// use it: it puts back the value from before osapi set the key.
+	behavior.Validator("sysctl_network", networkSafe,
+		func(t rule.Target) {
+			t.Describe("osapi does not set a network parameter that can cut the host off " +
+				"from osapi: " + strings.Join(network, ", ") + ". Set one on the host by hand.")
+		},
+		"is a network parameter that can cut the host off from osapi: set it on the host "+
+			"by hand, with the steps in the docs (Sysctl management, Network parameters)"),
 	behavior.Read("list", List).
 		Describe("List the kernel's parameters and which osapi manages").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current "+
@@ -138,6 +186,8 @@ var Behavior = behavior.Register(behavior.Define(
 			"and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, "+
 			"which refuse the parameters that make the kernel run a program as root, such as "+
 			"kernel.core_pattern. To set a kernel parameter is root equivalent. "+
+			"The API refuses a network parameter that can cut the host off from osapi, "+
+			"such as net.ipv6.conf.all.forwarding: set it on the host by hand. "+
 			"The file keeps the value that the kernel had before osapi first set the parameter, "+
 			"on a # Before: line. A delete puts that value back. "+
 			"It fails when sysctl -w fails, because the value is not set. "+
@@ -164,6 +214,8 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A parameter that makes the kernel run a program as root",
 			CreateInput{Key: coreDumpPattern, Value: "core"},
 			"sysctl_settable").
+		Fails("A network parameter that can cut the host off",
+			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1"}, "sysctl_network").
 		Fails("A key over 128 characters",
 			CreateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A value that sysctl does not set, such as a path",
@@ -201,6 +253,8 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A parameter that makes the kernel run a program as root",
 			UpdateInput{Key: coreDumpPattern, Value: "core"}, "sysctl_settable").
+		Fails("A network parameter that can cut the host off",
+			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1"}, "sysctl_network").
 		Fails("A value on two lines",
 			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").

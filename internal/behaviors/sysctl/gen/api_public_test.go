@@ -930,6 +930,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a network parameter that can cut the host off, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"net.ipv6.conf.all.forwarding","value":"1"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a key over 128 characters, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1323,6 +1333,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/sysctl/kernel.core_pattern",
 				Body:   `{"key":"kernel.core_pattern","value":"core"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a network parameter that can cut the host off, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/net.ipv4.conf.all.rp_filter",
+				Body:   `{"key":"net.ipv4.conf.all.rp_filter","value":"1"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

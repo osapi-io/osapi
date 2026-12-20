@@ -8,7 +8,7 @@
 export type GetNodeSysctlParams = {
   /**
    * Only this parameter and the ones under it, such as net.ipv4
-   * @pattern ^[a-zA-Z0-9][a-zA-Z0-9._-]*$
+   * @pattern ^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$
    */
   prefix?: string;
 };

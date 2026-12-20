@@ -74,6 +74,140 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 	}
 }
 
+// TestNetwork: create and update refuse a key under net. that can cut the
+// host off from osapi, and let each tuning key through. delete refuses none.
+func (s *BehaviorPublicTestSuite) TestNetwork() {
+	tests := []struct {
+		name    string
+		method  string
+		key     string
+		wantErr string
+	}{
+		{
+			name:    "when create sets a refused key of an IPv4 interface",
+			method:  "create",
+			key:     "net.ipv4.conf.eth0.rp_filter",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when create sets an arp key of each IPv4 interface",
+			method:  "create",
+			key:     "net.ipv4.conf.all.arp_ignore",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when create sets the forwarding of an IPv4 interface",
+			method:  "create",
+			key:     "net.ipv4.conf.default.forwarding",
+			wantErr: "by hand",
+		},
+		{
+			name:   "when create sets an allowed key of an IPv4 interface",
+			method: "create",
+			key:    "net.ipv4.conf.eth0.log_martians",
+		},
+		{
+			name:   "when create sets a key that ends in forwarding but is not it",
+			method: "create",
+			key:    "net.ipv4.conf.all.bc_forwarding",
+		},
+		{
+			name:    "when create sets disable_ipv6 of each IPv6 interface",
+			method:  "create",
+			key:     "net.ipv6.conf.all.disable_ipv6",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when update sets disable_ipv6 of a new IPv6 interface",
+			method:  "update",
+			key:     "net.ipv6.conf.default.disable_ipv6",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when update sets an accept_ra key of an IPv6 interface",
+			method:  "update",
+			key:     "net.ipv6.conf.eth0.accept_ra_defrtr",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when update sets the hop limit of an IPv6 interface",
+			method:  "update",
+			key:     "net.ipv6.conf.all.hop_limit",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when create sets the TTL of IPv4 packets",
+			method:  "create",
+			key:     "net.ipv4.ip_default_ttl",
+			wantErr: "by hand",
+		},
+		{
+			name:    "when create sets a refused key with two dots together",
+			method:  "create",
+			key:     "net..ipv4.ip_default_ttl",
+			wantErr: "not a valid sysctl key",
+		},
+		{
+			name:    "when update sets a refused key with two dots together",
+			method:  "update",
+			key:     "net.ipv4..conf.all.rp_filter",
+			wantErr: "not a valid sysctl key",
+		},
+		{
+			name:   "when update sets an allowed key of an IPv6 interface",
+			method: "update",
+			key:    "net.ipv6.conf.all.keep_addr_on_down",
+		},
+		{
+			name:   "when create sets a tuning key of the core",
+			method: "create",
+			key:    "net.core.somaxconn",
+		},
+		{
+			name:   "when update sets a tuning key of TCP",
+			method: "update",
+			key:    "net.ipv4.tcp_keepalive_time",
+		},
+		{
+			name:   "when create sets a global key that cannot cut the host off",
+			method: "create",
+			key:    "net.ipv4.ip_nonlocal_bind",
+		},
+		{
+			name:   "when create sets IP forwarding for containers",
+			method: "create",
+			key:    "net.ipv4.ip_forward",
+		},
+		{
+			name:   "when create sets the bridge firewall key of containers",
+			method: "create",
+			key:    "net.bridge.bridge-nf-call-ip6tables",
+		},
+		{
+			name:   "when delete puts back a refused key",
+			method: "delete",
+			key:    "net.ipv6.conf.all.forwarding",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			m := sysctl.Behavior.Method(tt.method)
+			s.Require().NotNil(m)
+			err := m.Check(s.T().Context(),
+				[]byte(`{"key":"`+tt.key+`","value":"1"}`))
+			if tt.wantErr == "" {
+				s.NoError(err)
+
+				return
+			}
+			s.Require().Error(err)
+			s.Contains(err.Error(), tt.key)
+			s.Contains(err.Error(), tt.wantErr)
+		})
+	}
+}
+
 // TestStepCaps: apply refuses the parameters that need CAP_SYS_PTRACE and
 // CAP_SYS_RAWIO, so only reload, which sets each parameter of the files,
 // has them.

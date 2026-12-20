@@ -46,14 +46,14 @@ type GetInput struct {
 
 // CreateInput is a parameter and the value to set.
 type CreateInput struct {
-	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable" doc:"Parameter name, such as net.ipv4.ip_forward" telemetry:"attr"`
-	Value string `json:"value" validate:"required,sysctl_value"                             doc:"Value to set"`
+	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network" doc:"Parameter name, such as net.ipv4.ip_forward" telemetry:"attr"`
+	Value string `json:"value" validate:"required,sysctl_value"                                            doc:"Value to set"`
 }
 
 // UpdateInput is a parameter and its new value.
 type UpdateInput struct {
-	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable" doc:"Parameter name, such as net.ipv4.ip_forward"`
-	Value string `json:"value" validate:"required,sysctl_value"                             doc:"Value to set"`
+	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network" doc:"Parameter name, such as net.ipv4.ip_forward"`
+	Value string `json:"value" validate:"required,sysctl_value"                                            doc:"Value to set"`
 }
 
 // DeleteInput names the parameter to stop managing.

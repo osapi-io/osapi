@@ -124,6 +124,7 @@ The command fails in these cases:
 | No value                                                | `--key vm.swappiness`                                                                                                                               | value must not be empty |
 | A key over 128 characters                               | `--key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --value 1` | max                     |
 | A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`                                                                                                            | sysctl_settable         |
+| A network parameter that can cut the host off           | `--key net.ipv4.conf.all.rp_filter --value 1`                                                                                                       | sysctl_network          |
 | A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'`                                                                                               | sysctl_value            |
 
 ## Permission
