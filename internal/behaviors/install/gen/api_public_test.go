@@ -877,60 +877,60 @@ func (s *APIPublicTestSuite) TestUpdateRBACHTTP() {
 func (s *APIPublicTestSuite) TestDelete() {
 	s.api.Run(s.T(), []servertest.Case{
 		{
-			Name: "when the example \"Remove an agent that the host does not have\" is sent, the host's result is returned",
+			Name: "when the example \"Remove a NATS server that the host does not have\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
-				servertest.Completed("server1", `{"changed":false,"steps":[{"behavior":"service","method":"delete","item":"agent","changed":false},{"behavior":"service","method":"delete","item":"netplan-check@","changed":false},{"behavior":"service","method":"delete","item":"rescue@","changed":false},{"behavior":"service","method":"delete","item":"rescue-boot","changed":false},{"behavior":"service","method":"delete","item":"privileged@","changed":false},{"behavior":"service","method":"delete","item":"privileged.socket","changed":false},{"behavior":"sysctl","method":"delete","item":"net.ipv4.ping_group_range","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/osapi.yaml","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/privileged/enabled","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/agent","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/privileged","changed":false},{"behavior":"directory","method":"delete","item":"/etc/osapi/privileged","changed":false}]}`),
+				servertest.Completed("server1", `{"changed":false,"steps":[{"behavior":"service","method":"delete","item":"nats","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/nats.yaml","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/nats","changed":false}]}`),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok","steps":[{"behavior":"service","changed":false,"item":"agent","method":"delete"},{"behavior":"service","changed":false,"item":"netplan-check@","method":"delete"},{"behavior":"service","changed":false,"item":"rescue@","method":"delete"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"delete"},{"behavior":"service","changed":false,"item":"privileged@","method":"delete"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"delete"},{"behavior":"sysctl","changed":false,"item":"net.ipv4.ping_group_range","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/osapi.yaml","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/privileged/enabled","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/agent","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/privileged","method":"delete"},{"behavior":"directory","changed":false,"item":"/etc/osapi/privileged","method":"delete"}]}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok","steps":[{"behavior":"service","changed":false,"item":"nats","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/nats.yaml","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/nats","method":"delete"}]}]}`,
 		},
 		{
-			Name: "when the example \"Remove an agent that the host does not have\" is broadcast, every host's result is returned",
+			Name: "when the example \"Remove a NATS server that the host does not have\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
-				servertest.Completed("server1", `{"changed":false,"steps":[{"behavior":"service","method":"delete","item":"agent","changed":false},{"behavior":"service","method":"delete","item":"netplan-check@","changed":false},{"behavior":"service","method":"delete","item":"rescue@","changed":false},{"behavior":"service","method":"delete","item":"rescue-boot","changed":false},{"behavior":"service","method":"delete","item":"privileged@","changed":false},{"behavior":"service","method":"delete","item":"privileged.socket","changed":false},{"behavior":"sysctl","method":"delete","item":"net.ipv4.ping_group_range","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/osapi.yaml","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/privileged/enabled","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/agent","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/privileged","changed":false},{"behavior":"directory","method":"delete","item":"/etc/osapi/privileged","changed":false}]}`),
+				servertest.Completed("server1", `{"changed":false,"steps":[{"behavior":"service","method":"delete","item":"nats","changed":false},{"behavior":"file","method":"delete","item":"/etc/osapi/nats.yaml","changed":false},{"behavior":"directory","method":"delete","item":"/var/lib/osapi/nats","changed":false}]}`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
 			),
 			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok","steps":[{"behavior":"service","changed":false,"item":"agent","method":"delete"},{"behavior":"service","changed":false,"item":"netplan-check@","method":"delete"},{"behavior":"service","changed":false,"item":"rescue@","method":"delete"},{"behavior":"service","changed":false,"item":"rescue-boot","method":"delete"},{"behavior":"service","changed":false,"item":"privileged@","method":"delete"},{"behavior":"service","changed":false,"item":"privileged.socket","method":"delete"},{"behavior":"sysctl","changed":false,"item":"net.ipv4.ping_group_range","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/osapi.yaml","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/privileged/enabled","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/agent","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/privileged","method":"delete"},{"behavior":"directory","changed":false,"item":"/etc/osapi/privileged","method":"delete"}]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","status":"ok","steps":[{"behavior":"service","changed":false,"item":"nats","method":"delete"},{"behavior":"file","changed":false,"item":"/etc/osapi/nats.yaml","method":"delete"},{"behavior":"directory","changed":false,"item":"/var/lib/osapi/nats","method":"delete"}]},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 				servertest.Skipped("server1"),
@@ -943,14 +943,14 @@ func (s *APIPublicTestSuite) TestDelete() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 				servertest.Failed("server1", "boom"),
@@ -963,14 +963,14 @@ func (s *APIPublicTestSuite) TestDelete() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 				servertest.TimedOut("server1"),
@@ -983,14 +983,14 @@ func (s *APIPublicTestSuite) TestDelete() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 			).Fails(servertest.ErrUnreachable),
@@ -1001,14 +1001,14 @@ func (s *APIPublicTestSuite) TestDelete() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/_all/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"_all",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 			).Fails(servertest.ErrUnreachable),
@@ -1026,7 +1026,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/nowhere/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1036,7 +1036,7 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node//install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -1112,7 +1112,7 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.NoToken,
 			WantCode: http.StatusUnauthorized,
@@ -1122,7 +1122,7 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.Lacking,
 			WantCode: http.StatusForbidden,
@@ -1132,7 +1132,7 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusForbidden,
@@ -1142,7 +1142,7 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token:    servertest.Write,
 			WantCode: http.StatusForbidden,
@@ -1152,14 +1152,14 @@ func (s *APIPublicTestSuite) TestDeleteRBACHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"purge":true}`,
+				Body:   `{"components":["nats"],"purge":true}`,
 			},
 			Token: servertest.Admin,
 			Job: servertest.Modify(
 				"server1",
 				"install.delete",
 				install.DeleteInput{
-					Components: []install.Part{install.Part("agent")},
+					Components: []install.Part{install.Part("nats")},
 					Purge:      true,
 				},
 				servertest.Skipped("server1"),

@@ -31,7 +31,7 @@ var examples = []struct {
 }{
 	{"get", "What the install of the agent would change on a new host", runGet},
 	{"update", "Upgrade the agent to a binary from the object store, on a host that has its config", runUpdate},
-	{"delete", "Remove an agent that the host does not have", runDelete},
+	{"delete", "Remove a NATS server that the host does not have", runDelete},
 }
 
 // runGet runs the example get: what the install of the agent would change on a new host.
@@ -68,14 +68,14 @@ func runUpdate(
 	return show(resp.Data)
 }
 
-// runDelete runs the example delete: remove an agent that the host does not have.
+// runDelete runs the example delete: remove a NATS server that the host does not have.
 func runDelete(
 	ctx context.Context,
 	c *client.Client,
 	target string,
 ) error {
 	resp, err := c.Install.Delete(ctx, target, client.InstallDeleteInput{
-		Components: []client.Part{client.Part("agent")},
+		Components: []client.Part{client.Part("nats")},
 		Purge:      true,
 	})
 	if err != nil {

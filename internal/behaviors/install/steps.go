@@ -120,6 +120,7 @@ func steps() []behavior.Option {
 			Describe("Remove the components as root, with the chain of the install").
 			Arg("components", "nats|controller|agent").
 			Arg("purge", "true|false").
+			Arg("later", "true|false").
 			Writes("*").
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
@@ -211,6 +212,9 @@ type PlanStepInput struct {
 type UninstallStepInput struct {
 	Components []string `json:"components"`
 	Purge      bool     `json:"purge,omitempty"`
+	// Later removes the agent after the step, when the agent of the host
+	// runs the uninstall, as UpdateStepInput has it.
+	Later bool `json:"later,omitempty"`
 }
 
 // names are the components of cs as text.
@@ -343,6 +347,7 @@ func uninstallStep(
 	if err != nil {
 		return Result{}, err
 	}
+	l.later = in.Later
 
 	return l.Uninstall(ctx, DeleteInput{Components: components(in.Components), Purge: in.Purge})
 }

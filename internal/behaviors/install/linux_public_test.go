@@ -23,6 +23,7 @@ package install_test
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -139,7 +140,7 @@ type host struct {
 	// no profile of the agent, "loaded" is enabled with it, and "badlist"
 	// is enabled with a list of profiles that gohai cannot read.
 	apparmor string
-	// later is true when the agent of the host runs the install.
+	// later is true when the agent of the host runs the method.
 	later bool
 	// guard runs the install through the guard of a step, as the step
 	// install does.
@@ -185,8 +186,10 @@ type (
 		validateFunc func(install.Result, *calls, error)
 	}
 	deleteRow struct {
-		name         string
-		host         host
+		name string
+		host host
+		// executable, when set, replaces the path of the binary that runs.
+		executable   func() (string, error)
 		in           install.DeleteInput
 		validateFunc func(install.Result, *calls, error)
 	}
@@ -2580,7 +2583,70 @@ func (s *LinuxPublicTestSuite) covers(
 
 func (s *LinuxPublicTestSuite) TestDelete() {
 	all := []install.Part{install.NATS, install.Controller, install.Agent}
+	// timer is the call that starts the timer of the uninstall, which runs
+	// the step uninstall with stdin.
+	timer := func(stdin string) string {
+		return "systemd-run:--unit=osapi-uninstall --on-active=5s " +
+			"--timer-property=AccuracySec=1s --collect " +
+			"--description=osapi uninstall of the agent after its job " +
+			"--property=StandardInput=data --property=StandardInputData=" +
+			base64.StdEncoding.EncodeToString([]byte(stdin)) +
+			" " + bin + " agent privileged run install uninstall"
+	}
 	tests := []deleteRow{
+		{
+			name: "when the agent runs its own uninstall, a timer of systemd does it later",
+			host: host{later: true},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(install.Result{Changed: true, Steps: []install.Step{
+					{Behavior: "service", Method: "delete", Item: "agent", Changed: true},
+				}}, r)
+				s.Equal(calls{timer(`{"components":["agent"]}`)}, *got)
+			},
+		},
+		{
+			name: "when the agent purges each component, the timer gets the components and the purge",
+			host: host{later: true},
+			in:   install.DeleteInput{Components: all, Purge: true},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(calls{
+					timer(`{"components":["nats","controller","agent"],"purge":true}`),
+				}, *got)
+			},
+		},
+		{
+			name: "when the agent removes only another component, it does it at once",
+			host: host{later: true},
+			in:   install.DeleteInput{Components: []install.Part{install.NATS}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal(calls{"unit.remove:nats"}, *got)
+			},
+		},
+		{
+			name: "when the timer does not start, it is the error and nothing is removed",
+			host: host{later: true, fail: map[string]error{"systemd-run": errBoom}},
+			in:   install.DeleteInput{Components: []install.Part{install.Agent}, Purge: true},
+			validateFunc: func(r install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.ErrorContains(err, "uninstall the agent later")
+				s.False(r.Changed)
+				s.Len(*got, 1)
+			},
+		},
+		{
+			name:       "when the path of the binary that runs does not read, no timer starts",
+			host:       host{later: true},
+			executable: func() (string, error) { return "", errBoom },
+			in:         install.DeleteInput{Components: []install.Part{install.Agent}},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, errBoom)
+				s.Empty(*got)
+			},
+		},
 		{
 			name: "when it purges each component, it removes the units, the files and the state",
 			host: host{changed: map[string]bool{
@@ -2743,6 +2809,9 @@ func (s *LinuxPublicTestSuite) TestDelete() {
 
 	for _, tc := range append(tests, fails...) {
 		s.Run(tc.name, func() {
+			if tc.executable != nil {
+				install.SetExecutable(tc.executable)
+			}
 			p, got := s.provider(tc.host)
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Delete, p,
 				tc.in)

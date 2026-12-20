@@ -222,7 +222,12 @@ type InstallDeleteInput struct {
 // the state directories, and when it removes each component, all of
 // /var/lib/osapi, so the host is new to osapi. It keeps the users and the
 // groups: a file that a user owns can stay on the host, and a new user with
-// its ID would get it.
+// its ID would get it. When the agent of the host runs the delete and the
+// components name agent, the delete stops the agent and the root broker that
+// run it. Thus the step starts a timer of systemd, and its result has one
+// step, the delete of the service agent. Five seconds later the timer removes
+// each component that the request names. The log of the unit osapi-uninstall
+// has each step: journalctl -u osapi-uninstall.
 //
 // It sends DELETE /api/node/{hostname}/install, and needs the permission
 // install:write.
