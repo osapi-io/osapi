@@ -17,6 +17,7 @@ osapi client reconciler get [flags]
 osapi client reconciler get --name hostname
 osapi client reconciler get --name hostname --json
 osapi client reconciler get --name revocation
+osapi client reconciler get --name cluster
 osapi client reconciler get --name nats-heartbeat
 ```
 
@@ -41,6 +42,7 @@ $ osapi client reconciler get --name hostname
 [1;38;2;255;0;255magents.web-01:[0m
   [38;2;176;143;0mHost:[0m     controller-01
   [38;2;176;143;0mOutcome:[0m  [38;2;103;234;147mdone[0m
+  [38;2;176;143;0mNote:[0m     none
   [38;2;176;143;0mError:[0m    none
   [38;2;176;143;0mRetries:[0m  0
   [38;2;176;143;0mTime:[0m     30s
@@ -48,6 +50,7 @@ $ osapi client reconciler get --name hostname
 [1;38;2;255;209;0magents.web-02:[0m
   [38;2;176;143;0mHost:[0m     controller-01
   [38;2;176;143;0mOutcome:[0m  [38;2;239;68;68mended[0m
+  [38;2;176;143;0mNote:[0m     none
   [38;2;176;143;0mError:[0m    the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held
   [38;2;176;143;0mRetries:[0m  0
   [38;2;176;143;0mTime:[0m     30s
@@ -114,6 +117,7 @@ $ osapi client reconciler get --name revocation
 [1;38;2;255;209;0mtick:[0m
   [38;2;58;143;20mHost:[0m     controller-01
   [38;2;58;143;20mOutcome:[0m  [38;2;103;234;147mdone[0m
+  [38;2;58;143;20mNote:[0m     none
   [38;2;58;143;20mError:[0m    none
   [38;2;58;143;20mRetries:[0m  0
   [38;2;58;143;20mTime:[0m     30s
@@ -121,6 +125,7 @@ $ osapi client reconciler get --name revocation
 [1;38;2;69;174;23mtick:[0m
   [38;2;58;143;20mHost:[0m     controller-02
   [38;2;58;143;20mOutcome:[0m  [38;2;239;68;68merror[0m
+  [38;2;58;143;20mNote:[0m     none
   [38;2;58;143;20mError:[0m    read the account: file does not exist
   [38;2;58;143;20mRetries:[0m  3
   [38;2;58;143;20mTime:[0m     30s
@@ -181,6 +186,76 @@ With `--json`, the API's response:
 The command prints:
 
 ```ansi
+$ osapi client reconciler get --name cluster
+[1;38;2;0;213;255mReconciler:[0m
+  [38;2;176;48;176mName:[0m      cluster
+  [38;2;176;48;176mKind:[0m      Cluster
+  [38;2;176;48;176mProcess:[0m   controller
+  [38;2;176;48;176mMode:[0m      leader
+  [38;2;176;48;176mLeader:[0m    controller-01
+  [38;2;176;48;176mPaused:[0m    no
+  [38;2;176;48;176mNo pause:[0m  no
+  [38;2;176;48;176mQueue:[0m     0
+  [38;2;176;48;176mKeys:[0m      2
+  [38;2;176;48;176mLast run:[0m  30s
+
+[1;38;2;255;0;255m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46:[0m
+  [38;2;176;143;0mHost:[0m     controller-01
+  [38;2;176;143;0mOutcome:[0m  requeue
+  [38;2;176;143;0mNote:[0m     pending removal
+  [38;2;176;143;0mError:[0m    none
+  [38;2;176;143;0mRetries:[0m  0
+  [38;2;176;143;0mTime:[0m     30s
+
+[1;38;2;255;209;0md530664edc1c431eb5ef1e9dfd6617a5:[0m
+  [38;2;176;143;0mHost:[0m     controller-01
+  [38;2;176;143;0mOutcome:[0m  [38;2;103;234;147mdone[0m
+  [38;2;176;143;0mNote:[0m     removed
+  [38;2;176;143;0mError:[0m    none
+  [38;2;176;143;0mRetries:[0m  0
+  [38;2;176;143;0mTime:[0m     30s
+
+  [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "name": "cluster",
+  "kind": "Cluster",
+  "process": "controller",
+  "mode": "leader",
+  "leader": "controller-01",
+  "paused": false,
+  "no_pause": false,
+  "queue": 0,
+  "keys": 2,
+  "last_run": "2026-01-15T09:59:30Z",
+  "results": [
+    {
+      "key": "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+      "host": "controller-01",
+      "outcome": "requeue",
+      "note": "pending removal",
+      "retries": 0,
+      "time": "2026-01-15T09:59:30Z"
+    },
+    {
+      "key": "d530664edc1c431eb5ef1e9dfd6617a5",
+      "host": "controller-01",
+      "outcome": "done",
+      "note": "removed",
+      "retries": 0,
+      "time": "2026-01-15T09:59:30Z"
+    }
+  ]
+}
+```
+
+The command prints:
+
+```ansi
 $ osapi client reconciler get --name nats-heartbeat
 [1;38;2;0;213;255mReconciler:[0m
   [38;2;10;143;176mName:[0m      nats-heartbeat
@@ -201,6 +276,7 @@ $ osapi client reconciler get --name nats-heartbeat
 [1;38;2;255;209;0mtick:[0m
   [38;2;176;143;0mHost:[0m     controller-01
   [38;2;176;143;0mOutcome:[0m  [38;2;103;234;147mdone[0m
+  [38;2;176;143;0mNote:[0m     none
   [38;2;176;143;0mError:[0m    none
   [38;2;176;143;0mRetries:[0m  0
   [38;2;176;143;0mTime:[0m     30s

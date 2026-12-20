@@ -49,6 +49,11 @@ type ClusterHost struct {
 	// The machine ID of the agent of the host.
 	MachineID string `json:"machine_id"`
 
+	// Whether the host leaves the cluster. The Cluster reconciler then removes
+	// osapi from the host, with its configs and its state, and deletes the
+	// admission record of its agent. Only a host with no role but agent can leave.
+	Remove bool `json:"remove,omitempty"`
+
 	// The components that the host runs.
 	Roles []HostRole `json:"roles"`
 }

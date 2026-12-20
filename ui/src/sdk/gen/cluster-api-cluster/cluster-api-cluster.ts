@@ -124,7 +124,7 @@ export const getPutClusterUrl = () => {
 }
 
 /**
- * Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host.
+ * Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host. A host with remove leaves the cluster: the reconciler removes osapi from it, and deletes the admission record of its agent. A host that the file no longer names keeps osapi. One host has the controller and NATS, it has the machine ID of the host on which NATS runs, and it cannot leave.
  * @summary Write the Cluster spec
  */
 export const putCluster = async (putClusterBody: PutClusterBody, options?: Parameters<typeof apiFetch>[1]): Promise<putClusterResponse> => {

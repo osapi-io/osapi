@@ -110,7 +110,7 @@ func (s *CheckPublicTestSuite) TestCheck() {
 			},
 		},
 		{
-			name: "when nats and the controller are on two hosts, it is valid",
+			name: "when nats and the controller are on two hosts",
 			change: func(sp *clusterspec.Spec) {
 				sp.Hosts[0].Roles = []clusterspec.HostRole{
 					clusterspec.RoleNATS,
@@ -120,7 +120,23 @@ func (s *CheckPublicTestSuite) TestCheck() {
 					clusterspec.RoleController, clusterspec.RoleAgent,
 				}
 			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "192.0.2.11 has the role controller and 192.0.2.10 has the "+
+					"role nats: give both to one host")
+			},
+		},
+		{
+			name:         "when a host with only an agent leaves, it is valid",
+			change:       func(sp *clusterspec.Spec) { sp.Hosts[1].Remove = true },
 			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:   "when the host of the controller leaves",
+			change: func(sp *clusterspec.Spec) { sp.Hosts[0].Remove = true },
+			validateFunc: func(err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "192.0.2.10 has remove and a role that is not agent")
+			},
 		},
 		{
 			name: "when a host has no agent, and two hosts have nats",

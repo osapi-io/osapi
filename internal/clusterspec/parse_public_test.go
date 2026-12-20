@@ -86,6 +86,14 @@ func (s *ParsePublicTestSuite) TestParse() {
 			},
 		},
 		{
+			name: "when a value of the file is not a number, it is invalid",
+			data: "version: .nan\n",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "read the values")
+			},
+		},
+		{
 			name: "when the file has a field that the spec does not have, it is invalid",
 			data: specYAML + "ssh: { user: ubuntu }\n",
 			validateFunc: func(_ clusterspec.Spec, err error) {

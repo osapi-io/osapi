@@ -12,6 +12,8 @@ export interface ReconcilerKeyResult {
   host?: string;
   /** The key. */
   key: string;
+  /** What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster. */
+  note?: string;
   /** done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). */
   outcome: string;
   /** The failures since the last success. */

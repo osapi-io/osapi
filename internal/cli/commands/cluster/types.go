@@ -28,7 +28,7 @@ import (
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -41,6 +41,17 @@ type ApplyOutput struct {
 	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote."`
 	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
 	Hosts    []HostResult `                json:"hosts"`
+	// Dropped are the hosts that the spec had and that the file does not
+	// have.
+	Dropped []DroppedHost `json:"dropped,omitempty" doc:"The hosts that the Cluster spec had, that the file does not have, and that the controller still admits. Each one keeps osapi. Its line, in the hosts of the file, removes it." label:"Dropped hosts, which keep osapi" table:"blocks"`
+}
+
+// DroppedHost is a host that keeps osapi after its line left the file, and
+// the line that removes it.
+type DroppedHost struct {
+	Address   string `json:"address"`
+	MachineID string `json:"machine_id" label:"Machine ID"`
+	Line      string `json:"line"       label:"Line that removes it" doc:"The line that takes the host out of the cluster."`
 }
 
 // ResetInput is the cluster file of osapi cluster reset.
@@ -60,6 +71,8 @@ type HostResult struct {
 	Address string    `json:"address"`
 	Roles   []Role    `json:"roles"`
 	State   HostState `json:"state"   render:"status"`
+	// Error is why reset did not reach a host with remove.
+	Error string `json:"error,omitempty"`
 }
 
 // HostState is what the command did on a host.
@@ -78,6 +91,11 @@ const (
 	HostSkipped HostState = "skipped"
 	// HostRemoved is a host whose osapi reset removed.
 	HostRemoved HostState = "removed"
+	// HostLeaving is a host with remove, which apply does not connect to:
+	// the Cluster reconciler removes osapi from it through its agent.
+	HostLeaving HostState = "leaving"
+	// HostUnreachable is a host with remove that reset cannot connect to.
+	HostUnreachable HostState = "unreachable"
 )
 
 // File is a cluster file: the hosts of osapi, and how to reach them.
@@ -143,12 +161,16 @@ type TracingTLS struct {
 
 // Host is one host of a cluster file: its address, a host or host:port,
 // the components that it runs, its labels, and the behaviors that the root
-// broker of its agent runs work for.
+// broker of its agent runs work for. Remove takes it out of the cluster, and
+// only its line can have the machine ID, for a host that the controller
+// cannot tell from its address.
 type Host struct {
 	Address    string            `yaml:"address"    validate:"required"`
 	Roles      []Role            `yaml:"roles"      validate:"required,min=1,dive,enum"`
 	Labels     map[string]string `yaml:"labels"     validate:"omitempty,max=5"`
 	Privileged []string          `yaml:"privileged" validate:"omitempty,dive,max=64,resource_name"`
+	Remove     bool              `yaml:"remove"`
+	MachineID  string            `yaml:"machine_id" validate:"omitempty,len=32,hexadecimal,lowercase"`
 }
 
 // Role is a component that a host runs.

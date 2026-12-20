@@ -62,7 +62,7 @@ func (s *Store) Get(
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.get")
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(revision)))
-		_ = opspan.End(span, err)
+		err = opspan.End(span, err)
 	}()
 	e, err := s.kv.KVGet(ctx, s.bucket, Key)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
@@ -90,11 +90,11 @@ func (s *Store) Put(
 		attribute.Int("osapi.cluster.hosts", len(spec.Hosts)))
 	defer func() {
 		span.SetAttributes(attribute.Int64("osapi.cluster.revision", int64(revision)))
-		_ = opspan.End(span, err)
+		err = opspan.End(span, err)
 	}()
 	// A spec marshals with no error: each field is a string, a list, a map
 	// of strings or a value of JSON.
-	b, _ := json.Marshal(spec)
+	b, _ := json.Marshal(spec) //nolint:errcheck // see above
 	if read == 0 {
 		revision, err = s.kv.KVCreate(ctx, s.bucket, Key, b)
 	} else {

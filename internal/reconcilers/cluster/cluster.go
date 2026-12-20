@@ -20,7 +20,8 @@
 
 // Package cluster is the Cluster reconciler. It makes each host of the
 // Cluster spec run the components, the version and the enabled list that
-// the spec gives it, with install update on the agent of the host.
+// the spec gives it, with install update on the agent of the host. It takes
+// osapi off a host with remove, with install delete.
 package cluster
 
 import (
@@ -35,13 +36,20 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
+// The name of the reconciler, and the principal of what it does, which
+// Reconciler.Principal gives too: Reconcile cannot read its own definition.
+const (
+	name      = "cluster"
+	principal = "reconciler:" + name
+)
+
 // Reconciler is the Cluster reconciler's definition. Its key is the machine
 // ID of a host of the spec. The registry is not a source: an agent writes
 // it at each heartbeat.
 var Reconciler = reconciler.Register(reconciler.Define(
-	"cluster",
+	name,
 	"Makes each host of the Cluster spec run the components, the version and the enabled list "+
-		"that the spec gives it.",
+		"that the spec gives it, and removes osapi from a host with remove.",
 	Reconcile,
 	reconciler.Kind("Cluster"),
 	reconciler.WatchKeys(reconciler.BucketCluster, clusterspec.Key, Hosts),

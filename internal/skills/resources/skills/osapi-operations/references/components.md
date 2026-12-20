@@ -63,7 +63,8 @@ osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge
 
 `osapi cluster reset` removes osapi from each host of the file, the agents first
 and the host of the controller last. It needs no controller, and skips a host
-with no osapi.
+with no osapi. A host with `remove: true` that does not answer is `unreachable`,
+and the run continues.
 
 With no `--file`, apply reads `osapi-cluster.yaml` in the directory of the osapi
 config file, which `-f` or `OSAPI_OSAPIFILE` names: `/etc/osapi` by default. A
@@ -196,6 +197,41 @@ admitted waits one minute and runs again. The reconciler writes the config of
 each component of such a host from the keys of `config` in the spec. The NATS
 settings that the join wrote stay. An edit of the file goes at the next
 reconcile, so put the key in the spec.
+
+To take a host out of the cluster, give its line `remove: true`, and run
+`osapi cluster apply`:
+
+```yaml
+hosts:
+  - { address: 192.0.2.10, roles: [nats, controller, agent] }
+  - { address: 192.0.2.11, roles: [agent], remove: true }
+```
+
+Apply opens no connection to that host: its state in the output is `leaving`.
+The reconciler runs `install delete` on its agent with each component and
+`purge`, and then deletes its admission record. `note` of the result of the host
+in `osapi client reconciler get --name cluster --json` is `pending removal`
+until the host answers, and then `removed`. Delete the line after `removed`. Two
+cases need more:
+
+- Apply finds the machine ID of the host in the Cluster spec, or from the agent
+  with its name or address. When it has neither, it stops. Give the line the
+  `machine_id` that `osapi client admission list --json` has.
+- A host that never answers again stays at `pending removal`. Delete its access
+  with `osapi client admission delete --machine-id <id>`, and the note is then
+  `removed`.
+
+To add the host again, delete `remove` and `machine_id` from its line, and run
+apply. The host of the controller and NATS cannot leave. `machine_id` is only
+for a line with `remove`.
+
+A line that goes with no `remove` changes nothing on the host. Apply lists each
+such host that the controller still admits in `dropped`, with the `line` that
+removes it.
+
+The update of the Cluster spec is a 400 when its host with `nats` does not have
+the machine ID of the host on which NATS runs, and a 503 until NATS is in the
+registry.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

@@ -526,6 +526,14 @@ Use: For a group that reads or changes the agents or the jobs, such as agent,
 job and admission. A request that runs on a host is a behavior, not a Jobs call
 of an endpoint.
 
+### `Components`
+
+Lists the components of the registry that are not agents, such as the NATS
+server with the machine ID of its host. It is the job client.
+
+Use: In a group that checks what a write names against a component that runs,
+such as cluster.
+
 ### `Store`
 
 A store of the controller in its own KV bucket: the admission records of the

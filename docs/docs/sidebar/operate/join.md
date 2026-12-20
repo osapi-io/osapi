@@ -224,6 +224,13 @@ string. On a host that you do not rebuild, stop the agent and empty its
 `agent.pki.key_dir` first. Then it makes new keys, and uses the join string of
 its config with a token that has a use left.
 
+A host of a cluster file leaves with `remove: true` on its line and a run of
+`osapi cluster apply`. The `cluster` reconciler removes osapi from the host
+through its agent, and then deletes the machine. A host that is off waits, with
+the note `pending removal`, until it answers. When
+`osapi client reconciler get --name cluster` shows the note `removed`, delete
+the line.
+
 ## Move hosts to a different NATS server
 
 Give NATS a DNS name, and set `controller.join.urls` to that name before the

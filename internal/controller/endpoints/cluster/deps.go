@@ -24,6 +24,7 @@ import (
 	"context"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // Deps is what the group's handlers use.
@@ -31,6 +32,14 @@ type Deps struct {
 	// Store keeps the spec. It is nil when the config names no bucket for
 	// it, nats.cluster.bucket.
 	Store Store
+	// Components reads the registry, which has the machine ID of the host of
+	// NATS: the job client.
+	Components Components
+}
+
+// Components lists the components of the registry that are not agents.
+type Components interface {
+	ListComponents(ctx context.Context) ([]job.ComponentRegistration, error)
 }
 
 // Store is the part of a clusterspec.Store that the group uses.

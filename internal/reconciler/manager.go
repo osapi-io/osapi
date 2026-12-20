@@ -677,7 +677,7 @@ func (r *runner) reconcile(
 		// the key again.
 		return
 	}
-	out := KeyResult{Key: key, Host: r.m.cfg.Host, Time: r.m.now().UTC()}
+	out := KeyResult{Key: key, Host: r.m.cfg.Host, Note: res.Note, Time: r.m.now().UTC()}
 	switch {
 	case errors.Is(err, ErrEnded):
 		q.forget(key)

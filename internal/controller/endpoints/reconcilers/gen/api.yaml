@@ -130,6 +130,9 @@ components:
           description: The key.
           example: agents.web-01
           type: string
+        note:
+          description: What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster.
+          type: string
         outcome:
           description: done, requeue, error (runs again after a backoff) or ended (runs again when the key changes).
           example: done
@@ -342,6 +345,9 @@ paths:
         - doc: Get a reconciler, with --name revocation
           input:
             name: revocation
+        - doc: Get a reconciler, with --name cluster
+          input:
+            name: cluster
         - doc: Get a reconciler, with --name nats-heartbeat
           input:
             name: nats-heartbeat

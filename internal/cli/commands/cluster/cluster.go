@@ -84,10 +84,24 @@ var Group = command.Register(command.Define(
 			"the config of an agent of this computer. When the run itself installs\n"+
 			"that agent, the config of the agent stays, and only the output has the\n"+
 			"token. It prints the URL, the admin token, the revision of the spec and\n"+
-			"the path of that file.").
+			"the path of that file.\n"+
+			"A host with remove: true leaves the cluster. The run opens no\n"+
+			"connection to it: the Cluster reconciler removes osapi from it, with\n"+
+			"its configs and its state, and deletes its admission record. A host\n"+
+			"that is off waits until it answers. The machine ID of the host comes\n"+
+			"from machine_id of its line, from the Cluster spec, or from the agent\n"+
+			"with its name or address. With none, the run stops. Delete the line\n"+
+			"when osapi client reconciler get --name cluster shows the note removed.\n"+
+			"To add the host again, delete remove and machine_id from its line. A\n"+
+			"line that goes with no remove changes nothing on the host: the run\n"+
+			"names each such host that the controller still admits, with the line\n"+
+			"that removes it.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
+		Example("--file osapi-cluster.yaml", "A host with remove: true is leaving. A host whose "+
+			"line is gone keeps osapi, and the run names it").
+		Prints(sampleDrop).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+
@@ -103,7 +117,9 @@ var Group = command.Register(command.Define(
 			"osapi uninstall --purge: the agents first, and the host of the\n"+
 			"controller last. Each host is then new to osapi: its units, its\n"+
 			"configs and /var/lib/osapi are gone, but not its users and its groups.\n"+
-			"It needs no controller. A host with no osapi is skipped. To join an\n"+
+			"It needs no controller. A host with no osapi is skipped. A host with\n"+
+			"remove: true that does not answer is unreachable, with the error, and\n"+
+			"the run continues. To join an\n"+
 			"agent of the host to a different controller again, delete its\n"+
 			"admission there.").
 		Example("--file osapi-cluster.yaml").

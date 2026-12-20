@@ -41,6 +41,12 @@ var (
 				Roles:     []clusterspec.HostRole{clusterspec.RoleAgent},
 				Labels:    map[string]string{"group": "web"},
 			},
+			{
+				Address:   "192.0.2.12",
+				MachineID: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+				Roles:     []clusterspec.HostRole{clusterspec.RoleAgent},
+				Remove:    true,
+			},
 		},
 	}
 	sampleDetail = Detail{Revision: 3, Spec: sampleSpec}

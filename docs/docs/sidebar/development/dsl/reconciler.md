@@ -176,6 +176,15 @@ does not run it again. A source that puts it in the queue again brings it back.
 Use: For a key that the desired state no longer names, such as a host that left
 the Cluster spec, from a WatchKeys source.
 
+### `Result{Note: text}`
+
+Shows text with the result of the key, in the note of the route, the command and
+the UI. A key with an error has it too.
+
+Use: When the outcome does not tell a person what to do next, such as pending
+removal for a host that does not answer, and removed for a host whose line can
+go.
+
 ### `Ended(err)`
 
 Ends the key: it does not run again with a backoff, and its result shows the

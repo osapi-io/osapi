@@ -79,6 +79,10 @@ type ReconcilerKeyResult struct {
 	// The key.
 	Key string `json:"key"`
 
+	// What the reconciler tells about the key, such as pending removal and removed
+	// for a host that leaves the cluster.
+	Note string `json:"note,omitempty"`
+
 	// done, requeue, error (runs again after a backoff) or ended (runs again when
 	// the key changes).
 	Outcome string `json:"outcome"`

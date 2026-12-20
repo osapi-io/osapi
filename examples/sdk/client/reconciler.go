@@ -32,7 +32,8 @@ var examples = []struct {
 	{"list", "List the reconcilers", runList},
 	{"get", "Get a reconciler", runGet},
 	{"get-2", "Get a reconciler, with --name revocation", runGet2},
-	{"get-3", "Get a reconciler, with --name nats-heartbeat", runGet3},
+	{"get-3", "Get a reconciler, with --name cluster", runGet3},
+	{"get-4", "Get a reconciler, with --name nats-heartbeat", runGet4},
 	{"pause", "Pause a reconciler", runPause},
 	{"resume", "Resume a reconciler", runResume},
 	{"run", "Run a reconciler now", runRun},
@@ -78,8 +79,21 @@ func runGet2(
 	return show(resp.Data)
 }
 
-// runGet3 runs the example get-3: get a reconciler, with --name nats-heartbeat.
+// runGet3 runs the example get-3: get a reconciler, with --name cluster.
 func runGet3(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Reconciler.Get(ctx, "cluster")
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runGet4 runs the example get-4: get a reconciler, with --name nats-heartbeat.
+func runGet4(
 	ctx context.Context,
 	c *client.Client,
 ) error {

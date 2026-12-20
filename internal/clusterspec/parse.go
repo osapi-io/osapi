@@ -40,9 +40,11 @@ func Parse(
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return Spec{}, fmt.Errorf("%w: read the YAML: %w", ErrInvalid, err)
 	}
-	// A YAML document of the spec has only maps with keys of text, lists
-	// and scalars, which JSON takes with no error.
-	b, _ := json.Marshal(doc)
+	// JSON has no value for a number such as .nan of YAML.
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return Spec{}, fmt.Errorf("%w: read the values: %w", ErrInvalid, err)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	var s Spec

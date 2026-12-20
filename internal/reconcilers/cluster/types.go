@@ -25,6 +25,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
@@ -35,8 +36,18 @@ type Deps struct {
 	Spec Spec
 	// Agents reads the agent of a machine ID: the job client.
 	Agents Agents
-	// Install runs install update on the agent of a host: Install{}.
+	// Install runs install on the agent of a host: Install{}.
 	Install Installer
+	// Admission keeps the admission record of the agent of a host: the
+	// admission watcher.
+	Admission Admission
+}
+
+// Admission reads and deletes the admission record of a machine ID. A
+// machine with no record is admission.ErrNotFound.
+type Admission interface {
+	Get(ctx context.Context, machineID string) (admission.Record, error)
+	DeleteBy(ctx context.Context, principal string, machineID string) error
 }
 
 // Spec reads the Cluster spec and its revision.
@@ -50,8 +61,8 @@ type Agents interface {
 	GetAgent(ctx context.Context, target string) (*job.AgentInfo, error)
 }
 
-// Installer runs install update with in on the agent of machineID, for the
-// reconcile r.
+// Installer runs install update, or install delete, with in on the agent of
+// machineID, for the reconcile r.
 type Installer interface {
 	Update(
 		ctx context.Context,
@@ -59,21 +70,10 @@ type Installer interface {
 		machineID string,
 		in install.UpdateInput,
 	) error
-}
-
-// Install is the Installer of the controller: reconciler.Fix, which checks
-// the permission of the reconciler, validates the input, writes the audit
-// entry and runs the job.
-type Install struct{}
-
-// Update runs install update through reconciler.Fix.
-func (Install) Update(
-	ctx context.Context,
-	r reconciler.Request,
-	machineID string,
-	in install.UpdateInput,
-) error {
-	_, err := reconciler.Fix(ctx, r, install.Behavior, "update", machineID, in)
-
-	return err
+	Delete(
+		ctx context.Context,
+		r reconciler.Request,
+		machineID string,
+		in install.DeleteInput,
+	) error
 }

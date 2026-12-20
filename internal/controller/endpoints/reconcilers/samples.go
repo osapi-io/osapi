@@ -116,6 +116,34 @@ var (
 		},
 	}
 
+	// sampleCluster is the Cluster reconciler with a host that leaves and a
+	// host that left.
+	sampleCluster = Detail{
+		Name:    "cluster",
+		Kind:    "Cluster",
+		Process: string(reconciler.ProcessController),
+		Mode:    string(reconciler.ModeLeader),
+		Leader:  sampleController,
+		Keys:    2,
+		LastRun: &sampleTime,
+		Results: []KeyResult{
+			{
+				Key:     "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeRequeue),
+				Note:    "pending removal",
+				Time:    sampleTime,
+			},
+			{
+				Key:     "d530664edc1c431eb5ef1e9dfd6617a5",
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeDone),
+				Note:    "removed",
+				Time:    sampleTime,
+			},
+		},
+	}
+
 	// sampleLoop is a loop of the NATS server, which its registration reports.
 	sampleLoop = Detail{
 		Name:    "nats-heartbeat",

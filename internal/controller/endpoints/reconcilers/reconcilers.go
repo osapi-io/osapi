@@ -85,6 +85,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name hostname --json").
 		Example("--name revocation").
 		Prints(sampleEach).
+		Example("--name cluster").
+		Prints(sampleCluster).
 		Example("--name nats-heartbeat").
 		Prints(sampleLoop).
 		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),

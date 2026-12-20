@@ -33,6 +33,8 @@ export interface ClusterHost {
      * @pattern ^[0-9a-f]{32}$
      */
   machine_id: string;
+  /** Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave. */
+  remove?: boolean;
   /**
      * The components that the host runs.
      * @minItems 1

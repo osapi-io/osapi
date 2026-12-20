@@ -59,6 +59,15 @@ describe("ReconcilerDetail", () => {
     expect(screen.getByText("none")).toBeTruthy();
   });
 
+  test("shows the note that the reconciler gives a key", () => {
+    const [first] = leader.results ?? [];
+    const results = [{ ...first, outcome: "requeue", note: "pending removal" }];
+    render(<ReconcilerDetail detail={{ ...leader, results }} />, {
+      wrapper: WithCatalog,
+    });
+    expect(screen.getByText("pending removal")).toBeTruthy();
+  });
+
   test("shows the hosts only when the answer has them", () => {
     render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
     expect(screen.queryByText(/^Hosts/)).toBeNull();

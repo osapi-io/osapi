@@ -425,6 +425,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Components",
+			Does: "Lists the components of the registry that are not agents, such as the NATS server with the machine ID of its host. It is the job client.",
+			When: "In a group that checks what a write names against a component that runs, such as cluster.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Store",
 			Does: "A store of the controller in its own KV bucket: the admission records of the agents, or the entries of the audit log.",
 			When: "For the group that owns the records. A Store can be nil when the controller has no bucket for it; the group answers that the feature is off.",

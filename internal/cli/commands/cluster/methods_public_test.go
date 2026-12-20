@@ -108,6 +108,10 @@ type controllerAPI struct {
 	// spec that the last write wrote.
 	rev  int
 	spec clusterspec.Spec
+	// specs are the specs of each write.
+	specs []clusterspec.Spec
+	// admission is the state of the admission record of each machine ID.
+	admission map[string]types.AdmissionState
 	// conflicts is how many writes of the spec answer 409 first.
 	conflicts int
 	// unavailableSpec is how many requests of the spec the controller
@@ -136,6 +140,10 @@ func newControllerAPI() *controllerAPI {
 				strings.TrimPrefix(r.URL.Path, "/api/file"),
 				"/",
 			)
+		case strings.HasPrefix(r.URL.Path, "/api/admission/"):
+			kind, name = "admission", strings.TrimPrefix(r.URL.Path, "/api/admission/")
+		case r.URL.Path == "/api/agent":
+			kind = "agents"
 		case !strings.HasPrefix(r.URL.Path, "/api/agent/config/"):
 			kind, name = "agent", strings.TrimPrefix(r.URL.Path, "/api/agent/")
 		}
@@ -162,7 +170,31 @@ func newControllerAPI() *controllerAPI {
 		if kind == "cluster" || kind == "file" {
 			code, body := a.store(r, kind, name)
 			w.WriteHeader(code)
+			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
+
+			return
+		}
+		if kind == "agents" {
+			items := make([]client.AgentInfo, 0, len(a.agents))
+			for _, info := range a.agents {
+				items = append(items, info)
+			}
+			//nolint:errcheck // the client of the test reads what arrives
+			_ = json.NewEncoder(w).Encode(client.ListAgentsResponse{Items: items})
+
+			return
+		}
+		if kind == "admission" {
+			state, ok := a.admission[name]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":"no admission record"}`))
+
+				return
+			}
+			//nolint:errcheck // the client of the test reads what arrives
+			_ = json.NewEncoder(w).Encode(client.Admission{MachineID: name, State: state})
 
 			return
 		}
@@ -217,15 +249,24 @@ func (a *controllerAPI) store(
 
 		return http.StatusOK, map[string]any{"revision": a.rev, "spec": a.spec}
 	case "PUT cluster":
-		rev, _ := strconv.Atoi(r.FormValue("revision"))
+		rev, err := strconv.Atoi(r.FormValue("revision"))
+		if err != nil {
+			return refused(err)
+		}
 		if a.conflicts > 0 || rev != a.rev {
 			a.conflicts--
 
 			return http.StatusConflict, map[string]string{"error": "the spec changed"}
 		}
-		f, _, _ := r.FormFile("file")
+		f, _, err := r.FormFile("file")
+		if err != nil {
+			return refused(err)
+		}
 		a.spec = clusterspec.Spec{}
-		_ = json.NewDecoder(f).Decode(&a.spec)
+		if err := json.NewDecoder(f).Decode(&a.spec); err != nil {
+			return refused(err)
+		}
+		a.specs = append(a.specs, a.spec)
 		a.rev++
 
 		return http.StatusOK, map[string]int{"revision": a.rev}
@@ -240,8 +281,14 @@ func (a *controllerAPI) store(
 	if name == "" {
 		name = r.FormValue("name")
 	}
-	f, _, _ := r.FormFile("file")
-	data, _ := io.ReadAll(f)
+	f, _, err := r.FormFile("file")
+	if err != nil {
+		return refused(err)
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return refused(err)
+	}
 	a.files[name] = string(data)
 
 	return http.StatusOK, map[string]any{
@@ -249,6 +296,13 @@ func (a *controllerAPI) store(
 		"sha256":  sha256Hex(string(data)),
 		"changed": true,
 	}
+}
+
+// refused is the answer to a request that the controller cannot read.
+func refused(
+	err error,
+) (int, any) {
+	return http.StatusBadRequest, map[string]string{"error": err.Error()}
 }
 
 // reset forgets the configs, the writes and the answers of a row.
@@ -260,6 +314,7 @@ func (a *controllerAPI) reset() {
 	a.unavailable, a.missing, a.reads = 0, 0, 0
 	a.rev, a.spec, a.conflicts = 0, clusterspec.Spec{}, 0
 	a.unavailableSpec, a.unavailableWrite = 0, 0
+	a.specs, a.admission = nil, map[string]types.AdmissionState{}
 	a.files = map[string]string{}
 	a.got = nil
 }
@@ -302,6 +357,17 @@ hosts:
   - {address: 192.0.2.10, roles: [nats, controller, agent]}
   - {address: 192.0.2.11, roles: [agent], labels: {group: web}}
 `
+
+// leavingFile is clusterFile with a host that leaves, with the keys of its
+// line after its address.
+func leavingFile(
+	keys string,
+) string {
+	return clusterFile + "  - {address: 192.0.2.12, roles: [agent], remove: true" + keys + "}\n"
+}
+
+// leavingID is the machine ID of the host that leaves.
+const leavingID = "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"
 
 // adminToken is the admin token that the controller of a test makes.
 const adminToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
@@ -1052,12 +1118,185 @@ telemetry:
 			},
 		},
 		{
+			name: "when a host leaves, it opens no connection to it, and the spec has its machine ID and remove",
+			file: leavingFile(", machine_id: " + leavingID),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.NotContains(hosts, "192.0.2.12")
+				s.Equal(cluster.HostResult{
+					Address: "192.0.2.12", Roles: []cluster.Role{cluster.RoleAgent},
+					State: cluster.HostLeaving,
+				}, out.Hosts[2])
+				s.Equal(clusterspec.Host{
+					Address: "192.0.2.12", MachineID: leavingID,
+					Roles: []clusterspec.HostRole{clusterspec.RoleAgent}, Remove: true,
+				}, s.api.spec.Hosts[2])
+				s.Empty(out.Dropped)
+			},
+		},
+		{
+			name: "when the spec has the address of a host that leaves, its machine ID is that of the spec",
+			file: leavingFile(""),
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+					{Address: "192.0.2.12", MachineID: leavingID},
+				}}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(leavingID, s.api.spec.Hosts[2].MachineID)
+				s.Len(s.api.specs, 1)
+			},
+		},
+		{
+			name: "when an agent has the address of a host that leaves, its machine ID is that of the agent",
+			file: leavingFile(""),
+			api: func(a *controllerAPI) {
+				a.agents["web-01"] = client.AgentInfo{Hostname: "web-01", MachineID: "other"}
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02", MachineID: leavingID,
+					Interfaces: []client.NetworkInterfaceResponse{{IPv4: "192.0.2.12"}},
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(leavingID, s.api.spec.Hosts[2].MachineID)
+			},
+		},
+		{
+			name: "when the name of a host that leaves does not resolve, its machine ID is that of the agent of the name",
+			file: strings.Replace(leavingFile(""), "192.0.2.12", "web-02.example.com", 1),
+			api: func(a *controllerAPI) {
+				a.agents["web-02"] = client.AgentInfo{
+					Hostname: "web-02", FQDN: "web-02.example.com", MachineID: leavingID,
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(leavingID, s.api.spec.Hosts[2].MachineID)
+			},
+		},
+		{
+			name: "when nothing has the machine ID of a host that leaves, it stops before it writes the spec",
+			file: leavingFile(""),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the host 192.0.2.12 has remove")
+				s.ErrorContains(err, "give its line machine_id, or delete the line and run osapi "+
+					"client admission delete")
+				s.Empty(s.api.specs)
+			},
+		},
+		{
+			name: "when the agents cannot be read to find a host that leaves, it is the error",
+			file: leavingFile(""),
+			api:  func(a *controllerAPI) { a.status["GET agents"] = http.StatusForbidden },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the agents, to find the machine ID of 192.0.2.12")
+			},
+		},
+		{
+			name: "when a host comes back, the stored spec has no remove for it before its install",
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 4, clusterspec.Spec{Version: "0.9.0", Hosts: []clusterspec.Host{
+					{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
+					{
+						Address: "192.0.2.11", MachineID: machineID("192.0.2.11"), Remove: true,
+						Labels: map[string]string{"group": "web"},
+					},
+				}}
+			},
+			edit: func(d *cluster.Deps) {
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context, address string, user string, key []byte, ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					if address == "192.0.2.11" {
+						s.Equal(clusterspec.Spec{Version: "0.9.0", Hosts: []clusterspec.Host{
+							{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
+							{
+								Address: "192.0.2.11", MachineID: machineID("192.0.2.11"),
+								Labels: map[string]string{"group": "web"},
+							},
+						}}, s.api.spec)
+					}
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.specs, 2)
+				s.Equal(6, out.Revision)
+			},
+		},
+		{
+			name: "when the stored spec cannot be written for a host that comes back, it stops before its install",
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+					{Address: "192.0.2.11", MachineID: machineID("192.0.2.11"), Remove: true},
+				}}
+				a.status["PUT cluster"] = http.StatusBadRequest
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "write the Cluster spec")
+				s.Empty(hosts["192.0.2.11"].got)
+			},
+		},
+		{
+			name: "when the file no longer has an admitted host, it names the host and the line that removes it",
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+					{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
+					{Address: "node-1.example.com", MachineID: machineID("192.0.2.11")},
+					{Address: "192.0.2.12", MachineID: leavingID},
+					{Address: "192.0.2.13", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"},
+					{Address: "192.0.2.14", MachineID: "c4ca4238a0b923820dcc509a6f75849b"},
+				}}
+				for _, h := range a.spec.Hosts[:3] {
+					a.admission[h.MachineID] = types.AdmissionAdmitted
+				}
+				a.admission["d530664edc1c431eb5ef1e9dfd6617a5"] = types.AdmissionRevoked
+			},
+			edit: func(d *cluster.Deps) { apply = *d },
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Len(s.api.spec.Hosts, 2)
+				const line = "- {address: 192.0.2.12, machine_id: " + leavingID +
+					", roles: [agent], remove: true}"
+				s.Equal([]cluster.DroppedHost{
+					{Address: "192.0.2.12", MachineID: leavingID, Line: line},
+				}, out.Dropped)
+				// The file takes the line as it is.
+				s.Require().NoError(apply.FS.WriteFile("/home/alice/next.yaml",
+					[]byte(clusterFile+"  "+line+"\n"), 0o600))
+				f, err := cluster.Load(s.T().Context(), apply.FS, "/home/alice/next.yaml")
+				s.Require().NoError(err)
+				s.True(f.Hosts[2].Remove)
+			},
+		},
+		{
+			name: "when the admission of a host that the file no longer has cannot be read, it is the error",
+			api: func(a *controllerAPI) {
+				a.rev, a.spec = 4, clusterspec.Spec{Hosts: []clusterspec.Host{
+					{Address: "192.0.2.12", MachineID: leavingID},
+				}}
+				a.status["GET admission"] = http.StatusForbidden
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the admission of 192.0.2.12")
+				s.Empty(s.api.specs)
+			},
+		},
+		{
 			name: "when the controller answers the spec with 503 at first, it waits for it",
 			api:  func(a *controllerAPI) { a.unavailableSpec = 2 },
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal(1, out.Revision)
-				s.Equal([]string{"GET cluster", "GET cluster", "GET cluster", "PUT cluster"},
+				s.Equal([]string{
+					"GET cluster", "GET cluster", "GET cluster", "GET cluster", "PUT cluster",
+				},
 					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
 						return strings.HasSuffix(g, " file")
 					}))
@@ -1069,7 +1308,9 @@ telemetry:
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal(1, out.Revision)
-				s.Equal([]string{"GET cluster", "PUT cluster", "PUT cluster", "PUT cluster"},
+				s.Equal([]string{
+					"GET cluster", "GET cluster", "PUT cluster", "PUT cluster", "PUT cluster",
+				},
 					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
 						return strings.HasSuffix(g, " file")
 					}))
@@ -1078,6 +1319,25 @@ telemetry:
 		{
 			name: "when the controller cannot read the spec, it fails",
 			api:  func(a *controllerAPI) { a.status["GET cluster"] = http.StatusServiceUnavailable },
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the Cluster spec")
+			},
+		},
+		{
+			name: "when the controller cannot read the spec again before the write, it fails",
+			edit: func(d *cluster.Deps) {
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context, address string, user string, key []byte, ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					if address == "192.0.2.11" {
+						s.api.status["GET cluster"] = http.StatusServiceUnavailable
+					}
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorContains(err, "read the Cluster spec")
 			},
@@ -2452,6 +2712,44 @@ func (s *MethodsPublicTestSuite) TestReset() {
 			},
 			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when a host that leaves connects, it removes osapi from it as from each other host",
+			file:  leavingFile(""),
+			hosts: map[string]*fakeHost{"192.0.2.12": {}},
+			validateFunc: func(out cluster.ResetOutput, _ []string, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostRemoved, out.Hosts[0].State)
+				s.Contains(
+					hosts["192.0.2.12"].got,
+					"sudo -n /usr/local/bin/osapi uninstall --purge",
+				)
+			},
+		},
+		{
+			name: "when a host that leaves does not connect, it reports it and continues",
+			file: leavingFile(""),
+			edit: func(d *cluster.Deps) {
+				dial := d.Dial
+				d.Dial = func(
+					ctx context.Context, address string, user string, key []byte, ag agent.Agent,
+					via ...sshexec.Hop,
+				) (cluster.Shell, error) {
+					if address == "192.0.2.12" {
+						return nil, errBoom
+					}
+
+					return dial(ctx, address, user, key, ag, via...)
+				}
+			},
+			validateFunc: func(out cluster.ResetOutput, dialed []string, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.HostResult{
+					Address: "192.0.2.12", Roles: []cluster.Role{cluster.RoleAgent},
+					State: cluster.HostUnreachable, Error: "boom",
+				}, out.Hosts[0])
+				s.Equal([]string{"192.0.2.11", "192.0.2.10"}, dialed)
 			},
 		},
 		{

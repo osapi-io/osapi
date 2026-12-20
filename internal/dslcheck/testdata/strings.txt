@@ -368,6 +368,7 @@ reconciler.Fixed.JobID string	boundary	a record that a check or a chain prints
 reconciler.KeyResult.Host string	boundary	a record that a check or a chain prints
 reconciler.KeyResult.Error string	boundary	a record that a check or a chain prints
 reconciler.KeyResult.Key string	identity	a name that the registry, the route or the command path holds
+reconciler.KeyResult.Note string	boundary	a record that a check or a chain prints
 reconciler.Kind(kind string)	identity	a name that the registry, the route or the command path holds
 reconciler.Lookup(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Manager.Get(name string)	identity	a name that the registry, the route or the command path holds
@@ -380,6 +381,7 @@ reconciler.Problem.Message string	boundary	a record that a check or a chain prin
 reconciler.Problem.Reconciler string	boundary	a record that a check or a chain prints
 reconciler.Problem.Rule string	boundary	a record that a check or a chain prints
 reconciler.Request.Key string	identity	a name that the registry, the route or the command path holds
+reconciler.Result.Note string	free text	prose for a page or a message
 reconciler.Scaffold(does string)	free text	prose for a page or a message
 reconciler.Scaffold(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Scaffold(root string)	path pattern	a path or a path.Match pattern

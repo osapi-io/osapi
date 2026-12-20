@@ -57,6 +57,7 @@ state, and fixes the difference. Its result tells the framework what to do next:
 | `Result{}`, nil           | Forgets the key until it changes or the resync     |
 | `Result{RequeueAfter: d}` | Runs the key again after `d`                       |
 | `Result{Forget: true}`    | Forgets the key and removes its result             |
+| `Result{Note: text}`      | Shows `text` with the result of the key            |
 | an error                  | Runs the key again after a backoff of 1 s to 5 min |
 | `reconciler.Ended(err)`   | Runs the key again only when the key changes       |
 

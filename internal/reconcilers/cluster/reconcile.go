@@ -28,20 +28,31 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // notAdmitted is the wait before a host whose agent is not admitted runs
-// again: osapi cluster apply installs it.
+// again: osapi cluster apply installs it. It is also the wait for the agent
+// of a host that leaves.
 const notAdmitted = time.Minute
+
+// The notes of a host with remove.
+const (
+	// NotePending is a host whose agent did not answer yet.
+	NotePending = "pending removal"
+	// NoteRemoved is a host that osapi left: a person can delete its line.
+	NoteRemoved = "removed"
+)
 
 // Reconcile runs install update on the host of the spec whose machine ID is
 // r.Key, with its roles, its labels, its enabled list and, when its agent
 // reports another version, the binary of its platform. The install changes
 // only what differs, so a run that changes nothing is a job with changed
-// false. A machine ID that the spec does not name goes from the resync: the
-// first build removes nothing from the host.
+// false. A machine ID that the spec does not name goes from the resync, and
+// its host keeps osapi: only remove takes a host out.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
@@ -59,6 +70,9 @@ func Reconcile(
 	if i < 0 {
 		return reconciler.Result{Forget: true}, nil
 	}
+	if spec.Hosts[i].Remove {
+		return remove(ctx, d, r)
+	}
 	agent, err := d.Agents.GetAgent(ctx, r.Key)
 	if errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified {
 		return reconciler.Result{RequeueAfter: notAdmitted}, nil
@@ -68,6 +82,46 @@ func Reconcile(
 	}
 
 	return reconciler.Result{}, d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+}
+
+// remove takes osapi off the host with the machine ID r.Key, with install
+// delete on its agent, and then deletes the admission record of the agent,
+// which ends its access. The uninstall starts after the answer of the job.
+// A host whose agent is not in the registry waits for it. A host with no
+// admitted record is removed.
+func remove(
+	ctx context.Context,
+	d Deps,
+	r reconciler.Request,
+) (reconciler.Result, error) {
+	pending := reconciler.Result{Note: NotePending}
+	record, err := d.Admission.Get(ctx, r.Key)
+	if errors.Is(err, admission.ErrNotFound) ||
+		err == nil && record.State != types.AdmissionAdmitted {
+		return reconciler.Result{Note: NoteRemoved}, nil
+	}
+	if err != nil {
+		return pending, err
+	}
+	agent, err := d.Agents.GetAgent(ctx, r.Key)
+	if errors.Is(err, job.ErrNotFound) || err == nil && !agent.Verified {
+		pending.RequeueAfter = notAdmitted
+
+		return pending, nil
+	}
+	if err != nil {
+		return pending, err
+	}
+	if err := d.Install.Delete(ctx, r, r.Key, install.DeleteInput{
+		Components: install.Part("").Values(), Purge: true,
+	}); err != nil {
+		return pending, err
+	}
+	if err := d.Admission.DeleteBy(ctx, principal, r.Key); err != nil {
+		return pending, err
+	}
+
+	return reconciler.Result{Note: NoteRemoved}, nil
 }
 
 // Input is the input of install update for host h of spec s, whose agent
