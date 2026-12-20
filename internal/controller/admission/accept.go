@@ -35,6 +35,16 @@ func (w *Watcher) AcceptAgent(
 	ctx context.Context,
 	machineID string,
 ) error {
+	return w.acceptAgent(ctx, machineID, true)
+}
+
+// acceptAgent is AcceptAgent. With replace, the request replaces the key of a
+// machine that is admitted with a different one: only an operator decides that.
+func (w *Watcher) acceptAgent(
+	ctx context.Context,
+	machineID string,
+	replace bool,
+) error {
 	key := kvPrefix + machineID
 
 	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, key)
@@ -51,7 +61,7 @@ func (w *Watcher) AcceptAgent(
 	// authority for every later verification, and acceptance is the only
 	// event allowed to write it. Deleting the pending entry below discards
 	// the only other copy.
-	if err := w.recordAgentKey(ctx, pending, ""); err != nil {
+	if err := w.recordAgentKey(ctx, pending, "", replace); err != nil {
 		return err
 	}
 

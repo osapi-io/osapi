@@ -94,6 +94,20 @@ func (s *WatcherPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
+	// otherKey is the record of machine-001, admitted with another key than
+	// the one of its request.
+	otherKey := func() jetstream.KeyValueEntry {
+		data, err := json.Marshal(admission.AcceptedAgent{
+			MachineID:   "machine-001",
+			PublicKey:   []byte("admitted-pubkey"),
+			Fingerprint: pki.FingerprintOfKeys([]byte("admitted-pubkey"), testEncryptionKey),
+		})
+		s.Require().NoError(err)
+		entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return(data)
+
+		return entry
+	}
 	tests := []struct {
 		name      string
 		setupMock func()
@@ -303,7 +317,10 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(1), nil)
 			},
 			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
@@ -361,25 +378,12 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 		{
 			// A request carries no proof that it comes from the machine, so
 			// auto_admit does not let it replace an admitted key.
-			name: "when auto_admit is on it does not admit a different key for an admitted machine",
+			autoAdmit: true,
+			name:      "when auto_admit is on it does not admit a different key for an admitted machine",
 			setupMock: func() {
-				other := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-				other.EXPECT().Value().Return(func() []byte {
-					b, err := json.Marshal(admission.AcceptedAgent{
-						MachineID: "machine-001",
-						PublicKey: []byte("victim-pubkey"),
-						Fingerprint: pki.FingerprintOfKeys(
-							[]byte("victim-pubkey"),
-							testEncryptionKey,
-						),
-					})
-					s.Require().NoError(err)
-
-					return b
-				}())
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(other, nil)
+					Return(otherKey(), nil)
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
@@ -390,6 +394,48 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 				// written: the mocks fail on a call that is not expected.
 			},
 			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
+		},
+		{
+			autoAdmit: true,
+			name:      "when another controller admits a different key during auto_admit it is not replaced",
+			setupMock: func() {
+				// The machine has no admission when the request arrives, and
+				// none when the record is read to write it.
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound).
+					Times(2)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "enrollment", "enrollment.machine-001", gomock.Any()).
+					Return(uint64(1), nil)
+				request := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				request.EXPECT().
+					Value().
+					Return(s.makePendingJSON("machine-001", "web-01", "SHA256:abc123"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
+					Return(request, nil)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
+						s.mockKV.EXPECT().
+							KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+							Return(otherKey(), nil)
+
+						return 0, jetstream.ErrKeyExists
+					})
+				// No response is published and the record is not written
+				// again: the mocks fail on a call that is not expected.
+			},
+			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
+			validateFunc: func(entries []audit.Entry) {
+				// Only the request is audited, and it stays for the operator.
+				s.Require().Len(entries, 1)
+				s.Equal("agent.enroll.request", entries[0].Action)
+			},
 		},
 		{
 			autoAdmit: true,
@@ -537,7 +583,10 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context, _ string,
 						_ string,
@@ -603,7 +652,10 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(1), nil)
 
 				s.mockPKI.EXPECT().PublicKey().Return(s.pubKey)
@@ -637,7 +689,10 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(1), nil)
 
 				s.mockPKI.EXPECT().PublicKey().Return(s.pubKey)
@@ -663,7 +718,10 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(1), nil)
 
 				s.mockPKI.EXPECT().PublicKey().Return(s.pubKey)
@@ -693,7 +751,10 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					Return(uint64(0), errors.New("kv error"))
 			},
 			validateFunc: func(err error) {
@@ -712,6 +773,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(mockEntry, nil)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
 
 				admission.SetMarshalFn(func(_ any) ([]byte, error) {
 					return nil, errors.New("marshal error")

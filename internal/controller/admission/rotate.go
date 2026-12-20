@@ -24,6 +24,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -35,6 +37,12 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+)
+
+// The refusals of a rotation that the wrong key signed.
+var (
+	errRotateNewKey = errors.New("the rotation is not signed by the new key")
+	errRotateKeys   = errors.New("the rotation is not signed by the admitted key and the new key")
 )
 
 // ServeRotate answers each rotation of an agent's keys until ctx ends: an
@@ -110,59 +118,51 @@ func (w *Watcher) rotateChecked(
 			Error: "the new encryption key is not a P-256 key",
 		}, http.StatusBadRequest
 	}
-	w.recordMu.Lock()
-	defer w.recordMu.Unlock()
+	fingerprint := pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey)
+	err := w.changeAgentKey(ctx, req.MachineID, func(
+		stored *AcceptedAgent,
+	) (*AcceptedAgent, error) {
+		if stored == nil {
+			return nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, req.MachineID)
+		}
+		// The admission holds the new keys already: an earlier request moved
+		// it, and the agent did not get the reply. The new key's signature is
+		// the proof, since the old key no longer matches the admission.
+		if bytes.Equal(stored.PublicKey, req.PublicKey) &&
+			stored.EncryptionKey == req.EncryptionKey {
+			if !req.VerifyNew() {
+				return nil, errRotateNewKey
+			}
 
-	record, err := w.LookupAgentKey(ctx, req.MachineID)
-	if err != nil {
+			return nil, nil
+		}
+		if !req.Verify(stored.PublicKey) {
+			return nil, errRotateKeys
+		}
+		stored.SupersededKey, stored.SupersededUntil = nil, time.Time{}
+		if w.rotationGrace > 0 {
+			stored.SupersededKey = stored.PublicKey
+			stored.SupersededUntil = nowFn().Add(w.rotationGrace)
+		}
+		stored.PublicKey = req.PublicKey
+		stored.EncryptionKey = req.EncryptionKey
+		stored.Fingerprint = fingerprint
+
+		return stored, nil
+	})
+	switch {
+	case err == nil:
+		return pki.RotateReply{Fingerprint: fingerprint}, http.StatusOK
+	case errors.Is(err, errRotateNewKey), errors.Is(err, errRotateKeys):
+		return pki.RotateReply{Error: err.Error()}, http.StatusForbidden
+	case errors.Is(err, ErrAgentKeyNotFound):
 		w.logger.Warn("refused a rotation of a machine that is not admitted",
 			slog.String("machine_id", req.MachineID))
 
 		return pki.RotateReply{Error: "the machine is not admitted"}, http.StatusForbidden
-	}
-	// The admission holds the new keys already: an earlier request moved it,
-	// and the agent did not get the reply. The new key's signature is the
-	// proof, since the old key no longer matches the admission.
-	if bytes.Equal(record.PublicKey, req.PublicKey) && record.EncryptionKey == req.EncryptionKey {
-		if !req.VerifyNew() {
-			return pki.RotateReply{
-				Error: "the rotation is not signed by the new key",
-			}, http.StatusForbidden
-		}
-
-		return pki.RotateReply{Fingerprint: record.Fingerprint}, http.StatusOK
-	}
-	if !req.Verify(record.PublicKey) {
-		return pki.RotateReply{
-			Error: "the rotation is not signed by the admitted key and the new key",
-		}, http.StatusForbidden
-	}
-	rotated := *record
-	rotated.PublicKey = req.PublicKey
-	rotated.EncryptionKey = req.EncryptionKey
-	rotated.Fingerprint = pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey)
-	rotated.SupersededKey, rotated.SupersededUntil = nil, time.Time{}
-	if w.rotationGrace > 0 {
-		rotated.SupersededKey = record.PublicKey
-		rotated.SupersededUntil = nowFn().Add(w.rotationGrace)
-	}
-	data, err := marshalFn(rotated)
-	if err != nil {
+	default:
 		return pki.RotateReply{
 			Error: "the controller could not rotate: " + err.Error(),
 		}, http.StatusInternalServerError
 	}
-	if _, err := w.enrollmentKV.KVPut(
-		ctx,
-		w.enrollmentBucket,
-		acceptedKey(req.MachineID),
-		data,
-	); err != nil {
-		return pki.RotateReply{
-			Error: "the controller could not rotate: " + err.Error(),
-		}, http.StatusInternalServerError
-	}
-	w.ForgetAgentKey(req.MachineID)
-
-	return pki.RotateReply{Fingerprint: rotated.Fingerprint}, http.StatusOK
 }

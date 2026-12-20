@@ -237,9 +237,16 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 	stored := func() {
 		entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 		entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
+		entry.EXPECT().Revision().Return(uint64(7)).AnyTimes()
 		s.mockKV.EXPECT().
 			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 			Return(entry, nil)
+	}
+	// gone is the bucket after another controller removed the record.
+	gone := func() {
+		s.mockKV.EXPECT().
+			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+			Return(nil, jetstream.ErrKeyNotFound)
 	}
 	// others is the bucket with a second admitted machine, machine-002,
 	// named hostname.
@@ -264,8 +271,8 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 				stored()
 				others("app-01")
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
 						var r admission.AcceptedAgent
 						s.Require().NoError(json.Unmarshal(data, &r))
 						s.Equal("db-01", r.Hostname)
@@ -277,13 +284,34 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 			},
 		},
 		{
-			name: "when there is no record, it is an error",
+			name:      "when there is no record, it is an error",
+			setupMock: gone,
+			wantErr:   "no stored key for agent: machine-001",
+		},
+		{
+			name: "when another controller removed a record that the cache has, it is an error",
 			setupMock: func() {
-				s.mockKV.EXPECT().
-					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(nil, jetstream.ErrKeyNotFound)
+				stored()
+				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
+				s.Require().NoError(err)
+				gone()
 			},
-			wantErr: "machine-001",
+			wantErr: "no stored key for agent: machine-001",
+		},
+		{
+			name: "when another controller removes the record during the rename, it is not put back",
+			setupMock: func() {
+				stored()
+				others("app-01")
+				s.mockKV.EXPECT().
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
+					DoAndReturn(func(context.Context, string, string, []byte, uint64) (uint64, error) {
+						gone()
+
+						return 0, jetstream.ErrKeyRevisionMismatch
+					})
+			},
+			wantErr: "no stored key for agent: machine-001",
 		},
 		{
 			// GHSA-m92w-c649-c8jf: an agent cannot take the name, and with it
@@ -318,7 +346,7 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-002").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
 					Return(uint64(1), nil)
 			},
 		},
@@ -362,10 +390,10 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 				stored()
 				others("app-01")
 				s.mockKV.EXPECT().
-					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
 					Return(uint64(0), errors.New("kv error"))
 			},
-			wantErr: "rename accepted agent machine-001",
+			wantErr: "store accepted agent machine-001",
 		},
 	}
 
@@ -642,21 +670,28 @@ func (s *KeyStorePublicTestSuite) TestForgetAgentKey() {
 }
 
 func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
+	// stored is the bucket with data as the record of the machine.
+	stored := func(data []byte) {
+		entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return(data)
+		entry.EXPECT().Revision().Return(uint64(7))
+		s.mockKV.EXPECT().
+			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+			Return(entry, nil)
+	}
 	tests := []struct {
-		name         string
-		grace        time.Duration
-		setupMock    func()
+		name      string
+		grace     time.Duration
+		setupMock func()
+		// first is an acceptance of a machine with no record.
+		first        bool
 		validateFunc func(admission.AcceptedAgent)
 	}{
 		{
 			name:  "a replacement keeps the outgoing key for the grace period",
 			grace: 24 * time.Hour,
 			setupMock: func() {
-				entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-				entry.EXPECT().Value().Return(s.existing())
-				s.mockKV.EXPECT().
-					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(entry, nil)
+				stored(s.existing())
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
 				s.Equal(ed25519.PublicKey(s.newKey), stored.PublicKey)
@@ -672,8 +707,7 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 			name:  "with no grace configured the replacement takes effect at once",
 			grace: 0,
 			setupMock: func() {
-				// No Get at all: nothing is carried forward, so there is
-				// nothing to read.
+				stored(s.existing())
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
 				s.Equal(ed25519.PublicKey(s.newKey), stored.PublicKey)
@@ -691,12 +725,7 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 					PublicKey: s.newKey,
 				})
 				s.Require().NoError(err)
-
-				entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
-				entry.EXPECT().Value().Return(data)
-				s.mockKV.EXPECT().
-					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(entry, nil)
+				stored(data)
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
 				s.Empty(
@@ -713,6 +742,7 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
+			first: true,
 			validateFunc: func(stored admission.AcceptedAgent) {
 				s.Empty(stored.SupersededKey)
 			},
@@ -730,6 +760,7 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 					Return(stale, nil)
 				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
 				s.Require().NoError(err)
+				stored(s.existing())
 			},
 			validateFunc: func(admission.AcceptedAgent) {
 				fresh := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
@@ -757,17 +788,24 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 
 			var stored admission.AcceptedAgent
 
-			s.mockKV.EXPECT().
-				KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
-				DoAndReturn(func(
-					_ context.Context, _ string,
-					_ string,
-					data []byte,
-				) (uint64, error) {
-					s.Require().NoError(json.Unmarshal(data, &stored))
+			save := func(data []byte) (uint64, error) {
+				s.Require().NoError(json.Unmarshal(data, &stored))
 
-					return uint64(1), nil
-				})
+				return uint64(8), nil
+			}
+			if tt.first {
+				s.mockKV.EXPECT().
+					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+						return save(data)
+					})
+			} else {
+				s.mockKV.EXPECT().
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+						return save(data)
+					})
+			}
 
 			s.Require().NoError(admission.ExportRecordAgentKey(
 				s.ctx,

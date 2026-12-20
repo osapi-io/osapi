@@ -155,7 +155,7 @@ func (w *Watcher) join(
 		JoinLabels:    t.Labels,
 		NATSUserKey:   req.NATSUserKey,
 	}
-	if err := w.recordAgentKey(ctx, pending, t.ID); err != nil {
+	if err := w.recordAgentKey(ctx, pending, t.ID, false); err != nil {
 		// The machine is not admitted, so the token keeps its use, and the
 		// agent can join again with it.
 		if rerr := w.joinTokens.Release(ctx, t.ID); rerr != nil {

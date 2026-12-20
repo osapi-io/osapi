@@ -426,6 +426,37 @@ func (s *StorePublicTestSuite) TestJoin() {
 		s.Equal([]string{"t1"}, released)
 	})
 
+	// Two joins for one machine ID at once, each on its own controller: the
+	// other one admits after this one read that the machine has no record.
+	for name, read := range map[string]int{
+		"after this one looked for another key":   2,
+		"after this one read the record to write": 3,
+	} {
+		s.Run(
+			"when another controller admits the machine "+name+", the join is refused, and gives its use back",
+			func() {
+				released := []string{}
+				s.watcher.SetJoinTokens(
+					tokensOf{released: &released}.mock(gomock.NewController(s.T())))
+				first := joinRequest("osapi_jt_t1.secret")
+				s.duringRead(admission.AcceptedKVPrefix+"m-1", read, func() {
+					other := s.other()
+					other.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+					_, err := other.Join(context.Background(), first)
+					s.Require().NoError(err)
+				})
+
+				_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+				s.ErrorIs(err, admission.ErrMachineAdmitted)
+				s.Equal([]string{"t1"}, released)
+				r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(first.PublicKey, r.PublicKey)
+			},
+		)
+	}
+
 	s.Run("when an old record cannot be cleared, the machine is still admitted", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
 		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
