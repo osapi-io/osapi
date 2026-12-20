@@ -103,8 +103,8 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleTemplate,
-		Requires: "A field tagged template:\"<vars>\" is a string, and <vars> is the JSON name of an input field of type map[string]string.",
-		Fix:      "Tag the string field that holds the template with template:\"vars\", and add Vars map[string]string `json:\"vars\"` to the input.",
+		Requires: "A field with the rule template=<vars> is a string, and <vars> is the JSON name of an input field of type map[string]string.",
+		Fix:      "Give the string field that holds the template the rule validate:\"template=vars\", and add Vars map[string]string `json:\"vars\"` to the input.",
 	},
 	{
 		Rule:     RuleValidate,
