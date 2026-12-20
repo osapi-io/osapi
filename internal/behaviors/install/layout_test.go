@@ -58,6 +58,26 @@ func (s *LayoutTestSuite) TestValueAt() {
 	}
 }
 
+func (s *LayoutTestSuite) TestNATSUnits() {
+	tests := []struct {
+		name string
+		want string
+	}{
+		{
+			// NATS signs its credentials again at its start, and then the
+			// install copies them.
+			name: "when systemd starts NATS, the start returns when NATS is ready",
+			want: "\nType=notify\n",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Contains(string(natsUnits("/usr/local/bin/osapi")[0].body), tc.want)
+		})
+	}
+}
+
 func (s *LayoutTestSuite) TestSetKey() {
 	tests := []struct {
 		name string

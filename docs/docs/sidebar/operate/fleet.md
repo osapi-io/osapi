@@ -114,8 +114,8 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
 1. Make sure that each agent has the version of the controller before you send a
    job. `agent list` shows the version of each agent. The UI shows the version
    on a card only when it is not the controller's.
-1. In operator mode, make the NATS credentials again when the notes of the
-   release say that a role has a new subject: `osapi nats auth operator create`.
+1. In operator mode, sign the NATS credentials again when the notes of the
+   release say that a role has a new subject: `osapi nats auth operator update`.
 
 ## Renew and revoke the NATS user of an agent
 

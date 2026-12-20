@@ -40,7 +40,9 @@ import (
 	"github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/behaviors/sysctl"
 	"github.com/osapi-io/osapi/internal/behaviors/user"
+	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/initsys"
+	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
@@ -74,7 +76,10 @@ func (l *linux) Plan(
 		var err error
 		switch c {
 		case NATS:
-			err = r.planNATS(ctx, in, bin)
+			if err = r.planNATS(ctx, in, bin); err == nil {
+				r.planRestart(in, NATS, sums[NATS] != sum)
+				r.changed[signedAgain] = r.signsAgain()
+			}
 		case Controller:
 			err = r.planController(ctx, in, bin)
 		case Agent:
@@ -84,13 +89,8 @@ func (l *linux) Plan(
 			return r.result, err
 		}
 	}
-	// A service that runs starts again as Install restarts it.
-	for _, c := range []Part{NATS, Controller, Agent} {
-		name := unitOf[c]
-		if has(in.Components, c) && !r.changed["started:"+name] &&
-			(in.Restart || sums[c] != sum || r.changed[name]) {
-			r.step(service.Name, methodRestart, name, true)
-		}
+	for _, c := range []Part{Controller, Agent} {
+		r.planRestart(in, c, sums[c] != sum)
 	}
 	err = r.planFile(ctx, fileItem{
 		path: BinarySum, body: sumsBody(sums, in.Components, sum), mode: "0644",
@@ -98,6 +98,42 @@ func (l *linux) Plan(
 	})
 
 	return r.result, err
+}
+
+// planRestart is the plan of the restart of the service of c, as restart
+// takes it.
+func (r *run) planRestart(
+	in GetInput,
+	c Part,
+	newBinary bool,
+) {
+	if has(in.Components, c) && r.restarts(unitOf[c], in.Restart || newBinary) {
+		r.step(service.Name, methodRestart, unitOf[c], true)
+	}
+}
+
+// signedAgain is the key of run.changed for the credentials of NATS, which
+// NATS signs again when the install starts it.
+const signedAgain = "nats-auth"
+
+// resigned are the files of credentials that a new signature changes: the
+// others are keys, which stay.
+var resigned = []string{controllerCreds, systemCreds, accountJWT}
+
+// signsAgain is whether the install starts NATS, and NATS then signs its
+// credentials again, as the binary that runs gives a role other permissions.
+func (r *run) signsAgain() bool {
+	if !r.changed["started:"+natsUnit] && !slices.Contains(r.result.Steps, Step{
+		Behavior: service.Name, Method: methodRestart, Item: natsUnit, Changed: true,
+	}) {
+		return false
+	}
+	//nolint:errcheck // NATS with no config gets a new one, which has the defaults
+	data, _ := r.l.fs.ReadFile(NATSConfig)
+	c, err := config.Decode(data)
+
+	return err == nil && makesOperator(c) &&
+		!natsauth.Current(r.l.fs, natsAuth, c.NATS.Server.Namespace, c.NATS)
 }
 
 // unitOf is the service of each component.
@@ -179,6 +215,11 @@ func (r *run) planCredentials(
 	}
 	u := initsys.ControllerUser
 	for _, name := range credentials {
+		if r.changed[signedAgain] && slices.Contains(resigned, name) {
+			r.step(file.Behavior.Name, methodUpdate, filepath.Join(controllerAuth, name), true)
+
+			continue
+		}
 		data, err := readFile(ctx, natsAuth, name)
 		if err != nil {
 			return err

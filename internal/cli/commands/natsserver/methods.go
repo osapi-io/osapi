@@ -41,6 +41,7 @@ import (
 // starts the tracer, sets the namespace of the job subjects and makes the
 // components. The tracer stops after them, or when they cannot start, so that
 // the spans of a start that failed, such as of a key that it made, are sent.
+// When NATS serves, it tells systemd that it is ready.
 func Start(
 	ctx context.Context,
 	d Deps,
@@ -73,6 +74,13 @@ func Start(
 		_ = stop(ctx)
 
 		return command.Running{}, err
+	}
+
+	// Its unit is Type=notify: systemd stops a process that never says that
+	// it is ready.
+	if err := d.Notify("READY=1"); err != nil {
+		d.Logger.Warn("systemd does not know that NATS is ready",
+			slog.String("error", err.Error()))
 	}
 
 	//nolint:errcheck // the process stops: a flush that fails loses only its spans

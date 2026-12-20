@@ -61,6 +61,7 @@ func natsDeps() natsserver.Deps {
 		) (natsserver.Server, error) {
 			return server.New(ctx, log, cfg, mp)
 		},
+		Notify: initsys.Notify,
 	}
 }
 
