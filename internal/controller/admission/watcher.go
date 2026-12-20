@@ -318,7 +318,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	}
 
 	if w.autoAdmit {
-		if err := w.acceptAgent(ctx, req.MachineID, false); err != nil {
+		if err := w.acceptAgent(ctx, req.MachineID, pending.Fingerprint, false); err != nil {
 			w.logger.Warn(
 				"auto-admit failed",
 				slog.String("machine_id", req.MachineID),

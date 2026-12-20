@@ -22,20 +22,25 @@ package admission
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+
+	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
-// AcceptAgent accepts a pending agent by machine ID. It publishes an
-// acceptance response containing the controller's public key to the
-// agent's response subject and deletes the pending entry from KV.
+// AcceptAgent accepts a pending agent by machine ID, when the keys of its
+// request have fingerprint. It publishes an acceptance response containing the
+// controller's public key to the agent's response subject and deletes the
+// pending entry from KV.
 func (w *Watcher) AcceptAgent(
 	ctx context.Context,
 	machineID string,
+	fingerprint string,
 ) error {
-	return w.acceptAgent(ctx, machineID, true)
+	return w.acceptAgent(ctx, machineID, fingerprint, true)
 }
 
 // acceptAgent is AcceptAgent. With replace, the request replaces the key of a
@@ -43,11 +48,15 @@ func (w *Watcher) AcceptAgent(
 func (w *Watcher) acceptAgent(
 	ctx context.Context,
 	machineID string,
+	fingerprint string,
 	replace bool,
 ) error {
 	key := kvPrefix + machineID
 
 	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return fmt.Errorf("%w: %s", ErrNoPendingAgent, machineID)
+	}
 	if err != nil {
 		return fmt.Errorf("get pending agent %s: %w", machineID, err)
 	}
@@ -55,6 +64,14 @@ func (w *Watcher) acceptAgent(
 	var pending PendingAgent
 	if err := unmarshalFn(entry.Value(), &pending); err != nil {
 		return fmt.Errorf("unmarshal pending agent %s: %w", machineID, err)
+	}
+
+	// The check is of the request that is recorded below, because a new request
+	// of the machine replaces the pending one at any time. A request with no
+	// encryption key has no fingerprint.
+	if fingerprint == "" ||
+		fingerprint != pki.FingerprintOfKeys(pending.PublicKey, pending.EncryptionKey) {
+		return fmt.Errorf("%w: %s", ErrFingerprintMismatch, machineID)
 	}
 
 	// Store the agent's key before anything is published: the store is the

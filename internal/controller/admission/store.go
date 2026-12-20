@@ -352,24 +352,14 @@ func (w *Watcher) read(
 	}
 }
 
-// admit checks the fingerprint against the key of the request, admits the
-// machine, which clears an earlier revocation, and clears an earlier rejection.
+// admit admits the machine when its request has fingerprint, which clears an
+// earlier revocation, and clears an earlier rejection.
 func (w *Watcher) admit(
 	ctx context.Context,
 	machineID string,
 	fingerprint string,
 ) error {
-	r, ok, err := w.read(ctx, kvPrefix+machineID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w: %s", ErrNoPendingAgent, machineID)
-	}
-	if fingerprint == "" || fingerprint != r.Fingerprint {
-		return fmt.Errorf("%w: %s", ErrFingerprintMismatch, machineID)
-	}
-	if err := w.AcceptAgent(ctx, machineID); err != nil {
+	if err := w.AcceptAgent(ctx, machineID, fingerprint); err != nil {
 		return err
 	}
 	w.clearDecisions(ctx, machineID, rejectedKVPrefix)
