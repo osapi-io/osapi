@@ -83,7 +83,9 @@ type AdmissionAdmitInput struct {
 //
 // Admits a pending machine. The fingerprint must be the one that `osapi pki
 // key get --name agent` prints on the machine: it proves that the request came
-// from the machine the operator is looking at.
+// from the machine the operator is looking at. A name is for one machine: a
+// request whose hostname a different admitted machine has, online or offline,
+// is refused, and stays pending.
 //
 // It sends POST /api/admission/{machine_id}/admit, and needs the permission
 // admission:write.

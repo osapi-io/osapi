@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -126,7 +127,8 @@ var Group = endpoint.Register(endpoint.Define(
 			"that admits admits the machine at once, as admit does, and the admission record "+
 			"names the token. The request is signed with the agent's signing key, which shows "+
 			"that it holds the key that it asks the controller to admit. It needs no bearer "+
-			"token: the join token authorizes it.").
+			"token: the join token authorizes it. A machine whose hostname a different "+
+			"admitted machine has, online or offline, is refused, and the token keeps its use.").
 		Returns("The machine is admitted.").
 		Fails("no token", joinWith(func(r *JoinRequest) { r.Token = "" })).
 		Fails("a token over 256 characters", joinWith(func(r *JoinRequest) { r.Token = secret.Value(strings.Repeat("a", 257)) })).
@@ -149,7 +151,8 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Forbidden(admission.ErrJoinSignature, "The request is not signed by the key that it asks to admit."),
 			endpoint.Invalid(admission.ErrJoinEncryptionKey, "The encryption key is not a public P-256 key. An agent with an older key makes a new one and joins again."),
 			endpoint.Unavailable(admission.ErrNoJoinTokens, "This controller takes no join."),
-			endpoint.Conflict(admission.ErrMachineAdmitted, "The machine is admitted with a different key. Delete its admission with `osapi client admission delete`, then join again."),
+			endpoint.Conflict(admission.ErrMachineAdmitted, joinConflict),
+			endpoint.Conflict(job.ErrHostnameHeld, joinConflict),
 		),
 	endpoint.Post[DrainInput, struct{}]("drain").
 		AdminOnly().
@@ -248,6 +251,11 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Conflict(ErrState, "Agent not in draining or cordoned state."),
 		),
 ))
+
+// joinConflict is the description of the 409 of a join.
+const joinConflict = "The machine is admitted with a different key: delete its admission with " +
+	"`osapi client admission delete`, then join again. Or a different admitted machine has the " +
+	"hostname or the machine ID of the request as its name: give the machine a different hostname."
 
 // long is a name over the 255 characters each name may have, for the inputs
 // that Fails declares.

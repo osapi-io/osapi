@@ -359,6 +359,15 @@ func (s *MethodsPublicTestSuite) TestDecisions() {
 			kind:  admission.ErrMismatch,
 		},
 		{
+			name: "when a different machine has the hostname is the store's error",
+			setup: func() {
+				s.store.EXPECT().Admit(gomock.Any(), "m-1", "SHA256:ab").
+					Return(&job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+			},
+			call: admit,
+			kind: job.ErrHostnameHeld,
+		},
+		{
 			name:  "when admit fails is a 500",
 			setup: func() { s.store.EXPECT().Admit(gomock.Any(), "m-1", "SHA256:ab").Return(errors.New("kv down")) },
 			call:  admit,

@@ -28,7 +28,7 @@ import (
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
-	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname/mocks"
@@ -53,10 +53,10 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 		},
 		{
 			name:      "when another machine holds the name, the key ends",
-			followErr: jobclient.ErrHostnameHeld,
+			followErr: job.ErrHostnameHeld,
 			validateFunc: func(_ reconciler.Result, err error) {
 				s.ErrorIs(err, reconciler.ErrEnded)
-				s.ErrorIs(err, jobclient.ErrHostnameHeld)
+				s.ErrorIs(err, job.ErrHostnameHeld)
 			},
 		},
 		{

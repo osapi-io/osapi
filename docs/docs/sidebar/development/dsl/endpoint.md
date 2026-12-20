@@ -781,7 +781,9 @@ validate refuses an input field with no tag.
 
 Declares what a custom validate rule means in the spec: rule.Pattern(re),
 rule.Format(f), or rule.None for a rule that the spec cannot show, such as a
-target the controller resolves.
+target the controller resolves. rule.RegisterLookup declares a rule that the
+controller checks against what it knows, such as free_hostname: no input breaks
+it alone, so it needs no .Fails.
 
 Use: Beside the validator of a new custom rule, in internal/validation.
 

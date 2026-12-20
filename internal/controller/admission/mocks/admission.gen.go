@@ -356,6 +356,21 @@ func (m *MockJoinTokens) EXPECT() *MockJoinTokensMockRecorder {
 	return m.recorder
 }
 
+// Check mocks base method.
+func (m *MockJoinTokens) Check(ctx context.Context, token string) (jointoken.Token, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Check", ctx, token)
+	ret0, _ := ret[0].(jointoken.Token)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Check indicates an expected call of Check.
+func (mr *MockJoinTokensMockRecorder) Check(ctx, token any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Check", reflect.TypeOf((*MockJoinTokens)(nil).Check), ctx, token)
+}
+
 // Consume mocks base method.
 func (m *MockJoinTokens) Consume(ctx context.Context, token string) (jointoken.Token, error) {
 	m.ctrl.T.Helper()

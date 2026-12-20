@@ -110,6 +110,9 @@ func (w *Watcher) rotateChecked(
 			Error: "the new encryption key is not a P-256 key",
 		}, http.StatusBadRequest
 	}
+	w.recordMu.Lock()
+	defer w.recordMu.Unlock()
+
 	record, err := w.LookupAgentKey(ctx, req.MachineID)
 	if err != nil {
 		w.logger.Warn("refused a rotation of a machine that is not admitted",

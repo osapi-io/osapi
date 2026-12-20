@@ -49,6 +49,14 @@ type AgentTarget struct {
 	// resolvable: an unverified registration is not an error, it simply does
 	// not decide where work goes. True when the controller is not enforcing.
 	Verified bool
+	// Signed reports whether the key that the controller admitted for the
+	// machine signed the registration. One that is signed and not verified has
+	// a hostname that the controller did not take, so only its machine ID
+	// names it.
+	Signed bool
+	// HeldBy is the machine ID of the different admitted machine that has
+	// Hostname, or empty.
+	HeldBy string
 }
 
 // AgentLister returns active agents with their hostnames and labels.
@@ -114,6 +122,12 @@ func targetsOf(
 	}
 	for _, a := range list {
 		t.byHostname[a.Hostname] = append(t.byHostname[a.Hostname], a)
+		// The signature is enough for a machine ID, whatever the hostname is.
+		// A hostname that the controller did not take is not the machine's, so
+		// this entry has none: no token scope that names it covers the machine.
+		if a.Signed && !a.Verified {
+			a.Verified, a.Hostname = true, ""
+		}
 		t.byMachineID[a.MachineID] = append(t.byMachineID[a.MachineID], a)
 	}
 
@@ -436,25 +450,26 @@ func PendingTarget(
 
 // UnverifiedTarget reports whether target names an agent that is
 // registered, and that the controller does not route to because its
-// registration is not signed by its admitted key, so an error message can
-// say why the target is refused rather than that no such agent exists. It
-// returns the agent's hostname.
+// registration is not signed by its admitted key, or because a different
+// admitted machine has its hostname (HeldBy), so an error message can say why
+// the target is refused rather than that no such agent exists. It returns the
+// agent.
 func UnverifiedTarget(
 	ctx context.Context,
 	target string,
-) (string, bool) {
+) (AgentTarget, bool) {
 	if lister() == nil {
-		return "", false
+		return AgentTarget{}, false
 	}
 	agents, err := getAgents(ctx, spanValidate, target)
 	if err != nil {
-		return "", false
+		return AgentTarget{}, false
 	}
 	if a, ok := claimant(agents, target); ok && !resolvable(a) {
-		return a.Hostname, true
+		return a, true
 	}
 
-	return "", false
+	return AgentTarget{}, false
 }
 
 // ResolveTarget resolves a target string to a machine ID for NATS subject
@@ -485,34 +500,37 @@ func ResolveTarget(
 	return target
 }
 
-// claimant is the agent that target names, a hostname or a machine ID,
+// claimant is the agent that target names, a machine ID or a hostname,
 // and whether one does. Each check of a target uses it, so they agree. More
 // than one registration can claim a hostname. The order of the registry
 // does not decide: a verified registration comes first, then one that is not
 // pending, then the lowest machine ID. Returning whichever the registry
 // happened to list first is what let a second machine take over a hostname
-// it never enrolled under. A machine ID names its agent when no hostname
-// matches.
+// it never enrolled under. A machine ID comes before a hostname, unless only
+// the agent with the hostname can take work.
 func claimant(
 	agents *targets,
 	target string,
 ) (AgentTarget, bool) {
-	for _, keyed := range []map[string][]AgentTarget{agents.byHostname, agents.byMachineID} {
+	var best AgentTarget
+	found := false
+	for _, keyed := range []map[string][]AgentTarget{agents.byMachineID, agents.byHostname} {
 		claims := keyed[target]
 		if len(claims) == 0 {
 			continue
 		}
-		best := claims[0]
+		first := claims[0]
 		for _, a := range claims[1:] {
-			if before(a, best) {
-				best = a
+			if before(a, first) {
+				first = a
 			}
 		}
-
-		return best, true
+		if !found || resolvable(first) && !resolvable(best) {
+			best, found = first, true
+		}
 	}
 
-	return AgentTarget{}, false
+	return best, found
 }
 
 // before is whether a claims a target ahead of b.

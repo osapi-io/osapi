@@ -163,6 +163,29 @@ func (s *ErrorsPublicTestSuite) TestResponseError() {
 	}
 }
 
+func (s *ErrorsPublicTestSuite) TestError() {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "the error names the machine, and what to do",
+			err:  &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"},
+			want: "the name is held by a different admitted machine: web-01 is a name of machine " +
+				"m-2; use a different name, or delete that machine first: " +
+				"osapi client admission delete --machine-id m-2",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.EqualError(tt.err, tt.want)
+			s.ErrorIs(tt.err, job.ErrHostnameHeld)
+		})
+	}
+}
+
 // In order for `go test` to run this suite, we need to create
 // a normal test function and pass our suite to suite.Run.
 func TestErrorsPublicTestSuite(t *testing.T) {

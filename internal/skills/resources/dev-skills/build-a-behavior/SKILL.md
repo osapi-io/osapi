@@ -217,8 +217,11 @@ field with no tag. A rule of the behavior's own, such as `sysctl_key`, is a
 `behavior.Validator` in the behavior's directory, with its check, its schema and
 its message. A shared rule, such as `resource_name`, has its schema from
 `rule.Register`, beside its validator in `internal/validation`. Without a schema
-the spec does not build. The endpoint DSL and the behavior DSL use the same
-rules; `spec` prints them under `validate:"..."`.
+the spec does not build. A check of a request against what the controller knows
+is also a rule of its field, not a check in the code that sends the job:
+`free_hostname` in `internal/validation/hostname.go` reads the admitted machines
+through a lookup that the controller gives it. The endpoint DSL and the behavior
+DSL use the same rules; `spec` prints them under `validate:"..."`.
 
 Name and shape each field so the generated layers can build it.
 `dsl behavior validate` fails each of these, and its message ends with the fix:

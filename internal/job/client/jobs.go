@@ -86,7 +86,7 @@ func (c *Client) CreateJob(
 		return nil, fmt.Errorf("invalid job type %q", jobType)
 	}
 
-	notificationSubject := job.BuildSubjectFromTarget(prefix, targetHostname)
+	notificationSubject := job.BuildSubjectFromTarget(prefix, c.resolveTarget(ctx, targetHostname))
 
 	// Generate job ID
 	jobID := uuid.New().String()

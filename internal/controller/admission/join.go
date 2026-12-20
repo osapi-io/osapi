@@ -30,7 +30,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
-	"github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -54,16 +53,10 @@ var ErrNoJoinTokens = errors.New("this controller takes no join")
 // which its old key signs, or the operator deletes the machine first.
 var ErrMachineAdmitted = errors.New("the machine is admitted with a different key")
 
-// ErrHostnameHeld is a rename to the hostname of a different admitted
-// machine. Jobs and sealed secrets go to a hostname, so a machine does not
-// take the name of a different one, also when that one is offline. It is
-// the job client's error, so the rename that a registration asks for
-// tells it from a store that cannot be read.
-var ErrHostnameHeld = client.ErrHostnameHeld
-
-// JoinTokens takes a use of a join token, and gives it back: the store of
-// join tokens.
+// JoinTokens checks a join token, takes a use of it, and gives it back: the
+// store of join tokens.
 type JoinTokens interface {
+	TokenChecker
 	Consume(ctx context.Context, token string) (jointoken.Token, error)
 	Release(ctx context.Context, id string) error
 }
@@ -81,8 +74,9 @@ func (w *Watcher) SetJoinTokens(
 // decision that admit records. The admitted record names the token. It
 // returns the controller's public key, which the agent keeps. A request that
 // its key did not sign is ErrJoinSignature; one with no valid encryption
-// key is ErrJoinEncryptionKey; a token that does not admit is
-// one of jointoken's errors, and admits nothing.
+// key is ErrJoinEncryptionKey; a name that a different admitted machine has is
+// a job.HostnameHeldError; a token that does not admit is one of jointoken's
+// errors, and admits nothing.
 func (w *Watcher) Join(
 	ctx context.Context,
 	req pki.JoinRequest,
@@ -137,6 +131,14 @@ func (w *Watcher) join(
 		return w.pkiProvider.PublicKey(), labels, nil
 	}
 	if err := w.refuseOtherKey(ctx, req.MachineID, req.PublicKey, req.EncryptionKey); err != nil {
+		return nil, nil, err
+	}
+	// A held name takes no use of the token. The error names the machine that
+	// holds it, so only a join with a token that admits gets it.
+	if _, err := w.joinTokens.Check(ctx, req.Token); err != nil {
+		return nil, nil, err
+	}
+	if err := w.refuseHeldName(ctx, req.MachineID, req.Hostname, req.MachineID); err != nil {
 		return nil, nil, err
 	}
 	t, err := w.joinTokens.Consume(ctx, req.Token)

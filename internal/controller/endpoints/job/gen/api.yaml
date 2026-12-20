@@ -548,7 +548,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid request parameters, or a job with no operation data to run again.
+          description: Invalid request parameters, a job with no operation data to run again, or a job whose input a rule refuses now, such as a hostname that a different admitted machine has.
         "401":
           content:
             application/json:

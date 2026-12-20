@@ -117,6 +117,13 @@ type AgentKeyStore interface {
 		machineID string,
 		hostname string,
 	) error
+	// RefuseHeldHostname is a job.HostnameHeldError when an admitted machine
+	// other than machineID, online or offline, has hostname.
+	RefuseHeldHostname(
+		ctx context.Context,
+		machineID string,
+		hostname string,
+	) error
 }
 
 // The causes of a rejected response stay distinct so an operator can tell an
@@ -155,11 +162,6 @@ var (
 	// ErrResponseSignatureInvalid means a key that is not the stored key
 	// for that agent signed the response.
 	ErrResponseSignatureInvalid = errors.New("invalid agent signature on response")
-
-	// ErrHostnameHeld means a rename to the hostname of a different
-	// admitted machine, online or offline. Jobs and sealed secrets go to a
-	// hostname, so a machine does not take the name of a different one.
-	ErrHostnameHeld = errors.New("the hostname is the name of a different admitted machine")
 )
 
 const (

@@ -4,7 +4,8 @@ Admit a pending machine.
 
 Run `osapi pki key get --name agent` on the machine, and give the fingerprint
 that it prints. The controller admits the machine only when the fingerprint is
-the one of the key in its request.
+the one of the key in its request, and no different admitted machine has its
+hostname.
 
 ```bash
 osapi client admission admit [flags]

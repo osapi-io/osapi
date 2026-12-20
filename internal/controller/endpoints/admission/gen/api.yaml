@@ -322,7 +322,7 @@ paths:
       x-osapi-method: get
   /api/admission/{machine_id}/admit:
     post:
-      description: 'Admits a pending machine. The fingerprint must be the one that `osapi pki key get --name agent` prints on the machine: it proves that the request came from the machine the operator is looking at.'
+      description: 'Admits a pending machine. The fingerprint must be the one that `osapi pki key get --name agent` prints on the machine: it proves that the request came from the machine the operator is looking at. A name is for one machine: a request whose hostname a different admitted machine has, online or offline, is refused, and stays pending.'
       operationId: AdmitMachine
       parameters:
         - description: The machine ID of the node.
@@ -373,7 +373,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The fingerprint does not match the request.
+          description: The fingerprint does not match the request, or a different admitted machine has the hostname or the machine ID of the request as its name.
         "500":
           content:
             application/json:

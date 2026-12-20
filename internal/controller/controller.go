@@ -24,6 +24,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // Controller is the controller process.
@@ -330,11 +332,87 @@ func registerTargetValidator(
 					State:     a.State,
 					Labels:    a.Labels,
 					Verified:  a.Verified,
+					Signed:    a.Signed,
+					HeldBy:    a.HostnameHeldBy,
 				})
 			}
 			return targets, nil
 		},
 	)
+}
+
+// registerHostnameValidator lets the validation of a new hostname look up the
+// names of the admitted machines in keys, the store that a join, an admit and
+// the follow of a rename check too.
+func registerHostnameValidator(
+	log *slog.Logger,
+	jobs jobclient.JobClient,
+	keys jobclient.AgentKeyStore,
+) {
+	validation.RegisterHostnameValidator(
+		func(ctx context.Context, target string, name string) (string, error) {
+			refusal, err := refuseHostname(ctx, jobs, keys, target, name)
+			if err != nil {
+				log.ErrorContext(ctx, "the names of the admitted machines were not read",
+					slog.String("target", target), slog.String("error", err.Error()))
+			}
+
+			return refusal, err
+		},
+	)
+}
+
+// refuseHostname says why the hosts that target names cannot take the
+// hostname name: it is one name for more than one host, or a different
+// admitted machine has it. The host that has the name already can take it. A
+// target of _any can be each host that takes jobs, so the name must be free
+// for each of them.
+func refuseHostname(
+	ctx context.Context,
+	jobs jobclient.JobClient,
+	keys jobclient.AgentKeyStore,
+	target string,
+	name string,
+) (string, error) {
+	machines := []string{validation.ResolveTarget(ctx, target)}
+	if target == job.AnyHost || job.IsBroadcastTarget(target) {
+		agents, err := jobs.ListAgents(ctx)
+		if err != nil {
+			return "", fmt.Errorf("list the agents to rename: %w", err)
+		}
+		// The consumers of a drained host stay, so it gets the job after its
+		// undrain.
+		for i := range agents {
+			if s := agents[i].State; s == types.AgentDraining || s == types.AgentCordoned {
+				agents[i].State = types.AgentReady
+			}
+		}
+		hosts := job.Recipients(agents, target, target)
+		if len(hosts) > 1 && target != job.AnyHost {
+			return fmt.Sprintf("the target %s is %d hosts, and a hostname names one host: "+
+				"rename each host by its own name", target, len(hosts)), nil
+		}
+		machines = nil
+		for _, h := range hosts {
+			machines = append(machines, h.MachineID)
+		}
+		// With no host, the job waits for one that is not known now, so no
+		// machine may have the name.
+		if len(machines) == 0 {
+			machines = []string{""}
+		}
+	}
+	for _, id := range machines {
+		err := keys.RefuseHeldHostname(ctx, id, name)
+		if errors.Is(err, job.ErrHostnameHeld) {
+			return err.Error(), nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+
+	return "", nil
 }
 
 // background runs fn in a goroutine, and logs the error that it returns.

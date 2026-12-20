@@ -256,7 +256,9 @@ func (r *run) step(
 		}
 		join, err := r.expand(st.join)
 		s.Require().NoError(err)
-		p := r.f.startAgent(keyDir, join)
+		hostname, err := r.expand(st.hostname)
+		s.Require().NoError(err)
+		p := r.f.startAgent(keyDir, join, hostname)
 		r.procs[st.start] = p
 		if !st.exits && st.pause > 0 {
 			time.Sleep(st.pause)
@@ -308,7 +310,11 @@ func (r *run) step(
 		return ""
 	}
 
-	args, err := r.expandAll(append(append([]string{}, st.cli...), st.exec...))
+	words := append(append([]string{}, st.cli...), st.exec...)
+	if st.machine != "" {
+		words = []string{st.machine, st.hostname, st.join}
+	}
+	args, err := r.expandAll(words)
 	s.Require().NoError(err)
 	stdin, err := r.expand(st.stdin)
 	s.Require().NoError(err)
@@ -318,12 +324,17 @@ func (r *run) step(
 	for {
 		var stdout, stderr string
 		var code int
-		if st.logs != "" {
+		switch {
+		case st.logs != "":
 			p := r.procs[st.logs]
 			s.T().Logf("no agent %s to read", st.logs)
 			s.Require().NotNil(p)
 			stdout = p.out.String()
-		} else {
+		case st.machine != "":
+			if err := r.f.joinMachine(args[0], args[1], args[2]); err != nil {
+				stderr, code = err.Error(), 1
+			}
+		default:
 			stdout, stderr, code = r.command(st, args, keyDir, stdin)
 		}
 		why = r.judge(st, stdout, stderr, code)
@@ -338,7 +349,7 @@ func (r *run) step(
 		}
 		time.Sleep(max(st.pause, 500*time.Millisecond))
 	}
-	s.T().Logf("%s", strings.Join(append([]string{}, args...), " "))
+	s.T().Logf("%s", redact(strings.Join(args, " ")))
 	s.Require().Empty(why)
 	if st.wait == 0 && st.pause > 0 {
 		time.Sleep(st.pause)

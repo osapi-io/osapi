@@ -437,7 +437,7 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 				s.jobs.EXPECT().GetAgent(gomock.Any(), "server1").Return(nil, missing())
 			},
 			wantErr:    agent.ErrNotFound,
-			wantErrMsg: "agent not found: server1",
+			wantErrMsg: missing().Error(),
 		},
 		{
 			name: "when the registry cannot be read, it is that error, a 500, not a 404 or a 409",

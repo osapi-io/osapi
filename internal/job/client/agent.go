@@ -21,12 +21,14 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -288,9 +290,12 @@ func (c *Client) listAgents(
 	return agents, nil
 }
 
-// GetAgent reads a single agent's registration from the KV registry.
-// It tries a direct machine ID lookup first, then falls back to scanning
-// all agents by hostname.
+// getAgent reads the registration of the agent that target names, a machine
+// ID or a hostname. It selects the agent as claimant in internal/validation
+// selects the target of a job: a verified registration first, then the
+// machine ID, then one that is not pending, then the lowest machine ID. A
+// registration whose name a different admitted machine holds is not the agent
+// of that name, also when the machine that holds it is offline.
 func (c *Client) getAgent(
 	ctx context.Context,
 	target string,
@@ -313,37 +318,89 @@ func (c *Client) getAgent(
 
 		info := agentInfoFromRegistration(&reg)
 		c.applyRegistrationTrust(ctx, &reg, &info)
-		c.mergeFacts(ctx, &info)
-		c.overlayDrainState(ctx, &info)
+		if c.refuseClaim(ctx, &info, target) == nil {
+			c.mergeFacts(ctx, &info)
+			c.overlayDrainState(ctx, &info)
 
-		//nolint:errcheck // an agent whose timeline does not read shows none
-		timeline, _ := c.GetAgentTimeline(ctx, reg.MachineID, reg.Hostname)
-		if len(timeline) > 0 {
-			info.Timeline = timeline
+			return c.withTimeline(ctx, &info), nil
 		}
-
-		return &info, nil
 	}
 
-	// Fall back to hostname scan.
+	// Fall back to a scan of each registration.
 	agents, listErr := c.ListAgents(ctx)
 	if listErr != nil {
 		return nil, fmt.Errorf("agent %s: %w", target, listErr)
 	}
 
+	var claims []*job.AgentInfo
 	for i := range agents {
-		if agents[i].Hostname == target {
-			//nolint:errcheck // an agent whose timeline does not read shows none
-			timeline, _ := c.GetAgentTimeline(ctx, agents[i].MachineID, target)
-			if len(timeline) > 0 {
-				agents[i].Timeline = timeline
-			}
+		if agents[i].MachineID == target || agents[i].Hostname == target {
+			claims = append(claims, &agents[i])
+		}
+	}
+	rank := func(a *job.AgentInfo) int {
+		switch {
+		case a.Verified:
+			return 0
+		case a.MachineID == target:
+			return 1
+		case a.State != types.AgentPending:
+			return 2
+		default:
+			return 3
+		}
+	}
+	slices.SortFunc(claims, func(a, b *job.AgentInfo) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(a.MachineID, b.MachineID))
+	})
 
-			return &agents[i], nil
+	refused := fmt.Errorf("agent %s: %w", target, job.ErrNotFound)
+	for _, a := range claims {
+		if refused = c.refuseClaim(ctx, a, target); refused == nil {
+			return c.withTimeline(ctx, a), nil
 		}
 	}
 
-	return nil, fmt.Errorf("agent %s: %w", target, job.ErrNotFound)
+	return nil, refused
+}
+
+// refuseClaim is an error when target is the name of an admitted machine that
+// is not the machine of a. A verified registration has its own name, and a
+// signed one has its machine ID. With no store, there is no admitted machine
+// to compare with.
+func (c *Client) refuseClaim(
+	ctx context.Context,
+	a *job.AgentInfo,
+	target string,
+) error {
+	if a.Verified || a.Signed && a.MachineID == target || c.agentKeyStore == nil {
+		return nil
+	}
+	err := c.agentKeyStore.RefuseHeldHostname(ctx, a.MachineID, target)
+	var held *job.HostnameHeldError
+	if errors.As(err, &held) {
+		return fmt.Errorf(
+			"agent %s: %w: machine %s holds the name and has no registration with it, "+
+				"and machine %s reports it too; use the machine ID",
+			target, job.ErrNotFound, held.MachineID, a.MachineID,
+		)
+	}
+
+	return err
+}
+
+// withTimeline is info with its timeline.
+func (c *Client) withTimeline(
+	ctx context.Context,
+	info *job.AgentInfo,
+) *job.AgentInfo {
+	//nolint:errcheck // an agent whose timeline does not read shows none
+	timeline, _ := c.GetAgentTimeline(ctx, info.MachineID, info.Hostname)
+	if len(timeline) > 0 {
+		info.Timeline = timeline
+	}
+
+	return info
 }
 
 // overlayDrainState sets the agent's state by job.EffectiveState, from the
@@ -442,7 +499,9 @@ func agentInfoFromRegistration(
 // hostname changes, though: a person renames a host, or cloud-init does.
 // FollowHostname renames the record for a signed registration with a new
 // hostname. A read changes nothing: until the record follows, such a
-// registration is not verified.
+// registration is not verified. It is Signed, so a target that is its machine
+// ID still reaches it, and HostnameHeldBy names the machine that holds its
+// hostname, which is why the record does not follow.
 //
 // The fingerprint needs no separate check. It is inside the signed bytes, so a
 // wrong one would have to be signed by the right key.
@@ -489,14 +548,24 @@ func (c *Client) applyRegistrationTrust(
 		return
 	}
 
+	info.Signed = true
 	info.Verified = reg.Hostname == record.Hostname
+	if info.Verified {
+		return
+	}
+	var held *job.HostnameHeldError
+	if errors.As(
+		c.agentKeyStore.RefuseHeldHostname(ctx, reg.MachineID, reg.Hostname), &held,
+	) {
+		info.HostnameHeldBy = held.MachineID
+	}
 }
 
 // FollowHostname renames the record of the machine whose registration is
 // key of the registry, when the registration, signed by the machine's key,
 // has a new hostname. The store refuses a name that another admitted
 // machine holds, online or offline, which is the claim that the pin
-// refuses (GHSA-j73r): that is ErrHostnameHeld. The machine ID and the key
+// refuses (GHSA-j73r): that is job.ErrHostnameHeld. The machine ID and the key
 // are the identity; the hostname follows them. A key that is gone, or that
 // does not decode, has nothing to follow. A job client with no store
 // follows nothing. The reconciler hostname calls it for each key of the
@@ -552,7 +621,7 @@ func (c *Client) followHostname(
 	was string,
 ) error {
 	err := c.agentKeyStore.RenameAgentKey(ctx, reg.MachineID, reg.Hostname)
-	if errors.Is(err, ErrHostnameHeld) {
+	if errors.Is(err, job.ErrHostnameHeld) {
 		c.logger.WarnContext(
 			ctx, "registration claims the hostname of another admitted machine",
 			slog.String("machine_id", reg.MachineID),

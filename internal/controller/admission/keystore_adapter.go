@@ -50,6 +50,15 @@ func (s clientKeyStore) RenameAgentKey(
 	return s.watcher.RenameAgentKey(ctx, machineID, hostname)
 }
 
+// RefuseHeldHostname implements client.AgentKeyStore.
+func (s clientKeyStore) RefuseHeldHostname(
+	ctx context.Context,
+	machineID string,
+	hostname string,
+) error {
+	return s.watcher.refuseHeldName(ctx, machineID, hostname)
+}
+
 // LookupAgentKey implements client.AgentKeyStore, translating this package's
 // causes into the client's. The distinction between them is preserved: a
 // missing record and an unreadable store never collapse into one answer.

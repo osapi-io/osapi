@@ -27,6 +27,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // List returns the admission records, in the state that in names when it
@@ -100,6 +101,8 @@ func Admit(
 			in.Body.Fingerprint,
 			in.MachineID,
 		)
+	case errors.Is(err, job.ErrHostnameHeld):
+		return struct{}{}, err
 	default:
 		return struct{}{}, endpoint.Internal("failed to admit the machine", err)
 	}

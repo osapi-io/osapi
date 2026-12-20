@@ -154,7 +154,7 @@ export const getPutNodeHostnameUrl = (hostname: string,) => {
 }
 
 /**
- * Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. In a container the runtime owns the hostname, so there it reports skipped.
+ * Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. In a container the runtime owns the hostname, so there it reports skipped. A name is for one host: the controller refuses a name that is the hostname or the machine ID of a different admitted machine, online or offline, and a target of more than one host. A host that a person renamed to such a name is renamed back by its machine ID.
  * @summary Set the hostname of the host
  */
 export const putNodeHostname = async (hostname: string,

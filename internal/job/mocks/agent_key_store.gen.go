@@ -56,6 +56,20 @@ func (mr *MockAgentKeyStoreMockRecorder) LookupAgentKey(ctx, machineID any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LookupAgentKey", reflect.TypeOf((*MockAgentKeyStore)(nil).LookupAgentKey), ctx, machineID)
 }
 
+// RefuseHeldHostname mocks base method.
+func (m *MockAgentKeyStore) RefuseHeldHostname(ctx context.Context, machineID, hostname string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefuseHeldHostname", ctx, machineID, hostname)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RefuseHeldHostname indicates an expected call of RefuseHeldHostname.
+func (mr *MockAgentKeyStoreMockRecorder) RefuseHeldHostname(ctx, machineID, hostname any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefuseHeldHostname", reflect.TypeOf((*MockAgentKeyStore)(nil).RefuseHeldHostname), ctx, machineID, hostname)
+}
+
 // RenameAgentKey mocks base method.
 func (m *MockAgentKeyStore) RenameAgentKey(ctx context.Context, machineID, hostname string) error {
 	m.ctrl.T.Helper()

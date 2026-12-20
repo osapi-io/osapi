@@ -32,6 +32,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -43,6 +44,10 @@ var (
 	// the machine requested with.
 	ErrMismatch = errors.New("fingerprint does not match the request")
 )
+
+// admitConflict is the description of the 409 of an admit.
+const admitConflict = "The fingerprint does not match the request, or a different admitted " +
+	"machine has the hostname or the machine ID of the request as its name."
 
 // Group is the admission group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -93,16 +98,20 @@ var Group = endpoint.Register(endpoint.Define(
 		Describe("Admit a pending machine").
 		Explain("Admits a pending machine. The fingerprint must be the one that "+
 			"`osapi pki key get --name agent` prints on the machine: it proves that the request "+
-			"came from the machine the operator is looking at.").
+			"came from the machine the operator is looking at. A name is for one machine: "+
+			"a request whose hostname a different admitted machine has, online or offline, "+
+			"is refused, and stays pending.").
 		Returns("The machine is admitted.").
 		Command("Admit a pending machine",
 			"Run `osapi pki key get --name agent` on the machine, and give the fingerprint that it\n"+
 				"prints. The controller admits the machine only when the fingerprint is the\n"+
-				"one of the key in its request.").
+				"one of the key in its request, and no different admitted machine has its\n"+
+				"hostname.").
 		Example("--machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...").
 		Errors(
 			endpoint.NotFound(ErrNotFound, "No pending request from the machine."),
-			endpoint.Conflict(ErrMismatch, "The fingerprint does not match the request."),
+			endpoint.Conflict(ErrMismatch, admitConflict),
+			endpoint.Conflict(job.ErrHostnameHeld, admitConflict),
 		),
 	endpoint.Post[RejectInput, struct{}]("reject").
 		AdminOnly().

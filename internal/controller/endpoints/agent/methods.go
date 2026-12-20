@@ -60,12 +60,8 @@ func Get(
 	d Deps,
 	in GetInput,
 ) (Info, error) {
-	info, err := d.Jobs.GetAgent(ctx, in.Hostname)
+	info, err := lookup(ctx, d, in.Hostname)
 	if err != nil {
-		if apierr.IsMissing(err) {
-			return Info{}, endpoint.Errorf(ErrNotFound, "%s", err.Error())
-		}
-
 		return Info{}, err
 	}
 
@@ -197,7 +193,7 @@ func lookup(
 	info, err := d.Jobs.GetAgent(ctx, hostname)
 	if err != nil {
 		if apierr.IsMissing(err) {
-			return nil, endpoint.Errorf(ErrNotFound, "agent not found: %s", hostname)
+			return nil, endpoint.Errorf(ErrNotFound, "%s", err.Error())
 		}
 
 		return nil, err

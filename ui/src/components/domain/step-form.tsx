@@ -13,6 +13,8 @@ interface StepFormProps {
   stepId: string;
   method: CatalogMethod;
   data: Record<string, unknown>;
+  /** What the API refused in the last run, by field. */
+  errors?: Record<string, string>;
   onChange: (data: Record<string, unknown>) => void;
 }
 
@@ -40,9 +42,16 @@ function tags(raw: unknown): string[] {
  * with fixed values, tags for a list, a checkbox for a flag, JSON for an
  * object, a text area for text of several lines, a secret field that takes a secret:// reference from a picker,
  * and a text field that takes a @fact. reference for the rest. The
- * doc of each field stays under it, so it does not go when a person types.
+ * doc of each field stays under it, so it does not go when a person types. A
+ * refusal of the API shows at its field.
  */
-export function StepForm({ stepId, method, data, onChange }: StepFormProps) {
+export function StepForm({
+  stepId,
+  method,
+  data,
+  errors = {},
+  onChange,
+}: StepFormProps) {
   const secrets = useSecretRefs();
   if (method.fields.length === 0) {
     return (
@@ -147,6 +156,11 @@ export function StepForm({ stepId, method, data, onChange }: StepFormProps) {
         return (
           <div key={f.name} className={wide ? "sm:col-span-2" : undefined}>
             {control}
+            {errors[f.name] && (
+              <Text variant="error" as="p" role="alert" className="mt-1">
+                {errors[f.name]}
+              </Text>
+            )}
             {f.doc && (
               <Text variant="muted" as="p" className="mt-1">
                 {f.doc}

@@ -55,7 +55,10 @@ Set the hostname of the host.
 Sets the static hostname with hostnamectl set-hostname, as root in the
 privileged step set, which keeps it after a reboot. A host that already has the
 name does not change and reports changed: false. In a container the runtime owns
-the hostname, so there it reports skipped.
+the hostname, so there it reports skipped. A name is for one host: the
+controller refuses a name that is the hostname or the machine ID of a different
+admitted machine, online or offline, and a target of more than one host. A host
+that a person renamed to such a name is renamed back by its machine ID.
 
 It sends `PUT /api/node/{hostname}/hostname`, and needs the permission
 `hostname:write`.
@@ -99,9 +102,9 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### HostnameUpdateInput
 
-| Field  | Type     | Description                                                                                                                                       |
-| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name` | `string` | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. |
+| Field  | Type     | Description                                                                                                                                                                                                                                                                |
+| ------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name` | `string` | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. It is not the hostname or the machine ID of a different admitted machine, online or offline, and the target is one host. |
 
 ### RowStatus
 

@@ -140,6 +140,7 @@ func startEnrollment(
 	// was accepted. The watcher owns those records, so verification reads
 	// what acceptance wrote and shares its cache.
 	conn.Jobs.SetAgentKeyStore(watcher.KeyStore())
+	registerHostnameValidator(log, conn.Jobs, watcher.KeyStore())
 	if auditLog != nil {
 		conn.Jobs.SetAudit(auditLog)
 	}

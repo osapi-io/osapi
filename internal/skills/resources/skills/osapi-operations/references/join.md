@@ -68,6 +68,11 @@ osapi client admission list --state pending --json
 osapi client admission admit --machine-id <id> --fingerprint <fp>
 ```
 
+A host whose hostname a different admitted host has, online or offline, is
+refused, and its join token keeps its use. The error names the host that has the
+name. Give the new host a different hostname, or delete the admission of the old
+host.
+
 Remove a host with `osapi client admission revoke --machine-id <id>` (it is not
 trusted) or `delete` (it goes on purpose, such as before a rebuild). The docs'
 page Operate → Join hosts has the rest.

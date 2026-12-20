@@ -26,8 +26,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -37,6 +39,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -47,8 +50,13 @@ import (
 // CONTRIBUTING's Test doubles: a double with a real implementation of the
 // behavior under test, a key-value store.
 type fakeKV struct {
-	ctrl    *gomock.Controller
-	data    map[string][]byte
+	ctrl *gomock.Controller
+	// mu guards data, for calls at the same time.
+	mu   sync.Mutex
+	data map[string][]byte
+	// wait is the time of each call: after a read, and before a write. Thus
+	// changes that do not wait for each other read the same data.
+	wait    time.Duration
 	keysErr error
 	// failGet, failPut and failDelete fail a read, a write or a delete of a
 	// key with this prefix.
@@ -60,7 +68,10 @@ type fakeKV struct {
 }
 
 func (f *fakeKV) KVGet(_ context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
+	f.mu.Lock()
 	v, ok := f.data[key]
+	f.mu.Unlock()
+	time.Sleep(f.wait)
 	if f.beforeGet != nil {
 		f.beforeGet(key)
 	}
@@ -80,6 +91,9 @@ func (f *fakeKV) KVPut(_ context.Context, _ string, key string, value []byte) (u
 	if f.failPut != "" && strings.HasPrefix(key, f.failPut) {
 		return 0, errors.New("kv: full")
 	}
+	time.Sleep(f.wait)
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.data[key] = value
 
 	return 1, nil
@@ -89,6 +103,9 @@ func (f *fakeKV) KVDelete(_ context.Context, _ string, key string) error {
 	if f.failDelete != "" && strings.HasPrefix(key, f.failDelete) {
 		return errors.New("kv: down")
 	}
+	time.Sleep(f.wait)
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	delete(f.data, key)
 
 	return nil
@@ -98,11 +115,10 @@ func (f *fakeKV) KVKeys(_ context.Context, _ string, _ ...string) ([]string, err
 	if f.keysErr != nil {
 		return nil, f.keysErr
 	}
-	keys := make([]string, 0, len(f.data))
-	for k := range f.data {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	f.mu.Lock()
+	keys := slices.Sorted(maps.Keys(f.data))
+	f.mu.Unlock()
+	time.Sleep(f.wait)
 
 	return keys, nil
 }
@@ -392,6 +408,47 @@ func (s *StorePublicTestSuite) TestAdmit() {
 					s.watcher.Admit(context.Background(), "m-1", s.fp),
 					admission.ErrNoPendingAgent,
 				)
+			},
+		},
+		{
+			name: "when a different admitted machine has the hostname, the request stays pending",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put(admission.AcceptedKVPrefix+"m-2",
+					admission.AcceptedAgent{MachineID: "m-2", Hostname: "web-01"})
+
+				err := s.watcher.Admit(context.Background(), "m-1", s.fp)
+
+				s.ErrorIs(err, job.ErrHostnameHeld)
+				s.ErrorContains(err, "web-01 is a name of machine m-2")
+				s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the hostname is the machine ID of an admitted machine admits nothing",
+			validateFunc: func() {
+				s.pending("m-1", "m-2")
+				s.put(admission.AcceptedKVPrefix+"m-2",
+					admission.AcceptedAgent{MachineID: "m-2", Hostname: "web-02"})
+
+				s.ErrorIs(s.watcher.Admit(context.Background(), "m-1", s.fp), job.ErrHostnameHeld)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the machine was rebuilt admits its new keys with its own name",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", Fingerprint: "SHA256:old",
+				})
+
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(s.fp, got.Fingerprint)
 			},
 		},
 		{
@@ -703,5 +760,112 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+// TestChangesAtOnce runs changes of the admitted records at the same time.
+// m-1 is admitted as web-01, and each join and the rename ask for web-09.
+func (s *StorePublicTestSuite) TestChangesAtOnce() {
+	ctx := context.Background()
+	oldPub, oldPriv, err := ed25519.GenerateKey(nil)
+	s.Require().NoError(err)
+	newPub, newPriv, err := ed25519.GenerateKey(nil)
+	s.Require().NoError(err)
+
+	join := func(id string) func() error {
+		return func() error {
+			_, err := s.watcher.Join(ctx,
+				joinRequestOf(id, "web-09", "osapi_jt_t1.secret", testEncryptionKey))
+
+			return err
+		}
+	}
+	rename := func() error { return s.watcher.RenameAgentKey(ctx, "m-1", "web-09") }
+	remove := func() error { return s.watcher.RemoveAgentKey(ctx, "m-1") }
+	rotate := func() error {
+		r := pki.RotateRequest{
+			MachineID: "m-1", PublicKey: newPub, EncryptionKey: testEncryptionKey, At: s.at.Unix(),
+		}
+		r.Sign(oldPriv, newPriv)
+		data, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		s.Empty(s.rotate(data).Error)
+
+		return nil
+	}
+
+	tests := []struct {
+		name    string
+		changes []func() error
+		// refused is the number of changes that get ErrHostnameHeld, and
+		// holders the number of admitted machines that have web-09 after.
+		refused int
+		holders int
+		// wantKey is the key of m-1 after, or nil when it is not admitted.
+		wantKey ed25519.PublicKey
+	}{
+		{
+			name:    "when machines join with one free name, one is admitted",
+			changes: []func() error{join("m-2"), join("m-3"), join("m-4"), join("m-5")},
+			refused: 3, holders: 1, wantKey: oldPub,
+		},
+		{
+			name:    "when a join and a rename take one free name, one gets it",
+			changes: []func() error{join("m-2"), rename},
+			refused: 1, holders: 1, wantKey: oldPub,
+		},
+		{
+			name:    "when a rename and a rotation change a machine, it has the name and the key",
+			changes: []func() error{rename, rotate},
+			holders: 1, wantKey: newPub,
+		},
+		{
+			name:    "when a machine is removed during its rename, it stays removed",
+			changes: []func() error{rename, remove},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			s.watcher.SetJoinTokens(tokensOf{}.mock(s.ctrl))
+			s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+				MachineID: "m-1", Hostname: "web-01", PublicKey: oldPub,
+			})
+			s.kv.wait = 5 * time.Millisecond
+
+			errs := make([]error, len(tt.changes))
+			var wg sync.WaitGroup
+			for i, change := range tt.changes {
+				wg.Go(func() { errs[i] = change() })
+			}
+			wg.Wait()
+
+			refused := 0
+			for _, err := range errs {
+				if errors.Is(err, job.ErrHostnameHeld) {
+					refused++
+				}
+			}
+			s.Equal(tt.refused, refused)
+
+			holders := 0
+			var key ed25519.PublicKey
+			for k, data := range s.kv.data {
+				if !strings.HasPrefix(k, admission.AcceptedKVPrefix) {
+					continue
+				}
+				var r admission.AcceptedAgent
+				s.Require().NoError(json.Unmarshal(data, &r))
+				if r.Hostname == "web-09" {
+					holders++
+				}
+				if r.MachineID == "m-1" {
+					key = r.PublicKey
+				}
+			}
+			s.Equal(tt.holders, holders)
+			s.Equal(tt.wantKey, key)
+		})
 	}
 }

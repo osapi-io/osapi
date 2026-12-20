@@ -30,7 +30,7 @@ type Entry struct {
 
 // UpdateInput is the name to set.
 type UpdateInput struct {
-	Name string `json:"name" validate:"required,max=253,dns_name" doc:"The hostname to set, such as web-01" telemetry:"attr"`
+	Name string `json:"name" validate:"required,max=253,dns_name,free_hostname" doc:"The hostname to set, such as web-01" telemetry:"attr"`
 }
 
 // Result is the name after an update, and whether the host changed.

@@ -469,13 +469,16 @@ type needsInput struct {
 	Skip   string            `json:"-"               validate:"max=1"`
 	Dashed string            `json:"-x"              validate:"max=1"`
 	Free   string            `json:"free"`
+	Asks   string            `json:"asks"            validate:"rule_test_lookup,max=5"`
 	hidden string            //nolint:unused
 	Body   needsBody         `             in:"body" validate:"required"`
 }
 
 // TestNeeds names each rule that needs a bad input, and leaves out what a
-// left-out field tests and a min whose only bad value is empty.
+// left-out field tests, a min whose only bad value is empty, and a rule that
+// asks the controller.
 func (s *RulePublicTestSuite) TestNeeds() {
+	rule.RegisterLookup("rule_test_lookup", rule.None)
 	got := rule.Needs(reflect.TypeFor[*needsInput](), false)
 	keys := make([]string, 0, len(got))
 	for _, n := range got {
@@ -484,7 +487,7 @@ func (s *RulePublicTestSuite) TestNeeds() {
 
 	s.Equal([]string{
 		"Key:max", "Name:uuid", "Note:min", "Count:min", "Tags:min", "Vars:keys:max", "Vars:min",
-		"Pairs:keys:max", "Bad:min", "Dashed:max", "Body.Target:max",
+		"Pairs:keys:max", "Bad:min", "Dashed:max", "Asks:max", "Body.Target:max",
 	}, keys)
 	s.Equal(rule.Need{Field: "Key", Rule: "max=255"}, got[0])
 	s.Equal(rule.Need{Field: "Vars", Rule: "keys:max=9"}, got[5])

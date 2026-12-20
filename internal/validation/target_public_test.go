@@ -619,6 +619,33 @@ func (s *TargetPublicTestSuite) TestValidTarget() {
 			target:       "group:web",
 			validateFunc: func(ok bool) { s.True(ok) },
 		},
+		{
+			name: "the machine ID of a host whose hostname is held is a valid target",
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01", Signed: true, HeldBy: "m2"},
+			},
+			target:       "m1",
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+		{
+			name: "the machine ID of a registration that its key did not sign is not a valid target",
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01"},
+			},
+			target:       "m1",
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "a label of a host whose hostname is held is not a valid target",
+			agents: []validation.AgentTarget{
+				{
+					MachineID: "m1", Hostname: "web-01", Signed: true, HeldBy: "m2",
+					Labels: map[string]string{"group": "web"},
+				},
+			},
+			target:       "group:web",
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
 	}
 
 	for _, tt := range enforcingTests {
@@ -878,7 +905,7 @@ func (s *TargetPublicTestSuite) TestResolveTarget() {
 			},
 		},
 		{
-			name: "when the hostname of one agent is the machine ID of another, the hostname claims it",
+			name: "when the hostname of one agent is the machine ID of another, the machine ID claims it",
 			setupLister: func() {
 				validation.RegisterTargetValidator(
 					func(_ context.Context) ([]validation.AgentTarget, error) {
@@ -891,7 +918,7 @@ func (s *TargetPublicTestSuite) TestResolveTarget() {
 			},
 			target: "def456",
 			validateFunc: func(got string) {
-				s.Equal("abc123", got)
+				s.Equal("def456", got)
 			},
 		},
 		{
@@ -995,6 +1022,26 @@ func (s *TargetPublicTestSuite) TestResolveTarget() {
 			},
 			target:       "machine-001",
 			validateFunc: func(got string) { s.Equal("machine-001", got) },
+		},
+		{
+			name:    "a held hostname resolves to the machine that has it, not to the one that reports it too",
+			enforce: true,
+			agents: []validation.AgentTarget{
+				{MachineID: "machine-001", Hostname: "web-01", Signed: true, HeldBy: "machine-002"},
+				{MachineID: "machine-002", Hostname: "web-01", Signed: true, Verified: true},
+			},
+			target:       "web-01",
+			validateFunc: func(got string) { s.Equal("machine-002", got) },
+		},
+		{
+			name:    "a registration with the machine ID of a target that its key did not sign does not block its hostname",
+			enforce: true,
+			agents: []validation.AgentTarget{
+				{MachineID: "web-01", Hostname: "web-09"},
+				{MachineID: "machine-002", Hostname: "web-01", Signed: true, Verified: true},
+			},
+			target:       "web-01",
+			validateFunc: func(got string) { s.Equal("machine-002", got) },
 		},
 	}
 
@@ -1154,6 +1201,17 @@ func (s *TargetPublicTestSuite) TestUnverifiedTarget() {
 			contains: []string{`agent "debian-lts" is registered`},
 		},
 		{
+			name: "a held hostname says which machine has it, and how to rename the host",
+			agents: []validation.AgentTarget{
+				{MachineID: "m1", Hostname: "web-01", Signed: true, HeldBy: "m2"},
+			},
+			target: "web-01",
+			contains: []string{
+				`the name "web-01" is held by machine m2`, "goes to machine m1",
+				"osapi client node hostname update --target m1 --name <name>",
+			},
+		},
+		{
 			name: "an unverified twin of a verified agent is no reason",
 			agents: []validation.AgentTarget{
 				{MachineID: "m1", Hostname: "web-01", Verified: true},
@@ -1258,6 +1316,10 @@ func (s *TargetPublicTestSuite) TestInScope() {
 			Labels: map[string]string{"group": "db"},
 		},
 		{MachineID: "m-app1", Hostname: "app-01"},
+		{
+			MachineID: "m-dup", Hostname: "web-09", Signed: true, HeldBy: "m-web9",
+			Labels: map[string]string{"group": "db"},
+		},
 	}
 	tests := []struct {
 		name    string
@@ -1326,6 +1388,16 @@ func (s *TargetPublicTestSuite) TestInScope() {
 		{
 			name:   "when no registry is registered",
 			target: "web-01", scope: []string{"group:web"}, noList: true,
+		},
+		{
+			name:    "when the scope names the held hostname of a host and the target is its machine ID",
+			target:  "m-dup",
+			scope:   []string{"web-09"},
+			enforce: true,
+		},
+		{
+			name:   "when a host with a held hostname has a label the scope covers",
+			target: "m-dup", scope: []string{"group:db"}, enforce: true, want: true,
 		},
 		{
 			name:   "when the machine ID is of a registration that is not verified",
