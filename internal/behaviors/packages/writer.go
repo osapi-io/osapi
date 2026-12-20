@@ -196,6 +196,19 @@ func (w *writer) Remove(
 	return true, nil
 }
 
+// kept are the packages that Remove does not take: the host needs each one
+// to start its services or to set up its network, so a host without it is out
+// of reach of osapi.
+var kept = []string{"NetworkManager", "netplan.io", "network-manager", "systemd"}
+
+// removable reports whether name, with or without an architecture, is not
+// one of kept.
+func removable(
+	name string,
+) bool {
+	return !slices.Contains(kept, unqualified(name))
+}
+
 // installed reports whether gohai finds name installed.
 func (w *writer) installed(
 	ctx context.Context,

@@ -7742,11 +7742,11 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/package/{name}:
     delete:
-      description: 'Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false.'
+      description: 'Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd.'
       operationId: DeleteNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/PackageName'
+        - $ref: '#/components/parameters/PackageDeleteName'
       responses:
         "200":
           content:
@@ -7808,7 +7808,7 @@ paths:
       operationId: GetNodePackageByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/PackageName'
+        - $ref: '#/components/parameters/PackageGetName'
       responses:
         "200":
           content:
@@ -18574,8 +18574,20 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,interface_name
-    PackageName:
+    PackageDeleteName:
       description: The package to remove, such as curl
+      in: path
+      name: name
+      required: true
+      schema:
+        description: 'osapi does not remove a package that the host needs for its services or its network: NetworkManager, netplan.io, network-manager, systemd.'
+        maxLength: 255
+        pattern: ^[a-zA-Z0-9][a-zA-Z0-9.+_:~=-]*$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=255,package_name,removable_package
+    PackageGetName:
+      description: The package, such as curl
       in: path
       name: name
       required: true

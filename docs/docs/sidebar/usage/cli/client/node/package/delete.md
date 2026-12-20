@@ -4,7 +4,9 @@ Remove a package.
 
 Removes the package: with apt-get remove on the Debian family, zypper remove on
 SUSE, and dnf remove on Fedora and the RHEL family. A package that is not
-installed does not change and reports changed: false.
+installed does not change and reports changed: false. A package that the host
+needs for its services or its network is refused: NetworkManager, netplan.io,
+network-manager, systemd.
 
 ```bash
 osapi client node package delete [flags]
@@ -206,10 +208,14 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                              | Flags                                                                                                                                                                                                                                                                     | Fails with               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| A name that is an option          | `--name -oAPT::Get=x`                                                                                                                                                                                                                                                     | not a valid package name |
-| A name longer than 255 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | not a valid package name |
+| Call                                                       | Flags                                                                                                                                                                                                                                                                     | Fails with               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| The network config of Ubuntu                               | `--name netplan.io`                                                                                                                                                                                                                                                       | (rule removable_package) |
+| NetworkManager on Fedora and SUSE, with its architecture   | `--name NetworkManager.x86_64`                                                                                                                                                                                                                                            | (rule removable_package) |
+| NetworkManager on the Debian family, with its architecture | `--name network-manager:arm64`                                                                                                                                                                                                                                            | (rule removable_package) |
+| The service manager                                        | `--name systemd`                                                                                                                                                                                                                                                          | (rule removable_package) |
+| A name that is an option                                   | `--name -oAPT::Get=x`                                                                                                                                                                                                                                                     | not a valid package name |
+| A name longer than 255 characters                          | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | not a valid package name |
 
 ## Permission
 
