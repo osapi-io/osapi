@@ -52,6 +52,9 @@ archives:
     - binary
 checksum:
   name_template: 'checksums.txt'
+  # The attestation of the assets has each file of checksums.txt.
+  extra_files: &extra_files
+    - glob: ./install.sh
 snapshot:
   version_template: "{{ incpatch .Version }}.dev"
 # release.yml publishes the draft after it attached the attestations. A run
@@ -59,6 +62,7 @@ snapshot:
 release:
   draft: true
   replace_existing_draft: true
+  extra_files: *extra_files
 changelog:
   sort: asc
   filters:
