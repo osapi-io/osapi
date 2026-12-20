@@ -46,14 +46,16 @@ type GetInput struct {
 
 // CreateInput is a parameter and the value to set.
 type CreateInput struct {
-	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network" doc:"Parameter name, such as net.ipv4.ip_forward" telemetry:"attr"`
-	Value string `json:"value" validate:"required,sysctl_value"                                            doc:"Value to set"`
+	Key             string `json:"key"                        validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network=AllowDisruptive" doc:"Parameter name, such as net.ipv4.ip_forward"                                                             telemetry:"attr"`
+	Value           string `json:"value"                      validate:"required,sysctl_value"                                                            doc:"Value to set"`
+	AllowDisruptive bool   `json:"allow_disruptive,omitempty" validate:"omitempty"                                                                        doc:"Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding"`
 }
 
 // UpdateInput is a parameter and its new value.
 type UpdateInput struct {
-	Key   string `json:"key"   validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network" doc:"Parameter name, such as net.ipv4.ip_forward"`
-	Value string `json:"value" validate:"required,sysctl_value"                                            doc:"Value to set"`
+	Key             string `json:"key"                        validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network=AllowDisruptive" doc:"Parameter name, such as net.ipv4.ip_forward"`
+	Value           string `json:"value"                      validate:"required,sysctl_value"                                                            doc:"Value to set"`
+	AllowDisruptive bool   `json:"allow_disruptive,omitempty" validate:"omitempty"                                                                        doc:"Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding"`
 }
 
 // DeleteInput names the parameter to stop managing.

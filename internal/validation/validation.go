@@ -1117,13 +1117,36 @@ func registerRule(
 	r rule.Custom,
 ) {
 	register(instance.RegisterValidation(r.Tag, func(fl validator.FieldLevel) bool {
-		return r.Check(fl.Field().String())
+		return waived(fl) || r.Check(fl.Field().String())
 	}))
 	hintsMu.Lock()
 	defer hintsMu.Unlock()
 	customHints[r.Tag] = func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q %s", fe.Value(), r.Message)
 	}
+}
+
+// waived reports whether the param of fl's rule names a bool input field
+// that is true, as AllowDisruptive in sysctl_network=AllowDisruptive. Then
+// the rule lets each value through. A field in the path finds it in the
+// body of its request, where the generators put the other input fields.
+func waived(
+	fl validator.FieldLevel,
+) bool {
+	parent := reflect.Indirect(fl.Parent())
+	if fl.Param() == "" || parent.Kind() != reflect.Struct {
+		return false
+	}
+	for _, v := range []reflect.Value{parent, reflect.Indirect(parent.FieldByName("Body"))} {
+		if v.Kind() != reflect.Struct {
+			continue
+		}
+		if f := reflect.Indirect(v.FieldByName(fl.Param())); f.Kind() == reflect.Bool && f.Bool() {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Breaks is each rule that in breaks, as "<field>:<tag>", with the field as

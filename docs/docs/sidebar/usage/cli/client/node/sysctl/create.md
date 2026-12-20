@@ -7,12 +7,13 @@ behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root
 does both, in the privileged steps of sysctl, which refuse the parameters that
 make the kernel run a program as root, such as kernel.core_pattern. To set a
 kernel parameter is root equivalent. The API refuses a network parameter that
-can cut the host off from osapi, such as net.ipv6.conf.all.forwarding: set it on
-the host by hand. The file keeps the value that the kernel had before osapi
-first set the parameter, on a # Before: line. A delete puts that value back. It
-fails when sysctl -w fails, because the value is not set. A second run with the
-same value changes nothing and reports changed: false. If the kernel has a
-different value, for example after a failed apply, it applies the value again.
+can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless
+allow_disruptive is set. The file keeps the value that the kernel had before
+osapi first set the parameter, on a # Before: line. A delete puts that value
+back. It fails when sysctl -w fails, because the value is not set. A second run
+with the same value changes nothing and reports changed: false. If the kernel
+has a different value, for example after a failed apply, it applies the value
+again.
 
 ```bash
 osapi client node sysctl create [flags]
@@ -23,6 +24,9 @@ osapi client node sysctl create [flags]
 ```bash
 # Turn on IP forwarding
 osapi client node sysctl create --target web-01 --key net.ipv4.ip_forward --value 1
+
+# A network parameter that can cut the host off, with allow_disruptive
+osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
 ```
 
 ## Result
@@ -69,11 +73,55 @@ With `--json`, the API's response:
 }
 ```
 
+A network parameter that can cut the host off, with allow_disruptive, on one
+host:
+
+```ansi
+$ osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv6.conf.all.forwarding
+
+  1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+```
+
+On each host, where one cannot run it:
+
+```ansi
+$ osapi client node sysctl create --target _all --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+[1;38;2;0;213;255mResults:[0m
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv6.conf.all.forwarding
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  net.ipv6.conf.all.forwarding
+
+  3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
+
+[1;38;2;255;0;255mDetails:[0m
+  [1march-01[0m  [38;5;222mskipped[0m  operation not supported on this OS family
+```
+
+With `--json`, the API's response:
+
+```json
+{
+  "job_id": "550e8400-e29b-41d4-a716-446655440000",
+  "results": [
+    {
+      "changed": true,
+      "hostname": "web-01",
+      "key": "net.ipv6.conf.all.forwarding",
+      "status": "ok"
+    }
+  ]
+}
+```
+
 With the default settings, each example does this on the host:
 
-| Example               | On the host                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Turn on IP forwarding | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -w net.ipv4.ip_forward=1` |
+| Example                                                              | On the host                                                                                                                                            |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Turn on IP forwarding                                                | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -w net.ipv4.ip_forward=1`                            |
+| A network parameter that can cut the host off, with allow_disruptive | writes `/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf`: `net.ipv6.conf.all.forwarding = 1`; runs `sysctl -e -w net.ipv6.conf.all.forwarding=1` |
 
 The command fails in these cases:
 
@@ -97,11 +145,12 @@ It needs the `sysctl:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--key`        | Parameter name, such as net.ipv4.ip_forward (required)            |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
-| `--value`      | Value to set (required)                                           |         |
+| Flag                 | Description                                                                                             | Default |
+| -------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| `--allow-disruptive` | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding |         |
+| `--key`              | Parameter name, such as net.ipv4.ip_forward (required)                                                  |         |
+| `-T, --target`       | Target: _all, _any, hostname, or label (group:web.dev) (required)                                       |         |
+| `--value`            | Value to set (required)                                                                                 |         |
 
 ## Global flags
 

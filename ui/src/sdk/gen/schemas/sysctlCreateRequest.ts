@@ -6,8 +6,10 @@
  */
 
 export interface SysctlCreateRequest {
+  /** Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding */
+  allow_disruptive?: boolean;
   /**
-     * Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable. osapi does not set a network parameter that can cut the host off from osapi: net.ipv[46].conf.*.forwarding, net.ipv[46].conf.*.accept_redirects, net.ipv4.conf.*.secure_redirects, net.ipv4.conf.*.send_redirects, net.ipv4.conf.*.rp_filter, net.ipv4.conf.*.arp_*, net.ipv6.conf.*.disable_ipv6, net.ipv6.conf.*.accept_ra*, net.ipv6.conf.*.autoconf, net.ipv6.conf.*.addr_gen_mode, net.ipv6.conf.*.hop_limit, net.ipv4.ip_default_ttl. Set one on the host by hand.
+     * Parameter name, such as net.ipv4.ip_forward. osapi does not set a parameter that makes the kernel run a program as root, or that weakens a defense of the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*, kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*, kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr, fs.protected_*, fs.suid_dumpable. Without allow_disruptive, osapi does not set a network parameter that can cut the host off from osapi: net.ipv[46].conf.*.forwarding, net.ipv[46].conf.*.accept_redirects, net.ipv4.conf.*.secure_redirects, net.ipv4.conf.*.send_redirects, net.ipv4.conf.*.rp_filter, net.ipv4.conf.*.arp_*, net.ipv6.conf.*.disable_ipv6, net.ipv6.conf.*.accept_ra*, net.ipv6.conf.*.autoconf, net.ipv6.conf.*.addr_gen_mode, net.ipv6.conf.*.hop_limit, net.ipv4.ip_default_ttl.
      * @minLength 1
      * @maxLength 128
      * @pattern ^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$

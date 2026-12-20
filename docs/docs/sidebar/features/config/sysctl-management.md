@@ -73,7 +73,10 @@ A write of some keys under `net.` can cut the host off from osapi. For example,
 `net.ipv6.conf.all.forwarding = 1` makes the kernel ignore router
 advertisements. Then the IPv6 default route that the host learned from them
 expires. Thus `create` and `update` refuse such a key with a 400, and osapi
-queues no job. The rule `sysctl_network` of the `key` field makes the check.
+queues no job, unless the request sets `allow_disruptive` (`--allow-disruptive`
+in the CLI). The rule `sysctl_network=AllowDisruptive` of the `key` field makes
+the check. With the flag, the write runs as each other write. The audit entry of
+the request keeps `"allow_disruptive":true`.
 
 The rule refuses a key of a network interface that changes the addresses or the
 routes of the host, or the packets and the neighbors that it answers, such as
@@ -87,7 +90,14 @@ list. A tuning key, such as `net.core.somaxconn` or
 in the list, because a host of containers sets it. `delete` refuses no key: it
 puts back the value that the host had before osapi set the key.
 
-To set a refused key, use root and a different way into the host, such as a
+To set such a key from osapi, add the flag:
+
+```sh
+osapi client node sysctl create --target web-01 \
+  --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+```
+
+To set such a key by hand, use root and a different way into the host, such as a
 console. Keep the old value, and start a timer that puts it back:
 
 ```sh

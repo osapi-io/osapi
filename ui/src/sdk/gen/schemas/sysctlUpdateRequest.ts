@@ -6,6 +6,8 @@
  */
 
 export interface SysctlUpdateRequest {
+  /** Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding */
+  allow_disruptive?: boolean;
   /**
      * Value to set
      * @pattern ^[A-Za-z0-9_][A-Za-z0-9_. \t]{0,63}$

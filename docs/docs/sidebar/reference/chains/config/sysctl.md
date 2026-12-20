@@ -74,6 +74,13 @@ The behaviors that sysctl calls, and each call that its examples make.
 | sysctl create         | key=net.ipv4.ip_forward value=1                                             | changed=true key=net.ipv4.ip_forward                           |
 | └─ managedfile update | content="net.ipv4.ip_forward = 1\n" metadata=&#123;"key":"net.ipv4.ip_forw… | changed=true path=/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf |
 
+## A network parameter that can cut the host off, with allow_disruptive (create)
+
+| CALL                  | SENDS                                                                       | GETS                                                                   |
+| --------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| sysctl create         | allow_disruptive=true key=net.ipv6.conf.all.forwarding value=1              | changed=true key=net.ipv6.conf.all.forwarding                          |
+| └─ managedfile update | content="net.ipv6.conf.all.forwarding = 1\n" metadata=&#123;"key":"net.ipv… | changed=true path=/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.co… |
+
 ## Lower swappiness (update)
 
 | CALL                  | SENDS                                                                       | GETS                                                                                  |
@@ -89,6 +96,14 @@ The behaviors that sysctl calls, and each call that its examples make.
 | sysctl update         | key=vm.swappiness value=10                                                             | changed=true key=vm.swappiness                                              |
 | └─ managedfile status | path=/etc/sysctl.d/osapi-vm.swappiness.conf                                            | deployed=false record=&#123;"metadata":null,"path":"/etc/sysctl.d/osapi-vm… |
 | └─ managedfile update | content=&lt;2 lines&gt; metadata=&#123;"key":"vm.swappiness","value":"10"&#125; path=… | changed=true path=/etc/sysctl.d/osapi-vm.swappiness.conf                    |
+
+## A network parameter that can cut the host off, with allow_disruptive (update)
+
+| CALL                  | SENDS                                                                       | GETS                                                                             |
+| --------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| sysctl update         | allow_disruptive=true key=net.ipv4.conf.all.rp_filter value=2               | changed=true key=net.ipv4.conf.all.rp_filter                                     |
+| └─ managedfile status | path=/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf                   | deployed=true record=&#123;"metadata":&#123;"key":"net.ipv4.conf.all.rp_filter"… |
+| └─ managedfile update | content="net.ipv4.conf.all.rp_filter = 2\n" metadata=&#123;"key":"net.ipv4… | changed=true path=/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf           |
 
 ## Remove a parameter (delete)
 

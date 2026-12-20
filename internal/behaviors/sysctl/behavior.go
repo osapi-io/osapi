@@ -122,15 +122,19 @@ var Behavior = behavior.Register(behavior.Define(
 				"root, or that weakens a defense of the host: " + strings.Join(refused, ", ") + ".")
 		},
 		"is a kernel parameter that osapi refuses to set"),
-	// sysctl_network keeps osapi in contact with the host. delete does not
-	// use it: it puts back the value from before osapi set the key.
+	// sysctl_network keeps osapi in contact with the host, unless the
+	// caller sets allow_disruptive. delete does not use it: it puts back the
+	// value from before osapi set the key.
 	behavior.Validator("sysctl_network", networkSafe,
 		func(t rule.Target) {
-			t.Describe("osapi does not set a network parameter that can cut the host off " +
-				"from osapi: " + strings.Join(network, ", ") + ". Set one on the host by hand.")
+			t.Describe("Without allow_disruptive, osapi does not set a network parameter that " +
+				"can cut the host off from osapi: " + strings.Join(network, ", ") + ".")
 		},
-		"is a network parameter that can cut the host off from osapi: set it on the host "+
-			"by hand, with the steps in the docs (Sysctl management, Network parameters)"),
+		"is a network parameter that can cut the host off from osapi: a usual value changes "+
+			"the addresses or the routes of the host, the hop limit of its packets, or the packets "+
+			"and the neighbors that it answers. Set allow_disruptive (--allow-disruptive) to set "+
+			"it, or set it on the host by hand with a timer that puts the old value back "+
+			"(Sysctl management, Network parameters)"),
 	behavior.Read("list", List).
 		Describe("List the kernel's parameters and which osapi manages").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current "+
@@ -187,7 +191,7 @@ var Behavior = behavior.Register(behavior.Define(
 			"which refuse the parameters that make the kernel run a program as root, such as "+
 			"kernel.core_pattern. To set a kernel parameter is root equivalent. "+
 			"The API refuses a network parameter that can cut the host off from osapi, "+
-			"such as net.ipv6.conf.all.forwarding: set it on the host by hand. "+
+			"such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. "+
 			"The file keeps the value that the kernel had before osapi first set the parameter, "+
 			"on a # Before: line. A delete puts that value back. "+
 			"It fails when sysctl -w fails, because the value is not set. "+
@@ -200,6 +204,14 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(conf("net.ipv4.ip_forward"), "net.ipv4.ip_forward = 1\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.ip_forward=1"),
 			behavior.Reads(GetInput{Key: "net.ipv4.ip_forward"}, Entry{Key: "net.ipv4.ip_forward", Value: "1", Managed: true}),
+		).
+		Example("A network parameter that can cut the host off, with allow_disruptive",
+			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1", AllowDisruptive: true},
+			MutationResult{Key: "net.ipv6.conf.all.forwarding", Changed: true},
+			behavior.Wrote(conf("net.ipv6.conf.all.forwarding"), "net.ipv6.conf.all.forwarding = 1\n"),
+			behavior.Ran("sysctl", "-e", "-w", "net.ipv6.conf.all.forwarding=1"),
+			behavior.Reads(GetInput{Key: "net.ipv6.conf.all.forwarding"},
+				Entry{Key: "net.ipv6.conf.all.forwarding", Value: "1", Managed: true}),
 		).
 		Fails("No key", CreateInput{Value: "1"}, "key must not be empty").
 		Fails("A key that is not a parameter name",
@@ -242,6 +254,15 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(conf("vm.swappiness"), BeforePrefix+"60\nvm.swappiness = 10\n"),
 			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
 			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
+		).
+		Example("A network parameter that can cut the host off, with allow_disruptive",
+			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "2", AllowDisruptive: true},
+			MutationResult{Key: "net.ipv4.conf.all.rp_filter", Changed: true},
+			behavior.After(CreateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1", AllowDisruptive: true}),
+			behavior.Wrote(conf("net.ipv4.conf.all.rp_filter"), "net.ipv4.conf.all.rp_filter = 2\n"),
+			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.conf.all.rp_filter=2"),
+			behavior.Reads(GetInput{Key: "net.ipv4.conf.all.rp_filter"},
+				Entry{Key: "net.ipv4.conf.all.rp_filter", Value: "2", Managed: true}),
 		).
 		Fails("No key", UpdateInput{Value: "10"}, "key must not be empty").
 		Fails("A key that is not a parameter name",

@@ -96,6 +96,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
+			name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is run",
+			args: []string{"node", "sysctl", "create", "--target", "server1", "--key", "net.ipv6.conf.all.forwarding", "--value", "1", "--allow-disruptive"},
+			want: commandtest.Request{
+				Method: "POST",
+				Path:   "/api/node/server1/sysctl",
+				Body:   "{\"key\":\"net.ipv6.conf.all.forwarding\",\"value\":\"1\",\"allow_disruptive\":true}",
+			},
+		},
+		{
 			name: "when the example \"Lower swappiness\" is run",
 			args: []string{"node", "sysctl", "update", "--target", "server1", "--key", "vm.swappiness", "--value", "10"},
 			want: commandtest.Request{
@@ -111,6 +120,15 @@ func (s *CLIPublicTestSuite) TestCommands() {
 				Method: "PUT",
 				Path:   "/api/node/server1/sysctl/vm.swappiness",
 				Body:   "{\"value\":\"10\"}",
+			},
+		},
+		{
+			name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is run",
+			args: []string{"node", "sysctl", "update", "--target", "server1", "--key", "net.ipv4.conf.all.rp_filter", "--value", "2", "--allow-disruptive"},
+			want: commandtest.Request{
+				Method: "PUT",
+				Path:   "/api/node/server1/sysctl/net.ipv4.conf.all.rp_filter",
+				Body:   "{\"value\":\"2\",\"allow_disruptive\":true}",
 			},
 		},
 		{

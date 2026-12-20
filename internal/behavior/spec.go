@@ -254,7 +254,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindOption,
 			Name: `Validator("tag", check, schema, message)`,
-			Does: "Declares a validate tag of the behavior, with the check that the server runs and its schema in the spec, such as rule.Pattern(re).",
+			Does: "Declares a validate tag of the behavior, with the check that the server runs and its schema in the spec, such as rule.Pattern(re). A param of the tag names a bool input field that lets each value through when it is true, such as sysctl_network=AllowDisruptive. A field in the path finds it in the body.",
 			When: "When no standard validate tag checks a value.",
 		},
 

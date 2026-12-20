@@ -16341,6 +16341,55 @@
               "message": "operation not supported on this OS family"
             }
           ]
+        },
+        {
+          "doc": "A network parameter that can cut the host off, with allow_disruptive",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "key": "net.ipv6.conf.all.forwarding",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "key": "net.ipv6.conf.all.forwarding",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "KEY"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "net.ipv6.conf.all.forwarding"
+            ],
+            [
+              "web-02",
+              "changed",
+              "net.ipv6.conf.all.forwarding"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
         }
       ]
     },
@@ -16452,6 +16501,55 @@
               "web-02",
               "changed",
               "vm.swappiness"
+            ]
+          ],
+          "errors": [
+            {
+              "hostname": "arch-01",
+              "status": "skipped",
+              "message": "operation not supported on this OS family"
+            }
+          ]
+        },
+        {
+          "doc": "A network parameter that can cut the host off, with allow_disruptive",
+          "response": {
+            "job_id": "550e8400-e29b-41d4-a716-446655440000",
+            "results": [
+              {
+                "changed": true,
+                "hostname": "web-01",
+                "key": "net.ipv4.conf.all.rp_filter",
+                "status": "ok"
+              },
+              {
+                "changed": true,
+                "hostname": "web-02",
+                "key": "net.ipv4.conf.all.rp_filter",
+                "status": "ok"
+              },
+              {
+                "error": "operation not supported on this OS family",
+                "hostname": "arch-01",
+                "status": "skipped"
+              }
+            ]
+          },
+          "headers": [
+            "HOSTNAME",
+            "STATUS",
+            "KEY"
+          ],
+          "rows": [
+            [
+              "web-01",
+              "changed",
+              "net.ipv4.conf.all.rp_filter"
+            ],
+            [
+              "web-02",
+              "changed",
+              "net.ipv4.conf.all.rp_filter"
             ]
           ],
           "errors": [

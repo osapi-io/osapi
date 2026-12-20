@@ -21,6 +21,7 @@
 package sysctl_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,31 +76,33 @@ func (s *BehaviorPublicTestSuite) TestExamples() {
 }
 
 // TestNetwork: create and update refuse a key under net. that can cut the
-// host off from osapi, and let each tuning key through. delete refuses none.
+// host off from osapi without allow_disruptive, and let each tuning key
+// through. delete refuses none.
 func (s *BehaviorPublicTestSuite) TestNetwork() {
 	tests := []struct {
 		name    string
 		method  string
 		key     string
+		allow   bool
 		wantErr string
 	}{
 		{
 			name:    "when create sets a refused key of an IPv4 interface",
 			method:  "create",
 			key:     "net.ipv4.conf.eth0.rp_filter",
-			wantErr: "by hand",
+			wantErr: "the addresses or the routes of the host",
 		},
 		{
 			name:    "when create sets an arp key of each IPv4 interface",
 			method:  "create",
 			key:     "net.ipv4.conf.all.arp_ignore",
-			wantErr: "by hand",
+			wantErr: "by hand with a timer that puts the old value back",
 		},
 		{
 			name:    "when create sets the forwarding of an IPv4 interface",
 			method:  "create",
 			key:     "net.ipv4.conf.default.forwarding",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:   "when create sets an allowed key of an IPv4 interface",
@@ -115,31 +118,31 @@ func (s *BehaviorPublicTestSuite) TestNetwork() {
 			name:    "when create sets disable_ipv6 of each IPv6 interface",
 			method:  "create",
 			key:     "net.ipv6.conf.all.disable_ipv6",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:    "when update sets disable_ipv6 of a new IPv6 interface",
 			method:  "update",
 			key:     "net.ipv6.conf.default.disable_ipv6",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:    "when update sets an accept_ra key of an IPv6 interface",
 			method:  "update",
 			key:     "net.ipv6.conf.eth0.accept_ra_defrtr",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:    "when update sets the hop limit of an IPv6 interface",
 			method:  "update",
 			key:     "net.ipv6.conf.all.hop_limit",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:    "when create sets the TTL of IPv4 packets",
 			method:  "create",
 			key:     "net.ipv4.ip_default_ttl",
-			wantErr: "by hand",
+			wantErr: "Set allow_disruptive (--allow-disruptive)",
 		},
 		{
 			name:    "when create sets a refused key with two dots together",
@@ -188,14 +191,40 @@ func (s *BehaviorPublicTestSuite) TestNetwork() {
 			method: "delete",
 			key:    "net.ipv6.conf.all.forwarding",
 		},
+		{
+			name:   "when create sets a refused key with allow_disruptive",
+			method: "create",
+			key:    "net.ipv6.conf.all.forwarding",
+			allow:  true,
+		},
+		{
+			name:   "when update sets a refused key with allow_disruptive",
+			method: "update",
+			key:    "net.ipv4.conf.all.rp_filter",
+			allow:  true,
+		},
+		{
+			name:    "when create sets a key that runs a program as root with allow_disruptive",
+			method:  "create",
+			key:     "kernel.core_pattern",
+			allow:   true,
+			wantErr: "osapi refuses to set",
+		},
+		{
+			name:    "when create sets a key that is not a parameter name with allow_disruptive",
+			method:  "create",
+			key:     "net..ipv4.ip_default_ttl",
+			allow:   true,
+			wantErr: "not a valid sysctl key",
+		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			m := sysctl.Behavior.Method(tt.method)
 			s.Require().NotNil(m)
-			err := m.Check(s.T().Context(),
-				[]byte(`{"key":"`+tt.key+`","value":"1"}`))
+			err := m.Check(s.T().Context(), fmt.Appendf(nil,
+				`{"key":%q,"value":"1","allow_disruptive":%t}`, tt.key, tt.allow))
 			if tt.wantErr == "" {
 				s.NoError(err)
 

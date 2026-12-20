@@ -225,7 +225,10 @@ The definition declares a `validate` rule of its own with
 `behavior.Validator(tag, check, schema, message)`. The server runs `check`
 before it puts a job on the queue. The spec has `schema`. A value that fails
 shows "`<value> <message>`". A tag without a schema fails the spec generation.
-Thus the spec never checks less than the server.
+Thus the spec never checks less than the server. A param of the tag names a
+`bool` input field. When that field is true, the rule lets each value through,
+as `sysctl_network=AllowDisruptive` does. A field in the path finds the `bool`
+field in the body of its request.
 
 With `CLI`, each input field is a flag. A flag holds a `string`, a `bool`, an
 `int`, a `[]string`, a `map[string]string` or a `[]byte`, a file. The CLI owns
