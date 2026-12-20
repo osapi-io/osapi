@@ -23,6 +23,7 @@ package client
 import (
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -39,11 +40,13 @@ func ExportCheckError(
 func ExportNewAuthTransport(
 	base http.RoundTripper,
 	authHeader string,
+	baseURL *url.URL,
 	logger *slog.Logger,
 ) http.RoundTripper {
 	return &authTransport{
 		base:       base,
 		authHeader: authHeader,
+		baseURL:    baseURL,
 		logger:     logger,
 	}
 }

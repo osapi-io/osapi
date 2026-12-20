@@ -23,15 +23,21 @@ package client
 import (
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )
 
+// authTransport adds the bearer token to each request to the host of baseURL,
+// and to no other host, such as the one that a redirect names. When baseURL is
+// https, a request over http has no token.
 type authTransport struct {
 	base       http.RoundTripper
 	authHeader string
+	baseURL    *url.URL
 	logger     *slog.Logger
 }
 
@@ -43,7 +49,10 @@ func (t *authTransport) RoundTrip(
 	// on a copy.
 	ctx := req.Context()
 	req = req.Clone(ctx)
-	req.Header.Set("Authorization", t.authHeader)
+	if strings.EqualFold(req.URL.Host, t.baseURL.Host) &&
+		(req.URL.Scheme == "https" || req.URL.Scheme == t.baseURL.Scheme) {
+		req.Header.Set("Authorization", t.authHeader)
+	}
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
 	start := time.Now()
