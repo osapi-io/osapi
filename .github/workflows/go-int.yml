@@ -28,7 +28,7 @@ on:
       - 'internal/controller/api/**/*.yaml'
       - 'cfg.yaml'
       - '.github/workflows/go-int.yml'
-      - '.github/scripts/int-vm.sh'
+      - '.github/scripts/int-*.sh'
       - '.github/scripts/install-test.sh'
       - 'install.sh'
 
@@ -235,3 +235,30 @@ jobs:
         run: shellcheck install.sh .github/scripts/install-test.sh
       - name: Install in each OS
         run: .github/scripts/install-test.sh run
+
+  # osapi cluster apply from the runner, with NATS on one host and the
+  # controller on another, as a person runs it: each host is a container with
+  # systemd and sshd. The script has each step, and its checks
+  # (osapi-io/osapi#1991).
+  cluster:
+    if: *when
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    name: cluster (two hosts)
+    env:
+      CLUSTER_DIR: /tmp/cluster
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          js: "false"
+      - name: Build osapi
+        run: .github/scripts/int-cluster.sh build
+      - name: Start the hosts
+        run: .github/scripts/int-cluster.sh up
+      - name: Apply and reset
+        timeout-minutes: 5
+        run: .github/scripts/int-cluster.sh check
+      - name: Journal
+        if: failure()
+        run: .github/scripts/int-cluster.sh journal
