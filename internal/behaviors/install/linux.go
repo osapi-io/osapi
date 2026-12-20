@@ -56,7 +56,6 @@ import (
 	"github.com/osapi-io/osapi/internal/initsys"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/safefile"
-	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // pingRange is the parameter that names the groups that may open an ICMP
@@ -506,7 +505,7 @@ func (r *run) nats(
 	if err := r.dirs(ctx, natsDirs()); err != nil {
 		return err
 	}
-	cfg, err := r.l.managed(ctx, in, NATS, natsConfig(in.URL, in.tracing()), in.NATSKeys,
+	cfg, err := r.l.managed(ctx, in, NATS, natsConfig(in.natsURL(), in.tracing()), in.NATSKeys,
 		"nats.server.auth")
 	if err != nil {
 		return err
@@ -571,30 +570,20 @@ func (r *run) controller(
 	if err := r.dirs(ctx, controllerDirs()); err != nil {
 		return err
 	}
-	creds, err := r.credentials(ctx)
-	if err != nil {
-		return err
-	}
-	// A host with no NATS gets the secrets of the controller in the input,
-	// which the job sealed to the key of its agent.
-	if !creds && !in.NATSAuth.IsZero() {
-		if err := r.remoteCredentials(ctx, in.NATSAuth.Reveal()); err != nil {
-			return err
-		}
+	var creds, cert bool
+	var err error
+	if in.NATSAuth.IsZero() {
+		creds, err = r.credentials(ctx)
+	} else {
 		creds = true
+		cert, err = r.remoteCredentials(ctx, in.NATSAuth.Reveal())
 	}
-	if err := r.secretFile(ctx, config.DefaultVaultKeyFile, in.VaultKey); err != nil {
-		return err
-	}
-	if err := r.secretFile(ctx, filepath.Join(ControllerKeyDir, config.SigningKeyFile),
-		in.SigningKey); err != nil {
+	if err != nil {
 		return err
 	}
 	fresh := controllerConfig(creds, in.URL, decode(r.configs[NATSConfig]), in.tracing())
 	if in.NATSURL != "" {
-		if fresh, err = r.remoteNATS(ctx, fresh, in.NATSURL, in.NATSCA); err != nil {
-			return err
-		}
+		fresh = remoteNATS(fresh, in.NATSURL, cert)
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	units := controllerUnits(in.Binary, statErr == nil)
@@ -605,121 +594,120 @@ func (r *run) controller(
 	if err := r.component(ctx, controllerUnit, cfg, units); err != nil {
 		return err
 	}
+	// The controller reads its credentials only at its start.
+	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
 
 	return r.controllerKey(ctx)
 }
 
-// natsAuthFiles reports whether text is the value of nats_auth: a reference,
-// which the route resolves and then checks again, or what remoteFiles reads.
-func natsAuthFiles(
-	text string,
-) bool {
-	if secret.Value(text).IsReference() {
-		return true
-	}
-	_, err := remoteFiles(text)
-
-	return err == nil
+// newAuth is whether a step of the run changed a credential or the
+// certificate that the controller connects to NATS with.
+func (r *run) newAuth() bool {
+	return slices.ContainsFunc(r.result.Steps, func(s Step) bool {
+		return s.Changed && (filepath.Dir(s.Item) == controllerAuth || s.Item == natsCAFile)
+	})
 }
 
-// remoteFiles reads text, a JSON object of each file of nats-auth and its
-// content. A file that is not one of nats-auth, and an object with no
-// credentials of the controller, are an invalid input.
+// remoteFiles are the files of text, a JSON object of each file that the
+// controller takes from the host of NATS and its content: those of
+// credentials, and natsCert. Another file, and an object with no credentials
+// of the controller, are an invalid input.
 func remoteFiles(
 	text string,
 ) (map[string]string, error) {
 	var files map[string]string
 	if err := json.Unmarshal([]byte(text), &files); err != nil {
-		return nil, fmt.Errorf("%w: nats_auth is not a JSON object of files: %w",
-			behavior.ErrInvalid, err)
+		return nil, fmt.Errorf("%w: the files of NATS are not a JSON object of each name and "+
+			"its content", behavior.ErrInvalid)
 	}
-	for name := range files {
-		if !slices.Contains(credentials, name) {
-			return nil, fmt.Errorf("%w: nats_auth has %s, which is no file of nats-auth",
-				behavior.ErrInvalid, name)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if name != natsCert && !slices.Contains(credentials, name) {
+			return nil, fmt.Errorf("%w: the files of NATS have %s, which the controller does "+
+				"not take", behavior.ErrInvalid, name)
 		}
 	}
 	if files[controllerCreds] == "" {
-		return nil, fmt.Errorf("%w: nats_auth has no %s", behavior.ErrInvalid, controllerCreds)
+		return nil, fmt.Errorf("%w: the files of NATS have no %s", behavior.ErrInvalid,
+			controllerCreds)
 	}
 
 	return files, nil
 }
 
-// remoteCredentials writes each file of text, as remoteFiles reads it, in the
-// copy of the credentials of NATS that the controller uses, as credentials
-// copies them on the host of NATS.
+// remoteItems are files, from remoteFiles, as the install writes them on the
+// host of the controller: the copy of the credentials of NATS, as credentials
+// copies them on the host of NATS, and then the certificate that the
+// controller trusts.
+func remoteItems(
+	files map[string]string,
+) []fileItem {
+	u := initsys.ControllerUser
+	var out []fileItem
+	for _, name := range credentials {
+		if files[name] != "" {
+			out = append(out, fileItem{
+				path: filepath.Join(controllerAuth, name), body: []byte(files[name]),
+				mode: "0640", owner: u, group: Admin,
+			})
+		}
+	}
+	if files[natsCert] != "" {
+		out = append(out, fileItem{
+			path: natsCAFile, body: []byte(files[natsCert]), mode: "0644", owner: u, group: u,
+		})
+	}
+
+	return out
+}
+
+// remoteCredentials writes the files of text, as remoteFiles reads them, and
+// reports whether they have the certificate of NATS. The step of each has the
+// fingerprint of its content, and no record has the content.
 func (r *run) remoteCredentials(
 	ctx context.Context,
 	text string,
-) error {
+) (bool, error) {
 	files, err := remoteFiles(text)
 	if err != nil {
-		return err
+		return false, err
 	}
-	for _, name := range credentials {
-		if err := r.secretFile(ctx, filepath.Join(controllerAuth, name),
-			secret.Value(files[name])); err != nil {
-			return err
+	for _, f := range remoteItems(files) {
+		if _, err := r.file(ctx, f); err != nil {
+			return false, err
 		}
+		r.result.Steps[len(r.result.Steps)-1].Fingerprint = sumOf(f.body)[:16]
 	}
 
-	return nil
+	return files[natsCert] != "", nil
 }
 
-// secretFile writes v, a secret, at path, as the copy of the credentials of
-// NATS: mode 0640, the controller its owner and the admin group its group.
-// Its step has the fingerprint of v, and no record has v. An empty v
-// writes nothing.
-func (r *run) secretFile(
-	ctx context.Context,
-	path string,
-	v secret.Value,
-) error {
-	if v.IsZero() {
-		return nil
-	}
-	data := []byte(v.Reveal())
-	if _, err := r.file(ctx, fileItem{
-		path: path, body: data, mode: "0640", owner: initsys.ControllerUser, group: Admin,
-	}); err != nil {
-		return err
-	}
-	sum := sha256.Sum256(data)
-	r.result.Steps[len(r.result.Steps)-1].Fingerprint = hex.EncodeToString(sum[:])[:16]
-
-	return nil
-}
+// natsCert is the certificate of NATS. While it rotates, the next one is
+// after it in the files that the controller takes.
+const natsCert = "nats.crt"
 
 // natsCAFile is where a controller on a host with no NATS keeps the
 // certificate of NATS that it trusts, its ca_file.
 var natsCAFile = filepath.Join(ControllerKeyDir, "nats-ca.pem")
 
 // remoteNATS is f, the config of the controller, with its connection to the
-// NATS of url, on another host: url as its one URL, TLS for tls://, and as
-// its ca_file the certificate ca, which it writes, when there is one.
-func (r *run) remoteNATS(
-	ctx context.Context,
+// NATS of url, on another host: url as its one URL and as the URL that each
+// agent joins at, TLS, and natsCAFile as its ca_file with cert.
+func remoteNATS(
 	f fileItem,
 	url string,
-	ca string,
-) (fileItem, error) {
-	tls := map[string]any{"enabled": strings.HasPrefix(url, "tls://")}
-	if ca != "" {
-		if _, err := r.file(ctx, fileItem{
-			path: natsCAFile, body: []byte(ca), mode: "0644",
-			owner: initsys.ControllerUser, group: initsys.ControllerUser,
-		}); err != nil {
-			return f, err
-		}
+	cert bool,
+) fileItem {
+	tls := map[string]any{cfgEnabled: true}
+	if cert {
 		tls["ca_file"] = natsCAFile
 	}
 	out := decode(f.body)
 	setKey(out, []string{cmdController, cmdNATS, "urls"}, []any{url})
 	setKey(out, []string{cmdController, cmdNATS, "tls"}, tls)
+	setKey(out, strings.Split(joinURLs, "."), []any{url})
 	f.body = encode(out)
 
-	return f, nil
+	return f
 }
 
 // controllerKey copies the public key of the controller to the key
@@ -808,7 +796,10 @@ func (r *run) agent(
 // host of the Cluster spec gets it when in is managed: f with the value of
 // each key of kept that the file of the host has, which the join wrote, with
 // the value of the file for each key that the spec does not take, such as a
-// certificate of the operator, and each key of keys as its type. Thus the
+// certificate of the operator, and each key of keys as its type. With NATS and
+// the controller on two hosts, f also keeps where each host reaches NATS, and
+// a host with no file is ErrConfig: only the first osapi cluster apply knows
+// these. Thus the
 // file has no other edit of an admin: an edit goes in the spec. keys obey
 // the rules of a key of the spec, as the route of the spec checks them: a
 // key of c, no key of clusterspec.HostKeys, and a secret only as a reference. A key that breaks one, and a file that
@@ -824,6 +815,13 @@ func (l *linux) managed(
 ) (fileItem, error) {
 	if !in.Managed {
 		return f, nil
+	}
+	// A new config has the NATS settings of one host with both roles.
+	apart := c != Agent && has(in.Components, NATS) != has(in.Components, Controller)
+	if apart {
+		kept = append(kept, map[Part][]string{
+			NATS: {clusterspec.NATSURL, "nats.server.host"}, Controller: {joinURLs},
+		}[c]...)
 	}
 	if problems := clusterspec.KeyProblems(clusterspec.HostRole(c), keys); len(problems) > 0 {
 		return f, fmt.Errorf("%w: %s", ErrConfig, strings.Join(problems, "; "))
@@ -847,11 +845,14 @@ func (l *linux) managed(
 				setKey(out, path, v)
 			}
 		}
-		if u := natsURL(in.URL, out); c == NATS && u != "" {
+		if u := natsURL(in.URL, out); c == NATS && !apart && u != "" {
 			setKey(out, strings.Split(clusterspec.NATSURL, "."), u)
 		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return f, fmt.Errorf("read %s: %w", f.path, err)
+	case apart:
+		return f, fmt.Errorf("%w: %s is not there, and NATS is not on the host of the "+
+			"controller: run osapi cluster apply, which writes it", ErrConfig, f.path)
 	}
 	byName := map[string]config.Key{}
 	for _, k := range config.Keys() {
@@ -1081,13 +1082,20 @@ func (r *run) act(
 // credentials copies the credentials of NATS that the controller uses, with
 // the admin group, which reads them, and reports whether there are any.
 // NATS with no operator, such as with static users, makes none, and the
-// admin gives the controller its auth.
+// admin gives the controller its auth. On a host with no NATS, the copy that
+// remoteCredentials wrote stays.
 func (r *run) credentials(
 	ctx context.Context,
 ) (bool, error) {
 	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, controllerCreds)); errors.Is(err,
 		fs.ErrNotExist) {
-		return false, nil
+		_, err := r.l.fs.Stat(filepath.Join(controllerAuth, controllerCreds))
+
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return false, fmt.Errorf("read the credentials of NATS: %w", err)
+		}
+
+		return err == nil, nil
 	} else if err != nil {
 		return false, fmt.Errorf("read the credentials of NATS: %w", err)
 	}

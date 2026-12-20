@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/rescue"
+	"github.com/osapi-io/osapi/internal/secret"
 )
 
 // executable is the path of the binary that runs, which the plan reads:
@@ -152,7 +153,7 @@ func (r *run) planNATS(
 		return err
 	}
 
-	return r.planService(ctx, natsUnit, natsConfig(in.URL, tracing{}), natsUnits(bin))
+	return r.planService(ctx, natsUnit, natsConfig(natsURL(in.URL, nil), tracing{}), natsUnits(bin))
 }
 
 // planController is the plan of the controller, whose unit runs bin, with
@@ -168,7 +169,7 @@ func (r *run) planController(
 	if err := r.planDirs(ctx, controllerDirs()); err != nil {
 		return err
 	}
-	if err := r.planCredentials(ctx); err != nil {
+	if err := r.planCredentials(ctx, in.NATSAuth); err != nil {
 		return err
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
@@ -176,6 +177,7 @@ func (r *run) planController(
 		controllerUnits(bin, statErr == nil)); err != nil {
 		return err
 	}
+	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
 
 	return r.planControllerKey(ctx)
 }
@@ -204,12 +206,26 @@ func (r *run) planControllerKey(
 	})
 }
 
-// planCredentials is the plan of the copy of the credentials of NATS. A
-// NATS that did not make them yet has none to plan: Install copies them
-// after NATS starts.
+// planCredentials is the plan of the copy of the credentials of NATS, or of
+// the files of auth, those of a NATS on another host. A NATS that did not make
+// them yet has none to plan: Install copies them after NATS starts.
 func (r *run) planCredentials(
 	ctx context.Context,
+	auth secret.Value,
 ) error {
+	if !auth.IsZero() {
+		files, err := remoteFiles(auth.Reveal())
+		if err != nil {
+			return err
+		}
+		for _, f := range remoteItems(files) {
+			if err := r.planFile(ctx, f); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
 	if _, err := r.l.fs.Stat(filepath.Join(natsAuth, controllerCreds)); err != nil {
 		return nil
 	}

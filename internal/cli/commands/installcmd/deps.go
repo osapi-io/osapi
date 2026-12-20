@@ -23,6 +23,7 @@ package installcmd
 import (
 	"context"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 )
 
@@ -44,4 +45,7 @@ type Deps struct {
 	Join func(ctx context.Context) (string, error)
 	// UI is where a person opens the UI of the controller of this host.
 	UI func() string
+	// Audit writes an entry to the audit log of the controller, with the
+	// config of the controller that the install wrote.
+	Audit func(ctx context.Context, e audit.Entry) error
 }

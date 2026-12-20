@@ -100,23 +100,9 @@ type InstallUpdateInput struct {
 	// not only when the host has none.
 	Managed bool `json:"managed,omitempty"`
 
-	// For a host of the controller with no NATS: the credentials of NATS that the
-	// controller uses, as a JSON object of each file of nats-auth and its content.
-	// It is a JSON object of the files of nats-auth, with controller.creds. A
-	// secret: a reference, secret://<vault>/<key>, or the value.
-	NATSAuth string `json:"nats_auth,omitempty"`
-
-	// For a host of the controller with no NATS: the PEM certificate of NATS that
-	// the controller trusts.
-	NATSCa string `json:"nats_ca,omitempty"`
-
 	// With managed, the keys of the config of NATS, by their names in osapi
 	// config, each with its value as text.
 	NATSKeys map[string]string `json:"nats_keys,omitempty"`
-
-	// For a host of the controller with no NATS: where the controller reaches
-	// NATS, such as tls://nats.example.com:4222.
-	NATSURL string `json:"nats_url,omitempty"`
 
 	// The object of the new osapi binary, from osapi client file upload, which the
 	// install copies to binary first. It is an osapi binary for Linux and for the
@@ -134,11 +120,6 @@ type InstallUpdateInput struct {
 	// The SHA-256 of the object, which the install checks as root before the copy;
 	// give it with object.
 	SHA256 string `json:"sha256,omitempty"`
-
-	// For a host of the controller with no NATS: the key that signs and checks
-	// each token of the API. A secret: a reference, secret://<vault>/<key>, or the
-	// value.
-	SigningKey string `json:"signing_key,omitempty"`
 
 	// The OTLP endpoint, host:port, that each component sends its traces to, in
 	// the new config of NATS and of the controller and in the config of the agent.
@@ -160,10 +141,6 @@ type InstallUpdateInput struct {
 	// Where a person reaches the API and the UI of the controller, in the new
 	// config of the controller.
 	URL string `json:"url,omitempty"`
-
-	// For a host of the controller with no NATS: the key of the default vault of
-	// the controller. A secret: a reference, secret://<vault>/<key>, or the value.
-	VaultKey string `json:"vault_key,omitempty"`
 }
 
 // Update is the operation PutNodeInstall: install osapi on the host.
@@ -172,34 +149,39 @@ type InstallUpdateInput struct {
 // the behaviors that it requires: group create, user create, directory update,
 // file update, service create or update, service enable and start, and for the
 // agent sysctl create for the range of ping. It waits for NATS to make its
-// certificate and its credentials, and copies the credentials that the
-// controller uses. It waits for the controller to make its key, and copies its
-// public key, controller.pub, to the key directory of NATS on the same host.
-// It writes the config of NATS and of the controller only when the host does
-// not have it. In the config of the agent that the host has, it sets the
+// certificate and its credentials, starts NATS again when its binary is new,
+// and copies the credentials that the controller uses. The request takes no
+// credential of NATS. It waits for the controller to make its key, and copies
+// its public key, controller.pub, to the key directory of NATS on the same
+// host. It writes the config of NATS and of the controller only when the host
+// does not have it. In the config of the agent that the host has, it sets the
 // labels, removes each other label, and keeps each other key, such as the join
 // string. With managed, for a host of the Cluster spec, it writes the config
-// of each component from the NATS settings that its file has and the keys of
-// the input. Thus an edit of the file goes away, and an edit goes in the spec.
-// It refuses a config that breaks a rule of osapi config validate, and the
-// host keeps its file. It refuses a join string when the host has the config
-// of the agent. It refuses a join string that is not a NATS join string
-// (nats:// or tls://), and a config of the agent with no NATS join string and
-// no NATS of its own: an osapi:// join gives the agent no NATS settings, and
-// such an agent cannot read the certificate and the credentials of the NATS
-// server of the host. It restarts a service whose unit or config changed, each
-// one when the binary changed, and each one with restart. It runs the chain as
-// root, in the privileged step install of the root broker, which is root
-// equivalent: a host runs it only when its admin ran sudo osapi agent
-// privileged enable --name install. Thus a list of privileged that is not
-// empty has install: without it, the host takes no later update. With object
-// and sha256, it first copies a new binary from the object store to binary:
-// the agent writes the object in its state directory, and the step checks its
-// SHA-256 as root, and that it is osapi for the CPU of the host, and copies
-// the bytes that it checked. The controller refuses an object that is not
-// osapi for each host of the target before it sends the job. When the agent of
-// the host runs the update, the step restarts the agent five seconds later, so
-// the agent writes the result of its job first.
+// of each component from the keys of the input. It keeps the NATS settings
+// that its file has, and each key that can cut the host from the cluster, such
+// as a port, a key directory or a certificate of NATS: the input cannot have
+// such a key. Each other edit of the file goes away, and goes in the spec.
+// With NATS and the controller on two hosts, only osapi cluster apply writes
+// the first config, so it refuses a host with none. It refuses a config that
+// breaks a rule of osapi config validate, and the host keeps its file. It
+// refuses a join string when the host has the config of the agent. It refuses
+// a join string that is not a NATS join string (nats:// or tls://), and a
+// config of the agent with no NATS join string and no NATS of its own: an
+// osapi:// join gives the agent no NATS settings, and such an agent cannot
+// read the certificate and the credentials of the NATS server of the host. It
+// restarts a service whose unit or config changed, the controller when its
+// credentials changed, each one when the binary changed, and each one with
+// restart. It runs the chain as root, in the privileged step install of the
+// root broker, which is root equivalent: a host runs it only when its admin
+// ran sudo osapi agent privileged enable --name install. Thus a list of
+// privileged that is not empty has install: without it, the host takes no
+// later update. With object and sha256, it first copies a new binary from the
+// object store to binary: the agent writes the object in its state directory,
+// and the step checks its SHA-256 as root, and that it is osapi for the CPU of
+// the host, and copies the bytes that it checked. The controller refuses an
+// object that is not osapi for each host of the target before it sends the
+// job. When the agent of the host runs the update, the step restarts the agent
+// five seconds later, so the agent writes the result of its job first.
 //
 // It sends PUT /api/node/{hostname}/install, and needs the permission
 // install:write.

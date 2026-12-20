@@ -118,7 +118,7 @@ func NATSConfigBody(
 	url string,
 	in UpdateInput,
 ) string {
-	return string(natsConfig(url, in.tracing()).body)
+	return string(natsConfig(natsURL(url, nil), in.tracing()).body)
 }
 
 // AgentConfigBody is the body of the config of an agent, with the tracing

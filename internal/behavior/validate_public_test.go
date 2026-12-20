@@ -121,6 +121,13 @@ type onlySecret struct {
 	Password secret.Value `json:"password" validate:"omitempty" doc:"test"`
 }
 
+// localSecret is an input with a secret that only a caller in the process
+// sets: JSON leaves it out, so no request has it.
+type localSecret struct {
+	Name string       `json:"name,omitempty" validate:"omitempty,max=9" doc:"test"`
+	Auth secret.Value `json:"-"`
+}
+
 // taggedName is an input whose name is tagged for the span.
 // sentEmptyIn has an optional body field whose json tag lacks omitempty,
 // and a key and an ignored field that the rule leaves alone.
@@ -1014,6 +1021,22 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 					Describe("List"),
 			),
 			wantRules: []string{behavior.RuleSecret},
+		},
+		{
+			name: "when a secret of a served read is not in its request, it is valid",
+			b: behavior.Define(
+				"sysctl",
+				"x",
+				behavior.Node,
+				onLinux,
+				behavior.API,
+				behavior.Area(area.Config),
+				behavior.Read("list", func(context.Context, testProvider, localSecret) ([]entry, error) {
+					return nil, nil
+				}).
+					Describe("List").
+					Fails("a long name", localSecret{Name: "0123456789"}, "max"),
+			),
 		},
 		{
 			name: "when the key of a served write is a secret, which goes in its path",

@@ -31,6 +31,7 @@ import (
 
 	"github.com/spf13/viper"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
@@ -59,8 +60,9 @@ func installDeps() installcmd.Deps {
 
 			return err == nil
 		},
-		Join: installJoin,
-		UI:   installUI,
+		Join:  installJoin,
+		UI:    installUI,
+		Audit: installAudit,
 	}
 }
 
@@ -127,6 +129,22 @@ func installJoin(
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+// installAudit writes e to the audit log of the controller that the install
+// put on this host.
+func installAudit(
+	ctx context.Context,
+	e audit.Entry,
+) error {
+	c, err := installConfig()
+	if err != nil {
+		return err
+	}
+
+	return audit.Local{
+		Logger: logger, Config: c, Controller: true, Timeout: localAuditTimeout,
+	}.Write(ctx, e)
 }
 
 // installUI is where a person opens the UI of the controller of this host.
