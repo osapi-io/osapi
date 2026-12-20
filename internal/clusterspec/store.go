@@ -54,8 +54,8 @@ func New(
 	return &Store{kv: kv, bucket: bucket}
 }
 
-// Get is the spec and its revision. A bucket with no spec is an empty spec
-// at revision 0, the revision that the first Put names.
+// Get is the spec, with when it was written, and its revision. A bucket with no
+// spec is an empty spec at revision 0, the revision that the first Put names.
 func (s *Store) Get(
 	ctx context.Context,
 ) (spec Spec, revision uint64, err error) {
@@ -74,6 +74,7 @@ func (s *Store) Get(
 	if err := json.Unmarshal(e.Value(), &spec); err != nil {
 		return Spec{}, 0, fmt.Errorf("decode the Cluster spec: %w", err)
 	}
+	spec.Written = e.Created()
 
 	return spec, e.Revision(), nil
 }

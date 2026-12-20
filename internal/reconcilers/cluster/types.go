@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"time"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -41,6 +42,17 @@ type Deps struct {
 	// Admission keeps the admission record of the agent of a host: the
 	// admission watcher.
 	Admission Admission
+	// Build is the binary that this controller runs: BuildOf. With none, the
+	// reconciler sends the binary of each spec.
+	Build Build
+}
+
+// Build is a binary of osapi on this host.
+type Build struct {
+	// SHA256 is its SHA-256, in hex.
+	SHA256 string
+	// Installed is when it was written.
+	Installed time.Time
 }
 
 // Admission reads and deletes the admission record of a machine ID. A

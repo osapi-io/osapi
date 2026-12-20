@@ -46,6 +46,7 @@ import (
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/natscallout"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/templates"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -242,6 +243,26 @@ func SetNewManagerFn(
 func ResetReconcilerFns() {
 	provideFn = provide
 	newManagerFn = reconciler.New
+}
+
+// SetExecutableFn replaces the function that returns the path of this binary.
+func SetExecutableFn(
+	fn func() (string, error),
+) {
+	executableFn = fn
+}
+
+// ResetExecutableFn puts back the function that returns the path of this
+// binary.
+func ResetExecutableFn() {
+	executableFn = os.Executable
+}
+
+// ExportRunningBuild is runningBuild.
+func ExportRunningBuild(
+	log *slog.Logger,
+) cluster.Build {
+	return runningBuild(log)
 }
 
 // ExportRegisterTargetValidator calls registerTargetValidator.

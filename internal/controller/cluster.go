@@ -22,12 +22,16 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"os"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 )
 
 // openCluster makes the bucket of the Cluster spec, and is the store of the
@@ -47,4 +51,24 @@ func openCluster(
 	}
 
 	return clusterspec.New(conn.NATS, kv.Bucket), nil
+}
+
+// executableFn is the path of this binary. Tests swap it.
+var executableFn = os.Executable
+
+// runningBuild is the binary of this controller, or none, with a warning,
+// when it cannot be read.
+func runningBuild(
+	log *slog.Logger,
+) cluster.Build {
+	path, pathErr := executableFn()
+	build, err := cluster.BuildOf(hostFS, path)
+	if err := errors.Join(pathErr, err); err != nil {
+		log.Warn(
+			"the Cluster reconciler cannot tell whether the spec is older than this controller",
+			slog.String("error", err.Error()),
+		)
+	}
+
+	return build
 }

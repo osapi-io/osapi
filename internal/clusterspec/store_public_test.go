@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
@@ -79,6 +80,7 @@ func (s *StorePublicTestSuite) span(
 func (s *StorePublicTestSuite) TestGet() {
 	stored, err := json.Marshal(valid())
 	s.Require().NoError(err)
+	written := time.Date(2026, 12, 20, 12, 54, 4, 0, time.UTC)
 	tests := []struct {
 		name         string
 		setup        func()
@@ -90,12 +92,14 @@ func (s *StorePublicTestSuite) TestGet() {
 				e := jobmocks.NewMockKeyValueEntry(s.ctrl)
 				e.EXPECT().Value().Return(stored)
 				e.EXPECT().Revision().Return(uint64(3))
+				e.EXPECT().Created().Return(written)
 				s.kv.EXPECT().KVGet(gomock.Any(), "cluster", "spec").Return(e, nil)
 			},
 			validateFunc: func(sp clusterspec.Spec, rev uint64, err error) {
 				s.Require().NoError(err)
 				s.Equal(uint64(3), rev)
 				s.Equal(valid().Hosts, sp.Hosts)
+				s.Equal(written, sp.Written)
 				s.Contains(s.span("cluster.get"), attribute.Int64("osapi.cluster.revision", 3))
 			},
 		},

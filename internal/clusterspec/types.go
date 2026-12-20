@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -40,6 +41,10 @@ type Spec struct {
 	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
 	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,dive" doc:"Each host of osapi."`
 	Config   Config   `json:"config,omitzero"`
+
+	// Written is when the spec was written to its bucket, which Store.Get
+	// gives. It is not a part of the spec.
+	Written time.Time `json:"-"`
 }
 
 // Binary is the binary of osapi of one platform in the object store.
