@@ -20,6 +20,7 @@
 package job_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,6 +76,19 @@ func queued() *job.QueuedJob {
 		Changed:   ptr(true),
 		Hostname:  "web-01",
 		UpdatedAt: "2026-11-17T08:00:01Z",
+	}
+}
+
+// execJob is a job for target whose operation needs command:execute.
+func execJob(
+	target string,
+) *job.QueuedJob {
+	return &job.QueuedJob{
+		ID: jobID, Target: target, Status: "failed",
+		Operation: map[string]any{
+			"type": "behavior.command.exec",
+			"data": map[string]any{"command": "uptime"},
+		},
 	}
 }
 
@@ -562,6 +576,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		name         string
 		target       string
 		scope        []string
+		role         types.Role
 		setup        func()
 		validateFunc func(jobgroup.CreateJobResponse, error)
 	}{
@@ -588,9 +603,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			target: "group:web.dev",
 			scope:  []string{"group:web"},
 			setup: func() {
-				qj := queued()
-				qj.Target = "group:web"
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("group:web"), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "group:web.dev").
 					Return(&client.CreateJobResult{JobID: newJobID}, nil)
@@ -605,19 +618,18 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			target: "group:web.dev",
 			scope:  []string{"group:web"},
 			setup: func() {
-				qj := queued()
-				qj.Target = "group:db"
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("group:db"), nil)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
 				s.ErrorIs(err, jobgroup.ErrNotFound)
 			},
 		},
 		{
-			name:   "when the job is there, it answers the new job",
+			name:   "when an admin retries the job, it answers the new job",
 			target: "web-01",
+			role:   types.RoleAdmin,
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "web-01").
 					Return(&client.CreateJobResult{
@@ -638,6 +650,80 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			},
 		},
 		{
+			name:   "when an operator retries a command, which it may not send, it is ErrNotPermitted",
+			target: "web-01",
+			role:   types.RoleOperator,
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+				s.ErrorContains(err, "command:execute")
+			},
+		},
+		{
+			name:   "when an operator retries a read, which it may send, the job is sent",
+			target: "web-01",
+			role:   types.RoleOperator,
+			setup: func() {
+				qj := execJob("web-01")
+				qj.Operation["type"] = "behavior.docker.list"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+				s.jobs.EXPECT().
+					RetryJob(gomock.Any(), jobID, "web-01").
+					Return(&client.CreateJobResult{JobID: newJobID}, nil)
+			},
+			validateFunc: func(got jobgroup.CreateJobResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(newJobID, got.JobID)
+			},
+		},
+		{
+			name: "when the operation is of no method of its behavior, it is ErrNotPermitted",
+			setup: func() {
+				qj := execJob("_any")
+				qj.Operation["type"] = "behavior.command.nothing"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+				s.ErrorContains(err, "behavior.command.nothing")
+			},
+		},
+		{
+			name: "when the operation is of no registered behavior, it is ErrNotPermitted",
+			setup: func() {
+				qj := execJob("_any")
+				qj.Operation["type"] = "behavior.nothing.exec"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+			},
+		},
+		{
+			name: "when the operation is of no behavior, it is ErrNotPermitted",
+			setup: func() {
+				qj := execJob("_any")
+				qj.Operation["type"] = "command.exec"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+			},
+		},
+		{
+			name: "when the operation has no type, it is ErrNotPermitted",
+			setup: func() {
+				qj := execJob("_any")
+				delete(qj.Operation, "type")
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotPermitted)
+			},
+		},
+		{
 			name: "when the job is not there, it is ErrNotFound",
 			setup: func() {
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(nil, job.ErrNotFound)
@@ -647,9 +733,20 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			},
 		},
 		{
-			name: "when the job is deleted before its retry, it is ErrNotFound",
+			name: "when the job cannot be read, the caller gets a message without its error",
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().
+					GetJobStatus(gomock.Any(), jobID).
+					Return(nil, errors.New("nats: timeout"))
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.EqualError(err, "failed to get job")
+			},
+		},
+		{
+			name: "when the job is gone by the retry, it is ErrNotFound",
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("_any"), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "").Return(nil, job.ErrNotFound)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
@@ -659,10 +756,9 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		{
 			name: "when the job has no operation data, it is ErrNoOperation",
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
-					RetryJob(gomock.Any(), jobID, "").
-					Return(nil, job.ErrNoOperationData)
+					GetJobStatus(gomock.Any(), jobID).
+					Return(&job.QueuedJob{ID: jobID}, nil)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
 				s.ErrorIs(err, jobgroup.ErrNoOperation)
@@ -723,7 +819,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		{
 			name: "when the job client fails, the caller gets a message without its error",
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("_any"), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, errors.New("nats: timeout"))
@@ -738,7 +834,13 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
-			ctx := authtoken.WithTargets(context.Background(), tc.scope)
+			perms, _ := authtoken.RolePermissions(cmp.Or(tc.role, types.RoleAdmin))
+			granted := map[authtoken.Permission]bool{}
+			for _, p := range perms {
+				granted[p] = true
+			}
+			ctx := authtoken.WithPermissions(
+				authtoken.WithTargets(context.Background(), tc.scope), granted)
 			tc.validateFunc(jobgroup.Retry(ctx, s.deps(), jobgroup.RetryInput{
 				ID: jobID, Body: jobgroup.RetryJobRequest{TargetHostname: tc.target},
 			}))
@@ -1013,9 +1115,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when a retry has no body, it goes to the default target and is a 201",
 			method: http.MethodPost,
 			path:   "/api/job/" + jobID + "/retry",
-			token:  token("job:write"),
+			token:  token("job:write", "command:execute"),
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "").
 					Return(&client.CreateJobResult{JobID: newJobID, Status: "submitted"}, nil)
 			},
@@ -1028,14 +1130,24 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPost,
 			path:   "/api/job/" + jobID + "/retry",
 			body:   `{"target_hostname":"_all"}`,
-			token:  token("job:write"),
+			token:  token("job:write", "command:execute"),
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "_all").
 					Return(&client.CreateJobResult{JobID: newJobID, Status: "submitted"}, nil)
 			},
 			wantCode: http.StatusCreated,
 			wantLoc:  "/api/job/" + newJobID,
+		},
+		{
+			name:   "when the token lacks the permission of the job's operation, the retry is a 403",
+			method: http.MethodPost,
+			path:   "/api/job/" + jobID + "/retry",
+			token:  token("job:write"),
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
+			},
+			wantCode: http.StatusForbidden,
 		},
 		{
 			name:     "when a scoped token retries to _any, it is a 403",
@@ -1060,10 +1172,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:   "/api/job/" + jobID + "/retry",
 			token:  token("job:write"),
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
-					RetryJob(gomock.Any(), jobID, "").
-					Return(nil, job.ErrNoOperationData)
+					GetJobStatus(gomock.Any(), jobID).
+					Return(&job.QueuedJob{ID: jobID}, nil)
 			},
 			wantCode: http.StatusBadRequest,
 		},
@@ -1071,9 +1182,9 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			name:   "when the old job holds sealed secrets, the retry is a 409",
 			method: http.MethodPost,
 			path:   "/api/job/" + jobID + "/retry",
-			token:  token("job:write"),
+			token:  token("job:write", "command:execute"),
 			setup: func() {
-				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(execJob("web-01"), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, job.ErrSealedJob)
@@ -1085,7 +1196,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			method: http.MethodPost,
 			path:   "/api/job/" + jobID + "/retry",
 			body:   `{"target_hostname":"web-01"}`,
-			token:  token("job:write"),
+			token:  token("job:write", "hostname:write"),
 			setup: func() {
 				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(renamed("held-01"), nil)
 			},

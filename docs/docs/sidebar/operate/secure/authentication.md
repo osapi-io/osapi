@@ -154,16 +154,22 @@ their permissions. No list of roles is kept by hand:
 - `observer` gets `health:read`, `status:read` and `agent:read`, for a dashboard
   or a monitor.
 
+A retry of a job sends the operation of the job again. Thus the token needs
+`job:write` and also the permission of that operation, such as `service:execute`
+for a job that restarted a service. If the token does not have it, the retry
+gets `403 Forbidden`, and no job goes to a host. A job whose operation is not a
+method of a behavior of the controller gets the same answer.
+
 Give each person and program the smallest role that does its work:
 
-| Role         | For                                               | It may                                               | It may not                           |
-| ------------ | ------------------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
-| `admin`      | the owner of the fleet                            | everything                                           |                                      |
-| `operator`   | a person on call, who runs the fleet day to day   | read; restart, signal, reboot; retry or delete a job | change a configuration, admit a host |
-| `automation` | a pipeline that applies configuration, such as CI | read; change configuration; use a secret in a change | run an action, such as a restart     |
-| `read`       | a person who looks into a problem                 | read each thing that is not admin only               | change anything                      |
-| `auditor`    | a person who reviews what occurred                | the audit log, traces, jobs and health               | read a host                          |
-| `observer`   | a dashboard or a monitor                          | health, status and the list of agents                | read a host or a job                 |
+| Role         | For                                               | It may                                                                    | It may not                           |
+| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
+| `admin`      | the owner of the fleet                            | everything                                                                |                                      |
+| `operator`   | a person on call, who runs the fleet day to day   | read; restart, signal, reboot; delete a job; retry a job that it may send | change a configuration, admit a host |
+| `automation` | a pipeline that applies configuration, such as CI | read; change configuration; use a secret in a change                      | run an action, such as a restart     |
+| `read`       | a person who looks into a problem                 | read each thing that is not admin only                                    | change anything                      |
+| `auditor`    | a person who reviews what occurred                | the audit log, traces, jobs and health                                    | read a host                          |
+| `observer`   | a dashboard or a monitor                          | health, status and the list of agents                                     | read a host or a job                 |
 
 Some permissions are admin only, because each one is the same as a shell as root
 on a host, or decides who is trusted: `command:execute`, `command:shell`,
