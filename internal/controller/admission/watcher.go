@@ -79,10 +79,10 @@ type Watcher struct {
 	// revocation removed while the lookup read it is never cached again.
 	keyCacheGen uint64
 
-	// recordMu is held by each change of an admitted record, from its first
-	// read to its write. Thus two machines do not take one free name at the
-	// same time, and no change writes back a record that a different one
-	// changed or removed.
+	// recordMu is held by each write of a name in an admitted record, from the
+	// check of the name to the write. Thus two machines do not take one free
+	// name at the same time. A write at the revision that it read
+	// (changeAgentKey) is what keeps the change of a different one.
 	recordMu sync.Mutex
 
 	// rotationGrace is how long the key an acceptance replaces stays
@@ -317,7 +317,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	}
 
 	if w.autoAdmit {
-		if err := w.AcceptAgent(ctx, req.MachineID); err != nil {
+		if err := w.acceptAgent(ctx, req.MachineID, false); err != nil {
 			w.logger.Warn(
 				"auto-admit failed",
 				slog.String("machine_id", req.MachineID),

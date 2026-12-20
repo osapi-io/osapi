@@ -77,7 +77,7 @@ func ExportRecordAgentKey(
 	w *Watcher,
 	pending PendingAgent,
 ) error {
-	return w.recordAgentKey(ctx, pending, "")
+	return w.recordAgentKey(ctx, pending, "", true)
 }
 
 // EnrollSubject exposes enrollSubject for testing.

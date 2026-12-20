@@ -31,6 +31,7 @@ import (
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 )
@@ -84,6 +85,7 @@ func (w *Watcher) recordAgentKey(
 	ctx context.Context,
 	pending PendingAgent,
 	joinToken string,
+	replace bool,
 ) error {
 	w.recordMu.Lock()
 	defer w.recordMu.Unlock()
@@ -108,44 +110,84 @@ func (w *Watcher) recordAgentKey(
 		AcceptedAt:    nowFn(),
 	}
 
-	// A re-acceptance with a different key is a rotation. The outgoing key
-	// stays acceptable for the configured grace period, so a message signed
-	// moments before the rotation is not rejected for arriving late. The
-	// expiry is stored as an instant rather than a duration: a restart cannot
-	// then silently extend the window.
-	//
-	// Only read the previous record when a grace period is configured. With
-	// none, a replacement takes effect at once and there is nothing to carry
-	// forward.
-	if w.rotationGrace > 0 {
-		if previous, err := w.LookupAgentKey(ctx, pending.MachineID); err == nil &&
-			!bytes.Equal(previous.PublicKey, record.PublicKey) {
-			record.SupersededKey = previous.PublicKey
-			record.SupersededUntil = nowFn().Add(w.rotationGrace)
+	return w.changeAgentKey(ctx, pending.MachineID, func(
+		previous *AcceptedAgent,
+	) (*AcceptedAgent, error) {
+		next := record
+		if previous == nil {
+			return &next, nil
+		}
+		// Another controller can admit the machine after this one looked for it.
+		// An operator who admits a request replaces the key; a join and
+		// auto_admit never do.
+		if !replace && previous.Fingerprint != record.Fingerprint {
+			return nil, fmt.Errorf("%w: %s", ErrMachineAdmitted, pending.MachineID)
+		}
+
+		// A re-acceptance with a different key is a rotation. The outgoing key
+		// stays acceptable for the configured grace period, so a message signed
+		// moments before the rotation is not rejected for arriving late. The
+		// expiry is stored as an instant rather than a duration: a restart
+		// cannot then silently extend the window. With no grace period, the
+		// replacement takes effect at once.
+		if w.rotationGrace > 0 && !bytes.Equal(previous.PublicKey, record.PublicKey) {
+			next.SupersededKey = previous.PublicKey
+			next.SupersededUntil = nowFn().Add(w.rotationGrace)
+		}
+
+		return &next, nil
+	})
+}
+
+// agentKeyTries is how many times changeAgentKey reads and writes a record
+// that other writes change at the same time.
+const agentKeyTries = 5
+
+// changeAgentKey stores the record that change makes of a machine's stored
+// one, which is nil when the machine has none. It reads the bucket, not the
+// cache, and writes at the revision that it read, so it never puts back a
+// record that another controller removed or replaced. When the record changed
+// in between, it reads it again and asks change again. A nil record of change
+// is nothing to write.
+func (w *Watcher) changeAgentKey(
+	ctx context.Context,
+	machineID string,
+	change func(stored *AcceptedAgent) (*AcceptedAgent, error),
+) error {
+	for range agentKeyTries {
+		stored, entry, err := w.readAgentKey(ctx, machineID)
+		if err != nil && !errors.Is(err, ErrAgentKeyNotFound) {
+			return err
+		}
+		record, err := change(stored)
+		if err != nil || record == nil {
+			return err
+		}
+		data, err := marshalFn(record)
+		if err != nil {
+			return fmt.Errorf("marshal accepted agent %s: %w", machineID, err)
+		}
+		key := acceptedKey(machineID)
+		if stored == nil {
+			_, err = w.enrollmentKV.KVCreate(ctx, w.enrollmentBucket, key, data)
+		} else {
+			_, err = w.enrollmentKV.KVUpdate(ctx, w.enrollmentBucket, key, data, entry.Revision())
+		}
+		if err == nil {
+			w.ForgetAgentKey(machineID)
+
+			return nil
+		}
+		if !kvconflict.Is(err) {
+			return fmt.Errorf("store accepted agent %s: %w", machineID, err)
 		}
 	}
 
-	data, err := marshalFn(record)
-	if err != nil {
-		return fmt.Errorf(
-			"marshal accepted agent %s: %w",
-			pending.MachineID,
-			err,
-		)
-	}
-
-	key := acceptedKey(pending.MachineID)
-	if _, err := w.enrollmentKV.KVPut(ctx, w.enrollmentBucket, key, data); err != nil {
-		return fmt.Errorf(
-			"store accepted agent %s: %w",
-			pending.MachineID,
-			err,
-		)
-	}
-
-	w.ForgetAgentKey(pending.MachineID)
-
-	return nil
+	return fmt.Errorf(
+		"store accepted agent %s: it changed %d times during the write",
+		machineID,
+		agentKeyTries,
+	)
 }
 
 // LookupAgentKey returns the stored record for a machine ID. A missing
@@ -160,13 +202,29 @@ func (w *Watcher) LookupAgentKey(
 	}
 	gen := w.keyCacheGeneration()
 
+	record, _, err := w.readAgentKey(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+
+	w.cacheAgentKey(machineID, record, gen)
+
+	return record, nil
+}
+
+// readAgentKey reads the record of a machine ID from the enrollment bucket,
+// with its revision. Its errors are those of LookupAgentKey.
+func (w *Watcher) readAgentKey(
+	ctx context.Context,
+	machineID string,
+) (*AcceptedAgent, jetstream.KeyValueEntry, error) {
 	entry, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, acceptedKey(machineID))
 	if err != nil {
 		if errors.Is(err, jetstream.ErrKeyNotFound) {
-			return nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, machineID)
+			return nil, nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, machineID)
 		}
 
-		return nil, errors.Join(
+		return nil, nil, errors.Join(
 			ErrAgentKeyStoreUnavailable,
 			fmt.Errorf("get accepted agent %s: %w", machineID, err),
 		)
@@ -174,15 +232,13 @@ func (w *Watcher) LookupAgentKey(
 
 	var record AcceptedAgent
 	if err := unmarshalFn(entry.Value(), &record); err != nil {
-		return nil, errors.Join(
+		return nil, nil, errors.Join(
 			ErrAgentKeyStoreUnavailable,
 			fmt.Errorf("unmarshal accepted agent %s: %w", machineID, err),
 		)
 	}
 
-	w.cacheAgentKey(machineID, &record, gen)
-
-	return &record, nil
+	return &record, entry, nil
 }
 
 // RenameAgentKey records hostname as the name that an accepted machine
@@ -197,35 +253,22 @@ func (w *Watcher) RenameAgentKey(
 	w.recordMu.Lock()
 	defer w.recordMu.Unlock()
 
-	record, err := w.LookupAgentKey(ctx, machineID)
-	if err != nil {
-		return err
-	}
-	// A different admitted machine keeps its name, also when it is offline.
-	// Jobs and sealed secrets go to a hostname, so an agent that takes the
-	// name of a different machine takes its work.
-	if err := w.refuseHeldName(ctx, machineID, hostname); err != nil {
-		return err
-	}
-	renamed := *record
-	renamed.Hostname = hostname
+	return w.changeAgentKey(ctx, machineID, func(
+		stored *AcceptedAgent,
+	) (*AcceptedAgent, error) {
+		if stored == nil {
+			return nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, machineID)
+		}
+		// A different admitted machine keeps its name, also when it is
+		// offline. Jobs and sealed secrets go to a hostname, so an agent that
+		// takes the name of a different machine takes its work.
+		if err := w.refuseHeldName(ctx, machineID, hostname); err != nil {
+			return nil, err
+		}
+		stored.Hostname = hostname
 
-	data, err := marshalFn(renamed)
-	if err != nil {
-		return fmt.Errorf("marshal accepted agent %s: %w", machineID, err)
-	}
-	if _, err := w.enrollmentKV.KVPut(
-		ctx,
-		w.enrollmentBucket,
-		acceptedKey(machineID),
-		data,
-	); err != nil {
-		return fmt.Errorf("rename accepted agent %s: %w", machineID, err)
-	}
-
-	w.ForgetAgentKey(machineID)
-
-	return nil
+		return stored, nil
+	})
 }
 
 // refuseHeldName is a job.HostnameHeldError when one of names is the hostname
@@ -282,8 +325,6 @@ func (w *Watcher) RemoveAgentKey(
 	if err := w.revokeNATSUser(ctx, machineID); err != nil {
 		return err
 	}
-	w.recordMu.Lock()
-	defer w.recordMu.Unlock()
 	if err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, acceptedKey(machineID)); err != nil {
 		return fmt.Errorf("remove accepted agent %s: %w", machineID, err)
 	}

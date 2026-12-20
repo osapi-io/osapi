@@ -25,6 +25,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"hash/fnv"
 	"log/slog"
 	"maps"
 	"slices"
@@ -67,6 +68,16 @@ type fakeKV struct {
 	beforeGet func(key string)
 }
 
+// revisionOf is the revision of a value: a hash of it, so that a value that a
+// test sets in data directly has a new revision too.
+func revisionOf(value []byte) uint64 {
+	h := fnv.New64a()
+	//nolint:errcheck // a hash never fails a write
+	_, _ = h.Write(value)
+
+	return h.Sum64()
+}
+
 func (f *fakeKV) KVGet(_ context.Context, _ string, key string) (jetstream.KeyValueEntry, error) {
 	f.mu.Lock()
 	v, ok := f.data[key]
@@ -83,20 +94,75 @@ func (f *fakeKV) KVGet(_ context.Context, _ string, key string) (jetstream.KeyVa
 	}
 	e := jobMocks.NewMockKeyValueEntry(f.ctrl)
 	e.EXPECT().Value().Return(v).AnyTimes()
+	e.EXPECT().Revision().Return(revisionOf(v)).AnyTimes()
 
 	return e, nil
 }
 
-func (f *fakeKV) KVPut(_ context.Context, _ string, key string, value []byte) (uint64, error) {
+// put stores value at key when check, which gets the stored value, passes.
+func (f *fakeKV) put(
+	key string,
+	value []byte,
+	check func(stored []byte, ok bool) error,
+) (uint64, error) {
 	if f.failPut != "" && strings.HasPrefix(key, f.failPut) {
 		return 0, errors.New("kv: full")
 	}
 	time.Sleep(f.wait)
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	stored, ok := f.data[key]
+	if err := check(stored, ok); err != nil {
+		return 0, err
+	}
 	f.data[key] = value
 
-	return 1, nil
+	return revisionOf(value), nil
+}
+
+// always is the check of a write that does not look at the stored value.
+func always([]byte, bool) error { return nil }
+
+// atRevision is the check of a write at revision.
+func atRevision(
+	revision uint64,
+) func([]byte, bool) error {
+	return func(stored []byte, ok bool) error {
+		if !ok || revisionOf(stored) != revision {
+			return jetstream.ErrKeyRevisionMismatch
+		}
+
+		return nil
+	}
+}
+
+func (f *fakeKV) KVPut(_ context.Context, _ string, key string, value []byte) (uint64, error) {
+	return f.put(key, value, always)
+}
+
+func (f *fakeKV) KVCreate(
+	_ context.Context,
+	_ string,
+	key string,
+	value []byte,
+) (uint64, error) {
+	return f.put(key, value, func(_ []byte, ok bool) error {
+		if ok {
+			return jetstream.ErrKeyExists
+		}
+
+		return nil
+	})
+}
+
+func (f *fakeKV) KVUpdate(
+	_ context.Context,
+	_ string,
+	key string,
+	value []byte,
+	revision uint64,
+) (uint64, error) {
+	return f.put(key, value, atRevision(revision))
 }
 
 func (f *fakeKV) KVDelete(_ context.Context, _ string, key string) error {
@@ -178,6 +244,39 @@ func (s *StorePublicTestSuite) SetupSubTest() {
 func (s *StorePublicTestSuite) TearDownSubTest() {
 	admission.ResetNowFn()
 	admission.ResetMarshalFn()
+}
+
+// other is the watcher of a second controller on the same bucket, with a
+// cache of its own.
+func (s *StorePublicTestSuite) other() *admission.Watcher {
+	pkiProvider := admissionMocks.NewMockPKIProvider(s.ctrl)
+	pkiProvider.EXPECT().
+		PublicKey().
+		Return(make(ed25519.PublicKey, ed25519.PublicKeySize)).
+		AnyTimes()
+
+	return admission.NewWatcher(
+		slog.Default(), s.nc, s.kv, "enrollment", pkiProvider, false, "osapi",
+	)
+}
+
+// duringRead runs f one time, after read n of key and before its answer: what
+// another controller does while this one has an older value.
+func (s *StorePublicTestSuite) duringRead(
+	key string,
+	n int,
+	f func(),
+) {
+	reads := 0
+	s.kv.beforeGet = func(got string) {
+		if got != key {
+			return
+		}
+		if reads++; reads == n {
+			s.kv.beforeGet = nil
+			f()
+		}
+	}
 }
 
 // put stores v as JSON under key.
@@ -784,7 +883,8 @@ func (s *StorePublicTestSuite) TestRemovalDuringLookup() {
 }
 
 // TestChangesAtOnce runs changes of the admitted records at the same time.
-// m-1 is admitted as web-01, and each join and the rename ask for web-09.
+// m-1 is admitted as web-01 and m-6 as web-06, and each join and rename asks
+// for web-09.
 func (s *StorePublicTestSuite) TestChangesAtOnce() {
 	ctx := context.Background()
 	oldPub, oldPriv, err := ed25519.GenerateKey(nil)
@@ -837,6 +937,13 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 			refused: 1, holders: 1, wantKey: oldPub,
 		},
 		{
+			name: "when two machines rename to one free name, one gets it",
+			changes: []func() error{rename, func() error {
+				return s.watcher.RenameAgentKey(ctx, "m-6", "web-09")
+			}},
+			refused: 1, holders: 1, wantKey: oldPub,
+		},
+		{
 			name:    "when a rename and a rotation change a machine, it has the name and the key",
 			changes: []func() error{rename, rotate},
 			holders: 1, wantKey: newPub,
@@ -851,6 +958,9 @@ func (s *StorePublicTestSuite) TestChangesAtOnce() {
 			s.watcher.SetJoinTokens(tokensOf{}.mock(s.ctrl))
 			s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 				MachineID: "m-1", Hostname: "web-01", PublicKey: oldPub,
+			})
+			s.put(admission.AcceptedKVPrefix+"m-6", admission.AcceptedAgent{
+				MachineID: "m-6", Hostname: "web-06", PublicKey: newPub,
 			})
 			s.kv.wait = 5 * time.Millisecond
 

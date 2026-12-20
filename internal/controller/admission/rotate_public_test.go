@@ -21,12 +21,14 @@
 package admission_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -126,10 +128,12 @@ func (s *StorePublicTestSuite) TestRotate() {
 		wantFP   string
 		wantErr  string
 		wantCode int
-		// wantKey is the signing key that the admission holds after, and
-		// wantSuperseded the one it keeps for the grace period.
+		// wantKey is the signing key that the admission holds after, nil when
+		// there is no admission, and wantSuperseded the one it keeps for the
+		// grace period. wantHostname is its name, or web-01 when it is empty.
 		wantKey        ed25519.PublicKey
 		wantSuperseded ed25519.PublicKey
+		wantHostname   string
 	}{
 		{
 			name:           "an admitted machine moves to its new keys, and keeps the old one for the grace period",
@@ -226,7 +230,7 @@ func (s *StorePublicTestSuite) TestRotate() {
 				)
 			},
 			data:     request(nil, oldPriv, newPriv),
-			wantErr:  "the controller could not rotate: no json",
+			wantErr:  "the controller could not rotate: marshal accepted agent m-1: no json",
 			wantCode: 500,
 			wantKey:  oldPub,
 		},
@@ -234,9 +238,70 @@ func (s *StorePublicTestSuite) TestRotate() {
 			name:     "the new record cannot be stored",
 			setup:    func() { s.kv.failPut = admission.AcceptedKVPrefix },
 			data:     request(nil, oldPriv, newPriv),
-			wantErr:  "the controller could not rotate: kv: full",
+			wantErr:  "the controller could not rotate: store accepted agent m-1: kv: full",
 			wantCode: 500,
 			wantKey:  oldPub,
+		},
+		{
+			name:     "the record cannot be read",
+			setup:    func() { s.kv.failGet = admission.AcceptedKVPrefix },
+			data:     request(nil, oldPriv, newPriv),
+			wantErr:  "the controller could not rotate: agent key store unavailable",
+			wantCode: 500,
+			wantKey:  oldPub,
+		},
+		{
+			name: "a machine that another controller revoked, with the record in this cache",
+			setup: func() {
+				_, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Require().NoError(s.other().Revoke(context.Background(), "m-1"))
+			},
+			data:     request(nil, oldPriv, newPriv),
+			wantErr:  "the machine is not admitted",
+			wantCode: 403,
+		},
+		{
+			name: "a machine that another controller revokes during the rotation",
+			setup: func() {
+				s.duringRead(admission.AcceptedKVPrefix+"m-1", 1, func() {
+					s.Require().NoError(s.other().Revoke(context.Background(), "m-1"))
+				})
+			},
+			data:     request(nil, oldPriv, newPriv),
+			wantErr:  "the machine is not admitted",
+			wantCode: 403,
+		},
+		{
+			name: "a machine that another controller renames during the rotation keeps its new name",
+			setup: func() {
+				s.duringRead(admission.AcceptedKVPrefix+"m-1", 1, func() {
+					s.Require().NoError(
+						s.other().RenameAgentKey(context.Background(), "m-1", "web-02"))
+				})
+			},
+			data:         request(nil, oldPriv, newPriv),
+			wantFP:       newFP,
+			wantCode:     200,
+			wantKey:      newPub,
+			wantHostname: "web-02",
+		},
+		{
+			name: "a record that changes at each try",
+			setup: func() {
+				tries := 0
+				s.kv.beforeGet = func(string) {
+					tries++
+					changed := admitted
+					changed.Hostname = fmt.Sprintf("web-%d", tries)
+					s.put(admission.AcceptedKVPrefix+"m-1", changed)
+				}
+			},
+			data:         request(nil, oldPriv, newPriv),
+			wantErr:      "store accepted agent m-1: it changed 5 times during the write",
+			wantCode:     500,
+			wantKey:      oldPub,
+			wantHostname: "web-5",
 		},
 	}
 	for _, tt := range tests {
@@ -257,14 +322,18 @@ func (s *StorePublicTestSuite) TestRotate() {
 				s.Contains(reply.Error, tt.wantErr)
 			}
 
-			var after admission.AcceptedAgent
-			s.Require().
-				NoError(json.Unmarshal(s.kv.data[admission.AcceptedKVPrefix+"m-1"], &after))
-			s.Equal(tt.wantKey, after.PublicKey)
-			s.Equal(tt.wantSuperseded, after.SupersededKey)
-			s.Equal("UA1", after.NATSUserKey, "the rest of the admission stays")
-			if tt.wantSuperseded != nil {
-				s.Equal(s.at.Add(tt.grace), after.SupersededUntil)
+			data, ok := s.kv.data[admission.AcceptedKVPrefix+"m-1"]
+			s.Equal(tt.wantKey != nil, ok)
+			if ok {
+				var after admission.AcceptedAgent
+				s.Require().NoError(json.Unmarshal(data, &after))
+				s.Equal(tt.wantKey, after.PublicKey)
+				s.Equal(tt.wantSuperseded, after.SupersededKey)
+				s.Equal("UA1", after.NATSUserKey, "the rest of the admission stays")
+				s.Equal(cmp.Or(tt.wantHostname, "web-01"), after.Hostname)
+				if tt.wantSuperseded != nil {
+					s.Equal(s.at.Add(tt.grace), after.SupersededUntil)
+				}
 			}
 
 			if tt.wantCode == 0 {
