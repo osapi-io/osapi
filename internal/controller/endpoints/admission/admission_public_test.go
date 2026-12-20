@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/admission"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/admission/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/admission/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -158,6 +159,20 @@ func (s *AdmissionPublicTestSuite) TestRoutes() {
 				s.store.EXPECT().
 					Admit(gomock.Any(), "m-1", "SHA256:no").
 					Return(store.ErrFingerprintMismatch)
+			},
+		},
+		{
+			name:   "when a different admitted machine has the hostname, it is a 409",
+			method: http.MethodPost,
+			path:   "/api/admission/m-1/admit",
+			body:   `{"fingerprint":"SHA256:ab"}`,
+			tok:    write,
+			code:   http.StatusConflict,
+			want:   "web-01 is a name of machine m-2",
+			setup: func() {
+				s.store.EXPECT().
+					Admit(gomock.Any(), "m-1", "SHA256:ab").
+					Return(&job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
 			},
 		},
 		{

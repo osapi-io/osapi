@@ -642,6 +642,30 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			},
 		},
 		{
+			name: "when the job renames a host to a held name, the error names the machine",
+			setup: func() {
+				s.jobs.EXPECT().
+					RetryJob(gomock.Any(), jobID, "").
+					Return(nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, job.ErrHostnameHeld)
+				s.ErrorContains(err, "web-01 is a name of machine m-2")
+			},
+		},
+		{
+			name: "when the job renames more than one host to one name, it is ErrNoOperation",
+			setup: func() {
+				s.jobs.EXPECT().
+					RetryJob(gomock.Any(), jobID, "").
+					Return(nil, fmt.Errorf("%w: target _all is 2 hosts", job.ErrInvalid))
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNoOperation)
+				s.ErrorContains(err, "target _all is 2 hosts")
+			},
+		},
+		{
 			name: "when the job client fails, the caller gets a message without its error",
 			setup: func() {
 				s.jobs.EXPECT().
@@ -991,6 +1015,18 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, job.ErrSealedJob)
+			},
+			wantCode: http.StatusConflict,
+		},
+		{
+			name:   "when the old job renames a host to a held name, the retry is a 409",
+			method: http.MethodPost,
+			path:   "/api/job/" + jobID + "/retry",
+			token:  token("job:write"),
+			setup: func() {
+				s.jobs.EXPECT().
+					RetryJob(gomock.Any(), jobID, "").
+					Return(nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
 			},
 			wantCode: http.StatusConflict,
 		},

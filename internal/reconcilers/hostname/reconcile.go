@@ -24,7 +24,7 @@ import (
 	"context"
 	"errors"
 
-	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
@@ -37,7 +37,7 @@ func Reconcile(
 	r reconciler.Request,
 ) (reconciler.Result, error) {
 	err := d.Jobs.FollowHostname(ctx, r.Key)
-	if errors.Is(err, jobclient.ErrHostnameHeld) {
+	if errors.Is(err, job.ErrHostnameHeld) {
 		return reconciler.Result{}, reconciler.Ended(err)
 	}
 

@@ -13,5 +13,12 @@ A command against more than one host returns one result per host. Hosts that do
 not answer in time come back as `timeout`, and the command still succeeds. Check
 each row's `status`, not the exit code alone.
 
+`web-01` can also be the machine ID of the host, from
+`osapi client agent list --json`. A name is for one host: `node hostname update`
+refuses a name that a different admitted host has, online or offline, and a
+target that is more than one host. The error names the host that has the name.
+When a person renamed a host to such a name by hand, rename it again with its
+machine ID as the target.
+
 Start with one host. Run the change against `_all` only after it has done what
 you expected on one.

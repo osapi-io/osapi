@@ -1232,6 +1232,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			},
 			validateFunc: func(a job.AgentInfo) {
 				s.False(a.Verified)
+				s.False(a.Signed)
 				s.True(a.KeyStored, "the key is stored; the registration just is not signed")
 			},
 		},
@@ -1296,10 +1297,38 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 						PublicKey: s.pub,
 					}, nil)
 				st.EXPECT().RenameAgentKey(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+				st.EXPECT().RefuseHeldHostname(gomock.Any(), "machine-001", "web-02").Return(nil)
 			},
 			validateFunc: func(a job.AgentInfo) {
+				s.True(a.Signed)
+				s.Empty(a.HostnameHeldBy)
 				s.False(a.Verified)
 				s.True(a.KeyStored)
+			},
+		},
+		{
+			name: "a signed registration with the hostname of a different machine names that machine",
+			reg: func() job.AgentRegistration {
+				reg := s.base()
+				reg.Hostname = "web-02"
+
+				return s.signed(reg)
+			},
+			setupStore: func(st *jobmocks.MockAgentKeyStore) {
+				st.EXPECT().
+					LookupAgentKey(gomock.Any(), "machine-001").
+					Return(&client.AgentKey{
+						MachineID: "machine-001",
+						Hostname:  "web-01",
+						PublicKey: s.pub,
+					}, nil)
+				st.EXPECT().RefuseHeldHostname(gomock.Any(), "machine-001", "web-02").
+					Return(&job.HostnameHeldError{Hostname: "web-02", MachineID: "machine-002"})
+			},
+			validateFunc: func(a job.AgentInfo) {
+				s.True(a.Signed)
+				s.False(a.Verified)
+				s.Equal("machine-002", a.HostnameHeldBy)
 			},
 		},
 		{
@@ -1626,6 +1655,122 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 				s.Equal("drain", info.Timeline[0].Event)
 			},
 		},
+		{
+			name:   "when two machines report the name, it is the machine that holds it",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-001": "web-02", "machine-002": "web-01"}, nil,
+					s.machine("machine-001", "web-01"), s.machine("machine-002", "web-01"),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-002", info.MachineID)
+			},
+		},
+		{
+			name:   "when the machine that holds the name is offline, a renamed host is not its agent",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-001": "web-02", "machine-002": "web-01"}, nil,
+					s.machine("machine-001", "web-01"),
+				)
+			},
+			expectedErr: "agent web-01: not found: machine machine-002 holds the name and has no " +
+				"registration with it, and machine machine-001 reports it too; use the machine ID",
+		},
+		{
+			name:   "when the machine that holds the name is offline, a pending machine is not its agent",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-002": "web-01"}, nil,
+					unsigned(s.machine("machine-001", "web-01"), types.AgentPending),
+				)
+			},
+			expectedErr: "agent web-01: not found: machine machine-002 holds the name",
+		},
+		{
+			name:   "when a host has a held name, its machine ID names it",
+			target: "machine-001",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-001": "web-02", "machine-002": "web-01"}, nil,
+					s.machine("machine-001", "web-01"),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-001", info.MachineID)
+			},
+		},
+		{
+			name:   "when a signed machine ID is also the hostname of a different machine, it is its own",
+			target: "machine-001",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-001": "web-02", "machine-002": "machine-001"}, nil,
+					s.machine("machine-001", "web-01"), s.machine("machine-002", "machine-001"),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-001", info.MachineID)
+			},
+		},
+		{
+			name:   "when a pending machine has the hostname as its machine ID, it is the admitted machine",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-002": "web-01"}, nil,
+					unsigned(s.machine("web-01", "web-03"), types.AgentPending),
+					s.machine("machine-002", "web-01"),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-002", info.MachineID)
+			},
+		},
+		{
+			name:   "when the machine that holds the name is not verified, it is still its agent",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					map[string]string{"machine-001": "web-02", "machine-002": "web-01"}, nil,
+					s.machine("machine-001", "web-01"),
+					unsigned(s.machine("machine-002", "web-01"), types.AgentReady),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-002", info.MachineID)
+			},
+		},
+		{
+			name:   "when no machine holds the name, it is the lowest machine ID that is not pending",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					nil, nil,
+					unsigned(s.machine("machine-001", "web-01"), types.AgentPending),
+					unsigned(s.machine("machine-003", "web-01"), types.AgentReady),
+					unsigned(s.machine("machine-002", "web-01"), types.AgentReady),
+				)
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Equal("machine-002", info.MachineID)
+			},
+		},
+		{
+			name:   "when the admitted machines cannot be read returns the error",
+			target: "web-01",
+			setupClient: func() *client.Client {
+				return s.newClientWithMachines(
+					nil, errors.New("nats: timeout"),
+					unsigned(s.machine("machine-001", "web-01"), types.AgentReady),
+				)
+			},
+			expectedErr: "nats: timeout",
+		},
 	}
 
 	for _, tt := range tests {
@@ -1791,6 +1936,14 @@ func (testSigner) StoredRecordKeys() []ed25519.PublicKey {
 type testAgentKeys struct{}
 
 func (testAgentKeys) RenameAgentKey(
+	context.Context,
+	string,
+	string,
+) error {
+	return nil
+}
+
+func (testAgentKeys) RefuseHeldHostname(
 	context.Context,
 	string,
 	string,
@@ -1993,6 +2146,92 @@ func (s *AgentPublicTestSuite) base() job.AgentRegistration {
 	}
 }
 
+// machine is a registration of the machine id with hostname, that the admitted
+// key signed.
+func (s *AgentPublicTestSuite) machine(
+	id string,
+	hostname string,
+) job.AgentRegistration {
+	reg := s.base()
+	reg.MachineID, reg.Hostname = id, hostname
+
+	return s.signed(reg)
+}
+
+// unsigned is reg with no signature, in state.
+func unsigned(
+	reg job.AgentRegistration,
+	state types.AgentState,
+) job.AgentRegistration {
+	reg.Signature, reg.State = nil, state
+
+	return reg
+}
+
+// newClientWithMachines is a client whose registry has regs, in their order,
+// and whose store has the hostname of each admitted machine by its ID. The
+// store answers storeErr for a name that no machine holds.
+func (s *AgentPublicTestSuite) newClientWithMachines(
+	admitted map[string]string,
+	storeErr error,
+	regs ...job.AgentRegistration,
+) *client.Client {
+	s.T().Helper()
+
+	nc := jobmocks.NewMockNATSClient(s.mockCtrl)
+	entries := map[string]jetstream.KeyValueEntry{}
+	keys := make([]string, 0, len(regs))
+	for _, r := range regs {
+		data, err := json.Marshal(r)
+		s.Require().NoError(err)
+		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return(data).AnyTimes()
+		keys = append(keys, "agents."+r.MachineID)
+		entries["agents."+r.MachineID] = entry
+	}
+	nc.EXPECT().KVKeys(gomock.Any(), "registry").Return(keys, nil).AnyTimes()
+	nc.EXPECT().KVGet(gomock.Any(), "registry", gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, key string) (jetstream.KeyValueEntry, error) {
+			if e, ok := entries[key]; ok {
+				return e, nil
+			}
+
+			return nil, jetstream.ErrKeyNotFound
+		}).AnyTimes()
+
+	store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
+	store.EXPECT().LookupAgentKey(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, id string) (*client.AgentKey, error) {
+			hostname, ok := admitted[id]
+			if !ok {
+				return nil, client.ErrResponseKeyUnknown
+			}
+
+			return &client.AgentKey{MachineID: id, Hostname: hostname, PublicKey: s.pub}, nil
+		}).AnyTimes()
+	store.EXPECT().RefuseHeldHostname(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, id, name string) error {
+			for holder, hostname := range admitted {
+				if holder != id && (holder == name || hostname == name) {
+					return &job.HostnameHeldError{Hostname: name, MachineID: holder}
+				}
+			}
+
+			return storeErr
+		}).AnyTimes()
+
+	c, err := client.New(slog.Default(), nc, &client.Options{
+		Timeout:        30 * time.Second,
+		JobsBucket:     "jobs",
+		RegistryBucket: "registry",
+		StreamName:     "JOBS",
+	})
+	s.Require().NoError(err)
+	c.SetAgentKeyStore(store)
+
+	return c
+}
+
 // auditLog is an audit writer that keeps each entry that the client writes
 // in entries, and answers err.
 func auditLog(
@@ -2083,9 +2322,9 @@ func (s *AgentPublicTestSuite) TestFollowHostname() {
 					Return(record("machine-001", "web-01"), nil).AnyTimes()
 				st.EXPECT().RenameAgentKey(gomock.Any(), "machine-001", "web-02").
 					Return(fmt.Errorf("%w: web-02 is the hostname of machine-002",
-						client.ErrHostnameHeld))
+						job.ErrHostnameHeld))
 			},
-			wantErr:      client.ErrHostnameHeld,
+			wantErr:      job.ErrHostnameHeld,
 			validateFunc: func(entries []audit.Entry) { s.Empty(entries) },
 		},
 		{

@@ -63,6 +63,12 @@ var (
 	// ErrUnsupported corresponds to ErrorCodeUnsupported.
 	ErrUnsupported = errors.New("operation not supported on this OS family")
 
+	// ErrHostnameHeld means a hostname is the hostname or the machine ID of a
+	// different admitted machine, online or offline. Jobs and sealed secrets
+	// go to a name, so a machine does not take the name of a different one. A
+	// HostnameHeldError wraps it and names the machine.
+	ErrHostnameHeld = errors.New("the name is held by a different admitted machine")
+
 	// ErrTimeout corresponds to ErrorCodeTimeout: the agent never answered,
 	// which is not the same as an operation that ran and failed.
 	ErrTimeout = errors.New("agent did not respond")
@@ -85,6 +91,28 @@ var (
 	// The API answers 503 with the reason job_store_full.
 	ErrStoreFull = errors.New("the job store is full")
 )
+
+// HostnameHeldError is ErrHostnameHeld with the machine that holds the name.
+type HostnameHeldError struct {
+	// Hostname is the name that the machine asks for.
+	Hostname string
+	// MachineID is the admitted machine that holds it.
+	MachineID string
+}
+
+// Error is the message of the error.
+func (e *HostnameHeldError) Error() string {
+	return fmt.Sprintf(
+		"%s: %s is a name of machine %s; use a different name, or delete that "+
+			"machine first: osapi client admission delete --machine-id %s",
+		ErrHostnameHeld, e.Hostname, e.MachineID, e.MachineID,
+	)
+}
+
+// Unwrap is the error that this one wraps.
+func (e *HostnameHeldError) Unwrap() error {
+	return ErrHostnameHeld
+}
 
 // sentinelFor maps a code to the error a handler tests against. A code this
 // version does not know maps to nothing, so it reads as an ordinary failure

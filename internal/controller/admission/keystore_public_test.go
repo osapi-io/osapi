@@ -293,9 +293,34 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 				stored()
 				others("db-01")
 			},
-			wantErr: "the hostname is the name of a different admitted machine: db-01 is " +
-				"the hostname of machine-002; to give the name to this machine, delete that " +
-				"one first: osapi client admission delete --machine-id machine-002",
+			wantErr: "the name is held by a different admitted machine: db-01 is a name of " +
+				"machine machine-002; use a different name, or delete that machine first: " +
+				"osapi client admission delete --machine-id machine-002",
+		},
+		{
+			name: "when the hostname is the machine ID of a different machine, it is refused",
+			setupMock: func() {
+				stored()
+				s.mockKV.EXPECT().
+					KVKeys(gomock.Any(), "enrollment").
+					Return([]string{"accepted.machine-001", "accepted.db-01"}, nil)
+			},
+			wantErr: "db-01 is a name of machine db-01",
+		},
+		{
+			name: "when a different machine was deleted after the list, it holds no name",
+			setupMock: func() {
+				stored()
+				s.mockKV.EXPECT().
+					KVKeys(gomock.Any(), "enrollment").
+					Return([]string{"accepted.machine-002"}, nil)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-002").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
+					Return(uint64(1), nil)
+			},
 		},
 		{
 			name: "when the admitted machines cannot be listed, it is an error",
@@ -726,6 +751,9 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 			)
 			s.watcher.SetRotationGracePeriod(tt.grace)
 			tt.setupMock()
+			s.mockKV.EXPECT().
+				KVKeys(gomock.Any(), "enrollment").
+				Return([]string{"accepted.machine-001"}, nil)
 
 			var stored admission.AcceptedAgent
 

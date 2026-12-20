@@ -53,7 +53,7 @@ var admissionAdmitCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client admission admit --machine-id eccbc87e4b5ce2fe28308fd9f2a7baf3 --fingerprint SHA256:1f53dea6...",
-	Long:    "Run `osapi pki key get --name agent` on the machine, and give the fingerprint that it\nprints. The controller admits the machine only when the fingerprint is the\none of the key in its request.",
+	Long:    "Run `osapi pki key get --name agent` on the machine, and give the fingerprint that it\nprints. The controller admits the machine only when the fingerprint is the\none of the key in its request, and no different admitted machine has its\nhostname.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		machineID, _ := cmd.Flags().GetString("machine-id")
 		fingerprint, _ := cmd.Flags().GetString("fingerprint")

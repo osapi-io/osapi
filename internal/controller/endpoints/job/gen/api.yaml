@@ -548,7 +548,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid request parameters, or a job with no operation data to run again.
+          description: Invalid request parameters, a job with no operation data to run again, or a rename of more than one host to one name.
         "401":
           content:
             application/json:
@@ -572,7 +572,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The job holds secrets sealed to its own ID. Send the request again instead.
+          description: 'The job holds secrets sealed to its own ID: send the request again instead. Or it renames a host to a name that a different admitted machine has.'
         "500":
           content:
             application/json:

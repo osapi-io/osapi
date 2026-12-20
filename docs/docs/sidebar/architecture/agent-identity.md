@@ -28,7 +28,8 @@ reads the hostname again at each heartbeat (10s) and updates it in the registry.
 ### CLI targeting
 
 A hostname and a machine ID both work as targets. The controller changes a
-hostname to the machine ID for the NATS subject automatically:
+hostname to the machine ID for the NATS subject automatically. A target that is
+the machine ID of an agent is that agent, before any agent with that hostname:
 
 ```bash
 # Target by hostname
@@ -194,10 +195,12 @@ At its first start, an agent with a join string for NATS does these steps:
 A join does not replace the keys of an admitted machine. When the controller
 admitted the machine ID with different keys, it refuses the join with a 409 and
 takes no use of the token. Delete the admission with
-`osapi client admission delete`, then join again. A join of a machine that is
-revoked or rejected is permitted, because the token is the decision of the
-operator. An enrollment request with different keys for an admitted machine is
-pending, and `auto_admit` does not admit it: a request has no proof that it
+`osapi client admission delete`, then join again. A join with the name of a
+different machine is also a 409 that takes no use
+([A name is for one machine](#a-name-is-for-one-machine)). A join of a machine
+that is revoked or rejected is permitted, because the token is the decision of
+the operator. An enrollment request with different keys for an admitted machine
+is pending, and `auto_admit` does not admit it: a request has no proof that it
 comes from the machine. Compare its fingerprint with the host, then admit it.
 
 ```mermaid
@@ -346,10 +349,43 @@ registration already has the new name. An agent whose config sets
 `agent.hostname` registers that name after a rename of the host. Thus its record
 keeps that name, and a target of that name still finds the host.
 
-The controller refuses the new hostname when another admitted machine holds it,
-also when that machine is offline. Then the registration is not verified, and
-the host gets no work by that name. To give the name to a different machine,
-delete the admission of the machine that holds it first.
+### A name is for one machine
+
+A job and its sealed secrets go to a name. Thus the hostname of an admitted
+machine, and its machine ID, are not the name of a different machine. The
+machine holds its name online and offline. The controller checks the name at
+each event that gives one:
+
+| Event                         | When a different machine holds the name                          |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `client node hostname update` | 409, and no job is made. The error names the machine             |
+| A retry of such a job         | The same 409                                                     |
+| A join with a token           | 409, and the token keeps its use                                 |
+| `client admission admit`      | 409, and the request stays pending                               |
+| `controller.pki.auto_admit`   | The request stays pending, and the log of the controller has why |
+| A rename by hand on the host  | The record keeps the old hostname                                |
+
+A machine that asks for its own name passes, as after a rebuild that keeps the
+machine ID. One name is also not for more than one host: an update with the
+target `_all`, or a label, that is two or more hosts is a 400. With `_any`, the
+name must be free for each host that can take the job.
+
+After a rename by hand to a held name, the host is still admitted, and its key
+still signs its registration. The target of its machine ID works, so osapi can
+rename it again:
+
+```bash
+osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
+```
+
+A target of the held hostname goes only to the machine that holds it. When that
+machine is offline, the error says which machine holds the name, and which
+machine reports it too. The same rule selects the agent of
+`osapi client agent get`, `drain`, `undrain` and `config`: a drain of the held
+hostname never drains the renamed host. Use its machine ID there too.
+
+To give the name to a different machine, rename the machine that holds it, or
+delete its admission.
 
 ### What the controller checks
 
@@ -361,20 +397,24 @@ before it uses the registration for a decision:
    fails unless that agent signed it.
 1. The signature must verify with the key that the controller recorded when it
    accepted the enrollment of the agent.
-1. The hostname must be the hostname that the controller recorded at acceptance.
-   An accepted agent cannot answer for a host that it did not enroll as.
+1. The hostname must be the hostname of the stored record. An accepted agent
+   cannot answer for a host that it did not enroll as.
 
 When a registration fails a check, the controller does not return an error to
 the agent. The agent continues its heartbeats and stays in the list, but its
 registration does not decide anything. Target resolution, label matching and
 machine-ID targets do not see it. Work for that hostname continues to go to the
-agent that enrolled with it.
+agent that enrolled with it. A registration that fails only the last check has
+the signature of its machine, so the target of its machine ID reaches it. A job
+to `_all`, `_any` or a label can still reach the agent of a registration that
+fails a check, because each agent reads the jobs of those targets itself.
 
-When more than one agent claims a hostname, the result is always the same. A
-verified registration wins, then an agent that is not pending, then the lowest
-machine ID. The order of the registry list does not decide. Each check of a
-target uses this rule, so a check that accepts a target and the resolution that
-sends the work agree on the agent.
+When more than one agent claims a target, the result is always the same. A
+verified registration wins, then a machine ID before a hostname, then an agent
+that is not pending, then the lowest machine ID. The order of the registry list
+does not decide. Each check of a target uses this rule, so a check that accepts
+a target and the resolution that sends the work agree on the agent. The
+`osapi client agent` commands select the agent of a hostname in the same order.
 
 ### Check the state of a fleet
 

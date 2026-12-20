@@ -24,8 +24,14 @@ package integration_test
 
 import (
 	"bytes"
+	"context"
+	"crypto/ecdh"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,6 +43,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -296,12 +304,14 @@ func (f *fixtureServer) start(
 	return p
 }
 
-// startAgent starts an agent of the fixture with its own key directory,
-// and the join string join when it is not empty. Each agent of a fixture
-// has the machine ID of this host, so a test runs one at a time.
+// startAgent starts an agent of the fixture with its own key directory, and
+// the join string join and the agent.hostname hostname when they are not
+// empty. Each agent of a fixture has the machine ID of this host, so a test
+// runs one at a time.
 func (f *fixtureServer) startAgent(
 	keyDir string,
 	join string,
+	hostname string,
 ) *fixtureProc {
 	f.t.Helper()
 
@@ -309,8 +319,54 @@ func (f *fixtureServer) startAgent(
 	if join != "" {
 		extra = append(extra, "OSAPI_AGENT_JOIN="+join)
 	}
+	if hostname != "" {
+		extra = append(extra, "OSAPI_AGENT_HOSTNAME="+hostname)
+	}
 
 	return f.start("agent", extra, "agent", "start")
+}
+
+// joinMachine joins a machine to the fixture with the token of the join
+// string join, as its agent does through the API. No agent of it runs, so the
+// machine is admitted and offline.
+func (f *fixtureServer) joinMachine(
+	machineID string,
+	hostname string,
+	join string,
+) error {
+	u, err := url.Parse(join)
+	if err != nil {
+		return fmt.Errorf("parse the join string: %w", err)
+	}
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	req := pki.JoinRequest{
+		Token:         u.Query().Get("token"),
+		MachineID:     machineID,
+		Hostname:      hostname,
+		PublicKey:     pub,
+		EncryptionKey: pki.EncodeEncryptionKey(enc.PublicKey()),
+	}
+	req.Sign(priv)
+	cert := filepath.Join(keyDirOf(f.dir, "controller"), "api.crt")
+	c := client.New(fmt.Sprintf("https://127.0.0.1:%d", f.apiPort), "",
+		client.WithHTTPTransport(apiClientFor(cert).Transport))
+	_, err = c.Agent.Join(context.Background(), client.AgentJoinInput{
+		Token:         req.Token,
+		MachineID:     req.MachineID,
+		Hostname:      req.Hostname,
+		PublicKey:     base64.StdEncoding.EncodeToString(req.PublicKey),
+		EncryptionKey: req.EncryptionKey,
+		Signature:     base64.StdEncoding.EncodeToString(req.Signature),
+	})
+
+	return err
 }
 
 // stopProc stops one process of the fixture and waits for it.

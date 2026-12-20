@@ -143,7 +143,9 @@ controller's certificate against the fingerprint of its join string. A token
 that admits admits the machine at once, as admit does, and the admission record
 names the token. The request is signed with the agent's signing key, which shows
 that it holds the key that it asks the controller to admit. It needs no bearer
-token: the join token authorizes it.
+token: the join token authorizes it. A machine whose hostname a different
+admitted machine has, online or offline, is refused, and the token keeps its
+use.
 
 It sends `POST /api/agent/join`, and needs no permission.
 

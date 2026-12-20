@@ -37,6 +37,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -392,6 +393,47 @@ func (s *StorePublicTestSuite) TestAdmit() {
 					s.watcher.Admit(context.Background(), "m-1", s.fp),
 					admission.ErrNoPendingAgent,
 				)
+			},
+		},
+		{
+			name: "when a different admitted machine has the hostname, the request stays pending",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put(admission.AcceptedKVPrefix+"m-2",
+					admission.AcceptedAgent{MachineID: "m-2", Hostname: "web-01"})
+
+				err := s.watcher.Admit(context.Background(), "m-1", s.fp)
+
+				s.ErrorIs(err, job.ErrHostnameHeld)
+				s.ErrorContains(err, "web-01 is a name of machine m-2")
+				s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the hostname is the machine ID of an admitted machine admits nothing",
+			validateFunc: func() {
+				s.pending("m-1", "m-2")
+				s.put(admission.AcceptedKVPrefix+"m-2",
+					admission.AcceptedAgent{MachineID: "m-2", Hostname: "web-02"})
+
+				s.ErrorIs(s.watcher.Admit(context.Background(), "m-1", s.fp), job.ErrHostnameHeld)
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the machine was rebuilt admits its new keys with its own name",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", Fingerprint: "SHA256:old",
+				})
+
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(s.fp, got.Fingerprint)
 			},
 		},
 		{

@@ -186,6 +186,12 @@ func Retry(
 		return CreateJobResponse{}, endpoint.Errorf(ErrSealed,
 			"job %s holds secrets sealed to its own ID: send the request again", in.ID)
 	}
+	if errors.Is(err, job.ErrHostnameHeld) {
+		return CreateJobResponse{}, err
+	}
+	if errors.Is(err, job.ErrInvalid) {
+		return CreateJobResponse{}, endpoint.Errorf(ErrNoOperation, "%s", err)
+	}
 	if err != nil {
 		return CreateJobResponse{}, endpoint.Internal("failed to retry job", err)
 	}

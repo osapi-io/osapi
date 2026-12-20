@@ -500,6 +500,14 @@ type AgentInfo struct {
 	// all, so an operator can tell an agent that has not re-enrolled from one
 	// whose registration is being forged.
 	KeyStored bool `json:"key_stored"`
+	// Signed reports whether the key stored for the machine ID signed this
+	// registration. Verified is that too, with the hostname of the record: a
+	// registration that is signed and not verified has a hostname that the
+	// controller did not take.
+	Signed bool `json:"signed"`
+	// HostnameHeldBy is the machine ID of the different admitted machine that
+	// has the hostname of a signed registration, or empty.
+	HostnameHeldBy string `json:"hostname_held_by,omitempty"`
 }
 
 // NodeDiskResponse represents the response for node.disk.get operations.

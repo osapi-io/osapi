@@ -666,7 +666,14 @@ func (suite *SubjectsPublicTestSuite) TestRecipients() {
 			Labels:    map[string]string{"group": "web"},
 			State:     types.AgentCordoned,
 		},
-		{MachineID: "m-db", Hostname: "db-01", Labels: map[string]string{"group": "db"}},
+		{
+			MachineID: "m-db", Hostname: "db-01", Verified: true,
+			Labels: map[string]string{"group": "db"},
+		},
+		// A host that a person renamed to the hostname, and to the machine ID,
+		// of a different machine: its registration is not verified.
+		{MachineID: "m-host", Hostname: "web-02", State: types.AgentCordoned},
+		{MachineID: "m-id", Hostname: "m-db", State: types.AgentCordoned},
 	}
 	tests := []struct {
 		name     string
@@ -694,6 +701,12 @@ func (suite *SubjectsPublicTestSuite) TestRecipients() {
 			target:   "web-02",
 			resolved: "m-web2",
 			want:     []string{"m-web2"},
+		},
+		{
+			name:     "when the target is a machine ID, it is not a host with that name",
+			target:   "m-db",
+			resolved: "m-db",
+			want:     []string{"m-db"},
 		},
 		{
 			name:     "when the target is a hostname that did not resolve, it is that agent",

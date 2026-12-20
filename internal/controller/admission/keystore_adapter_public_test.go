@@ -35,6 +35,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -110,6 +111,40 @@ func (s *KeyStoreAdapterPublicTestSuite) TestRenameAgentKey() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *KeyStoreAdapterPublicTestSuite) TestRefuseHeldHostname() {
+	tests := []struct {
+		name      string
+		machineID string
+		wantErr   error
+	}{
+		{
+			name:      "when a different admitted machine has the hostname, it is ErrHostnameHeld",
+			machineID: "machine-002",
+			wantErr:   job.ErrHostnameHeld,
+		},
+		{
+			name:      "when the machine has the hostname itself, it is no error",
+			machineID: "machine-001",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+			entry.EXPECT().Value().
+				Return([]byte(`{"machine_id":"machine-001","hostname":"web-01"}`)).AnyTimes()
+			s.mockKV.EXPECT().KVKeys(gomock.Any(), "enrollment").
+				Return([]string{"accepted.machine-001"}, nil)
+			s.mockKV.EXPECT().KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+				Return(entry, nil).AnyTimes()
+
+			err := s.watcher.KeyStore().RefuseHeldHostname(s.ctx, tc.machineID, "web-01")
+
+			s.ErrorIs(err, tc.wantErr)
+		})
 	}
 }
 

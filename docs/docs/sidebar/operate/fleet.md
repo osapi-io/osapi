@@ -92,8 +92,18 @@ osapi client node hostname update --target web-01 --name web-02
 ```
 
 The machine ID and the key are the identity of the host, and the hostname
-follows them. The host stays admitted and keeps its timeline. The controller
-refuses a hostname that a different admitted host has.
+follows them. The host stays admitted and keeps its timeline. A name is for one
+host. The controller refuses a name that is the hostname or the machine ID of a
+different admitted host, online or offline, and a target that is more than one
+host. The error names the host that holds the name.
+
+When a person renamed a host by hand to a name that a different host holds, use
+its machine ID as the target, and rename it again:
+
+```bash
+osapi client agent list
+osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
+```
 
 ## Upgrade the fleet
 

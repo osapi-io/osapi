@@ -118,6 +118,13 @@ type step struct {
 	start string
 	join  string
 	stop  string
+	// machine joins a second machine to the fixture through its API, with
+	// the token of join: the machine ID, with hostname. No agent of it runs,
+	// so it is admitted and offline. A refused join exits with 1.
+	machine string
+	// hostname is the hostname of machine, or with start the agent.hostname
+	// of the agent, as after a person renamed its host.
+	hostname string
 	// kill stops the fixture's agent with that name with SIGKILL, so it
 	// acks nothing that it runs.
 	kill string
@@ -159,8 +166,8 @@ type step struct {
 // check is a relation of the values at a JSON path of a step's output.
 //
 // A path is fields by dots: results[0].status, items[*].fingerprint, and
-// items[state=Ready].hostname, the items whose state is Ready. "" is the
-// whole output, "!stderr" the error output, and "!all" both.
+// items[state=Ready].hostname, the items whose state is Ready;
+// items[state!=Ready] are the others. "" is the whole output, "!stderr" the error output, and "!all" both.
 //
 // ==, !=, prefix, nonempty, empty and p256 hold for each value at the path,
 // and the path must have one. has and lacks are that the values include
@@ -212,8 +219,9 @@ func values(
 			case sel == "*":
 				next = append(next, list...)
 			case isFilter:
+				k, not := strings.CutSuffix(k, "!")
 				for _, item := range list {
-					if m, ok := item.(map[string]any); ok && text(nested(m, k)) == want {
+					if m, ok := item.(map[string]any); ok && (text(nested(m, k)) == want) != not {
 						next = append(next, item)
 					}
 				}
@@ -582,12 +590,13 @@ func (s *ScenarioTestSuite) checkStep(
 	kinds := 0
 	for _, set := range []bool{
 		len(st.cli) > 0, st.start != "", st.stop != "", st.kill != "", st.logs != "", len(st.exec) > 0,
+		st.machine != "",
 	} {
 		if set {
 			kinds++
 		}
 	}
-	s.T().Logf("%s: %s: a step is one of cli, start, stop, kill, logs and exec",
+	s.T().Logf("%s: %s: a step is one of cli, start, stop, kill, logs, exec and machine",
 		sc.name,
 		st.name)
 	s.Equal(
@@ -615,7 +624,7 @@ func (s *ScenarioTestSuite) checkStep(
 		s.Equal(onFixture, st.on)
 	}
 	if st.on == onFixture || st.on == onFixtureHost || st.start != "" || st.stop != "" ||
-		st.kill != "" || st.logs != "" {
+		st.kill != "" || st.logs != "" || st.machine != "" {
 		s.T().Logf("%s: %s: a fixture step in a scenario with no fixture", sc.name, st.name)
 		s.True(sc.fixture)
 	}
@@ -670,7 +679,8 @@ func unknownPlaceholders(
 		}
 	}
 	known(
-		append(append(append([]string{}, st.cli...), st.exec...), st.keyDir, st.join, st.stdin)...)
+		append(append(append([]string{}, st.cli...), st.exec...),
+			st.keyDir, st.join, st.stdin, st.machine, st.hostname)...)
 	for _, path := range st.capture {
 		known(path)
 	}
@@ -867,6 +877,11 @@ func (s *ScenarioTestSuite) TestChecks() {
 			name: "a filter, a value with a dot",
 			path: "items[state=Ready].hostname",
 			c:    check{op: "==", want: "a.local"},
+		},
+		{
+			name: "a filter for the items that do not have the value",
+			path: "items[state!=Ready].hostname",
+			c:    check{op: "lacks", want: "a.local"},
 		},
 		{
 			name: "a filter on a field of a field",

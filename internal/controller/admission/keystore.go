@@ -26,10 +26,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/nats-io/nats.go/jetstream"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
@@ -74,12 +76,23 @@ func acceptedKey(
 // recomputed from the key rather than copied from the request, because the
 // request's fingerprint is self-reported.
 //
+// A name that a different admitted machine has is a job.HostnameHeldError,
+// and nothing is stored.
+//
 // Called only from the acceptance path.
 func (w *Watcher) recordAgentKey(
 	ctx context.Context,
 	pending PendingAgent,
 	joinToken string,
 ) error {
+	// A target can name the machine by its hostname and by its machine ID, so
+	// neither may be a name of a different machine.
+	if err := w.refuseHeldName(
+		ctx, pending.MachineID, pending.Hostname, pending.MachineID,
+	); err != nil {
+		return err
+	}
+
 	record := AcceptedAgent{
 		JoinToken:     joinToken,
 		JoinLabels:    pending.JoinLabels,
@@ -185,7 +198,7 @@ func (w *Watcher) RenameAgentKey(
 	// A different admitted machine keeps its name, also when it is offline.
 	// Jobs and sealed secrets go to a hostname, so an agent that takes the
 	// name of a different machine takes its work.
-	if err := w.refuseHeldHostname(ctx, machineID, hostname); err != nil {
+	if err := w.refuseHeldName(ctx, machineID, hostname); err != nil {
 		return err
 	}
 	renamed := *record
@@ -209,13 +222,18 @@ func (w *Watcher) RenameAgentKey(
 	return nil
 }
 
-// refuseHeldHostname is ErrHostnameHeld when an admitted machine other than
-// machineID has hostname. A store that cannot be read is an error, so that
-// no rename takes a name that it did not check.
-func (w *Watcher) refuseHeldHostname(
+// refuseHeldName is a job.HostnameHeldError when one of names is the hostname
+// or the machine ID of an admitted machine other than machineID. A store that
+// cannot be read is an error, so that no machine takes a name that was not
+// checked.
+//
+// shortcut: the check and the write after it are two steps. When two machines
+// must be able to ask for one free name at the same time, make a record of
+// each name with a KV create.
+func (w *Watcher) refuseHeldName(
 	ctx context.Context,
 	machineID string,
-	hostname string,
+	names ...string,
 ) error {
 	keys, err := w.enrollmentKV.KVKeys(ctx, w.enrollmentBucket)
 	if err != nil {
@@ -226,16 +244,19 @@ func (w *Watcher) refuseHeldHostname(
 		if !ok || other == machineID {
 			continue
 		}
+		if slices.Contains(names, other) {
+			return &job.HostnameHeldError{Hostname: other, MachineID: other}
+		}
 		r, err := w.LookupAgentKey(ctx, other)
+		if errors.Is(err, ErrAgentKeyNotFound) {
+			// Deleted since the list: it holds no name.
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("read admitted machine %s: %w", other, err)
 		}
-		if r.Hostname == hostname {
-			return fmt.Errorf(
-				"%w: %s is the hostname of %s; to give the name to this machine, "+
-					"delete that one first: osapi client admission delete --machine-id %s",
-				ErrHostnameHeld, hostname, other, other,
-			)
+		if slices.Contains(names, r.Hostname) {
+			return &job.HostnameHeldError{Hostname: r.Hostname, MachineID: other}
 		}
 	}
 

@@ -21,6 +21,8 @@
 package hostname_test
 
 import (
+	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -28,6 +30,8 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
+	"github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 type BehaviorPublicTestSuite struct {
@@ -44,6 +48,19 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 			validateFunc: func() {
 				s.Same(hostname.Behavior, behavior.Lookup("hostname"))
 				s.Empty(behavior.ValidateBehavior(hostname.Behavior))
+			},
+		},
+		{
+			// The job client checks the name before it makes the job.
+			name: "the API answers 409 to an update with a name of a different machine",
+			validateFunc: func() {
+				var codes []int
+				for _, e := range gen.Group.Method("update").Mapped() {
+					if errors.Is(&job.HostnameHeldError{}, e.Err) {
+						codes = append(codes, e.Code)
+					}
+				}
+				s.Equal([]int{http.StatusConflict}, codes)
 			},
 		},
 	}

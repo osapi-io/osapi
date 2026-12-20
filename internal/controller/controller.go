@@ -330,6 +330,8 @@ func registerTargetValidator(
 					State:     a.State,
 					Labels:    a.Labels,
 					Verified:  a.Verified,
+					Signed:    a.Signed,
+					HeldBy:    a.HostnameHeldBy,
 				})
 			}
 			return targets, nil

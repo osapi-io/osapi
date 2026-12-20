@@ -361,6 +361,45 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			wantErr: func(err error) { s.Equal(job.ErrStoreFull, err) },
 		},
 		{
+			name:   "when a different machine has the name of a rename, the error names it",
+			method: "set",
+			target: "server1",
+			setup: func() {
+				s.jobs.EXPECT().
+					Modify(gomock.Any(), "server1", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("", nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+			},
+			wantErr: func(err error) {
+				s.ErrorIs(err, job.ErrHostnameHeld)
+				s.ErrorContains(err, "web-01 is a name of machine m-2")
+			},
+		},
+		{
+			name:   "when a different machine has the name, a broadcast names it too",
+			method: "set",
+			target: "group:web",
+			setup: func() {
+				s.jobs.EXPECT().
+					ModifyBroadcast(gomock.Any(), "group:web", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("", nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+			},
+			wantErr: func(err error) { s.ErrorIs(err, job.ErrHostnameHeld) },
+		},
+		{
+			name:   "when a rename is of more than one host, it is ErrInvalid",
+			method: "set",
+			target: "_all",
+			setup: func() {
+				s.jobs.EXPECT().
+					ModifyBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("", nil, fmt.Errorf("%w: target _all is 2 hosts", job.ErrInvalid))
+			},
+			wantErr: func(err error) {
+				s.ErrorIs(err, dispatch.ErrInvalid)
+				s.EqualError(err, "invalid input: target _all is 2 hosts")
+			},
+		},
+		{
 			name:   "when the host does not have it, it is ErrNotFound",
 			method: "get",
 			target: "server1",

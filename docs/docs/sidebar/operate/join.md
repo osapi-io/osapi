@@ -71,6 +71,12 @@ At its first start, the agent:
 Then it takes jobs. A join that fails, such as with an expired token, stops the
 agent with the reason.
 
+A name is for one host. The controller refuses a join with a hostname that a
+different admitted host has, online or offline, and the token keeps its use. The
+error names the host that holds the name. Give the new host a different
+hostname, or delete the admission of the old host. A host that joins again with
+its own machine ID keeps its name.
+
 ### What the host keeps
 
 The join string is used one time. After the join, the agent keeps what it needs

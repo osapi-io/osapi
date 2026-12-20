@@ -32,6 +32,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	admissionMocks "github.com/osapi-io/osapi/internal/controller/admission/mocks"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -41,7 +42,10 @@ import (
 // whose ID is t1, and counts each use in calls. Release records each ID
 // that it gets back in released, and fails with releaseErr.
 type tokensOf struct {
-	err        error
+	err error
+	// spent fails each use, not the check before it: a different join took
+	// the last use between the two.
+	spent      bool
 	released   *[]string
 	releaseErr error
 	calls      *int
@@ -61,24 +65,28 @@ func (t tokensOf) mock(
 			return t.releaseErr
 		},
 	).AnyTimes()
+	check := func(_ context.Context, token string) (jointoken.Token, error) {
+		id, ok := jointoken.ID(token)
+		switch {
+		case t.err != nil:
+			return jointoken.Token{}, t.err
+		case !ok || id != "t1" || t.calls == nil && token != "osapi_jt_t1.secret":
+			return jointoken.Token{}, jointoken.ErrInvalid
+		}
+
+		return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
+	}
+	m.EXPECT().Check(gomock.Any(), gomock.Any()).DoAndReturn(check).AnyTimes()
 	m.EXPECT().Consume(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, token string) (jointoken.Token, error) {
+		func(ctx context.Context, token string) (jointoken.Token, error) {
 			if t.calls != nil {
 				*t.calls++
-				if id, ok := jointoken.ID(token); !ok || id != "t1" {
-					return jointoken.Token{}, jointoken.ErrInvalid
-				}
-
-				return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
 			}
-			if t.err != nil {
-				return jointoken.Token{}, t.err
-			}
-			if token != "osapi_jt_t1.secret" {
-				return jointoken.Token{}, jointoken.ErrInvalid
+			if t.spent {
+				return jointoken.Token{}, jointoken.ErrUsed
 			}
 
-			return jointoken.Token{ID: "t1", Labels: map[string]string{"group": "web"}}, nil
+			return check(ctx, token)
 		},
 	).AnyTimes()
 
@@ -251,6 +259,85 @@ func (s *StorePublicTestSuite) TestJoin() {
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.ErrorIs(err, jointoken.ErrExpired)
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+	})
+
+	// m-1 asks to join as web-01. The admitted machine m-2 has no
+	// registration here: a machine keeps its name while it is offline.
+	heldTests := []struct {
+		name    string
+		id      string
+		host    string
+		token   string
+		wantErr error
+		want    string
+		uses    int
+	}{
+		{
+			name:    "when a different admitted machine has the hostname, the join is refused with no use",
+			id:      "m-2",
+			host:    "web-01",
+			token:   "osapi_jt_t1.c2VjcmV0",
+			wantErr: job.ErrHostnameHeld,
+			want:    "web-01 is a name of machine m-2",
+		},
+		{
+			name:    "when the hostname is the machine ID of an admitted machine, the join is refused with no use",
+			id:      "web-01",
+			host:    "app-01",
+			token:   "osapi_jt_t1.c2VjcmV0",
+			wantErr: job.ErrHostnameHeld,
+			want:    "web-01 is a name of machine web-01",
+		},
+		{
+			name:    "when the machine ID is the hostname of an admitted machine, the join is refused with no use",
+			id:      "m-2",
+			host:    "m-1",
+			token:   "osapi_jt_t1.c2VjcmV0",
+			wantErr: job.ErrHostnameHeld,
+			want:    "m-1 is a name of machine m-2",
+		},
+		{
+			name:    "when the token does not admit, its error does not tell which machine has the name",
+			id:      "m-2",
+			host:    "web-01",
+			token:   "osapi_jt_t9.c2VjcmV0",
+			wantErr: jointoken.ErrInvalid,
+			want:    jointoken.ErrInvalid.Error(),
+		},
+		{
+			name: "when no admitted machine has a name of the machine, the join takes a use",
+			id:   "m-2", host: "web-02", token: "osapi_jt_t1.c2VjcmV0", uses: 1,
+		},
+	}
+	for _, tt := range heldTests {
+		s.Run(tt.name, func() {
+			calls := 0
+			s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
+			s.put(admission.AcceptedKVPrefix+tt.id,
+				admission.AcceptedAgent{MachineID: tt.id, Hostname: tt.host})
+
+			_, err := s.watcher.Join(context.Background(), joinRequest(tt.token))
+
+			s.Equal(tt.uses, calls)
+			if tt.wantErr == nil {
+				s.Require().NoError(err)
+				s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+
+				return
+			}
+			s.ErrorIs(err, tt.wantErr)
+			s.ErrorContains(err, tt.want)
+			s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+		})
+	}
+
+	s.Run("when a different join takes the last use, nothing is admitted", func() {
+		s.watcher.SetJoinTokens(tokensOf{spent: true}.mock(gomock.NewController(s.T())))
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+		s.ErrorIs(err, jointoken.ErrUsed)
 		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 

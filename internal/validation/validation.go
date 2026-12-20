@@ -555,12 +555,21 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 			)
 		}
 
-		if t, ok := UnverifiedTarget(ctx, target); ok {
+		if a, ok := UnverifiedTarget(ctx, target); ok {
+			if a.HeldBy != "" {
+				return fmt.Sprintf(
+					"the name %q is held by machine %s, so no work for it goes to machine %s, "+
+						"which reports it too; target that machine by its machine ID to rename it: "+
+						"osapi client node hostname update --target %s --name <name>",
+					a.Hostname, a.HeldBy, a.MachineID, a.MachineID,
+				)
+			}
+
 			return fmt.Sprintf(
 				"agent %q is registered, but its registration is not signed by the key that "+
 					"the controller admitted, so no work goes to it; its condition KeyMismatch "+
 					"says why: osapi client agent get --hostname %s",
-				t, t,
+				a.Hostname, a.Hostname,
 			)
 		}
 

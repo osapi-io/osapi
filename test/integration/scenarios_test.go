@@ -49,6 +49,8 @@ func scenarios() []scenario {
 
 	out = append(out, revocationScenarios()...)
 
+	out = append(out, hostnameScenarios()...)
+
 	out = append(out, liveWriteScenarios()...)
 
 	return append(out, pendingScenarios()...)
@@ -400,6 +402,209 @@ func revocationScenarios() []scenario {
 				admission("rejected"),
 				{name: "stop the rejected agent", stop: "rejected"},
 			},
+		},
+	}
+}
+
+// renameRefused is a step that renames target to name where on says: the
+// controller must refuse it, with want in its error.
+func renameRefused(
+	what string,
+	on on,
+	target string,
+	name string,
+	want string,
+) step {
+	return step{
+		name: what, on: on, fails: true,
+		cli: []string{
+			"client", "node", "hostname", "update", "--target", target, "--name", name, "--json",
+		},
+		checks: []check{{path: "!all", op: "contains", want: want}},
+	}
+}
+
+// hostnameScenarios: a name is for one machine. The first has a second
+// machine, admitted and offline, on a fixture, so it runs on CI's one runner.
+// The second needs two agents, as the lab has. Neither renames a host: each
+// rename is refused. Each name has the run's stamp, or is a machine ID, so two
+// runs on one controller do not change what the other reads.
+func hostnameScenarios() []scenario {
+	const held, holder = "osapi-held-{stamp}", "osapi-holder-{stamp}"
+	const heldBy = "is a name of machine " + holder
+	hostnameOf := func(what string, on on, target string, name string, wait time.Duration) step {
+		return step{
+			name: what, on: on, wait: wait, pause: time.Second,
+			cli:    []string{"client", "node", "hostname", "get", "--target", target, "--json"},
+			checks: []check{{path: "results[0].name", op: "==", want: name}},
+		}
+	}
+
+	return []scenario{
+		{
+			name: "a name of an offline machine is refused to each other machine", writeOp: "JOIN",
+			fixture: true,
+			steps: []step{
+				joinToken("join", "--uses", "3", "--expires", "10m"),
+				{
+					name:    "join a machine that has the name, and does not run",
+					machine: holder, hostname: held, join: "{join}",
+				},
+				{
+					name:   "start the agent of the host",
+					start:  "agent",
+					keyDir: "{dir:host}",
+					join:   "{join}",
+				},
+				ready("the host joins"),
+				{
+					name: "read the name of the host",
+					on:   onFixture,
+					cli: []string{
+						"client",
+						"node",
+						"hostname",
+						"get",
+						"--target",
+						"{host}",
+						"--json",
+					},
+					checks:  []check{{path: "results[0].name", op: "nonempty"}},
+					capture: map[string]string{"name": "results[0].name"},
+				},
+				renameRefused(
+					"the host does not take the name",
+					onFixture,
+					"{host}",
+					held,
+					held+" "+heldBy,
+				),
+				renameRefused("nor by its machine ID", onFixture, "{mid}", held, held+" "+heldBy),
+				renameRefused(
+					"nor the machine ID as its name",
+					onFixture,
+					"{host}",
+					holder,
+					holder+" "+heldBy,
+				),
+				hostnameOf(
+					"the host has its own name, and takes a job",
+					onFixture,
+					"{host}",
+					"{name}",
+					0,
+				),
+				{
+					name: "the host takes its own name", on: onFixture,
+					cli: []string{
+						"client", "node", "hostname", "update",
+						"--target", "{host}", "--name", "{name}", "--json",
+					},
+					checks: []check{{path: "results[0].changed", op: "absent", want: "true"}},
+				},
+				{
+					name:    "a join with the name is refused",
+					machine: "osapi-third-{stamp}", hostname: held, join: "{join}", fails: true,
+					checks: []check{{path: "!all", op: "contains", want: held + " " + heldBy}},
+				},
+				{
+					name:    "a join with the machine ID as its name is refused",
+					machine: "osapi-third-{stamp}", hostname: holder, join: "{join}", fails: true,
+					checks: []check{{path: "!all", op: "contains", want: holder + " " + heldBy}},
+				},
+				{
+					name: "the refused joins took no use of the token", on: onFixture,
+					cli:    []string{"controller", "join", "token", "list", "--json"},
+					checks: []check{{path: "items[id={joinID}].uses_left", op: "==", want: "1"}},
+				},
+				// The agent reports the name, as after a person renamed the host.
+				{name: "stop the agent", stop: "agent"},
+				{
+					name:  "start the agent with the name, as after a rename by hand",
+					start: "renamed", keyDir: "{dir:host}", hostname: held,
+				},
+				{
+					name: "the agent reports the name", on: onFixture,
+					wait: 60 * time.Second, pause: time.Second,
+					cli: []string{"client", "agent", "list", "--json"},
+					checks: []check{
+						{path: "items[machine_id={mid}].hostname", op: "==", want: held},
+						{path: "items[machine_id={mid}].state", op: "==", want: "Ready"},
+					},
+				},
+				{
+					name: "a job for the name does not go to the host", on: onFixture, fails: true,
+					wait: 30 * time.Second, pause: time.Second,
+					cli: []string{"client", "node", "hostname", "get", "--target", held, "--json"},
+					checks: []check{
+						{path: "!all", op: "contains", want: "is held by machine " + holder},
+						{path: "!all", op: "contains", want: "goes to machine {mid}"},
+					},
+				},
+				{
+					name: "a drain of the name does not drain the host", on: onFixture, fails: true,
+					cli: []string{"client", "agent", "drain", "--hostname", held},
+					checks: []check{
+						{
+							path: "!all",
+							op:   "contains",
+							want: "machine " + holder + " holds the name",
+						},
+						{path: "!all", op: "contains", want: "machine {mid} reports it too"},
+					},
+				},
+				hostnameOf("a job for its machine ID reaches the host",
+					onFixture, "{mid}", "{name}", 30*time.Second),
+			},
+		},
+		{
+			name: "two hosts do not get one name", writeOp: "HOSTNAME",
+			steps: []step{
+				{
+					name:   "the controller has two agents",
+					cli:    []string{"client", "agent", "list", "--json"},
+					skipIf: &check{path: "items[1].machine_id", op: "empty"},
+				},
+				{
+					name:    "read the target",
+					cli:     []string{"client", "agent", "get", "--hostname", "{target}", "--json"},
+					capture: map[string]string{"mid": "machine_id"},
+				},
+				{
+					name: "read the name of the target",
+					cli: []string{
+						"client",
+						"node",
+						"hostname",
+						"get",
+						"--target",
+						"{mid}",
+						"--json",
+					},
+					checks:  []check{{path: "results[0].name", op: "nonempty"}},
+					capture: map[string]string{"name": "results[0].name"},
+				},
+				{
+					name:    "read a different machine",
+					cli:     []string{"client", "agent", "list", "--json"},
+					capture: map[string]string{"other": "items[machine_id!={mid}].machine_id"},
+				},
+				// The machine ID of the different machine, not its hostname: a
+				// run on that machine can rename it at the same time.
+				renameRefused("the target does not take a name of the different machine",
+					onSuite, "{mid}", "{other}", "is a name of machine {other}"),
+				renameRefused("_all does not take one name",
+					onSuite, "_all", "{name}", "a hostname names one host"),
+				hostnameOf("the target has its own name, and takes a job",
+					onSuite, "{mid}", "{name}", 0),
+			},
+			cleanup: []step{{
+				name: "give the target its own name",
+				cli: []string{
+					"client", "node", "hostname", "update",
+					"--target", "{mid}", "--name", "{name}", "--json",
+				},
+			}},
 		},
 	}
 }

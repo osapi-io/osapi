@@ -106,9 +106,10 @@ type response struct {
 // names, and returns the answer as Out, the method's response type. On one
 // host, a provider's behavior.ErrNotFound is a 404, its ErrNotManaged
 // and ErrNotInstalled are a 409, and its ErrInvalid is a 400, as the group
-// maps them; on a broadcast each
-// host's row says it. A job that cannot be sent is a 500 that does not tell
-// its cause.
+// maps them; on a broadcast each host's row says it. A rename to a name of a
+// different machine is job.ErrHostnameHeld, and one of more than one host is
+// ErrInvalid: the job client makes no job. A job that cannot be sent is a 500
+// that does not tell its cause.
 func Run[Out any](
 	ctx context.Context,
 	d Deps,
@@ -153,6 +154,10 @@ func Run[Out any](
 		case errors.Is(err, job.ErrStoreFull):
 			// The cause is in the controller's log; the caller gets 503.
 			return out, job.ErrStoreFull
+		case errors.Is(err, job.ErrHostnameHeld):
+			return out, err
+		case errors.Is(err, job.ErrInvalid):
+			return out, endpoint.Errorf(ErrInvalid, "%s", err)
 		case err != nil:
 			return out, endpoint.Internal("the job could not be sent", err)
 		}
@@ -172,6 +177,8 @@ func Run[Out any](
 		switch {
 		case errors.Is(err, job.ErrStoreFull):
 			return out, job.ErrStoreFull
+		case errors.Is(err, job.ErrHostnameHeld):
+			return out, err
 		case errors.Is(err, job.ErrNotFound):
 			return out, fmt.Errorf("%w: %s", behavior.ErrNotFound, err)
 		case errors.Is(err, job.ErrNotManaged):
