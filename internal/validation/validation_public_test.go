@@ -509,6 +509,56 @@ func (s *ValidationPublicTestSuite) TestEnum() {
 	}
 }
 
+// pair is a list whose type says what is wrong with it.
+type pair []string
+
+// Problem is why p is not a pair, or "".
+func (p pair) Problem() string {
+	if len(p) != 2 {
+		return "it is not a pair"
+	}
+
+	return ""
+}
+
+// TestNoProblem: the no_problem rule is the Problem of the field's type, and
+// the error has its text.
+func (s *ValidationPublicTestSuite) TestNoProblem() {
+	tests := []struct {
+		name         string
+		field        any
+		validateFunc func(msg string, ok bool)
+	}{
+		{
+			name:         "when the type finds no problem, it is taken",
+			field:        pair{"a", "b"},
+			validateFunc: func(_ string, ok bool) { s.True(ok) },
+		},
+		{
+			name:  "when the type finds a problem, the error has it",
+			field: pair{"a"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "it is not a pair (rule no_problem)")
+			},
+		},
+		{
+			name:  "when the type has no Problem, it is refused",
+			field: []string{"a", "b"},
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, "its type has no Problem")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(validation.Var(s.T().Context(), tc.field, "no_problem"))
+		})
+	}
+}
+
 func (s *ValidationPublicTestSuite) TestAlphanumOrFact() {
 	tests := []struct {
 		name         string

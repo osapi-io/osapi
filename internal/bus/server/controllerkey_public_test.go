@@ -145,6 +145,22 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 			wantNext: true,
 		},
 		{
+			name: "when the server has an old key, the next pass takes the key that apply copies",
+			before: func(keyDir string) {
+				s.Require().NoError(os.WriteFile(
+					config.NATSControllerKey(keyDir), keyPEM(next), 0o644))
+			},
+			after: func(keyDir string) {
+				s.Eventually(func() bool {
+					_, err := os.Stat(config.NATSControllerKey(keyDir) + ".trusted")
+					return err == nil
+				}, 5*time.Second, 20*time.Millisecond)
+				s.Require().NoError(os.WriteFile(
+					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
+			},
+			wantNext: true,
+		},
+		{
 			name: "when the server has no key of the controller, it keeps no key",
 		},
 		{

@@ -117,7 +117,7 @@ type File struct {
 	// SSH is how the command reaches each host.
 	SSH SSH `yaml:"ssh"`
 	// Hosts are the hosts of the cluster.
-	Hosts []Host `yaml:"hosts" validate:"required,min=1,dive"`
+	Hosts Hosts `yaml:"hosts" validate:"required,min=1,no_problem,dive"`
 	// Tracing is where each new component sends its traces, with the keys of
 	// telemetry.tracing of the config of a component. None sends none.
 	Tracing *Tracing `yaml:"tracing"`
@@ -171,6 +171,9 @@ type TracingTLS struct {
 	ServerName string `yaml:"server_name" validate:"omitempty,max=255"`
 	CAFile     string `yaml:"ca_file"     validate:"omitempty,startswith=/,max=4096"`
 }
+
+// Hosts are the hosts of a cluster file.
+type Hosts []Host
 
 // Host is one host of a cluster file: its address, a host or host:port,
 // the components that it runs, its labels, and the behaviors that the root

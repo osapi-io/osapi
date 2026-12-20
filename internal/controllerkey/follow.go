@@ -83,18 +83,71 @@ type Follower struct {
 	Now func() time.Time
 }
 
-// Load reads the current key from CurrentFile, when the follower has none,
-// then the next key, as LoadNext does. A missing file is no key.
-func (f Follower) Load() error {
-	if len(f.Keys.ControllerPublicKey()) == 0 {
-		key, ok, err := f.read(f.CurrentFile)
-		if err != nil || !ok {
-			return err
+// Load takes the key in CurrentFile when the process has another one or none,
+// as osapi install and osapi cluster apply write the file, then the next key,
+// as LoadNext does. A missing file is no key.
+func (f Follower) Load(
+	ctx context.Context,
+) error {
+	key, ok, err := f.read(f.CurrentFile)
+	if err != nil || !ok {
+		return err
+	}
+	if !bytes.Equal(key, f.Keys.ControllerPublicKey()) {
+		if err := f.trust(ctx, key); err != nil {
+			return fmt.Errorf("keep the trust of the controller key: %w", err)
 		}
 		f.Keys.SetControllerPublicKey(key)
 	}
 
 	return f.LoadNext()
+}
+
+// trust writes the audit entry controller_key.trust of key, with its
+// fingerprint and never the key, one time for each key: a process that
+// starts again has trustedFile, and writes none.
+func (f Follower) trust(
+	ctx context.Context,
+	key ed25519.PublicKey,
+) error {
+	fingerprint := pki.FingerprintOf(key)
+	if f.trusted() == fingerprint {
+		return nil
+	}
+	if err := f.Pending.Rewrite(ctx, "controller_key.trust", f.trustedFile(),
+		audit.Fingerprint([]byte(fingerprint)), "controller_key.trust", "controller-key",
+		"file="+f.CurrentFile+" key="+fingerprint,
+		func(ctx context.Context) error {
+			return f.keepTrusted(ctx, key)
+		},
+	); err != nil {
+		return err
+	}
+	f.Pending.Send(ctx, f.Audit)
+
+	return nil
+}
+
+// trustedFile is the file of the fingerprint of the last key of CurrentFile
+// that has an audit entry, beside CurrentFile.
+func (f Follower) trustedFile() string {
+	return f.CurrentFile + ".trusted"
+}
+
+// trusted is the fingerprint in trustedFile, or nothing.
+func (f Follower) trusted() string {
+	//nolint:errcheck // no file is no key with an entry: the trust writes one
+	data, _ := avfs.ReadFile(f.FS, f.trustedFile())
+
+	return string(data)
+}
+
+// keepTrusted keeps key as the last one of CurrentFile that has an entry.
+func (f Follower) keepTrusted(
+	ctx context.Context,
+	key ed25519.PublicKey,
+) error {
+	return atomicfile.Write(ctx, f.FS, f.trustedFile(), []byte(pki.FingerprintOf(key)), f.Mode)
 }
 
 // LoadNext reads the next key from NextFile, which an earlier run kept
@@ -265,6 +318,15 @@ func (f Follower) switchTo(
 	if err := f.change(ctx, "controller_key.switch", f.CurrentFile,
 		audit.Fingerprint(PEM(next)),
 		func(ctx context.Context) error {
+			// The switch has its own entry, so the next start writes none for
+			// next. An agent, which does not read its file again, has no
+			// trustedFile.
+			if f.trusted() != "" {
+				if err := f.keepTrusted(ctx, next); err != nil {
+					return err
+				}
+			}
+
 			return Write(ctx, f.FS, f.CurrentFile, next, f.Mode)
 		},
 	); err != nil {

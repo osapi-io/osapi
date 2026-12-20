@@ -53,15 +53,21 @@ var Group = command.Register(command.Define(
 			"not verify this binary or a path of binaries. The output has the source\n"+
 			"of the binary of each platform, and whether the run verified it. A host\n"+
 			"whose binary has the SHA-256 of checksums.txt needs no download of it,\n"+
-			"and a run downloads the binary of each platform once. On the host of\n"+
-			"the controller, a new\n"+
-			"build first signs the permissions of the roles of NATS again, with\n"+
-			"osapi nats auth operator update, so a new subject or bucket of the\n"+
-			"build is not refused. Then it runs osapi install --url, and makes an\n"+
-			"admin token. A second run keeps the token of osapi.yaml in the\n"+
-			"directory of the cluster file, when it is an admin token for the URL\n"+
-			"that lives for 30 days more, and the controller accepts it. On each\n"+
-			"other host it\n"+
+			"and a run downloads the binary of each platform once. Then it runs osapi\n"+
+			"install --url on the host of NATS and the controller, and makes an admin\n"+
+			"token. A second run keeps the token of osapi.yaml in the directory of\n"+
+			"the cluster file, when it is an admin token for the URL that lives for\n"+
+			"30 days more, and the controller accepts it. A new\n"+
+			"build restarts NATS, which signs the permissions of its roles again, so\n"+
+			"a new subject or bucket is not refused. The two roles can also be on two\n"+
+			"hosts. It then runs osapi install --nats on the one, copies the\n"+
+			"credentials and the certificate that NATS made to the other on the\n"+
+			"standard input of the session, runs osapi install --controller there,\n"+
+			"and copies the public key of the controller to the host of NATS. Each\n"+
+			"host must reach port 4222 of the host of NATS, at its address in the\n"+
+			"file. Neither role moves to a different host later: the run refuses it\n"+
+			"before it changes a host, and so it refuses a new address of a NATS that\n"+
+			"has a host of its own. On each other host it\n"+
 			"runs osapi install --agent with a join token of one use, with the\n"+
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+
@@ -137,9 +143,10 @@ var Group = command.Register(command.Define(
 		Short("Remove osapi from each host of a cluster file").
 		Long("Run this on your computer, with the cluster file of osapi cluster\n"+
 			"apply. It connects to each host over SSH, as apply does, and runs\n"+
-			"osapi uninstall --purge: the agents first, and the host of the\n"+
-			"controller last. Each host is then new to osapi: its units, its\n"+
-			"configs and /var/lib/osapi are gone, but not its users and its groups.\n"+
+			"osapi uninstall --purge: the agents first, then the host of the\n"+
+			"controller, and that of NATS last. Each host is then new to osapi: its\n"+
+			"units, its configs and /var/lib/osapi are gone, but not its users and\n"+
+			"its groups.\n"+
 			"It needs no controller. A host with no osapi is skipped. A host with\n"+
 			"remove: true that does not answer is unreachable, with the error, and\n"+
 			"the run continues. To join an\n"+

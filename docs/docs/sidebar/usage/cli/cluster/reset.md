@@ -4,12 +4,12 @@ Remove osapi from each host of a cluster file.
 
 Run this on your computer, with the cluster file of osapi cluster apply. It
 connects to each host over SSH, as apply does, and runs osapi uninstall --purge:
-the agents first, and the host of the controller last. Each host is then new to
-osapi: its units, its configs and /var/lib/osapi are gone, but not its users and
-its groups. It needs no controller. A host with no osapi is skipped. A host with
-remove: true that does not answer is unreachable, with the error, and the run
-continues. To join an agent of the host to a different controller again, delete
-its admission there.
+the agents first, then the host of the controller, and that of NATS last. Each
+host is then new to osapi: its units, its configs and /var/lib/osapi are gone,
+but not its users and its groups. It needs no controller. A host with no osapi
+is skipped. A host with remove: true that does not answer is unreachable, with
+the error, and the run continues. To join an agent of the host to a different
+controller again, delete its admission there.
 
 ```bash
 osapi cluster reset [flags]
