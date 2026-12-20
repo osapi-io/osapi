@@ -129,7 +129,7 @@ func freeHostname(
 		attribute.String("osapi.target", target),
 	)
 	refusal, err := (*lookup)(ctx, target, fl.Field().String())
-	if opspan.End(span, err) != nil {
+	if err := opspan.End(span, err); err != nil {
 		refusal = "the controller could not read the names of the admitted machines: try again"
 	}
 	if r, ok := ctx.Value(refusalKey{}).(*string); ok {

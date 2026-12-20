@@ -30,15 +30,26 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type HostnamePublicTestSuite struct {
 	suite.Suite
+
+	recorder *tracetest.SpanRecorder
+	previous trace.TracerProvider
 }
 
-func (s *HostnamePublicTestSuite) TearDownTest() {
+func (s *HostnamePublicTestSuite) SetupSubTest() {
+	s.previous = otel.GetTracerProvider()
+	s.recorder = tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
+}
+
+func (s *HostnamePublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
 	validation.RegisterHostnameValidator(nil)
 }
 
@@ -184,10 +195,6 @@ func (s *HostnamePublicTestSuite) TestHostnameLookupSpan() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			validation.RegisterHostnameValidator(tc.lookup)
-			recorder := tracetest.NewSpanRecorder()
-			previous := otel.GetTracerProvider()
-			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
-			defer otel.SetTracerProvider(previous)
 
 			ctx, request := otel.Tracer("test").Start(context.Background(), "request")
 			_, _ = validation.Struct(ctx, renameRequest{
@@ -195,7 +202,7 @@ func (s *HostnamePublicTestSuite) TestHostnameLookupSpan() {
 			})
 
 			var got []string
-			for _, sp := range recorder.Ended() {
+			for _, sp := range s.recorder.Ended() {
 				s.Equal(request.SpanContext().SpanID(), sp.Parent().SpanID())
 				s.Equal(tc.status, sp.Status().Code)
 				s.Equal(tc.detail, sp.Status().Description)
