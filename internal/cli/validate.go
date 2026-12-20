@@ -21,99 +21,23 @@
 package cli
 
 import (
-	"context"
 	"fmt"
-	"log/slog"
-	"os"
-	"strings"
+	"slices"
 
-	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
+	"github.com/osapi-io/osapi/internal/behavior"
 )
 
-// realPlatformFn is gohai's read, which ResetPlatformFn puts back.
-var realPlatformFn = platformFn
-
-// platformFn is the host's distribution and version, from gohai's platform
-// collector (injectable for testing).
-var platformFn = func() (*platform.Info, error) {
-	got, err := platform.New().Collect(context.Background(), nil)
-	info, _ := got.(*platform.Info)
-
-	return info, err
-}
-
-// OSFamily represents a supported OS family with its member distributions.
-type OSFamily struct {
-	// Name is the family name following Ansible conventions (e.g., "Debian", "RedHat").
-	Name string
-	// Distributions maps distribution names to their supported versions.
-	Distributions map[string][]string
-}
-
-// supportedFamilies defines the OS families and distributions OSAPI supports.
-var supportedFamilies = []OSFamily{
-	{
-		Name: "Debian",
-		Distributions: map[string][]string{
-			"debian": {"12", "13"},
-			"ubuntu": {"20.04", "22.04", "24.04", "26.04"},
-		},
-	},
-}
-
-// IsOSFamilySupported checks if the given distribution and version belong
-// to a supported OS family. Returns the family name and true if supported.
-func IsOSFamilySupported(
-	distro string,
-	version string,
-) (string, bool) {
-	distro = strings.ToLower(distro)
-
-	for _, family := range supportedFamilies {
-		versions, ok := family.Distributions[distro]
-		if !ok {
-			continue
-		}
-
-		for _, v := range versions {
-			if v == version || strings.HasPrefix(version, v+".") {
-				return family.Name, true
-			}
-		}
-	}
-
-	return "", false
-}
-
-// ValidateDistribution returns an error if the host is not in a supported OS
-// family. IGNORE_LINUX skips the check.
+// ValidateDistribution returns an error when the agent does not support the
+// host. platform is the family of the host, as gohai's family.Detect names it,
+// and the supported families are behavior.LinuxFamilies. A host with no family
+// has its own name there, such as nixos.
 func ValidateDistribution(
-	logger *slog.Logger,
+	platform string,
 ) error {
-	info, err := platformFn()
-	if err != nil {
-		return fmt.Errorf("get host info: %w", err)
-	}
-
-	if os.Getenv("IGNORE_LINUX") != "" {
+	families := behavior.LinuxFamilies()
+	if slices.Contains(families, behavior.PlatformName(platform)) {
 		return nil
 	}
 
-	family, supported := IsOSFamilySupported(info.Name, info.Version)
-	if !supported {
-		return fmt.Errorf(
-			"os family not supported: %s %s is not a supported distribution",
-			info.Name,
-			info.Version,
-		)
-	}
-
-	logger.Debug(
-		"os family detected",
-		slog.String("family", family),
-		slog.String("distro", info.Name),
-		slog.String("version", info.Version),
-	)
-
-	return nil
+	return fmt.Errorf("os family not supported: %q is not one of %v", platform, families)
 }

@@ -28,12 +28,16 @@ does. The platform is the `ID` of `/etc/os-release`, with a few IDs remapped
 | `debian` | ubuntu, debian, raspbian, linuxmint, cumulus, kali, pop          |
 | `rhel`   | redhat, centos, rocky, almalinux, oracle, scientific, and others |
 | `fedora` | fedora, and other RPM distributions that do not track RHEL       |
+| `suse`   | openSUSE, SLES, SLED, SLE Micro                                  |
 | `amazon` | Amazon Linux                                                     |
 
-gohai also names `suse`, `arch`, `gentoo`, `alpine` and others. A Linux host
-whose platform has no family gets its platform name, such as `nixos`. gohai also
-names `darwin` for macOS, but osapi runs on Linux only: the agent does not start
-on macOS.
+gohai also names `arch`, `gentoo`, `alpine` and others. A Linux host whose
+platform has no family gets its platform name, such as `nixos`. gohai also names
+`darwin` for macOS.
+
+The agent starts on a host of these families: `debian`, `suse`, `fedora` and
+`rhel`, in each version. On a different host, also on macOS, it stops with an
+error that names the family of the host.
 
 ## Provider selection
 
@@ -61,3 +65,5 @@ A family with no case gets the Linux provider. A
    distribution, and add or override only what differs.
 3. Add a `case` to each provider switch in `internal/agent/providers.go`, or
    `behavior.Platform(family.RHEL, ...)` to a behavior.
+4. Add the family to `LinuxFamilies` in `internal/behavior/platform.go`. The
+   agent starts only on a family of that list.

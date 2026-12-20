@@ -89,18 +89,12 @@ bootcmd:
 EOF
     else
         forward+=,hostfwd=tcp:127.0.0.1:8080-:8080
-        # Fedora and openSUSE have no OS family of their own in osapi, so the
-        # agent starts with IGNORE_LINUX, as in the lab. The image of openSUSE
-        # has /var/tmp/zypp.tmp with no SELinux label, and each package index
-        # that zypper downloads there keeps that, so the agent cannot read it.
+        # The image of openSUSE has /var/tmp/zypp.tmp with no SELinux label,
+        # and each package index that zypper downloads there keeps that, so
+        # the agent cannot read it.
         cat >> "$VM_DIR/user-data" <<EOF
 bootcmd:
   - rm -rf /var/tmp/zypp.tmp
-write_files:
-  - path: /etc/systemd/system/osapi-agent.service.d/ci.conf
-    content: |
-      [Service]
-      Environment=IGNORE_LINUX=1
 runcmd:
   - systemctl enable --now docker chronyd
 EOF

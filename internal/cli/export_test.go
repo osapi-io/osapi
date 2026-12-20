@@ -23,28 +23,7 @@ package cli
 import (
 	"io"
 	"os"
-
-	"github.com/osapi-io/gohai/pkg/gohai/collectors/platform"
 )
-
-// SetPlatformFn overrides how the host's platform is read, for testing.
-func SetPlatformFn(
-	fn func() (*platform.Info, error),
-) {
-	platformFn = fn
-}
-
-// ExportReadPlatform reads this host's platform with gohai, as the agent
-// does at start.
-func ExportReadPlatform() (*platform.Info, error) {
-	return realPlatformFn()
-}
-
-// ResetPlatformFn restores the gohai platform read, and keeps it so a
-// reset reads the real host again.
-func ResetPlatformFn() {
-	platformFn = realPlatformFn
-}
 
 // ExportStatusWeight exposes the private statusWeight function for testing.
 func ExportStatusWeight(

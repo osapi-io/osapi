@@ -65,6 +65,8 @@ func natsDeps() natsserver.Deps {
 }
 
 func agentDeps() agentcmd.Deps {
+	host := family.Detect()
+
 	return agentcmd.Deps{
 		Config:     appConfig,
 		ConfigFile: viper.ConfigFileUsed(),
@@ -73,10 +75,10 @@ func agentDeps() agentcmd.Deps {
 		Version:    appVersion(),
 		FS:         appFs,
 		Runner:     exec.New(logger),
-		Platform:   family.Detect(),
+		Platform:   host,
 		Audit:      localAudit,
 		Notify:     initsys.Notify,
-		CheckHost:  func() error { return cli.ValidateDistribution(logger) },
+		CheckHost:  func() error { return cli.ValidateDistribution(host) },
 		Tracer:     startTracer,
 		NewAgent: func(
 			ctx context.Context,
