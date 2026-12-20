@@ -53,6 +53,10 @@ own:
   has, the same, changes nothing; `update` changes the gateway or the metric of
   one; `delete` drops one, and the last one removes the file. osapi refuses a
   default route: set the gateway of the interface with the interface behavior.
+  It also refuses a gateway that is in no network of the interface, because the
+  host adds no route through it. The error names the gateway, the interface and
+  its networks. Give the interface an address in that network first. An IPv6
+  link-local gateway is valid on each interface.
 
 Each file name contains the interface name. Thus osapi refuses an interface name
 that starts with `dns-` or ends with `-routes`. Such a name would make the file

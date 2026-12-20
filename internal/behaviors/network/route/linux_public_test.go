@@ -23,17 +23,37 @@ package route_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	hostmocks "github.com/osapi-io/osapi/internal/behavior/host/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/netconfig"
 	netconfigmocks "github.com/osapi-io/osapi/internal/behaviors/network/netconfig/mocks"
 	"github.com/osapi-io/osapi/internal/behaviors/network/route"
 )
+
+// link is an eth0, as the host shows it and as osapi keeps it.
+type link struct {
+	// addrs and routes are what ip prints, and routesErr fails the second.
+	addrs     string
+	routes    string
+	routesErr error
+	// noLink is a host with no eth0, and noRead one whose interfaces do not
+	// read.
+	noLink bool
+	noRead bool
+	// config is the config that osapi keeps of eth0.
+	config *netconfig.Config
+	// writes is whether netconfig gets the write of the route.
+	writes bool
+}
 
 // LinuxPublicTestSuite covers what no example can: a container, a family
 // that netconfig does not write, a read of netconfig that fails, and the
@@ -82,7 +102,56 @@ func (s *LinuxPublicTestSuite) keeping(
 	return s.build(host.Host{}, nc), nc
 }
 
+// eth0 is a provider on a host with the eth0 of l.
+func (s *LinuxPublicTestSuite) eth0(
+	l link,
+) func() route.Provider {
+	return func() route.Provider {
+		ctrl := gomock.NewController(s.T())
+		fs := memfs.New()
+		dir := "/sys/class/net/eth0"
+		if l.noLink {
+			dir = "/sys/class/net/eth1"
+		}
+		s.Require().NoError(fs.MkdirAll(dir, 0o755))
+		if l.noRead {
+			s.Require().NoError(fs.Mkdir(dir+"/ifindex", 0o755))
+		} else {
+			s.Require().NoError(fs.WriteFile(dir+"/ifindex", []byte("2"), 0o644))
+		}
+		s.Require().NoError(fs.WriteFile(dir+"/flags", []byte("0x1003"), 0o644))
+		exec := hostmocks.NewMockExec(ctrl)
+		behaviortest.ReadsThroughRunCmd(exec)
+		exec.EXPECT().RunCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, name string, args []string) (string, error) {
+				switch strings.Join(append([]string{name}, args...), " ") {
+				case "ip -o addr show":
+					return l.addrs, nil
+				case "ip -o -4 route show table main", "ip -o -6 route show table main":
+					return l.routes, l.routesErr
+				}
+
+				return "", nil
+			}).AnyTimes()
+		nc := netconfigmocks.NewMockProvider(ctrl)
+		nc.EXPECT().Get(gomock.Any(), "eth0").
+			Return(netconfig.Entry{Name: "eth0", Config: l.config}, nil)
+		if l.writes {
+			nc.EXPECT().Set(gomock.Any(), gomock.Any()).Return(true, nil)
+		}
+
+		return s.build(host.Host{FS: fs, Exec: exec, Platform: "linux"}, nc)
+	}
+}
+
 func (s *LinuxPublicTestSuite) TestSet() {
+	const (
+		v4 = "2: eth0    inet 192.0.2.5/24 brd 192.0.2.255 scope global eth0\n"
+		v6 = "2: eth0    inet6 2001:db8::5/64 scope global\n" +
+			"2: eth0    inet6 fe80::5054:ff:fe12:3456/64 scope link\n"
+		to4, to6 = "203.0.113.0/24", "2001:db8:1::/48"
+		outside  = "invalid input: eth0 cannot reach the gateway "
+	)
 	in := route.Route{Name: "osapi0", Destination: "198.51.100.0/24", Via: "192.0.2.1"}
 	tests := []struct {
 		name      string
@@ -153,17 +222,162 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			create:  true,
 			wantErr: "0.0.0.0/0 is a default route, which osapi does not write",
 		},
+		{
+			name:     "when an IPv4 gateway is in a network of the interface, the route is written",
+			provider: s.eth0(link{addrs: v4 + v6, writes: true}),
+			in:       route.Route{Name: "eth0", Destination: to4, Via: "192.0.2.1"},
+			create:   true,
+		},
+		{
+			name:      "when an IPv4 gateway is in no network, it is refused with the networks",
+			provider:  s.eth0(link{addrs: v4 + v6}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "198.51.100.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr: outside + "198.51.100.1, which is in no network of it: " +
+				"192.0.2.0/24, 2001:db8::/64, fe80::/64",
+		},
+		{
+			name:     "when an IPv6 gateway is in a network of the interface, the route is written",
+			provider: s.eth0(link{addrs: v4 + v6, writes: true}),
+			in:       route.Route{Name: "eth0", Destination: to6, Via: "2001:db8::1"},
+			create:   true,
+		},
+		{
+			name:      "when an IPv6 gateway is in no network, it is refused with the networks",
+			provider:  s.eth0(link{addrs: v4 + v6}),
+			in:        route.Route{Name: "eth0", Destination: to6, Via: "2001:db8:2::1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr: outside + "2001:db8:2::1, which is in no network of it: " +
+				"192.0.2.0/24, 2001:db8::/64, fe80::/64",
+		},
+		{
+			name:     "when the gateway is IPv6 link-local, it is on the link of each interface",
+			provider: s.eth0(link{addrs: v4, writes: true}),
+			in:       route.Route{Name: "eth0", Destination: to6, Via: "fe80::1"},
+			create:   true,
+		},
+		{
+			name:      "when the gateway is IPv4 link-local, the interface needs its network",
+			provider:  s.eth0(link{addrs: v4}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "169.254.0.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr:   outside + "169.254.0.1, which is in no network of it: 192.0.2.0/24",
+		},
+		{
+			name: "when osapi gave the interface its address, the route is written",
+			provider: s.eth0(link{
+				addrs:  v4,
+				config: &netconfig.Config{Addresses: []string{"192.0.2.5/24"}},
+				writes: true,
+			}),
+			in:     route.Route{Name: "eth0", Destination: to4, Via: "192.0.2.1"},
+			create: true,
+		},
+		{
+			name: "when the interface does not have the address of osapi yet, it is written too",
+			provider: s.eth0(link{
+				config: &netconfig.Config{Addresses: []string{"198.51.100.5/24"}},
+				writes: true,
+			}),
+			in:     route.Route{Name: "eth0", Destination: to4, Via: "198.51.100.1"},
+			create: true,
+		},
+		{
+			name: "when osapi gave an address of a different network, it is refused",
+			provider: s.eth0(link{
+				addrs:  v4,
+				config: &netconfig.Config{Addresses: []string{"192.0.2.5/24", "198.51.100.5/24"}},
+			}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "203.0.113.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr: outside + "203.0.113.1, which is in no network of it: " +
+				"192.0.2.0/24, 198.51.100.0/24",
+		},
+		{
+			name: "when a route to the gateway is on the link of a /32 address, it is written",
+			provider: s.eth0(link{
+				addrs: "2: eth0    inet 192.0.2.5/32 scope global eth0\n",
+				routes: "default via 198.51.100.1 dev eth0 proto dhcp\n" +
+					"198.51.100.1 dev eth0 proto dhcp scope link\n",
+				writes: true,
+			}),
+			in:     route.Route{Name: "eth0", Destination: to4, Via: "198.51.100.1"},
+			create: true,
+		},
+		{
+			name: "when a route to the gateway is on the link of a /128 address, it is written",
+			provider: s.eth0(link{
+				addrs:  "2: eth0    inet6 2001:db8::5/128 scope global\n",
+				routes: "2001:db8:2::1 dev eth0 proto ra metric 100\n",
+				writes: true,
+			}),
+			in:     route.Route{Name: "eth0", Destination: to6, Via: "2001:db8:2::1"},
+			create: true,
+		},
+		{
+			name: "when only a route through a gateway has the gateway, it is refused",
+			provider: s.eth0(link{
+				addrs:  v4,
+				routes: "default dev eth0 scope link\n198.51.100.0/24 via 192.0.2.1 dev eth0\n",
+			}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "198.51.100.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr:   outside + "198.51.100.1, which is in no network of it: 192.0.2.0/24",
+		},
+		{
+			name:      "when the interface has no network, it is refused",
+			provider:  s.eth0(link{}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "192.0.2.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr:   outside + "192.0.2.1, which is in no network of it: none",
+		},
+		{
+			name:      "when the routes do not read, the refusal has the cause",
+			provider:  s.eth0(link{addrs: v4, routesErr: errors.New("permission denied")}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "198.51.100.1"},
+			create:    true,
+			wantErrIs: behavior.ErrInvalid,
+			wantErr: outside + "198.51.100.1, which is in no network of it: 192.0.2.0/24 " +
+				"(a part of the read failed: ip -o -4 route show: permission denied)",
+		},
+		{
+			name:      "when the host does not have the interface, it is not found",
+			provider:  s.eth0(link{noLink: true}),
+			in:        route.Route{Name: "eth0", Destination: to4, Via: "192.0.2.1"},
+			create:    true,
+			wantErrIs: behavior.ErrNotFound,
+			wantErr:   `interface "eth0": not found`,
+		},
+		{
+			name:     "when the interfaces do not read, it fails",
+			provider: s.eth0(link{noRead: true}),
+			in:       route.Route{Name: "eth0", Destination: to4, Via: "192.0.2.1"},
+			create:   true,
+			wantErr:  "read the routes: ",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			_, err := tc.provider().Set(context.Background(), tc.in, tc.create)
-			if tc.wantErrIs != nil {
-				s.ErrorIs(err, tc.wantErrIs)
+			changed, err := tc.provider().Set(context.Background(), tc.in, tc.create)
+			if tc.wantErrIs == nil && tc.wantErr == "" {
+				s.NoError(err)
+				s.True(changed)
 
 				return
 			}
+			s.False(changed)
 			s.ErrorContains(err, tc.wantErr)
+			if tc.wantErrIs != nil {
+				s.ErrorIs(err, tc.wantErrIs)
+			}
+			s.Equal(tc.wantErrIs == behavior.ErrInvalid, errors.Is(err, behavior.ErrInvalid))
 		})
 	}
 }

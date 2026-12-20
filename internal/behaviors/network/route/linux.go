@@ -25,6 +25,10 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/osapi-io/gohai/pkg/gohai/collectors/network"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -68,10 +72,11 @@ func (d *linux) Set(
 	if err := check(r); err != nil {
 		return false, err
 	}
-	have, err := d.have(ctx, name)
+	kept, err := d.kept(ctx, name)
 	if err != nil {
 		return false, err
 	}
+	have := kept.Routes
 	i := slices.IndexFunc(
 		have,
 		func(h netconfig.Route) bool { return h.Destination == r.Destination },
@@ -94,6 +99,9 @@ func (d *linux) Set(
 	default:
 		have = append(have, r)
 	}
+	if err := d.reaches(ctx, name, r.Via, kept.Config); err != nil {
+		return false, err
+	}
 
 	return d.write(ctx, name, have)
 }
@@ -108,10 +116,11 @@ func (d *linux) Remove(
 	if d.container || d.netconfig == nil {
 		return false, behavior.ErrUnsupported
 	}
-	have, err := d.have(ctx, name)
+	kept, err := d.kept(ctx, name)
 	if err != nil {
 		return false, err
 	}
+	have := kept.Routes
 	i := slices.IndexFunc(have, func(h netconfig.Route) bool {
 		return h.Destination == canon(destination)
 	})
@@ -128,25 +137,99 @@ func (d *linux) Remove(
 	return result.Changed, err
 }
 
-// have is osapi's routes of the interface, from its routes part: none when
-// osapi keeps no such part. A part from before canon has a destination in
-// the spelling it was given, so each one is compared in the one spelling.
-func (d *linux) have(
+// kept is what osapi keeps of the interface, with the routes of its routes
+// part: none when osapi keeps no such part. A part from before canon has a
+// destination in the spelling it was given, so each one is compared in the
+// one spelling.
+func (d *linux) kept(
 	ctx context.Context,
 	name string,
-) ([]netconfig.Route, error) {
+) (netconfig.Entry, error) {
 	e, err := behavior.Call(ctx, netconfig.Behavior, netconfig.Get, d.netconfig,
 		netconfig.GetInput{Name: name})
 	if err != nil {
-		return nil, err
+		return netconfig.Entry{}, err
 	}
-	routes := make([]netconfig.Route, 0, len(e.Routes))
-	for _, r := range e.Routes {
-		r.Destination = canon(r.Destination)
-		routes = append(routes, r)
+	e.Routes = slices.Clone(e.Routes)
+	for i := range e.Routes {
+		e.Routes[i].Destination = canon(e.Routes[i].Destination)
 	}
 
-	return routes, nil
+	return e, nil
+}
+
+// reaches refuses a gateway that the interface cannot reach: the host adds no
+// route through it, and nothing reports that. It reaches a gateway in a
+// network that it has now, or in one of config, the addresses that osapi gave
+// it: an interface with no link does not have them yet. An IPv6 link-local
+// gateway is on the link of each interface.
+func (d *linux) reaches(
+	ctx context.Context,
+	name string,
+	via string,
+	config *netconfig.Config,
+) error {
+	gateway := net.ParseIP(via)
+	if gateway.To4() == nil && gateway.IsLinkLocalUnicast() {
+		return nil
+	}
+	info, readErr, err := d.read(ctx)
+	if err != nil {
+		return err
+	}
+	i, err := find(info, name)
+	if err != nil {
+		return err
+	}
+	all := networks(i, config)
+	for _, n := range all {
+		if _, n, err := net.ParseCIDR(n); err == nil && n.Contains(gateway) {
+			return nil
+		}
+	}
+	if len(all) == 0 {
+		all = []string{"none"}
+	}
+	err = fmt.Errorf("%w: %s cannot reach the gateway %s, which is in no network of it: %s",
+		behavior.ErrInvalid, name, via, strings.Join(all, ", "))
+	if readErr != nil {
+		return fmt.Errorf("%w (a part of the read failed: %w)", err, readErr)
+	}
+
+	return err
+}
+
+// networks is the networks on the link of i, sorted: those of its addresses,
+// of the addresses of config, and of its routes with no gateway, such as the
+// one to the gateway of a /32 address. A default route is not one.
+func networks(
+	i network.Interface,
+	config *netconfig.Config,
+) []string {
+	var out []string
+	for _, a := range i.Addresses {
+		out = append(out, canon(a.Addr+"/"+strconv.Itoa(a.Prefixlen)))
+	}
+	if config != nil {
+		for _, a := range config.Addresses {
+			out = append(out, canon(a))
+		}
+	}
+	for _, r := range i.Routes {
+		// ip prints a route to one address with no prefix.
+		to := r.Destination
+		if ip := net.ParseIP(to); ip.To4() != nil {
+			to += "/32"
+		} else if ip != nil {
+			to += "/128"
+		}
+		if r.Gateway == "" && r.Destination != "default" {
+			out = append(out, canon(to))
+		}
+	}
+	slices.Sort(out)
+
+	return slices.Compact(out)
 }
 
 // write writes the interface's routes part. An interface the host does not

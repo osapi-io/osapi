@@ -68,8 +68,10 @@ Adds the route to the interface's netplan file, such as
 that is the interface's own, and applies it. A route osapi already has, the
 same, does not change; one to the same destination by another gateway or metric
 is refused: update changes it. A default route is refused: the interface
-behavior sets the gateway. An interface the host does not have is not found. An
-interface that a match defines, such as cloud-init's all for en*, is refused,
+behavior sets the gateway. A gateway that is in no network of the interface is
+refused, because the host adds no route through it: give the interface an
+address in that network first. An interface the host does not have is not found.
+An interface that a match defines, such as cloud-init's all for en*, is refused,
 because the route would go on each interface the match takes. On the families
 with NetworkManager, the route goes in the profile of osapi of the interface,
 such as osapi-osapi0 in
