@@ -102,7 +102,8 @@ type InstallUpdateInput struct {
 
 	// For a host of the controller with no NATS: the credentials of NATS that the
 	// controller uses, as a JSON object of each file of nats-auth and its content.
-	// A secret: a reference, secret://<vault>/<key>, or the value.
+	// It is a JSON object of the files of nats-auth, with controller.creds. A
+	// secret: a reference, secret://<vault>/<key>, or the value.
 	NATSAuth string `json:"nats_auth,omitempty"`
 
 	// For a host of the controller with no NATS: the PEM certificate of NATS that

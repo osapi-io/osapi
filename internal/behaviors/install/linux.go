@@ -622,28 +622,53 @@ func (r *run) controller(
 	return r.controllerKey(ctx)
 }
 
-// remoteCredentials writes each file of text, a JSON object of each file of
-// nats-auth and its content, in the copy of the credentials of NATS that
-// the controller uses, as credentials copies them on the host of NATS. A
-// file that is not one of nats-auth, and an object with no credentials of
-// the controller, are an invalid input.
-func (r *run) remoteCredentials(
-	ctx context.Context,
+// natsAuthFiles reports whether text is the value of nats_auth: a reference,
+// which the route resolves and then checks again, or what remoteFiles reads.
+func natsAuthFiles(
 	text string,
-) error {
+) bool {
+	if secret.Value(text).IsReference() {
+		return true
+	}
+	_, err := remoteFiles(text)
+
+	return err == nil
+}
+
+// remoteFiles reads text, a JSON object of each file of nats-auth and its
+// content. A file that is not one of nats-auth, and an object with no
+// credentials of the controller, are an invalid input.
+func remoteFiles(
+	text string,
+) (map[string]string, error) {
 	var files map[string]string
 	if err := json.Unmarshal([]byte(text), &files); err != nil {
-		return fmt.Errorf("%w: nats_auth is not a JSON object of files: %w",
+		return nil, fmt.Errorf("%w: nats_auth is not a JSON object of files: %w",
 			behavior.ErrInvalid, err)
 	}
 	for name := range files {
 		if !slices.Contains(credentials, name) {
-			return fmt.Errorf("%w: nats_auth has %s, which is no file of nats-auth",
+			return nil, fmt.Errorf("%w: nats_auth has %s, which is no file of nats-auth",
 				behavior.ErrInvalid, name)
 		}
 	}
 	if files[controllerCreds] == "" {
-		return fmt.Errorf("%w: nats_auth has no %s", behavior.ErrInvalid, controllerCreds)
+		return nil, fmt.Errorf("%w: nats_auth has no %s", behavior.ErrInvalid, controllerCreds)
+	}
+
+	return files, nil
+}
+
+// remoteCredentials writes each file of text, as remoteFiles reads it, in the
+// copy of the credentials of NATS that the controller uses, as credentials
+// copies them on the host of NATS.
+func (r *run) remoteCredentials(
+	ctx context.Context,
+	text string,
+) error {
+	files, err := remoteFiles(text)
+	if err != nil {
+		return err
 	}
 	for _, name := range credentials {
 		if err := r.secretFile(ctx, filepath.Join(controllerAuth, name),

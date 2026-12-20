@@ -731,6 +731,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent credentials of NATS that are not a JSON object of the files, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["controller"],"binary":"/usr/local/bin/osapi","nats_auth":"creds"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a NATS URL that is not a URL, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,

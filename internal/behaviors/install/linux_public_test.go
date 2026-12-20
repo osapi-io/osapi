@@ -62,6 +62,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 const (
@@ -174,6 +175,9 @@ type (
 		// next, when set, is a second call on the same host, as osapi
 		// install makes for the agent; validateFunc gets the second.
 		next *install.UpdateInput
+		// direct calls the provider with no check of the rules of the input, as
+		// the step of root does.
+		direct bool
 		// policy, when set, replaces the SELinux module of osapi.
 		policy func() (string, error)
 		// specsErr, when set, is the error of the collectors of the binary.
@@ -1545,8 +1549,9 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the credentials of the input are not a JSON object, it is an invalid input",
-			host: host{ping: "0 2147483647"},
+			name:   "when the credentials of the input are not a JSON object, it is an invalid input",
+			direct: true,
+			host:   host{ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin, NATSAuth: "creds",
 			},
@@ -1558,7 +1563,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the credentials of the input have a file that is not of nats-auth, it is " +
 				"an invalid input",
-			host: host{ping: "0 2147483647"},
+			direct: true,
+			host:   host{ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin,
 				NATSAuth: `{"controller.creds":"c","../../etc/shadow":"x"}`,
@@ -1575,7 +1581,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 		{
 			name: "when the credentials of the input have no credentials of the controller, it is " +
 				"an invalid input",
-			host: host{ping: "0 2147483647"},
+			direct: true,
+			host:   host{ping: "0 2147483647"},
 			in: install.UpdateInput{
 				Components: []install.Part{install.Controller}, Binary: bin,
 				NATSAuth: `{"agent-signing.nk":"x"}`,
@@ -2110,6 +2117,12 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				install.SetReadFile(tc.readFile)
 			}
 			p, got := s.provider(tc.host)
+			if tc.direct {
+				r, err := p.Install(context.Background(), tc.in)
+				tc.validateFunc(r, got, err)
+
+				return
+			}
 			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
 				tc.in)
 			if tc.next != nil {
@@ -2125,6 +2138,48 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					tc.in)
 			}
 			tc.validateFunc(r, got, err)
+		})
+	}
+}
+
+// TestNATSAuthFiles checks the rule of nats_auth as the route does: its error
+// never has the value.
+func (s *LinuxPublicTestSuite) TestNATSAuthFiles() {
+	const refused = `nats_auth: "[redacted]" is not a JSON object of the files of nats-auth, ` +
+		"with controller.creds (rule nats_auth_files)"
+	tests := []struct {
+		name string
+		auth secret.Value
+		want string
+	}{
+		{
+			name: "when it has the credentials of the controller, it is valid",
+			auth: `{"controller.creds":"example-creds","agent-signing.nk":"example-key"}`,
+		},
+		{
+			name: "when it is a reference, the route checks the value that it resolves to",
+			auth: "secret://default/nats-auth",
+		},
+		{name: "when it is not a JSON object, it is refused", auth: "example-creds", want: refused},
+		{
+			name: "when it has a file that is not of nats-auth, it is refused",
+			auth: `{"controller.creds":"example-creds","other.creds":"example-creds"}`,
+			want: refused,
+		},
+		{
+			name: "when it has no credentials of the controller, it is refused",
+			auth: `{"agent-signing.nk":"example-key"}`, want: refused,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, ok := validation.Struct(context.Background(), install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin, NATSAuth: tc.auth,
+			})
+
+			s.Equal(tc.want, got)
+			s.Equal(tc.want == "", ok)
 		})
 	}
 }
