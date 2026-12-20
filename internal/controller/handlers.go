@@ -137,8 +137,8 @@ func handlers(
 	)
 
 	if d.cfg.Controller.UI.UIEnabled() {
-		// The embedded assets are under dist/ in the ui package. fs.Sub fails
-		// only for a path that is not valid, and "dist" is valid.
+		// The embedded assets are under dist/ in the ui package.
+		//nolint:errcheck // fs.Sub fails only for a path that is not valid, and "dist" is valid
 		distFS, _ := fs.Sub(uiassets.Assets, "dist")
 		handlers = append(handlers, uihandler.Handler(distFS)...)
 		d.log.Info("embedded UI enabled", slog.String("path", "/"))

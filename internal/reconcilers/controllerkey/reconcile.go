@@ -33,15 +33,23 @@ import (
 const tracerName = "osapi-controllerkey"
 
 // Reconcile steps the rotation of the controller's key, in a
-// controller_key.step span under the span of the reconcile. A step that
-// fails runs again after a backoff, and the next tick steps again in any
-// case.
+// controller_key.step span under the span of the reconcile. The first step of
+// the controller is the load of the record: the key of a switch before this
+// start keeps verifying what it signed. A step that fails, the load too, runs
+// again after a backoff, and the next tick steps again in any case. No step
+// runs before the load worked.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
 	_ reconciler.Request,
 ) (reconciler.Result, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "controller_key.step")
+	if !*d.loaded {
+		if err := d.Rotation.Load(ctx); err != nil {
+			return reconciler.Result{}, opspan.End(span, err)
+		}
+		*d.loaded = true
+	}
 	switched, err := d.Rotation.Step(ctx)
 	span.SetAttributes(attribute.Bool("osapi.controller_key.switched", switched))
 

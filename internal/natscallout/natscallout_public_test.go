@@ -157,14 +157,10 @@ func (s *CalloutPublicTestSuite) SetupSuite() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	// Wait for the subscription, not for a time: Serve reads maxInFlight
-	// before it subscribes, and a later test sets it. The server has the
-	// interest before the first connection.
+	// The server has the interest before the first connection.
 	before := srv.NumSubscriptions()
-	go func() {
-		//nolint:errcheck // the test ends the service with ctx, and checks what it answered
-		_ = svc.Serve(ctx, nc)
-	}()
+	_, err = svc.Serve(ctx, nc)
+	s.Require().NoError(err)
 	s.Require().Eventually(
 		func() bool { return srv.NumSubscriptions() > before },
 		5*time.Second,
@@ -560,7 +556,7 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					Issuer: s.issuer, Logger: slog.New(slog.NewTextHandler(logs, nil)),
 				}
 			},
-			validateFunc: func(handlers <-chan natsclient.MsgHandler, cancel context.CancelFunc, done <-chan error, logs *lockedBuffer) {
+			validateFunc: func(handlers <-chan natsclient.MsgHandler, _ context.CancelFunc, done <-chan error, logs *lockedBuffer) {
 				handler := <-handlers
 				// The answer runs in its own goroutine: wait for its log
 				// line, so that the test does not end before the answer
@@ -573,7 +569,6 @@ func (s *CalloutPublicTestSuite) TestServe() {
 					)
 				}, 2*time.Second, 10*time.Millisecond)
 				s.NotContains(logs.String(), "could not send the answer")
-				cancel()
 				s.NoError(<-done)
 			},
 		},
@@ -607,7 +602,8 @@ func (s *CalloutPublicTestSuite) TestServe() {
 			conn.EXPECT().Respond(gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(tt.respondErr).
 				AnyTimes()
-			go func() { done <- svc.Serve(ctx, conn) }()
+			_, err := svc.Serve(ctx, conn)
+			done <- err
 
 			tt.validateFunc(handlers, cancel, done, logs)
 		})

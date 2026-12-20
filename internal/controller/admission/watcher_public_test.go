@@ -1041,63 +1041,45 @@ func (s *WatcherPublicTestSuite) TestRejectAgent() {
 	}
 }
 
-func (s *WatcherPublicTestSuite) TestStart() {
+func (s *WatcherPublicTestSuite) TestServeEnroll() {
 	tests := []struct {
 		name         string
-		setupMock    func()
-		wantErr      bool
-		validateFunc func(error)
+		subscribeErr error
+		wantErr      string
 	}{
+		{name: "when NATS takes the subscription, it returns it and does not block"},
 		{
-			name: "subscribes and blocks until context cancelled",
-			setupMock: func() {
-				s.mockNC.EXPECT().
-					Subscribe(gomock.Any(), "osapi.enroll.request", gomock.Any()).
-					DoAndReturn(func(_ context.Context, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
-						// Invoke the callback to cover the closure body inside Start.
-						// The msg contains invalid JSON, so handleEnrollmentRequest
-						// logs a warning and returns without side effects.
-						cb(context.Background(), &nats.Msg{Data: []byte("invalid")})
-						return &nats.Subscription{}, nil
-					})
-			},
-			validateFunc: func(err error) {
-				s.Require().NoError(err)
-			},
-		},
-		{
-			name: "returns error on subscribe failure",
-			setupMock: func() {
-				s.mockNC.EXPECT().
-					Subscribe(gomock.Any(), "osapi.enroll.request", gomock.Any()).
-					Return(nil, errors.New("subscribe error"))
-			},
-			wantErr: true,
-			validateFunc: func(err error) {
-				s.Require().Error(err)
-				s.Contains(err.Error(), "subscribe to enrollment requests")
-			},
+			name:         "when the subscribe fails, it is the error",
+			subscribeErr: errors.New("subscribe error"),
+			wantErr:      "subscribe to enrollment requests: subscribe error",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.setupMock()
+			want := &nats.Subscription{Subject: "osapi.enroll.request"}
+			s.mockNC.EXPECT().
+				Subscribe(gomock.Any(), "osapi.enroll.request", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _ string, cb natsclient.MsgHandler) (*nats.Subscription, error) {
+					if tc.subscribeErr != nil {
+						return nil, tc.subscribeErr
+					}
+					// A request that does not read has no effect: the KV mock
+					// has no call.
+					cb(context.Background(), &nats.Msg{Data: []byte("invalid")})
 
-			if tc.wantErr {
-				tc.validateFunc(s.watcher.Start(s.ctx))
-			} else {
-				ctx, cancel := context.WithCancel(s.ctx)
-				errCh := make(chan error, 1)
+					return want, nil
+				})
 
-				go func() {
-					errCh <- s.watcher.Start(ctx)
-				}()
+			sub, err := s.watcher.ServeEnroll(s.ctx)
 
-				cancel()
+			if tc.wantErr != "" {
+				s.EqualError(err, tc.wantErr)
 
-				tc.validateFunc(<-errCh)
+				return
 			}
+			s.Require().NoError(err)
+			s.Same(want, sub)
 		})
 	}
 }

@@ -40,6 +40,20 @@ func (m *MockStepper) EXPECT() *MockStepperMockRecorder {
 	return m.recorder
 }
 
+// Load mocks base method.
+func (m *MockStepper) Load(ctx context.Context) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Load", ctx)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Load indicates an expected call of Load.
+func (mr *MockStepperMockRecorder) Load(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Load", reflect.TypeOf((*MockStepper)(nil).Load), ctx)
+}
+
 // Step mocks base method.
 func (m *MockStepper) Step(ctx context.Context) (bool, error) {
 	m.ctrl.T.Helper()

@@ -309,7 +309,8 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 }
 
 func (s *ReconcilePublicTestSuite) TestSources() {
-	data, _ := json.Marshal(spec)
+	data, err := json.Marshal(spec)
+	s.Require().NoError(err)
 	tests := []struct {
 		name string
 		got  []string

@@ -52,15 +52,13 @@ import (
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
-	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
-	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
-	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
-	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
-	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
-	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
-	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
+	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
@@ -276,6 +274,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		wantNotify bool
 		// noSpec is a controller that keeps no Cluster spec.
 		noSpec bool
+		// wantHandlers are the request handlers that only the config of the
+		// row has.
+		wantHandlers []*reconciler.Definition
 	}{
 		{
 			name: "when NATS runs serves the API and answers health checks",
@@ -306,14 +307,14 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			wantErr: "the controller's routes are wired wrong: endpoint: no deps given",
 		},
 		{
-			// No reconciler runs, so only the load of the record at the start
-			// can write the record of the switch.
+			// Only the controller-key reconciler runs, whose first step loads
+			// the record.
 			name: "when the controller key moved and its record was not written, writes the record at the start",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
 				nextFP = unwrittenSwitch(s.T(), cfg)
 				controller.SetNewManagerFn(func(c reconciler.Config) (*reconciler.Manager, error) {
-					c.Definitions = []*reconciler.Definition{}
+					c.Definitions = []*reconciler.Definition{controllerkey.Reconciler}
 
 					return reconciler.New(c)
 				})
@@ -330,7 +331,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 						return false
 					}
 					var rec pki.ControllerKeyRecord
-					_ = json.Unmarshal(entry.Value(), &rec)
+					if json.Unmarshal(entry.Value(), &rec) != nil {
+						return false
+					}
 
 					return !rec.Rotating() && pki.FingerprintOf(rec.Current) == nextFP
 				}, 5*time.Second, 50*time.Millisecond)
@@ -355,20 +358,26 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			name: "when the join is in operator mode serves renewals",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
-				cfg.Controller.Join.Account, _ = acct.PublicKey()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
+				cfg.Controller.Join.Account, err = acct.PublicKey()
+				s.Require().NoError(err)
 				cfg.Controller.Join.SigningKeyFile = filepath.Join(s.T().TempDir(), "signing.nk")
 				s.Require().NoError(os.WriteFile(cfg.Controller.Join.SigningKeyFile, seed, 0o600))
 				return cfg
 			},
+			wantHandlers: []*reconciler.Definition{renewrequests.Reconciler},
 		},
 		{
 			name: "when the join is through a server's auth callout serves it",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				acct, _ := nkeys.CreateAccount()
-				seed, _ := acct.Seed()
+				acct, err := nkeys.CreateAccount()
+				s.Require().NoError(err)
+				seed, err := acct.Seed()
+				s.Require().NoError(err)
 				cfg.Controller.Join.Callout.IssuerKeyFile = filepath.Join(
 					s.T().TempDir(),
 					"issuer.nk",
@@ -381,6 +390,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 					NoError(os.WriteFile(cfg.Controller.Join.Callout.IssuerKeyFile, seed, 0o600))
 				return cfg
 			},
+			wantHandlers: []*reconciler.Definition{authcallout.Reconciler},
 		},
 		{
 			name: "when the issuer key of the auth callout does not load does not start",
@@ -440,21 +450,9 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			name: "when a reconciler takes other deps does not start",
 			cfg: func() config.Config {
 				cfg := startServer(s.T())
-				controller.SetProvideFn(
-					func(
-						hostname.Deps,
-						revocation.Deps,
-						stalemachine.Deps,
-						controllerkey.Deps,
-						natscert.Deps,
-						conditions.Deps,
-						pendingconfirm.Deps,
-						keycache.Deps,
-						cluster.Deps,
-					) error {
-						return errors.New("the deps of the reconciler are wrong")
-					},
-				)
+				controller.SetProvideFn(func(controller.ExportProvided) error {
+					return errors.New("the deps of the reconciler are wrong")
+				})
 				return cfg
 			},
 			wantErr: "the deps of the reconciler are wrong",
@@ -595,27 +593,11 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			defer cancel()
 			// The deps that the controller gives the reconcilers. A row that
 			// sets its own provide replaces this one.
-			var stale stalemachine.Deps
-			var key controllerkey.Deps
-			var cert natscert.Deps
-			var cond conditions.Deps
-			var pending pendingconfirm.Deps
-			var keys keycache.Deps
-			var spec cluster.Deps
-			controller.SetProvideFn(func(
-				host hostname.Deps,
-				revoke revocation.Deps,
-				st stalemachine.Deps,
-				k controllerkey.Deps,
-				nc natscert.Deps,
-				c conditions.Deps,
-				p pendingconfirm.Deps,
-				kc keycache.Deps,
-				cl cluster.Deps,
-			) error {
-				stale, key, cert, cond, pending, keys, spec = st, k, nc, c, p, kc, cl
+			var got controller.ExportProvided
+			controller.SetProvideFn(func(d controller.ExportProvided) error {
+				got = d
 
-				return controller.ExportProvide(host, revoke, st, k, nc, c, p, kc, cl)
+				return controller.ExportProvide(d)
 			})
 
 			cfg := tc.cfg()
@@ -634,21 +616,32 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.NoError(c.CheckHealth(context.Background()))
 			s.Contains(c.SubComponents(), "controller.api")
 			s.Equal(tc.wantVaults, c.Vaults().Names())
-			s.Equal(tc.wantStaleAfter, stale.After)
-			s.Equal(tc.wantStaleAfter > 0, stale.Admission != nil)
-			s.NotNil(stale.Seen)
-			s.NotNil(key.Rotation)
-			s.NotNil(cert.Rotation)
-			s.Equal(tc.wantNotify, cond.Notifier != nil)
-			s.NotNil(cond.Store)
-			s.Equal("test-agent-registry", cond.Registry)
-			s.Equal("test-reconcile", cond.Records)
-			s.NotNil(pending.Jobs)
-			s.IsType(&admission.Watcher{}, keys.Keys)
-			s.NotNil(keys.Audit)
-			s.Equal(tc.noSpec, spec.Spec == nil)
-			s.NotNil(spec.Agents)
-			s.Equal(cluster.Install{}, spec.Install)
+			s.Equal(tc.wantStaleAfter, got.StaleMachine.After)
+			s.Equal(tc.wantStaleAfter > 0, got.StaleMachine.Admission != nil)
+			s.NotNil(got.StaleMachine.Seen)
+			s.NotNil(got.ControllerKey.Rotation)
+			s.NotNil(got.NATSCert.Rotation)
+			s.Equal(tc.wantNotify, got.Conditions.Notifier != nil)
+			s.NotNil(got.Conditions.Store)
+			s.Equal("test-agent-registry", got.Conditions.Registry)
+			s.Equal("test-reconcile", got.Conditions.Records)
+			s.NotNil(got.Pending.Jobs)
+			s.IsType(&admission.Watcher{}, got.KeyCache.Keys)
+			s.NotNil(got.KeyCache.Audit)
+			s.Equal(tc.noSpec, got.Cluster.Spec == nil)
+			s.NotNil(got.Cluster.Agents)
+			s.Equal(cluster.Install{}, got.Cluster.Install)
+			// Each request handler that the config has subscribes: its
+			// reconciler finds no error.
+			handlers := append([]*reconciler.Definition{
+				enrollmentrequests.Reconciler, joinrequests.Reconciler, rotaterequests.Reconciler,
+			}, tc.wantHandlers...)
+			s.Len(got.Steps, len(handlers))
+			for _, d := range handlers {
+				s.Require().Contains(got.Steps, d)
+				s.NoError(got.Steps[d](ctx))
+				s.NoError(got.Steps[d](ctx))
+			}
 			c.Stop(context.Background())
 		})
 	}
@@ -815,39 +808,5 @@ func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
 			}
 			s.Equal(tc.want, got)
 		})
-	}
-}
-
-func (s *ControllerPublicTestSuite) TestBackground() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the function fails logs the error",
-			validateFunc: func() {
-				done := make(chan struct{})
-
-				controller.ExportBackground(
-					context.Background(),
-					slog.Default(),
-					"test watcher",
-					func(context.Context) error {
-						defer close(done)
-						return errBoom
-					},
-				)
-
-				select {
-				case <-done:
-				case <-time.After(5 * time.Second):
-					s.Fail("the function did not run")
-				}
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
 	}
 }

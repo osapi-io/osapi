@@ -50,6 +50,20 @@ const (
 // Handler reconciles one key with the deps of its reconciler.
 type Handler[D any] func(ctx context.Context, d D, r Request) (Result, error)
 
+// Step is the Deps of a reconciler whose work is one function of its process,
+// such as the write of a registration. RunStep is its handler.
+type Step func(ctx context.Context) error
+
+// RunStep is the Handler of a reconciler whose Deps is a Step: it runs the step
+// one time.
+func RunStep(
+	ctx context.Context,
+	step Step,
+	_ Request,
+) (Result, error) {
+	return Result{}, step(ctx)
+}
+
 // Definition is one reconciler.
 type Definition struct {
 	// Name is the reconciler, such as hostname.

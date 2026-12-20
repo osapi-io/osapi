@@ -22,6 +22,7 @@ package all_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -40,6 +41,46 @@ func (s *AllPublicTestSuite) TestValidate() {
 	for _, d := range reconciler.All() {
 		s.Run(d.Name, func() {
 			s.Empty(reconciler.Validate(d))
+		})
+	}
+}
+
+// TestLoops holds each background loop of osapi to the process, the source and
+// the deadline that the design gives it: a heartbeat with no deadline, for
+// example, can stop with no error.
+func (s *AllPublicTestSuite) TestLoops() {
+	tests := []struct {
+		name     string
+		process  reconciler.Process
+		every    time.Duration
+		deadline time.Duration
+		noPause  bool
+	}{
+		{"auth-callout", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{"controller-key", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"enrollment-requests", reconciler.ProcessController,
+			10 * time.Second, 10 * time.Second, true,
+		},
+		{"join-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{"renew-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{"rotate-requests", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			d := reconciler.Lookup(tc.name)
+
+			s.Require().NotNil(d)
+			s.Equal(tc.process, d.Process)
+			s.Equal(reconciler.ModeEach, d.Mode)
+			var every time.Duration
+			for _, src := range d.Sources {
+				every = max(every, src.Every)
+			}
+			s.Equal(tc.every, every)
+			s.Equal(tc.deadline, d.Deadline)
+			s.Equal(tc.noPause, d.NoPause)
 		})
 	}
 }

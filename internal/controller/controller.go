@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -51,6 +52,7 @@ type Controller struct {
 	checker       *health.NATSChecker
 	subComponents map[string]job.SubComponentInfo
 	vaults        *vault.Set
+	reconcilers   *reconciler.Manager
 	// stopMetrics ends the health metrics refresh, which reads NATS.
 	stopMetrics func()
 }
@@ -85,8 +87,8 @@ func WithMeterProvider(
 }
 
 // New connects to NATS as cfg.Controller.NATS tells, and makes the REST API
-// with each handler. It starts the heartbeat, the enrollment watcher and the
-// reconcilers. They run until ctx ends. Start serves the API.
+// with each handler. It starts the heartbeat and the reconcilers. They run
+// until ctx ends. Start serves the API.
 func New(
 	ctx context.Context,
 	log *slog.Logger,
@@ -99,6 +101,7 @@ func New(
 	}
 
 	namespace := cfg.Controller.NATS.Namespace
+	//nolint:errcheck // the config check refuses a bad job_timeout; empty is the default
 	timeout, _ := time.ParseDuration(cfg.Controller.API.JobTimeout)
 
 	conn, err := jobclient.Connect(
@@ -275,6 +278,7 @@ func newController(
 		checker:       checker,
 		subComponents: subs,
 		vaults:        vaults,
+		reconcilers:   reconcilers,
 		stopMetrics:   stopMetrics,
 	}, nil
 }
@@ -285,11 +289,13 @@ func (c *Controller) Start() error {
 	return c.api.Start()
 }
 
-// Stop asks the REST API to stop, ends the health metrics refresh, then
-// closes the NATS connection: nothing reads NATS after it closes.
+// Stop stops the reconcilers, asks the REST API to stop, ends the health
+// metrics refresh, then closes the NATS connection: nothing reads NATS after
+// it closes.
 func (c *Controller) Stop(
 	ctx context.Context,
 ) {
+	c.reconcilers.Stop(ctx)
 	c.api.Stop(ctx)
 	c.stopMetrics()
 	bus.Close(c.conn.NATS)
@@ -413,23 +419,6 @@ func refuseHostname(
 	}
 
 	return "", nil
-}
-
-// background runs fn in a goroutine, and logs the error that it returns.
-func background(
-	ctx context.Context,
-	log *slog.Logger,
-	name string,
-	fn func(context.Context) error,
-) {
-	go func() {
-		if err := fn(ctx); err != nil {
-			log.Warn(
-				fmt.Sprintf("%s stopped with error", name),
-				slog.String("error", err.Error()),
-			)
-		}
-	}()
 }
 
 // tlsOptions are the options that make the API serve HTTPS, when
