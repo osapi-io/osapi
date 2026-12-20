@@ -120,12 +120,13 @@ jobs:
           sudo -E env "PATH=$PATH" "HOME=$HOME" "GOFLAGS=-timeout=30m -run=TestScenarioSuite/TestScenarios/install_and_uninstall_the_agent" OSAPI_INTEGRATION_AGENT_SERVICE=1 OSAPI_INTEGRATION_WRITE_AGENT_SERVICE=1 just go-unit-int | tee agent-service.log
           grep -- '--- PASS: TestScenarioSuite/TestScenarios/install_and_uninstall_the_agent' agent-service.log
 
-  # The runner is Ubuntu, with AppArmor. This job runs the suite against a
-  # Fedora VM and an openSUSE VM with SELinux enforcing, as just int of
-  # osapi-lab runs it against a VM of the lab: the suite is on the runner, and
-  # NATS, the controller and the agent are services of the VM that osapi
-  # install made. Only the CLI client runs, because the SDK sends the same
-  # requests to the host (osapi-io/osapi#2252).
+  # This job runs the suite against a VM of each system of the lab, as just int
+  # of osapi-lab does: Fedora and openSUSE with SELinux enforcing, and Ubuntu
+  # and Debian with AppArmor. The suite is on the runner, and the agent is a
+  # service of the VM that osapi install made. NATS and the controller are
+  # services of the VM on Fedora and openSUSE, and of the runner on Ubuntu and
+  # Debian (.github/scripts/int-vm.sh tells why). Only the CLI client runs,
+  # because the SDK sends the same requests to the host (osapi-io/osapi#2252).
   vm:
     if: *when
     runs-on: ubuntu-latest
@@ -134,8 +135,10 @@ jobs:
       matrix:
         include:
           # The x86_64 cloud images of
-          # https://fedoraproject.org/cloud/download and
-          # https://download.opensuse.org/distribution/leap/16.0/appliances/.
+          # https://fedoraproject.org/cloud/download,
+          # https://download.opensuse.org/distribution/leap/16.0/appliances/,
+          # https://cloud-images.ubuntu.com/releases/noble/ and
+          # https://cloud.debian.org/images/cloud/trixie/.
           # packages are the programs that the behaviors run, as the lab
           # installs them. On Fedora 45 the certificate behavior fails:
           # update-ca-trust writes links in /etc/pki/tls/certs there, which
@@ -148,6 +151,14 @@ jobs:
             image: https://download.opensuse.org/distribution/leap/16.0/appliances/Leap-16.0-Minimal-VM.x86_64-Cloud-Build18.123.qcow2
             sha256: 8b48f9d30db5e33f2543d6bfe1f30dd8eeaad382906d4129e7e00c2da5b9e42e
             packages: docker, chrony, policycoreutils
+          - vm: ubuntu
+            image: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
+            sha256: ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
+            packages: docker.io, chrony, apparmor-utils
+          - vm: debian
+            image: https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2
+            sha256: 92a8719093c4412930e76414d0a45cda31015dad9a655654a7b30e5aa59ac745
+            packages: docker.io, chrony, apparmor-utils
     name: vm (${{ matrix.vm }})
     env:
       VM_DIR: /tmp/vm
@@ -162,9 +173,9 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-      # openSUSE keeps only the last build of an image, so the URL of a build
-      # stops when a new one comes. The cache keeps the image that this job
-      # pins while runs use it.
+      # openSUSE keeps only the last build of an image, and Ubuntu and Debian
+      # only the last ones, so the URL of a build stops after new ones come.
+      # The cache keeps the image that this job pins while runs use it.
       - name: Cache the image
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -190,10 +201,19 @@ jobs:
           OSAPI_INTEGRATION_HOST_SHELL: ssh -F ${{ env.VM_DIR }}/ssh_config ${{ matrix.vm }}
           OSAPI_INTEGRATION_WRITES: "1"
           OSAPI_INTEGRATION_WRITE_BEHAVIORS: "1"
-        run: just go-unit-int
-      - name: SELinux
+        shell: bash
+        run: just go-unit-int | tee "$VM_DIR/int.log"
+      # No other system of CI runs the netplan scenarios, so a skip of one of
+      # them fails the job.
+      - name: Netplan
+        if: matrix.vm == 'ubuntu' || matrix.vm == 'debian'
+        run: |
+          pass='--- PASS: TestScenarioSuite/TestScenarios/'
+          grep -F -- "${pass}a_good_netplan_change_is_pending,_then_confirmed " "$VM_DIR/int.log"
+          grep -F -- "${pass}a_netplan_change_that_cuts_NATS_is_rolled_back_by_the_rescue " "$VM_DIR/int.log"
+      - name: Security module
         if: always() && steps.boot.outcome == 'success'
-        run: .github/scripts/int-vm.sh selinux
+        run: .github/scripts/int-vm.sh security
       - name: Journal
         if: failure() && steps.boot.outcome == 'success'
         run: .github/scripts/int-vm.sh journal

@@ -596,7 +596,19 @@ A package is the smallest part of a shard. Thus the package with the most tests
 sets the minimum time of the slowest shard. Today that package is
 `pkg/sdk/client`.
 
-Integration tests run in their own workflow, `.github/workflows/go-int.yml`.
+Integration tests run in their own workflow, `.github/workflows/go-int.yml`. It
+runs on each push to `main`, and on a pull request only with the `integration`
+label. It tests the systems that the lab has:
+
+- The `integration` jobs run the suite on the runner, which is Ubuntu.
+- The `vm` jobs run the suite against a VM of Ubuntu 24.04, Debian 13, Fedora 44
+  and openSUSE Leap 16.0, from pinned cloud images. AppArmor is on in the first
+  two, and SELinux enforces in the other two.
+
+On the Ubuntu and Debian VMs, only the agent is on the VM. NATS and the
+controller are on the runner, as the hub of the lab has them. Thus the scenario
+of a netplan change that cuts the agent off from NATS runs there. These two jobs
+fail when a netplan scenario does not pass, or when it skips.
 
 ### Test file conventions
 
