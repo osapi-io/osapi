@@ -150,10 +150,10 @@ the audit stream. Under sudo, its actor is the user that sudo names in
 `SUDO_USER`, not root. An entry never has the token or a secret: only its ID. An
 entry of a request through the API has no `actor`.
 
-A pending agent asks again at each heartbeat. Only its first request, or one
-with a new key, is an entry, so the log does not fill with repeats. A rename
-through the API has the entry of its request, so `agent.rename` is only a rename
-that no request made.
+A pending agent asks again each 10 seconds. Only its first request, or one with
+a new key, is an entry, so the log does not fill with repeats. A rename through
+the API has the entry of its request, so `agent.rename` is only a rename that no
+request made.
 
 `osapi nats auth ... create` and `pki key create` often run before NATS starts.
 Then the change is made, and the command warns that the audit log does not have

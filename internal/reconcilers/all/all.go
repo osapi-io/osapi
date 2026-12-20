@@ -24,6 +24,13 @@ package all
 
 import (
 	// Each import registers its reconciler.
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentconfig"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentenroll"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentfacts"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentfollow"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentpending"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/agentrenew"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/conditions"

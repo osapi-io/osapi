@@ -26,7 +26,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,16 +69,6 @@ type HeartbeatPublicTestSuite struct {
 func (s *HeartbeatPublicTestSuite) SetupTest() {
 	s.mockCtrl = gomock.NewController(s.T())
 	s.mockJobClient = mocks.NewMockJobClient(s.mockCtrl)
-	// The heartbeat reads the controller's config of the agent.
-	s.mockJobClient.EXPECT().
-		GetAgentConfig(gomock.Any(), gomock.Any()).
-		Return(job.AgentConfig{}, nil).
-		AnyTimes()
-	// The heartbeat follows the rotation of the controller's key.
-	s.mockJobClient.EXPECT().
-		ControllerKey(gomock.Any()).
-		Return(pki.ControllerKeyRecord{}, false, nil).
-		AnyTimes()
 	// The last-seen write is checked in TestWriteSeen; the rest allow it.
 	s.mockJobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	s.mockKV = agentMocks.NewMockNATSClient(s.mockCtrl)
@@ -113,19 +102,11 @@ func (s *HeartbeatPublicTestSuite) SetupTest() {
 	})
 	agent.SetAgentState(s.testAgent, types.AgentReady)
 	agent.SetAgentMachineID(s.testAgent, "test-machine-id")
-
-	// writeRegistration now calls handleDrainDetection which checks drain flag.
-	// Default: no drain flag present.
-	s.mockJobClient.EXPECT().
-		CheckDrainFlag(gomock.Any(), "test-machine-id").
-		Return(false, nil).
-		AnyTimes()
 }
 
 func (s *HeartbeatPublicTestSuite) TearDownTest() {
 	s.mockCtrl.Finish()
 	agent.ResetMarshalJSON()
-	agent.ResetHeartbeatInterval()
 }
 
 func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
@@ -168,6 +149,9 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 		// error of each write.
 		writes int
 		putErr error
+		// wantErr is the error of each write, which the status of
+		// agent-heartbeat has.
+		wantErr string
 		// between runs between two writes.
 		between      func()
 		validateFunc func(regs []job.AgentRegistration, before time.Time, after time.Time)
@@ -180,14 +164,16 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				})
 				s.T().Cleanup(agent.ResetMarshalJSON)
 			},
+			wantErr: "marshal the registration of the agent: marshal failure",
 			validateFunc: func([]job.AgentRegistration, time.Time, time.Time) {
 				s.True(s.testAgent.LastHeartbeatTime().IsZero())
 			},
 		},
 		{
-			name:   "when Put fails it keeps no heartbeat time",
-			writes: 1,
-			putErr: errors.New("put failed"),
+			name:    "when Put fails it keeps no heartbeat time",
+			writes:  1,
+			putErr:  errors.New("put failed"),
+			wantErr: "write the registration agents.test_machine_id: put failed",
 			validateFunc: func([]job.AgentRegistration, time.Time, time.Time) {
 				s.True(s.testAgent.LastHeartbeatTime().IsZero())
 			},
@@ -459,12 +445,17 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				if i > 0 {
 					tt.between()
 				}
-				agent.ExportWriteRegistration(
+				err := agent.ExportWriteRegistration(
 					context.Background(),
 					s.testAgent,
 					"test-machine-id",
 					"test-agent",
 				)
+				if tt.wantErr != "" {
+					s.EqualError(err, tt.wantErr)
+				} else {
+					s.NoError(err)
+				}
 			}
 			tt.validateFunc(regs, before, time.Now())
 		})
@@ -500,8 +491,7 @@ func (s *HeartbeatPublicTestSuite) TestDeregister() {
 			},
 		},
 		{
-			// The agent's context has ended when it deregisters, so the
-			// delete needs a deadline of its own.
+			// A NATS that is gone does not hold the stop of the agent.
 			name: "when Delete runs it has a deadline",
 			setupMock: func() {
 				s.mockKV.EXPECT().
@@ -551,20 +541,7 @@ func heartbeatAgent(
 	mockKV.EXPECT().KVGet(gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 	mockJobClient := mocks.NewMockJobClient(ctrl)
-	mockJobClient.EXPECT().
-		GetAgentConfig(gomock.Any(), gomock.Any()).
-		Return(job.AgentConfig{}, nil).
-		AnyTimes()
-	// The heartbeat follows the rotation of the controller's key.
-	mockJobClient.EXPECT().
-		ControllerKey(gomock.Any()).
-		Return(pki.ControllerKeyRecord{}, false, nil).
-		AnyTimes()
 	mockJobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	mockJobClient.EXPECT().
-		CheckDrainFlag(gomock.Any(), "test-machine-id").
-		Return(false, nil).
-		AnyTimes()
 
 	a := newTestAgent(newTestAgentParams{
 		appConfig: config.Config{
@@ -589,112 +566,68 @@ func heartbeatAgent(
 	return a, mockKV
 }
 
-func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
+func (s *HeartbeatPublicTestSuite) TestHeartbeat() {
 	tests := []struct {
 		name            string
 		initialHostname string
 		hostnameReply   string
 		hostnameErr     error
-		interval        time.Duration
-		// renamed signals a completed hostname update after the first
-		// registration.
-		renamed      bool
-		validateFunc func(hostname string)
+		putErr          error
+		wantErr         string
+		// want is the hostname of the registration.
+		want string
 	}{
-		{
-			name:            "when the ticker fires it registers again",
-			initialHostname: "test-agent",
-			hostnameReply:   "test-agent",
-			interval:        10 * time.Millisecond,
-			validateFunc: func(got string) {
-				s.Equal("test-agent", got)
-			},
-		},
 		{
 			// Consumers use the machine ID, so a new hostname does not
 			// start them again: only the hostname of the registration and
 			// the log changes.
-			name:            "when the hostname changes it keeps the new hostname",
+			name:            "when the hostname changes it registers with the new hostname",
 			initialHostname: "old-host",
 			hostnameReply:   "new-host",
-			interval:        10 * time.Millisecond,
-			validateFunc: func(got string) {
-				s.Equal("new-host", got)
-			},
+			want:            "new-host",
 		},
 		{
 			name:            "when the hostname read fails it keeps the last hostname",
 			initialHostname: "old-host",
 			hostnameReply:   "unknown",
 			hostnameErr:     errors.New("read the hostname: provider error"),
-			interval:        10 * time.Millisecond,
-			validateFunc: func(got string) {
-				s.Equal("old-host", got)
-			},
+			want:            "old-host",
 		},
 		{
-			// A tick never comes in this row, so only the rename registers
-			// again.
-			name:            "when a hostname update completes it registers with the new hostname at once",
+			name:            "when the registration does not write it is the error",
 			initialHostname: "web-01",
-			hostnameReply:   "db-01",
-			interval:        time.Hour,
-			renamed:         true,
-			validateFunc: func(got string) {
-				s.Equal("db-01", got)
-			},
+			hostnameReply:   "web-01",
+			putErr:          errors.New("no bucket"),
+			wantErr:         "write the registration agents.test_machine_id: no bucket",
+			want:            "web-01",
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			// Each row has its own mocks: the AnyTimes of one row would
-			// answer the next.
-			ctrl := gomock.NewController(s.T())
-			a, mockKV := heartbeatAgent(ctrl, tt.initialHostname)
+			a, mockKV := heartbeatAgent(gomock.NewController(s.T()), tt.initialHostname)
 			agent.SetGetAgentHostnameFn(func(_ string) (string, error) {
 				return tt.hostnameReply, tt.hostnameErr
 			})
 			s.T().Cleanup(agent.ResetGetAgentHostnameFn)
-
-			var puts atomic.Int32
+			var got job.AgentRegistration
 			mockKV.EXPECT().
 				KVPut(gomock.Any(), "registry", "agents.test_machine_id", gomock.Any()).
-				DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
-					puts.Add(1)
-					return 1, nil
-				}).
-				MinTimes(2)
-			// It deregisters on cancel.
-			mockKV.EXPECT().
-				KVDelete(gomock.Any(), "registry", "agents.test_machine_id").
-				Return(nil)
+				DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+					s.Require().NoError(json.Unmarshal(data, &got))
 
-			agent.SetHeartbeatInterval(tt.interval)
-			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartHeartbeat(ctx, a, "test-machine-id", tt.initialHostname)
+					return 1, tt.putErr
+				})
 
-			// A job goroutine reads the hostname while the heartbeat may
-			// change it. -race finds an unguarded field here.
-			readerDone := make(chan struct{})
-			go func() {
-				defer close(readerDone)
-				for ctx.Err() == nil {
-					_ = agent.GetAgentHostname(a)
-				}
-			}()
+			err := agent.ExportHeartbeat(context.Background(), a)
 
-			s.Require().Eventually(func() bool { return puts.Load() >= 1 },
-				5*time.Second, time.Millisecond)
-			if tt.renamed {
-				agent.SignalRenamed(a)
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+			} else {
+				s.NoError(err)
 			}
-			s.Eventually(func() bool { return puts.Load() >= 2 }, 5*time.Second, time.Millisecond)
-			cancel()
-			<-readerDone
-			agent.WaitAgentWG(a)
-
-			tt.validateFunc(agent.GetAgentHostname(a))
+			s.Equal(tt.want, got.Hostname)
+			s.Equal(tt.want, agent.GetAgentHostname(a))
 		})
 	}
 }
@@ -796,12 +729,15 @@ func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
 		name string
 		// errs are the answers to the writes of the last-seen time, in
 		// order. The row makes two heartbeats, one after the other.
-		errs         []error
+		errs []error
+		// want is the error of each heartbeat, or "".
+		want         []string
 		validateFunc func(writes int)
 	}{
 		{
 			name: "when the interval has passed, it writes, then not again until it passes",
 			errs: []error{nil},
+			want: []string{"", ""},
 			validateFunc: func(writes int) {
 				s.Equal(1, writes)
 			},
@@ -809,6 +745,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
 		{
 			name: "when the write fails, it tries again at the next heartbeat",
 			errs: []error{errors.New("kv down"), nil},
+			want: []string{"write when the agent last reported: kv down", ""},
 			validateFunc: func(writes int) {
 				s.Equal(2, writes)
 			},
@@ -818,15 +755,6 @@ func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
 		s.Run(tt.name, func() {
 			ctrl := gomock.NewController(s.T())
 			jobs := mocks.NewMockJobClient(ctrl)
-			jobs.EXPECT().
-				GetAgentConfig(gomock.Any(), gomock.Any()).
-				Return(job.AgentConfig{}, nil).
-				AnyTimes()
-			// The heartbeat follows the rotation of the controller's key.
-			jobs.EXPECT().
-				ControllerKey(gomock.Any()).
-				Return(pki.ControllerKeyRecord{}, false, nil).
-				AnyTimes()
 			writes := 0
 			jobs.EXPECT().
 				WriteAgentSeen(gomock.Any(), "m-1").
@@ -841,8 +769,14 @@ func (s *HeartbeatPublicTestSuite) TestWriteSeen() {
 				AnyTimes()
 			a := newTestAgent(newTestAgentParams{jobClient: jobs})
 
-			agent.ExportWriteSeen(context.Background(), a, "m-1")
-			agent.ExportWriteSeen(context.Background(), a, "m-1")
+			for _, want := range tt.want {
+				err := agent.ExportWriteSeen(context.Background(), a, "m-1")
+				if want != "" {
+					s.EqualError(err, want)
+				} else {
+					s.NoError(err)
+				}
+			}
 
 			tt.validateFunc(writes)
 		})

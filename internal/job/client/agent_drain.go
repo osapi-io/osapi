@@ -54,7 +54,8 @@ func (c *Client) CheckDrainFlag(
 }
 
 // SetDrainFlag writes the drain flag for an agent in the state KV bucket.
-// The agent detects this flag on heartbeat and stops accepting jobs.
+// The agent-config reconciler of the agent finds the flag and stops the
+// intake of jobs.
 // Callers pass a machine ID (hex string, no sanitization needed).
 func (c *Client) SetDrainFlag(
 	ctx context.Context,
@@ -80,7 +81,8 @@ func (c *Client) SetDrainFlag(
 }
 
 // DeleteDrainFlag removes the drain flag for an agent from the state KV bucket.
-// The agent detects this on heartbeat and resumes accepting jobs.
+// The agent-config reconciler of the agent finds that it is gone and starts
+// the intake of jobs again.
 // Callers pass a machine ID (hex string, no sanitization needed).
 func (c *Client) DeleteDrainFlag(
 	ctx context.Context,

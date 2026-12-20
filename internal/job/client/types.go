@@ -251,7 +251,7 @@ type JobClient interface {
 	) (job.AgentConfig, error)
 
 	// ControllerKey is the record of the rotation of the controller's key,
-	// which each agent follows at its heartbeat.
+	// which each agent follows.
 	ControllerKey(ctx context.Context) (pki.ControllerKeyRecord, bool, error)
 	// NATSCert is the record of the rotation of the NATS server's
 	// certificate, and false when there is none.

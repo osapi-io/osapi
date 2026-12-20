@@ -270,7 +270,7 @@ func (w *Watcher) handleEnrollmentRequest(
 	}
 
 	key := kvPrefix + req.MachineID
-	// A pending agent asks again at each heartbeat. Only a new request, or
+	// A pending agent asks again each 10 seconds. Only a new request, or
 	// one with a different key, is an event and an audit entry.
 	first := w.newRequest(ctx, key, pending.Fingerprint)
 	if _, err := w.enrollmentKV.KVPut(ctx, w.enrollmentBucket, key, data); err != nil {

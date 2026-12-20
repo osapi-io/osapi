@@ -697,8 +697,8 @@ each other command, of an endpoint group or a local group:
 - Each `.Check` after an example is a read that shows what the example changed.
   After a read, it shows a field of the answer, such as the state of the agent.
   The suite runs it with `--json` after the example and compares each field that
-  it names, again for up to 30 seconds, because an agent applies a config at its
-  next heartbeat. A `.CheckFails` read must fail with its text.
+  it names, again for up to 30 seconds, because an agent reads its config each
+  10 seconds. A `.CheckFails` read must fail with its text.
 
 `cliPolicies` in `test/integration/clicases_test.go` has the commands that do
 not run as their kind: a process, a command that changes an admission or writes
@@ -721,8 +721,8 @@ step is data:
 - the checks of its output: a JSON path, such as `items[state=Ready].hostname`,
   and a relation, such as `==`, `has` or `prefix`;
 - the values that it keeps for the later steps, as `{name}`;
-- how long it may try again, for a change that an agent applies at its next
-  heartbeat.
+- how long it may try again, for a change that an agent applies in its next 10
+  seconds.
 
 `ScenarioSuite` runs each scenario as a subtest, and each step as a subtest
 under it. A step that fails stops its scenario. The scenarios are the join with

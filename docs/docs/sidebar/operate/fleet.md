@@ -46,19 +46,19 @@ osapi client agent config update --hostname web-01 --labels group=db --max-jobs 
 osapi client agent config get --hostname web-01
 ```
 
-The agent reads its config at each heartbeat. Thus the change applies in one
-heartbeat, 10 seconds. The labels of the config replace the labels of
-`agent.labels` with the same keys. The agent then consumes jobs on the subjects
-of its new labels, and writes `config_applied` to its timeline. Max jobs, from 1
-to 1000, replaces `agent.max_jobs`: the agent then runs at most that number of
-jobs at the same time. The log level, debug, info, warn or error, replaces the
-level of `--debug` or `debug`: the agent logs at it at once, with no restart.
-The facts interval, a Go duration such as `5m`, replaces `agent.facts.interval`:
-the agent collects its facts at it from then on. A setting that an update does
-not give takes the value of the agent's config file again. Each update sets all
-of the config, so give the labels again when you change only a setting. Each
-update increments the version of the config. `agent list` shows the version that
-each agent applied, as `config_version`.
+The agent reads its config each 10 seconds. Thus the change applies in 10
+seconds. The labels of the config replace the labels of `agent.labels` with the
+same keys. The agent then consumes jobs on the subjects of its new labels, and
+writes `config_applied` to its timeline. Max jobs, from 1 to 1000, replaces
+`agent.max_jobs`: the agent then runs at most that number of jobs at the same
+time. The log level, debug, info, warn or error, replaces the level of `--debug`
+or `debug`: the agent logs at it at once, with no restart. The facts interval, a
+Go duration such as `5m`, replaces `agent.facts.interval`: the agent collects
+its facts at it from then on. A setting that an update does not give takes the
+value of the agent's config file again. Each update sets all of the config, so
+give the labels again when you change only a setting. Each update increments the
+version of the config. `agent list` shows the version that each agent applied,
+as `config_version`.
 
 The config stays with the machine ID. Thus an agent that starts again, or that
 gets a new hostname, keeps it. An update needs the admin role.
@@ -164,7 +164,7 @@ sudo -u osapi osapi pki key rotate --name agent
    machine is admitted. Then it puts the new keys in the admission. No new
    admission is necessary.
 1. The command moves the new keys in place of the old keys. The agent reads them
-   at its next heartbeat.
+   in 10 seconds.
 1. During `controller.pki.rotation_grace_period` (`24h`), the controller also
    accepts the old signing key, for a result that the agent signed before it
    read the new keys. The agent also opens a job that the controller sealed to
@@ -185,12 +185,12 @@ osapi client pki key rotate
 
 1. The controller makes the next key, and gives it to the agents in a record
    that its current key signs.
-1. Each agent takes the next key at its next heartbeat.
+1. Each agent takes the next key in 10 seconds.
 1. The controller switches to the next key when each admitted agent has it, or
    when `controller.pki.rotation_grace_period` (`24h`) ends. Normally that takes
-   one or two heartbeats.
-1. Each agent then takes the new key at its next heartbeat. The old key still
-   verifies the jobs that it signed before the switch.
+   less than 20 seconds.
+1. Each agent then takes the new key in 10 seconds. The old key still verifies
+   the jobs that it signed before the switch.
 
 Watch the progress:
 

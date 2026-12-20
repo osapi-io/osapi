@@ -35,6 +35,7 @@ import (
 	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/reconcilers/agentfacts"
 )
 
 // ConfigVersionFile is the file in agent.pki.key_dir of the version of
@@ -52,40 +53,32 @@ const ConfigVersionFile = "config.version"
 // when it is set, as its log level replaces the level of the file. A
 // change of labels or of max jobs restarts the job
 // consumers, on the subjects of the labels and with max jobs in flight,
-// under lifecycleMu, as a drain does. The heartbeat calls it, so a change applies within one heartbeat.
+// under lifecycleMu, as a drain does. agent-config calls it at each run, so a
+// change applies within its interval. A new facts interval runs agent-facts
+// now.
 func (a *Agent) applyConfig(
 	ctx context.Context,
-) {
+) error {
 	cfg, err := a.jobClient.GetAgentConfig(ctx, a.machineID)
 	if err != nil {
-		a.logger.Warn("failed to read the agent's config", slog.String("error", err.Error()))
-
-		return
+		return fmt.Errorf("read the agent's config: %w", err)
 	}
-	if cfg.Version == a.configVersion {
-		return
+	if _, applied := a.settings(); cfg.Version == applied {
+		return nil
 	}
 	versionFile := filepath.Join(a.appConfig.Agent.PKI.KeyDir, ConfigVersionFile)
 	taken, err := a.takenConfigVersion(versionFile)
 	if err != nil {
-		a.logger.Warn("failed to read the version of the agent's config",
-			slog.String("error", err.Error()))
-
-		return
+		return fmt.Errorf("the version of the agent's config: %w", err)
 	}
 	if cfg.Version < taken {
-		a.logger.Warn("refused a config older than the one that the agent took",
-			slog.Int("version", cfg.Version), slog.Int("taken", taken))
-
-		return
+		return fmt.Errorf("refused the config version %d, older than %d, which the agent took",
+			cfg.Version, taken)
 	}
 	if cfg.Version > taken {
 		if err := atomicfile.Write(ctx, a.appFs, versionFile,
 			[]byte(strconv.Itoa(cfg.Version)), 0o640); err != nil {
-			a.logger.Warn("failed to keep the version of the agent's config",
-				slog.String("error", err.Error()))
-
-			return
+			return fmt.Errorf("keep the version of the agent's config: %w", err)
 		}
 	}
 	labels := maps.Clone(a.fileLabels)
@@ -115,16 +108,6 @@ func (a *Agent) applyConfig(
 	refacts := facts != a.currentFactsInterval()
 	if refacts {
 		a.factsInterval = facts
-		// The loop takes the newest; a full channel holds one it has not
-		// read, which this one replaces.
-		select {
-		case <-a.factsReset:
-		default:
-		}
-		select {
-		case a.factsReset <- facts:
-		default:
-		}
 	}
 	relevel := a.logLevel != nil && a.logLevel.Level() != level
 	if relevel {
@@ -145,6 +128,9 @@ func (a *Agent) applyConfig(
 		}
 	}
 	a.lifecycleMu.Unlock()
+	if refacts {
+		a.wake(ctx, agentfacts.Reconciler)
+	}
 
 	a.logger.Info("applied the agent's config",
 		slog.Int("version", cfg.Version), slog.Any("labels", labels),
@@ -164,6 +150,8 @@ func (a *Agent) applyConfig(
 			),
 		)
 	}
+
+	return nil
 }
 
 // takenConfigVersion is the version in file, or 0 when there is no file.

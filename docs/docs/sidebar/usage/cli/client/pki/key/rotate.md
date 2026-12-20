@@ -2,10 +2,10 @@
 
 Rotate the controller's key.
 
-Starts the rotation of the controller's key. The agents take the next key at
-their next heartbeat, and the controller switches when each one has it. osapi
-client pki key get shows the progress. An agent that is away for the whole grace
-period needs a new admission.
+Starts the rotation of the controller's key. The agents take the next key in 10
+seconds, and the controller switches when each one has it. osapi client pki key
+get shows the progress. An agent that is away for the whole grace period needs a
+new admission.
 
 ```bash
 osapi client pki key rotate

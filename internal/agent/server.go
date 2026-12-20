@@ -118,19 +118,13 @@ func (a *Agent) Start() error {
 		a.startConsumers()
 	}
 
-	// Register in agent registry and start heartbeat keepalive.
-	// Heartbeats run even in Pending state so the agent is visible.
-	a.startHeartbeat(a.ctx, a.machineID, a.currentHostname())
-	// Report the pending changes that the controller does not have, and
-	// the rescues that ran while the agent was cut off or stopped.
-	a.startPendingReporter(a.ctx)
+	// The loops run also in Pending, so the agent is visible.
+	if err := a.startLoops(a.ctx); err != nil {
+		a.cancel()
+
+		return err
+	}
 	a.lifecycle(a.ctx, "started", "started, version "+a.versionOrUnknown())
-
-	// In operator mode, renew the JWT of the agent's NATS user.
-	a.startRenewal(a.ctx)
-
-	// Collect and publish system facts.
-	a.startFacts(a.ctx, a.machineID)
 
 	if pending {
 		a.logger.Info(
@@ -146,8 +140,9 @@ func (a *Agent) Start() error {
 	return nil
 }
 
-// Stop gracefully shuts down the agent, waiting for in-flight jobs
-// to finish or the context deadline to expire.
+// Stop gracefully shuts down the agent: it stops the loops, deletes the
+// registration, and waits for in-flight jobs to finish or the context deadline
+// to expire. The caller closes the connection to NATS after it.
 func (a *Agent) Stop(
 	ctx context.Context,
 ) {
@@ -156,6 +151,12 @@ func (a *Agent) Stop(
 		a.lifecycle(ctx, "stopped", "stopped")
 	}
 	a.cancel()
+	if a.loops != nil {
+		a.loops.Stop(ctx)
+	}
+	if a.started && a.registryBucket != "" {
+		a.deregister(ctx)
+	}
 
 	done := make(chan struct{})
 	go func() {

@@ -33,8 +33,8 @@ one makes the store unreadable.
 `rotate --name agent` sends the agent's new keys to the controller, signed with
 the old key, with no new admission. `rotate --name controller` on the
 controller's host, or `osapi client pki key rotate` from any host, starts the
-rotation of the controller's key. The agents take the next key at their next
-heartbeat. The controller switches to it when each admitted agent that reported
-within `controller.pki.rotation_grace_period` has it, or when that period ends.
+rotation of the controller's key. The agents take the next key in 10 seconds.
+The controller switches to it when each admitted agent that reported within
+`controller.pki.rotation_grace_period` has it, or when that period ends.
 `osapi client pki key get --json` shows `next` and, for each agent, `has_next`.
 An agent that is away for the whole period needs a new admission.

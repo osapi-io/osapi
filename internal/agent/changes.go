@@ -88,8 +88,8 @@ func (a *Agent) noteRegistration(
 	if osName(reg) != "" {
 		a.seen.os = osName(reg)
 	}
-	byConfig := a.configVersion != a.seen.configVersion
-	a.seen.configVersion = a.configVersion
+	byConfig := reg.ConfigVersion != a.seen.configVersion
+	a.seen.configVersion = reg.ConfigVersion
 	if a.seen.labels != nil && !byConfig && !maps.Equal(a.seen.labels, reg.Labels) {
 		a.lifecycle(ctx, "labels_changed", labelString(a.seen.labels)+" → "+labelString(reg.Labels))
 	}

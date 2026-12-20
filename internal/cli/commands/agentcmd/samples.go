@@ -59,7 +59,6 @@ var StartLogs = []command.LogLine{
 			slog.String("machine_id", "eccbc87e4b5ce2fe28308fd9f2a7baf3"),
 			slog.String("hostname", "web-03"),
 			slog.String("key", "agents.eccbc87e4b5ce2fe28308fd9f2a7baf3"),
-			slog.String("ttl", "30s"),
 		},
 	},
 	{

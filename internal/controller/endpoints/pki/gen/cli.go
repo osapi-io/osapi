@@ -110,7 +110,7 @@ var pkiRotateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client pki key rotate",
-	Long:    "Starts the rotation of the controller's key. The agents take the next key\nat their next heartbeat, and the controller switches when each one has it.\nosapi client pki key get shows the progress. An agent that is away\nfor the whole grace period needs a new admission.",
+	Long:    "Starts the rotation of the controller's key. The agents take the next key\nin 10 seconds, and the controller switches when each one has it.\nosapi client pki key get shows the progress. An agent that is away\nfor the whole grace period needs a new admission.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		endpointcommand.Run(cmd, pki.Group, "rotate", pki.RotateInput{})
 	},
@@ -142,7 +142,7 @@ var pkiNatscertrotateCmd = &cobra.Command{
 	},
 	Args:    cobra.NoArgs,
 	Example: "  osapi client pki nats rotate",
-	Long:    "Starts the rotation of the NATS server's certificate. NATS makes the next\ncertificate, the agents trust it at their next heartbeat, and NATS switches\nwhen each one does. osapi client pki nats get shows the progress.",
+	Long:    "Starts the rotation of the NATS server's certificate. NATS makes the next\ncertificate, the agents trust it in 10 seconds, and NATS switches\nwhen each one does. osapi client pki nats get shows the progress.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		endpointcommand.Run(cmd, pki.Group, "natscertrotate", pki.CertRotateInput{})
 	},

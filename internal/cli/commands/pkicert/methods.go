@@ -163,7 +163,7 @@ func rotateNATS(
 	return RotateOutput{
 		Cert:     info,
 		NextCert: status.Next,
-		Next:     "NATS makes the next certificate and offers it, each agent trusts it at its next heartbeat, and NATS switches to it when each agent does, within controller.pki.rotation_grace_period; osapi client pki nats get shows the agents that it waits for",
+		Next:     "NATS makes the next certificate and offers it, each agent trusts it in 10 seconds, and NATS switches to it when each agent does, within controller.pki.rotation_grace_period; osapi client pki nats get shows the agents that it waits for",
 	}, nil
 }
 

@@ -115,6 +115,20 @@ func (mr *MockNATSClientMockRecorder) PublishCore(ctx, subject, data any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishCore", reflect.TypeOf((*MockNATSClient)(nil).PublishCore), ctx, subject, data)
 }
 
+// Refusal mocks base method.
+func (m *MockNATSClient) Refusal(subject string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Refusal", subject)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Refusal indicates an expected call of Refusal.
+func (mr *MockNATSClientMockRecorder) Refusal(subject any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refusal", reflect.TypeOf((*MockNATSClient)(nil).Refusal), subject)
+}
+
 // Subscribe mocks base method.
 func (m *MockNATSClient) Subscribe(ctx context.Context, subject string, handler client.MsgHandler) (*nats.Subscription, error) {
 	m.ctrl.T.Helper()

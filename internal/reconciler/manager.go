@@ -686,7 +686,11 @@ func (r *runner) reconcile(
 		q.addAfter(key, r.m.pending)
 		out.Outcome, out.Error = OutcomeRequeue, err.Error()
 	case err != nil:
-		q.addAfter(key, q.backoff(key))
+		after := q.backoff(key)
+		if res.RequeueAfter > 0 {
+			after = min(after, res.RequeueAfter)
+		}
+		q.addAfter(key, after)
 		out.Outcome, out.Error, out.Retries = OutcomeError, err.Error(), q.retries(key)
 	case res.RequeueAfter > 0:
 		q.forget(key)

@@ -538,8 +538,8 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 	}
 }
 
-// TestEnrollmentRequestRepeats: a pending agent asks again at each
-// heartbeat. Only a new request, or one with a new key, is audited
+// TestEnrollmentRequestRepeats: a pending agent asks again each
+// 10 seconds. Only a new request, or one with a new key, is audited
 // (osapi-io/osapi#1453).
 func (s *WatcherPublicTestSuite) TestEnrollmentRequestRepeats() {
 	stored := func(fp string) jetstream.KeyValueEntry {

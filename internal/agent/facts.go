@@ -22,7 +22,7 @@ package agent
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -82,105 +82,60 @@ func (a *Agent) currentFactsInterval() time.Duration {
 	return factsIntervalOf(a.fileFactsInterval)
 }
 
-// startFacts writes the initial facts, spawns a goroutine that
-// refreshes the entry on a ticker, and stops on ctx.Done(). With no facts
-// bucket, the agent still collects its facts, for @fact references and
-// templates, and only puts them nowhere.
-func (a *Agent) startFacts(
+// collectFacts is one run of agent-facts: it collects the facts of the host,
+// and gives the interval until the next run, which the controller's config can
+// change while the agent runs.
+func (a *Agent) collectFacts(
 	ctx context.Context,
-	machineID string,
-) {
-	a.writeFacts(ctx, machineID)
+) (time.Duration, error) {
+	err := a.writeFacts(ctx)
+	a.lifecycleMu.RLock()
+	defer a.lifecycleMu.RUnlock()
 
-	a.lifecycleMu.Lock()
-	interval := a.currentFactsInterval()
-	a.lifecycleMu.Unlock()
-
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case d := <-a.factsReset:
-				// The controller's config gave a new interval.
-				ticker.Reset(d)
-			case <-ticker.C:
-				a.writeFacts(ctx, machineID)
-			}
-		}
-	}()
+	return a.currentFactsInterval(), err
 }
 
-// writeFacts collects system facts from providers, caches them and writes
-// them to the facts KV bucket. A failed collection keeps the facts of the
-// last one that worked, in the cache and in the bucket: an empty set would
-// make each @fact reference resolve empty until the next collection.
+// writeFacts collects the facts of the host, caches them and writes them to
+// the facts KV bucket. With no facts bucket, the agent still has its facts, for
+// @fact references and templates. A failed collection keeps the facts of the
+// last one that worked, in the cache and in the bucket: an empty set would make
+// each @fact reference resolve empty until the next collection.
 func (a *Agent) writeFacts(
 	ctx context.Context,
-	machineID string,
-) {
+) error {
 	f, err := collectFactsFn(ctx)
 	if err != nil {
-		a.factsLogger.Warn(
-			"failed to collect facts, keeping the last ones",
-			slog.String("machine_id", machineID),
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("collect the facts, the last ones stay: %w", err)
 	}
 
 	// gohai returns no error when a collector fails: the failure is in the
 	// collector's status, and its fact is nil. Facts with a failed collector
 	// would put zero values over the last good ones.
 	if name, why := failedCollector(f); name != "" {
-		a.factsLogger.Warn(
-			"a fact collector failed, keeping the last facts",
-			slog.String("machine_id", machineID),
-			slog.String("collector", name),
-			slog.String("error", why),
-		)
-
-		return
+		return fmt.Errorf("the fact collector %s failed, the last facts stay: %s", name, why)
 	}
 
 	reg := factsFromGohai(f)
 	a.cpuCount.Store(int64(reg.CPUCount))
 	a.cachedFacts.Store(&reg)
 	// A change of the primary address is an event of the timeline.
-	a.noteFacts(ctx, machineID, reg)
+	a.noteFacts(ctx, a.machineID, reg)
 
 	if a.factsBucket == "" {
-		return
+		return nil
 	}
 
 	data, err := marshalJSON(reg)
 	if err != nil {
-		a.factsLogger.Warn(
-			"failed to marshal facts",
-			slog.String("machine_id", machineID),
-			slog.String("hostname", a.currentHostname()),
-			slog.String("error", err.Error()),
-		)
-		return
+		return fmt.Errorf("marshal the facts: %w", err)
 	}
 
-	key := factsKey(machineID)
+	key := factsKey(a.machineID)
 	if _, err := a.natsClient.KVPut(ctx, a.factsBucket, key, data); err != nil {
-		a.factsLogger.Warn(
-			"failed to write facts",
-			slog.String("machine_id", machineID),
-			slog.String("hostname", a.currentHostname()),
-			slog.String("key", key),
-			slog.String("error", err.Error()),
-		)
+		return fmt.Errorf("write the facts %s: %w", key, err)
 	}
+
+	return nil
 }
 
 // failedCollector is the first collector of factCollectors whose

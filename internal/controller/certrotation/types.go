@@ -22,8 +22,8 @@
 // with no restart and no new join of the agents. Each agent pins that
 // certificate, so the controller makes the next one beside it, and writes
 // a record to the state bucket that its key signs, with both certificates.
-// Each agent adds the next one to the certificates that it trusts at its
-// next heartbeat, and its registration reports it. When each admitted agent
+// Each agent adds the next one to the certificates that it trusts in
+// 10 seconds, and its registration reports it. When each admitted agent
 // that reported within the grace period has it, or the grace period ends,
 // the controller renames the next files into place. The NATS server serves
 // the new certificate at its next handshake, and the controller writes the

@@ -88,7 +88,7 @@ var Group = command.Register(command.Define(
 			"signing key and the new one. The controller takes them in place of the\n"+
 			"admitted keys, with no new admission, and keeps the old signing key valid\n"+
 			"for controller.pki.rotation_grace_period. Then it moves the new keys in\n"+
-			"place, and a running agent reads them at its next heartbeat. A refusal\n"+
+			"place, and a running agent reads them in 10 seconds. A refusal\n"+
 			"removes the new keys. When the controller does not answer, the new keys\n"+
 			"stay, and a second rotation sends them again.\n\n"+
 			"For a vault of type nats, it adds a new key to its key_file, encrypts each\n"+
@@ -98,7 +98,7 @@ var Group = command.Register(command.Define(
 			"second rotation completes it.\n\n"+
 			"For the controller, on the controller's host, it makes the next key beside\n"+
 			"the current one, and writes a record that the current key signs to the\n"+
-			"state bucket. Each agent takes the next key at its next heartbeat. The\n"+
+			"state bucket. Each agent takes the next key in 10 seconds. The\n"+
 			"controller switches to it when each admitted agent has it, or when\n"+
 			"controller.pki.rotation_grace_period ends, with no new admission.\n"+
 			"osapi client pki key rotate does the same from any host, through the API.\n\n"+

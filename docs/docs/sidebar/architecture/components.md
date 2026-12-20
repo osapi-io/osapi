@@ -101,6 +101,22 @@ something that you do not expect.
 [Least privilege](../operate/secure/least-privilege.md) tells how to enable a
 behavior.
 
+## The background loops
+
+Each background loop of the three processes is a
+[reconciler](../development/reconcilers.md), such as the heartbeat of an agent
+or the answer to the joins. Each loop has its own queue, so a slow read of NATS
+in one loop does not hold a different one. A run has a deadline, and a run that
+fails starts again.
+
+[`osapi client reconciler list`](../usage/cli/client/reconciler/list.md) shows
+each loop with its process and its first error. Use it first when a part of
+osapi does not do its work. The controller reads the loops of an agent from its
+registration, when the key of the agent signed it.
+[`osapi client health status`](../usage/cli/client/health/status.md) shows
+`controller.pki` and `controller.heartbeat` as `error` while one of their loops
+has an error.
+
 ## What each process needs
 
 | Process     | Listens on                            | Needs on the host                                  | Keeps state in                 |

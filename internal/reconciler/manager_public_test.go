@@ -1332,6 +1332,34 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the handler gives a time and an error, the key runs again after the time, not after a longer backoff",
+			validateFunc: func(nc *natsclient.Client) {
+				reconciler.SetBackoff(time.Hour, time.Hour)
+				var runs atomic.Int32
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							runs.Add(1)
+
+							return reconciler.Result{
+								RequeueAfter: 20 * time.Millisecond,
+							}, errors.New(
+								"boom",
+							)
+						},
+						reconciler.Each(),
+						reconciler.Once(),
+						reconciler.Resync(0),
+					))
+
+				s.Eventually(func() bool { return runs.Load() >= 3 }, wait, 5*time.Millisecond)
+				s.Eventually(func() bool { return statusOf(m, "web").LastErr != "" },
+					wait, 5*time.Millisecond)
+			},
+		},
+		{
 			name: "when the source is Once, it runs one time, and again as its handler asks",
 			validateFunc: func(nc *natsclient.Client) {
 				var runs atomic.Int32

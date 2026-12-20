@@ -30,7 +30,6 @@ import (
 	"fmt"
 	"log/slog"
 	"testing"
-	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
@@ -47,6 +46,7 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	jobMocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -312,36 +312,6 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 		validateFunc func(error)
 	}{
 		{
-			name: "when natsClient is nil returns error",
-			setupAgent: func() *agent.Agent {
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nil,
-				)
-
-				// Set up a PKI manager so PublicKey/Fingerprint don't panic.
-				m := pki.New(fs, "/keys", "agent")
-				require.NoError(suite.T(), m.LoadOrGenerate(context.Background()))
-				agent.SetAgentPKIManager(a, m)
-
-				return a
-			},
-			validateFunc: func(err error) {
-				require.Error(suite.T(), err)
-				assert.Contains(suite.T(), err.Error(), "NATS client not available")
-			},
-		},
-		{
 			name: "when publish succeeds without namespace, in the caller's ctx",
 			setupAgent: func() *agent.Agent {
 				ctrl := gomock.NewController(suite.T())
@@ -515,231 +485,70 @@ func (suite *EnrollmentPublicTestSuite) TestPublishEnrollmentRequest() {
 	}
 }
 
-func (suite *EnrollmentPublicTestSuite) TestStartEnrollmentListener() {
+func (suite *EnrollmentPublicTestSuite) TestServeEnrollment() {
 	tests := []struct {
 		name         string
-		setupAgent   func() (*agent.Agent, context.Context, context.CancelFunc)
-		validateFunc func(a *agent.Agent, cancel context.CancelFunc)
+		namespace    string
+		wantSubject  string
+		subscribeErr error
+		wantErr      string
 	}{
 		{
-			name: "when natsClient is nil returns without subscribing",
-			setupAgent: func() (*agent.Agent, context.Context, context.CancelFunc) {
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nil,
-				)
-
-				agent.SetAgentMachineID(a, "test-machine")
-				ctx, cancel := context.WithCancel(context.Background())
-
-				return a, ctx, cancel
-			},
-			validateFunc: func(a *agent.Agent, _ context.CancelFunc) {
-				// natsClient is nil, so no subscription is created and
-				// no goroutine is started. WaitGroup should complete
-				// immediately, proving nothing was spawned.
-				done := make(chan struct{})
-				go func() {
-					agent.WaitAgentWG(a)
-					close(done)
-				}()
-				select {
-				case <-done:
-					// The WaitGroup completed at once: no goroutine started.
-				case <-time.After(time.Second):
-					suite.Fail("WaitGroup did not complete: a goroutine started")
-				}
-			},
+			name:        "when the subscribe works, its handler is the one of the answer",
+			wantSubject: "enroll.response.machine-1",
 		},
 		{
-			name: "when subscribe succeeds subscription is created and handler is callable",
-			setupAgent: func() (*agent.Agent, context.Context, context.CancelFunc) {
-				ctrl := gomock.NewController(suite.T())
-				mockNATS := agentMocks.NewMockNATSClient(ctrl)
-				mockNATS.EXPECT().
-					Subscribe(gomock.Any(), "enroll.response.test-machine", gomock.Any()).
-					DoAndReturn(func(
-						_ context.Context,
-						_ string,
-						handler natsclient.MsgHandler,
-					) (*nats.Subscription, error) {
-						// Invoke the handler with invalid JSON to verify the
-						// closure is wired correctly and early-returns on bad input.
-						handler(context.Background(), &nats.Msg{Data: []byte("bad")})
-
-						return &nats.Subscription{}, nil
-					})
-
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, mockNATS,
-				)
-
-				agent.SetAgentMachineID(a, "test-machine")
-				ctx, cancel := context.WithCancel(context.Background())
-
-				return a, ctx, cancel
-			},
-			validateFunc: func(a *agent.Agent, cancel context.CancelFunc) {
-				// The handler was invoked with invalid JSON, so the
-				// agent should NOT have transitioned to Ready.
-				assert.Empty(
-					suite.T(),
-					agent.GetAgentState(a),
-					"agent state should remain empty after invalid JSON",
-				)
-				// Goroutine was started; cancel to allow cleanup.
-				cancel()
-				agent.WaitAgentWG(a)
-			},
+			name:        "when the config has a namespace, the subject has it",
+			namespace:   "osapi",
+			wantSubject: "osapi.enroll.response.machine-1",
 		},
 		{
-			name: "when subscribe succeeds with namespace subject is prefixed",
-			setupAgent: func() (*agent.Agent, context.Context, context.CancelFunc) {
-				ctrl := gomock.NewController(suite.T())
-				mockNATS := agentMocks.NewMockNATSClient(ctrl)
-				mockNATS.EXPECT().
-					Subscribe(gomock.Any(), "osapi.enroll.response.test-machine", gomock.Any()).
-					Return(&nats.Subscription{}, nil)
-
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						NATS: config.NATSConnection{
-							Namespace: "osapi",
-						},
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, mockNATS,
-				)
-
-				agent.SetAgentMachineID(a, "test-machine")
-				ctx, cancel := context.WithCancel(context.Background())
-
-				return a, ctx, cancel
-			},
-			validateFunc: func(a *agent.Agent, cancel context.CancelFunc) {
-				cancel()
-				agent.WaitAgentWG(a)
-			},
-		},
-		{
-			name: "when subscribe fails logs warning and returns",
-			setupAgent: func() (*agent.Agent, context.Context, context.CancelFunc) {
-				ctrl := gomock.NewController(suite.T())
-				mockNATS := agentMocks.NewMockNATSClient(ctrl)
-				mockNATS.EXPECT().
-					Subscribe(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil, errors.New("subscribe failed"))
-
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, mockNATS,
-				)
-
-				agent.SetAgentMachineID(a, "test-machine")
-				ctx, cancel := context.WithCancel(context.Background())
-
-				return a, ctx, cancel
-			},
-			validateFunc: func(a *agent.Agent, _ context.CancelFunc) {
-				// Subscribe failed, so no goroutine should be started.
-				// WaitGroup should complete immediately.
-				done := make(chan struct{})
-				go func() {
-					agent.WaitAgentWG(a)
-					close(done)
-				}()
-				select {
-				case <-done:
-					// The WaitGroup completed at once: no goroutine started.
-				case <-time.After(time.Second):
-					suite.Fail("WaitGroup did not complete: a goroutine started")
-				}
-			},
-		},
-		{
-			name: "when context is cancelled unsubscribes",
-			setupAgent: func() (*agent.Agent, context.Context, context.CancelFunc) {
-				ctrl := gomock.NewController(suite.T())
-				mockNATS := agentMocks.NewMockNATSClient(ctrl)
-				mockNATS.EXPECT().
-					Subscribe(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(&nats.Subscription{}, nil)
-
-				fs := memfs.New()
-				logger := slog.Default()
-				cfg := config.Config{
-					Agent: config.AgentConfig{
-						PKI: config.AgentPKI{
-							KeyDir: "/keys",
-						},
-					},
-				}
-
-				a := agent.New(
-					fs, cfg, logger,
-					nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, mockNATS,
-				)
-
-				agent.SetAgentMachineID(a, "test-machine")
-				ctx, cancel := context.WithCancel(context.Background())
-
-				return a, ctx, cancel
-			},
-			validateFunc: func(a *agent.Agent, cancel context.CancelFunc) {
-				// Cancel triggers unsubscribe in the goroutine.
-				cancel()
-				agent.WaitAgentWG(a)
-			},
+			name:         "when the subscribe fails, it is the error",
+			wantSubject:  "enroll.response.machine-1",
+			subscribeErr: errors.New("subscribe failed"),
+			wantErr:      "subscribe to the answer of the enrollment: subscribe failed",
 		},
 	}
 
 	for _, tc := range tests {
 		suite.Run(tc.name, func() {
-			a, ctx, cancel := tc.setupAgent()
-			defer cancel()
+			nc := agentMocks.NewMockNATSClient(gomock.NewController(suite.T()))
+			want := &nats.Subscription{Subject: tc.wantSubject}
+			nc.EXPECT().Subscribe(gomock.Any(), tc.wantSubject, gomock.Any()).
+				DoAndReturn(func(
+					_ context.Context,
+					_ string,
+					handler natsclient.MsgHandler,
+				) (*nats.Subscription, error) {
+					if tc.subscribeErr != nil {
+						return nil, tc.subscribeErr
+					}
+					// An answer that does not parse changes nothing.
+					handler(context.Background(), &nats.Msg{Data: []byte("bad")})
 
-			agent.ExportStartEnrollmentListener(ctx, a)
+					return want, nil
+				})
+			a := agent.New(
+				memfs.New(),
+				config.Config{Agent: config.AgentConfig{
+					NATS: config.NATSConnection{Namespace: tc.namespace},
+				}},
+				slog.Default(),
+				nil, "", nil, nil, nil, nil, nil, nil, "", "", nil, nc,
+			)
+			agent.SetAgentMachineID(a, "machine-1")
+			agent.SetAgentState(a, types.AgentPending)
 
-			tc.validateFunc(a, cancel)
+			sub, err := agent.ExportServeEnrollment(context.Background(), a)
+
+			suite.Equal(types.AgentPending, agent.GetAgentState(a))
+			if tc.wantErr != "" {
+				suite.EqualError(err, tc.wantErr)
+
+				return
+			}
+			suite.Require().NoError(err)
+			suite.Same(want, sub)
 		})
 	}
 }
@@ -1055,64 +864,84 @@ func (suite *EnrollmentPublicTestSuite) pendingAgent(
 	return a
 }
 
-func (suite *EnrollmentPublicTestSuite) TestRetryEnrollmentIfPending() {
+// TestEnroll: a pending agent subscribes to the answer, then asks again. The
+// controller keeps one request for each machine ID, so a request that comes
+// again replaces the pending one.
+func (suite *EnrollmentPublicTestSuite) TestEnroll() {
+	errDown := errors.New("no route to controller")
 	tests := []struct {
-		name      string
-		state     types.AgentState
-		setupMock func(*agentMocks.MockNATSClient)
+		name         string
+		state        types.AgentState
+		subscribeErr error
+		publishErr   error
+		wantErr      error
+		// subscribed is an agent that subscribed before its admission.
+		subscribed bool
+		// want are the steps of the row, in order.
+		want []string
 	}{
 		{
-			name:  "a pending agent asks again",
+			name:  "a pending agent subscribes to the answer before it asks",
 			state: types.AgentPending,
-			setupMock: func(publisher *agentMocks.MockNATSClient) {
-				// The controller keys acceptance by machine ID, so asking again
-				// overwrites the pending entry rather than adding one.
-				publisher.EXPECT().
-					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(nil).
-					Times(1)
-			},
+			want:  []string{"subscribe", "publish"},
 		},
 		{
-			name:  "a pending agent whose republish fails keeps trying",
-			state: types.AgentPending,
-			setupMock: func(publisher *agentMocks.MockNATSClient) {
-				publisher.EXPECT().
-					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(fmt.Errorf("no route to controller")).
-					Times(1)
-			},
+			name:         "a pending agent that cannot subscribe does not ask, and the run is an error",
+			state:        types.AgentPending,
+			subscribeErr: errDown,
+			wantErr:      errDown,
+			want:         []string{"subscribe"},
 		},
 		{
-			name:  "a ready agent asks for nothing",
-			state: types.AgentReady,
-			setupMock: func(publisher *agentMocks.MockNATSClient) {
-				publisher.EXPECT().
-					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-					Times(0)
-			},
+			name:       "a pending agent whose request fails has the error, and the next run asks again",
+			state:      types.AgentPending,
+			publishErr: errDown,
+			wantErr:    errDown,
+			want:       []string{"subscribe", "publish"},
 		},
+		{name: "a ready agent asks for nothing", state: types.AgentReady},
 		{
-			name:  "a cordoned agent asks for nothing either",
-			state: types.AgentCordoned,
-			setupMock: func(publisher *agentMocks.MockNATSClient) {
-				publisher.EXPECT().
-					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
-					Times(0)
-			},
+			name:       "an agent that was admitted ends its subscription to the answer",
+			state:      types.AgentReady,
+			subscribed: true,
+			want:       []string{"subscribe"},
 		},
+		{name: "a cordoned agent asks for nothing either", state: types.AgentCordoned},
 	}
 
 	for _, tt := range tests {
 		suite.Run(tt.name, func() {
-			ctrl := gomock.NewController(suite.T())
-			publisher := agentMocks.NewMockNATSClient(ctrl)
+			var got []string
+			nc := agentMocks.NewMockNATSClient(gomock.NewController(suite.T()))
+			nc.EXPECT().PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(context.Context, string, []byte) error {
+					got = append(got, "publish")
 
-			tt.setupMock(publisher)
+					return tt.publishErr
+				}).AnyTimes()
+			a := suite.pendingAgent(tt.state, nc)
+			answer := reconciler.Keep(func(context.Context) (*nats.Subscription, error) {
+				got = append(got, "subscribe")
 
-			a := suite.pendingAgent(tt.state, publisher)
+				return &nats.Subscription{}, tt.subscribeErr
+			}, nil)
+			if tt.subscribed {
+				suite.Require().NoError(answer.Check(context.Background()))
+			}
 
-			agent.ExportRetryEnrollmentIfPending(context.Background(), a)
+			err := agent.ExportEnroll(context.Background(), a, answer)
+
+			if tt.wantErr != nil {
+				suite.ErrorIs(err, tt.wantErr)
+			} else {
+				suite.NoError(err)
+			}
+			suite.Equal(tt.want, got)
+			if tt.subscribed {
+				// After the end there is no subscription. One that the run left
+				// is reconciler.ErrStopped, as the test makes none that is valid.
+				suite.NoError(answer.Check(context.Background()))
+			}
 		})
 	}
 }

@@ -172,15 +172,15 @@ var Group = endpoint.Register(endpoint.Define(
 		Describe("Rotate the controller's key").
 		Explain("Starts the rotation of the controller's key, with no new admission "+
 			"of the agents. The controller makes the next key, and signs a record "+
-			"that gives it to the agents with its current key. Each agent takes it at "+
-			"its next heartbeat. The controller switches to the next key when each "+
+			"that gives it to the agents with its current key. Each agent takes it in "+
+			"10 seconds. The controller switches to the next key when each "+
 			"admitted agent that reported within controller.pki.rotation_grace_period "+
 			"has it, or when the grace period ends. An agent that does not have it "+
 			"then needs a new admission. A rotation in progress is not started again.").
 		Returns("The rotation that started, or the one in progress.").
 		Command("Rotate the controller's key",
 			"Starts the rotation of the controller's key. The agents take the next key\n"+
-				"at their next heartbeat, and the controller switches when each one has it.\n"+
+				"in 10 seconds, and the controller switches when each one has it.\n"+
 				"osapi client pki key get shows the progress. An agent that is away\n"+
 				"for the whole grace period needs a new admission.").
 		Example("").
@@ -215,7 +215,7 @@ var Group = endpoint.Register(endpoint.Define(
 			"controller writes a request that its key signs. NATS makes the next "+
 			"certificate beside the current one and offers it, and the controller "+
 			"writes a record that gives both to the agents. Each agent trusts the next "+
-			"one at its next heartbeat. NATS renames it into place when each admitted "+
+			"one in 10 seconds. NATS renames it into place when each admitted "+
 			"agent that reported within controller.pki.rotation_grace_period trusts it, "+
 			"or when the grace period ends, and serves it at its next handshake. A "+
 			"rotation in progress is not started again. It refuses a certificate of the "+
@@ -223,7 +223,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Returns("The request of the rotation, or the rotation in progress.").
 		Command("Rotate the NATS server's certificate",
 			"Starts the rotation of the NATS server's certificate. NATS makes the next\n"+
-				"certificate, the agents trust it at their next heartbeat, and NATS switches\n"+
+				"certificate, the agents trust it in 10 seconds, and NATS switches\n"+
 				"when each one does. osapi client pki nats get shows the progress.").
 		Example("").
 		// NATS answers the request at its next read of the record, and the

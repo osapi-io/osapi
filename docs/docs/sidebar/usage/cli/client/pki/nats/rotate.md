@@ -3,8 +3,8 @@
 Rotate the NATS server's certificate.
 
 Starts the rotation of the NATS server's certificate. NATS makes the next
-certificate, the agents trust it at their next heartbeat, and NATS switches when
-each one does. osapi client pki nats get shows the progress.
+certificate, the agents trust it in 10 seconds, and NATS switches when each one
+does. osapi client pki nats get shows the progress.
 
 ```bash
 osapi client pki nats rotate
