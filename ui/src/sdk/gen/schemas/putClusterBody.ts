@@ -7,7 +7,7 @@
 
 export type PutClusterBody = {
   /**
-     * The spec, as YAML or JSON.
+     * The spec, as YAML or JSON. It breaks no rule of the Cluster spec.
      * @minLength 1
      * @maxLength 1048576
      */

@@ -26,17 +26,53 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/go-playground/validator/v10"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
+// The lookup of the rule cluster_spec, which validation cannot have: it
+// cannot import this package.
+func init() {
+	validation.RegisterLookup(validation.RuleClusterSpec,
+		func(ctx context.Context, _ string, fl validator.FieldLevel) (string, error) {
+			data, ok := fl.Field().Interface().([]byte)
+			if !ok {
+				return "the value is not a file", nil
+			}
+			if _, err := Parse(ctx, data); err != nil {
+				return err.Error(), nil
+			}
+
+			return "", nil
+		})
+}
+
 // Parse is the spec in data, YAML or JSON, checked against each rule: the
-// tags of its fields and Check. The rule cluster_servers uses the check that
-// validation.WithServers put in ctx. A spec that breaks a rule, or that has a
+// tags of its fields and Check. The rule cluster_servers uses the lookup
+// that the controller gives it. A spec that breaks a rule, or that has a
 // field that the spec does not have, is an error that wraps ErrInvalid.
 func Parse(
 	ctx context.Context,
+	data []byte,
+) (Spec, error) {
+	s, err := Decode(data)
+	if err != nil {
+		return Spec{}, err
+	}
+	if msg, ok := validation.Struct(ctx, s); !ok {
+		return Spec{}, fmt.Errorf("%w: %s", ErrInvalid, msg)
+	}
+
+	return s, Check(s)
+}
+
+// Decode is the spec in data, YAML or JSON, with no check of its rules, for
+// a request whose rule cluster_spec checked them. A file that is not YAML,
+// or that has a field that the spec does not have, is an error that wraps
+// ErrInvalid.
+func Decode(
 	data []byte,
 ) (Spec, error) {
 	var doc any
@@ -54,9 +90,6 @@ func Parse(
 	if err := dec.Decode(&s); err != nil {
 		return Spec{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	if msg, ok := validation.Struct(ctx, s); !ok {
-		return Spec{}, fmt.Errorf("%w: %s", ErrInvalid, msg)
-	}
 
-	return s, Check(s)
+	return s, nil
 }

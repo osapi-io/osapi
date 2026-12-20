@@ -58,6 +58,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
+	"github.com/osapi-io/osapi/internal/validation"
 	uiassets "github.com/osapi-io/osapi/ui"
 )
 
@@ -290,7 +291,7 @@ func reconcilerDeps(
 // clusterDeps is what the cluster group uses: the store of the spec, and the
 // machine ID of this host. A controller with no bucket for the spec gives no
 // Store, not an interface that holds a nil pointer, so the group answers that it
-// keeps no spec.
+// keeps no spec. With a store, it gives the rule cluster_servers its lookup.
 func clusterDeps(
 	d handlerDeps,
 ) cluster.Deps {
@@ -305,6 +306,7 @@ func clusterDeps(
 		d.log.Warn("the controller cannot compare a Cluster spec with its host",
 			slog.String("error", err.Error()))
 	}
+	registerLookup(d.log, validation.RuleClusterServers, cluster.RefuseServers(deps))
 
 	return deps
 }

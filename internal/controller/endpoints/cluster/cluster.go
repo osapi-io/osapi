@@ -59,6 +59,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("no file", UpdateInput{}).
 		Fails("an empty file", UpdateInput{File: []byte{}}).
 		Fails("a file over 1 MiB", UpdateInput{File: make([]byte, 1048577)}).
+		Fails("a spec with no hosts", UpdateInput{File: []byte("url: https://ops.example.com\nversion: 0.3.0\nhosts: []\n")}).
 		Handle(Update).
 		ID("PutCluster").
 		Describe("Write the Cluster spec").
@@ -81,11 +82,8 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleUpdate).
 		Check("client cluster get", "", "revision", "{out.revision}").
 		Errors(
-			endpoint.Invalid(clusterspec.ErrInvalid, "The spec breaks a rule."),
 			endpoint.Conflict(clusterspec.ErrConflict, "The spec changed after it was read."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
-			endpoint.Unavailable(ErrNoNATS, "The registry has no NATS server yet."),
-			endpoint.Unavailable(ErrNoMachineID, "The controller cannot read its machine ID."),
 		).
 		Status(http.StatusOK),
 	endpoint.Delete[DeleteInput, struct{}]("delete").

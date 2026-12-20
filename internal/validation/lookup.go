@@ -46,6 +46,12 @@ const (
 	// operation data; on its target, the rules of its method take its stored
 	// input for that target.
 	RuleRetryJob = "retry_job"
+	// RuleClusterSpec is the rule of the file of a Cluster spec: it is a spec
+	// that breaks no rule of the spec.
+	RuleClusterSpec = "cluster_spec"
+	// RuleClusterServers is the rule of the hosts of a Cluster spec: NATS and
+	// the controller stay on their machines.
+	RuleClusterServers = "cluster_servers"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -70,11 +76,15 @@ var unread = map[string]string{
 		"the target: try again",
 	RuleScheduleCommand: "the controller could not read the object: try again",
 	RuleRetryJob:        "the controller could not read the job: try again",
+	RuleClusterSpec:     "the controller could not read the spec: try again",
+	RuleClusterServers: "the controller could not read the machines of NATS and of the " +
+		"controller, or the spec that it has: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when
-// it has what the lookup reads. With nil, as in the agent and in a local
-// command, the rule passes.
+// it has what the lookup reads, and a package whose type this package cannot
+// import, such as clusterspec, calls it at its start. With nil, as in the
+// agent and in a local command, the rule passes.
 func RegisterLookup(
 	tag string,
 	lookup Lookup,

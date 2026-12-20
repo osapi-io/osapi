@@ -25,16 +25,14 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/go-playground/validator/v10"
+
 	"github.com/osapi-io/osapi/internal/clusterspec"
-	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
-// tracerName is the tracer of the spans of the group.
-const tracerName = "osapi-cluster"
-
-// The errors of a controller that cannot take a spec.
+// The errors of a controller that cannot take a spec. The rule cluster_servers
+// logs ErrNoNATS and ErrNoMachineID, and refuses the spec.
 var (
 	// ErrOff is a controller with no bucket for the spec.
 	ErrOff = errors.New("the controller keeps no Cluster spec: set nats.cluster.bucket")
@@ -64,8 +62,9 @@ func Get(
 	return Detail{Revision: int(revision), Spec: spec}, nil
 }
 
-// Update checks the spec of the file, and that NATS and the controller stay on
-// their machines, and writes it in place of the revision that the writer read.
+// Update writes the spec of the file in place of the revision that the
+// writer read. The rules cluster_spec and cluster_servers of the request
+// checked the spec, and that NATS and the controller stay on their machines.
 func Update(
 	ctx context.Context,
 	d Deps,
@@ -74,13 +73,9 @@ func Update(
 	if d.Store == nil {
 		return UpdateResult{}, ErrOff
 	}
-	now, err := servers(ctx, d)
+	spec, err := clusterspec.Decode(in.File)
 	if err != nil {
 		return UpdateResult{}, err
-	}
-	spec, err := clusterspec.Parse(validation.WithServers(ctx, now.Refuse), in.File)
-	if err != nil {
-		return UpdateResult{}, endpoint.Errorf(clusterspec.ErrInvalid, "%s", err.Error())
 	}
 	revision, err := d.Store.Put(ctx, spec, uint64(in.Revision))
 	if err != nil {
@@ -104,14 +99,28 @@ func Delete(
 	return struct{}{}, d.Store.Delete(ctx, uint64(in.Revision))
 }
 
+// RefuseServers is the lookup of the rule cluster_servers: why the hosts of a
+// spec cannot have the roles nats and controller that they have, from the
+// registry, the machine ID of this controller and the stored spec.
+func RefuseServers(
+	d Deps,
+) validation.Lookup {
+	return func(ctx context.Context, _ string, fl validator.FieldLevel) (string, error) {
+		now, err := servers(ctx, d)
+		if err != nil {
+			return "", err
+		}
+
+		return now.Refuse(fl.Field().Interface()), nil
+	}
+}
+
 // servers are the machines of NATS and of the controller, and the stored spec,
 // which the rule cluster_servers compares with the hosts of a spec.
 func servers(
 	ctx context.Context,
 	d Deps,
 ) (out clusterspec.Servers, err error) {
-	ctx, span := opspan.Start(ctx, tracerName, "validate.cluster_servers")
-	defer func() { err = opspan.End(span, err) }()
 	components, err := d.Components.ListComponents(ctx)
 	if err != nil {
 		return out, fmt.Errorf("find the host of NATS: %w", err)

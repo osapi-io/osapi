@@ -25,6 +25,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -156,12 +157,92 @@ func (s *ParsePublicTestSuite) TestParse() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			ctx := context.Background()
 			if tc.servers.NATS != nil {
-				ctx = validation.WithServers(ctx, tc.servers.Refuse)
+				validation.RegisterLookup(validation.RuleClusterServers, refuse(tc.servers))
+				defer validation.RegisterLookup(validation.RuleClusterServers, nil)
 			}
 
-			tc.validateFunc(clusterspec.Parse(ctx, []byte(tc.data)))
+			tc.validateFunc(clusterspec.Parse(context.Background(), []byte(tc.data)))
+		})
+	}
+}
+
+// refuse is the lookup of cluster_servers with servers, as the controller
+// gives it.
+func refuse(
+	servers clusterspec.Servers,
+) validation.Lookup {
+	return func(_ context.Context, _ string, fl validator.FieldLevel) (string, error) {
+		return servers.Refuse(fl.Field().Interface()), nil
+	}
+}
+
+func (s *ParsePublicTestSuite) TestDecode() {
+	tests := []struct {
+		name         string
+		data         string
+		validateFunc func(clusterspec.Spec, error)
+	}{
+		{
+			name: "when the file breaks a rule of the spec, it is the spec: the rule checked it",
+			data: "version: 0.3.0\nhosts: []\n",
+			validateFunc: func(sp clusterspec.Spec, err error) {
+				s.Require().NoError(err)
+				s.Equal("0.3.0", sp.Version)
+			},
+		},
+		{
+			name: "when the file has a field that the spec does not have, it is invalid",
+			data: specYAML + "ssh: { user: ubuntu }\n",
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "unknown field")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.validateFunc(clusterspec.Decode([]byte(tc.data)))
+		})
+	}
+}
+
+// specFile has the field of a request that cluster_spec checks.
+type specFile struct {
+	File []byte `json:"file" validate:"required,cluster_spec"`
+	Name string `json:"name" validate:"omitempty,cluster_spec"`
+}
+
+func (s *ParsePublicTestSuite) TestRule() {
+	tests := []struct {
+		name string
+		in   specFile
+		want string
+	}{
+		{
+			name: "when the file is a spec that obeys each rule, it passes",
+			in:   specFile{File: []byte(specYAML)},
+		},
+		{
+			name: "when the file breaks a rule of the spec, the error is on the field with the reason",
+			in:   specFile{File: []byte("version: 0.3.0\nhosts: []\n")},
+			want: "file: the Cluster spec is not valid: url: is required (rule required); " +
+				"hosts: has fewer than 1 items (rule min) (rule cluster_spec)",
+		},
+		{
+			name: "when the field is not a file, it is refused",
+			in:   specFile{File: []byte(specYAML), Name: "x"},
+			want: "name: the value is not a file (rule cluster_spec)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, ok := validation.Struct(context.Background(), tc.in)
+
+			s.Equal(tc.want == "", ok)
+			s.Equal(tc.want, got)
 		})
 	}
 }
