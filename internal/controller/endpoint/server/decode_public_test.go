@@ -158,7 +158,8 @@ func (s *ServerPublicTestSuite) TestForm() {
 			name: "when the stored upload cannot be read, it is refused, not stored in part",
 			body: s.upload,
 			stored: func(dir string) {
-				files, _ := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				files, err := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				s.Require().NoError(err)
 				s.Require().Len(files, 1)
 				s.Require().NoError(os.Remove(files[0]))
 				s.Require().NoError(os.Mkdir(files[0], 0o700))
@@ -173,7 +174,8 @@ func (s *ServerPublicTestSuite) TestForm() {
 			name: "when the stored upload is gone, it is refused, not read as no file",
 			body: s.upload,
 			stored: func(dir string) {
-				files, _ := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				files, err := filepath.Glob(filepath.Join(dir, "multipart-*"))
+				s.Require().NoError(err)
 				s.Require().Len(files, 1)
 				s.Require().NoError(os.Remove(files[0]))
 			},
@@ -188,10 +190,12 @@ func (s *ServerPublicTestSuite) TestForm() {
 			body: func() (*bytes.Buffer, string) {
 				b := &bytes.Buffer{}
 				w := multipart.NewWriter(b)
-				_ = w.WriteField("name", "a.conf")
-				_ = w.WriteField("note", "ignored")
-				part, _ := w.CreateFormFile("file", "a.conf")
-				_, _ = part.Write([]byte("data"))
+				s.Require().NoError(w.WriteField("name", "a.conf"))
+				s.Require().NoError(w.WriteField("note", "ignored"))
+				part, err := w.CreateFormFile("file", "a.conf")
+				s.Require().NoError(err)
+				_, err = part.Write([]byte("data"))
+				s.Require().NoError(err)
 				_ = w.Close()
 
 				return b, w.FormDataContentType()
@@ -206,7 +210,7 @@ func (s *ServerPublicTestSuite) TestForm() {
 			body: func() (*bytes.Buffer, string) {
 				b := &bytes.Buffer{}
 				w := multipart.NewWriter(b)
-				_ = w.WriteField("revision", "3")
+				s.Require().NoError(w.WriteField("revision", "3"))
 				_ = w.Close()
 
 				return b, w.FormDataContentType()
@@ -221,7 +225,7 @@ func (s *ServerPublicTestSuite) TestForm() {
 			body: func() (*bytes.Buffer, string) {
 				b := &bytes.Buffer{}
 				w := multipart.NewWriter(b)
-				_ = w.WriteField("revision", "three")
+				s.Require().NoError(w.WriteField("revision", "three"))
 				_ = w.Close()
 
 				return b, w.FormDataContentType()
@@ -236,7 +240,7 @@ func (s *ServerPublicTestSuite) TestForm() {
 			body: func() (*bytes.Buffer, string) {
 				b := &bytes.Buffer{}
 				w := multipart.NewWriter(b)
-				_ = w.WriteField("name", "a.conf")
+				s.Require().NoError(w.WriteField("name", "a.conf"))
 				_ = w.Close()
 
 				return b, w.FormDataContentType()
@@ -306,9 +310,11 @@ func (s *ServerPublicTestSuite) TestForm() {
 func (s *ServerPublicTestSuite) upload() (*bytes.Buffer, string) {
 	b := &bytes.Buffer{}
 	w := multipart.NewWriter(b)
-	_ = w.WriteField("name", "a.conf")
-	part, _ := w.CreateFormFile("file", "a.conf")
-	_, _ = part.Write([]byte("data"))
+	s.Require().NoError(w.WriteField("name", "a.conf"))
+	part, err := w.CreateFormFile("file", "a.conf")
+	s.Require().NoError(err)
+	_, err = part.Write([]byte("data"))
+	s.Require().NoError(err)
 	_ = w.Close()
 
 	return b, w.FormDataContentType()
