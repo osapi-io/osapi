@@ -117,7 +117,9 @@ func (s *BusPublicTestSuite) pair() (*dbus.Conn, *dbus.Conn) {
 	for range 4 {
 		s.Require().NoError(<-errs)
 	}
+	//nolint:errcheck // the copy ends when an end of the pipe closes
 	go func() { _, _ = io.Copy(ends[1], readers[0]) }()
+	//nolint:errcheck // see above
 	go func() { _, _ = io.Copy(ends[0], readers[1]) }()
 
 	return conns[0], conns[1]

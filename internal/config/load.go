@@ -220,6 +220,7 @@ func Read(
 		if k.Default != nil {
 			v.SetDefault(k.Name, k.Default)
 		}
+		//nolint:errcheck // BindEnv fails only with no key
 		_ = v.BindEnv(k.Name)
 	}
 	setDefaults(keys)
