@@ -21,9 +21,9 @@ set -euo pipefail
 image="$VM_DIR/image/disk.qcow2"
 
 # hub is the address of the runner that the agent of Ubuntu and Debian joins.
-# The suite gives the example addresses to interfaces of the VM, so it is not
-# one of them.
-hub=10.99.0.1
+# The suite puts 198.51.100.0/24 and 203.0.113.0/24 on interfaces of the VM,
+# so hub is in 192.0.2.0/24, which it does not.
+hub=192.0.2.20
 
 vm() { ssh -F "$VM_DIR/ssh_config" "$VM_NAME" "$@"; }
 
