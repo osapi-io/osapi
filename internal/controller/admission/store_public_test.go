@@ -597,6 +597,28 @@ func (s *StorePublicTestSuite) TestAdmit() {
 			},
 		},
 		{
+			// Read 1 is of the hostname, for the timeline.
+			name: "when a new request replaces the one that it checked admits the checked one",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.duringRead(admission.KVPrefix()+"m-1", 2, func() {
+					key, _, err := ed25519.GenerateKey(nil)
+					s.Require().NoError(err)
+					s.put(admission.KVPrefix()+"m-1", admission.PendingAgent{
+						MachineID: "m-1", Hostname: "web-01", PublicKey: key,
+						EncryptionKey: testEncryptionKey,
+					})
+				})
+
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+				got, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(s.fp, got.Fingerprint)
+				s.Equal(s.key, got.PublicKey)
+			},
+		},
+		{
 			name: "when the fingerprint is empty admits nothing",
 			validateFunc: func() {
 				s.pending("m-1", "web-01")

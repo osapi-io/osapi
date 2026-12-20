@@ -444,6 +444,40 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 			},
 		},
 		{
+			// The handler of the new request admits that one, and audits it with
+			// its own fingerprint.
+			autoAdmit: true,
+			name:      "when a new request replaces the stored one during auto_admit it is not admitted",
+			setupMock: func() {
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "enrollment", "enrollment.machine-001", gomock.Any()).
+					Return(uint64(1), nil)
+				data, err := json.Marshal(admission.PendingAgent{
+					MachineID: "machine-001", Hostname: "web-01",
+					PublicKey: []byte("new-pubkey"), EncryptionKey: testEncryptionKey,
+				})
+				s.Require().NoError(err)
+				request := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				request.EXPECT().Value().Return(data)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
+					Return(request, nil)
+				// Nothing is recorded or published: the mocks fail on a call
+				// that is not expected.
+			},
+			msg: s.makeEnrollmentMsg("machine-001", "web-01", "SHA256:abc123"),
+			validateFunc: func(entries []audit.Entry) {
+				s.Require().Len(entries, 1)
+				s.Equal("agent.enroll.request", entries[0].Action)
+			},
+		},
+		{
 			autoAdmit: true,
 			name:      "when auto_admit is on and the admission fails it logs a warning",
 			setupMock: func() {
@@ -629,8 +663,7 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(err error) {
-				s.Require().Error(err)
-				s.Contains(err.Error(), "get pending agent missing")
+				s.Require().ErrorIs(err, admission.ErrNoPendingAgent)
 			},
 		},
 		{
@@ -816,7 +849,11 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 		s.Run(tc.name, func() {
 			tc.setupMock()
 			s.mockKV.EXPECT().KVKeys(gomock.Any(), "enrollment").Return(nil, nil).AnyTimes()
-			tc.validateFunc(s.watcher.AcceptAgent(s.ctx, tc.machineID))
+			tc.validateFunc(s.watcher.AcceptAgent(
+				s.ctx,
+				tc.machineID,
+				pki.FingerprintOfKeys([]byte("test-pubkey"), testEncryptionKey),
+			))
 		})
 	}
 }
