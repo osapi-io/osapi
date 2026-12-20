@@ -94,8 +94,26 @@ func Reconcile(
 	if d.Build.newer(spec) {
 		spec.Binaries, res.Note = nil, NoteNewer
 	}
+	if err := d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent)); err != nil {
+		return res, err
+	}
+	if res.Note == "" && alone(spec.Hosts[i]) && agent.AgentVersion != spec.Version {
+		return res, fmt.Errorf("the host runs osapi %s, and the spec has %s: "+
+			"run osapi cluster apply, which also carries the NATS credentials of the new version",
+			agent.AgentVersion, spec.Version)
+	}
 
-	return res, d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+	return res, nil
+}
+
+// alone is whether h has only one of nats and controller. A new build on the
+// two hosts needs the credentials that NATS makes for it, which only osapi
+// cluster apply carries to the host of the controller.
+func alone(
+	h clusterspec.Host,
+) bool {
+	return slices.Contains(h.Roles, clusterspec.RoleNATS) !=
+		slices.Contains(h.Roles, clusterspec.RoleController)
 }
 
 // newer is whether b was installed after s was written, and s does not name it.
@@ -216,6 +234,9 @@ func Input(
 	// spec: a job of an earlier spec, which the host did not run yet, can still
 	// put an older one there. The agent gets the object only when its host has
 	// another binary. A platform with no binary gets no upgrade.
+	if alone(h) {
+		return in
+	}
 	for _, b := range s.Binaries {
 		if b.Platform == platform(a.Architecture) {
 			in.Object, in.SHA256 = b.Object, b.SHA256

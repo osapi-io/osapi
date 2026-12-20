@@ -22,6 +22,7 @@ package clusterspec
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 
@@ -31,9 +32,11 @@ import (
 )
 
 // Parse is the spec in data, YAML or JSON, checked against each rule: the
-// tags of its fields and Check. A spec that breaks a rule, or that has a
+// tags of its fields and Check. The rule cluster_servers uses the check that
+// validation.WithServers put in ctx. A spec that breaks a rule, or that has a
 // field that the spec does not have, is an error that wraps ErrInvalid.
 func Parse(
+	ctx context.Context,
 	data []byte,
 ) (Spec, error) {
 	var doc any
@@ -51,8 +54,8 @@ func Parse(
 	if err := dec.Decode(&s); err != nil {
 		return Spec{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	if err := validation.Instance().Struct(s); err != nil {
-		return Spec{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	if msg, ok := validation.Struct(ctx, s); !ok {
+		return Spec{}, fmt.Errorf("%w: %s", ErrInvalid, msg)
 	}
 
 	return s, Check(s)

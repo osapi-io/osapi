@@ -67,7 +67,9 @@ type ClusterSpec struct {
 	// Config is the property config.
 	Config ClusterConfig `json:"config,omitzero"`
 
-	// Each host of osapi.
+	// Each host of osapi. The host with nats is the machine of the NATS server,
+	// and the host with controller is the machine of the controller. With two
+	// hosts, the host with nats keeps its address.
 	Hosts []ClusterHost `json:"hosts"`
 
 	// Where a person reaches the controller: its API and its UI.

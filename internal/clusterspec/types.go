@@ -36,10 +36,10 @@ import (
 type Spec struct {
 	_ struct{} `schema:"ClusterSpec"`
 
-	URL      string   `json:"url"                validate:"required,url"                 doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
-	Version  string   `json:"version"            validate:"required,min=1,max=128"       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"0.3.0"`
-	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
-	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,dive" doc:"Each host of osapi."`
+	URL      string   `json:"url"                validate:"required,url"                                 doc:"Where a person reaches the controller: its API and its UI."                                             example:"https://ops.example.com"`
+	Version  string   `json:"version"            validate:"required,min=1,max=128"                       doc:"The version of osapi on each host: the version of the binary of osapi cluster apply."                   example:"0.3.0"`
+	Binaries []Binary `json:"binaries,omitempty" validate:"omitempty,max=2,dive"                         doc:"The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade."`
+	Hosts    []Host   `json:"hosts"              validate:"required,min=1,max=1000,cluster_servers,dive" doc:"Each host of osapi."`
 	Config   Config   `json:"config,omitzero"`
 
 	// Written is when the spec was written to its bucket, which Store.Get

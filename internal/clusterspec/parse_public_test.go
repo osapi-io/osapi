@@ -21,12 +21,14 @@
 package clusterspec_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type ParsePublicTestSuite struct {
@@ -54,6 +56,7 @@ func (s *ParsePublicTestSuite) TestParse() {
 	tests := []struct {
 		name         string
 		data         string
+		servers      clusterspec.Servers
 		validateFunc func(clusterspec.Spec, error)
 	}{
 		{
@@ -120,7 +123,7 @@ func (s *ParsePublicTestSuite) TestParse() {
 			),
 			validateFunc: func(_ clusterspec.Spec, err error) {
 				s.ErrorIs(err, clusterspec.ErrInvalid)
-				s.ErrorContains(err, "MachineID")
+				s.ErrorContains(err, "hosts[1].machine_id: is required")
 			},
 		},
 		{
@@ -128,7 +131,7 @@ func (s *ParsePublicTestSuite) TestParse() {
 			data: "version: 0.3.0\nhosts: []\n",
 			validateFunc: func(_ clusterspec.Spec, err error) {
 				s.ErrorIs(err, clusterspec.ErrInvalid)
-				s.ErrorContains(err, "URL")
+				s.ErrorContains(err, "url: is required")
 			},
 		},
 		{
@@ -139,11 +142,26 @@ func (s *ParsePublicTestSuite) TestParse() {
 				s.ErrorContains(err, "controller.nope is no key of osapi")
 			},
 		},
+		{
+			name:    "when nats moves, it is invalid, and the error is on hosts",
+			data:    specYAML,
+			servers: clusterspec.Servers{NATS: []string{otherID}, Controller: firstID},
+			validateFunc: func(_ clusterspec.Spec, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "hosts: 192.0.2.10 has the role nats")
+				s.ErrorContains(err, "(rule cluster_servers)")
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			tc.validateFunc(clusterspec.Parse([]byte(tc.data)))
+			ctx := context.Background()
+			if tc.servers.NATS != nil {
+				ctx = validation.WithServers(ctx, tc.servers.Refuse)
+			}
+
+			tc.validateFunc(clusterspec.Parse(ctx, []byte(tc.data)))
 		})
 	}
 }

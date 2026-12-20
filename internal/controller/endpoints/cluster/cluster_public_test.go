@@ -22,10 +22,14 @@ package cluster_test
 
 import (
 	"bytes"
+	"cmp"
+	"context"
+	"fmt"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
@@ -68,6 +72,40 @@ func (s *ClusterPublicTestSuite) nats(
 	s.components.EXPECT().ListComponents(gomock.Any()).Return(rs, nil)
 }
 
+// stored makes the registry answer with NATS on the host of specYAML, and the
+// store with the spec of data, or with none.
+func (s *ClusterPublicTestSuite) stored(
+	data string,
+) {
+	s.nats(natsHost)
+	var sp clusterspec.Spec
+	if data != "" {
+		var err error
+		sp, err = clusterspec.Parse(context.Background(), []byte(data))
+		s.Require().NoError(err)
+	}
+	s.store.EXPECT().Get(gomock.Any()).Return(sp, uint64(3), nil)
+}
+
+// splitYAML is a spec with NATS on the host nats, whose machine ID is natsID,
+// and the controller on a second host, whose machine ID is controllerID.
+func splitYAML(
+	nats string,
+	natsID string,
+	controllerID string,
+) string {
+	return fmt.Sprintf(`
+url: https://ops.example.com
+version: 0.3.0
+hosts:
+  - { address: %s, machine_id: %s, roles: [nats, agent] }
+  - { address: 192.0.2.11, machine_id: %s, roles: [controller, agent] }
+`, nats, natsID, controllerID)
+}
+
+// otherID is the machine ID of a host that has not the NATS of natsHost.
+const otherID = "d530664edc1c431eb5ef1e9dfd6617a5"
+
 func token(
 	role types.Role,
 ) string {
@@ -103,9 +141,10 @@ func (s *ClusterPublicTestSuite) serve(
 	spec string,
 	revision string,
 	tok string,
+	machineID string,
 ) *httptest.ResponseRecorder {
 	srv := server.New(slog.New(slog.DiscardHandler), authtoken.Keys{signingKey}, nil,
-		cluster.Deps{Store: s.store, Components: s.components})
+		cluster.Deps{Store: s.store, Components: s.components, MachineID: machineID})
 	e := echo.New()
 	srv.Mount(e, gen.Routes(srv))
 	body, contentType := s.form(spec, revision)
@@ -126,9 +165,13 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 		spec     string
 		revision string
 		token    string
-		setup    func()
-		wantCode int
-		wantBody string
+		// controller is the machine ID of the controller; "" is that of specYAML.
+		controller string
+		setup      func()
+		wantCode   int
+		wantBody   string
+		// wantError is in the error of the body.
+		wantError string
 	}{
 		{
 			name:   "when a reader gets the spec, it is a 200",
@@ -168,15 +211,79 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
 			token: token(types.RoleAdmin),
 			setup: func() {
-				s.nats(natsHost)
+				s.stored("")
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).Return(uint64(4), nil)
 			},
 			wantCode: http.StatusOK,
 		},
 		{
+			name:   "when NATS and the controller are on two hosts, it is a 200",
+			method: http.MethodPut, path: "/api/cluster", revision: "3",
+			spec:  splitYAML("192.0.2.10", opsID, otherID),
+			token: token(types.RoleAdmin), controller: otherID,
+			setup: func() {
+				s.stored(splitYAML("192.0.2.10", opsID, otherID))
+				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).Return(uint64(4), nil)
+			},
+			wantCode: http.StatusOK,
+		},
+		{
+			name:       "when one host has the two roles and NATS is on another one, it is a 400 on hosts",
+			method:     http.MethodPut,
+			path:       "/api/cluster",
+			revision:   "3",
+			spec:       strings.Replace(specYAML, opsID, otherID, 1),
+			token:      token(types.RoleAdmin),
+			controller: otherID,
+			setup:      func() { s.stored("") },
+			wantCode:   http.StatusBadRequest,
+			wantError: "hosts: 192.0.2.10 has the role nats and the machine ID " + otherID +
+				", and nats runs on the machine " + opsID,
+		},
+		{
+			name:       "when one host has the two roles and the controller is on another one, it is a 400 on hosts",
+			method:     http.MethodPut,
+			path:       "/api/cluster",
+			spec:       specYAML,
+			revision:   "3",
+			token:      token(types.RoleAdmin),
+			controller: otherID,
+			setup:      func() { s.stored("") },
+			wantCode:   http.StatusBadRequest,
+			wantError: "hosts: 192.0.2.10 has the role controller and the machine ID " + opsID +
+				", and controller runs on the machine " + otherID,
+		},
+		{
+			name:   "when NATS moves from its host of two, it is a 400 on hosts",
+			method: http.MethodPut, path: "/api/cluster", revision: "3",
+			spec:  splitYAML("192.0.2.10", "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46", otherID),
+			token: token(types.RoleAdmin), controller: otherID,
+			setup:     func() { s.stored("") },
+			wantCode:  http.StatusBadRequest,
+			wantError: "hosts: 192.0.2.10 has the role nats",
+		},
+		{
+			name:   "when the controller moves from its host of two, it is a 400 on hosts",
+			method: http.MethodPut, path: "/api/cluster", revision: "3",
+			spec:  splitYAML("192.0.2.10", opsID, otherID),
+			token: token(types.RoleAdmin), controller: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+			setup:     func() { s.stored("") },
+			wantCode:  http.StatusBadRequest,
+			wantError: "hosts: 192.0.2.11 has the role controller",
+		},
+		{
+			name:   "when the host with NATS of two gets a new address, it is a 400 on hosts",
+			method: http.MethodPut, path: "/api/cluster", revision: "3",
+			spec:  splitYAML("192.0.2.20", opsID, otherID),
+			token: token(types.RoleAdmin), controller: otherID,
+			setup:     func() { s.stored(splitYAML("192.0.2.10", opsID, otherID)) },
+			wantCode:  http.StatusBadRequest,
+			wantError: "hosts: 192.0.2.20 has the role nats, and the address of NATS is 192.0.2.10",
+		},
+		{
 			name:   "when the spec breaks a rule, it is a 400",
 			method: http.MethodPut, path: "/api/cluster", spec: "url: x\nhosts: []\n",
-			token: token(types.RoleAdmin), setup: func() {},
+			token: token(types.RoleAdmin), setup: func() { s.stored("") },
 			wantCode: http.StatusBadRequest,
 		},
 		{
@@ -184,7 +291,7 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
 			token: token(types.RoleAdmin),
 			setup: func() {
-				s.nats(natsHost)
+				s.stored("")
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					Return(uint64(0), clusterspec.ErrConflict)
 			},
@@ -196,15 +303,29 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			token: token(types.RoleAdmin), setup: func() { s.nats() },
 			wantCode: http.StatusServiceUnavailable,
 		},
+		{
+			name:   "when the controller cannot read its machine ID, it is a 503",
+			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
+			token: token(types.RoleAdmin), controller: "none",
+			setup:     func() { s.nats(natsHost) },
+			wantCode:  http.StatusServiceUnavailable,
+			wantError: "the controller cannot read the machine ID of its host",
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			rec := s.serve(tc.method, tc.path, tc.spec, tc.revision, tc.token)
+			machineID := cmp.Or(tc.controller, opsID)
+			if machineID == "none" {
+				machineID = ""
+			}
+
+			rec := s.serve(tc.method, tc.path, tc.spec, tc.revision, tc.token, machineID)
 
 			s.Equal(tc.wantCode, rec.Code)
+			s.Contains(rec.Body.String(), tc.wantError)
 			if tc.wantBody != "" {
 				s.JSONEq(tc.wantBody, rec.Body.String())
 			}

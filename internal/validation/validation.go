@@ -271,6 +271,9 @@ func init() {
 	// without install: the host would then take no later update.
 	register(instance.RegisterValidationCtx(tagHasInstall, hasInstall))
 
+	// cluster_servers passes with no check of WithServers.
+	register(instance.RegisterValidationCtx(tagClusterServers, clusterServers))
+
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
@@ -503,6 +506,9 @@ func init() {
 	rule.RegisterLookup(RuleScheduleCommand, rule.Describe(
 		"The object exists, and a raw one is one command line that starts with an absolute "+
 			"path, with no \\ and no ; word."))
+	rule.RegisterLookup(tagClusterServers, rule.Describe(
+		"The host with nats is the machine of the NATS server, and the host with controller is "+
+			"the machine of the controller. With two hosts, the host with nats keeps its address."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -694,6 +700,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleInstallObject:   refusalHint,
 	RuleIdleComponents:  refusalHint,
 	RuleScheduleCommand: refusalHint,
+	tagClusterServers:   refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",

@@ -235,9 +235,14 @@ A line that goes with no `remove` changes nothing on the host. Apply lists each
 such host that the controller still admits in `dropped`, with the `line` that
 removes it.
 
-The update of the Cluster spec is a 400 when its host with `nats` does not have
-the machine ID of the host on which NATS runs, and a 503 until NATS is in the
-registry.
+One host of the Cluster spec has `nats` and one has `controller`, the same host
+or two hosts. Neither role moves. The update is a 400 on the field `hosts` when
+the host with `nats` does not have the machine ID of the host on which NATS
+runs, or the host with `controller` that of the controller that answers. With
+two hosts, a new address of the host with `nats` is a 400 too. The update is a
+503 until NATS is in the registry. The reconciler sends no binary to two such
+hosts: when the version differs, their result has an error that says to run
+`osapi cluster apply`.
 
 The state of each component is in `/var/lib/osapi/<component>`: the JetStream
 store in `/var/lib/osapi/nats/jetstream`, the keys of NATS in

@@ -55,7 +55,6 @@ func Check(
 	var problems []string
 	addresses := map[string]bool{}
 	machines := map[string]bool{}
-	var controllers, servers []string
 	platforms := map[Platform]bool{}
 	for _, b := range s.Binaries {
 		if !hex64.MatchString(b.SHA256) {
@@ -73,12 +72,6 @@ func Check(
 		}
 		addresses[h.Address] = true
 		problems = append(problems, agentProblems(h, machines)...)
-		if slices.Contains(h.Roles, RoleController) {
-			controllers = append(controllers, h.Address)
-		}
-		if slices.Contains(h.Roles, RoleNATS) {
-			servers = append(servers, h.Address)
-		}
 		for _, n := range h.Enabled {
 			if behavior.Lookup(n) == nil {
 				problems = append(problems, fmt.Sprintf(
@@ -86,20 +79,12 @@ func Check(
 			}
 		}
 	}
-	if len(controllers) != 1 {
-		problems = append(problems,
-			fmt.Sprintf("hosts: %d hosts have the role controller, not one", len(controllers)))
-	}
-	if len(servers) != 1 {
-		problems = append(problems,
-			fmt.Sprintf("hosts: %d hosts have the role nats, not one", len(servers)))
-	}
-	// Nothing moves the controller to another host until osapi-io/osapi#1991
-	// is built.
-	if len(controllers) == 1 && len(servers) == 1 && controllers[0] != servers[0] {
-		problems = append(problems, fmt.Sprintf(
-			"hosts: %s has the role controller and %s has the role nats: give both to one host",
-			controllers[0], servers[0]))
+	// One host has the two roles, or two hosts have one each.
+	for _, role := range []HostRole{RoleController, RoleNATS} {
+		if n := len(holders(s.Hosts, role)); n != 1 {
+			problems = append(problems,
+				fmt.Sprintf("hosts: %d hosts have the role %s, not one", n, role))
+		}
 	}
 	problems = append(problems, s.Config.Problems()...)
 	if len(problems) == 0 {

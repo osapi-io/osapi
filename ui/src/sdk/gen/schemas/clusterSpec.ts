@@ -16,7 +16,7 @@ export interface ClusterSpec {
   binaries?: ClusterBinary[];
   config?: ClusterConfig;
   /**
-     * Each host of osapi.
+     * Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address.
      * @minItems 1
      * @maxItems 1000
      */

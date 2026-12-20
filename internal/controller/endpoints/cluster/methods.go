@@ -24,12 +24,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/internal/validation"
 )
+
+// tracerName is the tracer of the spans of the group.
+const tracerName = "osapi-cluster"
 
 // The errors of a controller that cannot take a spec.
 var (
@@ -39,6 +42,9 @@ var (
 	// as just after NATS starts.
 	ErrNoNATS = errors.New("no NATS server of osapi is in the registry with its machine ID: " +
 		"try again when osapi client health status shows it")
+	// ErrNoMachineID is a controller that cannot read the machine ID of its host.
+	ErrNoMachineID = errors.New("the controller cannot read the machine ID of its host, " +
+		"so it cannot compare the spec with it")
 )
 
 // Get is the spec and its revision.
@@ -58,9 +64,8 @@ func Get(
 	return Detail{Revision: int(revision), Spec: spec}, nil
 }
 
-// Update checks the spec of the file, and that its host with nats is the host
-// on which NATS runs, and writes it in place of the revision that the writer
-// read.
+// Update checks the spec of the file, and that NATS and the controller stay on
+// their machines, and writes it in place of the revision that the writer read.
 func Update(
 	ctx context.Context,
 	d Deps,
@@ -69,12 +74,13 @@ func Update(
 	if d.Store == nil {
 		return UpdateResult{}, ErrOff
 	}
-	spec, err := clusterspec.Parse(in.File)
+	now, err := servers(ctx, d)
+	if err != nil {
+		return UpdateResult{}, err
+	}
+	spec, err := clusterspec.Parse(validation.WithServers(ctx, now.Refuse), in.File)
 	if err != nil {
 		return UpdateResult{}, endpoint.Errorf(clusterspec.ErrInvalid, "%s", err.Error())
-	}
-	if err := onNATS(ctx, d.Components, spec); err != nil {
-		return UpdateResult{}, err
 	}
 	revision, err := d.Store.Put(ctx, spec, uint64(in.Revision))
 	if err != nil {
@@ -84,38 +90,31 @@ func Update(
 	return UpdateResult{Revision: int(revision)}, nil
 }
 
-// onNATS is nil when the host of s with the role nats has the machine ID of
-// a NATS server of the registry. NATS holds the state of osapi, the spec
-// included, so a spec that names another host for it cannot become true.
-func onNATS(
+// servers are the machines of NATS and of the controller, and the stored spec,
+// which the rule cluster_servers compares with the hosts of a spec.
+func servers(
 	ctx context.Context,
-	c Components,
-	s clusterspec.Spec,
-) error {
-	components, err := c.ListComponents(ctx)
+	d Deps,
+) (out clusterspec.Servers, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "validate.cluster_servers")
+	defer func() { err = opspan.End(span, err) }()
+	components, err := d.Components.ListComponents(ctx)
 	if err != nil {
-		return fmt.Errorf("find the host of NATS: %w", err)
+		return out, fmt.Errorf("find the host of NATS: %w", err)
 	}
-	var ids []string
 	for _, r := range components {
 		if r.Type == string(clusterspec.RoleNATS) && r.MachineID != "" {
-			ids = append(ids, r.MachineID)
+			out.NATS = append(out.NATS, r.MachineID)
 		}
 	}
-	if len(ids) == 0 {
-		return ErrNoNATS
+	if len(out.NATS) == 0 {
+		return out, ErrNoNATS
 	}
-	for _, h := range s.Hosts {
-		if slices.Contains(h.Roles, clusterspec.RoleNATS) && !slices.Contains(ids, h.MachineID) {
-			return endpoint.Errorf(
-				clusterspec.ErrInvalid,
-				"hosts: %s has the role nats and the machine ID %s, and NATS runs on the machine %s",
-				h.Address,
-				h.MachineID,
-				strings.Join(ids, ", "),
-			)
-		}
+	if d.MachineID == "" {
+		return out, ErrNoMachineID
 	}
+	out.Controller = d.MachineID
+	out.Stored, _, err = d.Store.Get(ctx)
 
-	return nil
+	return out, err
 }
