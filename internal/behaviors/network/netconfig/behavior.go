@@ -465,9 +465,16 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Prints("netplan status --format json", status),
 			behavior.After(eth0DNSIn),
 		).
-		Fails("No part", UpdateInput{Name: "eth0"}, "give exactly one part").
+		Fails("No part", UpdateInput{Name: "eth0"}, "required_without_all").
 		Fails("Two parts", UpdateInput{Name: "eth0", DNS: &DNS{}, Config: &Config{}},
-			"give exactly one part").
+			"excluded_with").
+		Fails("The dns and routes parts", UpdateInput{
+			Name: "eth0", DNS: &DNS{},
+			Routes: []Route{{Destination: "203.0.113.0/24", Via: "192.0.2.1"}},
+		}, "excluded_with").
+		// JSON drops an empty list, so the check sees no part.
+		Fails("An empty routes part", UpdateInput{Name: "eth0", Routes: []Route{}},
+			"required_without_all").
 		Fails("The config part of an interface in a match that takes other interfaces",
 			UpdateInput{Name: "enp0s1", Config: &Config{DHCP4: true}}, "also takes enp0s2",
 			onDebian, behavior.Prints("netplan status --format json", status)).

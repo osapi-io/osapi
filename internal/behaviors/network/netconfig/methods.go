@@ -37,13 +37,9 @@ func Update(
 	p Provider,
 	in UpdateInput,
 ) (Result, error) {
-	part, err := partOf(in)
-	if err != nil {
-		return Result{Name: in.Name}, err
-	}
 	changed, err := p.Set(ctx, in)
 
-	return Result{Name: in.Name, Part: part, Changed: changed}, err
+	return Result{Name: in.Name, Part: partOf(in), Changed: changed}, err
 }
 
 // Delete removes one part of the config of an interface, and applies what

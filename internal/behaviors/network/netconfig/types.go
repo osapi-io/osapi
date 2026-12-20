@@ -93,13 +93,14 @@ type GetInput struct {
 }
 
 // UpdateInput sets one part of the config of an interface: exactly one of
-// Config, DNS and Routes.
+// Config, DNS and Routes. A routes part has at least one route, so a given
+// Routes is a part.
 type UpdateInput struct {
-	Name     string            `json:"name"               validate:"required,interface_name" doc:"The interface, such as eth0"                                                            telemetry:"attr"`
-	Config   *Config           `json:"config,omitempty"   validate:"omitempty"               doc:"The config part, from the interface behavior"`
-	DNS      *DNS              `json:"dns,omitempty"      validate:"omitempty"               doc:"The dns part, from the dns behavior"`
-	Routes   []Route           `json:"routes,omitempty"   validate:"omitempty,dive"          doc:"The routes part, from the route behavior: each route that osapi keeps of the interface"`
-	Metadata map[string]string `json:"metadata,omitempty" validate:"omitempty"               doc:"What the caller keeps in the record of the part's file"`
+	Name     string            `json:"name"               validate:"required,interface_name"                                            doc:"The interface, such as eth0"                                                            telemetry:"attr"`
+	Config   *Config           `json:"config,omitempty"   validate:"required_without_all=DNS Routes,excluded_with=DNS Routes,omitempty" doc:"The config part, from the interface behavior"`
+	DNS      *DNS              `json:"dns,omitempty"      validate:"excluded_with=Routes,omitempty"                                     doc:"The dns part, from the dns behavior"`
+	Routes   []Route           `json:"routes,omitempty"   validate:"omitnil,min=1,dive"                                                 doc:"The routes part, from the route behavior: each route that osapi keeps of the interface"`
+	Metadata map[string]string `json:"metadata,omitempty" validate:"omitempty"                                                          doc:"What the caller keeps in the record of the part's file"`
 }
 
 // DeleteInput removes one part of the config of an interface.

@@ -172,12 +172,6 @@ func (s *DebianPublicTestSuite) TestSet() {
 		wantErr   []string
 	}{
 		{
-			name:      "when the input has no part, it is invalid",
-			in:        netconfig.UpdateInput{Name: "eth0"},
-			setup:     func() {},
-			wantErrIs: behavior.ErrInvalid,
-		},
-		{
 			name: "when the name leaves the directory, it is refused",
 			in:   netconfig.UpdateInput{Name: "../x", DNS: &netconfig.DNS{}},
 			setup: func() {

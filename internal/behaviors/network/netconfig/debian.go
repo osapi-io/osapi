@@ -118,10 +118,7 @@ func (d *debian) Set(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
-	part, err := partOf(in)
-	if err != nil {
-		return false, err
-	}
+	part := partOf(in)
 	def := d.files.Interface(ctx, in.Name)
 	if part != PartDNS && def.ID != in.Name {
 		return false, fmt.Errorf(
