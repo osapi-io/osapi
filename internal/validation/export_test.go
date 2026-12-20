@@ -20,6 +20,8 @@
 
 package validation
 
+import "crypto/fips140"
+
 // ExportTargetsOf is the keys of targetsOf: each agent of list by its
 // hostname and by its machine ID.
 func ExportTargetsOf(
@@ -32,3 +34,15 @@ func ExportTargetsOf(
 
 // ExportRegister is register.
 var ExportRegister = register
+
+// SetFIPSOnly makes the rules see FIPS 140-3 only mode as on or off.
+func SetFIPSOnly(
+	on bool,
+) {
+	fipsOnly = func() bool { return on }
+}
+
+// ResetFIPSOnly makes the rules read the mode of the process again.
+func ResetFIPSOnly() {
+	fipsOnly = fips140.Enforced
+}

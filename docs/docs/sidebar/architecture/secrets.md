@@ -162,6 +162,13 @@ password to its hash. A secret that the step leaves set is sealed, not refused.
 
 ## The store on the disk
 
+osapi seals each secret that it writes to NATS itself: the values of a `nats`
+vault with the vault key, and each `secret.Value` of a job to its target agents.
+A join token is only its SHA-256 hash. It does not rely on the key of the store.
+In FIPS 140-3 only mode the rule `no_fips_only` refuses
+`nats.server.jetstream.key_file`, because nats-server makes the GCM of the store
+with a nonce that it selects.
+
 The embedded NATS server encrypts each stream and bucket in its `store_dir` with
 AES-256-GCM when `nats.server.jetstream.key_file` names a key. NATS makes the
 key at its first start, when the file does not exist and the store has no

@@ -21,12 +21,18 @@
 package client_test
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +47,11 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -71,6 +81,48 @@ func (s *ConnectPublicTestSuite) freePort() int {
 	defer func() { _ = l.Close() }()
 
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// sealedTo is the admission store of a controller whose agents each have
+// the encryption key key.
+type sealedTo struct {
+	testAgentKeys
+	key string
+}
+
+func (k sealedTo) LookupAgentKey(
+	ctx context.Context,
+	machineID string,
+) (*client.AgentKey, error) {
+	a, err := k.testAgentKeys.LookupAgentKey(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	a.EncryptionKey = k.key
+
+	return a, nil
+}
+
+// inClear reports whether data has text, as it is or in base64 at any of the
+// three offsets that a base64 encoder can give it: the envelope of a job
+// encodes its payload in base64.
+func inClear(
+	data []byte,
+	text string,
+) bool {
+	if bytes.Contains(data, []byte(text)) {
+		return true
+	}
+	for pad := range 3 {
+		enc := base64.StdEncoding.EncodeToString(append(make([]byte, pad), text...))
+		// Only the characters with no bit of the padding or of what follows.
+		inner := enc[(8*pad+5)/6 : 8*(pad+len(text))/6]
+		if bytes.Contains(data, []byte(inner)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // natsConfig names each bucket that Connect opens.
@@ -171,6 +223,8 @@ func (s *ConnectPublicTestSuite) fill(
 
 func (s *ConnectPublicTestSuite) TestConnect() {
 	var recorder *tracetest.SpanRecorder
+	// storeDir is the store of the row that reads it.
+	var storeDir string
 	tests := []struct {
 		name  string
 		setup func() (config.NATS, config.NATSConnection)
@@ -252,6 +306,75 @@ func (s *ConnectPublicTestSuite) TestConnect() {
 				return s.startServer()
 			},
 			wantErr: "create job client: no client",
+		},
+		{
+			name: "when a job has a secret, a raw read of the store finds it sealed, and not in the clear",
+			setup: func() (config.NATS, config.NATSConnection) {
+				storeDir = s.T().TempDir()
+				cfg := natsConfig(config.NATSServer{
+					Host:      "127.0.0.1",
+					Port:      s.freePort(),
+					StoreDir:  storeDir,
+					Namespace: "test",
+					Auth:      config.NATSServerAuth{Type: "none"},
+				})
+				cfg.Stream.Storage = "file"
+				cfg.KV.Storage = "file"
+				srv, err := server.New(context.Background(), slog.Default(), cfg, nil)
+				s.Require().NoError(err)
+				s.T().Cleanup(func() { srv.Stop(context.Background()) })
+
+				return cfg, config.NATSConnection{
+					URLs:       []string{fmt.Sprintf("nats://127.0.0.1:%d", cfg.Server.Port)},
+					Namespace:  "test",
+					ClientName: "test",
+					Auth:       config.NATSAuth{Type: "none"},
+				}
+			},
+			wantFacts: true,
+			validate: func(c *client.Connection) {
+				ctx := context.Background()
+				enc, err := pki.GenerateEncryptionKey()
+				s.Require().NoError(err)
+				epub, err := enc.Public()
+				s.Require().NoError(err)
+				reg, err := json.Marshal(
+					job.AgentRegistration{MachineID: "m-web", Hostname: "web-01"},
+				)
+				s.Require().NoError(err)
+				_, err = c.NATS.KVPut(ctx, c.RegistryBucket, "agents.m-web", reg)
+				s.Require().NoError(err)
+				c.Jobs.SetPKISigner(testSigner{})
+				c.Jobs.SetAgentKeyStore(sealedTo{key: epub})
+
+				// The job is stored before its notification, which no stream
+				// of this config takes.
+				_, _, err = c.Jobs.Modify(ctx, "web-01", "node", "node.file.deploy", createInput{
+					Name: "app",
+					Env:  map[string]secret.Value{"TOKEN": "example-secret-value"},
+				})
+				s.ErrorContains(err, "failed to publish and wait")
+
+				files := 0
+				sealed := false
+				s.Require().
+					NoError(filepath.WalkDir(storeDir, func(path string, d fs.DirEntry, err error) error {
+						if err != nil || d.IsDir() {
+							return err
+						}
+						data, err := os.ReadFile(path)
+						if err != nil {
+							return err
+						}
+						files++
+						s.False(inClear(data, "example-secret-value"))
+						sealed = sealed || inClear(data, seal.Prefix)
+
+						return nil
+					}))
+				s.Positive(files)
+				s.True(sealed)
+			},
 		},
 		{
 			name: "when a bucket fails returns the error",

@@ -60,7 +60,8 @@ var (
 		Name:      "JetStream store",
 		Algorithm: "AES-256-GCM (nats-server)",
 		Approved:  true,
-		Reason:    "nats-server picks its own GCM nonce, which FIPS 140-3 only mode refuses (osapi#1549)",
+		Reason: "nats-server picks its own GCM nonce, which FIPS 140-3 only mode refuses; " +
+			"in that mode osapi refuses nats.server.jetstream.key_file",
 	}
 )
 
