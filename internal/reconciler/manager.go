@@ -345,6 +345,9 @@ type runner struct {
 	started map[string]time.Time
 	// waiting closes each channel after the next run of Tick, for Wake.
 	waiting []chan struct{}
+	// status holds each write of the status from its read to its put, so
+	// an older status never lands after a newer one.
+	status sync.Mutex
 }
 
 // wake puts Tick in the queue, and waits for a run that starts after the call,
@@ -872,6 +875,8 @@ func (r *runner) writeStatus(
 	if r.m.local() {
 		return
 	}
+	r.status.Lock()
+	defer r.status.Unlock()
 	r.mu.Lock()
 	st := Status{
 		Name: r.def.Name, Kind: r.def.Kind, Process: r.def.Process, Mode: r.def.Mode,
