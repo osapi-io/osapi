@@ -43,7 +43,7 @@ const notAContentType = "zip"
 // The objects and the path of the examples. The integration test runs the
 // write examples as root on CI's runner; nothing there has this path.
 const (
-	path     = "/etc/osapi/file-example.conf"
+	path     = "/etc/osapi-file-example.conf"
 	raw      = "listen 8080\n"
 	tmpl     = "host {{ .Hostname }} port {{ .Vars.port }}\n"
 	rendered = "host test-host port 8080\n"
@@ -108,7 +108,9 @@ var Behavior = behavior.Register(behavior.Define(
 			"with no object store deploys it. A template object, or content_type template, "+
 			"is rendered first with "+
 			".Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
-			"was read. A file that holds the content, mode and owner already, from the same "+
+			"was read. A path of osapi is refused: its binary, its units of systemd, and each "+
+			"path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. "+
+			"A file that holds the content, mode and owner already, from the same "+
 			"object, does not change and reports changed: false. osapi client file stale "+
 			"list compares the object now with that SHA-256, so it shows the deployments "+
 			"whose object changed since.").
@@ -116,7 +118,7 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateResult{Path: path, SHA256: rawSHA, Changed: true},
 			stored,
 			behavior.Wrote(path, raw),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
 		).
 		Example("Render a template",
 			UpdateInput{
@@ -127,21 +129,26 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateResult{Path: path, SHA256: tmplSHA, Changed: true},
 			template,
 			behavior.Wrote(path, rendered),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync"}),
+			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}),
 		).
 		Example("A file that holds the object", deployed,
 			UpdateResult{Path: path, SHA256: rawSHA},
 			stored,
 			behavior.After(deployed),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
 		).
 		Example("Deploy content with no object",
 			UpdateInput{Content: raw, Path: path, Mode: "0600"},
 			UpdateResult{Path: path, SHA256: rawSHA, Changed: true},
 			behavior.Wrote(path, raw),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
+			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
 		).
 		Fails("A relative path", UpdateInput{ObjectName: "example.conf", Path: "etc/x"}, "startswith").
+		Fails("A path of osapi",
+			UpdateInput{
+				ObjectName: "example.conf",
+				Path:       "/usr/local/bin/osapi",
+			}, "not_osapi_path").
 		Fails("No object and no content", UpdateInput{Path: path}, "required_without").
 		Fails("An object and content",
 			UpdateInput{ObjectName: "example.conf", Content: raw, Path: path}, "excluded_with").
@@ -179,17 +186,19 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Remove a file that osapi deployed").
 		Explain("Removes the file and keeps its record, marked undeployed, so status reports "+
 			"missing. A path that osapi did not deploy, or deleted already, does not "+
-			"change and reports changed: false. The object stays in the object store.").
+			"change and reports changed: false. A path of osapi is refused, as update refuses "+
+			"it. The object stays in the object store.").
 		Example("Remove a deployed file", DeleteInput{Path: path},
 			DeleteResult{Path: path, Changed: true},
 			stored,
 			behavior.After(deployed),
 			behavior.Removed(path),
-			behavior.Reads(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "missing"}, "path", "state"),
+			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "missing"}, "path", "state"),
 		).
 		Example("A path that osapi did not deploy", DeleteInput{Path: path},
 			DeleteResult{Path: path},
-			behavior.ReadsNone(StatusInput{Path: "/etc/osapi/file-example.conf"}, Status{Path: "/etc/osapi/file-example.conf", State: "in-sync"}, "path", "state"),
+			behavior.ReadsNone(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}, "path", "state"),
 		).
-		Fails("A relative path", DeleteInput{Path: "etc/x"}, "startswith"),
+		Fails("A relative path", DeleteInput{Path: "etc/x"}, "startswith").
+		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi/osapi.yaml"}, "not_osapi_path"),
 ))

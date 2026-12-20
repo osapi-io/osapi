@@ -22,71 +22,71 @@ The behaviors that file calls, and each call that its examples make.
 
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
-| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf sha256=0083dacc561dfd01081d8554269e…      |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=true record=&#123;"metadata":null,"mode":"0644","object_sha256":"… |
+| file get              | path=/etc/osapi-file-example.conf | path=/etc/osapi-file-example.conf sha256=0083dacc561dfd01081d8554269e…      |
+| └─ managedfile status | path=/etc/osapi-file-example.conf | deployed=true record=&#123;"metadata":null,"mode":"0644","object_sha256":"… |
 
 ## A file that osapi did not deploy (get)
 
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
-| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=unmanaged                           |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi/file-exampl… |
+| file get              | path=/etc/osapi-file-example.conf | path=/etc/osapi-file-example.conf state=unmanaged                           |
+| └─ managedfile status | path=/etc/osapi-file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi-file-exampl… |
 
 ## A path with no file (get)
 
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
-| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=missing                             |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi/file-exampl… |
+| file get              | path=/etc/osapi-file-example.conf | path=/etc/osapi-file-example.conf state=missing                             |
+| └─ managedfile status | path=/etc/osapi-file-example.conf | deployed=false record=&#123;"metadata":null,"path":"/etc/osapi-file-exampl… |
 
 ## A file that osapi undeployed (get)
 
 | CALL                  | SENDS                             | GETS                                                                        |
 | --------------------- | --------------------------------- | --------------------------------------------------------------------------- |
-| file get              | path=/etc/osapi/file-example.conf | path=/etc/osapi/file-example.conf state=missing                             |
-| └─ managedfile status | path=/etc/osapi/file-example.conf | deployed=false record=&#123;"metadata":null,"mode":"0644","object_sha256":… |
+| file get              | path=/etc/osapi-file-example.conf | path=/etc/osapi-file-example.conf state=missing                             |
+| └─ managedfile status | path=/etc/osapi-file-example.conf | deployed=false record=&#123;"metadata":null,"mode":"0644","object_sha256":… |
 
 ## Deploy a file (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| file update           | object_name=example.conf path=/etc/osapi/file-example.conf             | changed=true path=/etc/osapi/file-example.conf sha256=0083dacc561dfd0… |
+| file update           | object_name=example.conf path=/etc/osapi-file-example.conf             | changed=true path=/etc/osapi-file-example.conf sha256=0083dacc561dfd0… |
 | └─ object get         | name=example.conf                                                      | content="listen 8080\n" content_type=raw name=example.conf sha256=008… |
-| └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=true path=/etc/osapi/file-example.conf                         |
+| └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=true path=/etc/osapi-file-example.conf                         |
 
 ## Render a template (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                                                           |
 | --------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| file update           | object_name=example.conf.tmpl path=/etc/osapi/file-example.conf vars=… | changed=true path=/etc/osapi/file-example.conf sha256=28ef41e1ff26302…                                         |
+| file update           | object_name=example.conf.tmpl path=/etc/osapi-file-example.conf vars=… | changed=true path=/etc/osapi-file-example.conf sha256=28ef41e1ff26302…                                         |
 | └─ object get         | name=example.conf.tmpl                                                 | content="host &#123;&#123; .Hostname &#125;&#125; port &#123;&#123; .Vars.port &#125;&#125;\n" content_type=t… |
-| └─ managedfile update | content="host test-host port 8080\n" content_type=template object=exa… | changed=true path=/etc/osapi/file-example.conf                                                                 |
+| └─ managedfile update | content="host test-host port 8080\n" content_type=template object=exa… | changed=true path=/etc/osapi-file-example.conf                                                                 |
 
 ## A file that holds the object (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| file update           | object_name=example.conf path=/etc/osapi/file-example.conf             | changed=false path=/etc/osapi/file-example.conf sha256=0083dacc561dfd… |
+| file update           | object_name=example.conf path=/etc/osapi-file-example.conf             | changed=false path=/etc/osapi-file-example.conf sha256=0083dacc561dfd… |
 | └─ object get         | name=example.conf                                                      | content="listen 8080\n" content_type=raw name=example.conf sha256=008… |
-| └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=false path=/etc/osapi/file-example.conf                        |
+| └─ managedfile update | content="listen 8080\n" content_type=raw object=example.conf object_s… | changed=false path=/etc/osapi-file-example.conf                        |
 
 ## Deploy content with no object (update)
 
 | CALL                  | SENDS                                                                  | GETS                                                                   |
 | --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| file update           | content="listen 8080\n" mode=0600 path=/etc/osapi/file-example.conf    | changed=true path=/etc/osapi/file-example.conf sha256=0083dacc561dfd0… |
-| └─ managedfile update | content="listen 8080\n" content_type=raw mode=0600 path=/etc/osapi/fi… | changed=true path=/etc/osapi/file-example.conf                         |
+| file update           | content="listen 8080\n" mode=0600 path=/etc/osapi-file-example.conf    | changed=true path=/etc/osapi-file-example.conf sha256=0083dacc561dfd0… |
+| └─ managedfile update | content="listen 8080\n" content_type=raw mode=0600 path=/etc/osapi-fi… | changed=true path=/etc/osapi-file-example.conf                         |
 
 ## Remove a deployed file (delete)
 
 | CALL                  | SENDS                             | GETS                                           |
 | --------------------- | --------------------------------- | ---------------------------------------------- |
-| file delete           | path=/etc/osapi/file-example.conf | changed=true path=/etc/osapi/file-example.conf |
-| └─ managedfile delete | path=/etc/osapi/file-example.conf | changed=true path=/etc/osapi/file-example.conf |
+| file delete           | path=/etc/osapi-file-example.conf | changed=true path=/etc/osapi-file-example.conf |
+| └─ managedfile delete | path=/etc/osapi-file-example.conf | changed=true path=/etc/osapi-file-example.conf |
 
 ## A path that osapi did not deploy (delete)
 
 | CALL                  | SENDS                             | GETS                                            |
 | --------------------- | --------------------------------- | ----------------------------------------------- |
-| file delete           | path=/etc/osapi/file-example.conf | changed=false path=/etc/osapi/file-example.conf |
-| └─ managedfile delete | path=/etc/osapi/file-example.conf | changed=false path=/etc/osapi/file-example.conf |
+| file delete           | path=/etc/osapi-file-example.conf | changed=false path=/etc/osapi-file-example.conf |
+| └─ managedfile delete | path=/etc/osapi-file-example.conf | changed=false path=/etc/osapi-file-example.conf |

@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -514,7 +515,9 @@ func cycleFrom(
 //
 // Call checks in against its validate tags before fn runs, as the API does
 // for a served method, so an internal behavior's rules hold for each
-// caller. An input that breaks one is an error, and fn does not run.
+// caller. An input that breaks one is an error, and fn does not run. A rule
+// that holds only a request, such as not_osapi_path, passes: see
+// validation.InProcess.
 //
 //	result, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files, in)
 func Call[P any, In any, Out any](
@@ -548,7 +551,7 @@ func Call[P any, In any, Out any](
 	var out Out
 	start := time.Now()
 	_, err := m.run(ctx, func(ctx context.Context) (any, any, error) {
-		if err := check(ctx, m, in); err != nil {
+		if err := check(validation.InProcess(ctx), m, in); err != nil {
 			return nil, in, err
 		}
 		var err error
@@ -624,7 +627,7 @@ var ChainSpec = guide.Spec{
 		{
 			Kind: KindCall,
 			Name: "Call(ctx, other.Behavior, other.Method, p, in)",
-			Does: "Runs a method of a required behavior in its own span, so the trace shows it as a step. It checks in against its validate tags first, as the API does for a served method: an input that breaks one is an error, and the method does not run.",
+			Does: "Runs a method of a required behavior in its own span, so the trace shows it as a step. It checks in against its validate tags first, as the API does for a served method: an input that breaks one is an error, and the method does not run. A rule that holds only a request, such as not_osapi_path, passes.",
 			When: "Each time a provider uses a required behavior. A direct call fails the tests.",
 		},
 		{

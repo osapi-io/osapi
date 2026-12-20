@@ -42,7 +42,7 @@ The examples of the method's definition:
 A deployed file, `go run node_file.go get`:
 
 ```go
-resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi/file-example.conf")
+resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi-file-example.conf")
 ```
 
 ### Update
@@ -61,10 +61,12 @@ Writes the object, or the content of the input, at the path with its mode and
 ownership, and keeps a record of it. Content reads no object, so a host with no
 object store deploys it. A template object, or content_type template, is
 rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of
-the object as it was read. A file that holds the content, mode and owner
-already, from the same object, does not change and reports changed: false. osapi
-client file stale list compares the object now with that SHA-256, so it shows
-the deployments whose object changed since.
+the object as it was read. A path of osapi is refused: its binary, its units of
+systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which
+osapi install writes. A file that holds the content, mode and owner already,
+from the same object, does not change and reports changed: false. osapi client
+file stale list compares the object now with that SHA-256, so it shows the
+deployments whose object changed since.
 
 It sends `PUT /api/node/{hostname}/file`, and needs the permission `file:write`.
 
@@ -75,7 +77,7 @@ Deploy a file, `go run node_file.go update`:
 ```go
 resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	ObjectName: "example.conf",
-	Path:       "/etc/osapi/file-example.conf",
+	Path:       "/etc/osapi-file-example.conf",
 })
 ```
 
@@ -84,7 +86,7 @@ Render a template, `go run node_file.go update-2`:
 ```go
 resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	ObjectName: "example.conf.tmpl",
-	Path:       "/etc/osapi/file-example.conf",
+	Path:       "/etc/osapi-file-example.conf",
 	Vars:       map[string]string{"port": "8080"},
 })
 ```
@@ -95,7 +97,7 @@ Deploy content with no object, `go run node_file.go update-3`:
 resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	Content: "listen 8080\n",
 	Mode:    "0600",
-	Path:    "/etc/osapi/file-example.conf",
+	Path:    "/etc/osapi-file-example.conf",
 })
 ```
 
@@ -113,7 +115,8 @@ Remove a file that osapi deployed.
 
 Removes the file and keeps its record, marked undeployed, so status reports
 missing. A path that osapi did not deploy, or deleted already, does not change
-and reports changed: false. The object stays in the object store.
+and reports changed: false. A path of osapi is refused, as update refuses it.
+The object stays in the object store.
 
 It sends `DELETE /api/node/{hostname}/file`, and needs the permission
 `file:write`.
@@ -123,7 +126,7 @@ The examples of the method's definition:
 Remove a deployed file, `go run node_file.go delete`:
 
 ```go
-resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi/file-example.conf"})
+resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi-file-example.conf"})
 ```
 
 ## Types
@@ -171,22 +174,22 @@ A `string`, one of `raw`, `template`.
 
 ### NodeFileDeleteInput
 
-| Field  | Type     | Description                            |
-| ------ | -------- | -------------------------------------- |
-| `Path` | `string` | Absolute path of the file on the host. |
+| Field  | Type     | Description                                                                                                                                                                                                                                       |
+| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Path` | `string` | Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. |
 
 ### NodeFileUpdateInput
 
-| Field         | Type                | Description                                                                                                                                   |
-| ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Content`     | `string`            | The whole content of the file, at most 1 MiB, in place of an object; give it or object_name.                                                  |
-| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
-| `Group`       | `string`            | Group that owns the file; left as written when empty.                                                                                         |
-| `Mode`        | `string`            | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644.                                               |
-| `ObjectName`  | `string`            | The object of the object store, from osapi client file list; give it or content.                                                              |
-| `Owner`       | `string`            | User that owns the file; left as written when empty.                                                                                          |
-| `Path`        | `string`            | Absolute path of the file on the host.                                                                                                        |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                    |
+| Field         | Type                | Description                                                                                                                                                                                                                                       |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content`     | `string`            | The whole content of the file, at most 1 MiB, in place of an object; give it or object_name.                                                                                                                                                      |
+| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts.                                                                                                     |
+| `Group`       | `string`            | Group that owns the file; left as written when empty.                                                                                                                                                                                             |
+| `Mode`        | `string`            | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644.                                                                                                                                                   |
+| `ObjectName`  | `string`            | The object of the object store, from osapi client file list; give it or content.                                                                                                                                                                  |
+| `Owner`       | `string`            | User that owns the file; left as written when empty.                                                                                                                                                                                              |
+| `Path`        | `string`            | Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                                                                                                                        |
 
 ### RowStatus
 

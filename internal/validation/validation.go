@@ -259,6 +259,10 @@ func init() {
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
 
+	// not_osapi_path refuses a path of osapi in a request: osapi install and
+	// the service behavior own them.
+	register(instance.RegisterValidationCtx(tagNotOsapiPath, notOsapiPath))
+
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
@@ -478,6 +482,10 @@ func init() {
 			"offline, and the target is one host."))
 	rule.RegisterLookup(tagOneHost, rule.Describe(
 		"It needs a target of one host, not _all or a label of more hosts."))
+	rule.Register(tagNotOsapiPath, rule.Describe(
+		"It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, "+
+			"/var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, "+
+			"and each unit of systemd that starts with osapi-."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -669,6 +677,12 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	tagOneHost: func(ctx context.Context, _ validator.FieldError) string {
 		return refusalOf(ctx)
+	},
+	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf(
+			"%q is a path of osapi, which osapi install and the service behavior change",
+			fe.Value(),
+		)
 	},
 	"port_mapping": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

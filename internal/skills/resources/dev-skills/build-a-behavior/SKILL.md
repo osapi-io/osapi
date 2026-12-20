@@ -249,7 +249,9 @@ Name and shape each field so the generated layers can build it.
 
 The API, the agent and `behavior.Call` check these rules before each method
 runs, for an internal behavior too. Do not write the check in the provider's
-method; declare the rule.
+method; declare the rule. `behavior.Call` passes a rule that holds only a
+request, such as `not_osapi_path`. Thus a behavior that gives a path of its own
+request to `file` or `directory` puts `not_osapi_path` on its own field.
 
 A check of a request is a rule on its field, and the error is on that field. A
 rule can look up live state, as `valid_target` and `free_hostname` do. Declare

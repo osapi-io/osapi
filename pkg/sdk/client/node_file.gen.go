@@ -61,7 +61,10 @@ type NodeFileUpdateInput struct {
 	// User that owns the file; left as written when empty.
 	Owner string `json:"owner,omitempty"`
 
-	// Absolute path of the file on the host.
+	// Absolute path of the file on the host. It is not a path of osapi, or below
+	// one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the
+	// AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that
+	// starts with osapi-.
 	Path string `json:"path"`
 
 	// The vars of a template, as key=value; a key or a value has no line breaks.
@@ -75,10 +78,13 @@ type NodeFileUpdateInput struct {
 // and ownership, and keeps a record of it. Content reads no object, so a host
 // with no object store deploys it. A template object, or content_type
 // template, is rendered first with .Facts, .Vars and .Hostname. The record
-// keeps the SHA-256 of the object as it was read. A file that holds the
-// content, mode and owner already, from the same object, does not change and
-// reports changed: false. osapi client file stale list compares the object now
-// with that SHA-256, so it shows the deployments whose object changed since.
+// keeps the SHA-256 of the object as it was read. A path of osapi is refused:
+// its binary, its units of systemd, and each path under /etc/osapi,
+// /var/lib/osapi and /run/osapi, which osapi install writes. A file that holds
+// the content, mode and owner already, from the same object, does not change
+// and reports changed: false. osapi client file stale list compares the object
+// now with that SHA-256, so it shows the deployments whose object changed
+// since.
 //
 // It sends PUT /api/node/{hostname}/file, and needs the permission file:write.
 func (s *NodeFileService) Update(
@@ -92,7 +98,10 @@ func (s *NodeFileService) Update(
 // NodeFileDeleteInput is the input of NodeFileService.Delete. A field of the
 // path goes in the path, and each other field in the body.
 type NodeFileDeleteInput struct {
-	// Absolute path of the file on the host.
+	// Absolute path of the file on the host. It is not a path of osapi, or below
+	// one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the
+	// AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that
+	// starts with osapi-.
 	Path string `json:"path"`
 }
 
@@ -100,7 +109,8 @@ type NodeFileDeleteInput struct {
 //
 // Removes the file and keeps its record, marked undeployed, so status reports
 // missing. A path that osapi did not deploy, or deleted already, does not
-// change and reports changed: false. The object stays in the object store.
+// change and reports changed: false. A path of osapi is refused, as update
+// refuses it. The object stays in the object store.
 //
 // It sends DELETE /api/node/{hostname}/file, and needs the permission
 // file:write.

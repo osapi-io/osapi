@@ -4,7 +4,8 @@ Remove a file that osapi deployed.
 
 Removes the file and keeps its record, marked undeployed, so status reports
 missing. A path that osapi did not deploy, or deleted already, does not change
-and reports changed: false. The object stays in the object store.
+and reports changed: false. A path of osapi is refused, as update refuses it.
+The object stays in the object store.
 
 ```bash
 osapi client node file delete [flags]
@@ -14,10 +15,10 @@ osapi client node file delete [flags]
 
 ```bash
 # Remove a deployed file
-osapi client node file delete --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file delete --target web-01 --path /etc/osapi-file-example.conf
 
 # A path that osapi did not deploy
-osapi client node file delete --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file delete --target web-01 --path /etc/osapi-file-example.conf
 ```
 
 ## Result
@@ -25,10 +26,10 @@ osapi client node file delete --target web-01 --path /etc/osapi/file-example.con
 Remove a deployed file, on one host:
 
 ```ansi
-$ osapi client node file delete --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file delete --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mPATH[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  /etc/osapi/file-example.conf
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  /etc/osapi-file-example.conf
 
   1 host: [38;2;103;234;147m1 changed[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -36,11 +37,11 @@ $ osapi client node file delete --target web-01 --path /etc/osapi/file-example.c
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file delete --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file delete --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mPATH[0m
-  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  /etc/osapi/file-example.conf
-  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  /etc/osapi/file-example.conf
+  [1mweb-01[0m    [38;2;103;234;147mchanged[0m  /etc/osapi-file-example.conf
+  [1mweb-02[0m    [38;2;103;234;147mchanged[0m  /etc/osapi-file-example.conf
 
   3 hosts: [38;2;103;234;147m2 changed[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -57,7 +58,7 @@ With `--json`, the API's response:
     {
       "changed": true,
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "status": "ok"
     }
   ]
@@ -67,10 +68,10 @@ With `--json`, the API's response:
 A path that osapi did not deploy, on one host:
 
 ```ansi
-$ osapi client node file delete --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file delete --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -78,11 +79,11 @@ $ osapi client node file delete --target web-01 --path /etc/osapi/file-example.c
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file delete --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file delete --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -99,7 +100,7 @@ With `--json`, the API's response:
     {
       "changed": false,
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "status": "ok"
     }
   ]
@@ -110,13 +111,14 @@ With the default settings, each example does this on the host:
 
 | Example                | On the host                            |
 | ---------------------- | -------------------------------------- |
-| Remove a deployed file | removes `/etc/osapi/file-example.conf` |
+| Remove a deployed file | removes `/etc/osapi-file-example.conf` |
 
 The command fails in these cases:
 
-| Call            | Flags          | Fails with |
-| --------------- | -------------- | ---------- |
-| A relative path | `--path etc/x` | startswith |
+| Call            | Flags                          | Fails with     |
+| --------------- | ------------------------------ | -------------- |
+| A relative path | `--path etc/x`                 | startswith     |
+| A path of osapi | `--path /etc/osapi/osapi.yaml` | not_osapi_path |
 
 ## Permission
 

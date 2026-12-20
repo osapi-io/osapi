@@ -5241,7 +5241,7 @@ paths:
       x-osapi-method: stop
   /api/node/{hostname}/file:
     delete:
-      description: 'Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. The object stays in the object store.'
+      description: 'Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi is refused, as update refuses it. The object stays in the object store.'
       operationId: DeleteNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5305,7 +5305,7 @@ paths:
         - doc: Remove a deployed file
           input:
             hostname: web-01
-            path: /etc/osapi/file-example.conf
+            path: /etc/osapi-file-example.conf
       x-osapi-method: delete
     get:
       description: 'Compares the file on the host with the record that osapi keeps of what it deployed: in-sync when they agree, drifted when something changed the file, missing when no file is at the path, and unmanaged when a file is there that osapi did not deploy or undeployed. A deployed path that is a directory is refused.'
@@ -5375,10 +5375,10 @@ paths:
         - doc: A deployed file
           input:
             hostname: web-01
-            path: /etc/osapi/file-example.conf
+            path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5443,12 +5443,12 @@ paths:
           input:
             hostname: web-01
             object_name: example.conf
-            path: /etc/osapi/file-example.conf
+            path: /etc/osapi-file-example.conf
         - doc: Render a template
           input:
             hostname: web-01
             object_name: example.conf.tmpl
-            path: /etc/osapi/file-example.conf
+            path: /etc/osapi-file-example.conf
             vars:
               port: "8080"
         - doc: Deploy content with no object
@@ -5457,7 +5457,7 @@ paths:
               listen 8080
             hostname: web-01
             mode: "0600"
-            path: /etc/osapi/file-example.conf
+            path: /etc/osapi-file-example.conf
       x-osapi-method: update
   /api/node/{hostname}/group:
     get:
@@ -15022,11 +15022,11 @@ components:
     FileDeleteRequest:
       properties:
         path:
-          description: Absolute path of the file on the host
+          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,startswith=/,not_osapi_path
       required:
         - path
       type: object
@@ -15141,11 +15141,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: Absolute path of the file on the host
+          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,startswith=/,not_osapi_path
         vars:
           additionalProperties:
             pattern: ^[^\r\n]*$

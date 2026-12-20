@@ -25,92 +25,92 @@ func (s *CLIPublicTestSuite) TestCommands() {
 	}{
 		{
 			name: "when the example \"A deployed file\" is run",
-			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi-file-example.conf",
 				Body:   "",
 			},
 		},
 		{
 			name: "when the example \"A file that osapi did not deploy\" is run",
-			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi-file-example.conf",
 				Body:   "",
 			},
 		},
 		{
 			name: "when the example \"A path with no file\" is run",
-			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi-file-example.conf",
 				Body:   "",
 			},
 		},
 		{
 			name: "when the example \"A file that osapi undeployed\" is run",
-			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "get", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi%2Ffile-example.conf",
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi-file-example.conf",
 				Body:   "",
 			},
 		},
 		{
 			name: "when the example \"Deploy a file\" is run",
-			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"object_name\":\"example.conf\",\"path\":\"/etc/osapi/file-example.conf\"}",
+				Body:   "{\"object_name\":\"example.conf\",\"path\":\"/etc/osapi-file-example.conf\"}",
 			},
 		},
 		{
 			name: "when the example \"Render a template\" is run",
-			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf.tmpl", "--path", "/etc/osapi/file-example.conf", "--vars", "port=8080"},
+			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf.tmpl", "--path", "/etc/osapi-file-example.conf", "--vars", "port=8080"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"object_name\":\"example.conf.tmpl\",\"path\":\"/etc/osapi/file-example.conf\",\"vars\":{\"port\":\"8080\"}}",
+				Body:   "{\"object_name\":\"example.conf.tmpl\",\"path\":\"/etc/osapi-file-example.conf\",\"vars\":{\"port\":\"8080\"}}",
 			},
 		},
 		{
 			name: "when the example \"A file that holds the object\" is run",
-			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "update", "--target", "server1", "--object-name", "example.conf", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"object_name\":\"example.conf\",\"path\":\"/etc/osapi/file-example.conf\"}",
+				Body:   "{\"object_name\":\"example.conf\",\"path\":\"/etc/osapi-file-example.conf\"}",
 			},
 		},
 		{
 			name: "when the example \"Deploy content with no object\" is run",
-			args: []string{"node", "file", "update", "--target", "server1", "--content", "listen 8080\n", "--path", "/etc/osapi/file-example.conf", "--mode", "0600"},
+			args: []string{"node", "file", "update", "--target", "server1", "--content", "listen 8080\n", "--path", "/etc/osapi-file-example.conf", "--mode", "0600"},
 			want: commandtest.Request{
 				Method: "PUT",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"content\":\"listen 8080\\n\",\"path\":\"/etc/osapi/file-example.conf\",\"mode\":\"0600\"}",
+				Body:   "{\"content\":\"listen 8080\\n\",\"path\":\"/etc/osapi-file-example.conf\",\"mode\":\"0600\"}",
 			},
 		},
 		{
 			name: "when the example \"Remove a deployed file\" is run",
-			args: []string{"node", "file", "delete", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "delete", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "DELETE",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"path\":\"/etc/osapi/file-example.conf\"}",
+				Body:   "{\"path\":\"/etc/osapi-file-example.conf\"}",
 			},
 		},
 		{
 			name: "when the example \"A path that osapi did not deploy\" is run",
-			args: []string{"node", "file", "delete", "--target", "server1", "--path", "/etc/osapi/file-example.conf"},
+			args: []string{"node", "file", "delete", "--target", "server1", "--path", "/etc/osapi-file-example.conf"},
 			want: commandtest.Request{
 				Method: "DELETE",
 				Path:   "/api/node/server1/file",
-				Body:   "{\"path\":\"/etc/osapi/file-example.conf\"}",
+				Body:   "{\"path\":\"/etc/osapi-file-example.conf\"}",
 			},
 		},
 	}

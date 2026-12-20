@@ -16,16 +16,16 @@ osapi client node file get [flags]
 
 ```bash
 # A deployed file
-osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 
 # A file that osapi did not deploy
-osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 
 # A path with no file
-osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 
 # A file that osapi undeployed
-osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 ```
 
 ## Result
@@ -33,10 +33,10 @@ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
 A deployed file, on one host:
 
 ```ansi
-$ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -44,11 +44,11 @@ $ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file get --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file get --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  in-sync  0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -64,7 +64,7 @@ With `--json`, the API's response:
   "results": [
     {
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
       "state": "in-sync",
       "status": "ok"
@@ -76,10 +76,10 @@ With `--json`, the API's response:
 A file that osapi did not deploy, on one host:
 
 ```ansi
-$ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  unmanaged
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  unmanaged
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -87,11 +87,11 @@ $ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file get --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file get --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE      [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  unmanaged
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  unmanaged
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  unmanaged
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  unmanaged
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -107,7 +107,7 @@ With `--json`, the API's response:
   "results": [
     {
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "state": "unmanaged",
       "status": "ok"
     }
@@ -118,10 +118,10 @@ With `--json`, the API's response:
 A path with no file, on one host:
 
 ```ansi
-$ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -129,11 +129,11 @@ $ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file get --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file get --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -149,7 +149,7 @@ With `--json`, the API's response:
   "results": [
     {
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "state": "missing",
       "status": "ok"
     }
@@ -160,10 +160,10 @@ With `--json`, the API's response:
 A file that osapi undeployed, on one host:
 
 ```ansi
-$ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
+$ osapi client node file get --target web-01 --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
 
   1 host: [38;2;103;234;147m1 ok[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -171,11 +171,11 @@ $ osapi client node file get --target web-01 --path /etc/osapi/file-example.conf
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node file get --target _all --path /etc/osapi/file-example.conf
+$ osapi client node file get --target _all --path /etc/osapi-file-example.conf
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mPATH                          [0m[38;2;10;143;176mSTATE    [0m[38;2;10;143;176mSHA256[0m
-  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
-  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi/file-example.conf  missing
+  [1mweb-01[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
+  [1mweb-02[0m    [38;2;103;234;147mok[0m      /etc/osapi-file-example.conf  missing
 
   3 hosts: [38;2;103;234;147m2 ok[0m, [38;5;222m1 skipped[0m   [38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000[0m   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 
@@ -191,7 +191,7 @@ With `--json`, the API's response:
   "results": [
     {
       "hostname": "web-01",
-      "path": "/etc/osapi/file-example.conf",
+      "path": "/etc/osapi-file-example.conf",
       "state": "missing",
       "status": "ok"
     }

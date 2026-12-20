@@ -42,7 +42,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi/file-example.conf")
+	resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi-file-example.conf")
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func runUpdate(
 ) error {
 	resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 		ObjectName: "example.conf",
-		Path:       "/etc/osapi/file-example.conf",
+		Path:       "/etc/osapi-file-example.conf",
 	})
 	if err != nil {
 		return err
@@ -75,7 +75,7 @@ func runUpdate2(
 ) error {
 	resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 		ObjectName: "example.conf.tmpl",
-		Path:       "/etc/osapi/file-example.conf",
+		Path:       "/etc/osapi-file-example.conf",
 		Vars:       map[string]string{"port": "8080"},
 	})
 	if err != nil {
@@ -94,7 +94,7 @@ func runUpdate3(
 	resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 		Content: "listen 8080\n",
 		Mode:    "0600",
-		Path:    "/etc/osapi/file-example.conf",
+		Path:    "/etc/osapi-file-example.conf",
 	})
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi/file-example.conf"})
+	resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi-file-example.conf"})
 	if err != nil {
 		return err
 	}

@@ -4664,14 +4664,14 @@
             "results": [
               {
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "state": "in-sync",
                 "status": "ok"
               },
               {
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "state": "in-sync",
                 "status": "ok"
@@ -4694,14 +4694,14 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "in-sync",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "in-sync",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ]
@@ -4721,13 +4721,13 @@
             "results": [
               {
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "unmanaged",
                 "status": "ok"
               },
               {
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "unmanaged",
                 "status": "ok"
               },
@@ -4749,14 +4749,14 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "unmanaged",
               ""
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "unmanaged",
               ""
             ]
@@ -4776,13 +4776,13 @@
             "results": [
               {
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "missing",
                 "status": "ok"
               },
               {
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "missing",
                 "status": "ok"
               },
@@ -4804,14 +4804,14 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "missing",
               ""
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "missing",
               ""
             ]
@@ -4831,13 +4831,13 @@
             "results": [
               {
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "missing",
                 "status": "ok"
               },
               {
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "state": "missing",
                 "status": "ok"
               },
@@ -4859,14 +4859,14 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "missing",
               ""
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "missing",
               ""
             ]
@@ -4915,14 +4915,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
@@ -4943,13 +4943,13 @@
             [
               "web-01",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ],
             [
               "web-02",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ]
           ],
@@ -4969,14 +4969,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "28ef41e1ff26302a25da25eaa7b2762f2d55d0fdc0631a4f6a8c380d2b8640d4",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "28ef41e1ff26302a25da25eaa7b2762f2d55d0fdc0631a4f6a8c380d2b8640d4",
                 "status": "ok"
               },
@@ -4997,13 +4997,13 @@
             [
               "web-01",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "28ef41e1ff26302a25da25eaa7b2762f2d55d0fdc0631a4f6a8c380d2b8640d4"
             ],
             [
               "web-02",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "28ef41e1ff26302a25da25eaa7b2762f2d55d0fdc0631a4f6a8c380d2b8640d4"
             ]
           ],
@@ -5023,14 +5023,14 @@
               {
                 "changed": false,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
               {
                 "changed": false,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
@@ -5051,13 +5051,13 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ]
           ],
@@ -5077,14 +5077,14 @@
               {
                 "changed": true,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "sha256": "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60",
                 "status": "ok"
               },
@@ -5105,13 +5105,13 @@
             [
               "web-01",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ],
             [
               "web-02",
               "changed",
-              "/etc/osapi/file-example.conf",
+              "/etc/osapi-file-example.conf",
               "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"
             ]
           ],
@@ -5153,13 +5153,13 @@
               {
                 "changed": true,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "status": "ok"
               },
               {
                 "changed": true,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "status": "ok"
               },
               {
@@ -5178,12 +5178,12 @@
             [
               "web-01",
               "changed",
-              "/etc/osapi/file-example.conf"
+              "/etc/osapi-file-example.conf"
             ],
             [
               "web-02",
               "changed",
-              "/etc/osapi/file-example.conf"
+              "/etc/osapi-file-example.conf"
             ]
           ],
           "errors": [
@@ -5202,13 +5202,13 @@
               {
                 "changed": false,
                 "hostname": "web-01",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "status": "ok"
               },
               {
                 "changed": false,
                 "hostname": "web-02",
-                "path": "/etc/osapi/file-example.conf",
+                "path": "/etc/osapi-file-example.conf",
                 "status": "ok"
               },
               {
@@ -5227,12 +5227,12 @@
             [
               "web-01",
               "ok",
-              "/etc/osapi/file-example.conf"
+              "/etc/osapi-file-example.conf"
             ],
             [
               "web-02",
               "ok",
-              "/etc/osapi/file-example.conf"
+              "/etc/osapi-file-example.conf"
             ]
           ],
           "errors": [
