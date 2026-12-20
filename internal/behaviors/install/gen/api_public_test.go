@@ -575,7 +575,17 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","privileged":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","privileged":["install","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent an enabled list without install, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","privileged":["sysctl"]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
@@ -685,7 +695,7 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Request: servertest.Request{
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/install",
-				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","privileged":[""]}`,
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","privileged":["install",""]}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
