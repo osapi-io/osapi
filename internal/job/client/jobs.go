@@ -276,7 +276,8 @@ func (c *Client) jobStatus(
 	computedStatus := c.computeStatusFromEvents(ctx, statusKeys, jobID)
 
 	// Get response data for this job
-	responses := c.getJobResponses(ctx, responseKeys, jobID)
+	responses := c.getJobResponses(
+		ctx, responseKeys, jobID, getStringField(jobData, keySubject))
 
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
@@ -480,7 +481,7 @@ func (c *Client) getJobStatusFromKeys(
 	}
 
 	computedStatus := c.computeStatusFromEvents(ctx, allKeys, jobID)
-	responses := c.getJobResponses(ctx, allKeys, jobID)
+	responses := c.getJobResponses(ctx, allKeys, jobID, getStringField(jobData, keySubject))
 
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
@@ -949,18 +950,20 @@ func jobStatusOf(
 	}
 }
 
-// getJobResponses is the final response of each host of a job, by the
-// hostname of its key. A host writes more than one response for a change
+// getJobResponses is the final response of each host of a job on subject, by
+// the hostname of the machine that signed it: the hostname in the key of a
+// response is not signed. A host writes more than one response for a change
 // that went pending: the pending one, then the final one after the confirm
 // of the controller or after the rollback of the rescue. The final response
 // keeps the steps of the pending one, with a step for the confirm or the
 // rollback, so the chain of the job shows that the change was kept or rolled
-// back. A response that does not verify against the stored key of the agent
-// is not reported.
+// back. A response that does not verify against the stored key of the agent,
+// or that is not of the job, is not reported.
 func (c *Client) getJobResponses(
 	ctx context.Context,
 	allKeys []string,
 	jobID string,
+	subject string,
 ) map[string]job.Response {
 	type keyed struct {
 		at       int64
@@ -979,21 +982,18 @@ func (c *Client) getJobResponses(
 			continue
 		}
 
-		response, verifyErr := c.verifyResponse(ctx, entry.Value())
+		response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
 		if verifyErr != nil {
 			continue
 		}
 
 		// The key is responses.{job-id}.{hostname}.{unix nanoseconds}.
-		keyParts := strings.Split(key, ".")
-		if len(keyParts) >= 3 {
-			var at int64
-			if len(keyParts) >= 4 {
-				//nolint:errcheck // a key that osapi writes has the time there
-				at, _ = strconv.ParseInt(keyParts[3], 10, 64)
-			}
-			byHost[keyParts[2]] = append(byHost[keyParts[2]], keyed{at, *response})
+		var at int64
+		if keyParts := strings.Split(key, "."); len(keyParts) >= 4 {
+			//nolint:errcheck // a key that osapi writes has the time there
+			at, _ = strconv.ParseInt(keyParts[3], 10, 64)
 		}
+		byHost[response.Hostname] = append(byHost[response.Hostname], keyed{at, *response})
 	}
 
 	responses := make(map[string]job.Response, len(byHost))

@@ -27,6 +27,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -139,12 +141,16 @@ func (s *JobsPublicTestSuite) TestNew() {
 func (s *JobsPublicTestSuite) TestGetJobStatus() {
 	now := time.Now().Format(time.RFC3339)
 	// responsesOf sets up job-p with no status events and the responses of
-	// agent1 at their keys, which KVKeys lists in the order of keys.
+	// agent1 at their keys, which KVKeys lists in the order of keys. The job
+	// is a broadcast, unless values has its record.
 	responsesOf := func(keys []string, values map[string]string) {
+		record, ok := values["jobs.job-p"]
+		if !ok {
+			record = `{"id":"job-p","subject":"jobs.modify._all",` +
+				`"operation":{"type":"behavior.interface.create"},"created":"2024-01-01T00:00:00Z"}`
+		}
 		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-		entry.EXPECT().Value().Return([]byte(
-			`{"id":"job-p","operation":{"type":"behavior.interface.create"},"created":"2024-01-01T00:00:00Z"}`,
-		))
+		entry.EXPECT().Value().Return([]byte(record))
 		s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", "jobs.job-p").Return(entry, nil)
 		s.mockNATSClient.EXPECT().
 			KVKeys(gomock.Any(), "jobs", "status.job-p.>").
@@ -234,7 +240,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			setupMocks: func() {
 				mockJobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				mockJobEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z","subject":"jobs.query.host.server1"}`,
+					`{"id":"job-1","operation":{"type":"node.hostname.get"},"created":"2024-01-01T00:00:00Z","subject":"jobs.query.host.m_agent1"}`,
 				))
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "jobs", "jobs.job-1").
@@ -298,7 +304,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			setupMocks: func() {
 				mockJobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				mockJobEntry.EXPECT().Value().Return([]byte(
-					`{"id":"job-changed","operation":{"type":"file.deploy.execute"},"created":"2024-01-01T00:00:00Z","subject":"jobs.modify.host.server1"}`,
+					`{"id":"job-changed","operation":{"type":"file.deploy.execute"},"created":"2024-01-01T00:00:00Z","subject":"jobs.modify.host.m_agent1"}`,
 				))
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "jobs", "jobs.job-changed").
@@ -1178,6 +1184,60 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 			responseCount: 1,
 		},
+		{
+			name:  "an answer of an older job is not an answer of this one",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": `{"status":"completed"}`,
+						"responses.job-p.agent1.200": `{"job_id":"job-0","status":"failed","error":"old"}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
+			},
+		},
+		{
+			name:  "a job to one host has only the answer of that host",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"jobs.job-p": `{"id":"job-p","subject":"jobs.modify.host.m_agent1",` +
+							`"operation":{"type":"behavior.interface.create"}}`,
+						"responses.job-p.agent1.100": `{"status":"completed"}`,
+						"responses.job-p.agent1.200": `{"status":"failed","hostname":"agent2"}`,
+					},
+				)
+			},
+			responseCount: 1,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
+			},
+		},
+		{
+			name:  "an answer of a broadcast is of the host that signed it, not of the host in its key",
+			jobID: "job-p",
+			setupMocks: func() {
+				responsesOf(
+					[]string{"responses.job-p.agent1.100", "responses.job-p.agent1.200"},
+					map[string]string{
+						"responses.job-p.agent1.100": `{"status":"completed"}`,
+						"responses.job-p.agent1.200": `{"status":"failed","hostname":"agent2"}`,
+					},
+				)
+			},
+			responseCount: 2,
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Equal(types.AgentJobStatusCompleted, qj.Responses["agent1"].Status)
+				s.Equal(types.AgentJobStatusFailed, qj.Responses["agent2"].Status)
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -1219,7 +1279,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 	setupJobAndKeys := func(responseKey string) {
 		jobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 		jobEntry.EXPECT().Value().Return([]byte(fmt.Sprintf(
-			`{"id":"%s","status":"submitted","created":"2026-01-01T00:00:00Z","subject":"jobs.query.host.server1","operation":{"type":"node.hostname.get"}}`,
+			`{"id":"%s","status":"submitted","created":"2026-01-01T00:00:00Z","subject":"jobs.query.host.machine_001","operation":{"type":"node.hostname.get"}}`,
 			jobID,
 		)))
 		s.mockNATSClient.EXPECT().
@@ -1258,7 +1318,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 					}, nil)
 
 				inner := []byte(
-					`{"status":"completed","hostname":"server1","data":{"hostname":"web-01"}}`,
+					`{"job_id":"` + jobID + `","status":"completed","hostname":"server1","data":{"hostname":"web-01"}}`,
 				)
 				wrapped, err := client.ExportWrapInSignedEnvelope(
 					signer, "machine-001", inner,
@@ -1763,6 +1823,33 @@ func (s *JobsPublicTestSuite) TestListJobs() {
 				s.NoError(err)
 				s.Len(result.Jobs, client.MaxPageSize)
 				s.Equal(client.MaxPageSize+5, result.TotalCount)
+			},
+		},
+		{
+			name: "a job to one host has only the answer of that host",
+			setupMocks: func() {
+				values := map[string]string{
+					"jobs.job-1": `{"id":"job-1","subject":"jobs.modify.host.m_agent1",` +
+						`"operation":{"type":"node.hostname.get"}}`,
+					"responses.job-1.agent1.100": `{"status":"completed"}`,
+					"responses.job-1.agent1.200": `{"status":"failed","hostname":"agent2"}`,
+				}
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs").
+					Return(slices.Sorted(maps.Keys(values)), nil)
+				for key, value := range values {
+					entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+					entry.EXPECT().Value().Return([]byte(value))
+					s.mockNATSClient.EXPECT().
+						KVGet(gomock.Any(), "jobs", key).
+						Return(entry, nil)
+				}
+			},
+			validateFunc: func(result *client.ListJobsResult, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(result.Jobs, 1)
+				s.Require().Len(result.Jobs[0].Responses, 1)
+				s.Equal(types.AgentJobStatusCompleted, result.Jobs[0].Responses["agent1"].Status)
 			},
 		},
 		{
@@ -3551,7 +3638,7 @@ func (s *JobsPublicTestSuite) TestWithoutKeys() {
 					Return([]string{responseKey}, nil)
 				respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
 				respEntry.EXPECT().Value().Return(
-					agentSigned([]byte(`{"status":"completed","hostname":"server1"}`)),
+					agentSigned(responseKey, []byte(`{"status":"completed","hostname":"server1"}`)),
 				)
 				s.mockNATSClient.EXPECT().
 					KVGet(gomock.Any(), "jobs", responseKey).

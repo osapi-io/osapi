@@ -296,6 +296,16 @@ The controller also verifies the signature on the job response of an agent
 before it uses it as a result. A response that fails verification is a failed or
 missing result, never a successful result.
 
+The agent signs the ID of the job in its response. The controller uses a
+response only for the job that it names. For a job to one host, it uses only the
+response that the machine of that host signed. It skips a response of a
+different machine, and a verified response of a different job, and continues to
+wait for the response of the target. The same rule selects the result of a
+pending change, so the confirm goes to the target of the job. A job to `_any`,
+`_all` or a label has no one target, so the controller uses the response of each
+admitted machine. It shows each response with the hostname that it recorded for
+the machine that signed it.
+
 ## Registration signing
 
 An agent sends more than job responses. At each heartbeat, it writes its own
@@ -589,7 +599,9 @@ together.
 
 PKI is always on, and the settings `controller.pki.enabled` and
 `agent.pki.enabled` do not exist. Remove them from `osapi.yaml`: the config
-check refuses a key that it does not know. Do these steps in this order:
+check refuses a key that it does not know. Do these steps in this order, with no
+wait between them: refer to
+[Upgrade the fleet](../operate/fleet.md#upgrade-the-fleet).
 
 1. Upgrade the controller. It makes its key pair in `controller.pki.key_dir` at
    its first start, and signs each job from then on.

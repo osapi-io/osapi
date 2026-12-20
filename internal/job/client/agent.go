@@ -131,6 +131,7 @@ func (c *Client) WriteJobResponse(
 
 	// Build response structure
 	response := job.Response{
+		JobID:     jobID,
 		Status:    status,
 		Data:      responseData,
 		Error:     errorMsg,

@@ -103,7 +103,7 @@ func (s *SpanPublicTestSuite) TestQuery() {
 
 				s.Contains(attrMap(pub), "osapi.target=server1",
 					"the target that the caller gave, not the machine ID")
-				s.Contains(attrMap(pub), "messaging.destination.name=jobs.query.host.mid1")
+				s.Contains(attrMap(pub), "messaging.destination.name=jobs.query.host.m_server1")
 				s.Contains(attrMap(col), "job.expected=1")
 				s.Contains(attrMap(col), "job.answered=1")
 				s.Equal(codes.Unset, col.Status().Code)
@@ -129,7 +129,7 @@ func (s *SpanPublicTestSuite) TestQuery() {
 			jobs, err := newTrusted(s.nats, &client.Options{
 				Timeout: timeout, JobsBucket: "jobs", StreamName: "JOBS",
 				// The controller resolves a hostname to the agent's machine ID.
-				TargetResolver: func(context.Context, string) string { return "mid1" },
+				TargetResolver: func(context.Context, string) string { return "m-server1" },
 			})
 			s.Require().NoError(err)
 
@@ -137,7 +137,7 @@ func (s *SpanPublicTestSuite) TestQuery() {
 			s.nats.EXPECT().
 				KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
 				Return(uint64(1), nil)
-			s.nats.EXPECT().Publish(gomock.Any(), "jobs.query.host.mid1", gomock.Any()).
+			s.nats.EXPECT().Publish(gomock.Any(), "jobs.query.host.m_server1", gomock.Any()).
 				DoAndReturn(func(ctx context.Context, _ string, _ []byte) error {
 					sent = trace.SpanContextFromContext(ctx)
 

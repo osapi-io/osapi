@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -123,16 +124,16 @@ func (s *ClientPublicTestSuite) TearDownTest() {
 
 func (s *ClientPublicTestSuite) TestQuery() {
 	const (
-		target    = "server1"
+		target    = "m-server1"
 		category  = "node"
 		operation = job.OperationType("node.hostname.get")
-		subject   = "jobs.query.host.server1"
+		subject   = "jobs.query.host.m_server1"
 	)
 
 	successResp := `{"status":"completed","hostname":"server1"}`
-	failedResp := `{"status":"failed","error":"provider error"}`
-	skippedResp := `{"status":"skipped","error":"unsupported"}`
-	notFoundResp := `{"status":"not_found","error":"host example.com: not found","error_code":"not_found"}`
+	failedResp := `{"status":"failed","error":"provider error","hostname":"server1"}`
+	skippedResp := `{"status":"skipped","error":"unsupported","hostname":"server1"}`
+	notFoundResp := `{"status":"not_found","error":"host example.com: not found","error_code":"not_found","hostname":"server1"}`
 
 	tests := []struct {
 		name      string
@@ -338,6 +339,77 @@ func (s *ClientPublicTestSuite) TestQuery() {
 			},
 			expectedErr: "failed to publish and wait",
 		},
+		{
+			name: "when an answer of an older job comes first it waits for the answer of this job",
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						earlier: []string{
+							`{"job_id":"job-0","status":"failed","error":"old","hostname":"server1"}`,
+						},
+						responseData: successResp,
+					},
+				)
+			},
+			validateFunc: func(jobID string, resp *job.Response) {
+				s.Equal(jobID, resp.JobID)
+				s.Equal(types.AgentJobStatusCompleted, resp.Status)
+			},
+		},
+		{
+			name: "when a different host answers first it waits for the answer of the target",
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						earlier: []string{
+							`{"status":"failed","error":"other","hostname":"server2"}`,
+						},
+						responseData: successResp,
+					},
+				)
+			},
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal("server1", resp.Hostname)
+				s.Equal("m-server1", resp.MachineID)
+				s.Equal(types.AgentJobStatusCompleted, resp.Status)
+			},
+		},
+		{
+			name: "when an answer of a different host does not verify it waits for the answer of the target",
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						earlier: []string{string(envelope(testControllerPriv, "m-server2",
+							[]byte(`{"status":"failed","error":"other","hostname":"server2"}`)))},
+						responseData: successResp,
+					},
+				)
+			},
+			validateFunc: func(_ string, resp *job.Response) {
+				s.Equal("m-server1", resp.MachineID)
+				s.Equal(types.AgentJobStatusCompleted, resp.Status)
+			},
+		},
+		{
+			name:    "when only a different host answers it is a timeout",
+			timeout: 50 * time.Millisecond,
+			setupMocks: func() {
+				setupPublishAndWaitMocksWithOpts(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndWaitMockOpts{
+						responseData: `{"status":"completed","hostname":"server2"}`,
+					},
+				)
+			},
+			expectedErr: "timeout waiting for job response",
+		},
 	}
 
 	for _, tt := range tests {
@@ -418,21 +490,21 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	// once the controller holds agents' keys: a response is a result only when it
 	// verifies against the key stored for the agent that claims to have sent it.
 	const (
-		withAgentKeyStoreEnforcingTarget    = "server1"
+		withAgentKeyStoreEnforcingTarget    = "machine-001"
 		withAgentKeyStoreEnforcingCategory  = "node"
 		withAgentKeyStoreEnforcingOperation = job.OperationType("node.hostname.get")
-		withAgentKeyStoreEnforcingSubject   = "jobs.query.host.server1"
+		withAgentKeyStoreEnforcingSubject   = "jobs.query.host.machine_001"
 	)
 
 	withAgentKeyStoreEnforcingTests := []struct {
 		name         string
-		responseData func(store *jobmocks.MockAgentKeyStore) []byte
+		responseData func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte
 		wantErr      string
 		validateFunc func(resp *job.Response)
 	}{
 		{
 			name: "a response signed by the stored key is a result",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, pub := newSigner(s.mockCtrl)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -442,13 +514,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 						PublicKey: pub,
 					}, nil)
 
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-001")
 			},
 			validateFunc: func(resp *job.Response) {
 				s.Require().NotNil(resp)
@@ -457,7 +523,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 		},
 		{
 			name: "a forged response fails the job rather than returning data",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, _ := newSigner(s.mockCtrl)
 
 				// The stored record holds a different key, so the signature
@@ -472,31 +538,19 @@ func (s *ClientPublicTestSuite) TestQuery() {
 						PublicKey: otherPub,
 					}, nil)
 
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-001")
 			},
 			wantErr: "response verification failed",
 		},
 		{
 			name: "an agent with no stored key is refused while enforcing",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, _ := newSigner(s.mockCtrl)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
 					Return(nil, client.ErrResponseKeyUnknown)
 
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-001")
 			},
 			wantErr: "no stored key for responding agent",
 		},
@@ -505,7 +559,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	for _, tt := range withAgentKeyStoreEnforcingTests {
 		s.Run(tt.name, func() {
 			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-			data := tt.responseData(store)
+			answer := tt.responseData(store)
 
 			opts := &client.Options{
 				Timeout:    30 * time.Second,
@@ -531,14 +585,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 				Publish(gomock.Any(), withAgentKeyStoreEnforcingSubject, gomock.Any()).
 				Return(nil)
 
-			mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-			mockEntry.EXPECT().Value().Return(data)
-			ch := make(chan jetstream.KeyValueEntry, 1)
-			ch <- mockEntry
-
-			s.mockNATSClient.EXPECT().
-				KVWatch(gomock.Any(), "jobs", gomock.Any()).
-				Return(ch, nil)
+			s.expectWatch(answer)
 
 			_, resp, err := c.Query(
 				s.ctx,
@@ -560,10 +607,10 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	}
 
 	const (
-		withPKISignerTarget    = "server1"
+		withPKISignerTarget    = "m-server1"
 		withPKISignerCategory  = "node"
 		withPKISignerOperation = job.OperationType("node.hostname.get")
-		withPKISignerSubject   = "jobs.query.host.server1"
+		withPKISignerSubject   = "jobs.query.host.m_server1"
 	)
 
 	signer, _ := newSigner(gomock.NewController(s.T()))
@@ -661,7 +708,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 
 	const (
 		hostname                    = "web-01"
-		machineID                   = "abc123def456"
+		machineID                   = "m-web-01"
 		withTargetResolverCategory  = "node"
 		withTargetResolverOperation = job.OperationType("node.hostname.get")
 	)
@@ -675,7 +722,7 @@ func (s *ClientPublicTestSuite) TestQuery() {
 	}
 
 	// Expect subject to use the resolved machineID, not the hostname.
-	expectedSubject := "jobs.query.host." + machineID
+	expectedSubject := "jobs.query.host.m_web_01"
 
 	s.mockNATSClient.EXPECT().
 		KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
@@ -967,6 +1014,29 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 			expectedErr: "failed to collect broadcast responses",
 		},
 		{
+			name: "when an answer of an older job comes first it waits for the answer of this job",
+			setupMocks: func() *client.Client {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1", "server2"})
+				setupPublishAndCollectMocks(
+					s.mockCtrl, s.mockNATSClient, s.mockNATSClient,
+					subject,
+					&publishAndCollectMockOpts{responseEntries: []string{
+						host1Resp,
+						`{"job_id":"job-0","status":"failed","error":"old","hostname":"server2"}`,
+						`{"status":"completed","hostname":"server2"}`,
+					}},
+				)
+
+				return s.newClientWithRegistry()
+			},
+			validateFunc: func(jobID string, results map[string]*job.Response) {
+				s.Len(results, 2)
+				s.Equal(types.AgentJobStatusCompleted, results["server1"].Status)
+				s.Equal(types.AgentJobStatusCompleted, results["server2"].Status)
+				s.Equal(jobID, results["server2"].JobID)
+			},
+		},
+		{
 			name: "when watch error in broadcast",
 			data: nil,
 			setupMocks: func() *client.Client {
@@ -1254,15 +1324,15 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 
 func (s *ClientPublicTestSuite) TestModify() {
 	const (
-		target    = "server1"
+		target    = "m-server1"
 		category  = "node"
 		operation = job.OperationType("node.hostname.set")
-		subject   = "jobs.modify.host.server1"
+		subject   = "jobs.modify.host.m_server1"
 	)
 
 	successResp := `{"status":"completed","hostname":"server1","changed":true}`
-	failedResp := `{"status":"failed","error":"permission denied"}`
-	skippedResp := `{"status":"skipped","error":"unsupported"}`
+	failedResp := `{"status":"failed","error":"permission denied","hostname":"server1"}`
+	skippedResp := `{"status":"skipped","error":"unsupported","hostname":"server1"}`
 	pendingResp := `{"status":"pending","hostname":"server1"}`
 
 	tests := []struct {
@@ -1641,13 +1711,13 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 
 	withAgentKeyStoreEnforcingTests := []struct {
 		name         string
-		responseData func(store *jobmocks.MockAgentKeyStore) []byte
+		responseData func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte
 		expectedErr  string
 		validateFunc func(responses map[string]*job.Response)
 	}{
 		{
 			name: "a verified broadcast response counts as the agent's reply",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, pub := newSigner(s.mockCtrl)
 				store.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -1657,13 +1727,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						PublicKey: pub,
 					}, nil)
 
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(
-					signer, "machine-001", inner,
-				)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-001")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
 				s.Len(responses, 1)
@@ -1672,7 +1736,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 		},
 		{
 			name: "a response that the admitted key did not sign is a refused row",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, _ := newSigner(s.mockCtrl)
 				otherPub, _, err := ed25519.GenerateKey(rand.Reader)
 				s.Require().NoError(err)
@@ -1683,11 +1747,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						Hostname:  "server1",
 						PublicKey: otherPub,
 					}, nil)
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(signer, "machine-001", inner)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-001")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
 				s.Require().Contains(responses, "server1")
@@ -1698,7 +1758,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 		},
 		{
 			name: "a response from an agent that claims another host's name is its own",
-			responseData: func(store *jobmocks.MockAgentKeyStore) []byte {
+			responseData: func(store *jobmocks.MockAgentKeyStore) func(jobID string) []byte {
 				signer, pub := newSigner(s.mockCtrl)
 
 				// Signature verifies, but this agent enrolled as evil-01.
@@ -1710,13 +1770,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 						PublicKey: pub,
 					}, nil)
 
-				inner := []byte(`{"status":"completed","hostname":"server1"}`)
-				wrapped, err := client.ExportWrapInSignedEnvelope(
-					signer, "machine-evil", inner,
-				)
-				s.Require().NoError(err)
-
-				return wrapped
+				return s.answerOf(signer, "machine-evil")
 			},
 			validateFunc: func(responses map[string]*job.Response) {
 				// It cannot answer for server1: server1 never answered, so
@@ -1731,7 +1785,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 	for _, tt := range withAgentKeyStoreEnforcingTests {
 		s.Run(tt.name, func() {
 			store := jobmocks.NewMockAgentKeyStore(s.mockCtrl)
-			data := tt.responseData(store)
+			answer := tt.responseData(store)
 
 			// The broadcast path also lists agents to learn who is expected to
 			// answer, and that now verifies each registration. Those lookups
@@ -1769,14 +1823,7 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 				Publish(gomock.Any(), withAgentKeyStoreEnforcingSubject, gomock.Any()).
 				Return(nil)
 
-			mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
-			mockEntry.EXPECT().Value().Return(data)
-			ch := make(chan jetstream.KeyValueEntry, 1)
-			ch <- mockEntry
-
-			s.mockNATSClient.EXPECT().
-				KVWatch(gomock.Any(), "jobs", gomock.Any()).
-				Return(ch, nil)
+			s.expectWatch(answer)
 
 			_, responses, err := c.ModifyBroadcast(
 				s.ctx,
@@ -1855,6 +1902,40 @@ func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 	}
 }
 
+// answerOf is the completed response of server1 to a job, which signer signs
+// as machineID.
+func (s *ClientPublicTestSuite) answerOf(
+	signer client.PKISigner,
+	machineID string,
+) func(jobID string) []byte {
+	return func(jobID string) []byte {
+		wrapped, err := client.ExportWrapInSignedEnvelope(signer, machineID,
+			[]byte(`{"job_id":"`+jobID+`","status":"completed","hostname":"server1"}`))
+		s.Require().NoError(err)
+
+		return wrapped
+	}
+}
+
+// expectWatch expects the watch of the responses of a job, and gives it
+// answer, signed for the job that the pattern names.
+func (s *ClientPublicTestSuite) expectWatch(
+	answer func(jobID string) []byte,
+) {
+	s.mockNATSClient.EXPECT().
+		KVWatch(gomock.Any(), "jobs", gomock.Any()).
+		DoAndReturn(func(
+			_ context.Context, _ string, pattern string, _ ...jetstream.WatchOpt,
+		) (<-chan jetstream.KeyValueEntry, error) {
+			entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+			entry.EXPECT().Value().Return(answer(strings.Split(pattern, ".")[1]))
+			ch := make(chan jetstream.KeyValueEntry, 1)
+			ch <- entry
+
+			return ch, nil
+		})
+}
+
 // newClientWithRegistry creates a new client using the suite's existing mocks
 // and the registry bucket.
 func (s *ClientPublicTestSuite) newClientWithRegistry() *client.Client {
@@ -1907,6 +1988,9 @@ const (
 
 // publishAndWaitMockOpts configures the mock behavior for publishAndWait tests.
 type publishAndWaitMockOpts struct {
+	// earlier are the JSON responses that the watcher returns before
+	// responseData.
+	earlier []string
 	// responseData is the JSON response to return from the watcher entry.
 	responseData string
 	// mockError is the error to inject (used with errorMode).
@@ -2091,12 +2175,14 @@ func setupPublishAndWaitMocksWithOpts(
 		return
 	}
 
-	// Create mock entry with response data
-	mockEntry := jobmocks.NewMockKeyValueEntry(ctrl)
-	mockEntry.EXPECT().Value().Return([]byte(opts.responseData))
-
-	ch := make(chan jetstream.KeyValueEntry, 1)
-	ch <- mockEntry
+	// Create a mock entry for each response
+	responses := append(slices.Clone(opts.earlier), opts.responseData)
+	ch := make(chan jetstream.KeyValueEntry, len(responses))
+	for _, data := range responses {
+		mockEntry := jobmocks.NewMockKeyValueEntry(ctrl)
+		mockEntry.EXPECT().Value().Return([]byte(data))
+		ch <- mockEntry
+	}
 
 	mockKV.EXPECT().
 		KVWatch(gomock.Any(), "jobs", gomock.Any()).
@@ -2196,14 +2282,14 @@ func (s *ClientPublicTestSuite) TestAuditRecordsSteps() {
 			s.mockCtrl,
 			s.mockNATSClient,
 			s.mockNATSClient,
-			"jobs.modify.host.server1",
+			"jobs.modify.host.m_server1",
 			failedResp,
 			nil,
 		)
 		ctx := audit.WithJobIDSink(s.ctx)
 
 		_, _, err := s.jobsClient.Modify(
-			ctx, "server1", "node", job.OperationType("node.sysctl.update"), nil,
+			ctx, "m-server1", "node", job.OperationType("node.sysctl.update"), nil,
 		)
 
 		s.Error(err)

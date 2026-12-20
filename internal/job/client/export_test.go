@@ -52,9 +52,11 @@ func ExportWrapInSignedEnvelope(
 func ExportVerifyAgentResponse(
 	ctx context.Context,
 	store AgentKeyStore,
+	jobID string,
+	subject string,
 	data []byte,
 ) (*job.Response, error) {
-	return verifyAgentResponse(ctx, store, data)
+	return verifyAgentResponse(ctx, store, jobID, subject, data)
 }
 
 // ExportUnwrapSignedEnvelope exposes the private unwrapSignedEnvelope for testing.
