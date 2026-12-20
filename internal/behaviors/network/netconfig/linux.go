@@ -159,10 +159,7 @@ func (d *linux) Set(
 	ctx context.Context,
 	in UpdateInput,
 ) (bool, error) {
-	part, err := partOf(in)
-	if err != nil {
-		return false, err
-	}
+	part := partOf(in)
 	p, ok, err := d.read(ctx, in.Name)
 	if err != nil {
 		return false, err

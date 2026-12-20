@@ -20,12 +20,7 @@
 
 package netconfig
 
-import (
-	"fmt"
-	"slices"
-
-	"github.com/osapi-io/osapi/internal/behavior"
-)
+import "slices"
 
 // Values are the parts of the config of an interface.
 func (Part) Values() []Part {
@@ -37,25 +32,17 @@ func (p Part) Valid() bool {
 	return slices.Contains(p.Values(), p)
 }
 
-// partOf is the one part that in sets. An input with no part, or with more
-// than one, is invalid: each behavior writes only its own part.
+// partOf is the one part that in sets. The validate tags of UpdateInput
+// refuse an input with no part or with more than one.
 func partOf(
 	in UpdateInput,
-) (Part, error) {
-	parts := []Part{}
-	if in.Config != nil {
-		parts = append(parts, PartConfig)
+) Part {
+	switch {
+	case in.Config != nil:
+		return PartConfig
+	case in.DNS != nil:
+		return PartDNS
+	default:
+		return PartRoutes
 	}
-	if in.DNS != nil {
-		parts = append(parts, PartDNS)
-	}
-	if len(in.Routes) > 0 {
-		parts = append(parts, PartRoutes)
-	}
-	if len(parts) != 1 {
-		return "", fmt.Errorf("%w: give exactly one part, config, dns or routes, not %d",
-			behavior.ErrInvalid, len(parts))
-	}
-
-	return parts[0], nil
 }

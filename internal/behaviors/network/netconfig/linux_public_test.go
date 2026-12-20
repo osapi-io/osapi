@@ -594,12 +594,6 @@ func (s *LinuxPublicTestSuite) TestSet() {
 			wantLines: []string{"type=bridge\n", "[bridge]\nstp=true\n"},
 		},
 		{
-			name:      "when the input has no part, it is invalid",
-			in:        netconfig.UpdateInput{Name: "eth0"},
-			setup:     func() {},
-			wantErrIs: behavior.ErrInvalid,
-		},
-		{
 			name:    "when the keyfile cannot be read, it fails",
 			in:      netconfig.UpdateInput{Name: "eth0", DNS: &netconfig.DNS{}},
 			setup:   func() { s.Require().NoError(s.fs.MkdirAll(eth0, 0o755)) },
