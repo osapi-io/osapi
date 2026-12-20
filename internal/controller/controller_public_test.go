@@ -242,6 +242,7 @@ func unwrittenSwitch(
 		Serial: 1, Current: keys.PublicKey(), Next: next.PublicKey(), StartedAt: time.Now(),
 	}
 	rec.Sign(keys.PrivateKey())
+	require.NoError(t, keys.KeepReplaced(ctx))
 	require.NoError(t, keys.Promote(ctx, next))
 
 	nc := natsclient.New(slog.Default(), natsOptions(cfg))

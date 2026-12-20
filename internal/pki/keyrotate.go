@@ -31,12 +31,18 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sync"
+
+	"github.com/osapi-io/osapi/internal/atomicfile"
 )
 
 // nextSuffix follows the prefix of the keys that a rotation makes before
 // the controller takes them: agent.next.key, agent.next.pub,
 // agent.next.ekey and agent.next.epub.
 const nextSuffix = ".next"
+
+// replacedSuffix follows the prefix of the public key that KeepReplaced
+// keeps: controller.replaced.pub.
+const replacedSuffix = ".replaced.pub"
 
 // ErrNoKeys is a Load of keys that are not on the host.
 var ErrNoKeys = errors.New("the keys are not on this host")
@@ -196,6 +202,54 @@ func (m *Manager) Promote(
 	m.set(next.PublicKey(), next.PrivateKey(), next.EncryptionKey())
 
 	return m.promotePublicEncryptionKey(ctx)
+}
+
+// replacedPath is the file of the public key that KeepReplaced keeps.
+func (m *Manager) replacedPath() string {
+	return filepath.Join(m.keyDir, m.keyPrefix+replacedSuffix)
+}
+
+// KeepReplaced keeps the manager's public key on the host for Replaced,
+// before a Promote replaces it. Only the controller keeps it: an agent
+// compares no record with the key that it moved out.
+func (m *Manager) KeepReplaced(
+	ctx context.Context,
+) error {
+	data := pem.EncodeToMemory(&pem.Block{Type: pemPublicKeyType, Bytes: m.PublicKey()})
+	if err := atomicfile.Write(ctx, m.fs, m.replacedPath(), data, publicKeyMode); err != nil {
+		return fmt.Errorf("keep the public key that the next one replaces: %w", err)
+	}
+
+	return nil
+}
+
+// Replaced is the public key that KeepReplaced kept, also after a restart,
+// or nil when the host keeps none.
+func (m *Manager) Replaced() (ed25519.PublicKey, error) {
+	path := m.replacedPath()
+	data, err := m.fs.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read key %s: %w", path, err)
+	}
+	key, err := ParsePublicKeyPEM(data)
+	if err != nil {
+		return nil, fmt.Errorf("decode key %s: %w", path, err)
+	}
+
+	return key, nil
+}
+
+// ForgetReplaced removes the public key that Replaced gives.
+func (m *Manager) ForgetReplaced() error {
+	path := m.replacedPath()
+	if err := m.fs.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", path, err)
+	}
+
+	return nil
 }
 
 // promotePublicEncryptionKey writes the public part of the manager's

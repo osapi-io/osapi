@@ -368,6 +368,9 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			s.Equal(next.Fingerprint(), loaded.Fingerprint())
 			_, err = base.Stat("/keys/agent.next.key")
 			s.Error(err)
+			// Only KeepReplaced keeps the old public key.
+			_, err = base.Stat("/keys/agent.replaced.pub")
+			s.Error(err)
 			// The fingerprint covers the public encryption key: the
 			// epub has the new one, and the next epub is gone.
 			epub, err := base.ReadFile("/keys/agent.epub")
@@ -375,6 +378,120 @@ func (s *KeyRotatePublicTestSuite) TestPromote() {
 			s.Equal(next.EncryptionPublicKey()+"\n", string(epub))
 			_, err = base.Stat("/keys/agent.next.epub")
 			s.Error(err)
+		})
+	}
+}
+
+func (s *KeyRotatePublicTestSuite) TestKeepReplaced() {
+	tests := []struct {
+		name    string
+		failTo  string
+		wantErr string
+	}{
+		{name: "keeps the public key that a Promote then replaces"},
+		{
+			name:    "a key that cannot be kept",
+			failTo:  "/agent.replaced.pub",
+			wantErr: "keep the public key that the next one replaces",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			fs, m := made(s)
+			if tt.failTo != "" {
+				m = pki.New(failingTo(fs, tt.failTo), "/keys", "agent")
+				s.Require().NoError(m.Load())
+			}
+			old := m.PublicKey()
+			err := m.KeepReplaced(context.Background())
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			next, err := m.Next(context.Background())
+			s.Require().NoError(err)
+			s.Require().NoError(m.Promote(context.Background(), next))
+			got, err := pki.New(fs, "/keys", "agent").Replaced()
+			s.Require().NoError(err)
+			s.Equal(old, got)
+		})
+	}
+}
+
+func (s *KeyRotatePublicTestSuite) TestReplaced() {
+	tests := []struct {
+		name    string
+		file    string
+		fail    bool
+		wantErr string
+	}{
+		{name: "with no key that KeepReplaced kept, it is nil"},
+		{
+			name: "a file that does not read", fail: true,
+			wantErr: "read key /keys/agent.replaced.pub",
+		},
+		{
+			name: "a file that is not a key", file: "nope",
+			wantErr: "decode key /keys/agent.replaced.pub",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			fs, _ := made(s)
+			if tt.file != "" {
+				s.Require().
+					NoError(fs.WriteFile("/keys/agent.replaced.pub", []byte(tt.file), 0o640))
+			}
+			if tt.fail {
+				fs = failing(fs, avfs.FnReadFile, ".replaced.pub")
+			}
+			got, err := pki.New(fs, "/keys", "agent").Replaced()
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Nil(got)
+		})
+	}
+}
+
+func (s *KeyRotatePublicTestSuite) TestForgetReplaced() {
+	tests := []struct {
+		name    string
+		keep    bool
+		fail    bool
+		wantErr string
+	}{
+		{name: "removes the key that KeepReplaced kept", keep: true},
+		{name: "with no key, it does nothing"},
+		{
+			name: "a key that cannot be removed", keep: true, fail: true,
+			wantErr: "remove /keys/agent.replaced.pub",
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			fs, m := made(s)
+			if tt.keep {
+				s.Require().NoError(m.KeepReplaced(context.Background()))
+			}
+			if tt.fail {
+				fs = failing(fs, avfs.FnRemove, ".replaced.pub")
+			}
+			err := pki.New(fs, "/keys", "agent").ForgetReplaced()
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			got, err := m.Replaced()
+			s.Require().NoError(err)
+			s.Nil(got)
 		})
 	}
 }

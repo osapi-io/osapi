@@ -27,7 +27,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,14 +162,71 @@ func (s *KeyRotationPublicTestSuite) rotating(
 	return rec
 }
 
-// halfway stops a switch to next between its renames, as at a crash, and
-// starts the controller again: it signs with next's private key, and gives
-// the current public key.
-func (s *KeyRotationPublicTestSuite) halfway() {
-	s.Require().NoError(s.fs.Rename("/ctl/controller.next.key", "/ctl/controller.key"))
+// restart starts the controller again, with its keys on the host.
+func (s *KeyRotationPublicTestSuite) restart() {
 	s.keys = pki.New(s.fs, "/ctl", "controller")
 	s.Require().NoError(s.keys.LoadOrGenerate(context.Background()))
 	s.keys.SetControllerPublicKey(s.keys.PublicKey())
+}
+
+// promote moves the keys of next in place, as a step of the controller.
+func (s *KeyRotationPublicTestSuite) promote(
+	next *pki.Manager,
+) {
+	s.Require().NoError(s.keys.KeepReplaced(context.Background()))
+	s.Require().NoError(s.keys.Promote(context.Background(), next))
+}
+
+// moved moves the keys of next in place, as a switch that stopped before
+// its record, and starts the controller again.
+func (s *KeyRotationPublicTestSuite) moved(
+	next *pki.Manager,
+) {
+	s.promote(next)
+	s.restart()
+}
+
+// switched is the record of a switch from previous to the current key.
+func (s *KeyRotationPublicTestSuite) switched(
+	previous ed25519.PublicKey,
+) pki.ControllerKeyRecord {
+	rec := pki.ControllerKeyRecord{
+		Serial: 2, Current: s.keys.PublicKey(), Previous: previous, SwitchedAt: s.now,
+	}
+	rec.Sign(s.keys.PrivateKey())
+
+	return rec
+}
+
+// noReplaced checks that the host has no key that the controller moved out.
+func (s *KeyRotationPublicTestSuite) noReplaced() {
+	_, err := s.fs.Stat("/ctl/controller.replaced.pub")
+	s.ErrorIs(err, fs.ErrNotExist)
+}
+
+// halfway stops a switch to next between its renames, as at a crash, and
+// starts the controller again: it signs with next's private key, and gives
+// the current public key.
+func (s *KeyRotationPublicTestSuite) halfway(
+	next *pki.Manager,
+) {
+	stopped := pki.New(failing(s.fs, avfs.FnRename, ".next.pub"), "/ctl", "controller")
+	s.Require().NoError(stopped.Load())
+	s.Require().NoError(stopped.KeepReplaced(context.Background()))
+	s.Require().ErrorContains(stopped.Promote(context.Background(), next), ".next.pub")
+	s.restart()
+}
+
+// forged is a record of a rotation to next that a key which the controller
+// never had signed, with that key as current.
+func (s *KeyRotationPublicTestSuite) forged(
+	next ed25519.PublicKey,
+) pki.ControllerKeyRecord {
+	pub, priv := s.foreign()
+	rec := pki.ControllerKeyRecord{Serial: 8, Current: pub, Next: next, StartedAt: s.now}
+	rec.Sign(priv)
+
+	return rec
 }
 
 // foreign is a key that the controller does not have.
@@ -192,15 +251,18 @@ func (s *KeyRotationPublicTestSuite) agents(
 	s.seen.EXPECT().AgentsLastSeen(gomock.Any()).Return(map[string]time.Time{}, nil)
 }
 
-// failing is fs, where the call fn fails.
+// failing is fs, where the call fn fails on a path that ends with suffix,
+// also when the path is the new one of a rename.
 func failing(
 	fs avfs.VFS,
 	fn avfs.FnVFS,
+	suffix string,
 ) avfs.VFS {
 	vfs := failfs.New(fs)
 	//nolint:errcheck // SetFailFunc always returns nil
-	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
-		if got == fn {
+	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, p *failfs.FailParam) error {
+		if got == fn &&
+			(strings.HasSuffix(p.Path, suffix) || strings.HasSuffix(p.NewPath, suffix)) {
 			return errors.New("injected")
 		}
 
@@ -246,7 +308,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				first := rec.Current
-				s.Require().NoError(s.keys.Promote(context.Background(), next))
+				s.promote(next)
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				var written []byte
 				gomock.InOrder(
@@ -281,20 +343,59 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 		{
 			name: "after a switch that stopped between its renames, to a key that is not on the host",
 			setup: func() {
-				s.next()
+				next := s.next()
 				other, _ := s.foreign()
 				rec := s.rotating(other)
-				s.halfway()
+				s.halfway(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
 			wantErr: "finish the switch to the next controller key: ",
+		},
+		{
+			name: "a record of a switch from a key that the controller did not move out is replaced",
+			setup: func() {
+				s.moved(s.next())
+				rec := s.forged(s.keys.PublicKey())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 3), nil)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(3)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+						var got pki.ControllerKeyRecord
+						s.Require().NoError(json.Unmarshal(data, &got))
+						s.Equal(uint64(1), got.Serial)
+						s.True(got.Rotating())
+						s.Empty(got.Previous)
+
+						return 4, nil
+					})
+				s.agents("")
+			},
+			validateFunc: func(st keyrotation.Status) {
+				s.NotEmpty(st.Next)
+				s.Equal([]ed25519.PublicKey{s.keys.PublicKey()}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "a key that moved out and does not read",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				s.keys = pki.New(
+					failing(s.fs, avfs.FnReadFile, ".replaced.pub"),
+					"/ctl",
+					"controller",
+				)
+				s.Require().NoError(s.keys.Load())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+			wantErr: "read the key that the controller moved out: ",
 		},
 		{
 			name: "after a switch whose record still does not write",
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(context.Background(), next))
+				s.promote(next)
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
@@ -307,7 +408,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(context.Background(), next))
+				s.promote(next)
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				gomock.InOrder(
 					s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil),
@@ -454,7 +555,7 @@ func (s *KeyRotationPublicTestSuite) TestStart() {
 		{
 			name: "a next key that is not made",
 			setup: func() {
-				s.keys = pki.New(failing(s.fs, avfs.FnMkdirAll), "/ctl", "controller")
+				s.keys = pki.New(failing(s.fs, avfs.FnMkdirAll, ""), "/ctl", "controller")
 				s.Require().NoError(s.keys.Load())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
 			},
@@ -736,7 +837,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				// An earlier step moved the keys, and its write failed.
-				s.Require().NoError(s.keys.Promote(context.Background(), next))
+				s.promote(next)
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
@@ -761,12 +862,75 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			},
 		},
 		{
+			name: "a switch that stopped before its renames runs again",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.Require().NoError(s.keys.KeepReplaced(context.Background()))
+				s.restart()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.agents(next.Fingerprint())
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					Return(uint64(3), nil)
+			},
+			wantSwitched: true,
+			validateFunc: func(old ed25519.PublicKey) {
+				s.NotEqual(old, s.keys.PublicKey())
+				s.Equal(old, s.keys.PreviousControllerPublicKey())
+				s.noReplaced()
+			},
+		},
+		{
+			name: "a step that stopped between its renames writes its record at the next step",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.now = s.now.Add(2 * time.Hour)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(rec, 2), nil).Times(2)
+				s.keys = pki.New(failing(s.fs, avfs.FnRename, ".next.pub"), "/ctl", "controller")
+				s.Require().NoError(s.keys.Load())
+				_, err := s.rotation().Step(context.Background())
+				s.Require().ErrorContains(err, ".next.pub")
+				s.restart()
+				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+						var done pki.ControllerKeyRecord
+						s.Require().NoError(json.Unmarshal(data, &done))
+						s.True(done.SignedBy(next.PublicKey()))
+						s.Equal(rec.Current, done.Previous)
+
+						return 3, nil
+					})
+			},
+			wantSwitched: true,
+			validateFunc: func(old ed25519.PublicKey) {
+				s.NotEqual(old, s.keys.PublicKey())
+				s.Equal(old, s.keys.PreviousControllerPublicKey())
+				s.noReplaced()
+			},
+		},
+		{
+			name: "a switch that stopped after its record removes the key that it moved out",
+			setup: func() {
+				old := s.keys.PublicKey()
+				s.moved(s.next())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.switched(old), 3), nil)
+			},
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Equal(old, s.keys.PublicKey())
+				s.noReplaced()
+			},
+		},
+		{
 			name: "a switch that stopped between its renames, to a key that is not on the host",
 			setup: func() {
-				s.next()
+				next := s.next()
 				other, _ := s.foreign()
 				rec := s.rotating(other)
-				s.halfway()
+				s.halfway(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
 			wantErr: "finish the switch to the next controller key: ",
@@ -776,13 +940,40 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			setup: func() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.Require().NoError(s.keys.Promote(context.Background(), next))
+				s.promote(next)
 				s.keys.RotateControllerKey(s.keys.PublicKey())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
 					Return(uint64(0), errors.New("full"))
 			},
 			wantErr: "write the controller key record: full",
+		},
+		{
+			name: "a record of a switch from a key that the controller did not move out changes nothing",
+			setup: func() {
+				s.moved(s.next())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.forged(s.keys.PublicKey()), 2), nil)
+			},
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Equal([]ed25519.PublicKey{old}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "a key that moved out and does not read",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				s.keys = pki.New(
+					failing(s.fs, avfs.FnReadFile, ".replaced.pub"),
+					"/ctl",
+					"controller",
+				)
+				s.Require().NoError(s.keys.Load())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+			wantErr: "read the key that the controller moved out: ",
 		},
 		{
 			name: "with no rotation, it does nothing",
@@ -827,11 +1018,32 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				other, _ := s.foreign()
 				rec := s.rotating(other)
 				s.now = s.now.Add(2 * time.Hour)
-				s.keys = pki.New(failing(s.fs, avfs.FnMkdirAll), "/ctl", "controller")
+				s.keys = pki.New(failing(s.fs, avfs.FnMkdirAll, ""), "/ctl", "controller")
 				s.Require().NoError(s.keys.Load())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
 			wantErr: "read the next controller key: ",
+		},
+		{
+			name: "a key that cannot be kept, so no key moves",
+			setup: func() {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.now = s.now.Add(2 * time.Hour)
+				s.keys = pki.New(
+					failing(s.fs, avfs.FnRename, ".replaced.pub"),
+					"/ctl",
+					"controller",
+				)
+				s.Require().NoError(s.keys.Load())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+			},
+			wantErr: "keep the public key that the next one replaces: ",
+			validateFunc: func(old ed25519.PublicKey) {
+				reloaded := pki.New(s.fs, "/ctl", "controller")
+				s.Require().NoError(reloaded.Load())
+				s.Equal(old, reloaded.PublicKey())
+			},
 		},
 		{
 			name: "a next key that does not move in place",
@@ -839,7 +1051,7 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
 				s.now = s.now.Add(2 * time.Hour)
-				s.keys = pki.New(failing(s.fs, avfs.FnRename), "/ctl", "controller")
+				s.keys = pki.New(failing(s.fs, avfs.FnRename, ".next.key"), "/ctl", "controller")
 				s.Require().NoError(s.keys.Load())
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 			},
@@ -875,6 +1087,9 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				s.Empty(s.entries)
+				if tc.validateFunc != nil {
+					tc.validateFunc(old)
+				}
 
 				return
 			}
@@ -959,15 +1174,14 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 		{
 			name: "a stopped switch retires the previous key in its record",
 			setup: func() ed25519.PublicKey {
-				oldPub, oldPriv := s.foreign()
+				next := s.next()
 				previous, _ := s.foreign()
 				// The previous key stopped signing at the last switch.
 				switched := s.now.Add(-time.Hour)
-				rec := pki.ControllerKeyRecord{
-					Serial: 2, Current: oldPub, Next: s.keys.PublicKey(),
-					Previous: previous, StartedAt: s.now, SwitchedAt: switched,
-				}
-				rec.Sign(oldPriv)
+				rec := s.rotating(next.PublicKey())
+				rec.Previous, rec.SwitchedAt = previous, switched
+				rec.Sign(s.keys.PrivateKey())
+				s.moved(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 6), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(6)).
 					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
@@ -991,11 +1205,9 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 		{
 			name: "a switch that stopped after its renames writes its record",
 			setup: func() ed25519.PublicKey {
-				oldPub, oldPriv := s.foreign()
-				rec := pki.ControllerKeyRecord{
-					Serial: 1, Current: oldPub, Next: s.keys.PublicKey(), StartedAt: s.now,
-				}
-				rec.Sign(oldPriv)
+				oldPub, next := s.keys.PublicKey(), s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 4), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(4)).
 					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
@@ -1008,6 +1220,128 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 					})
 
 				return oldPub
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal(want, s.keys.PreviousControllerPublicKey())
+			},
+		},
+		{
+			name: "a record of a switch from a key that the controller did not move out changes nothing",
+			setup: func() ed25519.PublicKey {
+				s.moved(s.next())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.forged(s.keys.PublicKey()), 4), nil)
+
+				return s.keys.PublicKey()
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "a record of a switch, when the controller moved no key out, changes nothing",
+			setup: func() ed25519.PublicKey {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.forged(s.keys.PublicKey()), 4), nil)
+
+				return s.keys.PublicKey()
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "the record of a rotation, again after its switch has a record, changes nothing",
+			setup: func() ed25519.PublicKey {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 4), nil).Times(2)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(4)).
+					Return(uint64(5), nil)
+				s.Require().NoError(s.rotation().Load(context.Background()))
+				s.restart()
+
+				return s.keys.PublicKey()
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "a switch that stopped after its record removes the key that it moved out, so its rotation record, again, changes nothing",
+			setup: func() ed25519.PublicKey {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				gomock.InOrder(
+					s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+						Return(s.entry(s.switched(rec.Current), 5), nil),
+					s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 6), nil),
+				)
+				s.Require().NoError(s.rotation().Load(context.Background()))
+				s.Equal(ed25519.PublicKey(rec.Current), s.keys.PreviousControllerPublicKey())
+				s.noReplaced()
+				s.restart()
+
+				return s.keys.PublicKey()
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal([]ed25519.PublicKey{want}, s.keys.StoredRecordKeys())
+			},
+		},
+		{
+			name: "a switch that stopped between its renames, with a record from a key that the controller did not move out, finishes only the renames",
+			setup: func() ed25519.PublicKey {
+				next := s.next()
+				s.halfway(next)
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.forged(next.PublicKey()), 4), nil)
+
+				return s.keys.PublicKey()
+			},
+			validateFunc: func(want ed25519.PublicKey) {
+				s.Equal(
+					[]ed25519.PublicKey{s.keys.PublicKey(), want},
+					s.keys.StoredRecordKeys(),
+				)
+			},
+		},
+		{
+			name: "a key that moved out and does not read",
+			setup: func() ed25519.PublicKey {
+				next := s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				s.keys = pki.New(
+					failing(s.fs, avfs.FnReadFile, ".replaced.pub"),
+					"/ctl",
+					"controller",
+				)
+				s.Require().NoError(s.keys.Load())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 4), nil)
+
+				return nil
+			},
+			wantErr: "read the key that the controller moved out: ",
+		},
+		{
+			name: "a key that moved out and is not removed: the switch is done",
+			setup: func() ed25519.PublicKey {
+				old, next := s.keys.PublicKey(), s.next()
+				rec := s.rotating(next.PublicKey())
+				s.moved(next)
+				s.keys = pki.New(
+					failing(s.fs, avfs.FnRemove, ".replaced.pub"),
+					"/ctl",
+					"controller",
+				)
+				s.Require().NoError(s.keys.Load())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 4), nil)
+				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(4)).
+					Return(uint64(5), nil)
+
+				return old
 			},
 			validateFunc: func(want ed25519.PublicKey) {
 				s.Equal(want, s.keys.PreviousControllerPublicKey())
@@ -1029,7 +1363,7 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 			setup: func() ed25519.PublicKey {
 				next := s.next()
 				rec := s.rotating(next.PublicKey())
-				s.halfway()
+				s.halfway(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 				s.kv.EXPECT().KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
 					DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
@@ -1053,10 +1387,10 @@ func (s *KeyRotationPublicTestSuite) TestLoad() {
 		{
 			name: "a switch that stopped between its renames, to a key that is not on the host",
 			setup: func() ed25519.PublicKey {
-				s.next()
+				next := s.next()
 				other, _ := s.foreign()
 				rec := s.rotating(other)
-				s.halfway()
+				s.halfway(next)
 				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
 
 				return nil
