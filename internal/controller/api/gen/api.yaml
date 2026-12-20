@@ -15739,12 +15739,12 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty
         nats_auth:
-          description: 'For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. A secret: a reference, secret://<vault>/<key>, or the value.'
+          description: 'For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. It is a JSON object of the files of nats-auth, with controller.creds. A secret: a reference, secret://<vault>/<key>, or the value.'
           format: password
           type: string
           writeOnly: true
           x-oapi-codegen-extra-tags:
-            validate: omitempty
+            validate: omitempty,nats_auth_files
           x-osapi-secret: true
         nats_ca:
           description: 'For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts'

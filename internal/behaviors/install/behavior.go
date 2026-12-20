@@ -103,6 +103,10 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
 		func(t rule.Target) { t.Pattern(sumPattern) },
 		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
+	// The error shows a secret as [redacted].
+	behavior.Validator("nats_auth_files", natsAuthFiles,
+		rule.Describe("It is a JSON object of the files of nats-auth, with "+controllerCreds+"."),
+		"is not a JSON object of the files of nats-auth, with "+controllerCreds),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
@@ -335,6 +339,9 @@ var Behavior = behavior.Register(behavior.Define(
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
 			AgentKeys: manyKeys(),
 		}, "max").
+		Fails("Credentials of NATS that are not a JSON object of the files", UpdateInput{
+			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", NATSAuth: "creds",
+		}, "nats_auth_files").
 		Fails("A NATS URL that is not a URL", UpdateInput{
 			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", NATSURL: "nats",
 		}, "url").

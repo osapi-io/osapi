@@ -43,7 +43,7 @@ export interface InstallUpdateRequest {
   labels?: InstallUpdateRequestLabels;
   /** The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none */
   managed?: boolean;
-  /** For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. A secret: a reference, secret://<vault>/<key>, or the value. */
+  /** For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. It is a JSON object of the files of nats-auth, with controller.creds. A secret: a reference, secret://<vault>/<key>, or the value. */
   nats_auth?: string;
   /**
      * For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts
