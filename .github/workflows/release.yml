@@ -55,10 +55,27 @@ jobs:
       # one kind of subject for each call: the assets that checksums.txt lists,
       # then checksums.txt, which does not list itself.
       - name: Attest the assets
+        id: assets
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
       - name: Attest checksums.txt
+        id: checksums
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/checksums.txt
+      # The release is a draft until it has attestations.jsonl, with the bundle
+      # of each attestation on a line of its own. gh attestation verify
+      # --bundle and osapi read it with no account of GitHub.
+      - name: Attach the attestations
+        env:
+          ASSETS: ${{ steps.assets.outputs.bundle-path }}
+          CHECKSUMS: ${{ steps.checksums.outputs.bundle-path }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -c . "$ASSETS" "$CHECKSUMS" > dist/attestations.jsonl
+          gh release upload "$GITHUB_REF_NAME" dist/attestations.jsonl
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

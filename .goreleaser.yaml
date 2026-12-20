@@ -54,6 +54,11 @@ checksum:
   name_template: 'checksums.txt'
 snapshot:
   version_template: "{{ incpatch .Version }}.dev"
+# release.yml publishes the draft after it attached the attestations. A run
+# that starts again replaces the draft of the run that failed.
+release:
+  draft: true
+  replace_existing_draft: true
 changelog:
   sort: asc
   filters:
