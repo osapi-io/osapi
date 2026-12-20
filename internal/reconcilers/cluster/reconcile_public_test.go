@@ -393,6 +393,26 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when an admitted host that leaves asked again, osapi is removed from it first",
+			key:  leavingID,
+			setup: func() {
+				// What Watcher.Get gives: the merge of accepted.<id> and pending.<id>.
+				r := admission.Merge([]admission.Record{
+					{MachineID: leavingID, State: types.AdmissionAdmitted, Fingerprint: "SHA256:a"},
+					{MachineID: leavingID, State: types.AdmissionPending, Fingerprint: "SHA256:b"},
+				})
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.admission.EXPECT().Get(gomock.Any(), leavingID).Return(r, nil)
+				s.online()
+				s.install.EXPECT().Delete(gomock.Any(), gomock.Any(), leavingID, gomock.Any()).
+					Return(errors.New("the fix failed on web-02"))
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "the fix failed on web-02")
+				s.Equal("pending removal", res.Note)
+			},
+		},
+		{
 			name: "when the spec cannot be read, it is the error",
 			key:  agentID,
 			setup: func() {
