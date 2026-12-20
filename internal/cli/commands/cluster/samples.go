@@ -60,6 +60,21 @@ var sampleDrop = ApplyOutput{
 	}},
 }
 
+// sampleLate is the output of a run that ended its wait with a late host.
+var sampleLate = ApplyOutput{
+	URL:      sampleApply.URL,
+	Token:    sampleApply.Token,
+	Revision: 3,
+	Config:   sampleApply.Config,
+	Hosts: []HostResult{
+		{Address: sampleController, State: HostUpdated, Roles: sampleApply.Hosts[0].Roles},
+		{
+			Address: sampleAgent, State: HostUpdated, Roles: []Role{RoleAgent},
+			Error: "the registry has no admitted agent for it",
+		},
+	},
+}
+
 // sampleReset is the output of the example of reset.
 var sampleReset = ResetOutput{
 	Hosts: []HostResult{

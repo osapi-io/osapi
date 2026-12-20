@@ -1156,6 +1156,7 @@ schema ReconcilerKeyResult.key! = string
 schema ReconcilerKeyResult.note = string
 schema ReconcilerKeyResult.outcome! = string
 schema ReconcilerKeyResult.retries! = integer
+schema ReconcilerKeyResult.revision = integer
 schema ReconcilerKeyResult.time! = string/date-time
 schema ReconcilerList.items! = [ReconcilerStatus]
 schema ReconcilerList.total_items! = integer

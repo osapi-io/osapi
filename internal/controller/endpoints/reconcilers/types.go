@@ -95,12 +95,13 @@ type Host struct {
 
 // KeyResult is the result of the last reconcile of one key.
 type KeyResult struct {
-	_       struct{}  `schema:"ReconcilerKeyResult"`
-	Key     string    `                             json:"key"             doc:"The key."                                                                                                         example:"agents.web-01"`
-	Host    string    `                             json:"host,omitempty"  doc:"The host of the process that ran it."                                                                             example:"controller-01"`
-	Outcome string    `                             json:"outcome"         doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)."                    example:"done"          render:"status"`
-	Note    string    `                             json:"note,omitempty"  doc:"What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster."                                         none:"none"`
-	Error   string    `                             json:"error,omitempty" doc:"The error of the reconcile."                                                                                                                              none:"none"`
-	Retries int       `                             json:"retries"         doc:"The failures since the last success."                                                                             example:"0"`
-	Time    time.Time `                             json:"time"            doc:"When it ran."                                                                                                                             render:"age"`
+	_        struct{}  `schema:"ReconcilerKeyResult"`
+	Key      string    `                             json:"key"                doc:"The key."                                                                                                                                                          example:"agents.web-01"`
+	Host     string    `                             json:"host,omitempty"     doc:"The host of the process that ran it."                                                                                                                              example:"controller-01"`
+	Outcome  string    `                             json:"outcome"            doc:"done, requeue, error (runs again after a backoff) or ended (runs again when the key changes)."                                                                     example:"done"          render:"status"`
+	Note     string    `                             json:"note,omitempty"     doc:"What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster."                                                                                          none:"none"`
+	Revision int       `                             json:"revision,omitempty" doc:"The revision of the desired state that the reconcile read, such as the revision of the Cluster spec. A reconciler whose desired state has no revision gives none." example:"3"                             none:"none"`
+	Error    string    `                             json:"error,omitempty"    doc:"The error of the reconcile."                                                                                                                                                                               none:"none"`
+	Retries  int       `                             json:"retries"            doc:"The failures since the last success."                                                                                                                              example:"0"`
+	Time     time.Time `                             json:"time"               doc:"When it ran."                                                                                                                                                                              render:"age"`
 }

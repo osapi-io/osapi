@@ -1447,14 +1447,19 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
-			name: "when the handler gives a note and an error, the result of the key has both",
+			name: "when the handler gives a note, a revision and an error, the result of the key has each",
 			validateFunc: func(nc *natsclient.Client) {
 				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
 					reconciler.Define(
 						"web",
 						"Does a thing.",
 						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
-							return reconciler.Result{Note: "pending removal"}, errors.New("boom")
+							return reconciler.Result{
+								Note:     "pending removal",
+								Revision: 3,
+							}, errors.New(
+								"boom",
+							)
 						},
 						reconciler.Once(),
 					))
@@ -1463,7 +1468,8 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					got, err := m.Get(context.Background(), "web")
 
 					return err == nil && len(got.Results) == 1 &&
-						got.Results[0].Note == "pending removal" && got.Results[0].Error == "boom"
+						got.Results[0].Note == "pending removal" && got.Results[0].Error == "boom" &&
+						got.Results[0].Revision == 3
 				}, wait, 5*time.Millisecond)
 			},
 		},

@@ -38,6 +38,20 @@ func ResetWait() {
 	waitTries, waitEvery = origWaitTries, origWaitEvery
 }
 
+// SetHostsWait sets how often the wait for the hosts reads their results, and
+// its clock.
+func SetHostsWait(
+	every time.Duration,
+	now func() time.Time,
+) {
+	hostsEvery, hostsNow = every, now
+}
+
+// ResetHostsWait puts back what SetHostsWait replaced.
+func ResetHostsWait() {
+	hostsEvery, hostsNow = origHostsEvery, time.Now
+}
+
 // SetLookupHost sets how a name of a host resolves.
 func SetLookupHost(
 	fn func(ctx context.Context, host string) ([]string, error),
@@ -55,14 +69,17 @@ func ResetLookupHost() {
 var (
 	origWaitTries  = waitTries
 	origWaitEvery  = waitEvery
+	origHostsEvery = hostsEvery
 	origLookupHost = lookupHost
 )
 
-// Wait, Answered and ErrPin are wait, answered and errPin, for a test.
+// Wait, WaitHosts, Answered and ErrPin are wait, waitHosts, answered and
+// errPin, for a test.
 var (
-	Wait     = wait
-	Answered = answered
-	ErrPin   = errPin
+	Wait      = wait
+	WaitHosts = waitHosts
+	Answered  = answered
+	ErrPin    = errPin
 )
 
 // CopyIn, CopyOut and MaxKeyFile are the scripts of the sign and the most

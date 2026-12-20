@@ -87,7 +87,8 @@ func Get(
 	for _, res := range got.Results {
 		out.Results = append(out.Results, KeyResult{
 			Key: res.Key, Host: res.Host, Outcome: string(res.Outcome),
-			Note: res.Note, Error: res.Error, Retries: res.Retries, Time: res.Time,
+			Note: res.Note, Revision: int(res.Revision), Error: res.Error, Retries: res.Retries,
+			Time: res.Time,
 		})
 	}
 

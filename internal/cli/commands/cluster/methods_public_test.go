@@ -58,6 +58,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/cli/command"
 	// The groups own the defaults of the config, which config.Load checks.
 	_ "github.com/osapi-io/osapi/internal/cli/commands/all"
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
@@ -124,6 +125,9 @@ type controllerAPI struct {
 	unavailableWrite int
 	// files are the files of the object store, by name.
 	files map[string]string
+	// late is the answer of the Cluster reconciler for a host that is not at
+	// the revision of the spec, by its machine ID. Each other host is done.
+	late map[string]client.ReconcilerKeyResult
 	// got is each request of the spec and of the object store, as its
 	// method and its kind, such as "PUT cluster".
 	got []string
@@ -138,6 +142,8 @@ func newControllerAPI() *controllerAPI {
 		switch {
 		case r.URL.Path == "/api/cluster":
 			kind = "cluster"
+		case r.URL.Path == "/api/reconciler/cluster":
+			kind = "reconciler"
 		case strings.HasPrefix(r.URL.Path, "/api/file"):
 			kind, name = "file", strings.TrimPrefix(
 				strings.TrimPrefix(r.URL.Path, "/api/file"),
@@ -175,6 +181,21 @@ func newControllerAPI() *controllerAPI {
 			w.WriteHeader(code)
 			//nolint:errcheck // the client of the test reads what arrives
 			_ = json.NewEncoder(w).Encode(body)
+
+			return
+		}
+		if kind == "reconciler" {
+			var d client.ReconcilerDetail
+			for _, h := range a.spec.Hosts {
+				res, ok := a.late[h.MachineID]
+				if !ok {
+					res = client.ReconcilerKeyResult{Outcome: "done", Revision: a.rev}
+				}
+				res.Key = h.MachineID
+				d.Results = append(d.Results, res)
+			}
+			//nolint:errcheck // the client of the test reads what arrives
+			_ = json.NewEncoder(w).Encode(d)
 
 			return
 		}
@@ -321,7 +342,7 @@ func (a *controllerAPI) reset() {
 	a.unavailableSpec, a.unavailableWrite = 0, 0
 	a.specs, a.admission, a.previous = nil, map[string]types.AdmissionState{}, nil
 	a.files = map[string]string{}
-	a.got = nil
+	a.got, a.late = nil, nil
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -334,6 +355,7 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.api = newControllerAPI()
 	cluster.SetWait(3, time.Millisecond)
+	cluster.SetHostsWait(time.Millisecond, time.Now)
 	cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
 		if host == "node-7.example.com" {
 			return []string{"192.0.2.12"}, nil
@@ -345,6 +367,7 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 
 func (s *MethodsPublicTestSuite) TearDownTest() {
 	cluster.ResetWait()
+	cluster.ResetHostsWait()
 	cluster.ResetLookupHost()
 	otel.SetTracerProvider(s.previous)
 	s.api.tls.Close()
@@ -787,6 +810,30 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Require().NotNil(write)
 				s.Equal(root.SpanContext().SpanID(), write.Parent().SpanID())
 				s.Contains(write.Attributes(), attribute.Int("osapi.cluster.revision", 1))
+			},
+		},
+		{
+			name: "when a host does not get its config, the output has its reason and the CLI its config",
+			edit: func(d *cluster.Deps) { apply = *d },
+			api: func(a *controllerAPI) {
+				a.late = map[string]client.ReconcilerKeyResult{
+					machineID("192.0.2.11"): {
+						Outcome:  "ended",
+						Revision: 1,
+						Error:    "install is not enabled",
+					},
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, command.Fail())
+				s.Equal(adminToken, out.Token)
+				s.Equal(1, out.Revision)
+				s.Equal(cliConfig, out.Config)
+				s.Require().Len(out.Hosts, 2)
+				s.Empty(out.Hosts[0].Error)
+				s.Equal("install is not enabled", out.Hosts[1].Error)
+				_, err = apply.FS.Stat(cliConfig)
+				s.NoError(err)
 			},
 		},
 		{
@@ -1315,6 +1362,8 @@ telemetry:
 				s.Equal(1, out.Revision)
 				s.Equal([]string{
 					"GET cluster", "GET cluster", "GET cluster", "GET cluster", "PUT cluster",
+					// The wait for the hosts reads the hosts of the spec.
+					"GET cluster",
 				},
 					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
 						return strings.HasSuffix(g, " file")
@@ -1329,6 +1378,8 @@ telemetry:
 				s.Equal(1, out.Revision)
 				s.Equal([]string{
 					"GET cluster", "GET cluster", "PUT cluster", "PUT cluster", "PUT cluster",
+					// The wait for the hosts reads the hosts of the spec.
+					"GET cluster",
 				},
 					slices.DeleteFunc(slices.Clone(s.api.got), func(g string) bool {
 						return strings.HasSuffix(g, " file")

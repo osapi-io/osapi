@@ -71,7 +71,8 @@ type HostResult struct {
 	Address string    `json:"address"`
 	Roles   []Role    `json:"roles"`
 	State   HostState `json:"state"   render:"status"`
-	// Error is why reset did not reach a host with remove.
+	// Error is why apply did not see the host at the revision of the spec, or why
+	// reset did not reach a host with remove.
 	Error string `json:"error,omitempty"`
 }
 

@@ -77,6 +77,7 @@ export function ReconcilerDetail({
               ),
             },
             { header: "Note", cell: (r) => r.note || "-" },
+            { header: "Revision", cell: (r) => r.revision || "-" },
             { header: "Error", cell: (r) => r.error || "none" },
             { header: "Retries", cell: (r) => r.retries },
             { header: "Time", cell: (r) => formatAgeSince(r.time) },

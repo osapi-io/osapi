@@ -161,6 +161,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHandler,
+			Name: "Result{Revision: n}",
+			Does: "Shows the revision of the desired state that the handler read with the result of the key, in the route, the command and the UI. A key with an error has it too.",
+			When: "When a writer of the desired state waits until each key is done at the revision that it wrote, as osapi cluster apply does.",
+		},
+		{
+			Kind: KindHandler,
 			Name: "Ended(err)",
 			Does: "Ends the key: it does not run again with a backoff, and its result shows the error. It runs again when its source changes, or at the resync. Any other error runs the key again after a backoff, from one second to five minutes.",
 			When: "For an error that a second run cannot fix, such as a desired state that is wrong.",

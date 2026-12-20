@@ -156,11 +156,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 					},
 					Results: []reconciler.KeyResult{
 						{
-							Key:     "agents.web-01",
-							Outcome: reconciler.OutcomeError,
-							Error:   "boom",
-							Retries: 2,
-							Time:    runAt,
+							Key:      "agents.web-01",
+							Outcome:  reconciler.OutcomeError,
+							Revision: 3,
+							Error:    "boom",
+							Retries:  2,
+							Time:     runAt,
 						},
 					},
 				}, nil)
@@ -169,11 +170,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Name: "hostname", Mode: "leader", Leader: "controller-01",
 				Results: []reconcilers.KeyResult{
 					{
-						Key:     "agents.web-01",
-						Outcome: "error",
-						Error:   "boom",
-						Retries: 2,
-						Time:    runAt,
+						Key:      "agents.web-01",
+						Outcome:  "error",
+						Revision: 3,
+						Error:    "boom",
+						Retries:  2,
+						Time:     runAt,
 					},
 				},
 			},

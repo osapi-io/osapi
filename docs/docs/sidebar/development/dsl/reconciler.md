@@ -187,6 +187,14 @@ Use: When the outcome does not tell a person what to do next, such as pending
 removal for a host that does not answer, and removed for a host whose line can
 go.
 
+### `Result{Revision: n}`
+
+Shows the revision of the desired state that the handler read with the result of
+the key, in the route, the command and the UI. A key with an error has it too.
+
+Use: When a writer of the desired state waits until each key is done at the
+revision that it wrote, as osapi cluster apply does.
+
 ### `Ended(err)`
 
 Ends the key: it does not run again with a backoff, and its result shows the

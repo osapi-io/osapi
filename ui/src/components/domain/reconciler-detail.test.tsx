@@ -68,6 +68,15 @@ describe("ReconcilerDetail", () => {
     expect(screen.getByText("pending removal")).toBeTruthy();
   });
 
+  test("shows the revision that the reconcile read", () => {
+    const [first] = leader.results ?? [];
+    const results = [{ ...first, revision: 47 }];
+    render(<ReconcilerDetail detail={{ ...leader, results }} />, {
+      wrapper: WithCatalog,
+    });
+    expect(screen.getByText("47")).toBeTruthy();
+  });
+
   test("shows the hosts only when the answer has them", () => {
     render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
     expect(screen.queryByText(/^Hosts/)).toBeNull();

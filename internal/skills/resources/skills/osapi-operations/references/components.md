@@ -61,6 +61,22 @@ osapi cluster apply --file osapi-cluster.yaml --json
 osapi cluster reset --file osapi-cluster.yaml --json   # osapi uninstall --purge on each host
 ```
 
+At its end, apply waits until the Cluster reconciler is done on each host that
+stays, at the revision of the spec that it wrote. `revision` of the result of a
+host in `osapi client reconciler get --name cluster --json` is the one that the
+reconcile read. Apply exits 1 when no other host is done in 5 minutes, when each
+late host is `ended`, or when the reconciler is paused. It prints its output all
+the same, and wrote the config of the CLI before the wait. `error` of a host
+tells what to do:
+
+- `the registry has no admitted agent for it`: start `osapi-agent` on the host,
+  or run apply again.
+- `the cluster reconciler is paused`: run
+  `osapi client reconciler resume --name cluster`.
+- The error of the reconcile: fix its cause. The reconciler tries an `error`
+  again by itself. After an `ended`, run
+  `osapi client reconciler run --name cluster`, which tries each host now.
+
 `osapi cluster reset` removes osapi from each host of the file, the agents first
 and the host of the controller last. It needs no controller, and skips a host
 with no osapi. A host with `remove: true` that does not answer is `unreachable`,

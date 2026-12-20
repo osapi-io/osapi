@@ -18,6 +18,8 @@ export interface ReconcilerKeyResult {
   outcome: string;
   /** The failures since the last success. */
   retries: number;
+  /** The revision of the desired state that the reconcile read, such as the revision of the Cluster spec. A reconciler whose desired state has no revision gives none. */
+  revision?: number;
   /** When it ran. */
   time: string;
 }
