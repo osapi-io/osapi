@@ -115,7 +115,7 @@ func (w *Watcher) rotateChecked(
 	}
 	if !pki.ValidEncryptionKey(req.EncryptionKey) {
 		return pki.RotateReply{
-			Error: "the new encryption key is not a P-256 key",
+			Error: "the new encryption key is not a key of a suite of the suite table",
 		}, http.StatusBadRequest
 	}
 	fingerprint := pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey)

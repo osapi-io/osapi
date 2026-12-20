@@ -22,7 +22,6 @@ package pki
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"encoding/base64"
 	"strconv"
 	"strings"
@@ -62,14 +61,14 @@ type ControllerKeyRecord struct {
 	StartedAt time.Time `json:"started_at,omitzero"`
 	// SwitchedAt is when the last switch was.
 	SwitchedAt time.Time `json:"switched_at,omitzero"`
-	// Signature is the Ed25519 signature of the record by its signer.
+	// Signature is the signature of the record by its signer.
 	Signature []byte `json:"signature"`
 }
 
 // RetiredKey is a controller key that a switch before the last one
 // replaced.
 type RetiredKey struct {
-	// Key is the Ed25519 public key.
+	// Key is the public signing key.
 	Key []byte `json:"key"`
 	// RetiredAt is when the key stopped signing: the switch that replaced
 	// it as the current key. It signed no record after this time.
@@ -121,18 +120,16 @@ func stamp(
 
 // Sign signs the record with priv, the private key of its signer.
 func (r *ControllerKeyRecord) Sign(
-	priv ed25519.PrivateKey,
+	priv PrivateKey,
 ) {
-	r.Signature = ed25519.Sign(priv, r.signed())
+	r.Signature = Sign(priv, r.signed())
 }
 
 // SignedBy reports whether pub signed the record.
 func (r ControllerKeyRecord) SignedBy(
-	pub ed25519.PublicKey,
+	pub PublicKey,
 ) bool {
-	return len(pub) == ed25519.PublicKeySize &&
-		len(r.Signature) == ed25519.SignatureSize &&
-		ed25519.Verify(pub, r.signed(), r.Signature)
+	return Verified(pub, r.signed(), r.Signature)
 }
 
 // Rotating reports whether a rotation is in progress: the record has a next

@@ -21,8 +21,6 @@
 package pki_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -39,11 +37,11 @@ func TestRotatePublicTestSuite(t *testing.T) {
 }
 
 func (s *RotatePublicTestSuite) TestVerify() {
-	oldPub, oldPriv, err := ed25519.GenerateKey(rand.Reader)
+	oldPub, oldPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	newPub, newPriv, err := ed25519.GenerateKey(rand.Reader)
+	newPub, newPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	otherPub, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	otherPub, otherPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	signed := func(edit func(r *pki.RotateRequest)) pki.RotateRequest {
 		r := pki.RotateRequest{
@@ -60,7 +58,7 @@ func (s *RotatePublicTestSuite) TestVerify() {
 	tests := []struct {
 		name    string
 		req     pki.RotateRequest
-		pub     ed25519.PublicKey
+		pub     pki.PublicKey
 		want    bool
 		wantNew bool
 	}{

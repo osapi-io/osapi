@@ -363,7 +363,7 @@ func read(
 	return k
 }
 
-// readSigning reads the Ed25519 key pair of s: its fingerprint, and for the
+// readSigning reads the signing key pair of s: its fingerprint, and for the
 // agent the fingerprint that covers its encryption key too, as its
 // admission does.
 func readSigning(
@@ -404,7 +404,7 @@ func readSigning(
 	return nil
 }
 
-// readEKey is the public P-256 key of the encryption key whose private
+// readEKey is the public key of the encryption key whose private
 // and public files are files, in pki.EncryptionKeyEncoding. It reads the
 // public file, so that a person who cannot read the private key sees it.
 func readEKey(
@@ -422,7 +422,7 @@ func readEKey(
 	return key, err
 }
 
-// readEPub is the public P-256 key in file, an {prefix}.epub file.
+// readEPub is the public encryption key in file, an {prefix}.epub file.
 func readEPub(
 	d Deps,
 	file string,

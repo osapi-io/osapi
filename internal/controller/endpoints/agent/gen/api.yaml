@@ -366,11 +366,10 @@ components:
     JoinRequest:
       properties:
         encryption_key:
-          description: 'The agent''s public P-256 encryption key: base64url, with no padding, of the 65-byte uncompressed point.'
-          maxLength: 128
+          description: 'The agent''s public encryption key: base64url, with no padding, of its suite ID and the key. The suite gives its size: 1,250 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite.'
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=128
+            validate: required,suite_encryption_key
         hostname:
           description: The hostname of the host.
           maxLength: 255
@@ -386,19 +385,15 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required,min=1,max=255
         public_key:
-          description: The agent's Ed25519 signing key, in base64.
-          format: byte
-          maxLength: 128
+          description: 'The agent''s public signing key, with its suite ID, in base64. The suite gives its size: 1,985 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite.'
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=128,base64
+            validate: required,suite_signing_key
         signature:
-          description: The signature of the request by the signing key, in base64.
-          format: byte
-          maxLength: 256
+          description: 'The signature of the request by the signing key, with its suite ID, in base64. The suite gives its size: 3,374 bytes for hybrid. It starts with the ID of a suite of the suite table, and has the size of a key or a signature of that suite.'
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=256,base64
+            validate: required,suite_signature
         token:
           description: 'The join token, osapi_jt_<id>.<secret>, from osapi controller join token create. A secret: a reference, secret://<vault>/<key>, or the value.'
           format: password
@@ -419,7 +414,7 @@ components:
     JoinResponse:
       properties:
         controller_public_key:
-          description: The controller's Ed25519 public key, in base64, which the agent keeps and checks each job with.
+          description: The controller's public signing key, with its suite ID, in base64, which the agent keeps and checks each job with.
           type: string
       required:
         - controller_public_key
@@ -1061,7 +1056,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The encryption key is not a public P-256 key. An agent with an older key makes a new one and joins again.
+          description: The encryption key is not a public key of a suite that the controller has. An agent with an older key makes a new one and joins again.
         "403":
           content:
             application/json:

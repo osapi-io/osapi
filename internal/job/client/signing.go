@@ -22,7 +22,6 @@ package client
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -73,7 +73,7 @@ func wrapInSignedEnvelope(
 // a missing key, are errors: no path returns a payload unverified.
 func unwrapSignedEnvelope(
 	data []byte,
-	pubKey ed25519.PublicKey,
+	pubKey pki.PublicKey,
 ) ([]byte, error) {
 	var envelope job.SignedEnvelope
 	if err := json.Unmarshal(data, &envelope); err != nil ||
@@ -83,13 +83,8 @@ func unwrapSignedEnvelope(
 	if len(pubKey) == 0 {
 		return nil, ErrNoSigner
 	}
-	// ed25519.Verify panics on a key of the wrong size.
-	if len(pubKey) != ed25519.PublicKeySize {
-		return nil, fmt.Errorf("the signer's key is %d bytes, expected %d",
-			len(pubKey), ed25519.PublicKeySize)
-	}
-	if !ed25519.Verify(pubKey, envelope.Payload, envelope.Signature) {
-		return nil, fmt.Errorf("invalid signature on signed envelope")
+	if err := pki.Verify(pubKey, envelope.Payload, envelope.Signature); err != nil {
+		return nil, fmt.Errorf("invalid signature on signed envelope: %w", err)
 	}
 
 	return envelope.Payload, nil
@@ -100,7 +95,7 @@ func unwrapSignedEnvelope(
 // that a rotation replaced, may have signed it.
 func unwrapStoredEnvelope(
 	data []byte,
-	keys []ed25519.PublicKey,
+	keys []pki.PublicKey,
 ) ([]byte, error) {
 	if len(keys) == 0 {
 		return unwrapSignedEnvelope(data, nil)
@@ -238,7 +233,7 @@ func verifyAgentResponse(
 	verified := false
 
 	for _, key := range record.AcceptableKeys(nowFn()) {
-		if ed25519.Verify(key, envelope.Payload, envelope.Signature) {
+		if pki.Verified(key, envelope.Payload, envelope.Signature) {
 			verified = true
 
 			break

@@ -69,11 +69,11 @@ var StatusPriority = map[types.AgentJobStatus]int{
 	types.AgentJobStatusRefused: 6,
 }
 
-// SignedEnvelope wraps a job or response payload with an Ed25519 signature.
+// SignedEnvelope wraps a job or response payload with a signature of the suite of its key.
 type SignedEnvelope struct {
 	// Payload is the raw JSON payload (job data or response data).
 	Payload []byte `json:"payload"`
-	// Signature is the Ed25519 signature of the payload.
+	// Signature is the signature of the payload.
 	Signature []byte `json:"signature"`
 	// Fingerprint is the SHA256 fingerprint of the signer's public key.
 	Fingerprint string `json:"fingerprint"`
@@ -99,11 +99,9 @@ type Request struct {
 	// Data contains operation-specific parameters as raw JSON.
 	Data json.RawMessage `json:"data,omitempty"`
 	// SealedKeys is the job key, sealed to each target agent, by machine
-	// ID, when Data has sealed secrets. Empty when it has none.
+	// ID, when Data has sealed secrets. Empty when it has none. Each starts
+	// with its suite ID and its own encapsulation.
 	SealedKeys map[string]string `json:"sealed_keys,omitempty"`
-	// SealedFrom is the public P-256 key that sealed each job key, which
-	// an agent needs to open its own.
-	SealedFrom string `json:"sealed_from,omitempty"`
 	// RequestedBy is the subject of the API token that made the job, such
 	// as ops@example.com, or empty for a job of the controller. The agent
 	// sends it to the root broker, which records it.
@@ -456,7 +454,7 @@ type AgentRegistration struct {
 	NATS *natsconn.Connection `json:"nats,omitempty"`
 	// Loops are the state of the loops of the agent.
 	Loops []Loop `json:"loops,omitempty"`
-	// Signature is the agent's Ed25519 signature over the routing fields and
+	// Signature is the agent's signature over the routing fields and
 	// the loops of this registration, as RegistrationSigningBytes encodes them. Empty before
 	// the agent loads its keys, and then unverifiable rather than trusted.
 	Signature []byte `json:"signature,omitempty"`

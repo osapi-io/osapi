@@ -22,8 +22,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,6 +40,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -53,8 +52,8 @@ type AgentPublicTestSuite struct {
 	jobsClient     *client.Client
 	ctx            context.Context
 	mockNC         *jobmocks.MockNATSClient
-	pub            ed25519.PublicKey
-	priv           ed25519.PrivateKey
+	pub            pki.PublicKey
+	priv           pki.PrivateKey
 }
 
 func (s *AgentPublicTestSuite) SetupTest() {
@@ -70,7 +69,7 @@ func (s *AgentPublicTestSuite) SetupTest() {
 	s.jobsClient, err = newTrusted(s.mockNATSClient, opts)
 	s.Require().NoError(err)
 	s.mockNC = jobmocks.NewMockNATSClient(s.mockCtrl)
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.pub, s.priv = pub, priv
 }
@@ -1256,7 +1255,7 @@ func (s *AgentPublicTestSuite) TestListAgents() {
 			name: "a registration signed by another key is not authoritative",
 			reg:  func() job.AgentRegistration { return s.signed(s.base()) },
 			setupStore: func(st *jobmocks.MockAgentKeyStore) {
-				other, _, err := ed25519.GenerateKey(rand.Reader)
+				other, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				st.EXPECT().
 					LookupAgentKey(gomock.Any(), "machine-001").
@@ -1928,23 +1927,23 @@ func TestAgentPublicTestSuite(t *testing.T) {
 // and the agents', which signs each response.
 var (
 	//nolint:errcheck // a key from crypto/rand does not fail
-	testControllerPub, testControllerPriv, _ = ed25519.GenerateKey(rand.Reader)
+	testControllerPub, testControllerPriv, _ = pki.GenerateKey()
 	//nolint:errcheck // a key from crypto/rand does not fail
-	testAgentPub, testAgentPriv, _ = ed25519.GenerateKey(rand.Reader)
+	testAgentPub, testAgentPriv, _ = pki.GenerateKey()
 )
 
 // testSigner signs with the controller's key, and verifies a record with
 // it, as the controller's job client does.
 type testSigner struct{}
 
-func (testSigner) Sign(data []byte) []byte { return ed25519.Sign(testControllerPriv, data) }
+func (testSigner) Sign(data []byte) []byte { return pki.Sign(testControllerPriv, data) }
 
 func (testSigner) Fingerprint() string { return "SHA256:test-controller" }
 
-func (testSigner) ControllerPublicKey() ed25519.PublicKey { return testControllerPub }
+func (testSigner) ControllerPublicKey() pki.PublicKey { return testControllerPub }
 
-func (testSigner) StoredRecordKeys() []ed25519.PublicKey {
-	return []ed25519.PublicKey{testControllerPub}
+func (testSigner) StoredRecordKeys() []pki.PublicKey {
+	return []pki.PublicKey{testControllerPub}
 }
 
 // testAgentKeys is the admission store of the tests: each machine ID
@@ -1992,14 +1991,14 @@ func trust(
 
 // envelope is payload signed with priv, from machineID.
 func envelope(
-	priv ed25519.PrivateKey,
+	priv pki.PrivateKey,
 	machineID string,
 	payload []byte,
 ) []byte {
 	//nolint:errcheck // an envelope always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     payload,
-		Signature:   ed25519.Sign(priv, payload),
+		Signature:   pki.Sign(priv, payload),
 		Fingerprint: "SHA256:test",
 		MachineID:   machineID,
 	})
@@ -2161,7 +2160,7 @@ func (s *AgentPublicTestSuite) signed(
 ) job.AgentRegistration {
 	s.T().Helper()
 
-	reg.Signature = ed25519.Sign(s.priv, job.RegistrationSigningBytes(&reg))
+	reg.Signature = pki.Sign(s.priv, job.RegistrationSigningBytes(&reg))
 
 	return reg
 }

@@ -23,10 +23,7 @@ package agent_test
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -1195,7 +1192,7 @@ func newTestAgent(
 // testControllerKey signs the jobs of the tests, as the controller does.
 //
 //nolint:errcheck // a key from crypto/rand does not fail
-var testControllerPub, testControllerPriv, _ = ed25519.GenerateKey(rand.Reader)
+var testControllerPub, testControllerPriv, _ = pki.GenerateKey()
 
 // trustedPKI is the keys of an enrolled agent, which trusts
 // testControllerKey.
@@ -1216,7 +1213,7 @@ func signedJob(
 	//nolint:errcheck // an envelope of strings and bytes always marshals
 	data, _ := json.Marshal(job.SignedEnvelope{
 		Payload:     []byte(payload),
-		Signature:   ed25519.Sign(testControllerPriv, []byte(payload)),
+		Signature:   pki.Sign(testControllerPriv, []byte(payload)),
 		Fingerprint: "SHA256:test-controller",
 	})
 
@@ -1234,14 +1231,11 @@ func enroll(
 	jobClient *mocks.MockJobClient,
 ) {
 	//nolint:errcheck // a key from crypto/rand does not fail
-	ctrlPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	ctrlPub, _, _ := pki.GenerateKey()
 	//nolint:errcheck // memfs makes a directory with no error
 	_ = fs.MkdirAll(keyDir, 0o700)
 	//nolint:errcheck // memfs writes a file with no error
-	_ = fs.WriteFile(keyDir+"/enrolled-controller.pub", pem.EncodeToMemory(&pem.Block{
-		Type:  "ED25519 PUBLIC KEY",
-		Bytes: ctrlPub,
-	}), 0o644)
+	_ = fs.WriteFile(keyDir+"/enrolled-controller.pub", pki.PublicKeyPEM(ctrlPub), 0o644)
 	jobClient.EXPECT().SetPKISigner(gomock.Any()).AnyTimes()
 	jobClient.EXPECT().SetMachineID(gomock.Any()).AnyTimes()
 }

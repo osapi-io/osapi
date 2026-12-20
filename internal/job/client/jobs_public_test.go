@@ -22,7 +22,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +42,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -1315,7 +1315,7 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 	// with a key that is not the one the controller admitted.
 	forgedResponse := func(store *jobmocks.MockAgentKeyStore, responseKey string) {
 		signer, _ := newSigner(s.mockCtrl)
-		otherPub, _, err := ed25519.GenerateKey(nil)
+		otherPub, _, err := pki.GenerateKey()
 		s.Require().NoError(err)
 		store.EXPECT().
 			LookupAgentKey(gomock.Any(), "machine-001").
@@ -3712,13 +3712,13 @@ func (s *JobsPublicTestSuite) TestJobSignedBeforeARotation() {
 	tests := []struct {
 		name         string
 		value        []byte
-		keys         []ed25519.PublicKey
+		keys         []pki.PublicKey
 		validateFunc func(qj *job.QueuedJob, err error)
 	}{
 		{
 			name:  "when a key that a rotation replaced signed it, it reads",
 			value: signedByOld,
-			keys:  []ed25519.PublicKey{currentPub, oldPub},
+			keys:  []pki.PublicKey{currentPub, oldPub},
 			validateFunc: func(qj *job.QueuedJob, err error) {
 				s.Require().NoError(err)
 				s.Equal("_all", qj.Target)
@@ -3727,7 +3727,7 @@ func (s *JobsPublicTestSuite) TestJobSignedBeforeARotation() {
 		{
 			name:  "when no key that the controller holds signed it, it is an error",
 			value: signedByOld,
-			keys:  []ed25519.PublicKey{currentPub},
+			keys:  []pki.PublicKey{currentPub},
 			validateFunc: func(_ *job.QueuedJob, err error) {
 				s.ErrorContains(err, "invalid signature on signed envelope")
 			},
@@ -3742,7 +3742,7 @@ func (s *JobsPublicTestSuite) TestJobSignedBeforeARotation() {
 		{
 			name:  "when the record is not signed, no key is tried",
 			value: record,
-			keys:  []ed25519.PublicKey{currentPub, oldPub},
+			keys:  []pki.PublicKey{currentPub, oldPub},
 			validateFunc: func(_ *job.QueuedJob, err error) {
 				s.ErrorIs(err, client.ErrNotSigned)
 			},

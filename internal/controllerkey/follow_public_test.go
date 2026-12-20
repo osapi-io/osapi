@@ -22,9 +22,6 @@ package controllerkey_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/pem"
 	"errors"
 	"log/slog"
 	"os"
@@ -67,7 +64,7 @@ type FollowPublicTestSuite struct {
 	spans    *tracetest.SpanRecorder
 	previous trace.TracerProvider
 	// current is the current key of a row of TestTake.
-	current ed25519.PublicKey
+	current pki.PublicKey
 }
 
 func TestFollowPublicTestSuite(t *testing.T) {
@@ -109,8 +106,8 @@ func (s *FollowPublicTestSuite) spanOf() (string, string) {
 }
 
 // key is a controller key pair.
-func (s *FollowPublicTestSuite) key() (ed25519.PublicKey, ed25519.PrivateKey) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+func (s *FollowPublicTestSuite) key() (pki.PublicKey, pki.PrivateKey) {
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	return pub, priv
@@ -119,7 +116,7 @@ func (s *FollowPublicTestSuite) key() (ed25519.PublicKey, ed25519.PrivateKey) {
 // endorse writes the endorsement of next, as a rotation record that the
 // current key signs and that names next leaves it.
 func (s *FollowPublicTestSuite) endorse(
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) {
 	s.Require().NoError(avfs.WriteFile(s.fs, nextFile+".endorsed",
 		[]byte(pki.FingerprintOf(next)), 0o644))
@@ -127,9 +124,9 @@ func (s *FollowPublicTestSuite) endorse(
 
 // pemOf is the PEM file of key.
 func pemOf(
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
-	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
+	return pki.PublicKeyPEM(key)
 }
 
 // failing is fsys with each call of fn failing.
@@ -271,29 +268,29 @@ func (s *FollowPublicTestSuite) TestTrust() {
 		// second key to the file, or "switch" to the second key.
 		steps []string
 		// want are the keys of the entries controller_key.trust, in order.
-		want []ed25519.PublicKey
+		want []pki.PublicKey
 		// current is the key that the process has at the end.
-		current ed25519.PublicKey
+		current pki.PublicKey
 	}{
 		{
 			name:  "when the file stays the same, each pass and each start write no entry",
 			steps: []string{"pass", "start", "pass"},
-			want:  []ed25519.PublicKey{first}, current: first,
+			want:  []pki.PublicKey{first}, current: first,
 		},
 		{
 			name:  "when the file gets another key, the next pass takes it, with its entry",
 			steps: []string{"copy", "pass", "pass"},
-			want:  []ed25519.PublicKey{first, second}, current: second,
+			want:  []pki.PublicKey{first, second}, current: second,
 		},
 		{
 			name:  "when the file gets another key while the process is down, the start takes it",
 			steps: []string{"copy", "start"},
-			want:  []ed25519.PublicKey{first, second}, current: second,
+			want:  []pki.PublicKey{first, second}, current: second,
 		},
 		{
 			name:  "when a rotation switched the key, the next start writes no entry of it",
 			steps: []string{"switch", "pass", "start"},
-			want:  []ed25519.PublicKey{first}, current: second,
+			want:  []pki.PublicKey{first}, current: second,
 		},
 	}
 
@@ -364,45 +361,45 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		name string
 		// setup gives the follower its keys, its files and its record, with
 		// current the key that the process has and priv its private key.
-		setup func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey)
+		setup func(f *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, priv pki.PrivateKey)
 		// wantErr is the error of the pass, which the status of the loop has.
 		wantErr      string
-		validateFunc func(keys *pki.Manager, current ed25519.PublicKey)
+		validateFunc func(keys *pki.Manager, current pki.PublicKey)
 	}{
 		{
 			name: "when the process has no key, it reads no record",
-			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				keys.SetControllerPublicKey(nil)
 			},
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.Nil(keys.ControllerPublicKey())
 			},
 		},
 		{
 			name: "when the record does not read, nothing changes",
-			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+			setup: func(*controllerkey.Follower, *pki.Manager, pki.PublicKey, pki.PrivateKey) {
 				s.record.EXPECT().ControllerKey(gomock.Any()).
 					Return(pki.ControllerKeyRecord{}, false, errors.New("no bucket"))
 			},
 			wantErr: "read the controller key record: no bucket",
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 			},
 		},
 		{
 			name: "when there is no record, nothing changes",
-			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+			setup: func(*controllerkey.Follower, *pki.Manager, pki.PublicKey, pki.PrivateKey) {
 				s.record.EXPECT().ControllerKey(gomock.Any()).
 					Return(pki.ControllerKeyRecord{}, false, nil)
 			},
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when a rotation starts, it keeps the next key, with an audit entry and no key in it",
-			setup: func(f *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				// The audit log sends the entry of a file that is on the
 				// disk, so the files of this row are.
 				dir := s.T().TempDir()
@@ -423,7 +420,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				next := keys.NextControllerPublicKey()
 				s.Require().NotNil(next)
 				data, err := os.ReadFile(onDisk)
@@ -447,7 +444,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		},
 		{
 			name: "when it has the next key already, endorsed, nothing changes",
-			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.endorse(next)
@@ -455,7 +452,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.NotNil(keys.NextControllerPublicKey())
 				s.NoFileExists(nextFile)
 				s.Empty(s.spans.Ended())
@@ -463,7 +460,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		},
 		{
 			name: "when the next key does not write, it is not kept",
-			setup: func(f *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				f.FS = failing(s.fs, avfs.FnRename)
 				next, _ := s.key()
 				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
@@ -471,13 +468,13 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: "keep the next controller key: ",
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when a record with no rotation replaced the next key, it drops it",
-			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
@@ -485,7 +482,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.Nil(keys.NextControllerPublicKey())
 				_, err := s.fs.Stat(nextFile)
 				s.ErrorIs(err, os.ErrNotExist)
@@ -496,20 +493,20 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		},
 		{
 			name: "when the next key to drop has no file, it drops the key",
-			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.key()
 				keys.SetNextControllerPublicKey(next)
 				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when the next key does not remove, it keeps it",
-			setup: func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.key()
 				keys.SetNextControllerPublicKey(next)
 				f.FS = failing(s.fs, avfs.FnRemove)
@@ -518,25 +515,25 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: "remove the next controller key: ",
-			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, _ pki.PublicKey) {
 				s.NotNil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when a record with no rotation comes and it has no next key, nothing changes",
-			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when the next key signs the switch, it becomes the current key",
-			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, keys *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.fs, nextFile, pemOf(next), 0o644))
@@ -545,7 +542,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(nextPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				now := keys.ControllerPublicKey()
 				s.NotEqual(current, now)
 				s.Equal(current, keys.PreviousControllerPublicKey())
@@ -561,7 +558,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		},
 		{
 			name: "when the switch does not write the key, the current key stays",
-			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.endorse(next)
@@ -571,14 +568,14 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: "keep the controller's new key: ",
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NotNil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when the switch does not write its trust, the current key stays",
-			setup: func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.endorse(next)
@@ -590,14 +587,14 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: "keep the controller's new key: ",
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NoFileExists(currentFile)
 			},
 		},
 		{
 			name: "when the switch does not remove the next file, the switch still holds",
-			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(f *controllerkey.Follower, keys *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.key()
 				keys.SetNextControllerPublicKey(next)
 				s.endorse(next)
@@ -607,34 +604,34 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: "remove the next controller key: ",
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.NotEqual(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when a record of the current key is signed by a different key, nothing changes",
-			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, otherPriv := s.key()
 				rec := pki.ControllerKeyRecord{Serial: 9, Current: current, Next: next}
 				rec.Sign(otherPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "when a key that the process does not have signs, nothing changes",
-			setup: func(*controllerkey.Follower, *pki.Manager, ed25519.PublicKey, ed25519.PrivateKey) {
+			setup: func(*controllerkey.Follower, *pki.Manager, pki.PublicKey, pki.PrivateKey) {
 				other, otherPriv := s.key()
 				rec := pki.ControllerKeyRecord{Serial: 9, Current: other}
 				rec.Sign(otherPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
 			wantErr: controllerkey.ErrKeyUnknown.Error(),
-			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(keys *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NoFileExists(currentFile)
 			},
@@ -677,7 +674,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 	tests := []struct {
 		name string
 		// key is the key that the controller sends, or nil for a new one.
-		key ed25519.PublicKey
+		key pki.PublicKey
 		// fail is the file system of the row with a call that fails, or nil.
 		fail func(avfs.VFS) avfs.VFS
 		// stale is whether an earlier controller left a next key.
@@ -690,11 +687,11 @@ func (s *FollowPublicTestSuite) TestTake() {
 		endorse string
 		// passes are the passes of Follow after the take.
 		passes       []takePass
-		validateFunc func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry)
+		validateFunc func(err error, f controllerkey.Follower, key pki.PublicKey, entries []audit.Entry)
 	}{
 		{
 			name: "when the controller sends its key, it is the next key, with an audit entry of its fingerprint",
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, entries []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(key, f.Keys.NextControllerPublicKey())
 				data, err := os.ReadFile(f.NextFile)
@@ -716,7 +713,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		},
 		{
 			name: "when the controller sends its key, the current key stays",
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
 				data, err := os.ReadFile(f.CurrentFile)
@@ -728,7 +725,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		{
 			name:  "when an earlier controller left a next key, the key replaces it",
 			stale: true,
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(key, f.Keys.NextControllerPublicKey())
 				data, err := os.ReadFile(f.NextFile)
@@ -739,7 +736,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		{
 			name:   "when no record names a rotation yet, the taken key stays across passes",
 			passes: []takePass{{after: 10 * time.Second}, {after: 20 * time.Second}},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(key, f.Keys.NextControllerPublicKey())
 				data, err := os.ReadFile(f.NextFile)
@@ -754,7 +751,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 				{after: 20 * time.Second, record: "taken"},
 				{after: 30 * time.Second, record: "switch"},
 			},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, entries []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(key, f.Keys.ControllerPublicKey())
 				data, err := os.ReadFile(f.CurrentFile)
@@ -780,7 +777,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 				{after: 10 * time.Second, record: "other"},
 				{after: 20 * time.Second, record: "otherswitch"},
 			},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				now := f.Keys.ControllerPublicKey()
 				s.NotEqual(s.current, now)
@@ -796,7 +793,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 				{after: 10 * time.Second, record: "taken"},
 				{after: 20 * time.Second},
 			},
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, _ pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Nil(f.Keys.NextControllerPublicKey())
 				s.NoFileExists(f.NextFile)
@@ -811,7 +808,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 				after: 10 * time.Second, record: "switch",
 				wantErr: controllerkey.ErrKeyUnknown.Error(),
 			}},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
 				s.Equal(key, f.Keys.NextControllerPublicKey())
@@ -820,7 +817,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		{
 			name:   "when the grace ends with no record of a rotation, the taken key goes",
 			passes: []takePass{{after: time.Hour + time.Second}},
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, _ pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Nil(f.Keys.NextControllerPublicKey())
 				s.NoFileExists(f.NextFile)
@@ -830,7 +827,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 		{
 			name:   "when a record names a different next key, it replaces the taken key",
 			passes: []takePass{{after: 10 * time.Second, record: "other"}},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				next := f.Keys.NextControllerPublicKey()
 				s.NotNil(next)
@@ -847,7 +844,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 				after: 10 * time.Second, record: "switch",
 				wantErr: controllerkey.ErrKeyUnknown.Error(),
 			}},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
 				s.Equal(key, f.Keys.NextControllerPublicKey())
@@ -870,7 +867,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 					wantErr: controllerkey.ErrKeyUnknown.Error(),
 				},
 			},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
 				s.Equal(key, f.Keys.NextControllerPublicKey())
@@ -880,7 +877,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			name:    "when NATS starts again within the grace, the taken key stays",
 			restart: true,
 			passes:  []takePass{{after: 30 * time.Minute}},
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(key, f.Keys.NextControllerPublicKey())
 				s.FileExists(f.NextFile)
@@ -890,7 +887,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			name:    "when NATS starts again, the grace counts from the take",
 			restart: true,
 			passes:  []takePass{{after: time.Hour + time.Second}},
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, _ pki.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Nil(f.Keys.NextControllerPublicKey())
 				s.NoFileExists(f.NextFile)
@@ -901,7 +898,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			name:  "when the time of the take does not write, the next file keeps the stale key",
 			stale: true,
 			fail:  func(v avfs.VFS) avfs.VFS { return failingTo(v, ".taken") },
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Error(err)
 				s.NotEqual(key, f.Keys.NextControllerPublicKey())
 				data, err := os.ReadFile(f.NextFile)
@@ -914,7 +911,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			name:  "when the key does not write after its time, the time goes",
 			stale: true,
 			fail:  func(v avfs.VFS) avfs.VFS { return failingTo(v, "controller.next.pub") },
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, _ []audit.Entry) {
 				s.Error(err)
 				data, err := os.ReadFile(f.NextFile)
 				s.Require().NoError(err)
@@ -924,9 +921,9 @@ func (s *FollowPublicTestSuite) TestTake() {
 		},
 		{
 			name: "when the key is not an Ed25519 key, it keeps nothing",
-			key:  ed25519.PublicKey("short"),
-			validateFunc: func(err error, f controllerkey.Follower, _ ed25519.PublicKey, entries []audit.Entry) {
-				s.ErrorIs(err, controllerkey.ErrKeySize)
+			key:  pki.PublicKey("short"),
+			validateFunc: func(err error, f controllerkey.Follower, _ pki.PublicKey, entries []audit.Entry) {
+				s.ErrorIs(err, controllerkey.ErrKey)
 				s.Nil(f.Keys.NextControllerPublicKey())
 				s.NoFileExists(f.NextFile)
 				s.Empty(entries)
@@ -936,7 +933,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			name:  "when the file does not write, the key is not taken and the stale next stays",
 			stale: true,
 			fail:  func(v avfs.VFS) avfs.VFS { return failing(v, avfs.FnRename) },
-			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, entries []audit.Entry) {
+			validateFunc: func(err error, f controllerkey.Follower, key pki.PublicKey, entries []audit.Entry) {
 				s.Error(err)
 				s.NotEqual(key, f.Keys.NextControllerPublicKey())
 				data, err := os.ReadFile(f.NextFile)
@@ -961,7 +958,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 			start := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 			now := start
 			f.Now = func() time.Time { return now }
-			var currentPriv ed25519.PrivateKey
+			var currentPriv pki.PrivateKey
 			s.current, currentPriv = s.key()
 			s.Require().NoError(os.WriteFile(f.CurrentFile, pemOf(s.current), 0o644))
 			f.Keys.SetControllerPublicKey(s.current)
@@ -983,7 +980,7 @@ func (s *FollowPublicTestSuite) TestTake() {
 					return nil
 				}).AnyTimes()
 			f.Audit = writer
-			key, keyPriv := tc.key, ed25519.PrivateKey(nil)
+			key, keyPriv := tc.key, pki.PrivateKey(nil)
 			if key == nil {
 				key, keyPriv = s.key()
 			}

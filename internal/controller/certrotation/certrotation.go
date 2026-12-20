@@ -22,7 +22,6 @@ package certrotation
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -180,10 +179,10 @@ func (r *Rotation) trusted(
 	rec pki.CertRecord,
 ) (pki.CertRecord, uint64, error) {
 	verify := func(data []byte, signature []byte) bool {
-		for _, key := range []ed25519.PublicKey{
+		for _, key := range []pki.PublicKey{
 			r.cfg.Keys.PublicKey(), r.cfg.Keys.PreviousControllerPublicKey(),
 		} {
-			if len(key) == ed25519.PublicKeySize && ed25519.Verify(key, data, signature) {
+			if pki.Verified(key, data, signature) {
 				return true
 			}
 		}

@@ -58,12 +58,12 @@ func twoCerts(
 }
 
 func (s *CertRecordPublicTestSuite) TestSignedWith() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	other, _, err := ed25519.GenerateKey(rand.Reader)
+	other, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	verify := func(key ed25519.PublicKey) func([]byte, []byte) bool {
-		return func(data, sig []byte) bool { return ed25519.Verify(key, data, sig) }
+	verify := func(key pki.PublicKey) func([]byte, []byte) bool {
+		return func(data, sig []byte) bool { return pki.Verified(key, data, sig) }
 	}
 
 	rec := pki.CertRecord{
@@ -80,7 +80,7 @@ func (s *CertRecordPublicTestSuite) TestSignedWith() {
 		name         string
 		unsigned     bool
 		mutate       func(*pki.CertRecord)
-		key          ed25519.PublicKey
+		key          pki.PublicKey
 		validateFunc func(got bool)
 	}{
 		{

@@ -21,20 +21,32 @@
 package seal
 
 import (
-	"crypto/ecdh"
-	"crypto/rand"
+	"crypto/cipher"
+	"crypto/hpke"
+
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
-// SetCreateKey replaces the function that makes a P-256 key.
-func SetCreateKey(
-	fn func() (*ecdh.PrivateKey, error),
+// SetNewSender replaces hpke.NewSender.
+func SetNewSender(
+	fn func(hpke.PublicKey, hpke.KDF, hpke.AEAD, []byte) ([]byte, *hpke.Sender, error),
 ) {
-	createKey = fn
+	newSender = fn
 }
 
-// ResetCreateKey restores the function that makes a P-256 key.
-func ResetCreateKey() {
-	createKey = func() (*ecdh.PrivateKey, error) {
-		return ecdh.P256().GenerateKey(rand.Reader)
-	}
+// ResetNewSender restores hpke.NewSender.
+func ResetNewSender() {
+	newSender = hpke.NewSender
+}
+
+// SetSealAEAD replaces SealAEAD of a suite.
+func SetSealAEAD(
+	fn func(*pki.Suite, []byte) (cipher.AEAD, error),
+) {
+	sealAEAD = fn
+}
+
+// ResetSealAEAD restores SealAEAD of a suite.
+func ResetSealAEAD() {
+	sealAEAD = (*pki.Suite).SealAEAD
 }

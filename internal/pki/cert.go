@@ -170,7 +170,7 @@ func keyAlgorithm(
 		name := k.Curve.Params().Name
 		return "ECDSA " + name, name == "P-256" || name == "P-384" || name == "P-521"
 	case ed25519.PublicKey:
-		return "Ed25519", true
+		return algEd25519, true
 	default:
 		return c.PublicKeyAlgorithm.String(), false
 	}

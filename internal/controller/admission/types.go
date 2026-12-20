@@ -24,12 +24,13 @@ package admission
 
 import (
 	"context"
-	"crypto/ed25519"
 	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
+
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 // PendingAgent represents an agent awaiting enrollment acceptance.
@@ -43,7 +44,7 @@ type PendingAgent struct {
 	MachineID   string `json:"machine_id"`
 	Hostname    string `json:"hostname"`
 	PublicKey   []byte `json:"public_key"`
-	// EncryptionKey is the agent's public P-256 key, in
+	// EncryptionKey is the agent's public encryption key, in
 	// pki.EncryptionKeyEncoding.
 	EncryptionKey string    `json:"encryption_key"`
 	Fingerprint   string    `json:"fingerprint"`
@@ -59,10 +60,10 @@ type PendingAgent struct {
 // rotation that the recorded key signed (ServeRotate), replaces its keys:
 // nothing else that an agent sends may introduce or change one.
 type AcceptedAgent struct {
-	MachineID string            `json:"machine_id"`
-	Hostname  string            `json:"hostname"`
-	PublicKey ed25519.PublicKey `json:"public_key"`
-	// EncryptionKey is the agent's public P-256 key, in
+	MachineID string        `json:"machine_id"`
+	Hostname  string        `json:"hostname"`
+	PublicKey pki.PublicKey `json:"public_key"`
+	// EncryptionKey is the agent's public encryption key, in
 	// pki.EncryptionKeyEncoding. The
 	// fingerprint covers it and PublicKey. A record admitted before agents
 	// had one has none: that agent enrolls again.
@@ -84,7 +85,7 @@ type AcceptedAgent struct {
 
 	// SupersededKey is the key replaced by the most recent rotation. It is
 	// absent unless a rotation is inside its grace period.
-	SupersededKey ed25519.PublicKey `json:"superseded_key,omitempty"`
+	SupersededKey pki.PublicKey `json:"superseded_key,omitempty"`
 
 	// SupersededUntil is the instant the superseded key stops being
 	// accepted. Storing the instant rather than a duration means a restart
@@ -124,7 +125,7 @@ type Revoker interface {
 // PKIProvider defines the PKI operations needed by the enrollment watcher
 // to provide the controller's public key in acceptance responses.
 type PKIProvider interface {
-	PublicKey() ed25519.PublicKey
+	PublicKey() pki.PublicKey
 }
 
 // KVStore reads and writes the enrollment KV bucket. A *natsclient.Client is

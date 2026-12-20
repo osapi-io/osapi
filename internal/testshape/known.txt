@@ -93,7 +93,6 @@ message internal/natscallout/natscallout_public_test.go 1
 message internal/natsjwt/natsjwt_public_test.go 3
 message internal/natsrevoke/natsrevoke_public_test.go 7
 message internal/passwordhash/password_public_test.go 1
-message internal/pki/encryption_public_test.go 1
 message internal/pki/keyrotate_public_test.go 3
 message internal/rescue/store_public_test.go 23
 message internal/sdk/sdkspec/sdkspec_public_test.go 1

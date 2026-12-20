@@ -52,8 +52,8 @@ type RotatePublicTestSuite struct {
 // sign with the private key of one pair and the public key of the other.
 func (s *RotatePublicTestSuite) TestLoadAgentKeys() {
 	moves := [][2]string{
-		{"/keys/agent.next.ekey", "/keys/agent.ekey"},
-		{"/keys/agent.next.key", "/keys/agent.key"},
+		{"/keys/agent.next.kkey", "/keys/agent.kkey"},
+		{"/keys/agent.next.skey", "/keys/agent.skey"},
 		{"/keys/agent.next.pub", "/keys/agent.pub"},
 	}
 	tests := []struct {
@@ -108,8 +108,9 @@ func (s *RotatePublicTestSuite) TestLoadAgentKeys() {
 			}
 			s.Require().NoError(err)
 			s.Equal(want, keys.PublicKey())
-			s.Equal(keys.PublicKey(), keys.PrivateKey().Public(),
-				"the agent signs with the pair of its public key")
+			pair, err := keys.PrivateKey().Public()
+			s.Require().NoError(err)
+			s.Equal(keys.PublicKey(), pair, "the agent signs with the pair of its public key")
 			if tt.wantNew {
 				s.NotEqual(old.PublicKey(), keys.PublicKey())
 			}
@@ -275,7 +276,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name:    "the new keys cannot be made",
-			fs:      func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnOpenFile, ".next.key") },
+			fs:      func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnOpenFile, ".next.skey") },
 			wantErr: "make the new keys",
 		},
 		{
@@ -334,7 +335,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name: "the controller refuses, and the new keys cannot be removed",
-			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRemove, ".next.key") },
+			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRemove, ".next.skey") },
 			request: func(*pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 				return refused
 			},
@@ -344,7 +345,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 		},
 		{
 			name: "the controller takes the keys, and they cannot be moved in place",
-			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRename, ".next.ekey") },
+			fs:   func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRename, ".next.kkey") },
 			request: func(old *pki.Manager) func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
 				return taken(old, "nats://nats.example.com:4222", false, userPass, "join.rotate")
 			},
@@ -398,7 +399,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			if tt.wantRotated {
 				s.Equal(after.Fingerprint(), fp)
 			}
-			_, statErr := base.Stat("/pki/agent.next.key")
+			_, statErr := base.Stat("/pki/agent.next.skey")
 			s.Equal(tt.wantNext, statErr == nil)
 		})
 	}

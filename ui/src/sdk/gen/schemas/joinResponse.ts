@@ -6,6 +6,6 @@
  */
 
 export interface JoinResponse {
-  /** The controller's Ed25519 public key, in base64, which the agent keeps and checks each job with. */
+  /** The controller's public signing key, with its suite ID, in base64, which the agent keeps and checks each job with. */
   controller_public_key: string;
 }

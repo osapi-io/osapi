@@ -25,14 +25,14 @@ builds:
       - -X {{ .ModulePath }}/cmd.version={{ .Version }}
       - -X {{ .ModulePath }}/cmd.builtBy=goreleaser
       - -X {{ .ModulePath }}/cmd.treeState={{ .GitTreeState }}
-  # The FIPS build links the frozen Go Cryptographic Module v1.0.0 and
-  # starts in FIPS 140-3 mode (GODEBUG fips140=on). It is the same code as
-  # the osapi build.
+  # The FIPS build links the frozen Go Cryptographic Module v1.26.0, the
+  # first with ML-DSA, and starts in FIPS 140-3 mode (GODEBUG fips140=on).
+  # It is the same code as the osapi build.
   - id: osapi-fips
     binary: osapi-fips
     env:
       - CGO_ENABLED=0
-      - GOFIPS140=v1.0.0
+      - GOFIPS140=v1.26.0
     goos:
       - linux
       - darwin

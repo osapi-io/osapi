@@ -22,8 +22,6 @@ package pki_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -65,6 +63,22 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 	otel.SetTracerProvider(tp)
 	defer otel.SetTracerProvider(previous)
 	var caller trace.Span
+	// made is each write of the Maker of the row that checks it, and oldFS
+	// the file system of the row with an old key.
+	var made []string
+	var oldFS avfs.VFS
+	pub, priv, err := pki.GenerateKey()
+	suite.Require().NoError(err)
+	pubPEM := pki.PublicKeyPEM(pub)
+	// keyFiles is a memfs with skey and pub in /keys.
+	keyFiles := func(skey []byte, pub []byte) avfs.VFS {
+		fs := memfs.New()
+		suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+		suite.Require().NoError(fs.WriteFile("/keys/agent.skey", skey, 0o600))
+		suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pub, 0o644))
+
+		return fs
+	}
 	tests := []struct {
 		name         string
 		setup        func(m *pki.Manager)
@@ -77,8 +91,9 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			name:  "when no keys exist generates new keypair",
 			setup: func(_ *pki.Manager) {},
 			validateFunc: func(m *pki.Manager) {
-				assert.Len(suite.T(), m.PublicKey(), ed25519.PublicKeySize)
-				assert.Len(suite.T(), m.PrivateKey(), ed25519.PrivateKeySize)
+				assert.Len(suite.T(), m.PublicKey(), 1985)
+				assert.Len(suite.T(), m.PrivateKey(), 65)
+				assert.Equal(suite.T(), byte(1), m.PublicKey()[0])
 			},
 		},
 		{
@@ -87,7 +102,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 				*m = *pki.New(written, "/keys", "agent")
 			},
 			validateFunc: func(_ *pki.Manager) {
-				key, err := written.Stat("/keys/agent.key")
+				key, err := written.Stat("/keys/agent.skey")
 				require.NoError(suite.T(), err)
 				assert.Equal(suite.T(), os.FileMode(0o600), key.Mode().Perm())
 				pub, err := written.Stat("/keys/agent.pub")
@@ -101,7 +116,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 				*m = *pki.New(written, "/admin", "controller", pki.WithAdminRead())
 			},
 			validateFunc: func(_ *pki.Manager) {
-				key, err := written.Stat("/admin/controller.key")
+				key, err := written.Stat("/admin/controller.skey")
 				require.NoError(suite.T(), err)
 				assert.Equal(suite.T(), os.FileMode(0o640), key.Mode().Perm())
 				pub, err := written.Stat("/admin/controller.pub")
@@ -127,12 +142,78 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 					}
 				}
 				assert.ElementsMatch(suite.T(), []string{
-					"/keys/agent.key",
+					"/keys/agent.skey",
 					"/keys/agent.pub",
-					"/keys/agent.ekey",
+					"/keys/agent.kkey",
 					"/keys/agent.epub",
 				}, writes)
 			},
+		},
+		{
+			name: "when it generates, each private key goes through the Maker with its name and algorithm",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(memfs.New(), "/keys", "agent", pki.WithEncryptionKey(),
+					pki.WithMaker(func(
+						ctx context.Context,
+						name, path, action, target, summary string,
+						write func(context.Context) error,
+					) error {
+						made = append(made, strings.Join(
+							[]string{name, path, action, target, summary}, "|"))
+
+						return write(ctx)
+					}))
+			},
+			validateFunc: func(_ *pki.Manager) {
+				assert.Equal(suite.T(), []string{
+					"pki.key.create|/keys/agent.skey|key.create|agent|" +
+						"file=/keys/agent.skey algorithm=Ed25519 and ML-DSA-65",
+					"pki.key.create|/keys/agent.kkey|key.create|agent|" +
+						"file=/keys/agent.kkey algorithm=HPKE MLKEM768-P256, then AES-256-GCM",
+				}, made)
+			},
+		},
+		{
+			name: "when an old Ed25519 key exists, it makes a new key and removes the old one",
+			setup: func(m *pki.Manager) {
+				fs := memfs.New()
+				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.key", []byte("PEM"), 0o600))
+				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", []byte("PEM"), 0o644))
+				*m = *pki.New(fs, "/keys", "agent")
+				oldFS = fs
+			},
+			validateFunc: func(m *pki.Manager) {
+				_, err := oldFS.Stat("/keys/agent.key")
+				assert.ErrorIs(suite.T(), err, os.ErrNotExist)
+				pub, err := oldFS.ReadFile("/keys/agent.pub")
+				require.NoError(suite.T(), err)
+				got, err := pki.ParsePublicKeyPEM(pub)
+				require.NoError(suite.T(), err)
+				assert.Equal(suite.T(), m.PublicKey(), got)
+			},
+		},
+		{
+			name: "when the old Ed25519 key cannot be removed",
+			setup: func(m *pki.Manager) {
+				base := memfs.New()
+				suite.Require().NoError(base.MkdirAll("/keys", 0o700))
+				suite.Require().NoError(base.WriteFile("/keys/agent.key", []byte("PEM"), 0o600))
+				vfs := failfs.New(base)
+				suite.Require().NoError(vfs.SetFailFunc(func(
+					_ avfs.VFSBase,
+					fn avfs.FnVFS,
+					fp *failfs.FailParam,
+				) error {
+					if fn == avfs.FnRemove && strings.HasSuffix(fp.Path, ".key") {
+						return errors.New("permission denied")
+					}
+					return nil
+				}))
+				*m = *pki.New(vfs, "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "remove the old signing key /keys/agent.key",
 		},
 		{
 			name: "when valid keys exist loads from disk",
@@ -142,15 +223,15 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 				require.NoError(suite.T(), err)
 			},
 			validateFunc: func(m *pki.Manager) {
-				assert.Len(suite.T(), m.PublicKey(), ed25519.PublicKeySize)
-				assert.Len(suite.T(), m.PrivateKey(), ed25519.PrivateKeySize)
+				assert.Len(suite.T(), m.PublicKey(), 1985)
+				assert.Len(suite.T(), m.PrivateKey(), 65)
 			},
 		},
 		{
 			name:  "when generate keypair fails",
 			setup: func(_ *pki.Manager) {},
 			setupFn: func() {
-				pki.SetGenerateKeyPairFn(func() (ed25519.PublicKey, ed25519.PrivateKey, error) {
+				pki.SetGenerateKeyPairFn(func() (pki.PublicKey, pki.PrivateKey, error) {
 					return nil, nil, fmt.Errorf("entropy exhausted")
 				})
 			},
@@ -158,130 +239,63 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			wantContains: "generate keypair",
 		},
 		{
-			name: "when private key PEM is invalid",
+			name: "when the private key has a suite ID that the table does not have",
 			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", []byte("not a pem"), 0o600))
-				pubKey, _, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pubKey,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
+				*m = *pki.New(keyFiles(append([]byte{7}, make([]byte, 64)...), pubPEM), "/keys", "agent")
 			},
 			wantErr:      true,
-			wantContains: "decode private key PEM",
+			wantContains: "decode /keys/agent.skey: private key: unknown suite ID 7",
+		},
+		{
+			name: "when the private key is not the size of its suite",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(keyFiles([]byte{1, 2, 3, 4, 5}, pubPEM), "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "private key: 5 bytes, suite hybrid has 65",
+		},
+		{
+			name: "when the private key is empty",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(keyFiles(nil, pubPEM), "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "private key: empty",
 		},
 		{
 			name: "when public key PEM is invalid",
 			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				_, privKey, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: privKey.Seed(),
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
-				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", []byte("not a pem"), 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
+				*m = *pki.New(keyFiles(priv, []byte("not a pem")), "/keys", "agent")
 			},
 			wantErr:      true,
-			wantContains: "decode public key PEM",
+			wantContains: "decode /keys/agent.pub: failed to decode PEM block",
 		},
 		{
-			name: "when the private key is not a seed of 32 bytes",
+			name: "when the public key is an Ed25519 key of a process from before",
 			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				pubKey, _, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				suite.Require().
-					NoError(fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PRIVATE KEY",
-						Bytes: []byte("short"),
-					}), 0o600))
-				suite.Require().
-					NoError(fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PUBLIC KEY",
-						Bytes: pubKey,
-					}), 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
-			},
-			wantErr:      true,
-			wantContains: "private key /keys/agent.key is 5 bytes, expected 32",
-		},
-		{
-			name: "when the public key is not 32 bytes",
-			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				_, privKey, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				suite.Require().
-					NoError(fs.WriteFile("/keys/agent.key", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PRIVATE KEY",
-						Bytes: privKey.Seed(),
-					}), 0o600))
-				suite.Require().
-					NoError(fs.WriteFile("/keys/agent.pub", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PUBLIC KEY",
-						Bytes: []byte("short"),
-					}), 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
-			},
-			wantErr:      true,
-			wantContains: "public key /keys/agent.pub is 5 bytes, expected 32",
-		},
-		{
-			name: "when private key PEM has wrong block type",
-			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				_, privKey, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "RSA PRIVATE KEY",
-					Bytes: privKey.Seed(),
-				})
-				pubKey := privKey.Public().(ed25519.PublicKey)
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pubKey,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
-				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
+				*m = *pki.New(keyFiles(priv, pem.EncodeToMemory(&pem.Block{
+					Type: "ED25519" + " PUBLIC KEY", Bytes: make([]byte, 32),
+				})), "/keys", "agent")
 			},
 			wantErr:      true,
 			wantContains: "unexpected block type",
 		},
 		{
-			name: "when public key PEM has wrong block type",
+			name: "when the public key has a suite ID that the table does not have",
 			setup: func(m *pki.Manager) {
-				fs := memfs.New()
-				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				_, privKey, err := ed25519.GenerateKey(rand.Reader)
-				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: privKey.Seed(),
-				})
-				pubKey := privKey.Public().(ed25519.PublicKey)
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "RSA PUBLIC KEY",
-					Bytes: pubKey,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
-				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
-				*m = *pki.New(fs, "/keys", "agent")
+				*m = *pki.New(keyFiles(priv, pki.PublicKeyPEM(append(pki.PublicKey{7}, pub[1:]...))),
+					"/keys", "agent")
 			},
 			wantErr:      true,
-			wantContains: "unexpected block type",
+			wantContains: "decode /keys/agent.pub: public key: unknown suite ID 7",
+		},
+		{
+			name: "when the public key is not the size of its suite",
+			setup: func(m *pki.Manager) {
+				*m = *pki.New(keyFiles(priv, pki.PublicKeyPEM(pub[:33])), "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "public key: 33 bytes, suite hybrid has 1985",
 		},
 		{
 			// The agent switched to a user that cannot read the key. A new key
@@ -298,7 +312,7 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 					fn avfs.FnVFS,
 					fp *failfs.FailParam,
 				) error {
-					if fn == avfs.FnReadFile && strings.HasSuffix(fp.Path, ".key") {
+					if fn == avfs.FnReadFile && strings.HasSuffix(fp.Path, ".skey") {
 						return errors.New("permission denied")
 					}
 					return nil
@@ -307,6 +321,18 @@ func (suite *KeypairPublicTestSuite) TestLoadOrGenerate() {
 			},
 			wantErr:      true,
 			wantContains: "does not replace a key it cannot read",
+		},
+		{
+			name: "when only the public key exists it is not replaced",
+			setup: func(m *pki.Manager) {
+				base := memfs.New()
+				seed := pki.New(base, "/keys", "agent")
+				require.NoError(suite.T(), seed.LoadOrGenerate(context.Background()))
+				require.NoError(suite.T(), base.Remove("/keys/agent.skey"))
+				*m = *pki.New(base, "/keys", "agent")
+			},
+			wantErr:      true,
+			wantContains: "half a keypair",
 		},
 		{
 			name: "when only the private key exists it is not replaced",
@@ -478,7 +504,7 @@ func (suite *KeypairPublicTestSuite) TestSign() {
 				verifyData = []byte("tampered data")
 			}
 
-			got := ed25519.Verify(m.PublicKey(), verifyData, sig)
+			got := pki.Verified(m.PublicKey(), verifyData, sig)
 			tc.validateFunc(got)
 		})
 	}
@@ -535,7 +561,7 @@ func (suite *KeypairPublicTestSuite) TestFingerprint() {
 func (suite *KeypairPublicTestSuite) TestControllerPublicKey() {
 	tests := []struct {
 		name         string
-		setKey       ed25519.PublicKey
+		setKey       pki.PublicKey
 		validateFunc func(m *pki.Manager)
 	}{
 		{
@@ -546,13 +572,13 @@ func (suite *KeypairPublicTestSuite) TestControllerPublicKey() {
 		},
 		{
 			name: "when controller key is set returns the key",
-			setKey: func() ed25519.PublicKey {
-				pub, _, err := ed25519.GenerateKey(rand.Reader)
+			setKey: func() pki.PublicKey {
+				pub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				return pub
 			}(),
 			validateFunc: func(m *pki.Manager) {
-				assert.Len(suite.T(), m.ControllerPublicKey(), ed25519.PublicKeySize)
+				assert.Len(suite.T(), m.ControllerPublicKey(), 1985)
 			},
 		},
 	}
@@ -577,20 +603,17 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 		pemData      []byte
 		wantErr      bool
 		wantContains string
-		validateFunc func(key ed25519.PublicKey)
+		validateFunc func(key pki.PublicKey)
 	}{
 		{
 			name: "when valid PEM parses successfully",
 			pemData: func() []byte {
-				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
-				return pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pub,
-				})
+				return pki.PublicKeyPEM(pub)
 			}(),
-			validateFunc: func(key ed25519.PublicKey) {
-				assert.Len(suite.T(), key, ed25519.PublicKeySize)
+			validateFunc: func(key pki.PublicKey) {
+				assert.Len(suite.T(), key, 1985)
 			},
 		},
 		{
@@ -602,7 +625,7 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 		{
 			name: "when PEM has wrong block type returns error",
 			pemData: func() []byte {
-				pub, _, err := ed25519.GenerateKey(rand.Reader)
+				pub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				return pem.EncodeToMemory(&pem.Block{
 					Type:  "RSA PUBLIC KEY",
@@ -613,13 +636,16 @@ func (suite *KeypairPublicTestSuite) TestParsePublicKeyPEM() {
 			wantContains: "unexpected block type",
 		},
 		{
-			name: "when the key is not 32 bytes returns error",
-			pemData: pem.EncodeToMemory(&pem.Block{
-				Type:  "ED25519 PUBLIC KEY",
-				Bytes: []byte("short"),
-			}),
+			name:         "when the key is not the size of its suite returns error",
+			pemData:      pki.PublicKeyPEM([]byte{1, 2, 3, 4, 5}),
 			wantErr:      true,
-			wantContains: "public key is 5 bytes, expected 32",
+			wantContains: "public key: 5 bytes, suite hybrid has 1985",
+		},
+		{
+			name:         "when the key has a suite ID that the table does not have, the error names it",
+			pemData:      pki.PublicKeyPEM([]byte{7, 2, 3}),
+			wantErr:      true,
+			wantContains: "public key: unknown suite ID 7",
 		},
 	}
 

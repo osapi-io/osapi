@@ -22,8 +22,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 
@@ -158,25 +156,22 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.watcher.SetAudit(log.writer(gomock.NewController(s.T())))
 				defer s.watcher.SetAudit(nil)
 				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-				ekey, err := ecdh.P256().GenerateKey(rand.Reader)
+				ekey, err := pki.GenerateEncryptionKey()
 				s.Require().NoError(err)
-				data, err := json.Marshal(
-					joinRequestWith(
-						"osapi_jt_t1.secret",
-						pki.EncodeEncryptionKey(ekey.PublicKey()),
-					),
-				)
+				epub, err := ekey.Public()
+				s.Require().NoError(err)
+				data, err := json.Marshal(joinRequestWith("osapi_jt_t1.secret", epub))
 				s.Require().NoError(err)
 
 				reply := s.serveJoin(data, nil)
 
 				s.Empty(reply.Error)
-				s.Len(reply.ControllerPublicKey, 32)
+				s.Len(reply.ControllerPublicKey, 1985)
 				s.Equal("agent", reply.NATS.Username)
 				// The password is sealed to the encryption key of the request.
 				s.NotContains(reply.NATS.Password, "example-password")
 				password, err := seal.OpenOne(pki.JoinPasswordID("m-1"), reply.NATS.Password,
-					reply.NATS.PasswordFrom, reply.NATS.PasswordKey, ekey)
+					reply.NATS.PasswordKey, ekey)
 				s.Require().NoError(err)
 				s.Equal("example-password", password.Reveal())
 				s.Equal(

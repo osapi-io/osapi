@@ -22,8 +22,6 @@ package pki_test
 
 import (
 	"bytes"
-	"crypto/ed25519"
-	"crypto/rand"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -52,9 +50,9 @@ func (s *JoinPublicTestSuite) TestJoinPasswordID() {
 }
 
 func (s *JoinPublicTestSuite) TestVerify() {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	other, _, err := ed25519.GenerateKey(rand.Reader)
+	other, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	// signed is a request that priv signed, after change.
 	signed := func(change func(r *pki.JoinRequest)) func() pki.JoinRequest {
@@ -86,7 +84,7 @@ func (s *JoinPublicTestSuite) TestVerify() {
 				b.Write(f)
 				b.WriteByte(0)
 			}
-			r.Signature = ed25519.Sign(priv, append(b.Bytes(), tail...))
+			r.Signature = pki.Sign(priv, append(b.Bytes(), tail...))
 
 			return r
 		}

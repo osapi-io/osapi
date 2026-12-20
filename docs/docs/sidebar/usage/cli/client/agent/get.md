@@ -63,8 +63,8 @@ $ osapi client agent get --hostname web-01
 
 [1;38;2;0;213;255mAlgorithms (3):[0m
   [38;2;10;143;176mNAME                                  [0m[38;2;10;143;176mALGORITHM                             [0m[38;2;10;143;176mAPPROVED  [0m[38;2;10;143;176mONLY MODE[0m
-  [1mjob, join and admission signatures[0m    Ed25519                               yes       yes
-  [1msecrets sealed to agents[0m              ECDH P-256, HKDF-SHA256, AES-256-GCM  yes       yes
+  [1mjob, join and admission signatures[0m    Ed25519 and ML-DSA-65                 yes       yes
+  [1msecrets sealed to agents[0m              HPKE MLKEM768-P256, then AES-256-GCM  yes       yes
   [1mNATS operator, account and user JWTs[0m  Ed25519 (nkeys)                       yes       yes
 
 [1;38;2;255;0;255mNATS:[0m
@@ -124,13 +124,13 @@ With `--json`, the API's response:
     "algorithms": [
       {
         "name": "job, join and admission signatures",
-        "algorithm": "Ed25519",
+        "algorithm": "Ed25519 and ML-DSA-65",
         "approved": true,
         "only_mode": true
       },
       {
         "name": "secrets sealed to agents",
-        "algorithm": "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+        "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
         "approved": true,
         "only_mode": true
       },

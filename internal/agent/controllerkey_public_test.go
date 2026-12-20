@@ -22,9 +22,6 @@ package agent_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
-	"encoding/pem"
 	"errors"
 	"path/filepath"
 
@@ -55,8 +52,8 @@ func failingOn(
 }
 
 // controllerKeyPair is a controller key for the tests.
-func (s *AgentPublicTestSuite) controllerKeyPair() (ed25519.PublicKey, ed25519.PrivateKey) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+func (s *AgentPublicTestSuite) controllerKeyPair() (pki.PublicKey, pki.PrivateKey) {
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	return pub, priv
@@ -64,9 +61,9 @@ func (s *AgentPublicTestSuite) controllerKeyPair() (ed25519.PublicKey, ed25519.P
 
 // keyFile is the PEM file of key.
 func keyFile(
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
-	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
+	return pki.PublicKeyPEM(key)
 }
 
 func (s *AgentPublicTestSuite) TestFollowControllerKey() {
@@ -75,20 +72,20 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 
 	tests := []struct {
 		name         string
-		setup        func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, currentPriv ed25519.PrivateKey)
-		validateFunc func(m *pki.Manager, current ed25519.PublicKey)
+		setup        func(a *agent.Agent, m *pki.Manager, current pki.PublicKey, currentPriv pki.PrivateKey)
+		validateFunc func(m *pki.Manager, current pki.PublicKey)
 		// wantErr is the error of the run, which the status of agent-follow has.
 		wantErr string
 	}{
 		{
 			name: "a rotation that started: the agent keeps the next key",
-			setup: func(_ *agent.Agent, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.controllerKeyPair()
 				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				next := m.NextControllerPublicKey()
 				s.NotNil(next)
 				s.Equal(current, m.ControllerPublicKey())
@@ -102,14 +99,14 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		},
 		{
 			name: "the next key that it has already changes nothing",
-			setup: func(_ *agent.Agent, m *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, m *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.NotNil(m.NextControllerPublicKey())
 				_, err := s.appFs.Stat(nextPath)
 				s.Error(err)
@@ -117,21 +114,21 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		},
 		{
 			name: "a next key that does not write is not kept",
-			setup: func(a *agent.Agent, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(a *agent.Agent, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnRename))
 				next, _ := s.controllerKeyPair()
 				rec := pki.ControllerKeyRecord{Serial: 1, Current: current, Next: next}
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.Nil(m.NextControllerPublicKey())
 			},
 			wantErr: "keep the next controller key",
 		},
 		{
 			name: "a record with no rotation drops a next key that it replaced",
-			setup: func(_ *agent.Agent, m *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, m *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, keyFile(next), 0o644))
@@ -139,7 +136,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.Nil(m.NextControllerPublicKey())
 				_, err := s.appFs.Stat(nextPath)
 				s.Error(err)
@@ -147,7 +144,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		},
 		{
 			name: "a next key that does not remove stays",
-			setup: func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(a *agent.Agent, m *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				next, _ := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, keyFile(next), 0o644))
@@ -156,26 +153,26 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.NotNil(m.NextControllerPublicKey())
 			},
 			wantErr: "remove the next controller key",
 		},
 		{
 			name: "a record with no rotation and no next key changes nothing",
-			setup: func(_ *agent.Agent, _ *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, current pki.PublicKey, priv pki.PrivateKey) {
 				rec := pki.ControllerKeyRecord{Serial: 2, Current: current}
 				rec.Sign(priv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 				s.Nil(m.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "the switch: the next key becomes the controller key, and the old one the previous",
-			setup: func(_ *agent.Agent, m *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, m *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, keyFile(next), 0o644))
@@ -186,7 +183,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				rec.Sign(nextPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.NotEqual(current, m.ControllerPublicKey())
 				s.Equal(current, m.PreviousControllerPublicKey())
 				s.Nil(m.NextControllerPublicKey())
@@ -199,7 +196,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		},
 		{
 			name: "a switch whose key does not write keeps the old key",
-			setup: func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(a *agent.Agent, m *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnRename))
@@ -207,14 +204,14 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				rec.Sign(nextPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
 			wantErr: "the controller signs with a key that this process does not have",
 		},
 		{
 			name: "a switch whose next file does not remove still switches",
-			setup: func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(a *agent.Agent, m *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, nextPriv := s.controllerKeyPair()
 				m.SetNextControllerPublicKey(next)
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath+".endorsed",
@@ -224,54 +221,54 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 				rec.Sign(nextPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.NotEqual(current, m.ControllerPublicKey())
 			},
 			wantErr: "remove the next controller key",
 		},
 		{
 			name: "a key that the agent does not have changes nothing",
-			setup: func(_ *agent.Agent, _ *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				other, otherPriv := s.controllerKeyPair()
 				rec := pki.ControllerKeyRecord{Serial: 5, Current: other}
 				rec.Sign(otherPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
 			wantErr: "the controller signs with a key that this process does not have",
 		},
 		{
 			name: "a record that the agent's key did not sign changes nothing",
-			setup: func(_ *agent.Agent, _ *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, current pki.PublicKey, _ pki.PrivateKey) {
 				next, _ := s.controllerKeyPair()
 				_, otherPriv := s.controllerKeyPair()
 				rec := pki.ControllerKeyRecord{Serial: 5, Current: current, Next: next}
 				rec.Sign(otherPriv)
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.Nil(m.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "no record changes nothing",
-			setup: func(_ *agent.Agent, _ *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).
 					Return(pki.ControllerKeyRecord{}, false, nil)
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
 		},
 		{
 			name: "a record that does not read changes nothing",
-			setup: func(_ *agent.Agent, _ *pki.Manager, _ ed25519.PublicKey, _ ed25519.PrivateKey) {
+			setup: func(_ *agent.Agent, _ *pki.Manager, _ pki.PublicKey, _ pki.PrivateKey) {
 				s.mockJobClient.EXPECT().ControllerKey(gomock.Any()).
 					Return(pki.ControllerKeyRecord{}, false, errors.New("timeout"))
 			},
-			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, current pki.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
 			wantErr: "read the controller key record: timeout",
@@ -310,34 +307,34 @@ func (s *AgentPublicTestSuite) TestLoadNextControllerKey() {
 
 	tests := []struct {
 		name         string
-		setup        func(a *agent.Agent) ed25519.PublicKey
+		setup        func(a *agent.Agent) pki.PublicKey
 		wantErr      string
-		validateFunc func(m *pki.Manager, want ed25519.PublicKey)
+		validateFunc func(m *pki.Manager, want pki.PublicKey)
 	}{
 		{
 			name: "the next key that an earlier run kept",
-			setup: func(_ *agent.Agent) ed25519.PublicKey {
+			setup: func(_ *agent.Agent) pki.PublicKey {
 				next, _ := s.controllerKeyPair()
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, keyFile(next), 0o644))
 
 				return next
 			},
-			validateFunc: func(m *pki.Manager, want ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, want pki.PublicKey) {
 				s.Equal(want, m.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "no next key is none",
-			setup: func(_ *agent.Agent) ed25519.PublicKey {
+			setup: func(_ *agent.Agent) pki.PublicKey {
 				return nil
 			},
-			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
+			validateFunc: func(m *pki.Manager, _ pki.PublicKey) {
 				s.Nil(m.NextControllerPublicKey())
 			},
 		},
 		{
 			name: "a next key that does not parse",
-			setup: func(_ *agent.Agent) ed25519.PublicKey {
+			setup: func(_ *agent.Agent) pki.PublicKey {
 				s.Require().NoError(avfs.WriteFile(s.appFs, nextPath, []byte("x"), 0o644))
 
 				return nil
@@ -346,7 +343,7 @@ func (s *AgentPublicTestSuite) TestLoadNextControllerKey() {
 		},
 		{
 			name: "a next key that does not read",
-			setup: func(a *agent.Agent) ed25519.PublicKey {
+			setup: func(a *agent.Agent) pki.PublicKey {
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnOpenFile))
 
 				return nil

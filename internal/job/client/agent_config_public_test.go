@@ -21,8 +21,6 @@ package client_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -107,7 +105,7 @@ func (s *AgentConfigPublicTestSuite) entry(
 func signedConfig(
 	machine string,
 	cfg job.AgentConfig,
-	priv ed25519.PrivateKey,
+	priv pki.PrivateKey,
 ) []byte {
 	//nolint:errcheck // a struct of strings and a config always marshals
 	payload, _ := json.Marshal(struct {
@@ -119,7 +117,7 @@ func signedConfig(
 		MachineID string          `json:"machine_id"`
 		Config    job.AgentConfig `json:"config"`
 		Signature []byte          `json:"signature"`
-	}{machine, cfg, ed25519.Sign(priv, append([]byte("osapi-agent-config-v1\n"), payload...))})
+	}{machine, cfg, pki.Sign(priv, append([]byte("osapi-agent-config-v1\n"), payload...))})
 
 	return data
 }
@@ -127,7 +125,7 @@ func signedConfig(
 func (s *AgentConfigPublicTestSuite) TestGetAgentConfig() {
 	ctx := context.Background()
 	web := job.AgentConfig{Version: 2, Labels: map[string]string{"group": "web"}}
-	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	_, otherPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	tests := []struct {
 		name     string
@@ -423,7 +421,7 @@ func (s *AgentConfigPublicTestSuite) TestSignAgentConfigs() {
 		LogLevel: types.LogDebug, FactsInterval: "5m",
 		UpdatedAt: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC),
 	}
-	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	_, otherPriv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	// ctl has the keys of the controller, whose first key signed byFirst, the
 	// config of m-1. written is the last config that the controller wrote.

@@ -20,43 +20,30 @@
 
 package pki
 
-import (
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"crypto/hpke"
-	"crypto/x509"
-)
+import "crypto/hpke"
 
 // SetGenerateKeyPairFn overrides the generateKeyPairFn function for testing.
 func SetGenerateKeyPairFn(
-	fn func() (ed25519.PublicKey, ed25519.PrivateKey, error),
+	fn func() (PublicKey, PrivateKey, error),
 ) {
 	generateKeyPairFn = fn
 }
 
 // ResetGenerateKeyPairFn restores the default generateKeyPairFn function.
 func ResetGenerateKeyPairFn() {
-	generateKeyPairFn = defaultGenerateKeyPair
+	generateKeyPairFn = GenerateKey
 }
 
 // SetGenerateEncryptionKeyFn overrides how a new encryption key is made.
 func SetGenerateEncryptionKeyFn(
-	fn func() (*ecdh.PrivateKey, error),
+	fn func() (EncryptionKey, error),
 ) {
 	generateEncryptionKeyFn = fn
 }
 
-// SetMarshalEncryptionKeyFn overrides the PKCS #8 encoding of a key.
-func SetMarshalEncryptionKeyFn(
-	fn func(any) ([]byte, error),
-) {
-	marshalEncryptionKeyFn = fn
-}
-
 // ResetEncryptionKeyFns restores the defaults of the encryption key hooks.
 func ResetEncryptionKeyFns() {
-	generateEncryptionKeyFn = generateEncryptionKey
-	marshalEncryptionKeyFn = x509.MarshalPKCS8PrivateKey
+	generateEncryptionKeyFn = GenerateEncryptionKey
 }
 
 // baseSuites is the suite table before a test adds a row.

@@ -35,11 +35,8 @@ const (
 	componentAgent      = "agent"
 )
 
-// The algorithms of the keys.
-const (
-	algEd25519   = "Ed25519"
-	algAES256GCM = "AES-256-GCM"
-)
+// algAES256GCM is the algorithm of a secret key.
+const algAES256GCM = "AES-256-GCM"
 
 // The types of key, by how osapi reads its file.
 const (
@@ -67,7 +64,7 @@ type source struct {
 	use cryptoreport.Algorithm
 	typ string
 	// dir and prefix are the key directory and the prefix of the files of a
-	// key of package pki: prefix.key, prefix.pub and prefix.ekey.
+	// key of package pki: prefix.skey, prefix.pub and prefix.kkey.
 	dir    string
 	prefix string
 	// file is the file of a secret key, and env its environment variable
@@ -83,20 +80,21 @@ func sources(
 	d Deps,
 ) []source {
 	c := d.Config
+	suite := pki.CurrentSuite()
 	out := []source{
 		{
 			name: controllerName, kind: KindSigning, component: componentController,
-			algorithm: algEd25519, use: cryptoreport.Signatures, typ: typeSigning,
+			algorithm: suite.SignName(), use: cryptoreport.Signatures, typ: typeSigning,
 			dir: c.Controller.PKI.KeyDir, prefix: componentController,
 		},
 		{
 			name: agentName, kind: KindSigning, component: componentAgent,
-			algorithm: algEd25519, use: cryptoreport.Signatures, typ: typeSigning,
+			algorithm: suite.SignName(), use: cryptoreport.Signatures, typ: typeSigning,
 			dir: c.Agent.PKI.KeyDir, prefix: componentAgent,
 		},
 		{
 			name: agentEncryptionName, kind: KindEncryption, component: componentAgent,
-			algorithm: "ECDH P-256", use: cryptoreport.Seal, typ: typeAgentEKey,
+			algorithm: suite.SealName, use: cryptoreport.Seal, typ: typeAgentEKey,
 			dir: c.Agent.PKI.KeyDir, prefix: componentAgent,
 		},
 		{
@@ -120,16 +118,16 @@ func sources(
 }
 
 // files are the files of s: the private and the public file of a signing
-// key or of a P-256 encryption key, or the file of a secret key.
+// key or of an encryption key, or the file of a secret key.
 func (s source) files() []string {
 	switch s.typ {
 	case typeSigning:
 		return []string{
-			filepath.Join(s.dir, s.prefix+".key"), filepath.Join(s.dir, s.prefix+".pub"),
+			filepath.Join(s.dir, s.prefix+".skey"), filepath.Join(s.dir, s.prefix+".pub"),
 		}
 	case typeAgentEKey:
 		return []string{
-			filepath.Join(s.dir, s.prefix+".ekey"),
+			filepath.Join(s.dir, s.prefix+".kkey"),
 			filepath.Join(s.dir, s.prefix+pki.EncryptionPublicKeySuffix),
 		}
 	default:

@@ -22,7 +22,6 @@ package pki
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"strconv"
 )
 
@@ -57,15 +56,15 @@ func (r RenewRequest) signed() []byte {
 
 // Sign signs r with priv, the agent's signing key.
 func (r *RenewRequest) Sign(
-	priv ed25519.PrivateKey,
+	priv PrivateKey,
 ) {
-	r.Signature = ed25519.Sign(priv, r.signed())
+	r.Signature = Sign(priv, r.signed())
 }
 
 // Verify reports whether pub, the key that admission recorded for the
 // machine, signed r.
 func (r RenewRequest) Verify(
-	pub ed25519.PublicKey,
+	pub PublicKey,
 ) bool {
-	return len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, r.signed(), r.Signature)
+	return Verified(pub, r.signed(), r.Signature)
 }

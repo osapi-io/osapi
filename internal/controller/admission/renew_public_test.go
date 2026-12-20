@@ -21,8 +21,6 @@ package admission_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"time"
@@ -93,7 +91,7 @@ func (s *StorePublicTestSuite) renewDuring(
 	cutErr error,
 	remove func() error,
 ) error {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp,
@@ -130,7 +128,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	admission.SetNowFn(func() time.Time { return now })
 	defer admission.ResetNowFn()
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
 		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
@@ -161,7 +159,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 	s.put(admission.AcceptedKVPrefix+"m-6", admission.AcceptedAgent{
 		MachineID: "m-6", Hostname: "web-06", PublicKey: pub, Fingerprint: s.fp, AcceptedAt: now,
 	})
-	request := func(machineID string, at time.Time, key ed25519.PrivateKey) []byte {
+	request := func(machineID string, at time.Time, key pki.PrivateKey) []byte {
 		r := pki.RenewRequest{MachineID: machineID, NATSUserKey: testUserKey1, At: at.Unix()}
 		r.Sign(key)
 		data, err := json.Marshal(r)
@@ -172,7 +170,7 @@ func (s *StorePublicTestSuite) TestRenew() {
 	mint := func(userKey string, machineID string) (string, error) {
 		return "jwt-for-" + userKey + "-" + machineID, nil
 	}
-	_, other, err := ed25519.GenerateKey(rand.Reader)
+	_, other, err := pki.GenerateKey()
 	s.Require().NoError(err)
 
 	tests := []struct {

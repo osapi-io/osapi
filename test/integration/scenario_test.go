@@ -169,7 +169,7 @@ type step struct {
 // items[state=Ready].hostname, the items whose state is Ready;
 // items[state!=Ready] are the others. "" is the whole output, "!stderr" the error output, and "!all" both.
 //
-// ==, !=, prefix, nonempty, empty and p256 hold for each value at the path,
+// ==, !=, prefix, nonempty, empty and encryptionkey hold for each value at the path,
 // and the path must have one. has and lacks are that the values include
 // want, or do not. contains and absent are that each value has want in it,
 // or does not. file and nofile are that want names a file, or does not: the
@@ -181,7 +181,7 @@ type check struct {
 }
 
 var checkOps = []string{
-	"==", "!=", "prefix", "nonempty", "empty", "p256",
+	"==", "!=", "prefix", "nonempty", "empty", "encryptionkey",
 	"has", "lacks", "contains", "absent", "file", "nofile",
 }
 
@@ -351,7 +351,7 @@ func (c check) eval(
 		}
 
 		return each(func(v string) bool { return v == "" })
-	case "p256":
+	case "encryptionkey":
 		return each(pki.ValidEncryptionKey)
 	case "contains":
 		return each(func(v string) bool { return strings.Contains(v, c.want) })

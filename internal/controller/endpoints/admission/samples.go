@@ -20,7 +20,24 @@
 
 package admission
 
-import "time"
+import (
+	"bytes"
+	"time"
+
+	"github.com/osapi-io/osapi/internal/pki"
+)
+
+// sampleKey is a public encryption key of the samples: of the hybrid suite,
+// from the seed of 32 bytes of n.
+func sampleKey(
+	n byte,
+) string {
+	seed := pki.EncryptionKey(append([]byte{1}, bytes.Repeat([]byte{n}, 32)...))
+	//nolint:errcheck // a seed of the size of its suite opens
+	pub, _ := seed.Public()
+
+	return pub
+}
 
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them. Their times are relative to the time that
@@ -36,7 +53,7 @@ var (
 		Online:        true,
 		LastSeen:      &sampleSeen,
 		Fingerprint:   "SHA256:1f53dea6dba17ae38388b931df5c6370076c8236018d6e8a2adecc8474ae93ef",
-		EncryptionKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+		EncryptionKey: sampleKey(3),
 		RequestedAt:   &sampleRequested,
 	}
 
@@ -51,7 +68,7 @@ var (
 				Online:        true,
 				LastSeen:      &sampleSeen,
 				Fingerprint:   "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
-				EncryptionKey: "BMZNeoFQM2Jn2FyzAJvsHXrFT1T8vNHfsPS1c09_uxIyhom9_kn_vJIRmuDL3MYmZjkWWwSbXSjzJEZOKzQrots",
+				EncryptionKey: sampleKey(1),
 				AdmittedAt:    &sampleRequested,
 			},
 		},

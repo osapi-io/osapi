@@ -43,7 +43,7 @@ $ osapi client pki tls get --component controller
 
 [1;38;2;69;174;23mAlgorithms (2):[0m
   [38;2;58;143;20mNAME                      [0m[38;2;58;143;20mALGORITHM                             [0m[38;2;58;143;20mAPPROVED  [0m[38;2;58;143;20mONLY MODE[0m
-  [1msecrets sealed to agents[0m  ECDH P-256, HKDF-SHA256, AES-256-GCM  yes       yes
+  [1msecrets sealed to agents[0m  HPKE MLKEM768-P256, then AES-256-GCM  yes       yes
   [1mcontroller vault[0m          AES-256-GCM                           yes       yes
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
@@ -93,7 +93,7 @@ With `--json`, the API's response:
   "algorithms": [
     {
       "name": "secrets sealed to agents",
-      "algorithm": "ECDH P-256, HKDF-SHA256, AES-256-GCM",
+      "algorithm": "HPKE MLKEM768-P256, then AES-256-GCM",
       "approved": true,
       "only_mode": true
     },

@@ -22,7 +22,6 @@ package pki
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"encoding/base64"
 	"strconv"
 )
@@ -42,9 +41,9 @@ const rotateDomain = "osapi-rotate-v1"
 // signs it too, which shows that the agent holds the new key.
 type RotateRequest struct {
 	MachineID string `json:"machine_id"`
-	// PublicKey is the new Ed25519 signing key.
-	PublicKey ed25519.PublicKey `json:"public_key"`
-	// EncryptionKey is the new P-256 key, in EncryptionKeyEncoding.
+	// PublicKey is the new signing key.
+	PublicKey PublicKey `json:"public_key"`
+	// EncryptionKey is the new encryption key, in EncryptionKeyEncoding.
 	EncryptionKey string `json:"encryption_key"`
 	At            int64  `json:"at"`
 	// Signature is the signature of the current key.
@@ -80,25 +79,23 @@ func (r RotateRequest) signed() []byte {
 // Sign signs r with current, the agent's signing key, and with next, the
 // new key that r carries.
 func (r *RotateRequest) Sign(
-	current ed25519.PrivateKey,
-	next ed25519.PrivateKey,
+	current PrivateKey,
+	next PrivateKey,
 ) {
-	r.Signature = ed25519.Sign(current, r.signed())
-	r.NewSignature = ed25519.Sign(next, r.signed())
+	r.Signature = Sign(current, r.signed())
+	r.NewSignature = Sign(next, r.signed())
 }
 
 // Verify reports whether pub, the key that the admission holds, signed r,
 // and whether the new key that r carries signed it too.
 func (r RotateRequest) Verify(
-	pub ed25519.PublicKey,
+	pub PublicKey,
 ) bool {
-	return len(pub) == ed25519.PublicKeySize &&
-		ed25519.Verify(pub, r.signed(), r.Signature) &&
+	return Verified(pub, r.signed(), r.Signature) &&
 		r.VerifyNew()
 }
 
 // VerifyNew reports whether the new key that r carries signed it.
 func (r RotateRequest) VerifyNew() bool {
-	return len(r.PublicKey) == ed25519.PublicKeySize &&
-		ed25519.Verify(r.PublicKey, r.signed(), r.NewSignature)
+	return Verified(r.PublicKey, r.signed(), r.NewSignature)
 }

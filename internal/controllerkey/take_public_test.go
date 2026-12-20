@@ -22,8 +22,6 @@ package controllerkey_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -181,7 +179,7 @@ func (s *TakePublicTestSuite) credential(
 func (s *TakePublicTestSuite) request(
 	user nkeys.KeyPair,
 	token string,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
 	req := pki.ControllerKeyRequest{Key: key, MachineID: "m-2", JWT: token}
 	s.Require().NoError(req.Sign(user))
@@ -195,7 +193,7 @@ func (s *TakePublicTestSuite) request(
 // unscopedWith is a request of key with a credential of the unscoped key,
 // with the permissions of a controller key changed by change.
 func (s *TakePublicTestSuite) unscopedWith(
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 	change func(uc *jwt.UserClaims),
 ) []byte {
 	user, err := nkeys.CreateUser()
@@ -245,7 +243,7 @@ func (s *TakePublicTestSuite) taker() controllerkey.Taker {
 }
 
 func (s *TakePublicTestSuite) TestReply() {
-	key, _, err := ed25519.GenerateKey(rand.Reader)
+	key, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	// scoped is a request with a credential of the scoped signing key of a
 	// controller key, which expires in 10 minutes.
@@ -258,7 +256,7 @@ func (s *TakePublicTestSuite) TestReply() {
 	taken := func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 		s.Empty(reply.Error)
 		s.Equal(pki.FingerprintOf(key), reply.Fingerprint)
-		s.Equal(ed25519.PublicKey(key), t.Follower.Keys.NextControllerPublicKey())
+		s.Equal(pki.PublicKey(key), t.Follower.Keys.NextControllerPublicKey())
 	}
 	refused := func(want string) func(controllerkey.Taker, pki.ControllerKeyReply) {
 		return func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
@@ -584,7 +582,7 @@ func (s *TakePublicTestSuite) TestReply() {
 				user, token := s.credential(s.scoped, s.pub(s.account), pki.ControllerKeyUser,
 					nil, s.now.Add(10*time.Minute))
 
-				return s.request(user, token, ed25519.PublicKey("short"))
+				return s.request(user, token, pki.PublicKey("short"))
 			},
 			validateFunc: func(t controllerkey.Taker, reply pki.ControllerKeyReply) {
 				s.Contains(reply.Error, "the server did not take the key")
@@ -651,7 +649,7 @@ func (s *TakePublicTestSuite) TestNow() {
 			validateFunc: func() {
 				user, token := s.credential(s.scoped, s.pub(s.account), pki.ControllerKeyUser,
 					nil, time.Now().Add(10*time.Minute))
-				key, _, err := ed25519.GenerateKey(rand.Reader)
+				key, _, err := pki.GenerateKey()
 				s.Require().NoError(err)
 				t := s.taker()
 				t.Now = nil

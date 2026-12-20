@@ -21,11 +21,12 @@
 package job
 
 import (
-	"crypto/ed25519"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/osapi-io/osapi/internal/pki"
 )
 
 // RegistrationSigningBytes returns the canonical bytes an agent signs when it
@@ -115,12 +116,11 @@ func RegistrationSigningBytes(
 // not verified.
 func VerifyRegistration(
 	reg *AgentRegistration,
-	pubKey ed25519.PublicKey,
+	pubKey pki.PublicKey,
 ) bool {
-	// ed25519.Verify panics on a key of the wrong size.
-	if reg == nil || len(reg.Signature) == 0 || len(pubKey) != ed25519.PublicKeySize {
+	if reg == nil {
 		return false
 	}
 
-	return ed25519.Verify(pubKey, RegistrationSigningBytes(reg), reg.Signature)
+	return pki.Verified(pubKey, RegistrationSigningBytes(reg), reg.Signature)
 }

@@ -22,7 +22,6 @@ package admission
 
 import (
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -40,9 +39,9 @@ import (
 var ErrJoinSignature = errors.New("the join request is not signed by its key")
 
 // ErrJoinEncryptionKey is a join request whose encryption key is not a
-// public P-256 key in pki.EncryptionKeyEncoding, such as the X25519 key of an
-// older agent.
-var ErrJoinEncryptionKey = errors.New("the join request has no valid P-256 encryption key")
+// public encryption key of a suite of the suite table in
+// pki.EncryptionKeyEncoding, such as the P-256 key of an older agent.
+var ErrJoinEncryptionKey = errors.New("the join request has no valid encryption key")
 
 // ErrJoinNATSUserKey is a join request whose NATS user key is not a user
 // public key (U...). A join over HTTPS has none.
@@ -85,7 +84,7 @@ func (w *Watcher) SetJoinTokens(
 func (w *Watcher) Join(
 	ctx context.Context,
 	req pki.JoinRequest,
-) (ed25519.PublicKey, error) {
+) (pki.PublicKey, error) {
 	key, _, err := w.joinLabels(ctx, req)
 
 	return key, err
@@ -96,7 +95,7 @@ func (w *Watcher) Join(
 func (w *Watcher) joinLabels(
 	ctx context.Context,
 	req pki.JoinRequest,
-) (ed25519.PublicKey, map[string]string, error) {
+) (pki.PublicKey, map[string]string, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "admission.join",
 		attribute.String("osapi.agent.machine_id", req.MachineID),
 	)
@@ -114,7 +113,7 @@ func (w *Watcher) joinLabels(
 func (w *Watcher) join(
 	ctx context.Context,
 	req pki.JoinRequest,
-) (ed25519.PublicKey, map[string]string, error) {
+) (pki.PublicKey, map[string]string, error) {
 	if w.joinTokens == nil {
 		return nil, nil, ErrNoJoinTokens
 	}

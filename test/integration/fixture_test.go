@@ -25,9 +25,6 @@ package integration_test
 import (
 	"bytes"
 	"context"
-	"crypto/ecdh"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -338,11 +335,15 @@ func (f *fixtureServer) joinMachine(
 	if err != nil {
 		return fmt.Errorf("parse the join string: %w", err)
 	}
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := pki.GenerateKey()
 	if err != nil {
 		return err
 	}
-	enc, err := ecdh.P256().GenerateKey(rand.Reader)
+	enc, err := pki.GenerateEncryptionKey()
+	if err != nil {
+		return err
+	}
+	encPub, err := enc.Public()
 	if err != nil {
 		return err
 	}
@@ -351,7 +352,7 @@ func (f *fixtureServer) joinMachine(
 		MachineID:     machineID,
 		Hostname:      hostname,
 		PublicKey:     pub,
-		EncryptionKey: pki.EncodeEncryptionKey(enc.PublicKey()),
+		EncryptionKey: encPub,
 	}
 	req.Sign(priv)
 	cert := filepath.Join(keyDirOf(f.dir, "controller"), "api.crt")

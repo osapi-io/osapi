@@ -22,7 +22,6 @@ package agent
 
 import (
 	"context"
-	"crypto/ed25519"
 
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
@@ -50,7 +49,7 @@ type Admissions interface {
 // Joiner admits the machine of a join request whose token admits, and
 // returns the controller's public key.
 type Joiner interface {
-	Join(ctx context.Context, req pki.JoinRequest) (ed25519.PublicKey, error)
+	Join(ctx context.Context, req pki.JoinRequest) (pki.PublicKey, error)
 }
 
 // Jobs is the part of the job client the agent group uses.

@@ -48,6 +48,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controllerkey"
@@ -351,7 +352,8 @@ func joinNow(
 		return savedJoin{}, err
 	}
 	keyDir := cfg.Agent.PKI.KeyDir
-	keys := pki.New(fs, keyDir, "agent", pki.WithEncryptionKey())
+	keys := pki.New(fs, keyDir, "agent", pki.WithEncryptionKey(),
+		pki.WithMaker(audit.Pending{Log: log}.Make))
 	if err := loadAgentKeys(
 		ctx,
 		log,
@@ -448,7 +450,7 @@ func joinNow(
 	// encryption key of the request.
 	if n := reply.NATS; n.Password != "" {
 		password, err := seal.OpenOne(pki.JoinPasswordID(id.MachineID), n.Password,
-			n.PasswordFrom, n.PasswordKey, keys.EncryptionKey())
+			n.PasswordKey, keys.EncryptionKey())
 		if err != nil {
 			return savedJoin{}, fmt.Errorf("the password of the join: %w", err)
 		}
@@ -532,9 +534,7 @@ func keepJoin(
 		})
 	}
 
-	keyPEM := pem.EncodeToMemory(
-		&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: reply.ControllerPublicKey},
-	)
+	keyPEM := pki.PublicKeyPEM(reply.ControllerPublicKey)
 	if err := write(filepath.Join(keyDir, EnrolledControllerKey), keyPEM, 0o640); err != nil {
 		return savedJoin{}, err
 	}

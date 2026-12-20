@@ -11,7 +11,6 @@ package mocks
 
 import (
 	context "context"
-	ed25519 "crypto/ed25519"
 	reflect "reflect"
 
 	admission "github.com/osapi-io/osapi/internal/controller/admission"
@@ -84,10 +83,10 @@ func (m *MockJoiner) EXPECT() *MockJoinerMockRecorder {
 }
 
 // Join mocks base method.
-func (m *MockJoiner) Join(ctx context.Context, req pki.JoinRequest) (ed25519.PublicKey, error) {
+func (m *MockJoiner) Join(ctx context.Context, req pki.JoinRequest) (pki.PublicKey, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Join", ctx, req)
-	ret0, _ := ret[0].(ed25519.PublicKey)
+	ret0, _ := ret[0].(pki.PublicKey)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

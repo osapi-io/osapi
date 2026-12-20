@@ -22,7 +22,6 @@ package agent
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -31,6 +30,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -62,7 +62,9 @@ func (a *Agent) handlePKIEnrollment(
 ) error {
 	keyDir := a.appConfig.Agent.PKI.KeyDir
 
-	m := pki.New(a.appFs, keyDir, "agent", pki.WithEncryptionKey())
+	// The agent has no audit log: a key that it makes has its span.
+	m := pki.New(a.appFs, keyDir, "agent", pki.WithEncryptionKey(),
+		pki.WithMaker(audit.Pending{Log: a.pkiLogger}.Make))
 
 	if err := loadAgentKeys(
 		ctx,
@@ -227,18 +229,19 @@ func (a *Agent) handleEnrollmentResponse(
 		return
 	}
 
-	// A key that is not an Ed25519 public key verifies nothing, so the agent
-	// keeps waiting for a response with a key it can use.
-	if len(resp.ControllerPublicKey) != ed25519.PublicKeySize {
+	// A key that is not a public key of a suite of the table verifies
+	// nothing, so the agent keeps waiting for a response with a key it can
+	// use.
+	if err := pki.CheckPublicKey(resp.ControllerPublicKey); err != nil {
 		a.pkiLogger.Warn(
-			"ignored an enrollment response: the controller key is not an Ed25519 public key",
-			slog.Int("length", len(resp.ControllerPublicKey)),
+			"ignored an enrollment response: the controller key is not valid",
+			slog.String("error", err.Error()),
 		)
 
 		return
 	}
 
-	if err := a.keepControllerKey(ctx, ed25519.PublicKey(resp.ControllerPublicKey)); err != nil {
+	if err := a.keepControllerKey(ctx, pki.PublicKey(resp.ControllerPublicKey)); err != nil {
 		a.pkiLogger.Error("failed to save controller public key", slog.String("error", err.Error()))
 
 		return
@@ -263,7 +266,7 @@ func (a *Agent) handleEnrollmentResponse(
 // agent is admitted at its next start too.
 func (a *Agent) keepControllerKey(
 	ctx context.Context,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) error {
 	a.pkiManager.SetControllerPublicKey(key)
 	path := filepath.Join(a.appConfig.Agent.PKI.KeyDir, EnrolledControllerKey)

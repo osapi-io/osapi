@@ -23,7 +23,6 @@ package admission_test
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -50,9 +49,9 @@ type KeyStorePublicTestSuite struct {
 	mockPKI   *admissionMocks.MockPKIProvider
 	watcher   *admission.Watcher
 	fixedTime time.Time
-	pubKey    ed25519.PublicKey
-	oldKey    ed25519.PublicKey
-	newKey    ed25519.PublicKey
+	pubKey    pki.PublicKey
+	oldKey    pki.PublicKey
+	newKey    pki.PublicKey
 }
 
 func (s *KeyStorePublicTestSuite) SetupTest() {
@@ -62,11 +61,11 @@ func (s *KeyStorePublicTestSuite) SetupTest() {
 	s.mockKV = admissionMocks.NewMockKVStore(s.mockCtrl)
 	s.mockPKI = admissionMocks.NewMockPKIProvider(s.mockCtrl)
 	s.fixedTime = time.Date(2026, 4, 11, 12, 0, 0, 0, time.UTC)
-	s.pubKey = make(ed25519.PublicKey, ed25519.PublicKeySize)
+	s.pubKey = testPublicKey
 
-	oldPub, _, err := ed25519.GenerateKey(nil)
+	oldPub, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
-	newPub, _, err := ed25519.GenerateKey(nil)
+	newPub, _, err := pki.GenerateKey()
 	s.Require().NoError(err)
 	s.oldKey, s.newKey = oldPub, newPub
 
@@ -287,7 +286,7 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 						s.Require().NoError(json.Unmarshal(data, &r))
 						s.Equal("db-01", r.Hostname)
 						s.Equal("machine-001", r.MachineID)
-						s.Equal(ed25519.PublicKey(s.pubKey), ed25519.PublicKey(r.PublicKey))
+						s.Equal(pki.PublicKey(s.pubKey), pki.PublicKey(r.PublicKey))
 
 						return 1, nil
 					})
@@ -771,8 +770,8 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 				stored(s.existing())
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
-				s.Equal(ed25519.PublicKey(s.newKey), stored.PublicKey)
-				s.Equal(ed25519.PublicKey(s.oldKey), stored.SupersededKey)
+				s.Equal(pki.PublicKey(s.newKey), stored.PublicKey)
+				s.Equal(pki.PublicKey(s.oldKey), stored.SupersededKey)
 				s.Equal(
 					s.fixedTime.Add(24*time.Hour),
 					stored.SupersededUntil,
@@ -787,7 +786,7 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 				stored(s.existing())
 			},
 			validateFunc: func(stored admission.AcceptedAgent) {
-				s.Equal(ed25519.PublicKey(s.newKey), stored.PublicKey)
+				s.Equal(pki.PublicKey(s.newKey), stored.PublicKey)
 				s.Empty(stored.SupersededKey)
 				s.True(stored.SupersededUntil.IsZero())
 			},

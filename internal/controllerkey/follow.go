@@ -26,8 +26,6 @@ package controllerkey
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -43,11 +41,11 @@ import (
 
 // Keys are the controller keys that a process trusts. A *pki.Manager is one.
 type Keys interface {
-	ControllerPublicKey() ed25519.PublicKey
-	SetControllerPublicKey(key ed25519.PublicKey)
-	NextControllerPublicKey() ed25519.PublicKey
-	SetNextControllerPublicKey(key ed25519.PublicKey)
-	RotateControllerKey(next ed25519.PublicKey)
+	ControllerPublicKey() pki.PublicKey
+	SetControllerPublicKey(key pki.PublicKey)
+	NextControllerPublicKey() pki.PublicKey
+	SetNextControllerPublicKey(key pki.PublicKey)
+	RotateControllerKey(next pki.PublicKey)
 }
 
 // Reader reads the record of the rotation of the controller's key. A
@@ -108,7 +106,7 @@ func (f Follower) Load(
 // starts again has trustedFile, and writes none.
 func (f Follower) trust(
 	ctx context.Context,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) error {
 	fingerprint := pki.FingerprintOf(key)
 	if f.trusted() == fingerprint {
@@ -145,7 +143,7 @@ func (f Follower) trusted() string {
 // keepTrusted keeps key as the last one of CurrentFile that has an entry.
 func (f Follower) keepTrusted(
 	ctx context.Context,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) error {
 	return atomicfile.Write(ctx, f.FS, f.trustedFile(), []byte(pki.FingerprintOf(key)), f.Mode)
 }
@@ -165,7 +163,7 @@ func (f Follower) LoadNext() error {
 // read is the key in path, or false when the file does not exist.
 func (f Follower) read(
 	path string,
-) (ed25519.PublicKey, bool, error) {
+) (pki.PublicKey, bool, error) {
 	pubPEM, err := avfs.ReadFile(f.FS, path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
@@ -235,7 +233,7 @@ var ErrKeyUnknown = errors.New("the controller signs with a key that this proces
 func (f Follower) takeNext(
 	ctx context.Context,
 	rec pki.ControllerKeyRecord,
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) error {
 	if !rec.Rotating() {
 		if len(next) == 0 {
@@ -313,7 +311,7 @@ func (f Follower) takeNext(
 // it. A file of the next key that does not remove is an error after the switch.
 func (f Follower) switchTo(
 	ctx context.Context,
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) error {
 	if err := f.change(ctx, "controller_key.switch", f.CurrentFile,
 		audit.Fingerprint(PEM(next)),
@@ -368,8 +366,9 @@ func (f Follower) change(
 	return nil
 }
 
-// ErrKeySize is a controller key that is not an Ed25519 public key.
-var ErrKeySize = errors.New("the controller key is not an Ed25519 public key")
+// ErrKey is a controller key that is not a public key of a suite of the
+// suite table: an unknown suite ID, or a size that is not of its suite.
+var ErrKey = errors.New("the controller key is not a valid public key")
 
 // Take keeps key as the next controller key, in NextFile: the key that a
 // controller on a different host from NATS sends with its credential for
@@ -381,11 +380,11 @@ var ErrKeySize = errors.New("the controller key is not an Ed25519 public key")
 // and never the key.
 func (f Follower) Take(
 	ctx context.Context,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 	machineID string,
 ) error {
-	if len(key) != ed25519.PublicKeySize {
-		return ErrKeySize
+	if err := pki.CheckPublicKey(key); err != nil {
+		return fmt.Errorf("%w: %w", ErrKey, err)
 	}
 	if err := f.Pending.Rewrite(ctx, "controller_key.take", f.NextFile,
 		audit.Fingerprint(PEM(key)), "controller_key.take", "controller-key",
@@ -435,7 +434,7 @@ func (f Follower) endorsedFile() string {
 // key signs named.
 func (f Follower) endorse(
 	ctx context.Context,
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) error {
 	return atomicfile.Write(ctx, f.FS, f.endorsedFile(), []byte(pki.FingerprintOf(next)), f.Mode)
 }
@@ -443,7 +442,7 @@ func (f Follower) endorse(
 // endorsed is whether a rotation record that the current key signs named
 // next. No file, or the file of another key, is not.
 func (f Follower) endorsed(
-	next ed25519.PublicKey,
+	next pki.PublicKey,
 ) bool {
 	data, err := avfs.ReadFile(f.FS, f.endorsedFile())
 
@@ -473,9 +472,9 @@ func (f Follower) now() time.Time {
 
 // PEM is key as a PEM public key, the content of a key file.
 func PEM(
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 ) []byte {
-	return pem.EncodeToMemory(&pem.Block{Type: "ED25519 PUBLIC KEY", Bytes: key})
+	return pki.PublicKeyPEM(key)
 }
 
 // Write writes key to path as a PEM public key, with mode.
@@ -483,7 +482,7 @@ func Write(
 	ctx context.Context,
 	fsys avfs.VFS,
 	path string,
-	key ed25519.PublicKey,
+	key pki.PublicKey,
 	mode fs.FileMode,
 ) error {
 	if err := atomicfile.Write(ctx, fsys, path, PEM(key), mode); err != nil {

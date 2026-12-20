@@ -22,8 +22,6 @@ package agent_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -70,8 +68,8 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			validateFunc: func(a *agent.Agent) {
 				m := agent.GetAgentPKIManager(a)
 				require.NotNil(suite.T(), m)
-				assert.Len(suite.T(), m.PublicKey(), ed25519.PublicKeySize)
-				assert.Len(suite.T(), m.PrivateKey(), ed25519.PrivateKeySize)
+				assert.Len(suite.T(), m.PublicKey(), 1985)
+				assert.Len(suite.T(), m.PrivateKey(), 65)
 				assert.True(suite.T(), pki.ValidEncryptionKey(m.EncryptionPublicKey()))
 				assert.Equal(
 					suite.T(),
@@ -90,26 +88,17 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := pki.GenerateKey()
 				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: priv.Seed(),
-				})
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pub,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				privPEM := []byte(priv)
+				pubPEM := pki.PublicKeyPEM(pub)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.skey", privPEM, 0o600))
 				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write controller public key.
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
-				ctrlPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: ctrlPub,
-				})
+				ctrlPEM := pki.PublicKeyPEM(ctrlPub)
 				suite.Require().
 					NoError(fs.WriteFile("/keys/enrolled-controller.pub", ctrlPEM, 0o644))
 
@@ -118,8 +107,8 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			validateFunc: func(a *agent.Agent) {
 				m := agent.GetAgentPKIManager(a)
 				require.NotNil(suite.T(), m)
-				assert.Len(suite.T(), m.PublicKey(), ed25519.PublicKeySize)
-				assert.Len(suite.T(), m.ControllerPublicKey(), ed25519.PublicKeySize)
+				assert.Len(suite.T(), m.PublicKey(), 1985)
+				assert.Len(suite.T(), m.ControllerPublicKey(), 1985)
 			},
 		},
 		{
@@ -127,14 +116,11 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
 				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				suite.Require().NoError(fs.WriteFile(
 					"/keys/"+agent.EnrolledControllerKey,
-					pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PUBLIC KEY",
-						Bytes: ctrlPub,
-					}),
+					pki.PublicKeyPEM(ctrlPub),
 					0o644,
 				))
 
@@ -143,7 +129,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			validateFunc: func(a *agent.Agent) {
 				m := agent.GetAgentPKIManager(a)
 				require.NotNil(suite.T(), m)
-				assert.Len(suite.T(), m.ControllerPublicKey(), ed25519.PublicKeySize)
+				assert.Len(suite.T(), m.ControllerPublicKey(), 1985)
 			},
 		},
 		{
@@ -151,18 +137,12 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 			setupFS: func() avfs.VFS {
 				fs := memfs.New()
 				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
-				ctrlPub, ctrlPriv, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, ctrlPriv, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				suite.Require().
-					NoError(fs.WriteFile("/keys/controller.pub", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PUBLIC KEY",
-						Bytes: ctrlPub,
-					}), 0o644))
+					NoError(fs.WriteFile("/keys/controller.pub", pki.PublicKeyPEM(ctrlPub), 0o644))
 				suite.Require().
-					NoError(fs.WriteFile("/keys/controller.key", pem.EncodeToMemory(&pem.Block{
-						Type:  "ED25519 PRIVATE KEY",
-						Bytes: ctrlPriv.Seed(),
-					}), 0o600))
+					NoError(fs.WriteFile("/keys/controller.skey", []byte(ctrlPriv), 0o600))
 
 				return fs
 			},
@@ -179,17 +159,11 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := pki.GenerateKey()
 				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: priv.Seed(),
-				})
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pub,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				privPEM := []byte(priv)
+				pubPEM := pki.PublicKeyPEM(pub)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.skey", privPEM, 0o600))
 				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write corrupted controller public key.
@@ -208,21 +182,15 @@ func (suite *EnrollmentPublicTestSuite) TestHandlePKIEnrollment() {
 				suite.Require().NoError(fs.MkdirAll("/keys", 0o700))
 
 				// Pre-generate agent keys.
-				pub, priv, err := ed25519.GenerateKey(rand.Reader)
+				pub, priv, err := pki.GenerateKey()
 				suite.Require().NoError(err)
-				privPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PRIVATE KEY",
-					Bytes: priv.Seed(),
-				})
-				pubPEM := pem.EncodeToMemory(&pem.Block{
-					Type:  "ED25519 PUBLIC KEY",
-					Bytes: pub,
-				})
-				suite.Require().NoError(fs.WriteFile("/keys/agent.key", privPEM, 0o600))
+				privPEM := []byte(priv)
+				pubPEM := pki.PublicKeyPEM(pub)
+				suite.Require().NoError(fs.WriteFile("/keys/agent.skey", privPEM, 0o600))
 				suite.Require().NoError(fs.WriteFile("/keys/agent.pub", pubPEM, 0o644))
 
 				// Write controller key with wrong block type.
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				ctrlPEM := pem.EncodeToMemory(&pem.Block{
 					Type:  "RSA PUBLIC KEY",
@@ -676,7 +644,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				data, err := json.Marshal(pki.EnrollmentResponse{
 					Accepted:            true,
@@ -739,7 +707,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				resp := pki.EnrollmentResponse{
 					Accepted:            true,
@@ -755,7 +723,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 
 				m := agent.GetAgentPKIManager(a)
 				assert.NotNil(suite.T(), m.ControllerPublicKey())
-				assert.Len(suite.T(), m.ControllerPublicKey(), ed25519.PublicKeySize)
+				assert.Len(suite.T(), m.ControllerPublicKey(), 1985)
 			},
 		},
 		{
@@ -804,7 +772,7 @@ func (suite *EnrollmentPublicTestSuite) TestHandleEnrollmentResponse() {
 				return a
 			},
 			msg: func() *nats.Msg {
-				ctrlPub, _, err := ed25519.GenerateKey(rand.Reader)
+				ctrlPub, _, err := pki.GenerateKey()
 				suite.Require().NoError(err)
 				resp := pki.EnrollmentResponse{
 					Accepted:            true,

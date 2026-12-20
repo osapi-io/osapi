@@ -10,9 +10,9 @@
 package mocks
 
 import (
-	ed25519 "crypto/ed25519"
 	reflect "reflect"
 
+	pki "github.com/osapi-io/osapi/internal/pki"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -41,10 +41,10 @@ func (m *MockPKISigner) EXPECT() *MockPKISignerMockRecorder {
 }
 
 // ControllerPublicKey mocks base method.
-func (m *MockPKISigner) ControllerPublicKey() ed25519.PublicKey {
+func (m *MockPKISigner) ControllerPublicKey() pki.PublicKey {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ControllerPublicKey")
-	ret0, _ := ret[0].(ed25519.PublicKey)
+	ret0, _ := ret[0].(pki.PublicKey)
 	return ret0
 }
 
@@ -83,10 +83,10 @@ func (mr *MockPKISignerMockRecorder) Sign(data any) *gomock.Call {
 }
 
 // StoredRecordKeys mocks base method.
-func (m *MockPKISigner) StoredRecordKeys() []ed25519.PublicKey {
+func (m *MockPKISigner) StoredRecordKeys() []pki.PublicKey {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "StoredRecordKeys")
-	ret0, _ := ret[0].([]ed25519.PublicKey)
+	ret0, _ := ret[0].([]pki.PublicKey)
 	return ret0
 }
 

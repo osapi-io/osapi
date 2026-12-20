@@ -20,15 +20,33 @@
 
 package pkikey
 
+import "github.com/osapi-io/osapi/internal/pki"
+
+// sampleEncryptionKey is the public encryption key of the samples: of the
+// hybrid suite, from the seed 0, 1, ..., 31.
+var sampleEncryptionKey = func() string {
+	seed := make(pki.EncryptionKey, 33)
+	seed[0] = 1
+	for i := range 32 {
+		seed[i+1] = byte(i)
+	}
+	//nolint:errcheck // a seed of the size of its suite opens
+	pub, _ := seed.Public()
+
+	return pub
+}()
+
 var (
 	sampleController = Key{
 		Name: controllerName, Kind: KindSigning, Component: componentController, State: StateOK,
-		File: "/var/lib/osapi/controller/pki/controller.key", Algorithm: algEd25519, Approved: true,
+		File: "/var/lib/osapi/controller/pki/controller.skey", Algorithm: "Ed25519 and ML-DSA-65",
+		Approved:    true,
 		Fingerprint: "SHA256:9c1f2e3d4b5a69788796a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4",
 	}
 	sampleAgent = Key{
 		Name: agentName, Kind: KindSigning, Component: componentAgent, State: StateOK,
-		File: "/var/lib/osapi/agent/pki/agent.key", Algorithm: algEd25519, Approved: true,
+		File: "/var/lib/osapi/agent/pki/agent.skey", Algorithm: "Ed25519 and ML-DSA-65",
+		Approved:    true,
 		Fingerprint: "SHA256:4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b",
 		MachineID:   "d530664edc1c431eb5ef1e9dfd6617a5",
 		Admit: "osapi client admission admit --machine-id d530664edc1c431eb5ef1e9dfd6617a5 " +
@@ -62,10 +80,10 @@ var (
 			Kind:      KindEncryption,
 			Component: componentAgent,
 			State:     StateOK,
-			File:      "/var/lib/osapi/agent/pki/agent.ekey",
-			Algorithm: "ECDH P-256",
+			File:      "/var/lib/osapi/agent/pki/agent.kkey",
+			Algorithm: "HPKE MLKEM768-P256, then AES-256-GCM",
 			Approved:  true,
-			PublicKey: "BH0Fq2u2_BBIGuYw6KRZYg4I1pT5DACIZUCrhDK5Y7Phpl1MRex_y4Y60InurvbYIiZDQ2MHIcmOXF8SfLlA5fs",
+			PublicKey: sampleEncryptionKey,
 		},
 		sampleJetStream,
 		sampleVault,

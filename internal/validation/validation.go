@@ -23,6 +23,7 @@ package validation
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -559,6 +560,10 @@ func init() {
 	rule.Register("cert_fingerprint", rule.Pattern(certFingerprintPattern.String()))
 	rule.Register("account_name", rule.Pattern(accountNamePattern.String()))
 	rule.Register("calendar", rule.Pattern(CalendarPattern.String()))
+	for _, tag := range []string{tagSuiteSigningKey, tagSuiteEncryptionKey, tagSuiteSignature} {
+		rule.Register(tag, rule.Describe("It starts with the ID of a suite of the suite table, "+
+			"and has the size of a key or a signature of that suite."))
+	}
 	rule.Register("suite", rule.Describe("It names a suite of the suite table: "+
 		strings.Join(pki.SuiteNames(), ", ")+"."))
 	// The limit of jsonmax is in the doc of the field.
@@ -601,6 +606,22 @@ func init() {
 	// Problem of the type, such as cluster.Hosts, says what is.
 	register(instance.RegisterValidation("no_problem", func(fl validator.FieldLevel) bool {
 		return problemOf(fl.Field().Interface()) == ""
+	}))
+
+	// suite_signing_key, suite_encryption_key and suite_signature accept a
+	// public signing key and a signature in base64, and a public encryption
+	// key in base64url, of a suite of the suite table, with the size of its
+	// suite. Each reads the suite ID first.
+	register(instance.RegisterValidation(tagSuiteSigningKey, func(fl validator.FieldLevel) bool {
+		return suiteProblem(tagSuiteSigningKey, fl.Field().String()) == nil
+	}))
+	register(
+		instance.RegisterValidation(tagSuiteEncryptionKey, func(fl validator.FieldLevel) bool {
+			return suiteProblem(tagSuiteEncryptionKey, fl.Field().String()) == nil
+		}),
+	)
+	register(instance.RegisterValidation(tagSuiteSignature, func(fl validator.FieldLevel) bool {
+		return suiteProblem(tagSuiteSignature, fl.Field().String()) == nil
 	}))
 
 	// suite accepts the name of a suite of the suite table.
@@ -828,11 +849,57 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	"no_problem": func(_ context.Context, fe validator.FieldError) string {
 		return problemOf(fe.Value())
 	},
+	tagSuiteSigningKey: func(_ context.Context, fe validator.FieldError) string {
+		return suiteHint(fe)
+	},
+	tagSuiteEncryptionKey: func(_ context.Context, fe validator.FieldError) string {
+		return suiteHint(fe)
+	},
+	tagSuiteSignature: func(_ context.Context, fe validator.FieldError) string {
+		return suiteHint(fe)
+	},
 	"suite": func(_ context.Context, fe validator.FieldError) string {
 		_, err := pki.SuiteByName(fmt.Sprint(fe.Value()))
 
 		return err.Error()
 	},
+}
+
+// The rules of a key or a signature of a suite of the suite table.
+const (
+	tagSuiteSigningKey    = "suite_signing_key"
+	tagSuiteEncryptionKey = "suite_encryption_key"
+	tagSuiteSignature     = "suite_signature"
+)
+
+// suiteProblem is why value, of the field with the rule tag, is not a key or
+// a signature of a suite of the suite table, or nil.
+func suiteProblem(
+	tag string,
+	value string,
+) error {
+	if tag == tagSuiteEncryptionKey {
+		_, _, err := pki.ParseEncryptionKey(value)
+
+		return err
+	}
+	raw, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		return errors.New("it is not base64")
+	}
+	if tag == tagSuiteSigningKey {
+		return pki.CheckPublicKey(raw)
+	}
+
+	return pki.CheckSignature(raw)
+}
+
+// suiteHint is the hint of a suite_ rule: why the value breaks it. The rule
+// failed, so suiteProblem finds a problem.
+func suiteHint(
+	fe validator.FieldError,
+) string {
+	return suiteProblem(fe.Tag(), fmt.Sprint(fe.Value())).Error()
 }
 
 // Struct validates a struct and returns the error message and false if
