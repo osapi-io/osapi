@@ -76,6 +76,26 @@ func (s *ValidatePublicTestSuite) TestModes() {
 	}
 }
 
+func (s *ValidatePublicTestSuite) TestProcesses() {
+	tests := []struct {
+		name string
+		want []reconciler.Process
+	}{
+		{
+			name: "when it is read, it is each process that runs a reconciler",
+			want: []reconciler.Process{
+				reconciler.ProcessController, reconciler.ProcessAgent, reconciler.ProcessNATS,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, reconciler.Processes())
+		})
+	}
+}
+
 func (s *ValidatePublicTestSuite) TestValidate() {
 	valid := func(opts ...reconciler.Option) *reconciler.Definition {
 		return reconciler.Define("web", "Does a thing.", handle,
@@ -132,6 +152,38 @@ func (s *ValidatePublicTestSuite) TestValidate() {
 			wantRules: nil,
 		},
 		{
+			name: "when the only source is a Once, it has no problem",
+			def: reconciler.Define("web", "Does a thing.", handle,
+				reconciler.Kind("Web"), reconciler.Once(), reconciler.Resync(0)),
+		},
+		{
+			name: "when it runs in an agent or in NATS in mode each, it has no problem",
+			def:  valid(reconciler.InAgent(), reconciler.Each(), reconciler.Deadline(time.Second)),
+		},
+		{
+			name:      "when a reconciler of an agent has mode leader, it is the process rule",
+			def:       valid(reconciler.InAgent()),
+			wantRules: []string{reconciler.RuleProcess},
+		},
+		{
+			name: "when a reconciler of NATS has a permission, it is the process rule",
+			def: valid(reconciler.InNATS(), reconciler.Each(),
+				reconciler.Allows(types.Permission("hostname:write"))),
+			wantRules: []string{reconciler.RuleProcess},
+		},
+		{
+			name: "when no process has the name, it is the process rule",
+			def: valid(func(d *reconciler.Definition) {
+				d.Process = reconciler.Process("ui")
+			}),
+			wantRules: []string{reconciler.RuleProcess},
+		},
+		{
+			name:      "when the deadline is under one second, it is the deadline rule",
+			def:       valid(reconciler.Deadline(time.Millisecond)),
+			wantRules: []string{reconciler.RuleDeadline},
+		},
+		{
 			name: "when a permission is not resource:verb, it is the allows rule",
 			def: valid(reconciler.Allows(
 				types.Permission("hostname:write"),
@@ -173,9 +225,11 @@ func (s *ValidatePublicTestSuite) TestChecks() {
 				reconciler.RuleSource,
 				reconciler.RuleBucket,
 				reconciler.RuleEvery,
+				reconciler.RuleProcess,
 				reconciler.RuleMode,
 				reconciler.RuleWorkers,
 				reconciler.RuleResync,
+				reconciler.RuleDeadline,
 				reconciler.RuleAllows,
 				reconciler.RuleDuplicate,
 			},

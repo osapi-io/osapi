@@ -45,7 +45,8 @@ func handle(context.Context, struct{}, reconciler.Request) (reconciler.Result, e
 	return reconciler.Result{}, nil
 }
 
-// defs are a reconciler that watches, and one with an Every and Allows.
+// defs are a reconciler that watches, one with an Every and Allows, and one
+// of an agent.
 var defs = []*reconciler.Definition{
 	reconciler.Define("hostname", "Renames each record.", handle,
 		reconciler.Kind("AgentHostname"), reconciler.Watch(reconciler.BucketRegistry, "agents.>"),
@@ -53,6 +54,9 @@ var defs = []*reconciler.Definition{
 	reconciler.Define("stale", "Deletes each old machine.", handle,
 		reconciler.Kind("Stale"), reconciler.Every(time.Minute), reconciler.Each(),
 		reconciler.Allows(types.Permission("agent:write"))),
+	reconciler.Define("agent-facts", "Reports the facts.", handle,
+		reconciler.Kind("Facts"), reconciler.Once(), reconciler.InAgent(), reconciler.Each(),
+		reconciler.Resync(0), reconciler.Deadline(time.Minute), reconciler.NoPause()),
 }
 
 // deps are the deps of the commands, with problems for each reconciler.
@@ -88,10 +92,18 @@ func (s *MethodsPublicTestSuite) TestList() {
 				{
 					Name:    "hostname",
 					Kind:    "AgentHostname",
+					Process: "controller",
 					Mode:    "leader",
 					Sources: []string{"watch registry agents.>", "watch cluster spec mapped"},
 				},
-				{Name: "stale", Kind: "Stale", Mode: "each", Sources: []string{"every 1m0s"}},
+				{
+					Name: "stale", Kind: "Stale", Process: "controller", Mode: "each",
+					Sources: []string{"every 1m0s"},
+				},
+				{
+					Name: "agent-facts", Kind: "Facts", Process: "agent", Mode: "each",
+					Sources: []string{"once at the start"},
+				},
 			},
 		},
 	}
@@ -121,9 +133,26 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			name: "when the reconciler is there, it is its definition",
 			in:   "stale",
 			want: reconcilerdsl.GetOutput{
-				Name: "stale", Does: "Deletes each old machine.", Kind: "Stale", Mode: "each",
-				Workers: 1, Resync: "10m0s", Sources: []string{"every 1m0s"},
-				Allows: []string{"agent:write"}, Principal: "reconciler:stale",
+				Name:      "stale",
+				Does:      "Deletes each old machine.",
+				Kind:      "Stale",
+				Process:   "controller",
+				Mode:      "each",
+				Workers:   1,
+				Resync:    "10m0s",
+				Sources:   []string{"every 1m0s"},
+				Allows:    []string{"agent:write"},
+				Principal: "reconciler:stale",
+			},
+		},
+		{
+			name: "when the reconciler is of an agent, it has its process and its deadline",
+			in:   "agent-facts",
+			want: reconcilerdsl.GetOutput{
+				Name: "agent-facts", Does: "Reports the facts.", Kind: "Facts",
+				Process: "agent", Mode: "each", Workers: 1, Resync: "0s", Deadline: "1m0s",
+				NoPause: true, Sources: []string{"once at the start"},
+				Allows: []string{}, Principal: "reconciler:agent-facts",
 			},
 		},
 		{
@@ -248,7 +277,7 @@ func (s *MethodsPublicTestSuite) TestValidate() {
 			got, err := reconcilerdsl.Validate(context.Background(), deps(tc.problems, ""),
 				reconcilerdsl.ValidateInput{})
 
-			s.Equal(2, got.Reconcilers)
+			s.Equal(len(defs), got.Reconcilers)
 			s.Equal(tc.wantValid, got.Valid)
 			if tc.wantValid {
 				s.NoError(err)

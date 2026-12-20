@@ -47,6 +47,14 @@ var (
 	// ErrPending is a fix that an agent confirms later. The key runs again
 	// until the pending confirm finishes.
 	ErrPending = errors.New("the fix is pending")
+	// ErrDeadline is a run of a handler that took longer than the Deadline
+	// of its reconciler.
+	ErrDeadline = errors.New("the run passed its deadline")
+	// ErrOtherProcess is a control of a reconciler that an agent or the NATS
+	// server runs: only a reconciler of the controller has one.
+	ErrOtherProcess = errors.New("the reconciler does not run in the controller")
+	// ErrNoPause is a pause of a reconciler that has NoPause.
+	ErrNoPause = errors.New("the reconciler does not pause")
 	// ErrNotAllowed is a fix whose permission the reconciler does not have.
 	ErrNotAllowed = errors.New("the reconciler does not have the permission")
 )

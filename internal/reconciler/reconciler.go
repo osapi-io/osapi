@@ -18,12 +18,12 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package reconciler is the framework of the controller's reconcilers. A
-// reconciler makes the observed state of osapi equal to a desired state: it
+// Package reconciler is the framework of the reconcilers of the controller,
+// of an agent and of the NATS server. A reconciler makes the observed state of osapi equal to a desired state: it
 // gets a key from its queue, reads the two states again, and fixes the
 // difference. The framework gives each reconciler a queue, retry with a
-// backoff, a resync, a lease so that one controller runs it, a status, and
-// a pause. specs: components/osapi/reconcilers.md.
+// backoff, a deadline, a resync, a lease so that one controller runs it, a
+// status, and a pause. specs: components/osapi/reconcilers.md.
 package reconciler
 
 import (
@@ -44,6 +44,7 @@ const (
 	DefaultWorkers = 1
 	minEvery       = time.Second
 	minResync      = time.Minute
+	minDeadline    = time.Second
 )
 
 // Handler reconciles one key with the deps of its reconciler.
@@ -59,12 +60,20 @@ type Definition struct {
 	Kind string
 	// Sources put keys in its queue.
 	Sources []Source
-	// Mode is where it runs: ModeLeader or ModeEach.
+	// Process is the process that runs it: ProcessController, ProcessAgent
+	// or ProcessNATS.
+	Process Process
+	// Mode is which controllers run it: ModeLeader or ModeEach.
 	Mode Mode
 	// Workers is how many keys it reconciles at the same time.
 	Workers int
 	// Resync puts each key that it saw in the queue again at this interval.
 	Resync time.Duration
+	// Deadline is how long one run of its handler can take, or 0 for no
+	// deadline.
+	Deadline time.Duration
+	// NoPause is a reconciler that a person cannot pause.
+	NoPause bool
 	// Allows are the permissions of its principal, reconciler:<name>, for
 	// reconciler.Fix.
 	Allows []types.Permission
@@ -89,6 +98,7 @@ func Define[D any](
 	d := &Definition{
 		Name:     name,
 		Does:     does,
+		Process:  ProcessController,
 		Mode:     ModeLeader,
 		Workers:  DefaultWorkers,
 		Resync:   DefaultResync,
@@ -151,8 +161,17 @@ func Every(
 	}
 }
 
+// Once puts the key Tick in the queue one time, at the start, for a
+// reconciler whose handler asks for each later run with RequeueAfter, such as
+// at an interval that the config can change while the process runs.
+func Once() Option {
+	return func(d *Definition) {
+		d.Sources = append(d.Sources, Source{Once: true})
+	}
+}
+
 // Resync puts each key that the reconciler saw in the queue again at
-// interval, so that a missed event does not stay missed.
+// interval, so that a missed event does not stay missed. Zero is no resync.
 func Resync(
 	interval time.Duration,
 ) Option {
@@ -163,6 +182,34 @@ func Resync(
 // holds its lease: for a cache that each process keeps in memory.
 func Each() Option {
 	return func(d *Definition) { d.Mode = ModeEach }
+}
+
+// InAgent runs the reconciler in each agent, not in the controller. It has
+// Each too, and no Allows: an agent holds no lease and runs no Fix. Its status
+// is in the registration of the agent.
+func InAgent() Option {
+	return func(d *Definition) { d.Process = ProcessAgent }
+}
+
+// InNATS runs the reconciler in the NATS server, not in the controller, with
+// the rules of InAgent.
+func InNATS() Option {
+	return func(d *Definition) { d.Process = ProcessNATS }
+}
+
+// Deadline is how long one run of the handler can take. The ctx of the
+// handler ends then, and the run is an error, also when the handler does not
+// return.
+func Deadline(
+	limit time.Duration,
+) Option {
+	return func(d *Definition) { d.Deadline = limit }
+}
+
+// NoPause is a reconciler that a person cannot pause, such as a heartbeat:
+// the process does not work without it.
+func NoPause() Option {
+	return func(d *Definition) { d.NoPause = true }
 }
 
 // Workers is how many keys the reconciler reconciles at the same time. A

@@ -26,9 +26,9 @@ The command prints:
 $ osapi dsl reconciler spec get
 [1;38;2;0;213;255mDefinition:[0m
   [1mRegister(Define[Deps](name, does, handler, options...))[0m
-    Declares a reconciler: a loop of the controller that makes the observed
-    state of osapi equal to a desired state. The name is the reconciler's,
-    as `osapi client reconciler` names it. does is one sentence. The handler
+    Declares a reconciler: a loop of osapi that makes the observed state of
+    osapi equal to a desired state. The name is the reconciler's, as `osapi
+    client reconciler` names it. does is one sentence. The handler
     reconciles one key with the Deps of the reconciler.
     [38;2;138;138;138mUse: One time, in <name>.go under internal/reconcilers/<name>: var[0m
     [38;2;138;138;138mReconciler = reconciler.Register(reconciler.Define(...)). Add its import[0m
@@ -36,10 +36,12 @@ $ osapi dsl reconciler spec get
 
   [1mProvide[Deps](def, func() Deps)[0m
     Gives the reconciler its Deps, such as the job client or a store. The
-    controller calls it before the manager starts, and the manager refuses a
-    reconciler with no Deps. A Deps of the wrong type is ErrDeps.
-    [38;2;138;138;138mUse: In the controller, in internal/controller/reconcilers.go, for each[0m
-    [38;2;138;138;138mreconciler.[0m
+    process of the reconciler calls it before the manager starts, and the
+    manager refuses a reconciler with no Deps. A Deps of the wrong type is
+    ErrDeps.
+    [38;2;138;138;138mUse: For each reconciler, in the package of its process:[0m
+    [38;2;138;138;138minternal/controller/reconcilers.go, internal/agent/loops.go or[0m
+    [38;2;138;138;138minternal/bus/server/loops.go.[0m
 ```
 
 With `--json`, the command prints:
@@ -54,14 +56,14 @@ With `--json`, the command prints:
         {
           "kind": "definition",
           "name": "Register(Define[Deps](name, does, handler, options...))",
-          "does": "Declares a reconciler: a loop of the controller that makes the observed state of osapi equal to a desired state. The name is the reconciler's, as `osapi client reconciler` names it. does is one sentence. The handler reconciles one key with the Deps of the reconciler.",
+          "does": "Declares a reconciler: a loop of osapi that makes the observed state of osapi equal to a desired state. The name is the reconciler's, as `osapi client reconciler` names it. does is one sentence. The handler reconciles one key with the Deps of the reconciler.",
           "when": "One time, in \u003cname\u003e.go under internal/reconcilers/\u003cname\u003e: var Reconciler = reconciler.Register(reconciler.Define(...)). Add its import to internal/reconcilers/all."
         },
         {
           "kind": "definition",
           "name": "Provide[Deps](def, func() Deps)",
-          "does": "Gives the reconciler its Deps, such as the job client or a store. The controller calls it before the manager starts, and the manager refuses a reconciler with no Deps. A Deps of the wrong type is ErrDeps.",
-          "when": "In the controller, in internal/controller/reconcilers.go, for each reconciler."
+          "does": "Gives the reconciler its Deps, such as the job client or a store. The process of the reconciler calls it before the manager starts, and the manager refuses a reconciler with no Deps. A Deps of the wrong type is ErrDeps.",
+          "when": "For each reconciler, in the package of its process: internal/controller/reconcilers.go, internal/agent/loops.go or internal/bus/server/loops.go."
         }
       ]
     }

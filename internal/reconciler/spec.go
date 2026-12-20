@@ -48,14 +48,14 @@ var Spec = guide.Spec{
 		{
 			Kind: KindDefinition,
 			Name: "Register(Define[Deps](name, does, handler, options...))",
-			Does: "Declares a reconciler: a loop of the controller that makes the observed state of osapi equal to a desired state. The name is the reconciler's, as `osapi client reconciler` names it. does is one sentence. The handler reconciles one key with the Deps of the reconciler.",
+			Does: "Declares a reconciler: a loop of osapi that makes the observed state of osapi equal to a desired state. The name is the reconciler's, as `osapi client reconciler` names it. does is one sentence. The handler reconciles one key with the Deps of the reconciler.",
 			When: "One time, in <name>.go under internal/reconcilers/<name>: var Reconciler = reconciler.Register(reconciler.Define(...)). Add its import to internal/reconcilers/all.",
 		},
 		{
 			Kind: KindDefinition,
 			Name: "Provide[Deps](def, func() Deps)",
-			Does: "Gives the reconciler its Deps, such as the job client or a store. The controller calls it before the manager starts, and the manager refuses a reconciler with no Deps. A Deps of the wrong type is ErrDeps.",
-			When: "In the controller, in internal/controller/reconcilers.go, for each reconciler.",
+			Does: "Gives the reconciler its Deps, such as the job client or a store. The process of the reconciler calls it before the manager starts, and the manager refuses a reconciler with no Deps. A Deps of the wrong type is ErrDeps.",
+			When: "For each reconciler, in the package of its process: internal/controller/reconcilers.go, internal/agent/loops.go or internal/bus/server/loops.go.",
 		},
 		{
 			Kind: KindOption,
@@ -83,6 +83,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindOption,
+			Name: "Once()",
+			Does: "Puts the key Tick in the queue one time, at the start. The handler asks for each later run with Result{RequeueAfter: d}.",
+			When: "For an interval that can change while the process runs, such as the interval of the facts: Every is fixed in the definition. Use it with Resync(0).",
+		},
+		{
+			Kind: KindOption,
 			Name: "Resync(interval)",
 			Does: "Puts each key that the sources saw in the queue again at the interval, so that a missed event does not stay missed. The default is ten minutes. Zero is no resync.",
 			When: "When a state can change with no event in a bucket, such as a state on a host.",
@@ -92,6 +98,30 @@ var Spec = guide.Spec{
 			Name: "Each()",
 			Does: "Runs the reconciler in each controller. The default, leader, runs it only in the controller that holds its lease.",
 			When: "For a cache that each controller keeps in memory, such as the keys of the agents. Not for a fix on a host: two controllers would run it two times.",
+		},
+		{
+			Kind: KindOption,
+			Name: "InAgent()",
+			Does: "Runs the reconciler in each agent. The default process is the controller. A reconciler of an agent has Each() and no Allows, because an agent holds no lease, runs no Fix and never uses the reconcile bucket. Its status is in the list loops of the registration of the agent.",
+			When: "For a loop that keeps a state of an agent, such as its registration or its facts.",
+		},
+		{
+			Kind: KindOption,
+			Name: "InNATS()",
+			Does: "Runs the reconciler in the NATS server, with the rules of InAgent.",
+			When: "For a loop that keeps a state of the NATS server, such as the key of the controller that it trusts.",
+		},
+		{
+			Kind: KindOption,
+			Name: "Deadline(limit)",
+			Does: "Ends the ctx of the handler after the limit. The run is then an error with the backoff, also when the handler does not return: from the deadline, the status has an error with the start of the run. The default is no deadline.",
+			When: "In each reconciler that runs on a clock. A run that does not return stops its loop, because a tick only marks the key to run again. Work that outlives a run does not use the ctx of the handler.",
+		},
+		{
+			Kind: KindOption,
+			Name: "NoPause()",
+			Does: "Refuses a pause: `osapi client reconciler pause` answers 400.",
+			When: "For a loop that the process does not work without, such as a heartbeat or a request handler.",
 		},
 		{
 			Kind: KindOption,
@@ -132,8 +162,8 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHandler,
 			Name: "Tick",
-			Does: "The key that an Every source puts in the queue.",
-			When: "In the handler of a reconciler with an Every source.",
+			Does: "The key that an Every or a Once source puts in the queue. Every puts it there also while the key waits for its backoff, so a failure does not make the next run late.",
+			When: "In the handler of a reconciler with an Every or a Once source.",
 		},
 		{
 			Kind: KindFix,
@@ -146,6 +176,18 @@ var Spec = guide.Spec{
 			Name: "lease, status and control",
 			Does: "The manager keeps each lease, status, result and control in the reconcile bucket, which only the controller role writes. The holder of a lease renews it each five seconds. Another controller takes it when it does not change for fifteen seconds of its own clock. A pause and a run are keys that each controller watches, so a pause holds after a restart. A reconciler in mode each has a status and results for each controller, under its host. A status that the NATS server stored more than fifteen seconds before the newest status is of a controller that stopped. List and get do not show that status or its results. The times are from the server, so the clocks of the controllers are not important.",
 			When: "`osapi client reconciler list`, `get`, `pause`, `resume` and `run` read and change them.",
+		},
+		{
+			Kind: KindRun,
+			Name: "Manager.Wake(ctx, name)",
+			Does: "Puts the key Tick of a reconciler of the same process in its queue, and returns when a run that started after the call ends, or when ctx ends.",
+			When: "For a new value that does not wait for the interval, such as a new hostname that the registration of the agent must show.",
+		},
+		{
+			Kind: KindRun,
+			Name: "Manager.Stop(ctx)",
+			Does: "Ends the ctx of each reconcile, and waits for the reconciles that run, at most five seconds.",
+			When: "First when a process stops: before it deletes its registration, so that no late heartbeat writes it again, and before it closes its connection to NATS.",
 		},
 		{
 			Kind: KindCheck,

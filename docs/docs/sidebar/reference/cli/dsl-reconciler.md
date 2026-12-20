@@ -6,15 +6,15 @@ title: osapi dsl reconciler
 
 # osapi dsl reconciler
 
-List, describe and validate the controller's reconcilers, and print their DSL.
+List, describe and validate the reconcilers of osapi, and print their DSL.
 `osapi dsl command get --name dsl reconciler` shows the same.
 
 ## Group
 
-|             |                                                                               |
-| ----------- | ----------------------------------------------------------------------------- |
-| Name        | dsl reconciler                                                                |
-| Description | List, describe and validate the controller's reconcilers, and print their DSL |
+|             |                                                                           |
+| ----------- | ------------------------------------------------------------------------- |
+| Name        | dsl reconciler                                                            |
+| Description | List, describe and validate the reconcilers of osapi, and print their DSL |
 
 ## [osapi dsl reconciler list](../../usage/cli/dsl/reconciler/list.md)
 

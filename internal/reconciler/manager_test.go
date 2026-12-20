@@ -49,7 +49,10 @@ func runnerOf(
 
 			return Result{}, nil
 		})
-	m := &Manager{cfg: Config{Log: slog.New(slog.DiscardHandler)}, now: time.Now}
+	m := &Manager{
+		cfg: Config{Process: ProcessController, Log: slog.New(slog.DiscardHandler)},
+		now: time.Now,
+	}
 
 	return &runner{
 		m: m, def: d, deps: struct{}{}, gate: closed(),
@@ -318,8 +321,11 @@ func (s *ManagerTestSuite) TestReconcile() {
 				Every(time.Hour),
 			)
 			m := &Manager{cfg: Config{
-				KV: kv, Bucket: "reconcile", Buckets: map[Bucket]string{BucketRegistry: "registry"},
-				Log: slog.New(slog.DiscardHandler),
+				Process: ProcessController,
+				KV:      kv,
+				Bucket:  "reconcile",
+				Buckets: map[Bucket]string{BucketRegistry: "registry"},
+				Log:     slog.New(slog.DiscardHandler),
 			}, now: time.Now}
 			r := &runner{
 				m: m, def: d, deps: struct{}{}, gate: closed(),

@@ -22,21 +22,26 @@ package reconcilerdsl
 
 import "github.com/osapi-io/osapi/internal/reconciler"
 
+// sampleKind is the kind of the hostname reconciler.
+const sampleKind = "AgentHostname"
+
 // The sample answers of the examples, which the docs page of each command
 // shows as the CLI prints them.
 var (
 	sampleList = ListOutput{Items: []Summary{{
 		Name:    "hostname",
-		Kind:    "AgentHostname",
-		Mode:    "leader",
+		Kind:    sampleKind,
+		Process: string(reconciler.ProcessController),
+		Mode:    string(reconciler.ModeLeader),
 		Sources: []string{"watch registry agents.>"},
 	}}}
 
 	sampleGet = GetOutput{
 		Name:      "hostname",
 		Does:      "Renames the record of each admitted machine to the hostname that its signed registration reports.",
-		Kind:      "AgentHostname",
-		Mode:      "leader",
+		Kind:      sampleKind,
+		Process:   string(reconciler.ProcessController),
+		Mode:      string(reconciler.ModeLeader),
 		Workers:   1,
 		Resync:    "10m0s",
 		Sources:   []string{"watch registry agents.>"},

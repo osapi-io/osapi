@@ -141,13 +141,14 @@ func (r *runner) follow(
 }
 
 // setPaused pauses or resumes the workers. A paused reconciler keeps its
-// queue, and its sources still add to it.
+// queue, and its sources still add to it. A reconciler with NoPause runs,
+// also when the bucket has a pause of it.
 func (r *runner) setPaused(
 	paused bool,
 ) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if paused == r.paused {
+	if r.def.NoPause || paused == r.paused {
 		return
 	}
 	r.paused = paused
@@ -254,7 +255,9 @@ func (m *Manager) Get(
 	return out, nil
 }
 
-// Pause pauses the reconciler name in each controller, or resumes it.
+// Pause pauses the reconciler name in each controller, or resumes it. A
+// pause of a reconciler with NoPause is ErrNoPause, and a reconciler of an
+// agent or of NATS is ErrOtherProcess.
 func (m *Manager) Pause(
 	ctx context.Context,
 	name string,
@@ -264,9 +267,12 @@ func (m *Manager) Pause(
 		attribute.String("osapi.reconciler.name", name),
 		attribute.Bool("osapi.reconciler.paused", paused))
 	defer func() { err = opspan.End(span, err) }()
-	d, err := m.lookup(name)
+	d, err := m.controlled(name)
 	if err != nil {
 		return err
+	}
+	if paused && d.NoPause {
+		return fmt.Errorf("%w: %s", ErrNoPause, name)
 	}
 	//nolint:errcheck // a struct of a bool always marshals
 	data, _ := json.Marshal(control{Paused: paused})
@@ -283,7 +289,8 @@ func (m *Manager) Pause(
 }
 
 // Run puts key in the queue of the reconciler name now, or each key that
-// it saw when key is empty. The controller that runs it does it.
+// it saw when key is empty. The controller that runs it does it. A
+// reconciler of an agent or of NATS is ErrOtherProcess.
 func (m *Manager) Run(
 	ctx context.Context,
 	name string,
@@ -293,7 +300,7 @@ func (m *Manager) Run(
 		attribute.String("osapi.reconciler.name", name),
 		attribute.String("osapi.reconciler.key", key))
 	defer func() { err = opspan.End(span, err) }()
-	d, err := m.lookup(name)
+	d, err := m.controlled(name)
 	if err != nil {
 		return err
 	}
@@ -319,13 +326,25 @@ func (m *Manager) lookup(
 	return nil, fmt.Errorf("%w: %q", ErrNoReconciler, name)
 }
 
+// controlled is the reconciler name, when the controller runs it.
+func (m *Manager) controlled(
+	name string,
+) (*Definition, error) {
+	d, err := m.lookup(name)
+	if err == nil && d.Process != ProcessController {
+		return nil, fmt.Errorf("%w: %s runs in the process %s", ErrOtherProcess, name, d.Process)
+	}
+
+	return d, err
+}
+
 // status is the status of d: what its runner wrote, or what each
 // controller wrote in ModeEach, the pause, and the holder of its lease.
 func (m *Manager) status(
 	ctx context.Context,
 	d *Definition,
 ) (Status, error) {
-	st := Status{Name: d.Name, Kind: d.Kind, Mode: d.Mode}
+	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode}
 	if d.Mode == ModeEach {
 		each, err := m.controllers(ctx, d)
 		if err != nil {
@@ -347,7 +366,7 @@ func (m *Manager) status(
 		return Status{}, err
 	}
 	st.Paused = false
-	if entry != nil {
+	if entry != nil && !d.NoPause {
 		var c control
 		//nolint:errcheck // a value that does not parse is not paused
 		_ = json.Unmarshal(entry.Value(), &c)
