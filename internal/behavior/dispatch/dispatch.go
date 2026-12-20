@@ -33,6 +33,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -173,13 +174,13 @@ func Run[Out any](
 		case errors.Is(err, job.ErrStoreFull):
 			return out, job.ErrStoreFull
 		case errors.Is(err, job.ErrNotFound):
-			return out, fmt.Errorf("%w: %s", behavior.ErrNotFound, err)
+			return out, refuse(behavior.ErrNotFound, err)
 		case errors.Is(err, job.ErrNotManaged):
-			return out, fmt.Errorf("%w: %s", behavior.ErrNotManaged, err)
+			return out, refuse(behavior.ErrNotManaged, err)
 		case errors.Is(err, job.ErrNotInstalled):
-			return out, fmt.Errorf("%w: %s", behavior.ErrNotInstalled, err)
+			return out, refuse(behavior.ErrNotInstalled, err)
 		case errors.Is(err, job.ErrInvalid):
-			return out, fmt.Errorf("%w: %s", ErrInvalid, err)
+			return out, refuse(ErrInvalid, err)
 		case errors.As(err, &failed):
 			// The job ran and the provider refused it: the host's row
 			// says why, as a broadcast's does.
@@ -208,6 +209,36 @@ func Run[Out any](
 	}
 
 	return out, nil
+}
+
+// refusal is the error of a host that refused the call: errors.Is finds
+// cause, and the text is message, what the host said.
+type refusal struct {
+	cause   error
+	message string
+}
+
+func (r *refusal) Error() string { return r.message }
+
+func (r *refusal) Unwrap() error { return r.cause }
+
+// refuse is the refusal of err, with the message of the host as its text.
+// The provider wraps the cause, so its words are normally in the message: they
+// are added only when they are not.
+func refuse(
+	cause error,
+	err error,
+) error {
+	message := err.Error()
+	var failed *job.ResponseError
+	if errors.As(err, &failed) {
+		message = failed.Message
+	}
+	if !strings.Contains(message, cause.Error()) {
+		return fmt.Errorf("%w: %s", cause, message)
+	}
+
+	return &refusal{cause: cause, message: message}
 }
 
 // rows turns one host's response into result rows. A failed, skipped,

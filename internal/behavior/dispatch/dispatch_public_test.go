@@ -367,9 +367,15 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			setup: func() {
 				s.jobs.EXPECT().
 					Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
-					Return("", nil, fmt.Errorf("on server1: %w", job.ErrNotFound))
+					Return("job-1", nil, job.NewResponseError(&job.Response{
+						Hostname: "server1", Status: types.AgentJobStatusFailed,
+						ErrorCode: job.ErrorCodeNotFound, Error: `key "a": not found`,
+					}))
 			},
-			wantErr: func(err error) { s.ErrorIs(err, behavior.ErrNotFound) },
+			wantErr: func(err error) {
+				s.ErrorIs(err, behavior.ErrNotFound)
+				s.EqualError(err, `key "a": not found`)
+			},
 		},
 		{
 			name:   "when osapi did not deploy it, it is ErrNotManaged",
@@ -378,9 +384,15 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			setup: func() {
 				s.jobs.EXPECT().
 					Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
-					Return("", nil, fmt.Errorf("on server1: %w", job.ErrNotManaged))
+					Return("job-1", nil, job.NewResponseError(&job.Response{
+						Hostname: "server1", Status: types.AgentJobStatusFailed,
+						ErrorCode: job.ErrorCodeNotManaged, Error: "/etc/a: not managed by osapi",
+					}))
 			},
-			wantErr: func(err error) { s.ErrorIs(err, behavior.ErrNotManaged) },
+			wantErr: func(err error) {
+				s.ErrorIs(err, behavior.ErrNotManaged)
+				s.EqualError(err, "/etc/a: not managed by osapi")
+			},
 		},
 		{
 			name:   "when the host lacks a program, it is ErrNotInstalled",
@@ -389,9 +401,15 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			setup: func() {
 				s.jobs.EXPECT().
 					Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
-					Return("", nil, fmt.Errorf("on server1: %w", job.ErrNotInstalled))
+					Return("job-1", nil, job.NewResponseError(&job.Response{
+						Hostname: "server1", Status: types.AgentJobStatusFailed,
+						ErrorCode: job.ErrorCodeNotInstalled, Error: "ufw: not installed",
+					}))
 			},
-			wantErr: func(err error) { s.ErrorIs(err, behavior.ErrNotInstalled) },
+			wantErr: func(err error) {
+				s.ErrorIs(err, behavior.ErrNotInstalled)
+				s.EqualError(err, "ufw: not installed")
+			},
 		},
 		{
 			name:   "when the host refuses the input, it is ErrInvalid",
@@ -400,9 +418,34 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			setup: func() {
 				s.jobs.EXPECT().
 					Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
-					Return("", nil, fmt.Errorf("on server1: %w", job.ErrInvalid))
+					Return("job-1", nil, job.NewResponseError(&job.Response{
+						Hostname:  "server1",
+						Status:    types.AgentJobStatusFailed,
+						ErrorCode: job.ErrorCodeInvalid,
+						Error:     "/etc/a: a directory, not a file: invalid input",
+					}))
 			},
-			wantErr: func(err error) { s.ErrorIs(err, dispatch.ErrInvalid) },
+			wantErr: func(err error) {
+				s.ErrorIs(err, dispatch.ErrInvalid)
+				s.EqualError(err, "/etc/a: a directory, not a file: invalid input")
+			},
+		},
+		{
+			name:   "when the message of the host has no words of the cause, the refusal has them",
+			method: "get",
+			target: "server1",
+			setup: func() {
+				s.jobs.EXPECT().
+					Query(gomock.Any(), "server1", job.CategoryBehavior, op+"get", kvIn{}).
+					Return("job-1", nil, job.NewResponseError(&job.Response{
+						Hostname: "server1", Status: types.AgentJobStatusFailed,
+						ErrorCode: job.ErrorCodeInvalid, Error: "/etc/a is a directory",
+					}))
+			},
+			wantErr: func(err error) {
+				s.ErrorIs(err, dispatch.ErrInvalid)
+				s.EqualError(err, "invalid input: /etc/a is a directory")
+			},
 		},
 		{
 			name:   "when the job runs and fails, the host's row says why",
