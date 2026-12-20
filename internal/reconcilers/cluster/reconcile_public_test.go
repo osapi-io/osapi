@@ -27,6 +27,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -116,12 +117,74 @@ func (s *ReconcilePublicTestSuite) online() {
 }
 
 func (s *ReconcilePublicTestSuite) TestReconcile() {
+	written := time.Date(2026, 12, 20, 12, 54, 4, 0, time.UTC)
+	// update expects install update with object and sum, from the spec that was
+	// written then.
+	update := func(object string, sum string) func() {
+		return func() {
+			sp := spec
+			sp.Written = written
+			s.spec.EXPECT().Get(gomock.Any()).Return(sp, uint64(3), nil)
+			s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
+				Return(&job.AgentInfo{Verified: true, Architecture: "x86_64"}, nil)
+			s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, install.UpdateInput{
+				Components: []install.Part{install.Agent},
+				Binary:     install.Binary,
+				Labels:     map[string]string{"group": "web"},
+				Privileged: []string{"package", "install"},
+				Managed:    true,
+				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+				Object:     object,
+				SHA256:     sum,
+			}).Return(nil)
+		}
+	}
 	tests := []struct {
-		name         string
-		key          string
+		name string
+		key  string
+		// build is the binary of the controller.
+		build        cluster.Build
 		setup        func()
 		validateFunc func(reconciler.Result, error)
 	}{
+		{
+			name: "when the controller was installed after the spec, it sends no binary of the spec",
+			key:  agentID,
+			build: cluster.Build{
+				SHA256: "c3", Installed: written.Add(time.Minute),
+			},
+			setup: update("", ""),
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{
+					Note: "no upgrade: the controller is newer than the spec",
+				}, res)
+			},
+		},
+		{
+			name: "when the spec upgraded the controller, it sends the binary to the other hosts",
+			key:  agentID,
+			build: cluster.Build{
+				SHA256: "b2", Installed: written.Add(time.Minute),
+			},
+			setup: update("osapi-0.3.0-linux-amd64", "a1"),
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Zero(res)
+			},
+		},
+		{
+			name: "when the spec came after the controller, it sends the binary of the spec",
+			key:  agentID,
+			build: cluster.Build{
+				SHA256: "c3", Installed: written.Add(-time.Minute),
+			},
+			setup: update("osapi-0.3.0-linux-amd64", "a1"),
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Zero(res)
+			},
+		},
 		{
 			name: "when the agent of the host is admitted, it runs install update with the input of the host",
 			key:  agentID,
@@ -349,8 +412,59 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			tc.validateFunc(cluster.Reconcile(context.Background(),
 				cluster.Deps{
 					Spec: s.spec, Agents: s.agents, Install: s.install, Admission: s.admission,
+					Build: tc.build,
 				},
 				reconciler.Request{Key: tc.key}))
+		})
+	}
+}
+
+func (s *ReconcilePublicTestSuite) TestBuildOf() {
+	installed := time.Date(2026, 12, 20, 12, 52, 54, 0, time.UTC)
+	tests := []struct {
+		name    string
+		path    string
+		want    cluster.Build
+		wantErr string
+	}{
+		{
+			name: "when the binary is there, it is its SHA-256 and the time of its install",
+			path: install.Binary,
+			want: cluster.Build{
+				SHA256:    "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
+				Installed: installed,
+			},
+		},
+		{
+			name:    "when the binary is not there, it is the error",
+			path:    "/gone",
+			wantErr: "read the binary of the controller",
+		},
+		{
+			name:    "when the binary cannot be read, it is the error",
+			path:    "/usr/local/bin",
+			wantErr: "read the binary of the controller",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			fs := memfs.New()
+			s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+			s.Require().NoError(fs.WriteFile(install.Binary, []byte("osapi 1.1.0"), 0o755))
+			s.Require().NoError(fs.Chtimes(install.Binary, installed, installed))
+
+			got, err := cluster.BuildOf(fs, tc.path)
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+				s.Zero(got)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want.SHA256, got.SHA256)
+			s.True(tc.want.Installed.Equal(got.Installed))
 		})
 	}
 }

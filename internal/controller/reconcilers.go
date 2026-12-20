@@ -150,7 +150,7 @@ func newReconcilers(
 		Agents: conn.Jobs, Install: cluster.Install{}, Admission: enrolled.watcher,
 	}
 	if clusterStore != nil {
-		spec.Spec = clusterStore
+		spec.Spec, spec.Build = clusterStore, runningBuild(log)
 	}
 	for d, sub := range enrolled.requests {
 		steps[d] = sub.Check

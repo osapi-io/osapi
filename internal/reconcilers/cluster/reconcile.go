@@ -22,9 +22,15 @@ package cluster
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
 	"slices"
 	"time"
+
+	"github.com/avfs/avfs"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
@@ -39,12 +45,15 @@ import (
 // of a host that leaves.
 const notAdmitted = time.Minute
 
-// The notes of a host with remove.
+// The notes of a host.
 const (
-	// NotePending is a host whose agent did not answer yet.
+	// NotePending is a host with remove whose agent did not answer yet.
 	NotePending = "pending removal"
 	// NoteRemoved is a host that osapi left: a person can delete its line.
 	NoteRemoved = "removed"
+	// NoteNewer is a host that keeps its binary, because the spec is older than
+	// this controller.
+	NoteNewer = "no upgrade: the controller is newer than the spec"
 )
 
 // Reconcile runs install update on the host of the spec whose machine ID is
@@ -81,7 +90,51 @@ func Reconcile(
 		return reconciler.Result{}, err
 	}
 
-	return reconciler.Result{}, d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+	res := reconciler.Result{}
+	if d.Build.newer(spec) {
+		spec.Binaries, res.Note = nil, NoteNewer
+	}
+
+	return res, d.Install.Update(ctx, r, r.Key, Input(spec, spec.Hosts[i], *agent))
+}
+
+// newer is whether b was installed after s was written, and s does not name it.
+// osapi cluster apply is then at work: it installs the host of the controller
+// first, and writes the spec of the new build at its end. The spec of the
+// earlier build would put back the earlier binary on each host.
+func (b Build) newer(
+	s clusterspec.Spec,
+) bool {
+	return b.Installed.After(s.Written) &&
+		!slices.ContainsFunc(s.Binaries, func(named clusterspec.Binary) bool {
+			return named.SHA256 == b.SHA256
+		})
+}
+
+// BuildOf is the binary at path of fs.
+func BuildOf(
+	fs avfs.VFS,
+	path string,
+) (Build, error) {
+	fail := func(err error) (Build, error) {
+		return Build{}, fmt.Errorf("read the binary of the controller: %w", err)
+	}
+	f, err := fs.Open(path)
+	if err != nil {
+		return fail(err)
+	}
+	//nolint:errcheck // a close of a file that was only read loses nothing
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	sum := sha256.New()
+	if err == nil {
+		_, err = io.Copy(sum, f)
+	}
+	if err != nil {
+		return fail(err)
+	}
+
+	return Build{SHA256: hex.EncodeToString(sum.Sum(nil)), Installed: info.ModTime()}, nil
 }
 
 // remove takes osapi off the host with the machine ID r.Key, with install

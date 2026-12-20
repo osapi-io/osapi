@@ -631,6 +631,7 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			s.IsType(&admission.Watcher{}, got.KeyCache.Keys)
 			s.NotNil(got.KeyCache.Audit)
 			s.Equal(tc.noSpec, got.Cluster.Spec == nil)
+			s.Equal(tc.noSpec, got.Cluster.Build == cluster.Build{})
 			s.NotNil(got.Cluster.Agents)
 			s.Equal(cluster.Install{}, got.Cluster.Install)
 			// Each request handler that the config has subscribes: its

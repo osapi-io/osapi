@@ -194,12 +194,15 @@ spec: its roles, its labels, its enabled list, and the binary of its platform.
 The agent downloads and installs that binary only when the SHA-256 of the binary
 on its host differs, also for a different build of the same version. An agent
 that ran a newer install of the spec refuses an older install or delete that
-comes late. A host runs the install only after
-`sudo osapi agent privileged enable --name install`. A host whose agent is not
-admitted waits one minute and runs again. The reconciler writes the config of
-each component of such a host from the keys of `config` in the spec. The NATS
-settings that the join wrote stay. An edit of the file goes at the next
-reconcile, so put the key in the spec.
+comes late. A controller that was installed after the spec was written, with a
+binary that the spec does not name, sends no binary: `osapi cluster apply`
+installs the controller first and writes the spec at its end. Until then, the
+note of a host is `no upgrade: the controller is newer than the spec`. A host
+runs the install only after `sudo osapi agent privileged enable --name install`.
+A host whose agent is not admitted waits one minute and runs again. The
+reconciler writes the config of each component of such a host from the keys of
+`config` in the spec. The NATS settings that the join wrote stay. An edit of the
+file goes at the next reconcile, so put the key in the spec.
 
 To take a host out of the cluster, give its line `remove: true`, and run
 `osapi cluster apply`:
