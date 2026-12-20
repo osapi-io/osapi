@@ -793,11 +793,11 @@ func NKey(
 			return Result{}, fmt.Errorf("make the nkey of %s: %w", role, err)
 		}
 		name := string(role) + ".nk"
-		seeds, err := seedsOf(map[string]nkeys.KeyPair{name: kp})
+		pub, err := publicKeys(map[string]nkeys.KeyPair{string(role): kp})
 		if err != nil {
 			return Result{}, err
 		}
-		pub, err := publicKeys(map[string]nkeys.KeyPair{string(role): kp})
+		seeds, err := seedsOf(map[string]nkeys.KeyPair{name: kp})
 		if err != nil {
 			return Result{}, err
 		}
