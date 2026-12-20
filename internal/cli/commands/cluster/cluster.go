@@ -58,7 +58,10 @@ var Group = command.Register(command.Define(
 			"build first signs the permissions of the roles of NATS again, with\n"+
 			"osapi nats auth operator update, so a new subject or bucket of the\n"+
 			"build is not refused. Then it runs osapi install --url, and makes an\n"+
-			"admin token. On each other host it\n"+
+			"admin token. A second run keeps the token of osapi.yaml in the\n"+
+			"directory of the cluster file, when it is an admin token for the URL\n"+
+			"that lives for 30 days more, and the controller accepts it. On each\n"+
+			"other host it\n"+
 			"runs osapi install --agent with a join token of one use, with the\n"+
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+

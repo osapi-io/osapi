@@ -95,8 +95,10 @@ Apply writes `osapi.yaml` in the directory of the cluster file, mode 0600, with
 the keys that the CLI needs to reach the controller. They are
 `controller.client.url`, `controller.client.tls.fingerprint` for an https URL
 ([certificates.md](certificates.md)), and
-`controller.client.security.bearer_token`, the new admin token. It keeps each
-other key and comment of a file that is there. Give the file to osapi:
+`controller.client.security.bearer_token`, the admin token. It keeps each other
+key and comment of a file that is there. A second run also keeps the token, when
+it is an admin token for the URL of the cluster file that lives for 30 days more
+and the controller accepts it. Else it makes a new one. Give the file to osapi:
 
 ```sh
 osapi -f osapi.yaml client agent list --json

@@ -44,6 +44,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
@@ -58,6 +59,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	// The groups own the defaults of the config, which config.Load checks.
@@ -84,6 +86,8 @@ type MethodsPublicTestSuite struct {
 	// sigstore signs the release, and attestations is its attestations.jsonl.
 	sigstore     *virtualSigstore
 	attestations string
+	// saved is the token that a row gives the config of the CLI.
+	saved string
 }
 
 // controllerAPI is the API of the controller of a test, over TLS and over
@@ -135,6 +139,8 @@ type controllerAPI struct {
 	// got is each request of the spec and of the object store, as its
 	// method and its kind, such as "PUT cluster".
 	got []string
+	// refused is a token that the controller does not accept.
+	refused string
 }
 
 // newControllerAPI starts the API of a test.
@@ -165,6 +171,9 @@ func newControllerAPI() *controllerAPI {
 			a.got = append(a.got, r.Method+" "+kind)
 		}
 		code := a.status[r.Method+" "+kind]
+		if a.refused != "" && r.Header.Get("Authorization") == "Bearer "+a.refused {
+			code = http.StatusUnauthorized
+		}
 		if kind == "agent" {
 			a.reads++
 			if a.reads <= a.unavailable {
@@ -347,6 +356,7 @@ func (a *controllerAPI) reset() {
 	a.specs, a.admission, a.previous = nil, map[string]types.AdmissionState{}, nil
 	a.files = map[string]string{}
 	a.got, a.late = nil, nil
+	a.refused = ""
 }
 
 func TestMethodsPublicTestSuite(t *testing.T) {
@@ -390,6 +400,7 @@ func (s *MethodsPublicTestSuite) TearDownTest() {
 
 func (s *MethodsPublicTestSuite) TearDownSubTest() {
 	slog.SetDefault(s.logger)
+	s.saved = ""
 }
 
 // clusterFile has the host of the controller and one agent with a label.
@@ -666,7 +677,7 @@ func (s *MethodsPublicTestSuite) deps(
 		},
 		// The API of the test answers in the place of the URL of the file.
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
-			s.Equal(adminToken, token)
+			s.Contains([]string{adminToken, s.saved}, token)
 			srv := s.api.tls
 			if strings.HasPrefix(url, "http://") {
 				srv = s.api.plain
@@ -730,6 +741,32 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		return map[string]*fakeHost{
 			"192.0.2.11": {answers: map[string]sshexec.Result{"uname -sm": arm}},
 		}
+	}
+	// saved gives the run a config of the CLI for url, with a token that has
+	// claims and lives for life more.
+	saved := func(
+		url string,
+		life time.Duration,
+		claims authtoken.CustomClaims,
+	) func(d *cluster.Deps) {
+		return func(d *cluster.Deps) {
+			claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(life))
+			var err error
+			s.saved, err = jwt.NewWithClaims(jwt.SigningMethodHS256, claims).
+				SignedString([]byte("key"))
+			s.Require().NoError(err)
+			s.Require().
+				NoError(d.FS.WriteFile(cliConfig, []byte("controller:\n  client:\n    url: "+
+					url+"\n    security: {bearer_token: "+s.saved+"}\n"), 0o600))
+		}
+	}
+	const life = 40 * 24 * time.Hour
+	admin := authtoken.CustomClaims{Roles: []types.Role{types.RoleAdmin}}
+	// made checks that the run made a new token on the host of the controller.
+	made := func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+		s.Require().NoError(err)
+		s.Equal(adminToken, out.Token)
+		s.Contains(strings.Join(hosts["192.0.2.10"].got, "\n"), "token generate")
 	}
 	// attested gives the release the attestations that lines makes.
 	attested := func(lines ...attestation) func(d *cluster.Deps) {
@@ -2665,6 +2702,90 @@ telemetry:
 			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
 				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when the controller accepts the token of the config of the CLI, the run makes none",
+			edit: func(d *cluster.Deps) {
+				saved("https://ops.example.com", life, admin)(d)
+				apply = *d
+			},
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Equal(s.saved, out.Token)
+				for _, h := range hosts {
+					s.NotContains(strings.Join(h.got, "\n"), "token generate")
+					s.NotContains(strings.Join(h.got, "\n"), s.saved)
+				}
+				data, err := apply.FS.ReadFile(cliConfig)
+				s.Require().NoError(err)
+				s.Contains(string(data), s.saved)
+				for _, sp := range s.recorder.Ended() {
+					for _, a := range sp.Attributes() {
+						s.NotContains(a.Value.String(), s.saved)
+					}
+				}
+			},
+		},
+		{
+			name: "when the controller refuses the token of the config of the CLI, the run makes one",
+			edit: func(d *cluster.Deps) {
+				saved("https://ops.example.com", life, admin)(d)
+				s.api.refused = s.saved
+			},
+			validateFunc: made,
+		},
+		{
+			name:         "when the config of the CLI is for another URL, the run makes a token",
+			edit:         saved("https://other.example.com", life, admin),
+			validateFunc: made,
+		},
+		{
+			name:         "when the token of the config of the CLI ends soon, the run makes one",
+			edit:         saved("https://ops.example.com", 29*24*time.Hour, admin),
+			validateFunc: made,
+		},
+		{
+			name: "when the token of the config of the CLI is not for an admin, the run makes one",
+			edit: saved("https://ops.example.com", life,
+				authtoken.CustomClaims{Roles: []types.Role{types.RoleRead}}),
+			validateFunc: made,
+		},
+		{
+			name: "when the token of the config of the CLI has some permissions, the run makes one",
+			edit: saved("https://ops.example.com", life, authtoken.CustomClaims{
+				Roles: admin.Roles, Permissions: []string{"cluster:read"},
+			}),
+			validateFunc: made,
+		},
+		{
+			name: "when the token of the config of the CLI is for some hosts, the run makes one",
+			edit: saved("https://ops.example.com", life, authtoken.CustomClaims{
+				Roles: admin.Roles, Targets: []string{"group:web"},
+			}),
+			validateFunc: made,
+		},
+		{
+			name: "when the controller does not answer the check of a token, it is the error",
+			edit: saved("https://ops.example.com", life, admin),
+			api: func(a *controllerAPI) {
+				a.status["GET cluster"] = http.StatusServiceUnavailable
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "read the Cluster spec")
+				s.NotContains(strings.Join(hosts["192.0.2.10"].got, "\n"), "token generate")
+			},
+		},
+		{
+			name: "when the certificate for the check of a token does not read, it is the error",
+			edit: saved("https://ops.example.com", life, admin),
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {answers: map[string]sshexec.Result{
+					"pki cert get": {Stdout: []byte("not json")},
+				}},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorContains(err, "the certificate of the API")
 			},
 		},
 		{
