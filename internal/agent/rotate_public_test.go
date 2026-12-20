@@ -290,7 +290,7 @@ func (s *RotatePublicTestSuite) TestRotateKey() {
 			name:     "the certificate of the saved join cannot be written",
 			joined:   true,
 			ca:       true,
-			fs:       func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnOpenFile, "nats-join-ca.pem", true) },
+			fs:       func(fs avfs.VFS) avfs.VFS { return failOn(fs, avfs.FnRename, "nats-join-ca.pem", true) },
 			wantErr:  "permission denied",
 			wantNext: true,
 		},
