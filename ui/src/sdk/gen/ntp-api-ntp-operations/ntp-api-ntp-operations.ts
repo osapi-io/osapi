@@ -5,13 +5,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeNtpParams,
   ErrorResponse,
+  GetNodeNtpParams,
   NtpCreateRequest,
   NtpCreateResponse,
   NtpDeleteResponse,
   NtpGetResponse,
   NtpUpdateRequest,
-  NtpUpdateResponse
+  NtpUpdateResponse,
+  PostNodeNtpParams,
+  PutNodeNtpParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -47,6 +51,11 @@ export type deleteNodeNtpResponse200 = {
   status: 200
 }
 
+export type deleteNodeNtpResponse202 = {
+  data: NtpDeleteResponse
+  status: 202
+}
+
 export type deleteNodeNtpResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +86,7 @@ export type deleteNodeNtpResponse500 = {
   status: 500
 }
 
-export type deleteNodeNtpResponseSuccess = (deleteNodeNtpResponse200) & {
+export type deleteNodeNtpResponseSuccess = (deleteNodeNtpResponse200 | deleteNodeNtpResponse202) & {
   headers: Headers;
 };
 export type deleteNodeNtpResponseError = (deleteNodeNtpResponse400 | deleteNodeNtpResponse401 | deleteNodeNtpResponse403 | deleteNodeNtpResponse404 | deleteNodeNtpResponse409 | deleteNodeNtpResponse500) & {
@@ -86,21 +95,30 @@ export type deleteNodeNtpResponseError = (deleteNodeNtpResponse400 | deleteNodeN
 
 export type deleteNodeNtpResponse = (deleteNodeNtpResponseSuccess | deleteNodeNtpResponseError)
 
-export const getDeleteNodeNtpUrl = (hostname: string,) => {
+export const getDeleteNodeNtpUrl = (hostname: string,
+    params?: DeleteNodeNtpParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/ntp`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/ntp?${stringifiedParams}` : `/api/node/${hostname}/ntp`
 }
 
 /**
  * Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.
  * @summary Remove the NTP servers that osapi set
  */
-export const deleteNodeNtp = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeNtpResponse> => {
+export const deleteNodeNtp = async (hostname: string,
+    params?: DeleteNodeNtpParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeNtpResponse> => {
 
-  return apiFetch<deleteNodeNtpResponse>(getDeleteNodeNtpUrl(hostname),
+  return apiFetch<deleteNodeNtpResponse>(getDeleteNodeNtpUrl(hostname,params),
   {
     ...options,
     method: 'DELETE'
@@ -113,6 +131,11 @@ export const deleteNodeNtp = async (hostname: string, options?: Parameters<typeo
 export type getNodeNtpResponse200 = {
   data: NtpGetResponse
   status: 200
+}
+
+export type getNodeNtpResponse202 = {
+  data: NtpGetResponse
+  status: 202
 }
 
 export type getNodeNtpResponse400 = {
@@ -145,7 +168,7 @@ export type getNodeNtpResponse500 = {
   status: 500
 }
 
-export type getNodeNtpResponseSuccess = (getNodeNtpResponse200) & {
+export type getNodeNtpResponseSuccess = (getNodeNtpResponse200 | getNodeNtpResponse202) & {
   headers: Headers;
 };
 export type getNodeNtpResponseError = (getNodeNtpResponse400 | getNodeNtpResponse401 | getNodeNtpResponse403 | getNodeNtpResponse404 | getNodeNtpResponse409 | getNodeNtpResponse500) & {
@@ -154,21 +177,30 @@ export type getNodeNtpResponseError = (getNodeNtpResponse400 | getNodeNtpRespons
 
 export type getNodeNtpResponse = (getNodeNtpResponseSuccess | getNodeNtpResponseError)
 
-export const getGetNodeNtpUrl = (hostname: string,) => {
+export const getGetNodeNtpUrl = (hostname: string,
+    params?: GetNodeNtpParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/ntp`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/ntp?${stringifiedParams}` : `/api/node/${hostname}/ntp`
 }
 
 /**
  * Reads chronyc tracking, for whether chrony is synchronized, its stratum, its offset from NTP time and the source that it follows, and chronyc sources, for each source that it has.
  * @summary Get the sync status of chrony and its sources
  */
-export const getNodeNtp = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeNtpResponse> => {
+export const getNodeNtp = async (hostname: string,
+    params?: GetNodeNtpParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeNtpResponse> => {
 
-  return apiFetch<getNodeNtpResponse>(getGetNodeNtpUrl(hostname),
+  return apiFetch<getNodeNtpResponse>(getGetNodeNtpUrl(hostname,params),
   {
     ...options,
     method: 'GET'
@@ -181,6 +213,11 @@ export const getNodeNtp = async (hostname: string, options?: Parameters<typeof a
 export type postNodeNtpResponse200 = {
   data: NtpCreateResponse
   status: 200
+}
+
+export type postNodeNtpResponse202 = {
+  data: NtpCreateResponse
+  status: 202
 }
 
 export type postNodeNtpResponse400 = {
@@ -213,7 +250,7 @@ export type postNodeNtpResponse500 = {
   status: 500
 }
 
-export type postNodeNtpResponseSuccess = (postNodeNtpResponse200) & {
+export type postNodeNtpResponseSuccess = (postNodeNtpResponse200 | postNodeNtpResponse202) & {
   headers: Headers;
 };
 export type postNodeNtpResponseError = (postNodeNtpResponse400 | postNodeNtpResponse401 | postNodeNtpResponse403 | postNodeNtpResponse404 | postNodeNtpResponse409 | postNodeNtpResponse500) & {
@@ -222,12 +259,20 @@ export type postNodeNtpResponseError = (postNodeNtpResponse400 | postNodeNtpResp
 
 export type postNodeNtpResponse = (postNodeNtpResponseSuccess | postNodeNtpResponseError)
 
-export const getPostNodeNtpUrl = (hostname: string,) => {
+export const getPostNodeNtpUrl = (hostname: string,
+    params?: PostNodeNtpParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/ntp`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/ntp?${stringifiedParams}` : `/api/node/${hostname}/ntp`
 }
 
 /**
@@ -235,9 +280,10 @@ export const getPostNodeNtpUrl = (hostname: string,) => {
  * @summary Set the NTP servers that chrony uses
  */
 export const postNodeNtp = async (hostname: string,
-    ntpCreateRequest: NtpCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeNtpResponse> => {
+    ntpCreateRequest: NtpCreateRequest,
+    params?: PostNodeNtpParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeNtpResponse> => {
 
-  return apiFetch<postNodeNtpResponse>(getPostNodeNtpUrl(hostname),
+  return apiFetch<postNodeNtpResponse>(getPostNodeNtpUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', ntpCreateRequest, options?.headers)
@@ -248,6 +294,11 @@ export const postNodeNtp = async (hostname: string,
 export type putNodeNtpResponse200 = {
   data: NtpUpdateResponse
   status: 200
+}
+
+export type putNodeNtpResponse202 = {
+  data: NtpUpdateResponse
+  status: 202
 }
 
 export type putNodeNtpResponse400 = {
@@ -280,7 +331,7 @@ export type putNodeNtpResponse500 = {
   status: 500
 }
 
-export type putNodeNtpResponseSuccess = (putNodeNtpResponse200) & {
+export type putNodeNtpResponseSuccess = (putNodeNtpResponse200 | putNodeNtpResponse202) & {
   headers: Headers;
 };
 export type putNodeNtpResponseError = (putNodeNtpResponse400 | putNodeNtpResponse401 | putNodeNtpResponse403 | putNodeNtpResponse404 | putNodeNtpResponse409 | putNodeNtpResponse500) & {
@@ -289,12 +340,20 @@ export type putNodeNtpResponseError = (putNodeNtpResponse400 | putNodeNtpRespons
 
 export type putNodeNtpResponse = (putNodeNtpResponseSuccess | putNodeNtpResponseError)
 
-export const getPutNodeNtpUrl = (hostname: string,) => {
+export const getPutNodeNtpUrl = (hostname: string,
+    params?: PutNodeNtpParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/ntp`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/ntp?${stringifiedParams}` : `/api/node/${hostname}/ntp`
 }
 
 /**
@@ -302,9 +361,10 @@ export const getPutNodeNtpUrl = (hostname: string,) => {
  * @summary Replace the NTP servers that osapi set
  */
 export const putNodeNtp = async (hostname: string,
-    ntpUpdateRequest: NtpUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeNtpResponse> => {
+    ntpUpdateRequest: NtpUpdateRequest,
+    params?: PutNodeNtpParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeNtpResponse> => {
 
-  return apiFetch<putNodeNtpResponse>(getPutNodeNtpUrl(hostname),
+  return apiFetch<putNodeNtpResponse>(getPutNodeNtpUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', ntpUpdateRequest, options?.headers)

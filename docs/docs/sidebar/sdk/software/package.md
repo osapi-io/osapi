@@ -10,12 +10,12 @@ title: Package
 
 ## Methods
 
-| Method                                    | Returns                                   | Permission      | Description                              |
-| ----------------------------------------- | ----------------------------------------- | --------------- | ---------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[PackageInstalled]]` | `package:read`  | List the packages installed on the host. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[PackageResult]]`    | `package:write` | Install a package.                       |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[PackageInstalled]]` | `package:read`  | Get one installed package.               |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[PackageResult]]`    | `package:write` | Remove a package.                        |
+| Method                                            | Returns                                   | Permission      | Description                              |
+| ------------------------------------------------- | ----------------------------------------- | --------------- | ---------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[PackageInstalled]]` | `package:read`  | List the packages installed on the host. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[PackageResult]]`    | `package:write` | Install a package.                       |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[PackageInstalled]]` | `package:read`  | Get one installed package.               |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[PackageResult]]`    | `package:write` | Remove a package.                        |
 
 ### List
 
@@ -51,6 +51,7 @@ func (s *PackageService) Create(
 	ctx context.Context,
 	hostname string,
 	input PackageCreateInput,
+	params PackageCreateParams,
 ) (*Response[Collection[PackageResult]], error)
 ```
 
@@ -75,7 +76,7 @@ The examples of the method's definition:
 Install a package, `go run package.go create`:
 
 ```go
-resp, err := c.Package.Create(ctx, target, client.PackageCreateInput{Name: "tree"})
+resp, err := c.Package.Create(ctx, target, client.PackageCreateInput{Name: "tree"}, client.PackageCreateParams{})
 ```
 
 ### Get
@@ -85,6 +86,7 @@ func (s *PackageService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params PackageGetParams,
 ) (*Response[Collection[PackageInstalled]], error)
 ```
 
@@ -101,7 +103,7 @@ The examples of the method's definition:
 An installed package, `go run package.go get`:
 
 ```go
-resp, err := c.Package.Get(ctx, target, "curl")
+resp, err := c.Package.Get(ctx, target, "curl", client.PackageGetParams{})
 ```
 
 ### Delete
@@ -111,6 +113,7 @@ func (s *PackageService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params PackageDeleteParams,
 ) (*Response[Collection[PackageResult]], error)
 ```
 
@@ -130,7 +133,7 @@ The examples of the method's definition:
 Remove a package, `go run package.go delete`:
 
 ```go
-resp, err := c.Package.Delete(ctx, target, "tree")
+resp, err := c.Package.Delete(ctx, target, "tree", client.PackageDeleteParams{})
 ```
 
 ## Types

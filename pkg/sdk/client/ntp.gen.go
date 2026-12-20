@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // NTPService calls the API's NTP group: the NTP servers of chrony, and its
 // sync status.
 type NTPService struct {
 	client *Client
+}
+
+// NTPGetParams are the parameters of NTPService.Get that a request can leave
+// out.
+type NTPGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeNtp: get the sync status of chrony and its
@@ -25,8 +35,22 @@ type NTPService struct {
 func (s *NTPService) Get(
 	ctx context.Context,
 	hostname string,
+	params NTPGetParams,
 ) (*Response[Collection[NtpStatus]], error) {
-	return send[Collection[NtpStatus]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/ntp", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[NtpStatus]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/ntp", q, nil)
+}
+
+// NTPCreateParams are the parameters of NTPService.Create that a request can
+// leave out.
+type NTPCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // NTPCreateInput is the input of NTPService.Create. A field of the path goes
@@ -55,8 +79,22 @@ func (s *NTPService) Create(
 	ctx context.Context,
 	hostname string,
 	input NTPCreateInput,
+	params NTPCreateParams,
 ) (*Response[Collection[NtpResult]], error) {
-	return send[Collection[NtpResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/ntp", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[NtpResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/ntp", q, input)
+}
+
+// NTPUpdateParams are the parameters of NTPService.Update that a request can
+// leave out.
+type NTPUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // NTPUpdateInput is the input of NTPService.Update. A field of the path goes
@@ -77,8 +115,22 @@ func (s *NTPService) Update(
 	ctx context.Context,
 	hostname string,
 	input NTPUpdateInput,
+	params NTPUpdateParams,
 ) (*Response[Collection[NtpResult]], error) {
-	return send[Collection[NtpResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/ntp", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[NtpResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/ntp", q, input)
+}
+
+// NTPDeleteParams are the parameters of NTPService.Delete that a request can
+// leave out.
+type NTPDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeNtp: remove the NTP servers that osapi
@@ -93,6 +145,11 @@ func (s *NTPService) Update(
 func (s *NTPService) Delete(
 	ctx context.Context,
 	hostname string,
+	params NTPDeleteParams,
 ) (*Response[Collection[NtpResult]], error) {
-	return send[Collection[NtpResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/ntp", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[NtpResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/ntp", q, nil)
 }

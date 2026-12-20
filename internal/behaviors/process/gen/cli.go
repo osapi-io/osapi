@@ -21,10 +21,11 @@ var processListCmd = &cobra.Command{
 	Long:    "Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai, from /proc. A process that stops while the list is read is not in it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the processes of the host",
 	Use:   "list",
@@ -40,9 +41,10 @@ var processGetCmd = &cobra.Command{
 	Long:    "Reads one process by its ID, without the others. A process that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		pid, _ := cmd.Flags().GetInt("pid")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, PID: pid})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, PID: pid})
 	},
 	Short: "Get one process",
 	Use:   "get",
@@ -58,10 +60,11 @@ var processSignalCmd = &cobra.Command{
 	Long:    "Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. The step signals through a pidfd, so a PID that goes to a new process gets no signal. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		pid, _ := cmd.Flags().GetInt("pid")
 		signal, _ := cmd.Flags().GetString("signal")
 
-		endpointcommand.Run(cmd, Group, "signal", SignalRequest{Hostname: hostname, PID: pid, Body: ProcessSignalRequest{Signal: types.Signal(signal)}})
+		endpointcommand.Run(cmd, Group, "signal", SignalRequest{Hostname: hostname, NoWait: noWait, PID: pid, Body: ProcessSignalRequest{Signal: types.Signal(signal)}})
 	},
 	Short: "Send a signal to a process",
 	Use:   "signal",
@@ -70,14 +73,17 @@ var processSignalCmd = &cobra.Command{
 func init() {
 	processListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = processListCmd.MarkFlagRequired("target")
+	processListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	processListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	processListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	processGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = processGetCmd.MarkFlagRequired("target")
+	processGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	processGetCmd.Flags().Int("pid", 0, "The process ID, such as 1234")
 	_ = processGetCmd.MarkFlagRequired("pid")
 	processSignalCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = processSignalCmd.MarkFlagRequired("target")
+	processSignalCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	processSignalCmd.Flags().Int("pid", 0, "The process ID, such as 1234; not 1, init")
 	_ = processSignalCmd.MarkFlagRequired("pid")
 	processSignalCmd.Flags().String("signal", "", "The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2)")

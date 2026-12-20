@@ -81,6 +81,18 @@ func Spec(
 				Does: "A call that the API refuses fails with a typed error: *client.APIError has the StatusCode and the Reason (types.Reason), and NotFoundError, AuthError, ValidationError, ConflictError and ServerError wrap it. A row of a Collection has its own status (types.RowStatus), so one host can fail while the others succeed.",
 				When: "Branch with errors.As on the error type and on its Reason, never on the message; then check the status of each row.",
 			},
+			{
+				Kind: KindCall,
+				Name: "NoWait: true",
+				Does: "A field of the params of each method of a behavior, such as client.HostnameGetParams{NoWait: true}: the API sends the job and answers 202 at once, with the job ID and no rows, and does not wait for the host. The target is one host: _any, a hostname, or _all or a label of one host.",
+				When: "For a change that runs longer than the wait of the controller, or a program that sends jobs and reads them later. Read the result with c.Job.Wait.",
+			},
+			{
+				Kind: KindCall,
+				Name: "c.Job.Wait(ctx, id)",
+				Does: "Reads c.Job.Get each second until the status of the job is final, and returns the last read. It stops with the error of ctx when ctx ends first.",
+				When: "After a call with NoWait: true, with the job ID of its answer. Give ctx a deadline.",
+			},
 		},
 	}
 	s = sdktypes.AppendOf(s, ts)

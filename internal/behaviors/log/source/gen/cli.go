@@ -20,10 +20,11 @@ var sourceListCmd = &cobra.Command{
 	Long:    "Runs journalctl --field=SYSLOG_IDENTIFIER: each syslog identifier that has an entry, once, sorted. A name here is what log list takes as unit when the source is a systemd unit.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the sources of the journal",
 	Use:   "list",
@@ -32,6 +33,7 @@ var sourceListCmd = &cobra.Command{
 func init() {
 	sourceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sourceListCmd.MarkFlagRequired("target")
+	sourceListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sourceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	sourceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	clicommand.AddCommands(Group, sourceListCmd)

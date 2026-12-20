@@ -780,14 +780,22 @@ func (s *EndpointPublicTestSuite) TestReadBack() {
 	s.Equal("a reason that is long enough to say why no read shows it", m.Unchecked())
 }
 
+// TestLocation gives a 201 the Location of what it created, and a 202 the
+// Location of the job that it sent.
 func (s *EndpointPublicTestSuite) TestLocation() {
 	m := endpoint.Post[noInput, Node]("make").Status(http.StatusCreated).Location("name")
 	s.Equal([]string{"name"}, m.LocationFields())
+	sent := endpoint.Post[noInput, Node]("send").Sub("send").
+		Answers(http.StatusAccepted, "Sent.").
+		Answers(http.StatusServiceUnavailable, "Not ready.")
 
-	doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes", m))
+	doc, err := endpoint.OpenAPI(endpoint.Define("node", "The nodes", m, sent))
 	s.Require().NoError(err)
 	created := doc.Paths.Find("/api/node").Post.Responses.Value("201").Value
 	s.Contains(created.Headers, "Location")
+	responses := doc.Paths.Find("/api/node/send").Post.Responses
+	s.Contains(responses.Value("202").Value.Headers, "Location")
+	s.NotContains(responses.Value("503").Value.Headers, "Location")
 }
 
 // shade is a closed set: a named string type with Values and Valid.

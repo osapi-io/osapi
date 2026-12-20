@@ -344,6 +344,7 @@ It needs the `schedule:write` permission.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `--content-type` | The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty (raw, template) |         |
 | `--name`         | The schedule, and the name of its units, such as backup for osapi-backup.timer (required)                                            |         |
+| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host         |         |
 | `--object`       | The object that holds the command, from osapi client file upload (required)                                                          |         |
 | `--schedule`     | A calendar of systemd OnCalendar=, such as \*-\*-\* 02:00:00, Mon..Fri 08:00 or daily (required)                                     |         |
 | `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                    |         |

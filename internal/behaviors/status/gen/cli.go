@@ -20,8 +20,9 @@ var statusGetCmd = &cobra.Command{
 	Long:    "Runs the get of the hostname, uptime, os, load, memory and disk behaviors on the host, and answers with each. A read that fails is in errors, as its name and its error, and the other fields still answer.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the status summary of the host",
 	Use:   "get",
@@ -30,5 +31,6 @@ var statusGetCmd = &cobra.Command{
 func init() {
 	statusGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = statusGetCmd.MarkFlagRequired("target")
+	statusGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, statusGetCmd)
 }

@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeUptimeParams,
   UptimeGetResponse
 } from '../schemas';
 
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeUptimeResponse200 = {
   data: UptimeGetResponse
   status: 200
+}
+
+export type getNodeUptimeResponse202 = {
+  data: UptimeGetResponse
+  status: 202
 }
 
 export type getNodeUptimeResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeUptimeResponse500 = {
   status: 500
 }
 
-export type getNodeUptimeResponseSuccess = (getNodeUptimeResponse200) & {
+export type getNodeUptimeResponseSuccess = (getNodeUptimeResponse200 | getNodeUptimeResponse202) & {
   headers: Headers;
 };
 export type getNodeUptimeResponseError = (getNodeUptimeResponse400 | getNodeUptimeResponse401 | getNodeUptimeResponse403 | getNodeUptimeResponse404 | getNodeUptimeResponse409 | getNodeUptimeResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeUptimeResponseError = (getNodeUptimeResponse400 | getNodeUpti
 
 export type getNodeUptimeResponse = (getNodeUptimeResponseSuccess | getNodeUptimeResponseError)
 
-export const getGetNodeUptimeUrl = (hostname: string,) => {
+export const getGetNodeUptimeUrl = (hostname: string,
+    params?: GetNodeUptimeParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/uptime`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/uptime?${stringifiedParams}` : `/api/node/${hostname}/uptime`
 }
 
 /**
  * Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings.
  * @summary Get the uptime of the host
  */
-export const getNodeUptime = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUptimeResponse> => {
+export const getNodeUptime = async (hostname: string,
+    params?: GetNodeUptimeParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUptimeResponse> => {
 
-  return apiFetch<getNodeUptimeResponse>(getGetNodeUptimeUrl(hostname),
+  return apiFetch<getNodeUptimeResponse>(getGetNodeUptimeUrl(hostname,params),
   {
     ...options,
     method: 'GET'

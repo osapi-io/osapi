@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of sshkey list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Name     string `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 }
@@ -46,12 +48,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserSshkeyCollectionResponse, error) {
-	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, sshkey.Behavior, "list", in.Hostname, sshkey.ListInput{Name: in.Name})
+	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, sshkey.Behavior, "list", in.Hostname, in.NoWait, sshkey.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of sshkey create: its target and its input.
 type CreateRequest struct {
 	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                    `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                  `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 	Body     UserSshkeyCreateRequest `in:"body" validate:"required"`
 }
@@ -82,12 +85,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (UserSshkeyCreateResponse, error) {
-	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, sshkey.Behavior, "create", in.Hostname, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
+	return dispatch.Run[UserSshkeyCreateResponse](ctx, d, sshkey.Behavior, "create", in.Hostname, in.NoWait, sshkey.CreateInput{Name: in.Name, Key: in.Body.Key})
 }
 
 // DeleteRequest is the request of sshkey delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                    `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                  `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 	Body     UserSshkeyDeleteRequest `in:"body" validate:"required"`
 }
@@ -109,7 +113,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (UserSshkeyDeleteResponse, error) {
-	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, sshkey.Behavior, "delete", in.Hostname, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
+	return dispatch.Run[UserSshkeyDeleteResponse](ctx, d, sshkey.Behavior, "delete", in.Hostname, in.NoWait, sshkey.DeleteInput{Name: in.Name, Fingerprint: in.Body.Fingerprint})
 }
 
 // Group is sshkey as an endpoint group, which its spec comes from.
@@ -128,6 +132,7 @@ var Group = endpoint.Define(
 		Describe("List the authorized SSH keys of a user").
 		Permission("user:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. Root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. For each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.").
 		Example("--target web-01 --name osapitest", "A user with keys").
 		Example("--target web-01 --name osapitest", "A user outside /home with keys, read as the agent").
@@ -141,6 +146,7 @@ var Group = endpoint.Define(
 		Describe("Add an authorized SSH key to a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found.").
 		Example("--target web-01 --name osapitest --key 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example'", "Add a key").
 		Example("--target web-01 --name osapitest --key 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example'", "Add a second key").
@@ -154,6 +160,7 @@ var Group = endpoint.Define(
 		Describe("Remove an authorized SSH key of a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it.").
 		Example("--target web-01 --name osapitest --fingerprint SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk", "Remove a key").
 		Example("--target web-01 --name osapitest --fingerprint SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE", "A key the user does not have").

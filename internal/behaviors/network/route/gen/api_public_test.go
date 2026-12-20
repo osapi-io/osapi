@@ -218,6 +218,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/interface/eth0/route?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"route.list",
+				route.ListInput{Name: "eth0"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -586,6 +601,26 @@ func (s *APIPublicTestSuite) TestCreate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0/route?no_wait=true",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.1"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.create",
+				route.CreateInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+					Via:         "198.51.100.1",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1015,6 +1050,27 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0/route?no_wait=true",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24","via":"198.51.100.2","metric":10}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.update",
+				route.UpdateInput{
+					Destination: "203.0.113.0/24",
+					Metric:      10,
+					Name:        "osapi0",
+					Via:         "198.51.100.2",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1511,6 +1567,25 @@ func (s *APIPublicTestSuite) TestDelete() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0/route?no_wait=true",
+				Body:   `{"name":"osapi0","destination":"203.0.113.0/24"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"route.delete",
+				route.DeleteInput{
+					Destination: "203.0.113.0/24",
+					Name:        "osapi0",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

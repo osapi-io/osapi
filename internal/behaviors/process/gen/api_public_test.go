@@ -180,6 +180,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/process?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"process.list",
+				process.ListInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -379,6 +394,21 @@ func (s *APIPublicTestSuite) TestGet() {
 				process.GetInput{PID: 1234},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/process/1234?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"process.get",
+				process.GetInput{PID: 1234},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -621,6 +651,25 @@ func (s *APIPublicTestSuite) TestSignal() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/process/1234/signal?no_wait=true",
+				Body:   `{"pid":1234,"signal":"TERM"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"process.signal",
+				process.SignalInput{
+					PID:    1234,
+					Signal: types.Signal("TERM"),
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

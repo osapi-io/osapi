@@ -43,6 +43,7 @@ import (
 // statusNames are the net/http names of the codes a behavior answers.
 var statusNames = map[int]string{
 	http.StatusOK:                  "StatusOK",
+	http.StatusAccepted:            "StatusAccepted",
 	http.StatusBadRequest:          "StatusBadRequest",
 	http.StatusUnauthorized:        "StatusUnauthorized",
 	http.StatusForbidden:           "StatusForbidden",
@@ -291,6 +292,14 @@ func responseCases(
 		http.StatusInternalServerError,
 		"",
 	)
+	noWait := base
+	sep := "?"
+	if strings.Contains(base.path, "?") {
+		sep = "&"
+	}
+	noWait.path += sep + "no_wait=true"
+	add(noWait, "when the request does not wait, it answers 202 with the job and no rows",
+		jobCall(b, m, "server1", in).Dot("NoWait").Call(), http.StatusAccepted, body(nil))
 	if m.KeyField != "" {
 		add(base, "when the host does not have it, it is a 404",
 			failing(jobCall(b, m, "server1", in),

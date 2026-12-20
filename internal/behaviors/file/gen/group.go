@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of file get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Path     string `doc:"Absolute path of the file on the host" in:"query" json:"path" validate:"required,clean_path"`
 }
 
@@ -41,12 +43,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (FileGetResponse, error) {
-	return dispatch.Run[FileGetResponse](ctx, d, file.Behavior, "get", in.Hostname, file.StatusInput{Path: in.Path})
+	return dispatch.Run[FileGetResponse](ctx, d, file.Behavior, "get", in.Hostname, in.NoWait, file.StatusInput{Path: in.Path})
 }
 
 // UpdateRequest is the request of file update: its target and its input.
 type UpdateRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     FileUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -84,12 +87,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (FileUpdateResponse, error) {
-	return dispatch.Run[FileUpdateResponse](ctx, d, file.Behavior, "update", in.Hostname, file.UpdateInput{ObjectName: in.Body.ObjectName, Content: in.Body.Content, Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[FileUpdateResponse](ctx, d, file.Behavior, "update", in.Hostname, in.NoWait, file.UpdateInput{ObjectName: in.Body.ObjectName, Content: in.Body.Content, Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // DeleteRequest is the request of file delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     FileDeleteRequest `in:"body" validate:"required"`
 }
 
@@ -119,7 +123,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (FileDeleteResponse, error) {
-	return dispatch.Run[FileDeleteResponse](ctx, d, file.Behavior, "delete", in.Hostname, file.DeleteInput{Path: in.Body.Path})
+	return dispatch.Run[FileDeleteResponse](ctx, d, file.Behavior, "delete", in.Hostname, in.NoWait, file.DeleteInput{Path: in.Body.Path})
 }
 
 // Group is file as an endpoint group, which its spec comes from.
@@ -138,6 +142,7 @@ var Group = endpoint.Define(
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Permission("file:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Compares the file on the host with the record that osapi keeps of what it deployed: in-sync when they agree, drifted when something changed the file, missing when no file is at the path, and unmanaged when a file is there that osapi did not deploy or undeployed. A deployed path that is a directory is refused.").
 		Example("--target web-01 --path /etc/osapi-file-example.conf", "A deployed file").
 		Example("--target web-01 --path /etc/osapi-file-example.conf", "A file that osapi did not deploy").
@@ -151,6 +156,7 @@ var Group = endpoint.Define(
 		Describe("Deploy an object of the object store, or content, to a path").
 		Permission("file:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.").
 		Example("--target web-01 --object-name example.conf --path /etc/osapi-file-example.conf", "Deploy a file").
 		Example("--target web-01 --object-name example.conf.tmpl --path /etc/osapi-file-example.conf --vars port=8080", "Render a template").
@@ -164,6 +170,7 @@ var Group = endpoint.Define(
 		Describe("Remove a file that osapi deployed").
 		Permission("file:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi is refused, as update refuses it. The object stays in the object store.").
 		Example("--target web-01 --path /etc/osapi-file-example.conf", "Remove a deployed file").
 		Example("--target web-01 --path /etc/osapi-file-example.conf", "A path that osapi did not deploy").

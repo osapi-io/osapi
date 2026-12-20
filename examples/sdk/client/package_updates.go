@@ -53,7 +53,7 @@ func runUpdate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.PackageUpdates.Update(ctx, target)
+	resp, err := c.PackageUpdates.Update(ctx, target, client.PackageUpdatesUpdateParams{})
 	if err != nil {
 		return err
 	}

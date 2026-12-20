@@ -179,6 +179,21 @@ func (s *APIPublicTestSuite) TestGet() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/install?components=agent&no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"install.get",
+				install.GetInput{Components: []install.Part{install.Part("agent")}},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -472,6 +487,28 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/install?no_wait=true",
+				Body:   `{"components":["agent"],"binary":"/usr/local/bin/osapi","labels":{"group":"web"},"object":"osapi-1.1.0","sha256":"282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"install.update",
+				install.UpdateInput{
+					Binary:     "/usr/local/bin/osapi",
+					Components: []install.Part{install.Part("agent")},
+					Labels:     map[string]string{"group": "web"},
+					Object:     "osapi-1.1.0",
+					SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -983,6 +1020,25 @@ func (s *APIPublicTestSuite) TestDelete() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/install?no_wait=true",
+				Body:   `{"components":["nats"],"purge":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"install.delete",
+				install.DeleteInput{
+					Components: []install.Part{install.Part("nats")},
+					Purge:      true,
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

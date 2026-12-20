@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of service list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -48,12 +50,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ServiceCollectionResponse, error) {
-	return dispatch.Run[ServiceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, service.Behavior, "list", in.Hostname, service.ListInput{})
+	return dispatch.Run[ServiceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, service.Behavior, "list", in.Hostname, in.NoWait, service.ListInput{})
 }
 
 // GetRequest is the request of service get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as nginx, with .service or without it" in:"path" json:"name" param:"ServiceGetName" validate:"required,service_name"`
 }
 
@@ -69,12 +72,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ServiceGetResponse, error) {
-	return dispatch.Run[ServiceGetResponse](ctx, d, service.Behavior, "get", in.Hostname, service.GetInput{Name: in.Name})
+	return dispatch.Run[ServiceGetResponse](ctx, d, service.Behavior, "get", in.Hostname, in.NoWait, service.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of service create: its target and its input.
 type CreateRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     ServiceCreateRequest `in:"body" validate:"required"`
 }
 
@@ -106,12 +110,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (ServiceCreateResponse, error) {
-	return dispatch.Run[ServiceCreateResponse](ctx, d, service.Behavior, "create", in.Hostname, service.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Content: in.Body.Content})
+	return dispatch.Run[ServiceCreateResponse](ctx, d, service.Behavior, "create", in.Hostname, in.NoWait, service.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Content: in.Body.Content})
 }
 
 // UpdateRequest is the request of service update: its target and its input.
 type UpdateRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string               `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceUpdateName" validate:"required,max=240,service_name"`
 	Body     ServiceUpdateRequest `in:"body" validate:"required"`
 }
@@ -134,12 +139,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (ServiceUpdateResponse, error) {
-	return dispatch.Run[ServiceUpdateResponse](ctx, d, service.Behavior, "update", in.Hostname, service.UpdateInput{Name: in.Name, Object: in.Body.Object, Content: in.Body.Content})
+	return dispatch.Run[ServiceUpdateResponse](ctx, d, service.Behavior, "update", in.Hostname, in.NoWait, service.UpdateInput{Name: in.Name, Object: in.Body.Object, Content: in.Body.Content})
 }
 
 // DeleteRequest is the request of service delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceDeleteName" validate:"required,max=240,service_name"`
 }
 
@@ -155,12 +161,13 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (ServiceDeleteResponse, error) {
-	return dispatch.Run[ServiceDeleteResponse](ctx, d, service.Behavior, "delete", in.Hostname, service.DeleteInput{Name: in.Name})
+	return dispatch.Run[ServiceDeleteResponse](ctx, d, service.Behavior, "delete", in.Hostname, in.NoWait, service.DeleteInput{Name: in.Name})
 }
 
 // StartRequest is the request of service start: its target and its input.
 type StartRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceStartName" validate:"required,max=240,service_name"`
 }
 
@@ -176,12 +183,13 @@ func HandleStart(
 	d dispatch.Deps,
 	in StartRequest,
 ) (ServiceStartResponse, error) {
-	return dispatch.Run[ServiceStartResponse](ctx, d, service.Behavior, "start", in.Hostname, service.StartInput{Name: in.Name})
+	return dispatch.Run[ServiceStartResponse](ctx, d, service.Behavior, "start", in.Hostname, in.NoWait, service.StartInput{Name: in.Name})
 }
 
 // StopRequest is the request of service stop: its target and its input.
 type StopRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceStopName" validate:"required,max=240,service_name"`
 }
 
@@ -197,12 +205,13 @@ func HandleStop(
 	d dispatch.Deps,
 	in StopRequest,
 ) (ServiceStopResponse, error) {
-	return dispatch.Run[ServiceStopResponse](ctx, d, service.Behavior, "stop", in.Hostname, service.StopInput{Name: in.Name})
+	return dispatch.Run[ServiceStopResponse](ctx, d, service.Behavior, "stop", in.Hostname, in.NoWait, service.StopInput{Name: in.Name})
 }
 
 // RestartRequest is the request of service restart: its target and its input.
 type RestartRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceRestartName" validate:"required,max=240,service_name"`
 }
 
@@ -218,12 +227,13 @@ func HandleRestart(
 	d dispatch.Deps,
 	in RestartRequest,
 ) (ServiceRestartResponse, error) {
-	return dispatch.Run[ServiceRestartResponse](ctx, d, service.Behavior, "restart", in.Hostname, service.RestartInput{Name: in.Name})
+	return dispatch.Run[ServiceRestartResponse](ctx, d, service.Behavior, "restart", in.Hostname, in.NoWait, service.RestartInput{Name: in.Name})
 }
 
 // EnableRequest is the request of service enable: its target and its input.
 type EnableRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceEnableName" validate:"required,max=240,service_name"`
 }
 
@@ -239,12 +249,13 @@ func HandleEnable(
 	d dispatch.Deps,
 	in EnableRequest,
 ) (ServiceEnableResponse, error) {
-	return dispatch.Run[ServiceEnableResponse](ctx, d, service.Behavior, "enable", in.Hostname, service.EnableInput{Name: in.Name})
+	return dispatch.Run[ServiceEnableResponse](ctx, d, service.Behavior, "enable", in.Hostname, in.NoWait, service.EnableInput{Name: in.Name})
 }
 
 // DisableRequest is the request of service disable: its target and its input.
 type DisableRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The service, such as app for osapi-app.service" in:"path" json:"name" param:"ServiceDisableName" validate:"required,max=240,service_name"`
 }
 
@@ -260,7 +271,7 @@ func HandleDisable(
 	d dispatch.Deps,
 	in DisableRequest,
 ) (ServiceDisableResponse, error) {
-	return dispatch.Run[ServiceDisableResponse](ctx, d, service.Behavior, "disable", in.Hostname, service.DisableInput{Name: in.Name})
+	return dispatch.Run[ServiceDisableResponse](ctx, d, service.Behavior, "disable", in.Hostname, in.NoWait, service.DisableInput{Name: in.Name})
 }
 
 // Group is service as an endpoint group, which its spec comes from.
@@ -279,6 +290,7 @@ var Group = endpoint.Define(
 		Describe("List the services of the host").
 		Permission("service:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each service of the host, with its state, whether it starts at boot and its description, through gohai. A service that systemd has not loaded, such as one that is stopped and disabled, has the state dead. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.").
 		Example("--target web-01", "A service that osapi deployed reads by its name").
 		Example("--target web-01", "A host with two services").
@@ -290,6 +302,7 @@ var Group = endpoint.Define(
 		Describe("Get one service").
 		Permission("service:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one service from the same list, by its name with .service or without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is in the list too, with the state dead and its description. A service that the host does not have is not found.").
 		Example("--target web-01 --name ssh", "A running service").
 		Example("--target web-01 --name ssh.service", "A name with .service").
@@ -305,6 +318,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a service").
 		Permission("service:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A name that ends in .timer, such as app.timer, is a timer unit, osapi-app.timer, which starts its service at the times of its calendar. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.").
 		Example("--target web-01 --name app --object app.service", "Deploy a unit file").
 		Example("--target web-01 --name app --object app.service", "A unit file that has the content").
@@ -319,6 +333,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a new unit file for a service").
 		Permission("service:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app --object app-v2.service", "A new unit file").
 		Example("--target web-01 --name app --content $'[Unit]\\nDescription=Example app\\n\\n[Service]\\nExecStart=/bin/sleep infinity\\n\\n[Install]\\nWantedBy=multi-user.target\\nRestart=always\\n'", "A new unit file from content, with no object").
@@ -330,6 +345,7 @@ var Group = endpoint.Define(
 		Describe("Remove a service that osapi deployed").
 		Permission("service:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Stops and disables the service, removes its unit file and reloads systemd. A service with no unit file does not change.").
 		Example("--target web-01 --name app", "Remove a service").
 		Example("--target web-01 --name app", "A service that osapi did not deploy").
@@ -342,6 +358,7 @@ var Group = endpoint.Define(
 		Describe("Start a service that osapi deployed").
 		Permission("service:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("start").
 		Explain("Starts the service. A service that runs does not change. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app", "Start the service").
@@ -353,6 +370,7 @@ var Group = endpoint.Define(
 		Describe("Stop a service that osapi deployed").
 		Permission("service:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("stop").
 		Explain("Stops the service. A service that does not run does not change. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app", "Stop the service").
@@ -364,6 +382,7 @@ var Group = endpoint.Define(
 		Describe("Restart a service that osapi deployed").
 		Permission("service:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("restart").
 		Explain("Restarts the service. It always changes the host. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app", "Restart the service").
@@ -375,6 +394,7 @@ var Group = endpoint.Define(
 		Describe("Make a service that osapi deployed start at boot").
 		Permission("service:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("enable").
 		Explain("Enables the service. A service that is enabled does not change, and nor does a unit with no [Install] section, which systemd calls static: it cannot start at boot. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app", "Enable the service").
@@ -387,6 +407,7 @@ var Group = endpoint.Define(
 		Describe("Make a service that osapi deployed not start at boot").
 		Permission("service:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("disable").
 		Explain("Disables the service. A service that is not enabled does not change. A service that osapi did not deploy is not found.").
 		Example("--target web-01 --name app", "Disable the service").

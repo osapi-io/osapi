@@ -21,6 +21,7 @@
 package behavior
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -85,7 +86,7 @@ const (
 	// of the JSON when it is empty, so the client does not send "" for it.
 	RuleOptional = "optional"
 	// RuleInput: each input field has a json name, a doc and no default,
-	// and is not named hostname or target, which every request has.
+	// and is not named hostname, target or no_wait, which every request has.
 	RuleInput = "input"
 	// RulePlatform: a behavior declares a provider for at least one
 	// platform, once each, and each implements every method's provider type.
@@ -903,14 +904,24 @@ func sentEmpty(
 	return endpoint.SentEmpty(body)
 }
 
-// reservedInputs are what the generated request of every method has: the
-// target host is the hostname path segment and the --target flag. An input
-// field of the same name would be a second of each.
-var reservedInputs = map[string]bool{"hostname": true, "target": true}
+// reservedInputs are what the generated request of every method has, by
+// json name and by Go name: the target host, which is the hostname path
+// segment and the --target flag, and no_wait. An input field of the same
+// name would be a second of each.
+var reservedInputs = map[string]string{
+	"hostname": reservedTarget, "target": reservedTarget, "Hostname": reservedTarget,
+	reservedNoWait: reservedNoWait, "NoWait": reservedNoWait,
+}
+
+// The names of what reservedInputs reserves.
+const (
+	reservedTarget = "the target"
+	reservedNoWait = "no_wait"
+)
 
 // inputProblems is each input field that the generators cannot build or
 // that would mislead: one with no json name, which the CLI and the tables
-// drop; one named like the target; one with no doc, which the spec, the
+// drop; one named like the target or no_wait; one with no doc, which the spec, the
 // flag and the page show empty; one with a default, which the server does
 // not apply; and an array, which has no JSON shape of its own.
 func inputProblems(
@@ -935,9 +946,9 @@ func inputProblems(
 
 			continue
 		}
-		if reservedInputs[name] || f.Name == "Hostname" {
+		if r := cmp.Or(reservedInputs[name], reservedInputs[f.Name]); r != "" {
 			out = append(out, fmt.Sprintf(
-				"input field %s is named like the target, which every request has", name))
+				"input field %s is named like %s, which every request has", name, r))
 		}
 		if f.Tag.Get("doc") == "" {
 			out = append(out, fmt.Sprintf("input field %s has no doc", name))

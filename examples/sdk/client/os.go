@@ -38,7 +38,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.OS.Get(ctx, target)
+	resp, err := c.OS.Get(ctx, target, client.OSGetParams{})
 	if err != nil {
 		return err
 	}

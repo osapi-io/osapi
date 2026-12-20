@@ -20,9 +20,10 @@ var connectivityPingCmd = &cobra.Command{
 	Long:    "Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which osapi install widens to hold it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		address, _ := cmd.Flags().GetString("address")
 
-		endpointcommand.Run(cmd, Group, "ping", PingRequest{Hostname: hostname, Body: ConnectivityPingRequest{Address: address}})
+		endpointcommand.Run(cmd, Group, "ping", PingRequest{Hostname: hostname, NoWait: noWait, Body: ConnectivityPingRequest{Address: address}})
 	},
 	Short: "Ping an address from the host",
 	Use:   "ping",
@@ -31,6 +32,7 @@ var connectivityPingCmd = &cobra.Command{
 func init() {
 	connectivityPingCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = connectivityPingCmd.MarkFlagRequired("target")
+	connectivityPingCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	connectivityPingCmd.Flags().String("address", "", "The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves")
 	_ = connectivityPingCmd.MarkFlagRequired("address")
 	clicommand.AddCommands(Group, connectivityPingCmd)

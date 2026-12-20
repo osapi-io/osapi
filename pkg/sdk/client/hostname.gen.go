@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // HostnameService calls the API's Hostname group: get or set the hostname of
 // target hosts.
 type HostnameService struct {
 	client *Client
+}
+
+// HostnameGetParams are the parameters of HostnameService.Get that a request
+// can leave out.
+type HostnameGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeHostname: get the hostname of the host.
@@ -24,8 +34,22 @@ type HostnameService struct {
 func (s *HostnameService) Get(
 	ctx context.Context,
 	hostname string,
+	params HostnameGetParams,
 ) (*Response[Collection[HostnameEntry]], error) {
-	return send[Collection[HostnameEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/hostname", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[HostnameEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/hostname", q, nil)
+}
+
+// HostnameUpdateParams are the parameters of HostnameService.Update that a
+// request can leave out.
+type HostnameUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // HostnameUpdateInput is the input of HostnameService.Update. A field of the
@@ -55,6 +79,11 @@ func (s *HostnameService) Update(
 	ctx context.Context,
 	hostname string,
 	input HostnameUpdateInput,
+	params HostnameUpdateParams,
 ) (*Response[Collection[HostnameResult]], error) {
-	return send[Collection[HostnameResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/hostname", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[HostnameResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/hostname", q, input)
 }

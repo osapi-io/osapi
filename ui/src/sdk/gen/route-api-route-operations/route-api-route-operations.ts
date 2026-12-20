@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeInterfaceRouteParams,
   ErrorResponse,
   GetNodeInterfaceRouteParams,
   InterfaceRouteCollectionResponse,
@@ -13,7 +14,9 @@ import type {
   InterfaceRouteDeleteRequest,
   InterfaceRouteDeleteResponse,
   InterfaceRouteUpdateRequest,
-  InterfaceRouteUpdateResponse
+  InterfaceRouteUpdateResponse,
+  PostNodeInterfaceRouteParams,
+  PutNodeInterfaceRouteParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -49,6 +52,11 @@ export type deleteNodeInterfaceRouteResponse200 = {
   status: 200
 }
 
+export type deleteNodeInterfaceRouteResponse202 = {
+  data: InterfaceRouteDeleteResponse
+  status: 202
+}
+
 export type deleteNodeInterfaceRouteResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +87,7 @@ export type deleteNodeInterfaceRouteResponse500 = {
   status: 500
 }
 
-export type deleteNodeInterfaceRouteResponseSuccess = (deleteNodeInterfaceRouteResponse200) & {
+export type deleteNodeInterfaceRouteResponseSuccess = (deleteNodeInterfaceRouteResponse200 | deleteNodeInterfaceRouteResponse202) & {
   headers: Headers;
 };
 export type deleteNodeInterfaceRouteResponseError = (deleteNodeInterfaceRouteResponse400 | deleteNodeInterfaceRouteResponse401 | deleteNodeInterfaceRouteResponse403 | deleteNodeInterfaceRouteResponse404 | deleteNodeInterfaceRouteResponse409 | deleteNodeInterfaceRouteResponse500) & {
@@ -89,12 +97,20 @@ export type deleteNodeInterfaceRouteResponseError = (deleteNodeInterfaceRouteRes
 export type deleteNodeInterfaceRouteResponse = (deleteNodeInterfaceRouteResponseSuccess | deleteNodeInterfaceRouteResponseError)
 
 export const getDeleteNodeInterfaceRouteUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeInterfaceRouteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}/route`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}/route?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}/route`
 }
 
 /**
@@ -103,9 +119,10 @@ export const getDeleteNodeInterfaceRouteUrl = (hostname: string,
  */
 export const deleteNodeInterfaceRoute = async (hostname: string,
     name: string,
-    interfaceRouteDeleteRequest: InterfaceRouteDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceRouteResponse> => {
+    interfaceRouteDeleteRequest: InterfaceRouteDeleteRequest,
+    params?: DeleteNodeInterfaceRouteParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceRouteResponse> => {
 
-  return apiFetch<deleteNodeInterfaceRouteResponse>(getDeleteNodeInterfaceRouteUrl(hostname,name),
+  return apiFetch<deleteNodeInterfaceRouteResponse>(getDeleteNodeInterfaceRouteUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', interfaceRouteDeleteRequest, options?.headers)
@@ -116,6 +133,11 @@ export const deleteNodeInterfaceRoute = async (hostname: string,
 export type getNodeInterfaceRouteResponse200 = {
   data: InterfaceRouteCollectionResponse
   status: 200
+}
+
+export type getNodeInterfaceRouteResponse202 = {
+  data: InterfaceRouteCollectionResponse
+  status: 202
 }
 
 export type getNodeInterfaceRouteResponse400 = {
@@ -148,7 +170,7 @@ export type getNodeInterfaceRouteResponse500 = {
   status: 500
 }
 
-export type getNodeInterfaceRouteResponseSuccess = (getNodeInterfaceRouteResponse200) & {
+export type getNodeInterfaceRouteResponseSuccess = (getNodeInterfaceRouteResponse200 | getNodeInterfaceRouteResponse202) & {
   headers: Headers;
 };
 export type getNodeInterfaceRouteResponseError = (getNodeInterfaceRouteResponse400 | getNodeInterfaceRouteResponse401 | getNodeInterfaceRouteResponse403 | getNodeInterfaceRouteResponse404 | getNodeInterfaceRouteResponse409 | getNodeInterfaceRouteResponse500) & {
@@ -197,6 +219,11 @@ export type postNodeInterfaceRouteResponse200 = {
   status: 200
 }
 
+export type postNodeInterfaceRouteResponse202 = {
+  data: InterfaceRouteCreateResponse
+  status: 202
+}
+
 export type postNodeInterfaceRouteResponse400 = {
   data: ErrorResponse
   status: 400
@@ -227,7 +254,7 @@ export type postNodeInterfaceRouteResponse500 = {
   status: 500
 }
 
-export type postNodeInterfaceRouteResponseSuccess = (postNodeInterfaceRouteResponse200) & {
+export type postNodeInterfaceRouteResponseSuccess = (postNodeInterfaceRouteResponse200 | postNodeInterfaceRouteResponse202) & {
   headers: Headers;
 };
 export type postNodeInterfaceRouteResponseError = (postNodeInterfaceRouteResponse400 | postNodeInterfaceRouteResponse401 | postNodeInterfaceRouteResponse403 | postNodeInterfaceRouteResponse404 | postNodeInterfaceRouteResponse409 | postNodeInterfaceRouteResponse500) & {
@@ -237,12 +264,20 @@ export type postNodeInterfaceRouteResponseError = (postNodeInterfaceRouteRespons
 export type postNodeInterfaceRouteResponse = (postNodeInterfaceRouteResponseSuccess | postNodeInterfaceRouteResponseError)
 
 export const getPostNodeInterfaceRouteUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeInterfaceRouteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}/route`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}/route?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}/route`
 }
 
 /**
@@ -251,9 +286,10 @@ export const getPostNodeInterfaceRouteUrl = (hostname: string,
  */
 export const postNodeInterfaceRoute = async (hostname: string,
     name: string,
-    interfaceRouteCreateRequest: InterfaceRouteCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeInterfaceRouteResponse> => {
+    interfaceRouteCreateRequest: InterfaceRouteCreateRequest,
+    params?: PostNodeInterfaceRouteParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeInterfaceRouteResponse> => {
 
-  return apiFetch<postNodeInterfaceRouteResponse>(getPostNodeInterfaceRouteUrl(hostname,name),
+  return apiFetch<postNodeInterfaceRouteResponse>(getPostNodeInterfaceRouteUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('POST', interfaceRouteCreateRequest, options?.headers)
@@ -264,6 +300,11 @@ export const postNodeInterfaceRoute = async (hostname: string,
 export type putNodeInterfaceRouteResponse200 = {
   data: InterfaceRouteUpdateResponse
   status: 200
+}
+
+export type putNodeInterfaceRouteResponse202 = {
+  data: InterfaceRouteUpdateResponse
+  status: 202
 }
 
 export type putNodeInterfaceRouteResponse400 = {
@@ -296,7 +337,7 @@ export type putNodeInterfaceRouteResponse500 = {
   status: 500
 }
 
-export type putNodeInterfaceRouteResponseSuccess = (putNodeInterfaceRouteResponse200) & {
+export type putNodeInterfaceRouteResponseSuccess = (putNodeInterfaceRouteResponse200 | putNodeInterfaceRouteResponse202) & {
   headers: Headers;
 };
 export type putNodeInterfaceRouteResponseError = (putNodeInterfaceRouteResponse400 | putNodeInterfaceRouteResponse401 | putNodeInterfaceRouteResponse403 | putNodeInterfaceRouteResponse404 | putNodeInterfaceRouteResponse409 | putNodeInterfaceRouteResponse500) & {
@@ -306,12 +347,20 @@ export type putNodeInterfaceRouteResponseError = (putNodeInterfaceRouteResponse4
 export type putNodeInterfaceRouteResponse = (putNodeInterfaceRouteResponseSuccess | putNodeInterfaceRouteResponseError)
 
 export const getPutNodeInterfaceRouteUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeInterfaceRouteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}/route`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}/route?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}/route`
 }
 
 /**
@@ -320,9 +369,10 @@ export const getPutNodeInterfaceRouteUrl = (hostname: string,
  */
 export const putNodeInterfaceRoute = async (hostname: string,
     name: string,
-    interfaceRouteUpdateRequest: InterfaceRouteUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInterfaceRouteResponse> => {
+    interfaceRouteUpdateRequest: InterfaceRouteUpdateRequest,
+    params?: PutNodeInterfaceRouteParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInterfaceRouteResponse> => {
 
-  return apiFetch<putNodeInterfaceRouteResponse>(getPutNodeInterfaceRouteUrl(hostname,name),
+  return apiFetch<putNodeInterfaceRouteResponse>(getPutNodeInterfaceRouteUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', interfaceRouteUpdateRequest, options?.headers)

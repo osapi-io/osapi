@@ -325,6 +325,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/certificate?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"certificate.list",
+				certificate.ListInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -592,6 +607,21 @@ func (s *APIPublicTestSuite) TestGet() {
 				certificate.GetInput{Name: "internal-ca"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/certificate/internal-ca?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"certificate.get",
+				certificate.GetInput{Name: "internal-ca"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -960,6 +990,25 @@ func (s *APIPublicTestSuite) TestCreate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/certificate?no_wait=true",
+				Body:   `{"name":"internal-ca","object":"internal-ca.pem"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"certificate.create",
+				certificate.CreateInput{
+					Name:   "internal-ca",
+					Object: "internal-ca.pem",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1390,6 +1439,25 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantCode: http.StatusInternalServerError,
 		},
 		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/certificate/internal-ca?no_wait=true",
+				Body:   `{"name":"internal-ca","object":"internal-ca-2.pem"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"certificate.update",
+				certificate.UpdateInput{
+					Name:   "internal-ca",
+					Object: "internal-ca-2.pem",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name: "when the host does not have it, it is a 404",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1771,6 +1839,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				certificate.DeleteInput{Name: "internal-ca"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/certificate/internal-ca?no_wait=true",
+				Body:   `{"name":"internal-ca"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"certificate.delete",
+				certificate.DeleteInput{Name: "internal-ca"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

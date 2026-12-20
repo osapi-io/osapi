@@ -63,7 +63,7 @@ func runCreate(
 	resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
 		Key:   "net.ipv4.ip_forward",
 		Value: "1",
-	})
+	}, client.SysctlCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func runCreate2(
 		AllowDisruptive: true,
 		Key:             "net.ipv6.conf.all.forwarding",
 		Value:           "1",
-	})
+	}, client.SysctlCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Sysctl.Get(ctx, target, "vm.swappiness")
+	resp, err := c.Sysctl.Get(ctx, target, "vm.swappiness", client.SysctlGetParams{})
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func runGet2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Sysctl.Get(ctx, target, "net.ipv4.ping_group_range")
+	resp, err := c.Sysctl.Get(ctx, target, "net.ipv4.ping_group_range", client.SysctlGetParams{})
 	if err != nil {
 		return err
 	}
@@ -123,7 +123,7 @@ func runGet3(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Sysctl.Get(ctx, target, "net.bridge.bridge-nf-call-iptables")
+	resp, err := c.Sysctl.Get(ctx, target, "net.bridge.bridge-nf-call-iptables", client.SysctlGetParams{})
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func runUpdate(
 	resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
 		Key:   "vm.swappiness",
 		Value: "10",
-	})
+	}, client.SysctlUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func runUpdate2(
 		AllowDisruptive: true,
 		Key:             "net.ipv4.conf.all.rp_filter",
 		Value:           "2",
-	})
+	}, client.SysctlUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Sysctl.Delete(ctx, target, "vm.swappiness")
+	resp, err := c.Sysctl.Delete(ctx, target, "vm.swappiness", client.SysctlDeleteParams{})
 	if err != nil {
 		return err
 	}

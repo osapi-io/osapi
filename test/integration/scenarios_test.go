@@ -660,7 +660,7 @@ func oneHostScenarios() []scenario {
 			},
 			checks: []check{
 				{path: "!all", op: "contains", want: "Body." + field + ": "},
-				{path: "!all", op: "contains", want: "a MAC address is for one host"},
+				{path: "!all", op: "contains", want: "the field is for one host"},
 				{path: "!all", op: "contains", want: "(rule one_host)"},
 			},
 		}
@@ -678,6 +678,16 @@ func oneHostScenarios() []scenario {
 				"addresses", "--addresses", "198.51.100.5/24"),
 			refused("_all does not take one MAC address",
 				"mac_address", "--mac-address", "52:54:00:aa:bb:cc"),
+			{
+				name: "_all does not take a request that does not wait", fails: true,
+				cli: []string{
+					"client", "node", "hostname", "get", "--target", "_all", "--no-wait", "--json",
+				},
+				checks: []check{
+					{path: "!all", op: "contains", want: "no_wait: "},
+					{path: "!all", op: "contains", want: "the field is for one host"},
+				},
+			},
 		},
 	}}
 }
@@ -1444,6 +1454,39 @@ func agentState(
 
 func jobScenarios() []scenario {
 	return []scenario{
+		{
+			name: "a request that does not wait answers with its job, which reads the result",
+			steps: []step{
+				{
+					name: "a read that does not wait answers with the job and no rows",
+					cli: []string{
+						"client",
+						"node",
+						"hostname",
+						"get",
+						"--target",
+						"{target}",
+						"--no-wait",
+						"--json",
+					},
+					checks: []check{
+						{path: "job_id", op: "nonempty"},
+						{path: "results[0].hostname", op: "empty"},
+					},
+					capture: map[string]string{"job": "job_id"},
+				},
+				{
+					name:   "the job reads the result of the host",
+					wait:   30 * time.Second,
+					pause:  time.Second,
+					cli:    []string{"client", "job", "get", "--id", "{job}", "--json"},
+					checks: []check{{path: "status", op: "==", want: "completed"}},
+				},
+			},
+			cleanup: []step{
+				{name: "delete the job", cli: []string{"client", "job", "delete", "--id", "{job}"}},
+			},
+		},
 		{
 			name: "the controller's config of an agent reaches the agent", writeOp: "AGENT_CONFIG",
 			fixture: true, fixtureAutoAdmit: true,

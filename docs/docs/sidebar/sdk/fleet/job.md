@@ -10,13 +10,14 @@ title: Job
 
 ## Methods
 
-| Method                                     | Returns                        | Permission  | Description            |
-| ------------------------------------------ | ------------------------------ | ----------- | ---------------------- |
-| [`List(ctx, params)`](#list)               | `*Response[ListJobsResponse]`  | `job:read`  | List jobs.             |
-| [`Deadletters(ctx, params)`](#deadletters) | `*Response[DeadLetterList]`    | `job:read`  | List the dead letters. |
-| [`Get(ctx, id)`](#get)                     | `*Response[JobDetailResponse]` | `job:read`  | Get job detail.        |
-| [`Delete(ctx, id)`](#delete)               | `error`                        | `job:write` | Delete a job.          |
-| [`Retry(ctx, input)`](#retry)              | `*Response[CreateJobResponse]` | `job:write` | Retry a job.           |
+| Method                                     | Returns                        | Permission  | Description                                                                                                                                                         |
+| ------------------------------------------ | ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`List(ctx, params)`](#list)               | `*Response[ListJobsResponse]`  | `job:read`  | List jobs.                                                                                                                                                          |
+| [`Deadletters(ctx, params)`](#deadletters) | `*Response[DeadLetterList]`    | `job:read`  | List the dead letters.                                                                                                                                              |
+| [`Get(ctx, id)`](#get)                     | `*Response[JobDetailResponse]` | `job:read`  | Get job detail.                                                                                                                                                     |
+| [`Delete(ctx, id)`](#delete)               | `error`                        | `job:write` | Delete a job.                                                                                                                                                       |
+| [`Retry(ctx, input)`](#retry)              | `*Response[CreateJobResponse]` | `job:write` | Retry a job.                                                                                                                                                        |
+| [`Wait(ctx, id)`](#wait)                   | `*Response[JobDetailResponse]` |             | Wait reads the job with Get each second until its status is final, and returns the last read: the job of a call with NoWait in its params, when its hosts answered. |
 
 ### List
 
@@ -160,6 +161,21 @@ Retry a job, `go run job.go retry`:
 ```go
 resp, err := c.Job.Retry(ctx, client.JobRetryInput{ID: "550e8400-e29b-41d4-a716-446655440000"})
 ```
+
+### Wait
+
+```go
+func (s *JobService) Wait(
+	ctx context.Context,
+	id string,
+) (*Response[JobDetailResponse], error)
+```
+
+Wait reads the job with Get each second until its status is final, and returns
+the last read: the job of a call with NoWait in its params, when its hosts
+answered. It stops with the error of ctx when ctx ends first.
+
+It is not an operation of the API: it runs in the client.
 
 ## Types
 

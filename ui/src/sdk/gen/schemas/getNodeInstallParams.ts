@@ -7,6 +7,8 @@
 import type { Part } from './part';
 
 export type GetNodeInstallParams = {
+  /** It needs a target of one host, not _all or a label of more hosts. */
+  no_wait?: boolean;
   /**
    * The components to read: nats, controller and agent
    * @minItems 1

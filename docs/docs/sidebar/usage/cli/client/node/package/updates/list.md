@@ -193,11 +193,12 @@ It needs the `package:read` permission.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--limit`      | The most items for each host; 100 when it is not set              |         |
-| `--match`      | Only the items whose name matches this pattern, such as nginx\*   |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--limit`      | The most items for each host; 100 when it is not set                                                                         |         |
+| `--match`      | Only the items whose name matches this pattern, such as nginx\*                                                              |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

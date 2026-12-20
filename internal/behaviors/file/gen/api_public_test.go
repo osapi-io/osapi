@@ -281,6 +281,21 @@ func (s *APIPublicTestSuite) TestGet() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/file?path=%2Fetc%2Fosapi-file-example.conf&no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"file.get",
+				file.StatusInput{Path: "/etc/osapi-file-example.conf"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -638,6 +653,25 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file?no_wait=true",
+				Body:   `{"object_name":"example.conf","path":"/etc/osapi-file-example.conf"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"file.update",
+				file.UpdateInput{
+					ObjectName: "example.conf",
+					Path:       "/etc/osapi-file-example.conf",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1061,6 +1095,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				file.DeleteInput{Path: "/etc/osapi-file-example.conf"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/file?no_wait=true",
+				Body:   `{"path":"/etc/osapi-file-example.conf"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"file.delete",
+				file.DeleteInput{Path: "/etc/osapi-file-example.conf"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

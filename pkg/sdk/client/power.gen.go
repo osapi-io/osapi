@@ -6,11 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // PowerService calls the API's Power group: reboot or shut down the host.
 type PowerService struct {
 	client *Client
+}
+
+// PowerRebootParams are the parameters of PowerService.Reboot that a request
+// can leave out.
+type PowerRebootParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // PowerRebootInput is the input of PowerService.Reboot. A field of the path
@@ -36,8 +46,22 @@ func (s *PowerService) Reboot(
 	ctx context.Context,
 	hostname string,
 	input PowerRebootInput,
+	params PowerRebootParams,
 ) (*Response[Collection[PowerResult]], error) {
-	return send[Collection[PowerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/power/reboot", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PowerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/power/reboot", q, input)
+}
+
+// PowerShutdownParams are the parameters of PowerService.Shutdown that a
+// request can leave out.
+type PowerShutdownParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // PowerShutdownInput is the input of PowerService.Shutdown. A field of the
@@ -63,6 +87,11 @@ func (s *PowerService) Shutdown(
 	ctx context.Context,
 	hostname string,
 	input PowerShutdownInput,
+	params PowerShutdownParams,
 ) (*Response[Collection[PowerResult]], error) {
-	return send[Collection[PowerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/power/shutdown", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PowerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/power/shutdown", q, input)
 }

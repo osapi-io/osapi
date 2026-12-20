@@ -20,6 +20,11 @@ type DockerService struct {
 // DockerListParams are the parameters of DockerService.List that a request can
 // leave out.
 type DockerListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -50,6 +55,9 @@ func (s *DockerService) List(
 	params DockerListParams,
 ) (*Response[Collection[DockerEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -60,6 +68,15 @@ func (s *DockerService) List(
 		q.Set("state", string(params.State))
 	}
 	return send[Collection[DockerEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/docker", q, nil)
+}
+
+// DockerCreateParams are the parameters of DockerService.Create that a request
+// can leave out.
+type DockerCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DockerCreateInput is the input of DockerService.Create. A field of the path
@@ -114,8 +131,22 @@ func (s *DockerService) Create(
 	ctx context.Context,
 	hostname string,
 	input DockerCreateInput,
+	params DockerCreateParams,
 ) (*Response[Collection[DockerResult]], error) {
-	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker", q, input)
+}
+
+// DockerGetParams are the parameters of DockerService.Get that a request can
+// leave out.
+type DockerGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeDockerByKey: get one container.
@@ -129,8 +160,22 @@ func (s *DockerService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerGetParams,
 ) (*Response[Collection[DockerEntry]], error) {
-	return send[Collection[DockerEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name), q, nil)
+}
+
+// DockerDeleteParams are the parameters of DockerService.Delete that a request
+// can leave out.
+type DockerDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeDocker: remove a container.
@@ -145,8 +190,22 @@ func (s *DockerService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerDeleteParams,
 ) (*Response[Collection[DockerResult]], error) {
-	return send[Collection[DockerResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name), q, nil)
+}
+
+// DockerExecParams are the parameters of DockerService.Exec that a request can
+// leave out.
+type DockerExecParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DockerExecInput is the input of DockerService.Exec. A field of the path goes
@@ -186,8 +245,22 @@ func (s *DockerService) Exec(
 	ctx context.Context,
 	hostname string,
 	input DockerExecInput,
+	params DockerExecParams,
 ) (*Response[Collection[DockerExecResult]], error) {
-	return send[Collection[DockerExecResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(input.Name)+"/exec", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerExecResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(input.Name)+"/exec", q, input)
+}
+
+// DockerStartParams are the parameters of DockerService.Start that a request
+// can leave out.
+type DockerStartParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Start is the operation PostNodeDockerStart: start a container.
@@ -201,8 +274,22 @@ func (s *DockerService) Start(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerStartParams,
 ) (*Response[Collection[DockerResult]], error) {
-	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name)+"/start", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(name)+"/start", q, nil)
+}
+
+// DockerStopParams are the parameters of DockerService.Stop that a request can
+// leave out.
+type DockerStopParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DockerStopInput is the input of DockerService.Stop. A field of the path goes
@@ -227,6 +314,11 @@ func (s *DockerService) Stop(
 	ctx context.Context,
 	hostname string,
 	input DockerStopInput,
+	params DockerStopParams,
 ) (*Response[Collection[DockerResult]], error) {
-	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(input.Name)+"/stop", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DockerResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/docker/"+url.PathEscape(input.Name)+"/stop", q, input)
 }

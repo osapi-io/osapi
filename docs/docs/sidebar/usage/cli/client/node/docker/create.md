@@ -143,18 +143,19 @@ It needs the `docker:write` permission.
 
 ## Flags
 
-| Flag                   | Description                                                                                          | Default |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- | ------- |
-| `--auto-start`         | Start the container once it is created                                                               |         |
-| `--command`            | The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON |         |
-| `--container-hostname` | The hostname inside the container                                                                    |         |
-| `--dns`                | The DNS servers of the container                                                                     |         |
-| `--env`                | The environment variables of the container (secrets: NAME=secret://&lt;vault&gt;/&lt;key&gt;)        |         |
-| `--image`              | The image to run, such as alpine:3.20; docker pulls it when the host does not have it (required)     |         |
-| `--name`               | The container's name (required)                                                                      |         |
-| `--ports`              | The published ports, each host:container, such as 8080:80                                            |         |
-| `-T, --target`         | Target: _all, _any, hostname, or label (group:web.dev) (required)                                    |         |
-| `--volumes`            | The bind mounts, each host:container, such as /srv/data:/data                                        |         |
+| Flag                   | Description                                                                                                                  | Default |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--auto-start`         | Start the container once it is created                                                                                       |         |
+| `--command`            | The command, in place of the image's own. A record keeps only the length and the SHA-256 of its JSON                         |         |
+| `--container-hostname` | The hostname inside the container                                                                                            |         |
+| `--dns`                | The DNS servers of the container                                                                                             |         |
+| `--env`                | The environment variables of the container (secrets: NAME=secret://&lt;vault&gt;/&lt;key&gt;)                                |         |
+| `--image`              | The image to run, such as alpine:3.20; docker pulls it when the host does not have it (required)                             |         |
+| `--name`               | The container's name (required)                                                                                              |         |
+| `--no-wait`            | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--ports`              | The published ports, each host:container, such as 8080:80                                                                    |         |
+| `-T, --target`         | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--volumes`            | The bind mounts, each host:container, such as /srv/data:/data                                                                |         |
 
 ## Global flags
 

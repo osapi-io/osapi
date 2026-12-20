@@ -6,7 +6,9 @@
  */
 import type {
   ErrorResponse,
+  GetNodeProcessByKeyParams,
   GetNodeProcessParams,
+  PostNodeProcessSignalParams,
   ProcessCollectionResponse,
   ProcessGetResponse,
   ProcessSignalRequest,
@@ -40,6 +42,11 @@ export type getNodeProcessResponse200 = {
   status: 200
 }
 
+export type getNodeProcessResponse202 = {
+  data: ProcessCollectionResponse
+  status: 202
+}
+
 export type getNodeProcessResponse400 = {
   data: ErrorResponse
   status: 400
@@ -70,7 +77,7 @@ export type getNodeProcessResponse500 = {
   status: 500
 }
 
-export type getNodeProcessResponseSuccess = (getNodeProcessResponse200) & {
+export type getNodeProcessResponseSuccess = (getNodeProcessResponse200 | getNodeProcessResponse202) & {
   headers: Headers;
 };
 export type getNodeProcessResponseError = (getNodeProcessResponse400 | getNodeProcessResponse401 | getNodeProcessResponse403 | getNodeProcessResponse404 | getNodeProcessResponse409 | getNodeProcessResponse500) & {
@@ -117,6 +124,11 @@ export type getNodeProcessByKeyResponse200 = {
   status: 200
 }
 
+export type getNodeProcessByKeyResponse202 = {
+  data: ProcessGetResponse
+  status: 202
+}
+
 export type getNodeProcessByKeyResponse400 = {
   data: ErrorResponse
   status: 400
@@ -147,7 +159,7 @@ export type getNodeProcessByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeProcessByKeyResponseSuccess = (getNodeProcessByKeyResponse200) & {
+export type getNodeProcessByKeyResponseSuccess = (getNodeProcessByKeyResponse200 | getNodeProcessByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeProcessByKeyResponseError = (getNodeProcessByKeyResponse400 | getNodeProcessByKeyResponse401 | getNodeProcessByKeyResponse403 | getNodeProcessByKeyResponse404 | getNodeProcessByKeyResponse409 | getNodeProcessByKeyResponse500) & {
@@ -157,12 +169,20 @@ export type getNodeProcessByKeyResponseError = (getNodeProcessByKeyResponse400 |
 export type getNodeProcessByKeyResponse = (getNodeProcessByKeyResponseSuccess | getNodeProcessByKeyResponseError)
 
 export const getGetNodeProcessByKeyUrl = (hostname: string,
-    pid: number,) => {
+    pid: number,
+    params?: GetNodeProcessByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/process/${pid}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/process/${pid}?${stringifiedParams}` : `/api/node/${hostname}/process/${pid}`
 }
 
 /**
@@ -170,9 +190,10 @@ export const getGetNodeProcessByKeyUrl = (hostname: string,
  * @summary Get one process
  */
 export const getNodeProcessByKey = async (hostname: string,
-    pid: number, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeProcessByKeyResponse> => {
+    pid: number,
+    params?: GetNodeProcessByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeProcessByKeyResponse> => {
 
-  return apiFetch<getNodeProcessByKeyResponse>(getGetNodeProcessByKeyUrl(hostname,pid),
+  return apiFetch<getNodeProcessByKeyResponse>(getGetNodeProcessByKeyUrl(hostname,pid,params),
   {
     ...options,
     method: 'GET'
@@ -185,6 +206,11 @@ export const getNodeProcessByKey = async (hostname: string,
 export type postNodeProcessSignalResponse200 = {
   data: ProcessSignalResponse
   status: 200
+}
+
+export type postNodeProcessSignalResponse202 = {
+  data: ProcessSignalResponse
+  status: 202
 }
 
 export type postNodeProcessSignalResponse400 = {
@@ -217,7 +243,7 @@ export type postNodeProcessSignalResponse500 = {
   status: 500
 }
 
-export type postNodeProcessSignalResponseSuccess = (postNodeProcessSignalResponse200) & {
+export type postNodeProcessSignalResponseSuccess = (postNodeProcessSignalResponse200 | postNodeProcessSignalResponse202) & {
   headers: Headers;
 };
 export type postNodeProcessSignalResponseError = (postNodeProcessSignalResponse400 | postNodeProcessSignalResponse401 | postNodeProcessSignalResponse403 | postNodeProcessSignalResponse404 | postNodeProcessSignalResponse409 | postNodeProcessSignalResponse500) & {
@@ -227,12 +253,20 @@ export type postNodeProcessSignalResponseError = (postNodeProcessSignalResponse4
 export type postNodeProcessSignalResponse = (postNodeProcessSignalResponseSuccess | postNodeProcessSignalResponseError)
 
 export const getPostNodeProcessSignalUrl = (hostname: string,
-    pid: number,) => {
+    pid: number,
+    params?: PostNodeProcessSignalParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/process/${pid}/signal`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/process/${pid}/signal?${stringifiedParams}` : `/api/node/${hostname}/process/${pid}/signal`
 }
 
 /**
@@ -241,9 +275,10 @@ export const getPostNodeProcessSignalUrl = (hostname: string,
  */
 export const postNodeProcessSignal = async (hostname: string,
     pid: number,
-    processSignalRequest: ProcessSignalRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeProcessSignalResponse> => {
+    processSignalRequest: ProcessSignalRequest,
+    params?: PostNodeProcessSignalParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeProcessSignalResponse> => {
 
-  return apiFetch<postNodeProcessSignalResponse>(getPostNodeProcessSignalUrl(hostname,pid),
+  return apiFetch<postNodeProcessSignalResponse>(getPostNodeProcessSignalUrl(hostname,pid,params),
   {
     ...options,
     method: 'POST',

@@ -248,6 +248,21 @@ func (s *APIPublicTestSuite) TestGet() {
 			WantCode: http.StatusInternalServerError,
 		},
 		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/dns/osapi0?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"dns.get",
+				dns.GetInput{InterfaceName: "osapi0"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name: "when the host does not have it, it is a 404",
 			Request: servertest.Request{
 				Method: http.MethodGet,
@@ -653,6 +668,25 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/dns/osapi0?no_wait=true",
+				Body:   `{"interface_name":"osapi0","servers":["9.9.9.9"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"dns.update",
+				dns.UpdateInput{
+					InterfaceName: "osapi0",
+					Servers:       []string{"9.9.9.9"},
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -1080,6 +1114,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				dns.DeleteInput{InterfaceName: "osapi0"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/dns/osapi0?no_wait=true",
+				Body:   `{"interface_name":"osapi0"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"dns.delete",
+				dns.DeleteInput{InterfaceName: "osapi0"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

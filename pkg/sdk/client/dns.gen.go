@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // DNSService calls the API's DNS group: the DNS resolvers of each interface of
 // the host.
 type DNSService struct {
 	client *Client
+}
+
+// DNSGetParams are the parameters of DNSService.Get that a request can leave
+// out.
+type DNSGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeDnsByKey: get the DNS resolvers of an interface.
@@ -27,8 +37,22 @@ func (s *DNSService) Get(
 	ctx context.Context,
 	hostname string,
 	interfaceName string,
+	params DNSGetParams,
 ) (*Response[Collection[DnsEntry]], error) {
-	return send[Collection[DnsEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(interfaceName), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DnsEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(interfaceName), q, nil)
+}
+
+// DNSUpdateParams are the parameters of DNSService.Update that a request can
+// leave out.
+type DNSUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DNSUpdateInput is the input of DNSService.Update. A field of the path goes
@@ -77,8 +101,22 @@ func (s *DNSService) Update(
 	ctx context.Context,
 	hostname string,
 	input DNSUpdateInput,
+	params DNSUpdateParams,
 ) (*Response[Collection[DnsResult]], error) {
-	return send[Collection[DnsResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DnsResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), q, input)
+}
+
+// DNSDeleteParams are the parameters of DNSService.Delete that a request can
+// leave out.
+type DNSDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DNSDeleteInput is the input of DNSService.Delete. A field of the path goes
@@ -107,6 +145,11 @@ func (s *DNSService) Delete(
 	ctx context.Context,
 	hostname string,
 	input DNSDeleteInput,
+	params DNSDeleteParams,
 ) (*Response[Collection[DnsResult]], error) {
-	return send[Collection[DnsResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DnsResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/dns/"+url.PathEscape(input.InterfaceName), q, input)
 }

@@ -18,6 +18,11 @@ type InstallService struct {
 // InstallGetParams are the parameters of InstallService.Get that a request can
 // leave out.
 type InstallGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Privileged is the privileged of the query: the behaviors of the enabled list
 	// of the root broker; the list stays as it is when empty. The zero value
 	// leaves it out.
@@ -56,6 +61,9 @@ func (s *InstallService) Get(
 	for _, item := range components {
 		q.Add("components", string(item))
 	}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	for _, item := range params.Privileged {
 		q.Add("privileged", item)
 	}
@@ -66,6 +74,15 @@ func (s *InstallService) Get(
 		q.Set("url", params.URL)
 	}
 	return send[Collection[InstallResult]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/install", q, nil)
+}
+
+// InstallUpdateParams are the parameters of InstallService.Update that a
+// request can leave out.
+type InstallUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InstallUpdateInput is the input of InstallService.Update. A field of the
@@ -189,8 +206,22 @@ func (s *InstallService) Update(
 	ctx context.Context,
 	hostname string,
 	input InstallUpdateInput,
+	params InstallUpdateParams,
 ) (*Response[Collection[InstallResult]], error) {
-	return send[Collection[InstallResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/install", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InstallResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/install", q, input)
+}
+
+// InstallDeleteParams are the parameters of InstallService.Delete that a
+// request can leave out.
+type InstallDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InstallDeleteInput is the input of InstallService.Delete. A field of the
@@ -226,6 +257,11 @@ func (s *InstallService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InstallDeleteInput,
+	params InstallDeleteParams,
 ) (*Response[Collection[InstallResult]], error) {
-	return send[Collection[InstallResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/install", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InstallResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/install", q, input)
 }

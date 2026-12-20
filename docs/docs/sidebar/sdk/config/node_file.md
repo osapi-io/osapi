@@ -11,11 +11,11 @@ to the host.
 
 ## Methods
 
-| Method                                    | Returns                                   | Permission   | Description                                                  |
-| ----------------------------------------- | ----------------------------------------- | ------------ | ------------------------------------------------------------ |
-| [`Get(ctx, hostname, path)`](#get)        | `*Response[Collection[FileStatus]]`       | `file:read`  | Show whether a deployed file holds what osapi wrote.         |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[FileUpdateResult]]` | `file:write` | Deploy an object of the object store, or content, to a path. |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[FileDeleteResult]]` | `file:write` | Remove a file that osapi deployed.                           |
+| Method                                            | Returns                                   | Permission   | Description                                                  |
+| ------------------------------------------------- | ----------------------------------------- | ------------ | ------------------------------------------------------------ |
+| [`Get(ctx, hostname, path, params)`](#get)        | `*Response[Collection[FileStatus]]`       | `file:read`  | Show whether a deployed file holds what osapi wrote.         |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[FileUpdateResult]]` | `file:write` | Deploy an object of the object store, or content, to a path. |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[FileDeleteResult]]` | `file:write` | Remove a file that osapi deployed.                           |
 
 ### Get
 
@@ -24,6 +24,7 @@ func (s *NodeFileService) Get(
 	ctx context.Context,
 	hostname string,
 	path string,
+	params NodeFileGetParams,
 ) (*Response[Collection[FileStatus]], error)
 ```
 
@@ -42,7 +43,7 @@ The examples of the method's definition:
 A deployed file, `go run node_file.go get`:
 
 ```go
-resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi-file-example.conf")
+resp, err := c.NodeFile.Get(ctx, target, "/etc/osapi-file-example.conf", client.NodeFileGetParams{})
 ```
 
 ### Update
@@ -52,6 +53,7 @@ func (s *NodeFileService) Update(
 	ctx context.Context,
 	hostname string,
 	input NodeFileUpdateInput,
+	params NodeFileUpdateParams,
 ) (*Response[Collection[FileUpdateResult]], error)
 ```
 
@@ -79,7 +81,7 @@ Deploy a file, `go run node_file.go update`:
 resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	ObjectName: "example.conf",
 	Path:       "/etc/osapi-file-example.conf",
-})
+}, client.NodeFileUpdateParams{})
 ```
 
 Render a template, `go run node_file.go update-2`:
@@ -89,7 +91,7 @@ resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	ObjectName: "example.conf.tmpl",
 	Path:       "/etc/osapi-file-example.conf",
 	Vars:       map[string]string{"port": "8080"},
-})
+}, client.NodeFileUpdateParams{})
 ```
 
 Deploy content with no object, `go run node_file.go update-3`:
@@ -99,7 +101,7 @@ resp, err := c.NodeFile.Update(ctx, target, client.NodeFileUpdateInput{
 	Content: "listen 8080\n",
 	Mode:    "0600",
 	Path:    "/etc/osapi-file-example.conf",
-})
+}, client.NodeFileUpdateParams{})
 ```
 
 ### Delete
@@ -109,6 +111,7 @@ func (s *NodeFileService) Delete(
 	ctx context.Context,
 	hostname string,
 	input NodeFileDeleteInput,
+	params NodeFileDeleteParams,
 ) (*Response[Collection[FileDeleteResult]], error)
 ```
 
@@ -127,7 +130,7 @@ The examples of the method's definition:
 Remove a deployed file, `go run node_file.go delete`:
 
 ```go
-resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi-file-example.conf"})
+resp, err := c.NodeFile.Delete(ctx, target, client.NodeFileDeleteInput{Path: "/etc/osapi-file-example.conf"}, client.NodeFileDeleteParams{})
 ```
 
 ## Types

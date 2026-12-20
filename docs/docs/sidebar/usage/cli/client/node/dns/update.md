@@ -289,6 +289,7 @@ shows what a role grants.
 | Flag               | Description                                                                                                                           | Default |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--interface-name` | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
+| `--no-wait`        | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host          |         |
 | `--override-dhcp`  | Use only these servers: drop the ones DHCP gives                                                                                      |         |
 | `--rescue-after`   | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
 | `--search-domains` | The search domains; the interface's own when absent                                                                                   |         |

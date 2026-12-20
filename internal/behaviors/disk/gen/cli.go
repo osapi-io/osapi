@@ -20,8 +20,9 @@ var diskGetCmd = &cobra.Command{
 	Long:    "Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the disk usage of the host",
 	Use:   "get",
@@ -30,5 +31,6 @@ var diskGetCmd = &cobra.Command{
 func init() {
 	diskGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = diskGetCmd.MarkFlagRequired("target")
+	diskGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, diskGetCmd)
 }

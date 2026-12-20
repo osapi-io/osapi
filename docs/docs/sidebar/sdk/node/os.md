@@ -10,9 +10,9 @@ title: OS
 
 ## Methods
 
-| Method                       | Returns                          | Permission | Description                           |
-| ---------------------------- | -------------------------------- | ---------- | ------------------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[OsEntry]]` | `os:read`  | Get the operating system of the host. |
+| Method                               | Returns                          | Permission | Description                           |
+| ------------------------------------ | -------------------------------- | ---------- | ------------------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[OsEntry]]` | `os:read`  | Get the operating system of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: OS
 func (s *OSService) Get(
 	ctx context.Context,
 	hostname string,
+	params OSGetParams,
 ) (*Response[Collection[OsEntry]], error)
 ```
 
@@ -35,7 +36,7 @@ The examples of the method's definition:
 An Ubuntu host, `go run os.go get`:
 
 ```go
-resp, err := c.OS.Get(ctx, target)
+resp, err := c.OS.Get(ctx, target, client.OSGetParams{})
 ```
 
 ## Types

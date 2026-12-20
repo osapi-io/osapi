@@ -41,7 +41,7 @@ func runUpdate(
 	resp, err := c.UserPassword.Update(ctx, target, client.UserPasswordUpdateInput{
 		Name:     "osapitest",
 		Password: "-",
-	})
+	}, client.UserPasswordUpdateParams{})
 	if err != nil {
 		return err
 	}

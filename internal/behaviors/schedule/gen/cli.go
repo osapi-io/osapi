@@ -21,10 +21,11 @@ var scheduleListCmd = &cobra.Command{
 	Long:    "Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the schedules that osapi deployed",
 	Use:   "list",
@@ -40,9 +41,10 @@ var scheduleGetCmd = &cobra.Command{
 	Long:    "Reads the record of the timer unit of the schedule. A schedule that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one schedule that osapi deployed",
 	Use:   "get",
@@ -58,6 +60,7 @@ var scheduleCreateCmd = &cobra.Command{
 	Long:    "Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \\ and a quote with no end are refused, by the controller for a raw object and by the host for a template. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 		scheduleFlag, _ := cmd.Flags().GetString("schedule")
@@ -65,7 +68,7 @@ var scheduleCreateCmd = &cobra.Command{
 		contentType, _ := cmd.Flags().GetString("content-type")
 		vars, _ := cmd.Flags().GetStringToString("vars")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: ScheduleCreateRequest{Name: name, Object: object, Schedule: scheduleFlag, User: user, ContentType: types.ContentType(contentType), Vars: vars}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: ScheduleCreateRequest{Name: name, Object: object, Schedule: scheduleFlag, User: user, ContentType: types.ContentType(contentType), Vars: vars}})
 	},
 	Short: "Deploy a schedule",
 	Use:   "create",
@@ -81,6 +84,7 @@ var scheduleUpdateCmd = &cobra.Command{
 	Long:    "Writes the units of the schedule again, with the fields that the request gives and the schedule's own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 		scheduleFlag, _ := cmd.Flags().GetString("schedule")
@@ -88,7 +92,7 @@ var scheduleUpdateCmd = &cobra.Command{
 		contentType, _ := cmd.Flags().GetString("content-type")
 		vars, _ := cmd.Flags().GetStringToString("vars")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: ScheduleUpdateRequest{Object: object, Schedule: scheduleFlag, User: user, ContentType: types.ContentType(contentType), Vars: vars}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: ScheduleUpdateRequest{Object: object, Schedule: scheduleFlag, User: user, ContentType: types.ContentType(contentType), Vars: vars}})
 	},
 	Short: "Deploy a schedule that osapi deployed again",
 	Use:   "update",
@@ -104,9 +108,10 @@ var scheduleDeleteCmd = &cobra.Command{
 	Long:    "Stops and disables the timer and removes its unit, then stops the service, which can run the command now, and removes its unit, and reloads systemd. A schedule that osapi did not deploy does not change, and a unit that osapi did not deploy stays.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a schedule that osapi deployed",
 	Use:   "delete",
@@ -115,14 +120,17 @@ var scheduleDeleteCmd = &cobra.Command{
 func init() {
 	scheduleListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleListCmd.MarkFlagRequired("target")
+	scheduleListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	scheduleListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	scheduleListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	scheduleGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleGetCmd.MarkFlagRequired("target")
+	scheduleGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	scheduleGetCmd.Flags().String("name", "", "The schedule, such as backup")
 	_ = scheduleGetCmd.MarkFlagRequired("name")
 	scheduleCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleCreateCmd.MarkFlagRequired("target")
+	scheduleCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	scheduleCreateCmd.Flags().String("name", "", "The schedule, and the name of its units, such as backup for osapi-backup.timer")
 	_ = scheduleCreateCmd.MarkFlagRequired("name")
 	scheduleCreateCmd.Flags().String("object", "", "The object that holds the command, from osapi client file upload")
@@ -134,6 +142,7 @@ func init() {
 	scheduleCreateCmd.Flags().StringToString("vars", nil, "The vars of a template, as key=value; a key or a value has no line breaks")
 	scheduleUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleUpdateCmd.MarkFlagRequired("target")
+	scheduleUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	scheduleUpdateCmd.Flags().String("name", "", "The schedule, such as backup")
 	_ = scheduleUpdateCmd.MarkFlagRequired("name")
 	scheduleUpdateCmd.Flags().String("object", "", "The object of the command; the schedule's own when empty")
@@ -143,6 +152,7 @@ func init() {
 	scheduleUpdateCmd.Flags().StringToString("vars", nil, "The vars of a template, as key=value; a key or a value has no line breaks")
 	scheduleDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleDeleteCmd.MarkFlagRequired("target")
+	scheduleDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	scheduleDeleteCmd.Flags().String("name", "", "The schedule, such as backup")
 	_ = scheduleDeleteCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, scheduleListCmd, scheduleGetCmd, scheduleCreateCmd, scheduleUpdateCmd, scheduleDeleteCmd)

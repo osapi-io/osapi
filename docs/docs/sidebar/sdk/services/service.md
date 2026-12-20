@@ -10,18 +10,18 @@ title: Service
 
 ## Methods
 
-| Method                                     | Returns                                | Permission        | Description                                           |
-| ------------------------------------------ | -------------------------------------- | ----------------- | ----------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)     | `*Response[Collection[ServiceEntry]]`  | `service:read`    | List the services of the host.                        |
-| [`Create(ctx, hostname, input)`](#create)  | `*Response[Collection[ServiceResult]]` | `service:write`   | Deploy a service.                                     |
-| [`Get(ctx, hostname, name)`](#get)         | `*Response[Collection[ServiceEntry]]`  | `service:read`    | Get one service.                                      |
-| [`Update(ctx, hostname, input)`](#update)  | `*Response[Collection[ServiceResult]]` | `service:write`   | Deploy a new unit file for a service.                 |
-| [`Delete(ctx, hostname, name)`](#delete)   | `*Response[Collection[ServiceResult]]` | `service:write`   | Remove a service that osapi deployed.                 |
-| [`Disable(ctx, hostname, name)`](#disable) | `*Response[Collection[ServiceResult]]` | `service:execute` | Make a service that osapi deployed not start at boot. |
-| [`Enable(ctx, hostname, name)`](#enable)   | `*Response[Collection[ServiceResult]]` | `service:execute` | Make a service that osapi deployed start at boot.     |
-| [`Restart(ctx, hostname, name)`](#restart) | `*Response[Collection[ServiceResult]]` | `service:execute` | Restart a service that osapi deployed.                |
-| [`Start(ctx, hostname, name)`](#start)     | `*Response[Collection[ServiceResult]]` | `service:execute` | Start a service that osapi deployed.                  |
-| [`Stop(ctx, hostname, name)`](#stop)       | `*Response[Collection[ServiceResult]]` | `service:execute` | Stop a service that osapi deployed.                   |
+| Method                                             | Returns                                | Permission        | Description                                           |
+| -------------------------------------------------- | -------------------------------------- | ----------------- | ----------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)             | `*Response[Collection[ServiceEntry]]`  | `service:read`    | List the services of the host.                        |
+| [`Create(ctx, hostname, input, params)`](#create)  | `*Response[Collection[ServiceResult]]` | `service:write`   | Deploy a service.                                     |
+| [`Get(ctx, hostname, name, params)`](#get)         | `*Response[Collection[ServiceEntry]]`  | `service:read`    | Get one service.                                      |
+| [`Update(ctx, hostname, input, params)`](#update)  | `*Response[Collection[ServiceResult]]` | `service:write`   | Deploy a new unit file for a service.                 |
+| [`Delete(ctx, hostname, name, params)`](#delete)   | `*Response[Collection[ServiceResult]]` | `service:write`   | Remove a service that osapi deployed.                 |
+| [`Disable(ctx, hostname, name, params)`](#disable) | `*Response[Collection[ServiceResult]]` | `service:execute` | Make a service that osapi deployed not start at boot. |
+| [`Enable(ctx, hostname, name, params)`](#enable)   | `*Response[Collection[ServiceResult]]` | `service:execute` | Make a service that osapi deployed start at boot.     |
+| [`Restart(ctx, hostname, name, params)`](#restart) | `*Response[Collection[ServiceResult]]` | `service:execute` | Restart a service that osapi deployed.                |
+| [`Start(ctx, hostname, name, params)`](#start)     | `*Response[Collection[ServiceResult]]` | `service:execute` | Start a service that osapi deployed.                  |
+| [`Stop(ctx, hostname, name, params)`](#stop)       | `*Response[Collection[ServiceResult]]` | `service:execute` | Stop a service that osapi deployed.                   |
 
 ### List
 
@@ -59,6 +59,7 @@ func (s *ServiceService) Create(
 	ctx context.Context,
 	hostname string,
 	input ServiceCreateInput,
+	params ServiceCreateParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -88,7 +89,7 @@ Deploy a unit file, `go run service.go create`:
 resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 	Name:   "app",
 	Object: "app.service",
-})
+}, client.ServiceCreateParams{})
 ```
 
 Deploy a unit file from content, with no object, `go run service.go create-2`:
@@ -97,7 +98,7 @@ Deploy a unit file from content, with no object, `go run service.go create-2`:
 resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 	Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\n",
 	Name:    "app",
-})
+}, client.ServiceCreateParams{})
 ```
 
 Deploy a socket unit from content, `go run service.go create-3`:
@@ -106,7 +107,7 @@ Deploy a socket unit from content, `go run service.go create-3`:
 resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 	Content: "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n",
 	Name:    "app.socket",
-})
+}, client.ServiceCreateParams{})
 ```
 
 Deploy a timer unit from content, `go run service.go create-4`:
@@ -115,7 +116,7 @@ Deploy a timer unit from content, `go run service.go create-4`:
 resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 	Content: "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n[Install]\nWantedBy=timers.target\n",
 	Name:    "app.timer",
-})
+}, client.ServiceCreateParams{})
 ```
 
 ### Get
@@ -125,6 +126,7 @@ func (s *ServiceService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceGetParams,
 ) (*Response[Collection[ServiceEntry]], error)
 ```
 
@@ -145,32 +147,32 @@ The examples of the method's definition:
 A running service, `go run service.go get`:
 
 ```go
-resp, err := c.Service.Get(ctx, target, "ssh")
+resp, err := c.Service.Get(ctx, target, "ssh", client.ServiceGetParams{})
 ```
 
 A name with .service, `go run service.go get-2`:
 
 ```go
-resp, err := c.Service.Get(ctx, target, "ssh.service")
+resp, err := c.Service.Get(ctx, target, "ssh.service", client.ServiceGetParams{})
 ```
 
 A service that osapi deployed, by the name it was deployed with,
 `go run service.go get-3`:
 
 ```go
-resp, err := c.Service.Get(ctx, target, "app")
+resp, err := c.Service.Get(ctx, target, "app", client.ServiceGetParams{})
 ```
 
 A service that osapi deployed, by its unit's name, `go run service.go get-4`:
 
 ```go
-resp, err := c.Service.Get(ctx, target, "osapi-app")
+resp, err := c.Service.Get(ctx, target, "osapi-app", client.ServiceGetParams{})
 ```
 
 A socket unit, by its name with .socket, `go run service.go get-5`:
 
 ```go
-resp, err := c.Service.Get(ctx, target, "ssh.socket")
+resp, err := c.Service.Get(ctx, target, "ssh.socket", client.ServiceGetParams{})
 ```
 
 ### Update
@@ -180,6 +182,7 @@ func (s *ServiceService) Update(
 	ctx context.Context,
 	hostname string,
 	input ServiceUpdateInput,
+	params ServiceUpdateParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -200,7 +203,7 @@ A new unit file, `go run service.go update`:
 resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
 	Name:   "app",
 	Object: "app-v2.service",
-})
+}, client.ServiceUpdateParams{})
 ```
 
 A new unit file from content, with no object, `go run service.go update-2`:
@@ -209,7 +212,7 @@ A new unit file from content, with no object, `go run service.go update-2`:
 resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
 	Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\nRestart=always\n",
 	Name:    "app",
-})
+}, client.ServiceUpdateParams{})
 ```
 
 ### Delete
@@ -219,6 +222,7 @@ func (s *ServiceService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceDeleteParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -235,13 +239,13 @@ The examples of the method's definition:
 Remove a service, `go run service.go delete`:
 
 ```go
-resp, err := c.Service.Delete(ctx, target, "app")
+resp, err := c.Service.Delete(ctx, target, "app", client.ServiceDeleteParams{})
 ```
 
 A unit file that osapi did not deploy, `go run service.go delete-2`:
 
 ```go
-resp, err := c.Service.Delete(ctx, target, "agent")
+resp, err := c.Service.Delete(ctx, target, "agent", client.ServiceDeleteParams{})
 ```
 
 ### Disable
@@ -251,6 +255,7 @@ func (s *ServiceService) Disable(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceDisableParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -267,7 +272,7 @@ The examples of the method's definition:
 Disable the service, `go run service.go disable`:
 
 ```go
-resp, err := c.Service.Disable(ctx, target, "app")
+resp, err := c.Service.Disable(ctx, target, "app", client.ServiceDisableParams{})
 ```
 
 ### Enable
@@ -277,6 +282,7 @@ func (s *ServiceService) Enable(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceEnableParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -294,13 +300,13 @@ The examples of the method's definition:
 Enable the service, `go run service.go enable`:
 
 ```go
-resp, err := c.Service.Enable(ctx, target, "app")
+resp, err := c.Service.Enable(ctx, target, "app", client.ServiceEnableParams{})
 ```
 
 A unit with no [Install] section, `go run service.go enable-2`:
 
 ```go
-resp, err := c.Service.Enable(ctx, target, "static")
+resp, err := c.Service.Enable(ctx, target, "static", client.ServiceEnableParams{})
 ```
 
 ### Restart
@@ -310,6 +316,7 @@ func (s *ServiceService) Restart(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceRestartParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -326,7 +333,7 @@ The examples of the method's definition:
 Restart the service, `go run service.go restart`:
 
 ```go
-resp, err := c.Service.Restart(ctx, target, "app")
+resp, err := c.Service.Restart(ctx, target, "app", client.ServiceRestartParams{})
 ```
 
 ### Start
@@ -336,6 +343,7 @@ func (s *ServiceService) Start(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceStartParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -352,7 +360,7 @@ The examples of the method's definition:
 Start the service, `go run service.go start`:
 
 ```go
-resp, err := c.Service.Start(ctx, target, "app")
+resp, err := c.Service.Start(ctx, target, "app", client.ServiceStartParams{})
 ```
 
 ### Stop
@@ -362,6 +370,7 @@ func (s *ServiceService) Stop(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceStopParams,
 ) (*Response[Collection[ServiceResult]], error)
 ```
 
@@ -378,7 +387,7 @@ The examples of the method's definition:
 Stop the service, `go run service.go stop`:
 
 ```go
-resp, err := c.Service.Stop(ctx, target, "app")
+resp, err := c.Service.Stop(ctx, target, "app", client.ServiceStopParams{})
 ```
 
 ## Types

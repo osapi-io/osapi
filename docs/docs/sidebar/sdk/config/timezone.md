@@ -10,10 +10,10 @@ title: Timezone
 
 ## Methods
 
-| Method                                    | Returns                                 | Permission       | Description                   |
-| ----------------------------------------- | --------------------------------------- | ---------------- | ----------------------------- |
-| [`Get(ctx, hostname)`](#get)              | `*Response[Collection[TimezoneEntry]]`  | `timezone:read`  | Get the timezone of the host. |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[TimezoneResult]]` | `timezone:write` | Set the timezone of the host. |
+| Method                                            | Returns                                 | Permission       | Description                   |
+| ------------------------------------------------- | --------------------------------------- | ---------------- | ----------------------------- |
+| [`Get(ctx, hostname, params)`](#get)              | `*Response[Collection[TimezoneEntry]]`  | `timezone:read`  | Get the timezone of the host. |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[TimezoneResult]]` | `timezone:write` | Set the timezone of the host. |
 
 ### Get
 
@@ -21,6 +21,7 @@ title: Timezone
 func (s *TimezoneService) Get(
 	ctx context.Context,
 	hostname string,
+	params TimezoneGetParams,
 ) (*Response[Collection[TimezoneEntry]], error)
 ```
 
@@ -37,7 +38,7 @@ The examples of the method's definition:
 A host on UTC, `go run timezone.go get`:
 
 ```go
-resp, err := c.Timezone.Get(ctx, target)
+resp, err := c.Timezone.Get(ctx, target, client.TimezoneGetParams{})
 ```
 
 ### Update
@@ -47,6 +48,7 @@ func (s *TimezoneService) Update(
 	ctx context.Context,
 	hostname string,
 	input TimezoneUpdateInput,
+	params TimezoneUpdateParams,
 ) (*Response[Collection[TimezoneResult]], error)
 ```
 
@@ -63,13 +65,13 @@ The examples of the method's definition:
 Set a new timezone, `go run timezone.go update`:
 
 ```go
-resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "America/New_York"})
+resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "America/New_York"}, client.TimezoneUpdateParams{})
 ```
 
 A host that already has the timezone, `go run timezone.go update-2`:
 
 ```go
-resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "UTC"})
+resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "UTC"}, client.TimezoneUpdateParams{})
 ```
 
 ## Types

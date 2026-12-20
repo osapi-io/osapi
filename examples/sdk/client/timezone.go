@@ -40,7 +40,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Timezone.Get(ctx, target)
+	resp, err := c.Timezone.Get(ctx, target, client.TimezoneGetParams{})
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func runUpdate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "America/New_York"})
+	resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "America/New_York"}, client.TimezoneUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func runUpdate2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "UTC"})
+	resp, err := c.Timezone.Update(ctx, target, client.TimezoneUpdateInput{Timezone: "UTC"}, client.TimezoneUpdateParams{})
 	if err != nil {
 		return err
 	}

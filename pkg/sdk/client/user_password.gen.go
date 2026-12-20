@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // UserPasswordService calls the API's UserPassword group: the password of a
 // user.
 type UserPasswordService struct {
 	client *Client
+}
+
+// UserPasswordUpdateParams are the parameters of UserPasswordService.Update
+// that a request can leave out.
+type UserPasswordUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // UserPasswordUpdateInput is the input of UserPasswordService.Update. A field
@@ -40,6 +50,11 @@ func (s *UserPasswordService) Update(
 	ctx context.Context,
 	hostname string,
 	input UserPasswordUpdateInput,
+	params UserPasswordUpdateParams,
 ) (*Response[Collection[UserPasswordResult]], error) {
-	return send[Collection[UserPasswordResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/password", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserPasswordResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/password", q, input)
 }

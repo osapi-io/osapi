@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of pending list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
@@ -45,12 +47,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PendingCollectionResponse, error) {
-	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, pending.Behavior, "list", in.Hostname, pending.ListInput{})
+	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, pending.Behavior, "list", in.Hostname, in.NoWait, pending.ListInput{})
 }
 
 // GetRequest is the request of pending get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Job      string `doc:"The job that made the change" in:"path" json:"job" param:"PendingJob" validate:"required,uuid"`
 }
 
@@ -80,7 +83,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (PendingGetResponse, error) {
-	return dispatch.Run[PendingGetResponse](ctx, d, pending.Behavior, "get", in.Hostname, pending.GetInput{Job: in.Job})
+	return dispatch.Run[PendingGetResponse](ctx, d, pending.Behavior, "get", in.Hostname, in.NoWait, pending.GetInput{Job: in.Job})
 }
 
 // Group is pending as an endpoint group, which its spec comes from.
@@ -99,6 +102,7 @@ var Group = endpoint.Define(
 		Describe("List the changes that wait for the controller's confirm").
 		Permission("pending:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.").
 		Example("--target web-01", "No change waits").
 		Example("--target web-01", "A change of netconfig").
@@ -110,6 +114,7 @@ var Group = endpoint.Define(
 		Describe("Get a pending change, and what its rescue does").
 		Permission("pending:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the snapshot of the job's change. rescue lists what the rescue does when no confirm comes before rescue_at, in order: each file that it puts back or removes, then the command that applies the restored config.").
 		Example("--target web-01 --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35", "A change of netconfig").
 		Result("A change of netconfig, on one host:\n\n```ansi\n$ osapi client node pending get --target web-01 --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mJOB                                   \x1b[0m\x1b[38;2;10;143;176mBEHAVIOR   \x1b[0m\x1b[38;2;10;143;176mSUMMARY                             \x1b[0m\x1b[38;2;10;143;176mSTARTED               \x1b[0m\x1b[38;2;10;143;176mRESCUE AT             \x1b[0m\x1b[38;2;10;143;176mSECONDS LEFT  \x1b[0m\x1b[38;2;10;143;176mRESCUE\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:00:00Z  2026-01-01T00:01:30Z  0             remove /etc/netplan/osapi-dns.yaml\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node pending get --target _all --job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mJOB                                   \x1b[0m\x1b[38;2;10;143;176mBEHAVIOR   \x1b[0m\x1b[38;2;10;143;176mSUMMARY                             \x1b[0m\x1b[38;2;10;143;176mSTARTED               \x1b[0m\x1b[38;2;10;143;176mRESCUE AT             \x1b[0m\x1b[38;2;10;143;176mSECONDS LEFT  \x1b[0m\x1b[38;2;10;143;176mRESCUE\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:00:00Z  2026-01-01T00:01:30Z  0             remove /etc/netplan/osapi-dns.yaml\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35  netconfig  update /etc/netplan/osapi-dns.yaml  2026-01-01T00:00:00Z  2026-01-01T00:01:30Z  0             remove /etc/netplan/osapi-dns.yaml\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"behavior\": \"netconfig\",\n      \"hostname\": \"web-01\",\n      \"job\": \"9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35\",\n      \"rescue\": [\n        \"remove /etc/netplan/osapi-dns.yaml\"\n      ],\n      \"rescue_at\": \"2026-01-01T00:01:30Z\",\n      \"seconds_left\": 0,\n      \"started\": \"2026-01-01T00:00:00Z\",\n      \"status\": \"ok\",\n      \"summary\": \"update /etc/netplan/osapi-dns.yaml\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with |\n| --- | --- | --- |\n| A job with no pending change | `--job 9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35` | no pending change |\n| A job that is not a UUID | `--job not-a-uuid` | (rule uuid) |").

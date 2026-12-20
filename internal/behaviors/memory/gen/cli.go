@@ -20,8 +20,9 @@ var memoryGetCmd = &cobra.Command{
 	Long:    "Reads the total, the free and the used memory, in bytes. Used is the total less what is available, which includes the cache, as free(1) reports it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the memory usage of the host",
 	Use:   "get",
@@ -30,5 +31,6 @@ var memoryGetCmd = &cobra.Command{
 func init() {
 	memoryGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = memoryGetCmd.MarkFlagRequired("target")
+	memoryGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, memoryGetCmd)
 }

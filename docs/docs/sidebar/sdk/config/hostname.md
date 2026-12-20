@@ -11,10 +11,10 @@ hosts.
 
 ## Methods
 
-| Method                                    | Returns                                 | Permission       | Description                   |
-| ----------------------------------------- | --------------------------------------- | ---------------- | ----------------------------- |
-| [`Get(ctx, hostname)`](#get)              | `*Response[Collection[HostnameEntry]]`  | `hostname:read`  | Get the hostname of the host. |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[HostnameResult]]` | `hostname:write` | Set the hostname of the host. |
+| Method                                            | Returns                                 | Permission       | Description                   |
+| ------------------------------------------------- | --------------------------------------- | ---------------- | ----------------------------- |
+| [`Get(ctx, hostname, params)`](#get)              | `*Response[Collection[HostnameEntry]]`  | `hostname:read`  | Get the hostname of the host. |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[HostnameResult]]` | `hostname:write` | Set the hostname of the host. |
 
 ### Get
 
@@ -22,6 +22,7 @@ hosts.
 func (s *HostnameService) Get(
 	ctx context.Context,
 	hostname string,
+	params HostnameGetParams,
 ) (*Response[Collection[HostnameEntry]], error)
 ```
 
@@ -37,7 +38,7 @@ The examples of the method's definition:
 A host named web-01, `go run hostname.go get`:
 
 ```go
-resp, err := c.Hostname.Get(ctx, target)
+resp, err := c.Hostname.Get(ctx, target, client.HostnameGetParams{})
 ```
 
 ### Update
@@ -47,6 +48,7 @@ func (s *HostnameService) Update(
 	ctx context.Context,
 	hostname string,
 	input HostnameUpdateInput,
+	params HostnameUpdateParams,
 ) (*Response[Collection[HostnameResult]], error)
 ```
 
@@ -68,13 +70,13 @@ The examples of the method's definition:
 Rename a host, `go run hostname.go update`:
 
 ```go
-resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-02"})
+resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-02"}, client.HostnameUpdateParams{})
 ```
 
 A host that already has the name, `go run hostname.go update-2`:
 
 ```go
-resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-01"})
+resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-01"}, client.HostnameUpdateParams{})
 ```
 
 ## Types

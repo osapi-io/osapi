@@ -20,8 +20,9 @@ var ntpGetCmd = &cobra.Command{
 	Long:    "Reads chronyc tracking, for whether chrony is synchronized, its stratum, its offset from NTP time and the source that it follows, and chronyc sources, for each source that it has.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the sync status of chrony and its sources",
 	Use:   "get",
@@ -37,9 +38,10 @@ var ntpCreateCmd = &cobra.Command{
 	Long:    "Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. systemctl reset-failed chronyd runs before the restart, so that a few changes in a row do not reach the start limit of chronyd. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		servers := clicommand.List(cmd.Flags(), "servers")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: NtpCreateRequest{Servers: servers}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: NtpCreateRequest{Servers: servers}})
 	},
 	Short: "Set the NTP servers that chrony uses",
 	Use:   "create",
@@ -55,9 +57,10 @@ var ntpUpdateCmd = &cobra.Command{
 	Long:    "The same as create, for servers that osapi set already. It fails with not found when osapi set none. The servers that the file has already report changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		servers := clicommand.List(cmd.Flags(), "servers")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Body: NtpUpdateRequest{Servers: servers}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Body: NtpUpdateRequest{Servers: servers}})
 	},
 	Short: "Replace the NTP servers that osapi set",
 	Use:   "update",
@@ -73,8 +76,9 @@ var ntpDeleteCmd = &cobra.Command{
 	Long:    "Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Remove the NTP servers that osapi set",
 	Use:   "delete",
@@ -83,15 +87,19 @@ var ntpDeleteCmd = &cobra.Command{
 func init() {
 	ntpGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = ntpGetCmd.MarkFlagRequired("target")
+	ntpGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	ntpCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = ntpCreateCmd.MarkFlagRequired("target")
+	ntpCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	ntpCreateCmd.Flags().StringSlice("servers", nil, "The NTP servers, hostnames or IP addresses")
 	_ = ntpCreateCmd.MarkFlagRequired("servers")
 	ntpUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = ntpUpdateCmd.MarkFlagRequired("target")
+	ntpUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	ntpUpdateCmd.Flags().StringSlice("servers", nil, "The NTP servers, hostnames or IP addresses")
 	_ = ntpUpdateCmd.MarkFlagRequired("servers")
 	ntpDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = ntpDeleteCmd.MarkFlagRequired("target")
+	ntpDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, ntpGetCmd, ntpCreateCmd, ntpUpdateCmd, ntpDeleteCmd)
 }

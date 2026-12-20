@@ -7,6 +7,8 @@
 import type { Priority } from './priority';
 
 export type GetNodeLogParams = {
+  /** It needs a target of one host, not _all or a label of more hosts. */
+  no_wait?: boolean;
   /**
    * The most items for each host; 100 when it is not set
    * @minimum 1

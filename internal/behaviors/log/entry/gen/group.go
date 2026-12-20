@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of log list: its target and its input.
 type ListRequest struct {
 	Hostname string         `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool           `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Limit    int            `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Unit     string         `doc:"Only the entries of this systemd unit, such as nginx.service" in:"query" json:"unit,omitempty" validate:"omitempty,unit_name"`
 	Since    string         `doc:"Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago" in:"query" json:"since,omitempty" validate:"omitempty"`
@@ -48,7 +50,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (LogCollectionResponse, error) {
-	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, entry.Behavior, "list", in.Hostname, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
+	return dispatch.Run[LogCollectionResponse](job.WithList(ctx, "", in.Limit), d, entry.Behavior, "list", in.Hostname, in.NoWait, entry.ListInput{Unit: in.Unit, Since: in.Since, Priority: in.Priority})
 }
 
 // Group is log as an endpoint group, which its spec comes from.
@@ -67,6 +69,7 @@ var Group = endpoint.Define(
 		Describe("List the entries of the journal").
 		Permission("log:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.").
 		Example("--target web-01", "The newest entries").
 		Example("--target web-01 --unit nginx.service --since '1 hour ago' --priority info", "The entries of one unit at info or above").

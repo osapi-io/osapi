@@ -991,7 +991,7 @@ The name of the field in the request, the flag, the column and --json. A field
 with no json name fails the input or output rule, because the CLI and the tables
 cannot show it. An optional field of a write's body, validate:"omitempty,...",
 is json:"name,omitempty" too, or the client sends "" for it (the optional rule).
-No input field is named hostname or target: every request has those.
+No input field is named hostname, target or no_wait: every request has those.
 
 Use: On each field.
 

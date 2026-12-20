@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of memory get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // MemoryEntry is the result of memory on one host.
@@ -38,7 +40,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (MemoryGetResponse, error) {
-	return dispatch.Run[MemoryGetResponse](ctx, d, memory.Behavior, "get", in.Hostname, memory.GetInput{})
+	return dispatch.Run[MemoryGetResponse](ctx, d, memory.Behavior, "get", in.Hostname, in.NoWait, memory.GetInput{})
 }
 
 // Group is memory as an endpoint group, which its spec comes from.
@@ -57,6 +59,7 @@ var Group = endpoint.Define(
 		Describe("Get the memory usage of the host").
 		Permission("memory:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the total, the free and the used memory, in bytes. Used is the total less what is available, which includes the cache, as free(1) reports it.").
 		Example("--target web-01", "A host with 8 GiB, 2 GiB of it free").
 		Result("A host with 8 GiB, 2 GiB of it free, on one host:\n\n```ansi\n$ osapi client node memory get --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mMEMORY\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node memory get --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mMEMORY\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      8.0 GB 2.0 GB 4.0 GB\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"hostname\": \"web-01\",\n      \"memory\": {\n        \"free\": 2147483648,\n        \"total\": 8589934592,\n        \"used\": 4294967296\n      },\n      \"status\": \"ok\"\n    }\n  ]\n}\n```").

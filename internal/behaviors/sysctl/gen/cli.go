@@ -20,10 +20,11 @@ var sysctlListCmd = &cobra.Command{
 	Long:    "Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the kernel's parameters and which osapi manages",
 	Use:   "list",
@@ -38,9 +39,10 @@ var sysctlGetCmd = &cobra.Command{
 	Example: "  # A parameter osapi manages\n  osapi client node sysctl get --target web-01 --key vm.swappiness\n\n  # A parameter osapi does not manage\n  osapi client node sysctl get --target web-01 --key vm.swappiness\n\n  # A value of several fields\n  osapi client node sysctl get --target web-01 --key net.ipv4.ping_group_range\n\n  # A managed parameter the kernel does not have right now\n  osapi client node sysctl get --target web-01 --key net.bridge.bridge-nf-call-iptables",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Key: key})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Key: key})
 	},
 	Short: "Get a kernel parameter's current value, and whether osapi manages it",
 	Use:   "get",
@@ -56,11 +58,12 @@ var sysctlCreateCmd = &cobra.Command{
 	Long:    "Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The API refuses a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		key, _ := cmd.Flags().GetString("key")
 		value, _ := cmd.Flags().GetString("value")
 		allowDisruptive, _ := cmd.Flags().GetBool("allow-disruptive")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: SysctlCreateRequest{Key: key, Value: value, AllowDisruptive: allowDisruptive}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: SysctlCreateRequest{Key: key, Value: value, AllowDisruptive: allowDisruptive}})
 	},
 	Short: "Manage a kernel parameter and apply it",
 	Use:   "create",
@@ -76,11 +79,12 @@ var sysctlUpdateCmd = &cobra.Command{
 	Long:    "The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false. A parameter that the kernel does not have, and that osapi does not manage, is not found: create it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		key, _ := cmd.Flags().GetString("key")
 		value, _ := cmd.Flags().GetString("value")
 		allowDisruptive, _ := cmd.Flags().GetBool("allow-disruptive")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Key: key, Body: SysctlUpdateRequest{Value: value, AllowDisruptive: allowDisruptive}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Key: key, Body: SysctlUpdateRequest{Value: value, AllowDisruptive: allowDisruptive}})
 	},
 	Short: "Set a kernel parameter, manage it, and apply it",
 	Use:   "update",
@@ -96,9 +100,10 @@ var sysctlDeleteCmd = &cobra.Command{
 	Long:    "Sets the parameter back to the value on the # Before: line of the file that osapi wrote for it. Then it removes the file and reloads with sysctl --system. When a different file that sysctl --system reads sets the key, the delete puts back nothing, and the reload sets the value of that file. Without a # Before: line, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Key: key})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Key: key})
 	},
 	Short: "Stop the management of a kernel parameter",
 	Use:   "delete",
@@ -107,14 +112,17 @@ var sysctlDeleteCmd = &cobra.Command{
 func init() {
 	sysctlListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlListCmd.MarkFlagRequired("target")
+	sysctlListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlListCmd.Flags().String("match", "", "Only the items whose key matches this pattern; * matches any text")
 	sysctlListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	sysctlGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlGetCmd.MarkFlagRequired("target")
+	sysctlGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlGetCmd.Flags().String("key", "", "Parameter name, such as net.ipv4.ip_forward")
 	_ = sysctlGetCmd.MarkFlagRequired("key")
 	sysctlCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlCreateCmd.MarkFlagRequired("target")
+	sysctlCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlCreateCmd.Flags().String("key", "", "Parameter name, such as net.ipv4.ip_forward")
 	_ = sysctlCreateCmd.MarkFlagRequired("key")
 	sysctlCreateCmd.Flags().String("value", "", "Value to set")
@@ -122,6 +130,7 @@ func init() {
 	sysctlCreateCmd.Flags().Bool("allow-disruptive", false, "Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding")
 	sysctlUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlUpdateCmd.MarkFlagRequired("target")
+	sysctlUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlUpdateCmd.Flags().String("key", "", "Parameter name, such as net.ipv4.ip_forward")
 	_ = sysctlUpdateCmd.MarkFlagRequired("key")
 	sysctlUpdateCmd.Flags().String("value", "", "Value to set")
@@ -129,6 +138,7 @@ func init() {
 	sysctlUpdateCmd.Flags().Bool("allow-disruptive", false, "Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding")
 	sysctlDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sysctlDeleteCmd.MarkFlagRequired("target")
+	sysctlDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sysctlDeleteCmd.Flags().String("key", "", "Parameter name, such as net.ipv4.ip_forward")
 	_ = sysctlDeleteCmd.MarkFlagRequired("key")
 	clicommand.AddCommands(Group, sysctlListCmd, sysctlGetCmd, sysctlCreateCmd, sysctlUpdateCmd, sysctlDeleteCmd)

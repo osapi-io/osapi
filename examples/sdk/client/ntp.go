@@ -43,7 +43,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Get(ctx, target)
+	resp, err := c.NTP.Get(ctx, target, client.NTPGetParams{})
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func runCreate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}})
+	resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}}, client.NTPCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func runCreate2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org"}})
+	resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org"}}, client.NTPCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func runUpdate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"time.cloudflare.com"}})
+	resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"time.cloudflare.com"}}, client.NTPUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ func runUpdate2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"0.pool.ntp.org"}})
+	resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"0.pool.ntp.org"}}, client.NTPUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.NTP.Delete(ctx, target)
+	resp, err := c.NTP.Delete(ctx, target, client.NTPDeleteParams{})
 	if err != nil {
 		return err
 	}

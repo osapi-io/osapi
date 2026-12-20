@@ -20,8 +20,9 @@ var hostnameGetCmd = &cobra.Command{
 	Long:    "Reads the host's name as the hostname command prints it. It makes no DNS lookup.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostnameFlag, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostnameFlag})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostnameFlag, NoWait: noWait})
 	},
 	Short: "Get the hostname of the host",
 	Use:   "get",
@@ -37,9 +38,10 @@ var hostnameUpdateCmd = &cobra.Command{
 	Long:    "Sets the static hostname with hostnamectl set-hostname, as root in the privileged step set, which keeps it after a reboot. A host that already has the name does not change and reports changed: false. In a container the runtime owns the hostname, so there it reports skipped. A name is for one host: the controller refuses a name that is the hostname or the machine ID of a different admitted machine, online or offline, and a target of more than one host. A host that a person renamed to such a name is renamed back by its machine ID.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostnameFlag, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostnameFlag, Body: HostnameUpdateRequest{Name: name}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostnameFlag, NoWait: noWait, Body: HostnameUpdateRequest{Name: name}})
 	},
 	Short: "Set the hostname of the host",
 	Use:   "update",
@@ -48,8 +50,10 @@ var hostnameUpdateCmd = &cobra.Command{
 func init() {
 	hostnameGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = hostnameGetCmd.MarkFlagRequired("target")
+	hostnameGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	hostnameUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = hostnameUpdateCmd.MarkFlagRequired("target")
+	hostnameUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	hostnameUpdateCmd.Flags().String("name", "", "The hostname to set, such as web-01")
 	_ = hostnameUpdateCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, hostnameGetCmd, hostnameUpdateCmd)

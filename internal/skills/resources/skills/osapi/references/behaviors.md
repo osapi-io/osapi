@@ -54,6 +54,18 @@ of something that exists succeeds with `changed: false`. A delete of something
 that is not there also succeeds with `changed: false`. Updating something absent
 fails.
 
+A command waits for the host by default. With `--no-wait`, it does not wait: it
+prints the job ID, and the API answers 202. Read the result with `job get`. The
+target is one host: `_any`, a hostname, or `_all` or a label of one host.
+
+```sh
+osapi client node sysctl update --target web-01 --key vm.swappiness --value 10 --no-wait --json
+osapi client job get --id <job_id> --json
+```
+
+[Job system](https://osapi-io.github.io/osapi/sidebar/features/platform/job-system#a-request-that-does-not-wait)
+tells how a job that does not wait runs.
+
 `install` puts the components of osapi on a host that has an agent, through the
 controller: it adds a role, `nats` or `controller`, or upgrades the components
 that the host has. It is root equivalent: each method runs the chain of

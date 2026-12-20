@@ -369,8 +369,8 @@ func refuseManyHosts(
 		return "", err
 	}
 
-	return fmt.Sprintf("the target %s is %d hosts, and a static address or a MAC address is "+
-		"for one host: send it to each host by its own name", target, len(hosts)), nil
+	return fmt.Sprintf("the target %s is %d hosts, and the field is for one host",
+		target, len(hosts)), nil
 }
 
 // hostsOf is each host that target names, also a drained or a cordoned one:

@@ -5,13 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeDirectoryParams,
   DirectoryDeleteRequest,
   DirectoryDeleteResponse,
   DirectoryGetResponse,
   DirectoryUpdateRequest,
   DirectoryUpdateResponse,
   ErrorResponse,
-  GetNodeDirectoryParams
+  GetNodeDirectoryParams,
+  PutNodeDirectoryParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -47,6 +49,11 @@ export type deleteNodeDirectoryResponse200 = {
   status: 200
 }
 
+export type deleteNodeDirectoryResponse202 = {
+  data: DirectoryDeleteResponse
+  status: 202
+}
+
 export type deleteNodeDirectoryResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +84,7 @@ export type deleteNodeDirectoryResponse500 = {
   status: 500
 }
 
-export type deleteNodeDirectoryResponseSuccess = (deleteNodeDirectoryResponse200) & {
+export type deleteNodeDirectoryResponseSuccess = (deleteNodeDirectoryResponse200 | deleteNodeDirectoryResponse202) & {
   headers: Headers;
 };
 export type deleteNodeDirectoryResponseError = (deleteNodeDirectoryResponse400 | deleteNodeDirectoryResponse401 | deleteNodeDirectoryResponse403 | deleteNodeDirectoryResponse404 | deleteNodeDirectoryResponse409 | deleteNodeDirectoryResponse500) & {
@@ -86,12 +93,20 @@ export type deleteNodeDirectoryResponseError = (deleteNodeDirectoryResponse400 |
 
 export type deleteNodeDirectoryResponse = (deleteNodeDirectoryResponseSuccess | deleteNodeDirectoryResponseError)
 
-export const getDeleteNodeDirectoryUrl = (hostname: string,) => {
+export const getDeleteNodeDirectoryUrl = (hostname: string,
+    params?: DeleteNodeDirectoryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/directory`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/directory?${stringifiedParams}` : `/api/node/${hostname}/directory`
 }
 
 /**
@@ -99,9 +114,10 @@ export const getDeleteNodeDirectoryUrl = (hostname: string,) => {
  * @summary Remove a directory
  */
 export const deleteNodeDirectory = async (hostname: string,
-    directoryDeleteRequest: DirectoryDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDirectoryResponse> => {
+    directoryDeleteRequest: DirectoryDeleteRequest,
+    params?: DeleteNodeDirectoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDirectoryResponse> => {
 
-  return apiFetch<deleteNodeDirectoryResponse>(getDeleteNodeDirectoryUrl(hostname),
+  return apiFetch<deleteNodeDirectoryResponse>(getDeleteNodeDirectoryUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', directoryDeleteRequest, options?.headers)
@@ -112,6 +128,11 @@ export const deleteNodeDirectory = async (hostname: string,
 export type getNodeDirectoryResponse200 = {
   data: DirectoryGetResponse
   status: 200
+}
+
+export type getNodeDirectoryResponse202 = {
+  data: DirectoryGetResponse
+  status: 202
 }
 
 export type getNodeDirectoryResponse400 = {
@@ -144,7 +165,7 @@ export type getNodeDirectoryResponse500 = {
   status: 500
 }
 
-export type getNodeDirectoryResponseSuccess = (getNodeDirectoryResponse200) & {
+export type getNodeDirectoryResponseSuccess = (getNodeDirectoryResponse200 | getNodeDirectoryResponse202) & {
   headers: Headers;
 };
 export type getNodeDirectoryResponseError = (getNodeDirectoryResponse400 | getNodeDirectoryResponse401 | getNodeDirectoryResponse403 | getNodeDirectoryResponse404 | getNodeDirectoryResponse409 | getNodeDirectoryResponse500) & {
@@ -191,6 +212,11 @@ export type putNodeDirectoryResponse200 = {
   status: 200
 }
 
+export type putNodeDirectoryResponse202 = {
+  data: DirectoryUpdateResponse
+  status: 202
+}
+
 export type putNodeDirectoryResponse400 = {
   data: ErrorResponse
   status: 400
@@ -221,7 +247,7 @@ export type putNodeDirectoryResponse500 = {
   status: 500
 }
 
-export type putNodeDirectoryResponseSuccess = (putNodeDirectoryResponse200) & {
+export type putNodeDirectoryResponseSuccess = (putNodeDirectoryResponse200 | putNodeDirectoryResponse202) & {
   headers: Headers;
 };
 export type putNodeDirectoryResponseError = (putNodeDirectoryResponse400 | putNodeDirectoryResponse401 | putNodeDirectoryResponse403 | putNodeDirectoryResponse404 | putNodeDirectoryResponse409 | putNodeDirectoryResponse500) & {
@@ -230,12 +256,20 @@ export type putNodeDirectoryResponseError = (putNodeDirectoryResponse400 | putNo
 
 export type putNodeDirectoryResponse = (putNodeDirectoryResponseSuccess | putNodeDirectoryResponseError)
 
-export const getPutNodeDirectoryUrl = (hostname: string,) => {
+export const getPutNodeDirectoryUrl = (hostname: string,
+    params?: PutNodeDirectoryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/directory`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/directory?${stringifiedParams}` : `/api/node/${hostname}/directory`
 }
 
 /**
@@ -243,9 +277,10 @@ export const getPutNodeDirectoryUrl = (hostname: string,) => {
  * @summary Make a directory, or give it its mode, owner and group
  */
 export const putNodeDirectory = async (hostname: string,
-    directoryUpdateRequest: DirectoryUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeDirectoryResponse> => {
+    directoryUpdateRequest: DirectoryUpdateRequest,
+    params?: PutNodeDirectoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeDirectoryResponse> => {
 
-  return apiFetch<putNodeDirectoryResponse>(getPutNodeDirectoryUrl(hostname),
+  return apiFetch<putNodeDirectoryResponse>(getPutNodeDirectoryUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', directoryUpdateRequest, options?.headers)

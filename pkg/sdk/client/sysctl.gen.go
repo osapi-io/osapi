@@ -18,6 +18,11 @@ type SysctlService struct {
 // SysctlListParams are the parameters of SysctlService.List that a request can
 // leave out.
 type SysctlListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose key matches this
 	// pattern; * matches any text. The zero value leaves it out.
 	Match string
@@ -44,6 +49,9 @@ func (s *SysctlService) List(
 	params SysctlListParams,
 ) (*Response[Collection[SysctlEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -51,6 +59,15 @@ func (s *SysctlService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[SysctlEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/sysctl", q, nil)
+}
+
+// SysctlCreateParams are the parameters of SysctlService.Create that a request
+// can leave out.
+type SysctlCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // SysctlCreateInput is the input of SysctlService.Create. A field of the path
@@ -101,8 +118,22 @@ func (s *SysctlService) Create(
 	ctx context.Context,
 	hostname string,
 	input SysctlCreateInput,
+	params SysctlCreateParams,
 ) (*Response[Collection[SysctlMutationResult]], error) {
-	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/sysctl", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/sysctl", q, input)
+}
+
+// SysctlGetParams are the parameters of SysctlService.Get that a request can
+// leave out.
+type SysctlGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeSysctlByKey: get a kernel parameter's current
@@ -114,8 +145,22 @@ func (s *SysctlService) Get(
 	ctx context.Context,
 	hostname string,
 	key string,
+	params SysctlGetParams,
 ) (*Response[Collection[SysctlEntry]], error) {
-	return send[Collection[SysctlEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(key), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[SysctlEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(key), q, nil)
+}
+
+// SysctlUpdateParams are the parameters of SysctlService.Update that a request
+// can leave out.
+type SysctlUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // SysctlUpdateInput is the input of SysctlService.Update. A field of the path
@@ -146,8 +191,22 @@ func (s *SysctlService) Update(
 	ctx context.Context,
 	hostname string,
 	input SysctlUpdateInput,
+	params SysctlUpdateParams,
 ) (*Response[Collection[SysctlMutationResult]], error) {
-	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(input.Key), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(input.Key), q, input)
+}
+
+// SysctlDeleteParams are the parameters of SysctlService.Delete that a request
+// can leave out.
+type SysctlDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeSysctl: stop the management of a kernel
@@ -167,6 +226,11 @@ func (s *SysctlService) Delete(
 	ctx context.Context,
 	hostname string,
 	key string,
+	params SysctlDeleteParams,
 ) (*Response[Collection[SysctlMutationResult]], error) {
-	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(key), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[SysctlMutationResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/sysctl/"+url.PathEscape(key), q, nil)
 }

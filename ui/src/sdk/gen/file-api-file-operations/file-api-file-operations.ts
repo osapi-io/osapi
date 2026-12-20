@@ -5,13 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeFileParams,
   ErrorResponse,
   FileDeleteRequest,
   FileDeleteResponse,
   FileGetResponse,
   FileUpdateRequest,
   FileUpdateResponse,
-  GetNodeFileParams
+  GetNodeFileParams,
+  PutNodeFileParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -47,6 +49,11 @@ export type deleteNodeFileResponse200 = {
   status: 200
 }
 
+export type deleteNodeFileResponse202 = {
+  data: FileDeleteResponse
+  status: 202
+}
+
 export type deleteNodeFileResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +84,7 @@ export type deleteNodeFileResponse500 = {
   status: 500
 }
 
-export type deleteNodeFileResponseSuccess = (deleteNodeFileResponse200) & {
+export type deleteNodeFileResponseSuccess = (deleteNodeFileResponse200 | deleteNodeFileResponse202) & {
   headers: Headers;
 };
 export type deleteNodeFileResponseError = (deleteNodeFileResponse400 | deleteNodeFileResponse401 | deleteNodeFileResponse403 | deleteNodeFileResponse404 | deleteNodeFileResponse409 | deleteNodeFileResponse500) & {
@@ -86,12 +93,20 @@ export type deleteNodeFileResponseError = (deleteNodeFileResponse400 | deleteNod
 
 export type deleteNodeFileResponse = (deleteNodeFileResponseSuccess | deleteNodeFileResponseError)
 
-export const getDeleteNodeFileUrl = (hostname: string,) => {
+export const getDeleteNodeFileUrl = (hostname: string,
+    params?: DeleteNodeFileParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/file`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/file?${stringifiedParams}` : `/api/node/${hostname}/file`
 }
 
 /**
@@ -99,9 +114,10 @@ export const getDeleteNodeFileUrl = (hostname: string,) => {
  * @summary Remove a file that osapi deployed
  */
 export const deleteNodeFile = async (hostname: string,
-    fileDeleteRequest: FileDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeFileResponse> => {
+    fileDeleteRequest: FileDeleteRequest,
+    params?: DeleteNodeFileParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeFileResponse> => {
 
-  return apiFetch<deleteNodeFileResponse>(getDeleteNodeFileUrl(hostname),
+  return apiFetch<deleteNodeFileResponse>(getDeleteNodeFileUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', fileDeleteRequest, options?.headers)
@@ -112,6 +128,11 @@ export const deleteNodeFile = async (hostname: string,
 export type getNodeFileResponse200 = {
   data: FileGetResponse
   status: 200
+}
+
+export type getNodeFileResponse202 = {
+  data: FileGetResponse
+  status: 202
 }
 
 export type getNodeFileResponse400 = {
@@ -144,7 +165,7 @@ export type getNodeFileResponse500 = {
   status: 500
 }
 
-export type getNodeFileResponseSuccess = (getNodeFileResponse200) & {
+export type getNodeFileResponseSuccess = (getNodeFileResponse200 | getNodeFileResponse202) & {
   headers: Headers;
 };
 export type getNodeFileResponseError = (getNodeFileResponse400 | getNodeFileResponse401 | getNodeFileResponse403 | getNodeFileResponse404 | getNodeFileResponse409 | getNodeFileResponse500) & {
@@ -191,6 +212,11 @@ export type putNodeFileResponse200 = {
   status: 200
 }
 
+export type putNodeFileResponse202 = {
+  data: FileUpdateResponse
+  status: 202
+}
+
 export type putNodeFileResponse400 = {
   data: ErrorResponse
   status: 400
@@ -221,7 +247,7 @@ export type putNodeFileResponse500 = {
   status: 500
 }
 
-export type putNodeFileResponseSuccess = (putNodeFileResponse200) & {
+export type putNodeFileResponseSuccess = (putNodeFileResponse200 | putNodeFileResponse202) & {
   headers: Headers;
 };
 export type putNodeFileResponseError = (putNodeFileResponse400 | putNodeFileResponse401 | putNodeFileResponse403 | putNodeFileResponse404 | putNodeFileResponse409 | putNodeFileResponse500) & {
@@ -230,12 +256,20 @@ export type putNodeFileResponseError = (putNodeFileResponse400 | putNodeFileResp
 
 export type putNodeFileResponse = (putNodeFileResponseSuccess | putNodeFileResponseError)
 
-export const getPutNodeFileUrl = (hostname: string,) => {
+export const getPutNodeFileUrl = (hostname: string,
+    params?: PutNodeFileParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/file`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/file?${stringifiedParams}` : `/api/node/${hostname}/file`
 }
 
 /**
@@ -243,9 +277,10 @@ export const getPutNodeFileUrl = (hostname: string,) => {
  * @summary Deploy an object of the object store, or content, to a path
  */
 export const putNodeFile = async (hostname: string,
-    fileUpdateRequest: FileUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeFileResponse> => {
+    fileUpdateRequest: FileUpdateRequest,
+    params?: PutNodeFileParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeFileResponse> => {
 
-  return apiFetch<putNodeFileResponse>(getPutNodeFileUrl(hostname),
+  return apiFetch<putNodeFileResponse>(getPutNodeFileUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', fileUpdateRequest, options?.headers)

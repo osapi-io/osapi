@@ -20,6 +20,7 @@ var passwordUpdateCmd = &cobra.Command{
 	Long:    "Sets the password with chpasswd -e, from its hash on standard input, in the privileged step password of the user behavior, which runs as root. The step refuses the user root and each user whose ID is 0. The controller hashes the password, so the job and NATS have only the hash. Each call makes a new hash, so it always reports changed: true. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		passwordFlag, _ := cmd.Flags().GetString("password")
 		passwordFlagValue, ok := clicommand.Secret(cmd, "password", passwordFlag)
@@ -27,7 +28,7 @@ var passwordUpdateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: UserPasswordUpdateRequest{Password: passwordFlagValue}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: UserPasswordUpdateRequest{Password: passwordFlagValue}})
 	},
 	Short: "Set the password of a user",
 	Use:   "update",
@@ -36,6 +37,7 @@ var passwordUpdateCmd = &cobra.Command{
 func init() {
 	passwordUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = passwordUpdateCmd.MarkFlagRequired("target")
+	passwordUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	passwordUpdateCmd.Flags().String("name", "", "The user, such as alice")
 	_ = passwordUpdateCmd.MarkFlagRequired("name")
 	passwordUpdateCmd.Flags().String("password", "", "The new password, which osapi hashes on the controller (a secret: secret://<vault>/<key>, or - to read it from standard input)")

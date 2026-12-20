@@ -21,10 +21,11 @@ var interfaceListCmd = &cobra.Command{
 	Long:    "Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the network interfaces of the host",
 	Use:   "list",
@@ -40,9 +41,10 @@ var interfaceGetCmd = &cobra.Command{
 	Long:    "Reads the interface as list does.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get a network interface of the host",
 	Use:   "get",
@@ -58,6 +60,7 @@ var interfaceCreateCmd = &cobra.Command{
 	Long:    "Writes a netplan file of the interface's own, such as /etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. type is ethernet, the default, or dummy. An ethernet is an interface the host has, in the netplan section that netplan status gives for it: one the host does not have is not found. A dummy goes under dummy-devices, and netplan apply makes it, so the host need not have it. dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless given, so the interface has only the addresses given. An interface that a match defines, such as cloud-init's all for en*, is refused, because the config would change each interface the match takes, now and later. On the families with NetworkManager, the config goes in a profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, which nmcli connection load reads and nmcli connection up activates: NetworkManager makes a dummy. A bridge, a bond and a VLAN keep the settings of their kind. A profile of another type, or a port, is refused. An interface osapi already configures does not change: update replaces its config. In a container it reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		typeFlag, _ := cmd.Flags().GetString("type")
 		dhcp4, _ := cmd.Flags().GetBool("dhcp4")
@@ -70,7 +73,7 @@ var interfaceCreateCmd = &cobra.Command{
 		wakeOnLAN, _ := cmd.Flags().GetBool("wakeonlan")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Name: name, Body: InterfaceCreateRequest{Type: types.InterfaceType(typeFlag), DHCP4: dhcp4, DHCP6: dhcp6, Addresses: addresses, Gateway4: gateway4, Gateway6: gateway6, MTU: mtu, MACAddress: mACAddress, WakeOnLAN: wakeOnLAN, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceCreateRequest{Type: types.InterfaceType(typeFlag), DHCP4: dhcp4, DHCP6: dhcp6, Addresses: addresses, Gateway4: gateway4, Gateway6: gateway6, MTU: mtu, MACAddress: mACAddress, WakeOnLAN: wakeOnLAN, RescueAfter: rescueAfter}})
 	},
 	Short: "Configure a network interface",
 	Use:   "create",
@@ -86,6 +89,7 @@ var interfaceUpdateCmd = &cobra.Command{
 	Long:    "Writes the interface's netplan file over the one osapi has, as create writes it, and applies it. Without type dummy, the config goes in the section that netplan status gives, which is dummy-devices for a dummy, so a dummy stays a dummy. On the families with NetworkManager, writes the config part of the profile of osapi of the interface, and loads and activates it. An interface osapi does not configure is not found: create configures it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		typeFlag, _ := cmd.Flags().GetString("type")
 		dhcp4, _ := cmd.Flags().GetBool("dhcp4")
@@ -98,7 +102,7 @@ var interfaceUpdateCmd = &cobra.Command{
 		wakeOnLAN, _ := cmd.Flags().GetBool("wakeonlan")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: InterfaceUpdateRequest{Type: types.InterfaceType(typeFlag), DHCP4: dhcp4, DHCP6: dhcp6, Addresses: addresses, Gateway4: gateway4, Gateway6: gateway6, MTU: mtu, MACAddress: mACAddress, WakeOnLAN: wakeOnLAN, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceUpdateRequest{Type: types.InterfaceType(typeFlag), DHCP4: dhcp4, DHCP6: dhcp6, Addresses: addresses, Gateway4: gateway4, Gateway6: gateway6, MTU: mtu, MACAddress: mACAddress, WakeOnLAN: wakeOnLAN, RescueAfter: rescueAfter}})
 	},
 	Short: "Change the config osapi has of a network interface",
 	Use:   "update",
@@ -114,10 +118,11 @@ var interfaceDeleteCmd = &cobra.Command{
 	Long:    "Removes the interface's netplan file and applies what is left. netplan apply leaves the link of a dummy, so delete then deletes the link with ip link delete. On the families with NetworkManager, drops the config part from the profile of osapi of the interface. A profile with no other part goes, and NetworkManager removes the dummy that it made. An interface osapi does not configure does not change.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name, Body: InterfaceDeleteRequest{RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceDeleteRequest{RescueAfter: rescueAfter}})
 	},
 	Short: "Drop the config osapi has of a network interface",
 	Use:   "delete",
@@ -126,14 +131,17 @@ var interfaceDeleteCmd = &cobra.Command{
 func init() {
 	interfaceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceListCmd.MarkFlagRequired("target")
+	interfaceListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	interfaceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	interfaceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	interfaceGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceGetCmd.MarkFlagRequired("target")
+	interfaceGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	interfaceGetCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = interfaceGetCmd.MarkFlagRequired("name")
 	interfaceCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceCreateCmd.MarkFlagRequired("target")
+	interfaceCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	interfaceCreateCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = interfaceCreateCmd.MarkFlagRequired("name")
 	interfaceCreateCmd.Flags().String("type", "", "The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes (ethernet, dummy)")
@@ -148,6 +156,7 @@ func init() {
 	interfaceCreateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
 	interfaceUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceUpdateCmd.MarkFlagRequired("target")
+	interfaceUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	interfaceUpdateCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = interfaceUpdateCmd.MarkFlagRequired("name")
 	interfaceUpdateCmd.Flags().String("type", "", "The type: ethernet, the default, for an interface the host has, or dummy for a dummy interface that netplan makes (ethernet, dummy)")
@@ -162,6 +171,7 @@ func init() {
 	interfaceUpdateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
 	interfaceDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceDeleteCmd.MarkFlagRequired("target")
+	interfaceDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	interfaceDeleteCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = interfaceDeleteCmd.MarkFlagRequired("name")
 	interfaceDeleteCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")

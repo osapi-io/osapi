@@ -5,8 +5,10 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeUserSshkeyParams,
   ErrorResponse,
   GetNodeUserSshkeyParams,
+  PostNodeUserSshkeyParams,
   UserSshkeyCollectionResponse,
   UserSshkeyCreateRequest,
   UserSshkeyCreateResponse,
@@ -47,6 +49,11 @@ export type deleteNodeUserSshkeyResponse200 = {
   status: 200
 }
 
+export type deleteNodeUserSshkeyResponse202 = {
+  data: UserSshkeyDeleteResponse
+  status: 202
+}
+
 export type deleteNodeUserSshkeyResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +84,7 @@ export type deleteNodeUserSshkeyResponse500 = {
   status: 500
 }
 
-export type deleteNodeUserSshkeyResponseSuccess = (deleteNodeUserSshkeyResponse200) & {
+export type deleteNodeUserSshkeyResponseSuccess = (deleteNodeUserSshkeyResponse200 | deleteNodeUserSshkeyResponse202) & {
   headers: Headers;
 };
 export type deleteNodeUserSshkeyResponseError = (deleteNodeUserSshkeyResponse400 | deleteNodeUserSshkeyResponse401 | deleteNodeUserSshkeyResponse403 | deleteNodeUserSshkeyResponse404 | deleteNodeUserSshkeyResponse409 | deleteNodeUserSshkeyResponse500) & {
@@ -87,12 +94,20 @@ export type deleteNodeUserSshkeyResponseError = (deleteNodeUserSshkeyResponse400
 export type deleteNodeUserSshkeyResponse = (deleteNodeUserSshkeyResponseSuccess | deleteNodeUserSshkeyResponseError)
 
 export const getDeleteNodeUserSshkeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeUserSshkeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}/sshkey`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}/sshkey?${stringifiedParams}` : `/api/node/${hostname}/user/${name}/sshkey`
 }
 
 /**
@@ -101,9 +116,10 @@ export const getDeleteNodeUserSshkeyUrl = (hostname: string,
  */
 export const deleteNodeUserSshkey = async (hostname: string,
     name: string,
-    userSshkeyDeleteRequest: UserSshkeyDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeUserSshkeyResponse> => {
+    userSshkeyDeleteRequest: UserSshkeyDeleteRequest,
+    params?: DeleteNodeUserSshkeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeUserSshkeyResponse> => {
 
-  return apiFetch<deleteNodeUserSshkeyResponse>(getDeleteNodeUserSshkeyUrl(hostname,name),
+  return apiFetch<deleteNodeUserSshkeyResponse>(getDeleteNodeUserSshkeyUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', userSshkeyDeleteRequest, options?.headers)
@@ -114,6 +130,11 @@ export const deleteNodeUserSshkey = async (hostname: string,
 export type getNodeUserSshkeyResponse200 = {
   data: UserSshkeyCollectionResponse
   status: 200
+}
+
+export type getNodeUserSshkeyResponse202 = {
+  data: UserSshkeyCollectionResponse
+  status: 202
 }
 
 export type getNodeUserSshkeyResponse400 = {
@@ -146,7 +167,7 @@ export type getNodeUserSshkeyResponse500 = {
   status: 500
 }
 
-export type getNodeUserSshkeyResponseSuccess = (getNodeUserSshkeyResponse200) & {
+export type getNodeUserSshkeyResponseSuccess = (getNodeUserSshkeyResponse200 | getNodeUserSshkeyResponse202) & {
   headers: Headers;
 };
 export type getNodeUserSshkeyResponseError = (getNodeUserSshkeyResponse400 | getNodeUserSshkeyResponse401 | getNodeUserSshkeyResponse403 | getNodeUserSshkeyResponse404 | getNodeUserSshkeyResponse409 | getNodeUserSshkeyResponse500) & {
@@ -195,6 +216,11 @@ export type postNodeUserSshkeyResponse200 = {
   status: 200
 }
 
+export type postNodeUserSshkeyResponse202 = {
+  data: UserSshkeyCreateResponse
+  status: 202
+}
+
 export type postNodeUserSshkeyResponse400 = {
   data: ErrorResponse
   status: 400
@@ -225,7 +251,7 @@ export type postNodeUserSshkeyResponse500 = {
   status: 500
 }
 
-export type postNodeUserSshkeyResponseSuccess = (postNodeUserSshkeyResponse200) & {
+export type postNodeUserSshkeyResponseSuccess = (postNodeUserSshkeyResponse200 | postNodeUserSshkeyResponse202) & {
   headers: Headers;
 };
 export type postNodeUserSshkeyResponseError = (postNodeUserSshkeyResponse400 | postNodeUserSshkeyResponse401 | postNodeUserSshkeyResponse403 | postNodeUserSshkeyResponse404 | postNodeUserSshkeyResponse409 | postNodeUserSshkeyResponse500) & {
@@ -235,12 +261,20 @@ export type postNodeUserSshkeyResponseError = (postNodeUserSshkeyResponse400 | p
 export type postNodeUserSshkeyResponse = (postNodeUserSshkeyResponseSuccess | postNodeUserSshkeyResponseError)
 
 export const getPostNodeUserSshkeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeUserSshkeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}/sshkey`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}/sshkey?${stringifiedParams}` : `/api/node/${hostname}/user/${name}/sshkey`
 }
 
 /**
@@ -249,9 +283,10 @@ export const getPostNodeUserSshkeyUrl = (hostname: string,
  */
 export const postNodeUserSshkey = async (hostname: string,
     name: string,
-    userSshkeyCreateRequest: UserSshkeyCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeUserSshkeyResponse> => {
+    userSshkeyCreateRequest: UserSshkeyCreateRequest,
+    params?: PostNodeUserSshkeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeUserSshkeyResponse> => {
 
-  return apiFetch<postNodeUserSshkeyResponse>(getPostNodeUserSshkeyUrl(hostname,name),
+  return apiFetch<postNodeUserSshkeyResponse>(getPostNodeUserSshkeyUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('POST', userSshkeyCreateRequest, options?.headers)

@@ -40,7 +40,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Hostname.Get(ctx, target)
+	resp, err := c.Hostname.Get(ctx, target, client.HostnameGetParams{})
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func runUpdate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-02"})
+	resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-02"}, client.HostnameUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func runUpdate2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-01"})
+	resp, err := c.Hostname.Update(ctx, target, client.HostnameUpdateInput{Name: "web-01"}, client.HostnameUpdateParams{})
 	if err != nil {
 		return err
 	}

@@ -60,7 +60,7 @@ func runUpdate(
 		Labels:     map[string]string{"group": "web"},
 		Object:     "osapi-1.1.0",
 		SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
-	})
+	}, client.InstallUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func runDelete(
 	resp, err := c.Install.Delete(ctx, target, client.InstallDeleteInput{
 		Components: []client.Part{client.Part("nats")},
 		Purge:      true,
-	})
+	}, client.InstallDeleteParams{})
 	if err != nil {
 		return err
 	}

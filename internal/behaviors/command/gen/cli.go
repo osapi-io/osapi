@@ -20,12 +20,13 @@ var commandExecCmd = &cobra.Command{
 	Long:    "Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. It runs as root through the root broker, on a host whose enabled list names command (osapi agent privileged enable --name command). Only the admin role may run it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the JSON of the arguments.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		commandFlag, _ := cmd.Flags().GetString("command")
 		args := clicommand.List(cmd.Flags(), "args")
 		cwd, _ := cmd.Flags().GetString("cwd")
 		timeout, _ := cmd.Flags().GetInt("timeout")
 
-		endpointcommand.Run(cmd, Group, "exec", ExecRequest{Hostname: hostname, Body: CommandExecRequest{Command: commandFlag, Args: args, Cwd: cwd, Timeout: timeout}})
+		endpointcommand.Run(cmd, Group, "exec", ExecRequest{Hostname: hostname, NoWait: noWait, Body: CommandExecRequest{Command: commandFlag, Args: args, Cwd: cwd, Timeout: timeout}})
 	},
 	Short: "Run a program with its arguments",
 	Use:   "exec",
@@ -41,11 +42,12 @@ var commandShellCmd = &cobra.Command{
 	Long:    "Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec's command:execute: a token that may run a program may not open a shell. Only the admin role gets it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the command line.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		commandFlag, _ := cmd.Flags().GetString("command")
 		cwd, _ := cmd.Flags().GetString("cwd")
 		timeout, _ := cmd.Flags().GetInt("timeout")
 
-		endpointcommand.Run(cmd, Group, "shell", ShellRequest{Hostname: hostname, Body: CommandShellRequest{Command: commandFlag, Cwd: cwd, Timeout: timeout}})
+		endpointcommand.Run(cmd, Group, "shell", ShellRequest{Hostname: hostname, NoWait: noWait, Body: CommandShellRequest{Command: commandFlag, Cwd: cwd, Timeout: timeout}})
 	},
 	Short: "Run a command line through /bin/sh -c",
 	Use:   "shell",
@@ -54,6 +56,7 @@ var commandShellCmd = &cobra.Command{
 func init() {
 	commandExecCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = commandExecCmd.MarkFlagRequired("target")
+	commandExecCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	commandExecCmd.Flags().String("command", "", "The program, a name on the PATH that systemd gives a service or a path, such as ls; its JSON is at most 4 KiB")
 	_ = commandExecCmd.MarkFlagRequired("command")
 	commandExecCmd.Flags().StringSlice("args", nil, "Its arguments, each one word, such as -la /tmp; their JSON is at most 55 KiB. A record keeps only the length and the SHA-256 of their JSON")
@@ -61,6 +64,7 @@ func init() {
 	commandExecCmd.Flags().Int("timeout", 0, "Seconds to let it run before it is stopped, up to 300; 30 when 0")
 	commandShellCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = commandShellCmd.MarkFlagRequired("target")
+	commandShellCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	commandShellCmd.Flags().String("command", "", "The command line, which /bin/sh -c reads, such as ls -la /tmp | grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256")
 	_ = commandShellCmd.MarkFlagRequired("command")
 	commandShellCmd.Flags().String("cwd", "", "The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB")

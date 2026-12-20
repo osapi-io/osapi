@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of disk get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // DiskEntry is the result of disk on one host.
@@ -39,7 +41,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DiskGetResponse, error) {
-	return dispatch.Run[DiskGetResponse](ctx, d, disk.Behavior, "get", in.Hostname, disk.GetInput{})
+	return dispatch.Run[DiskGetResponse](ctx, d, disk.Behavior, "get", in.Hostname, in.NoWait, disk.GetInput{})
 }
 
 // Group is disk as an endpoint group, which its spec comes from.
@@ -58,6 +60,7 @@ var Group = endpoint.Define(
 		Describe("Get the disk usage of the host").
 		Permission("disk:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.").
 		Example("--target web-01", "A host with one local filesystem").
 		Example("--target web-01", "A btrfs filesystem with subvolumes at /home, / and /var").

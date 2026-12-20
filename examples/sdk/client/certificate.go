@@ -60,7 +60,7 @@ func runCreate(
 	resp, err := c.Certificate.Create(ctx, target, client.CertificateCreateInput{
 		Name:   "internal-ca",
 		Object: "internal-ca.pem",
-	})
+	}, client.CertificateCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Certificate.Get(ctx, target, "internal-ca")
+	resp, err := c.Certificate.Get(ctx, target, "internal-ca", client.CertificateGetParams{})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func runUpdate(
 	resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{
 		Name:   "internal-ca",
 		Object: "internal-ca-2.pem",
-	})
+	}, client.CertificateUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func runUpdate2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{Name: "internal-ca"})
+	resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{Name: "internal-ca"}, client.CertificateUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Certificate.Delete(ctx, target, "internal-ca")
+	resp, err := c.Certificate.Delete(ctx, target, "internal-ca", client.CertificateDeleteParams{})
 	if err != nil {
 		return err
 	}

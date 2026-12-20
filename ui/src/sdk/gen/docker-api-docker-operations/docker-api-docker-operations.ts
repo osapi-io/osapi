@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeDockerParams,
   DockerCollectionResponse,
   DockerCreateRequest,
   DockerCreateResponse,
@@ -16,7 +17,12 @@ import type {
   DockerStopRequest,
   DockerStopResponse,
   ErrorResponse,
-  GetNodeDockerParams
+  GetNodeDockerByKeyParams,
+  GetNodeDockerParams,
+  PostNodeDockerExecParams,
+  PostNodeDockerParams,
+  PostNodeDockerStartParams,
+  PostNodeDockerStopParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -52,6 +58,11 @@ export type getNodeDockerResponse200 = {
   status: 200
 }
 
+export type getNodeDockerResponse202 = {
+  data: DockerCollectionResponse
+  status: 202
+}
+
 export type getNodeDockerResponse400 = {
   data: ErrorResponse
   status: 400
@@ -82,7 +93,7 @@ export type getNodeDockerResponse500 = {
   status: 500
 }
 
-export type getNodeDockerResponseSuccess = (getNodeDockerResponse200) & {
+export type getNodeDockerResponseSuccess = (getNodeDockerResponse200 | getNodeDockerResponse202) & {
   headers: Headers;
 };
 export type getNodeDockerResponseError = (getNodeDockerResponse400 | getNodeDockerResponse401 | getNodeDockerResponse403 | getNodeDockerResponse404 | getNodeDockerResponse409 | getNodeDockerResponse500) & {
@@ -129,6 +140,11 @@ export type postNodeDockerResponse200 = {
   status: 200
 }
 
+export type postNodeDockerResponse202 = {
+  data: DockerCreateResponse
+  status: 202
+}
+
 export type postNodeDockerResponse400 = {
   data: ErrorResponse
   status: 400
@@ -159,7 +175,7 @@ export type postNodeDockerResponse500 = {
   status: 500
 }
 
-export type postNodeDockerResponseSuccess = (postNodeDockerResponse200) & {
+export type postNodeDockerResponseSuccess = (postNodeDockerResponse200 | postNodeDockerResponse202) & {
   headers: Headers;
 };
 export type postNodeDockerResponseError = (postNodeDockerResponse400 | postNodeDockerResponse401 | postNodeDockerResponse403 | postNodeDockerResponse404 | postNodeDockerResponse409 | postNodeDockerResponse500) & {
@@ -168,12 +184,20 @@ export type postNodeDockerResponseError = (postNodeDockerResponse400 | postNodeD
 
 export type postNodeDockerResponse = (postNodeDockerResponseSuccess | postNodeDockerResponseError)
 
-export const getPostNodeDockerUrl = (hostname: string,) => {
+export const getPostNodeDockerUrl = (hostname: string,
+    params?: PostNodeDockerParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker?${stringifiedParams}` : `/api/node/${hostname}/docker`
 }
 
 /**
@@ -181,9 +205,10 @@ export const getPostNodeDockerUrl = (hostname: string,) => {
  * @summary Create a container
  */
 export const postNodeDocker = async (hostname: string,
-    dockerCreateRequest: DockerCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerResponse> => {
+    dockerCreateRequest: DockerCreateRequest,
+    params?: PostNodeDockerParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerResponse> => {
 
-  return apiFetch<postNodeDockerResponse>(getPostNodeDockerUrl(hostname),
+  return apiFetch<postNodeDockerResponse>(getPostNodeDockerUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', dockerCreateRequest, options?.headers)
@@ -194,6 +219,11 @@ export const postNodeDocker = async (hostname: string,
 export type deleteNodeDockerResponse200 = {
   data: DockerDeleteResponse
   status: 200
+}
+
+export type deleteNodeDockerResponse202 = {
+  data: DockerDeleteResponse
+  status: 202
 }
 
 export type deleteNodeDockerResponse400 = {
@@ -226,7 +256,7 @@ export type deleteNodeDockerResponse500 = {
   status: 500
 }
 
-export type deleteNodeDockerResponseSuccess = (deleteNodeDockerResponse200) & {
+export type deleteNodeDockerResponseSuccess = (deleteNodeDockerResponse200 | deleteNodeDockerResponse202) & {
   headers: Headers;
 };
 export type deleteNodeDockerResponseError = (deleteNodeDockerResponse400 | deleteNodeDockerResponse401 | deleteNodeDockerResponse403 | deleteNodeDockerResponse404 | deleteNodeDockerResponse409 | deleteNodeDockerResponse500) & {
@@ -236,12 +266,20 @@ export type deleteNodeDockerResponseError = (deleteNodeDockerResponse400 | delet
 export type deleteNodeDockerResponse = (deleteNodeDockerResponseSuccess | deleteNodeDockerResponseError)
 
 export const getDeleteNodeDockerUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeDockerParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker/${name}?${stringifiedParams}` : `/api/node/${hostname}/docker/${name}`
 }
 
 /**
@@ -249,9 +287,10 @@ export const getDeleteNodeDockerUrl = (hostname: string,
  * @summary Remove a container
  */
 export const deleteNodeDocker = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDockerResponse> => {
+    name: string,
+    params?: DeleteNodeDockerParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDockerResponse> => {
 
-  return apiFetch<deleteNodeDockerResponse>(getDeleteNodeDockerUrl(hostname,name),
+  return apiFetch<deleteNodeDockerResponse>(getDeleteNodeDockerUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -264,6 +303,11 @@ export const deleteNodeDocker = async (hostname: string,
 export type getNodeDockerByKeyResponse200 = {
   data: DockerGetResponse
   status: 200
+}
+
+export type getNodeDockerByKeyResponse202 = {
+  data: DockerGetResponse
+  status: 202
 }
 
 export type getNodeDockerByKeyResponse400 = {
@@ -296,7 +340,7 @@ export type getNodeDockerByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeDockerByKeyResponseSuccess = (getNodeDockerByKeyResponse200) & {
+export type getNodeDockerByKeyResponseSuccess = (getNodeDockerByKeyResponse200 | getNodeDockerByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeDockerByKeyResponseError = (getNodeDockerByKeyResponse400 | getNodeDockerByKeyResponse401 | getNodeDockerByKeyResponse403 | getNodeDockerByKeyResponse404 | getNodeDockerByKeyResponse409 | getNodeDockerByKeyResponse500) & {
@@ -306,12 +350,20 @@ export type getNodeDockerByKeyResponseError = (getNodeDockerByKeyResponse400 | g
 export type getNodeDockerByKeyResponse = (getNodeDockerByKeyResponseSuccess | getNodeDockerByKeyResponseError)
 
 export const getGetNodeDockerByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeDockerByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker/${name}?${stringifiedParams}` : `/api/node/${hostname}/docker/${name}`
 }
 
 /**
@@ -319,9 +371,10 @@ export const getGetNodeDockerByKeyUrl = (hostname: string,
  * @summary Get one container
  */
 export const getNodeDockerByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDockerByKeyResponse> => {
+    name: string,
+    params?: GetNodeDockerByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDockerByKeyResponse> => {
 
-  return apiFetch<getNodeDockerByKeyResponse>(getGetNodeDockerByKeyUrl(hostname,name),
+  return apiFetch<getNodeDockerByKeyResponse>(getGetNodeDockerByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -334,6 +387,11 @@ export const getNodeDockerByKey = async (hostname: string,
 export type postNodeDockerExecResponse200 = {
   data: DockerExecResponse
   status: 200
+}
+
+export type postNodeDockerExecResponse202 = {
+  data: DockerExecResponse
+  status: 202
 }
 
 export type postNodeDockerExecResponse400 = {
@@ -366,7 +424,7 @@ export type postNodeDockerExecResponse500 = {
   status: 500
 }
 
-export type postNodeDockerExecResponseSuccess = (postNodeDockerExecResponse200) & {
+export type postNodeDockerExecResponseSuccess = (postNodeDockerExecResponse200 | postNodeDockerExecResponse202) & {
   headers: Headers;
 };
 export type postNodeDockerExecResponseError = (postNodeDockerExecResponse400 | postNodeDockerExecResponse401 | postNodeDockerExecResponse403 | postNodeDockerExecResponse404 | postNodeDockerExecResponse409 | postNodeDockerExecResponse500) & {
@@ -376,12 +434,20 @@ export type postNodeDockerExecResponseError = (postNodeDockerExecResponse400 | p
 export type postNodeDockerExecResponse = (postNodeDockerExecResponseSuccess | postNodeDockerExecResponseError)
 
 export const getPostNodeDockerExecUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeDockerExecParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker/${name}/exec`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker/${name}/exec?${stringifiedParams}` : `/api/node/${hostname}/docker/${name}/exec`
 }
 
 /**
@@ -390,9 +456,10 @@ export const getPostNodeDockerExecUrl = (hostname: string,
  */
 export const postNodeDockerExec = async (hostname: string,
     name: string,
-    dockerExecRequest: DockerExecRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerExecResponse> => {
+    dockerExecRequest: DockerExecRequest,
+    params?: PostNodeDockerExecParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerExecResponse> => {
 
-  return apiFetch<postNodeDockerExecResponse>(getPostNodeDockerExecUrl(hostname,name),
+  return apiFetch<postNodeDockerExecResponse>(getPostNodeDockerExecUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('POST', dockerExecRequest, options?.headers)
@@ -403,6 +470,11 @@ export const postNodeDockerExec = async (hostname: string,
 export type postNodeDockerStartResponse200 = {
   data: DockerStartResponse
   status: 200
+}
+
+export type postNodeDockerStartResponse202 = {
+  data: DockerStartResponse
+  status: 202
 }
 
 export type postNodeDockerStartResponse400 = {
@@ -435,7 +507,7 @@ export type postNodeDockerStartResponse500 = {
   status: 500
 }
 
-export type postNodeDockerStartResponseSuccess = (postNodeDockerStartResponse200) & {
+export type postNodeDockerStartResponseSuccess = (postNodeDockerStartResponse200 | postNodeDockerStartResponse202) & {
   headers: Headers;
 };
 export type postNodeDockerStartResponseError = (postNodeDockerStartResponse400 | postNodeDockerStartResponse401 | postNodeDockerStartResponse403 | postNodeDockerStartResponse404 | postNodeDockerStartResponse409 | postNodeDockerStartResponse500) & {
@@ -445,12 +517,20 @@ export type postNodeDockerStartResponseError = (postNodeDockerStartResponse400 |
 export type postNodeDockerStartResponse = (postNodeDockerStartResponseSuccess | postNodeDockerStartResponseError)
 
 export const getPostNodeDockerStartUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeDockerStartParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker/${name}/start`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker/${name}/start?${stringifiedParams}` : `/api/node/${hostname}/docker/${name}/start`
 }
 
 /**
@@ -458,9 +538,10 @@ export const getPostNodeDockerStartUrl = (hostname: string,
  * @summary Start a container
  */
 export const postNodeDockerStart = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerStartResponse> => {
+    name: string,
+    params?: PostNodeDockerStartParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerStartResponse> => {
 
-  return apiFetch<postNodeDockerStartResponse>(getPostNodeDockerStartUrl(hostname,name),
+  return apiFetch<postNodeDockerStartResponse>(getPostNodeDockerStartUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'
@@ -473,6 +554,11 @@ export const postNodeDockerStart = async (hostname: string,
 export type postNodeDockerStopResponse200 = {
   data: DockerStopResponse
   status: 200
+}
+
+export type postNodeDockerStopResponse202 = {
+  data: DockerStopResponse
+  status: 202
 }
 
 export type postNodeDockerStopResponse400 = {
@@ -505,7 +591,7 @@ export type postNodeDockerStopResponse500 = {
   status: 500
 }
 
-export type postNodeDockerStopResponseSuccess = (postNodeDockerStopResponse200) & {
+export type postNodeDockerStopResponseSuccess = (postNodeDockerStopResponse200 | postNodeDockerStopResponse202) & {
   headers: Headers;
 };
 export type postNodeDockerStopResponseError = (postNodeDockerStopResponse400 | postNodeDockerStopResponse401 | postNodeDockerStopResponse403 | postNodeDockerStopResponse404 | postNodeDockerStopResponse409 | postNodeDockerStopResponse500) & {
@@ -515,12 +601,20 @@ export type postNodeDockerStopResponseError = (postNodeDockerStopResponse400 | p
 export type postNodeDockerStopResponse = (postNodeDockerStopResponseSuccess | postNodeDockerStopResponseError)
 
 export const getPostNodeDockerStopUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeDockerStopParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/docker/${name}/stop`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/docker/${name}/stop?${stringifiedParams}` : `/api/node/${hostname}/docker/${name}/stop`
 }
 
 /**
@@ -529,9 +623,10 @@ export const getPostNodeDockerStopUrl = (hostname: string,
  */
 export const postNodeDockerStop = async (hostname: string,
     name: string,
-    dockerStopRequest: DockerStopRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerStopResponse> => {
+    dockerStopRequest: DockerStopRequest,
+    params?: PostNodeDockerStopParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeDockerStopResponse> => {
 
-  return apiFetch<postNodeDockerStopResponse>(getPostNodeDockerStopUrl(hostname,name),
+  return apiFetch<postNodeDockerStopResponse>(getPostNodeDockerStopUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('POST', dockerStopRequest, options?.headers)

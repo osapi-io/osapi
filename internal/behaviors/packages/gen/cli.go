@@ -20,10 +20,11 @@ var packageListCmd = &cobra.Command{
 	Long:    "Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the packages installed on the host",
 	Use:   "list",
@@ -39,9 +40,10 @@ var packageGetCmd = &cobra.Command{
 	Long:    "Reads one package from the same list. A package that is not installed is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one installed package",
 	Use:   "get",
@@ -57,10 +59,11 @@ var packageCreateCmd = &cobra.Command{
 	Long:    "Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false. The package that installs has the name that the call gives: zypper takes it as a name with --name, and an install that leaves no package of that name, such as an install of a name that a package of another name provides, fails and names both. zypper and dnf do not wait for a lock that another process holds: the install then fails at once, and says that the package manager is busy.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		version, _ := cmd.Flags().GetString("version")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: PackageCreateRequest{Name: name, Version: version}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: PackageCreateRequest{Name: name, Version: version}})
 	},
 	Short: "Install a package",
 	Use:   "create",
@@ -76,9 +79,10 @@ var packageDeleteCmd = &cobra.Command{
 	Long:    "Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a package",
 	Use:   "delete",
@@ -87,19 +91,23 @@ var packageDeleteCmd = &cobra.Command{
 func init() {
 	packageListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageListCmd.MarkFlagRequired("target")
+	packageListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	packageListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	packageListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	packageGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageGetCmd.MarkFlagRequired("target")
+	packageGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	packageGetCmd.Flags().String("name", "", "The package, such as curl")
 	_ = packageGetCmd.MarkFlagRequired("name")
 	packageCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageCreateCmd.MarkFlagRequired("target")
+	packageCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	packageCreateCmd.Flags().String("name", "", "The package to install, such as curl")
 	_ = packageCreateCmd.MarkFlagRequired("name")
 	packageCreateCmd.Flags().String("version", "", "The version to install, such as 8.5.0-2ubuntu10; the newest when empty")
 	packageDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageDeleteCmd.MarkFlagRequired("target")
+	packageDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	packageDeleteCmd.Flags().String("name", "", "The package to remove, such as curl")
 	_ = packageDeleteCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, packageListCmd, packageGetCmd, packageCreateCmd, packageDeleteCmd)

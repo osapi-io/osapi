@@ -118,8 +118,8 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleInput,
-		Requires: "Each input field has a json name and a doc, has no default, which the server does not apply, is not an array, and is not named hostname or target: every request has the target host as its hostname path segment and its --target flag.",
-		Fix:      "Tag the field json:\"name\" and doc:\"...\", drop the default tag and make the provider treat the empty value as the default, use a slice for an array, and rename a field called hostname or target.",
+		Requires: "Each input field has a json name and a doc, has no default, which the server does not apply, is not an array, and is not named hostname, target or no_wait: every request has the target host as its hostname path segment and its --target flag, and has no_wait as its query field and its --no-wait flag.",
+		Fix:      "Tag the field json:\"name\" and doc:\"...\", drop the default tag and make the provider treat the empty value as the default, use a slice for an array, and rename a field called hostname, target or no_wait.",
 	},
 	{
 		Rule:     RuleFails,

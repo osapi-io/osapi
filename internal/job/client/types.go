@@ -211,6 +211,16 @@ type JobClient interface {
 		operation job.OperationType,
 		data any,
 	) (string, map[string]*job.Response, error)
+	// Publish sends a job and returns its ID at once, for a request that
+	// does not wait.
+	Publish(
+		ctx context.Context,
+		jobType types.JobType,
+		target string,
+		category string,
+		operation job.OperationType,
+		data any,
+	) (string, error)
 
 	// Job queue management operations
 	GetQueueSummary(

@@ -60,7 +60,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Interface.Get(ctx, target, "eth0")
+	resp, err := c.Interface.Get(ctx, target, "eth0", client.InterfaceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func runCreate(
 		Addresses: []string{"198.51.100.5/24"},
 		Name:      "osapi0",
 		Type:      types.InterfaceType("dummy"),
-	})
+	}, client.InterfaceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ func runCreate2(
 		MTU:        9000,
 		Name:       "osapi0",
 		Type:       types.InterfaceType("dummy"),
-	})
+	}, client.InterfaceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func runCreate3(
 		DHCP4:     true,
 		Name:      "eth1",
 		Wakeonlan: true,
-	})
+	}, client.InterfaceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func runUpdate(
 		DHCP4: true,
 		Name:  "osapi0",
 		Type:  types.InterfaceType("dummy"),
-	})
+	}, client.InterfaceUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ func runUpdate2(
 		Addresses: []string{"198.51.100.6/24"},
 		Name:      "osapi0",
 		Type:      types.InterfaceType("dummy"),
-	})
+	}, client.InterfaceUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -167,7 +167,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"})
+	resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"}, client.InterfaceDeleteParams{})
 	if err != nil {
 		return err
 	}

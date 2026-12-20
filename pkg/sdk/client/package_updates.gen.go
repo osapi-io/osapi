@@ -18,6 +18,11 @@ type PackageUpdatesService struct {
 // PackageUpdatesListParams are the parameters of PackageUpdatesService.List
 // that a request can leave out.
 type PackageUpdatesListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -44,6 +49,9 @@ func (s *PackageUpdatesService) List(
 	params PackageUpdatesListParams,
 ) (*Response[Collection[PackageUpdatesAvailable]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -51,6 +59,15 @@ func (s *PackageUpdatesService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[PackageUpdatesAvailable]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package/updates", q, nil)
+}
+
+// PackageUpdatesUpdateParams are the parameters of
+// PackageUpdatesService.Update that a request can leave out.
+type PackageUpdatesUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Update is the operation PutNodePackageUpdates: refresh the package index.
@@ -69,6 +86,11 @@ func (s *PackageUpdatesService) List(
 func (s *PackageUpdatesService) Update(
 	ctx context.Context,
 	hostname string,
+	params PackageUpdatesUpdateParams,
 ) (*Response[Collection[PackageUpdatesResult]], error) {
-	return send[Collection[PackageUpdatesResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/package/updates", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PackageUpdatesResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/package/updates", q, nil)
 }

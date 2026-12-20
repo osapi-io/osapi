@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // PingRequest is the request of connectivity ping: its target and its input.
 type PingRequest struct {
 	Hostname string                  `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                    `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     ConnectivityPingRequest `in:"body" validate:"required"`
 }
 
@@ -50,7 +52,7 @@ func HandlePing(
 	d dispatch.Deps,
 	in PingRequest,
 ) (ConnectivityPingResponse, error) {
-	return dispatch.Run[ConnectivityPingResponse](ctx, d, connectivity.Behavior, "ping", in.Hostname, connectivity.PingInput{Address: in.Body.Address})
+	return dispatch.Run[ConnectivityPingResponse](ctx, d, connectivity.Behavior, "ping", in.Hostname, in.NoWait, connectivity.PingInput{Address: in.Body.Address})
 }
 
 // Group is connectivity as an endpoint group, which its spec comes from.
@@ -69,6 +71,7 @@ var Group = endpoint.Define(
 		Describe("Ping an address from the host").
 		Permission("connectivity:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("ping").
 		Explain("Sends three ICMP echo requests from the host and reports how many came back, and their round-trip times. A host that does not answer is 100% loss, not an error. It changes nothing, so it reports changed: false. The agent sends the requests on an ICMP datagram socket, with no root. On Linux, the group of the agent must be in net.ipv4.ping_group_range, which osapi install widens to hold it.").
 		Example("--target web-01 --address 127.0.0.1", "A host that answers").

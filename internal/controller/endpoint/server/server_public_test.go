@@ -86,6 +86,19 @@ func makePair(
 	return pair{Vault: "default", Key: in.Name + d.result}, d.err
 }
 
+// sent is the output of a job that a request does not wait for.
+type sent struct {
+	JobID string `json:"job_id"`
+}
+
+func send(
+	_ context.Context,
+	d deps,
+	in getInput,
+) (sent, error) {
+	return sent{JobID: in.Name}, d.err
+}
+
 func remove(
 	_ context.Context,
 	d deps,
@@ -123,6 +136,8 @@ var group = endpoint.Define("thing", "Things",
 		Status(http.StatusCreated).Location("vault", "key"),
 	endpoint.Get[getInput, thing]("open").Sub("open").Handle(get).Public().
 		Answers(http.StatusServiceUnavailable, "Not ready."),
+	endpoint.Post[getInput, sent]("send").Sub("send").Handle(send).Public().
+		Answers(http.StatusAccepted, "Sent."),
 )
 
 func token(
@@ -165,6 +180,8 @@ func (s *ServerPublicTestSuite) serve(
 			r.Handler = server.Serve(srv, group, m.Name, remove, decodeGet)
 		case "pair":
 			r.Handler = server.Serve(srv, group, m.Name, makePair, decodeGet)
+		case "send":
+			r.Handler = server.Serve(srv, group, m.Name, send, decodeGet)
 		default:
 			r.Handler = server.Serve(srv, group, m.Name, get, decodeGet)
 		}
@@ -256,6 +273,15 @@ func (s *ServerPublicTestSuite) TestServe() {
 			path:     "/api/thing/open/web",
 			wantCode: http.StatusServiceUnavailable,
 			wantBody: `{"name":"web?"}`,
+		},
+		{
+			name:     "when the handler answers 202, the Location header names the job",
+			deps:     deps{err: endpoint.Answer(http.StatusAccepted)},
+			method:   http.MethodPost,
+			path:     "/api/thing/send/job-1",
+			wantCode: http.StatusAccepted,
+			wantBody: `{"job_id":"job-1"}`,
+			wantLoc:  "/api/job/job-1",
 		},
 		{
 			name:     "when the handler returns a mapped error, it is that status",

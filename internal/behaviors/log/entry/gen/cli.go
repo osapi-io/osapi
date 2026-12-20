@@ -21,12 +21,13 @@ var logListCmd = &cobra.Command{
 	Long:    "Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		limit, _ := cmd.Flags().GetInt("limit")
 		unit, _ := cmd.Flags().GetString("unit")
 		since, _ := cmd.Flags().GetString("since")
 		priority, _ := cmd.Flags().GetString("priority")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit, Unit: unit, Since: since, Priority: entry.Priority(priority)})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Limit: limit, Unit: unit, Since: since, Priority: entry.Priority(priority)})
 	},
 	Short: "List the entries of the journal",
 	Use:   "list",
@@ -35,6 +36,7 @@ var logListCmd = &cobra.Command{
 func init() {
 	logListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = logListCmd.MarkFlagRequired("target")
+	logListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	logListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	logListCmd.Flags().String("unit", "", "Only the entries of this systemd unit, such as nginx.service")
 	logListCmd.Flags().String("since", "", "Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago")

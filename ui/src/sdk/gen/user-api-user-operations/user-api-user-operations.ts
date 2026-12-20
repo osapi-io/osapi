@@ -5,8 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeUserParams,
   ErrorResponse,
+  GetNodeUserByKeyParams,
   GetNodeUserParams,
+  PostNodeUserParams,
+  PutNodeUserParams,
   UserCollectionResponse,
   UserCreateRequest,
   UserCreateResponse,
@@ -49,6 +53,11 @@ export type getNodeUserResponse200 = {
   status: 200
 }
 
+export type getNodeUserResponse202 = {
+  data: UserCollectionResponse
+  status: 202
+}
+
 export type getNodeUserResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +88,7 @@ export type getNodeUserResponse500 = {
   status: 500
 }
 
-export type getNodeUserResponseSuccess = (getNodeUserResponse200) & {
+export type getNodeUserResponseSuccess = (getNodeUserResponse200 | getNodeUserResponse202) & {
   headers: Headers;
 };
 export type getNodeUserResponseError = (getNodeUserResponse400 | getNodeUserResponse401 | getNodeUserResponse403 | getNodeUserResponse404 | getNodeUserResponse409 | getNodeUserResponse500) & {
@@ -126,6 +135,11 @@ export type postNodeUserResponse200 = {
   status: 200
 }
 
+export type postNodeUserResponse202 = {
+  data: UserCreateResponse
+  status: 202
+}
+
 export type postNodeUserResponse400 = {
   data: ErrorResponse
   status: 400
@@ -156,7 +170,7 @@ export type postNodeUserResponse500 = {
   status: 500
 }
 
-export type postNodeUserResponseSuccess = (postNodeUserResponse200) & {
+export type postNodeUserResponseSuccess = (postNodeUserResponse200 | postNodeUserResponse202) & {
   headers: Headers;
 };
 export type postNodeUserResponseError = (postNodeUserResponse400 | postNodeUserResponse401 | postNodeUserResponse403 | postNodeUserResponse404 | postNodeUserResponse409 | postNodeUserResponse500) & {
@@ -165,12 +179,20 @@ export type postNodeUserResponseError = (postNodeUserResponse400 | postNodeUserR
 
 export type postNodeUserResponse = (postNodeUserResponseSuccess | postNodeUserResponseError)
 
-export const getPostNodeUserUrl = (hostname: string,) => {
+export const getPostNodeUserUrl = (hostname: string,
+    params?: PostNodeUserParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user?${stringifiedParams}` : `/api/node/${hostname}/user`
 }
 
 /**
@@ -178,9 +200,10 @@ export const getPostNodeUserUrl = (hostname: string,) => {
  * @summary Add a user
  */
 export const postNodeUser = async (hostname: string,
-    userCreateRequest: UserCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeUserResponse> => {
+    userCreateRequest: UserCreateRequest,
+    params?: PostNodeUserParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeUserResponse> => {
 
-  return apiFetch<postNodeUserResponse>(getPostNodeUserUrl(hostname),
+  return apiFetch<postNodeUserResponse>(getPostNodeUserUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', userCreateRequest, options?.headers)
@@ -191,6 +214,11 @@ export const postNodeUser = async (hostname: string,
 export type deleteNodeUserResponse200 = {
   data: UserDeleteResponse
   status: 200
+}
+
+export type deleteNodeUserResponse202 = {
+  data: UserDeleteResponse
+  status: 202
 }
 
 export type deleteNodeUserResponse400 = {
@@ -223,7 +251,7 @@ export type deleteNodeUserResponse500 = {
   status: 500
 }
 
-export type deleteNodeUserResponseSuccess = (deleteNodeUserResponse200) & {
+export type deleteNodeUserResponseSuccess = (deleteNodeUserResponse200 | deleteNodeUserResponse202) & {
   headers: Headers;
 };
 export type deleteNodeUserResponseError = (deleteNodeUserResponse400 | deleteNodeUserResponse401 | deleteNodeUserResponse403 | deleteNodeUserResponse404 | deleteNodeUserResponse409 | deleteNodeUserResponse500) & {
@@ -233,12 +261,20 @@ export type deleteNodeUserResponseError = (deleteNodeUserResponse400 | deleteNod
 export type deleteNodeUserResponse = (deleteNodeUserResponseSuccess | deleteNodeUserResponseError)
 
 export const getDeleteNodeUserUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeUserParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}?${stringifiedParams}` : `/api/node/${hostname}/user/${name}`
 }
 
 /**
@@ -246,9 +282,10 @@ export const getDeleteNodeUserUrl = (hostname: string,
  * @summary Remove a user
  */
 export const deleteNodeUser = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeUserResponse> => {
+    name: string,
+    params?: DeleteNodeUserParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeUserResponse> => {
 
-  return apiFetch<deleteNodeUserResponse>(getDeleteNodeUserUrl(hostname,name),
+  return apiFetch<deleteNodeUserResponse>(getDeleteNodeUserUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -261,6 +298,11 @@ export const deleteNodeUser = async (hostname: string,
 export type getNodeUserByKeyResponse200 = {
   data: UserGetResponse
   status: 200
+}
+
+export type getNodeUserByKeyResponse202 = {
+  data: UserGetResponse
+  status: 202
 }
 
 export type getNodeUserByKeyResponse400 = {
@@ -293,7 +335,7 @@ export type getNodeUserByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeUserByKeyResponseSuccess = (getNodeUserByKeyResponse200) & {
+export type getNodeUserByKeyResponseSuccess = (getNodeUserByKeyResponse200 | getNodeUserByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeUserByKeyResponseError = (getNodeUserByKeyResponse400 | getNodeUserByKeyResponse401 | getNodeUserByKeyResponse403 | getNodeUserByKeyResponse404 | getNodeUserByKeyResponse409 | getNodeUserByKeyResponse500) & {
@@ -303,12 +345,20 @@ export type getNodeUserByKeyResponseError = (getNodeUserByKeyResponse400 | getNo
 export type getNodeUserByKeyResponse = (getNodeUserByKeyResponseSuccess | getNodeUserByKeyResponseError)
 
 export const getGetNodeUserByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeUserByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}?${stringifiedParams}` : `/api/node/${hostname}/user/${name}`
 }
 
 /**
@@ -316,9 +366,10 @@ export const getGetNodeUserByKeyUrl = (hostname: string,
  * @summary Get one user
  */
 export const getNodeUserByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserByKeyResponse> => {
+    name: string,
+    params?: GetNodeUserByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserByKeyResponse> => {
 
-  return apiFetch<getNodeUserByKeyResponse>(getGetNodeUserByKeyUrl(hostname,name),
+  return apiFetch<getNodeUserByKeyResponse>(getGetNodeUserByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -331,6 +382,11 @@ export const getNodeUserByKey = async (hostname: string,
 export type putNodeUserResponse200 = {
   data: UserUpdateResponse
   status: 200
+}
+
+export type putNodeUserResponse202 = {
+  data: UserUpdateResponse
+  status: 202
 }
 
 export type putNodeUserResponse400 = {
@@ -363,7 +419,7 @@ export type putNodeUserResponse500 = {
   status: 500
 }
 
-export type putNodeUserResponseSuccess = (putNodeUserResponse200) & {
+export type putNodeUserResponseSuccess = (putNodeUserResponse200 | putNodeUserResponse202) & {
   headers: Headers;
 };
 export type putNodeUserResponseError = (putNodeUserResponse400 | putNodeUserResponse401 | putNodeUserResponse403 | putNodeUserResponse404 | putNodeUserResponse409 | putNodeUserResponse500) & {
@@ -373,12 +429,20 @@ export type putNodeUserResponseError = (putNodeUserResponse400 | putNodeUserResp
 export type putNodeUserResponse = (putNodeUserResponseSuccess | putNodeUserResponseError)
 
 export const getPutNodeUserUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeUserParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}?${stringifiedParams}` : `/api/node/${hostname}/user/${name}`
 }
 
 /**
@@ -387,9 +451,10 @@ export const getPutNodeUserUrl = (hostname: string,
  */
 export const putNodeUser = async (hostname: string,
     name: string,
-    userUpdateRequest: UserUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeUserResponse> => {
+    userUpdateRequest: UserUpdateRequest,
+    params?: PutNodeUserParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeUserResponse> => {
 
-  return apiFetch<putNodeUserResponse>(getPutNodeUserUrl(hostname,name),
+  return apiFetch<putNodeUserResponse>(getPutNodeUserUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', userUpdateRequest, options?.headers)

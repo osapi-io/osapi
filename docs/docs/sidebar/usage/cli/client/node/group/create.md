@@ -177,12 +177,13 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--gid`        | Its numeric group ID; the system assigns one when it is 0         |         |
-| `--name`       | The group to add, such as developers (required)                   |         |
-| `--system`     | Add it as a system group, with an ID from the system range        |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--gid`        | Its numeric group ID; the system assigns one when it is 0                                                                    |         |
+| `--name`       | The group to add, such as developers (required)                                                                              |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--system`     | Add it as a system group, with an ID from the system range                                                                   |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

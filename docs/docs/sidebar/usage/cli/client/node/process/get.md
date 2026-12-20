@@ -82,10 +82,11 @@ It needs the `process:read` permission.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--pid`        | The process ID, such as 1234 (required)                           |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--pid`        | The process ID, such as 1234 (required)                                                                                      |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

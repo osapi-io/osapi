@@ -10,11 +10,11 @@ title: Image
 
 ## Methods
 
-| Method                                    | Returns                                  | Permission      | Description                  |
-| ----------------------------------------- | ---------------------------------------- | --------------- | ---------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ImageEntry]]`      | `image:read`    | List the images of the host. |
-| [`Pull(ctx, hostname, input)`](#pull)     | `*Response[Collection[ImagePullResult]]` | `image:execute` | Pull an image.               |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[ImageResult]]`     | `image:write`   | Remove an image.             |
+| Method                                            | Returns                                  | Permission      | Description                  |
+| ------------------------------------------------- | ---------------------------------------- | --------------- | ---------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[ImageEntry]]`      | `image:read`    | List the images of the host. |
+| [`Pull(ctx, hostname, input, params)`](#pull)     | `*Response[Collection[ImagePullResult]]` | `image:execute` | Pull an image.               |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[ImageResult]]`     | `image:write`   | Remove an image.             |
 
 ### List
 
@@ -50,6 +50,7 @@ func (s *ImageService) Pull(
 	ctx context.Context,
 	hostname string,
 	input ImagePullInput,
+	params ImagePullParams,
 ) (*Response[Collection[ImagePullResult]], error)
 ```
 
@@ -67,7 +68,7 @@ The examples of the method's definition:
 Pull an image, `go run image.go pull`:
 
 ```go
-resp, err := c.Image.Pull(ctx, target, client.ImagePullInput{Image: "alpine:3.20"})
+resp, err := c.Image.Pull(ctx, target, client.ImagePullInput{Image: "alpine:3.20"}, client.ImagePullParams{})
 ```
 
 ### Delete
@@ -77,6 +78,7 @@ func (s *ImageService) Delete(
 	ctx context.Context,
 	hostname string,
 	input ImageDeleteInput,
+	params ImageDeleteParams,
 ) (*Response[Collection[ImageResult]], error)
 ```
 
@@ -94,7 +96,7 @@ The examples of the method's definition:
 Remove an image, `go run image.go delete`:
 
 ```go
-resp, err := c.Image.Delete(ctx, target, client.ImageDeleteInput{Image: "alpine:3.20"})
+resp, err := c.Image.Delete(ctx, target, client.ImageDeleteInput{Image: "alpine:3.20"}, client.ImageDeleteParams{})
 ```
 
 ## Types

@@ -45,7 +45,7 @@ func runExec(
 	resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{
 		Args:    []string{"hello"},
 		Command: "echo",
-	})
+	}, client.CommandExecParams{})
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func runExec2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{Command: "false"})
+	resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{Command: "false"}, client.CommandExecParams{})
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func runExec3(
 		Command: "true",
 		Cwd:     "/tmp",
 		Timeout: 5,
-	})
+	}, client.CommandExecParams{})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func runShell(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "echo hello | tr a-z A-Z"})
+	resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "echo hello | tr a-z A-Z"}, client.CommandShellParams{})
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func runShell2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "exit 3"})
+	resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "exit 3"}, client.CommandShellParams{})
 	if err != nil {
 		return err
 	}

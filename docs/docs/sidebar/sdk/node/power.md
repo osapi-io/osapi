@@ -10,10 +10,10 @@ title: Power
 
 ## Methods
 
-| Method                                        | Returns                              | Permission      | Description         |
-| --------------------------------------------- | ------------------------------------ | --------------- | ------------------- |
-| [`Reboot(ctx, hostname, input)`](#reboot)     | `*Response[Collection[PowerResult]]` | `power:execute` | Reboot the host.    |
-| [`Shutdown(ctx, hostname, input)`](#shutdown) | `*Response[Collection[PowerResult]]` | `power:execute` | Shut the host down. |
+| Method                                                | Returns                              | Permission      | Description         |
+| ----------------------------------------------------- | ------------------------------------ | --------------- | ------------------- |
+| [`Reboot(ctx, hostname, input, params)`](#reboot)     | `*Response[Collection[PowerResult]]` | `power:execute` | Reboot the host.    |
+| [`Shutdown(ctx, hostname, input, params)`](#shutdown) | `*Response[Collection[PowerResult]]` | `power:execute` | Shut the host down. |
 
 ### Reboot
 
@@ -22,6 +22,7 @@ func (s *PowerService) Reboot(
 	ctx context.Context,
 	hostname string,
 	input PowerRebootInput,
+	params PowerRebootParams,
 ) (*Response[Collection[PowerResult]], error)
 ```
 
@@ -39,7 +40,7 @@ The examples of the method's definition:
 In one minute, `go run power.go reboot`:
 
 ```go
-resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{})
+resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{}, client.PowerRebootParams{})
 ```
 
 In five minutes, with a message, `go run power.go reboot-2`:
@@ -48,7 +49,7 @@ In five minutes, with a message, `go run power.go reboot-2`:
 resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{
 	Delay:   300,
 	Message: "maintenance",
-})
+}, client.PowerRebootParams{})
 ```
 
 ### Shutdown
@@ -58,6 +59,7 @@ func (s *PowerService) Shutdown(
 	ctx context.Context,
 	hostname string,
 	input PowerShutdownInput,
+	params PowerShutdownParams,
 ) (*Response[Collection[PowerResult]], error)
 ```
 
@@ -75,7 +77,7 @@ The examples of the method's definition:
 In one minute, `go run power.go shutdown`:
 
 ```go
-resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{})
+resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{}, client.PowerShutdownParams{})
 ```
 
 In five minutes, with a message, `go run power.go shutdown-2`:
@@ -84,7 +86,7 @@ In five minutes, with a message, `go run power.go shutdown-2`:
 resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{
 	Delay:   300,
 	Message: "maintenance",
-})
+}, client.PowerShutdownParams{})
 ```
 
 ## Types

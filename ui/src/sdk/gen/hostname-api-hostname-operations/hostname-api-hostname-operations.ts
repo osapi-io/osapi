@@ -6,9 +6,11 @@
  */
 import type {
   ErrorResponse,
+  GetNodeHostnameParams,
   HostnameGetResponse,
   HostnameUpdateRequest,
-  HostnameUpdateResponse
+  HostnameUpdateResponse,
+  PutNodeHostnameParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -36,6 +38,11 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
 export type getNodeHostnameResponse200 = {
   data: HostnameGetResponse
   status: 200
+}
+
+export type getNodeHostnameResponse202 = {
+  data: HostnameGetResponse
+  status: 202
 }
 
 export type getNodeHostnameResponse400 = {
@@ -68,7 +75,7 @@ export type getNodeHostnameResponse500 = {
   status: 500
 }
 
-export type getNodeHostnameResponseSuccess = (getNodeHostnameResponse200) & {
+export type getNodeHostnameResponseSuccess = (getNodeHostnameResponse200 | getNodeHostnameResponse202) & {
   headers: Headers;
 };
 export type getNodeHostnameResponseError = (getNodeHostnameResponse400 | getNodeHostnameResponse401 | getNodeHostnameResponse403 | getNodeHostnameResponse404 | getNodeHostnameResponse409 | getNodeHostnameResponse500) & {
@@ -77,21 +84,30 @@ export type getNodeHostnameResponseError = (getNodeHostnameResponse400 | getNode
 
 export type getNodeHostnameResponse = (getNodeHostnameResponseSuccess | getNodeHostnameResponseError)
 
-export const getGetNodeHostnameUrl = (hostname: string,) => {
+export const getGetNodeHostnameUrl = (hostname: string,
+    params?: GetNodeHostnameParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/hostname`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/hostname?${stringifiedParams}` : `/api/node/${hostname}/hostname`
 }
 
 /**
  * Reads the host's name as the hostname command prints it. It makes no DNS lookup.
  * @summary Get the hostname of the host
  */
-export const getNodeHostname = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeHostnameResponse> => {
+export const getNodeHostname = async (hostname: string,
+    params?: GetNodeHostnameParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeHostnameResponse> => {
 
-  return apiFetch<getNodeHostnameResponse>(getGetNodeHostnameUrl(hostname),
+  return apiFetch<getNodeHostnameResponse>(getGetNodeHostnameUrl(hostname,params),
   {
     ...options,
     method: 'GET'
@@ -104,6 +120,11 @@ export const getNodeHostname = async (hostname: string, options?: Parameters<typ
 export type putNodeHostnameResponse200 = {
   data: HostnameUpdateResponse
   status: 200
+}
+
+export type putNodeHostnameResponse202 = {
+  data: HostnameUpdateResponse
+  status: 202
 }
 
 export type putNodeHostnameResponse400 = {
@@ -136,7 +157,7 @@ export type putNodeHostnameResponse500 = {
   status: 500
 }
 
-export type putNodeHostnameResponseSuccess = (putNodeHostnameResponse200) & {
+export type putNodeHostnameResponseSuccess = (putNodeHostnameResponse200 | putNodeHostnameResponse202) & {
   headers: Headers;
 };
 export type putNodeHostnameResponseError = (putNodeHostnameResponse400 | putNodeHostnameResponse401 | putNodeHostnameResponse403 | putNodeHostnameResponse404 | putNodeHostnameResponse409 | putNodeHostnameResponse500) & {
@@ -145,12 +166,20 @@ export type putNodeHostnameResponseError = (putNodeHostnameResponse400 | putNode
 
 export type putNodeHostnameResponse = (putNodeHostnameResponseSuccess | putNodeHostnameResponseError)
 
-export const getPutNodeHostnameUrl = (hostname: string,) => {
+export const getPutNodeHostnameUrl = (hostname: string,
+    params?: PutNodeHostnameParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/hostname`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/hostname?${stringifiedParams}` : `/api/node/${hostname}/hostname`
 }
 
 /**
@@ -158,9 +187,10 @@ export const getPutNodeHostnameUrl = (hostname: string,) => {
  * @summary Set the hostname of the host
  */
 export const putNodeHostname = async (hostname: string,
-    hostnameUpdateRequest: HostnameUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeHostnameResponse> => {
+    hostnameUpdateRequest: HostnameUpdateRequest,
+    params?: PutNodeHostnameParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeHostnameResponse> => {
 
-  return apiFetch<putNodeHostnameResponse>(getPutNodeHostnameUrl(hostname),
+  return apiFetch<putNodeHostnameResponse>(getPutNodeHostnameUrl(hostname,params),
   {
     ...options,
     method: 'PUT',

@@ -10,13 +10,13 @@ title: Group
 
 ## Methods
 
-| Method                                    | Returns                               | Permission    | Description                  |
-| ----------------------------------------- | ------------------------------------- | ------------- | ---------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[GroupAccount]]` | `group:read`  | List the groups of the host. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[GroupResult]]`  | `group:write` | Add a group.                 |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[GroupAccount]]` | `group:read`  | Get one group.               |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[GroupResult]]`  | `group:write` | Set the members of a group.  |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[GroupResult]]`  | `group:write` | Remove a group.              |
+| Method                                            | Returns                               | Permission    | Description                  |
+| ------------------------------------------------- | ------------------------------------- | ------------- | ---------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[GroupAccount]]` | `group:read`  | List the groups of the host. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[GroupResult]]`  | `group:write` | Add a group.                 |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[GroupAccount]]` | `group:read`  | Get one group.               |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[GroupResult]]`  | `group:write` | Set the members of a group.  |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[GroupResult]]`  | `group:write` | Remove a group.              |
 
 ### List
 
@@ -54,6 +54,7 @@ func (s *GroupService) Create(
 	ctx context.Context,
 	hostname string,
 	input GroupCreateInput,
+	params GroupCreateParams,
 ) (*Response[Collection[GroupResult]], error)
 ```
 
@@ -73,7 +74,7 @@ The examples of the method's definition:
 Add a group, `go run group.go create`:
 
 ```go
-resp, err := c.Group.Create(ctx, target, client.GroupCreateInput{Name: "osapitest"})
+resp, err := c.Group.Create(ctx, target, client.GroupCreateInput{Name: "osapitest"}, client.GroupCreateParams{})
 ```
 
 Add a system group with its ID, `go run group.go create-2`:
@@ -83,7 +84,7 @@ resp, err := c.Group.Create(ctx, target, client.GroupCreateInput{
 	GID:    1999,
 	Name:   "osapitest",
 	System: true,
-})
+}, client.GroupCreateParams{})
 ```
 
 ### Get
@@ -93,6 +94,7 @@ func (s *GroupService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params GroupGetParams,
 ) (*Response[Collection[GroupAccount]], error)
 ```
 
@@ -109,7 +111,7 @@ The examples of the method's definition:
 A group, `go run group.go get`:
 
 ```go
-resp, err := c.Group.Get(ctx, target, "developers")
+resp, err := c.Group.Get(ctx, target, "developers", client.GroupGetParams{})
 ```
 
 ### Update
@@ -119,6 +121,7 @@ func (s *GroupService) Update(
 	ctx context.Context,
 	hostname string,
 	input GroupUpdateInput,
+	params GroupUpdateParams,
 ) (*Response[Collection[GroupResult]], error)
 ```
 
@@ -141,7 +144,7 @@ Set the members, `go run group.go update`:
 resp, err := c.Group.Update(ctx, target, client.GroupUpdateInput{
 	Members: []string{"nobody"},
 	Name:    "osapitest",
-})
+}, client.GroupUpdateParams{})
 ```
 
 ### Delete
@@ -151,6 +154,7 @@ func (s *GroupService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params GroupDeleteParams,
 ) (*Response[Collection[GroupResult]], error)
 ```
 
@@ -169,7 +173,7 @@ The examples of the method's definition:
 Remove a group, `go run group.go delete`:
 
 ```go
-resp, err := c.Group.Delete(ctx, target, "osapitest")
+resp, err := c.Group.Delete(ctx, target, "osapitest", client.GroupDeleteParams{})
 ```
 
 ## Types

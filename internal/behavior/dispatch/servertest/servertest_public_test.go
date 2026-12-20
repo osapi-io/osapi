@@ -102,6 +102,19 @@ func (s *ServertestPublicTestSuite) TestRun() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":false,"hostname":"server1","key":"vm.swappiness","status":"ok"}]}`,
 		},
 		{
+			Name: "when a write does not wait, it is a 202 with the job and its Location",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/vm.swappiness?no_wait=true",
+				Body:   `{"value":"10"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify("server1", "sysctl.update",
+				sysctl.UpdateInput{Key: "vm.swappiness", Value: "10"}).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name:    "when a broadcast read fails, it is a 500",
 			Request: servertest.Request{Method: http.MethodGet, Path: "/api/node/_all/sysctl"},
 			Token:   servertest.Read,

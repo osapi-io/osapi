@@ -213,6 +213,21 @@ func (s *APIPublicTestSuite) TestGet() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/directory?path=%2Fvar%2Flib%2Fosapi-directory-example&no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"directory.get",
+				directory.GetInput{Path: "/var/lib/osapi-directory-example"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -542,6 +557,27 @@ func (s *APIPublicTestSuite) TestUpdate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/directory?no_wait=true",
+				Body:   `{"path":"/var/lib/osapi-directory-example","mode":"2750","owner":"root","group":"root"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"directory.update",
+				directory.UpdateInput{
+					Group: "root",
+					Mode:  "2750",
+					Owner: "root",
+					Path:  "/var/lib/osapi-directory-example",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -969,6 +1005,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				directory.DeleteInput{Path: "/var/lib/osapi-directory-example"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/directory?no_wait=true",
+				Body:   `{"path":"/var/lib/osapi-directory-example"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"directory.delete",
+				directory.DeleteInput{Path: "/var/lib/osapi-directory-example"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

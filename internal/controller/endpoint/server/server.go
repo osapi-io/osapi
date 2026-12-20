@@ -241,6 +241,12 @@ func Serve[D, In, Out any](
 		var answer *endpoint.AnswerError
 		if errors.As(err, &answer) {
 			respspan.Handled(c)
+			// A 202 is a job that is not done yet: Location names it.
+			if answer.Code == http.StatusAccepted {
+				c.Response().
+					Header().
+					Set("Location", "/api/job/"+url.PathEscape(field(out, "job_id")))
+			}
 
 			return c.JSON(answer.Code, out)
 		}

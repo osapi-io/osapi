@@ -42,7 +42,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.DNS.Get(ctx, target, "osapi0")
+	resp, err := c.DNS.Get(ctx, target, "osapi0", client.DNSGetParams{})
 	if err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func runUpdate(
 	resp, err := c.DNS.Update(ctx, target, client.DNSUpdateInput{
 		InterfaceName: "osapi0",
 		Servers:       []string{"9.9.9.9"},
-	})
+	}, client.DNSUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func runUpdate2(
 		InterfaceName: "osapi0",
 		OverrideDHCP:  true,
 		SearchDomains: []string{"corp.example"},
-	})
+	}, client.DNSUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func runUpdate3(
 		InterfaceName: "osapi0",
 		OverrideDHCP:  true,
 		Servers:       []string{"9.9.9.9"},
-	})
+	}, client.DNSUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"})
+	resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"}, client.DNSDeleteParams{})
 	if err != nil {
 		return err
 	}

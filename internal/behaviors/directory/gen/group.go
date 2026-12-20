@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of directory get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Path     string `doc:"Absolute path of the directory" in:"query" json:"path" validate:"required,clean_path"`
 }
 
@@ -43,12 +45,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DirectoryGetResponse, error) {
-	return dispatch.Run[DirectoryGetResponse](ctx, d, directory.Behavior, "get", in.Hostname, directory.GetInput{Path: in.Path})
+	return dispatch.Run[DirectoryGetResponse](ctx, d, directory.Behavior, "get", in.Hostname, in.NoWait, directory.GetInput{Path: in.Path})
 }
 
 // UpdateRequest is the request of directory update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     DirectoryUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -81,12 +84,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (DirectoryUpdateResponse, error) {
-	return dispatch.Run[DirectoryUpdateResponse](ctx, d, directory.Behavior, "update", in.Hostname, directory.UpdateInput{Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group})
+	return dispatch.Run[DirectoryUpdateResponse](ctx, d, directory.Behavior, "update", in.Hostname, in.NoWait, directory.UpdateInput{Path: in.Body.Path, Mode: in.Body.Mode, Owner: in.Body.Owner, Group: in.Body.Group})
 }
 
 // DeleteRequest is the request of directory delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     DirectoryDeleteRequest `in:"body" validate:"required"`
 }
 
@@ -108,7 +112,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DirectoryDeleteResponse, error) {
-	return dispatch.Run[DirectoryDeleteResponse](ctx, d, directory.Behavior, "delete", in.Hostname, directory.DeleteInput{Path: in.Body.Path, Recursive: in.Body.Recursive})
+	return dispatch.Run[DirectoryDeleteResponse](ctx, d, directory.Behavior, "delete", in.Hostname, in.NoWait, directory.DeleteInput{Path: in.Body.Path, Recursive: in.Body.Recursive})
 }
 
 // Group is directory as an endpoint group, which its spec comes from.
@@ -127,6 +131,7 @@ var Group = endpoint.Define(
 		Describe("Show a directory, with its mode, owner and group").
 		Permission("directory:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the directory at the path as root: whether it is there, its mode in octal with the setgid bit, and its owner and group by name. A path that is there and is not a directory is refused.").
 		Example("--target web-01 --path /var/lib/osapi-directory-example", "A directory").
 		Example("--target web-01 --path /var/lib/osapi-directory-example", "A path with no directory").
@@ -138,6 +143,7 @@ var Group = endpoint.Define(
 		Describe("Make a directory, or give it its mode, owner and group").
 		Permission("directory:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused. A path of osapi, such as /etc/osapi, a directory of the system, such as /run, and a directory above a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there can stop osapi or the host. A directory below one, such as /etc/app, is valid.").
 		Example("--target web-01 --path /var/lib/osapi-directory-example --mode 2750 --owner root --group root", "Make a directory with the setgid bit").
 		Example("--target web-01 --path /var/lib/osapi-directory-example --mode 2750 --owner root --group root", "A directory that has its mode and owner").
@@ -150,6 +156,7 @@ var Group = endpoint.Define(
 		Describe("Remove a directory").
 		Permission("directory:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the directory at the path. Without recursive, a directory that holds something is refused. With recursive, it removes each entry first, by its own path: a link in the directory is removed, not the file that it names. A path with no directory reports changed: false. A path of osapi, such as /etc/osapi, and a directory of the system, such as /etc or /var/lib, are refused. Each directory under /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd is refused too. With recursive, a tree that has a different mount in it, such as a bind mount, is refused before anything is removed.").
 		Example("--target web-01 --path /var/lib/osapi-directory-example", "Remove an empty directory").
 		Example("--target web-01 --path /var/lib/osapi-directory-example --recursive", "Remove a directory and what it holds").

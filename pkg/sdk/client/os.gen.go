@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // OSService calls the API's OS group: get the operating system of target
 // hosts.
 type OSService struct {
 	client *Client
+}
+
+// OSGetParams are the parameters of OSService.Get that a request can leave
+// out.
+type OSGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeOs: get the operating system of the host.
@@ -23,6 +33,11 @@ type OSService struct {
 func (s *OSService) Get(
 	ctx context.Context,
 	hostname string,
+	params OSGetParams,
 ) (*Response[Collection[OsEntry]], error) {
-	return send[Collection[OsEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/os", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[OsEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/os", q, nil)
 }

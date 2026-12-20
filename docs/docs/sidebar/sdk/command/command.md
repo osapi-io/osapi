@@ -10,10 +10,10 @@ title: Command
 
 ## Methods
 
-| Method                                  | Returns                                | Permission        | Description                            |
-| --------------------------------------- | -------------------------------------- | ----------------- | -------------------------------------- |
-| [`Exec(ctx, hostname, input)`](#exec)   | `*Response[Collection[CommandResult]]` | `command:execute` | Run a program with its arguments.      |
-| [`Shell(ctx, hostname, input)`](#shell) | `*Response[Collection[CommandResult]]` | `command:shell`   | Run a command line through /bin/sh -c. |
+| Method                                          | Returns                                | Permission        | Description                            |
+| ----------------------------------------------- | -------------------------------------- | ----------------- | -------------------------------------- |
+| [`Exec(ctx, hostname, input, params)`](#exec)   | `*Response[Collection[CommandResult]]` | `command:execute` | Run a program with its arguments.      |
+| [`Shell(ctx, hostname, input, params)`](#shell) | `*Response[Collection[CommandResult]]` | `command:shell`   | Run a command line through /bin/sh -c. |
 
 ### Exec
 
@@ -22,6 +22,7 @@ func (s *CommandService) Exec(
 	ctx context.Context,
 	hostname string,
 	input CommandExecInput,
+	params CommandExecParams,
 ) (*Response[Collection[CommandResult]], error)
 ```
 
@@ -47,13 +48,13 @@ Print a word, `go run command.go exec`:
 resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{
 	Args:    []string{"hello"},
 	Command: "echo",
-})
+}, client.CommandExecParams{})
 ```
 
 A program that exits non-zero, `go run command.go exec-2`:
 
 ```go
-resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{Command: "false"})
+resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{Command: "false"}, client.CommandExecParams{})
 ```
 
 In a directory, for at most 5 seconds, `go run command.go exec-3`:
@@ -63,7 +64,7 @@ resp, err := c.Command.Exec(ctx, target, client.CommandExecInput{
 	Command: "true",
 	Cwd:     "/tmp",
 	Timeout: 5,
-})
+}, client.CommandExecParams{})
 ```
 
 ### Shell
@@ -73,6 +74,7 @@ func (s *CommandService) Shell(
 	ctx context.Context,
 	hostname string,
 	input CommandShellInput,
+	params CommandShellParams,
 ) (*Response[Collection[CommandResult]], error)
 ```
 
@@ -92,13 +94,13 @@ The examples of the method's definition:
 A pipe, `go run command.go shell`:
 
 ```go
-resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "echo hello | tr a-z A-Z"})
+resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "echo hello | tr a-z A-Z"}, client.CommandShellParams{})
 ```
 
 A command line that exits non-zero, `go run command.go shell-2`:
 
 ```go
-resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "exit 3"})
+resp, err := c.Command.Shell(ctx, target, client.CommandShellInput{Command: "exit 3"}, client.CommandShellParams{})
 ```
 
 ## Types

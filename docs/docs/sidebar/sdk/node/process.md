@@ -10,11 +10,11 @@ title: Process
 
 ## Methods
 
-| Method                                    | Returns                                | Permission        | Description                     |
-| ----------------------------------------- | -------------------------------------- | ----------------- | ------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ProcessEntry]]`  | `process:read`    | List the processes of the host. |
-| [`Get(ctx, hostname, pid)`](#get)         | `*Response[Collection[ProcessEntry]]`  | `process:read`    | Get one process.                |
-| [`Signal(ctx, hostname, input)`](#signal) | `*Response[Collection[ProcessResult]]` | `process:execute` | Send a signal to a process.     |
+| Method                                            | Returns                                | Permission        | Description                     |
+| ------------------------------------------------- | -------------------------------------- | ----------------- | ------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[ProcessEntry]]`  | `process:read`    | List the processes of the host. |
+| [`Get(ctx, hostname, pid, params)`](#get)         | `*Response[Collection[ProcessEntry]]`  | `process:read`    | Get one process.                |
+| [`Signal(ctx, hostname, input, params)`](#signal) | `*Response[Collection[ProcessResult]]` | `process:execute` | Send a signal to a process.     |
 
 ### List
 
@@ -50,6 +50,7 @@ func (s *ProcessService) Get(
 	ctx context.Context,
 	hostname string,
 	pid int,
+	params ProcessGetParams,
 ) (*Response[Collection[ProcessEntry]], error)
 ```
 
@@ -66,7 +67,7 @@ The examples of the method's definition:
 A process of the host, `go run process.go get`:
 
 ```go
-resp, err := c.Process.Get(ctx, target, 1234)
+resp, err := c.Process.Get(ctx, target, 1234, client.ProcessGetParams{})
 ```
 
 ### Signal
@@ -76,6 +77,7 @@ func (s *ProcessService) Signal(
 	ctx context.Context,
 	hostname string,
 	input ProcessSignalInput,
+	params ProcessSignalParams,
 ) (*Response[Collection[ProcessResult]], error)
 ```
 
@@ -102,7 +104,7 @@ Stop a process, `go run process.go signal`:
 resp, err := c.Process.Signal(ctx, target, client.ProcessSignalInput{
 	PID:    1234,
 	Signal: types.Signal("TERM"),
-})
+}, client.ProcessSignalParams{})
 ```
 
 ## Types

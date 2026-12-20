@@ -3792,6 +3792,14 @@ paths:
       operationId: GetNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -3817,6 +3825,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -3870,6 +3889,14 @@ paths:
       operationId: PostNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -3883,6 +3910,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -3939,6 +3977,14 @@ paths:
       operationId: DeleteNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/CertificateDeleteName'
       responses:
         "200":
@@ -3947,6 +3993,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4001,6 +4058,14 @@ paths:
       operationId: GetNodeCertificateByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/CertificateGetName'
       responses:
         "200":
@@ -4009,6 +4074,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4063,6 +4139,14 @@ paths:
       operationId: PutNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/CertificateUpdateName'
       requestBody:
         content:
@@ -4077,6 +4161,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4137,6 +4232,14 @@ paths:
       operationId: PostNodeCommandExec
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4150,6 +4253,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommandExecResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandExecResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4217,6 +4331,14 @@ paths:
       operationId: PostNodeCommandShell
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4230,6 +4352,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommandShellResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandShellResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4289,6 +4422,14 @@ paths:
       operationId: PostNodeConnectivityPing
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4302,6 +4443,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConnectivityPingResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectivityPingResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4361,6 +4513,14 @@ paths:
       operationId: DeleteNodeDirectory
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4374,6 +4534,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DirectoryDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4433,6 +4604,14 @@ paths:
       operationId: GetNodeDirectory
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Absolute path of the directory
           in: query
           name: path
@@ -4450,6 +4629,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DirectoryGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4504,6 +4694,14 @@ paths:
       operationId: PutNodeDirectory
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4517,6 +4715,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DirectoryUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4580,6 +4789,14 @@ paths:
       operationId: GetNodeDisk
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -4587,6 +4804,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DiskGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiskGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4641,6 +4869,14 @@ paths:
       operationId: DeleteNodeDns
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DnsInterface_name'
       requestBody:
         content:
@@ -4655,6 +4891,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DnsDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4709,6 +4956,14 @@ paths:
       operationId: GetNodeDnsByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DnsInterface_name'
       responses:
         "200":
@@ -4717,6 +4972,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DnsGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4771,6 +5037,14 @@ paths:
       operationId: PutNodeDns
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DnsInterface_name'
       requestBody:
         content:
@@ -4785,6 +5059,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DnsUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4856,6 +5141,14 @@ paths:
       operationId: GetNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -4888,6 +5181,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -4945,6 +5249,14 @@ paths:
       operationId: PostNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -4958,6 +5270,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5017,6 +5340,14 @@ paths:
       operationId: DeleteNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -5025,6 +5356,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5079,6 +5421,14 @@ paths:
       operationId: GetNodeDockerByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -5087,6 +5437,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5142,6 +5503,14 @@ paths:
       operationId: PostNodeDockerExec
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       requestBody:
         content:
@@ -5156,6 +5525,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerExecResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerExecResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5214,6 +5594,14 @@ paths:
       operationId: PostNodeDockerStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -5222,6 +5610,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerStartResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerStartResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5277,6 +5676,14 @@ paths:
       operationId: PostNodeDockerStop
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       requestBody:
         content:
@@ -5291,6 +5698,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerStopResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerStopResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5347,6 +5765,14 @@ paths:
       operationId: DeleteNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -5360,6 +5786,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/FileDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5414,6 +5851,14 @@ paths:
       operationId: GetNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Absolute path of the file on the host
           in: query
           name: path
@@ -5431,6 +5876,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/FileGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5485,6 +5941,14 @@ paths:
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -5498,6 +5962,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/FileUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5568,6 +6043,14 @@ paths:
       operationId: GetNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -5593,6 +6076,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5646,6 +6140,14 @@ paths:
       operationId: PostNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -5659,6 +6161,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5720,6 +6233,14 @@ paths:
       operationId: DeleteNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/GroupDeleteName'
       responses:
         "200":
@@ -5728,6 +6249,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5782,6 +6314,14 @@ paths:
       operationId: GetNodeGroupByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/GroupGetName'
       responses:
         "200":
@@ -5790,6 +6330,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5844,6 +6395,14 @@ paths:
       operationId: PutNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/GroupUpdateName'
       requestBody:
         content:
@@ -5858,6 +6417,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/GroupUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5915,6 +6485,14 @@ paths:
       operationId: GetNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -5922,6 +6500,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/HostnameGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostnameGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -5975,6 +6564,14 @@ paths:
       operationId: PutNodeHostname
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -5988,6 +6585,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/HostnameUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostnameUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6047,6 +6655,14 @@ paths:
       operationId: GetNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: The most items for each host; 100 when it is not set
           in: query
           name: limit
@@ -6063,6 +6679,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImageCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6117,6 +6744,14 @@ paths:
       operationId: DeleteNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ImageImage'
       requestBody:
         content:
@@ -6131,6 +6766,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImageDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6186,6 +6832,14 @@ paths:
       operationId: PostNodeImagePull
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -6199,6 +6853,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImagePullResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImagePullResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6254,6 +6919,14 @@ paths:
       operationId: DeleteNodeInstall
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -6267,6 +6940,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InstallDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6323,6 +7007,14 @@ paths:
       operationId: GetNodeInstall
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: 'The components to read: nats, controller and agent'
           in: query
           name: components
@@ -6367,6 +7059,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InstallGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6422,6 +7125,14 @@ paths:
       operationId: PutNodeInstall
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -6435,6 +7146,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InstallUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6496,6 +7218,14 @@ paths:
       operationId: GetNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -6521,6 +7251,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6575,6 +7316,14 @@ paths:
       operationId: DeleteNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceName'
       requestBody:
         content:
@@ -6589,6 +7338,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6643,6 +7403,14 @@ paths:
       operationId: GetNodeInterfaceByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceName'
       responses:
         "200":
@@ -6651,6 +7419,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6705,6 +7484,14 @@ paths:
       operationId: PostNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceName'
       requestBody:
         content:
@@ -6719,6 +7506,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6792,6 +7590,14 @@ paths:
       operationId: PutNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceName'
       requestBody:
         content:
@@ -6806,6 +7612,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6870,6 +7687,14 @@ paths:
       operationId: DeleteNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceRouteName'
       requestBody:
         content:
@@ -6884,6 +7709,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceRouteDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceRouteDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -6939,6 +7775,14 @@ paths:
       operationId: GetNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: The most items for each host; 100 when it is not set
           in: query
           name: limit
@@ -6956,6 +7800,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceRouteCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceRouteCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7014,6 +7869,14 @@ paths:
       operationId: PostNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceRouteName'
       requestBody:
         content:
@@ -7028,6 +7891,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceRouteCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceRouteCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7091,6 +7965,14 @@ paths:
       operationId: PutNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/InterfaceRouteName'
       requestBody:
         content:
@@ -7105,6 +7987,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/InterfaceRouteUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceRouteUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7163,6 +8056,14 @@ paths:
       operationId: GetNodeLoad
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -7170,6 +8071,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoadGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoadGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7224,6 +8136,14 @@ paths:
       operationId: GetNodeLog
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: The most items for each host; 100 when it is not set
           in: query
           name: limit
@@ -7263,6 +8183,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7323,6 +8254,14 @@ paths:
       operationId: GetNodeLogSource
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -7348,6 +8287,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogSourceCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSourceCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7402,6 +8352,14 @@ paths:
       operationId: GetNodeMemory
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -7409,6 +8367,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/MemoryGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7463,6 +8432,14 @@ paths:
       operationId: DeleteNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -7470,6 +8447,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NtpDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NtpDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7523,6 +8511,14 @@ paths:
       operationId: GetNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -7530,6 +8526,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NtpGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NtpGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7583,6 +8590,14 @@ paths:
       operationId: PostNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -7596,6 +8611,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NtpCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NtpCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7657,6 +8683,14 @@ paths:
       operationId: PutNodeNtp
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -7670,6 +8704,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/NtpUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NtpUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7731,6 +8776,14 @@ paths:
       operationId: GetNodeOs
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -7738,6 +8791,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/OsGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OsGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7792,6 +8856,14 @@ paths:
       operationId: GetNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -7817,6 +8889,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7870,6 +8953,14 @@ paths:
       operationId: PostNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -7883,6 +8974,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -7938,6 +9040,14 @@ paths:
       operationId: DeleteNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/PackageDeleteName'
       responses:
         "200":
@@ -7946,6 +9056,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8000,6 +9121,14 @@ paths:
       operationId: GetNodePackageByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/PackageGetName'
       responses:
         "200":
@@ -8008,6 +9137,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8063,6 +9203,14 @@ paths:
       operationId: GetNodePackageUpdates
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -8088,6 +9236,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageUpdatesCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageUpdatesCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8141,6 +9300,14 @@ paths:
       operationId: PutNodePackageUpdates
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -8148,6 +9315,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PackageUpdatesUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageUpdatesUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8202,6 +9380,14 @@ paths:
       operationId: GetNodePending
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: The most items for each host; 100 when it is not set
           in: query
           name: limit
@@ -8218,6 +9404,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PendingCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8272,6 +9469,14 @@ paths:
       operationId: GetNodePendingByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/PendingJob'
       responses:
         "200":
@@ -8280,6 +9485,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PendingGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8335,6 +9551,14 @@ paths:
       operationId: PostNodePowerReboot
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -8348,6 +9572,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PowerRebootResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PowerRebootResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8407,6 +9642,14 @@ paths:
       operationId: PostNodePowerShutdown
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -8420,6 +9663,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/PowerShutdownResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PowerShutdownResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8479,6 +9733,14 @@ paths:
       operationId: GetNodeProcess
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -8504,6 +9766,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProcessCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8558,6 +9831,14 @@ paths:
       operationId: GetNodeProcessByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ProcessGetPid'
       responses:
         "200":
@@ -8566,6 +9847,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProcessGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8621,6 +9913,14 @@ paths:
       operationId: PostNodeProcessSignal
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ProcessSignalPid'
       requestBody:
         content:
@@ -8635,6 +9935,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProcessSignalResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessSignalResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8691,6 +10002,14 @@ paths:
       operationId: GetNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -8716,6 +10035,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8769,6 +10099,14 @@ paths:
       operationId: PostNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -8782,6 +10120,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8867,6 +10216,14 @@ paths:
       operationId: DeleteNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ScheduleName'
       responses:
         "200":
@@ -8875,6 +10232,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8929,6 +10297,14 @@ paths:
       operationId: GetNodeScheduleByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ScheduleName'
       responses:
         "200":
@@ -8937,6 +10313,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -8991,6 +10378,14 @@ paths:
       operationId: PutNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ScheduleName'
       requestBody:
         content:
@@ -9005,6 +10400,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScheduleUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9076,6 +10482,14 @@ paths:
       operationId: GetNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -9101,6 +10515,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9154,6 +10579,14 @@ paths:
       operationId: PostNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -9167,6 +10600,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9262,6 +10706,14 @@ paths:
       operationId: DeleteNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceDeleteName'
       responses:
         "200":
@@ -9270,6 +10722,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9328,6 +10791,14 @@ paths:
       operationId: GetNodeServiceByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceGetName'
       responses:
         "200":
@@ -9336,6 +10807,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9406,6 +10888,14 @@ paths:
       operationId: PutNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceUpdateName'
       requestBody:
         content:
@@ -9420,6 +10910,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9490,6 +10991,14 @@ paths:
       operationId: PostNodeServiceDisable
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceDisableName'
       responses:
         "200":
@@ -9498,6 +11007,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceDisableResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceDisableResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9553,6 +11073,14 @@ paths:
       operationId: PostNodeServiceEnable
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceEnableName'
       responses:
         "200":
@@ -9561,6 +11089,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceEnableResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceEnableResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9620,6 +11159,14 @@ paths:
       operationId: PostNodeServiceRestart
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceRestartName'
       responses:
         "200":
@@ -9628,6 +11175,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceRestartResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRestartResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9683,6 +11241,14 @@ paths:
       operationId: PostNodeServiceStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceStartName'
       responses:
         "200":
@@ -9691,6 +11257,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceStartResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStartResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9746,6 +11323,14 @@ paths:
       operationId: PostNodeServiceStop
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/ServiceStopName'
       responses:
         "200":
@@ -9754,6 +11339,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/ServiceStopResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStopResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9809,6 +11405,14 @@ paths:
       operationId: GetNodeStatus
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -9816,6 +11420,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/StatusGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9870,6 +11485,14 @@ paths:
       operationId: GetNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose key matches this pattern; * matches any text
           in: query
           name: match
@@ -9895,6 +11518,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SysctlCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SysctlCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -9948,6 +11582,14 @@ paths:
       operationId: PostNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -9961,6 +11603,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SysctlCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SysctlCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10023,6 +11676,14 @@ paths:
       operationId: DeleteNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/SysctlDeleteKey'
       responses:
         "200":
@@ -10031,6 +11692,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SysctlDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SysctlDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10084,6 +11756,14 @@ paths:
       operationId: GetNodeSysctlByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/SysctlGetKey'
       responses:
         "200":
@@ -10092,6 +11772,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SysctlGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SysctlGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10154,6 +11845,14 @@ paths:
       operationId: PutNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/SysctlUpdateKey'
       requestBody:
         content:
@@ -10168,6 +11867,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/SysctlUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SysctlUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10230,6 +11940,14 @@ paths:
       operationId: GetNodeTimezone
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -10237,6 +11955,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TimezoneGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimezoneGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10290,6 +12019,14 @@ paths:
       operationId: PutNodeTimezone
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -10303,6 +12040,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/TimezoneUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimezoneUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10362,6 +12110,14 @@ paths:
       operationId: GetNodeUptime
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       responses:
         "200":
           content:
@@ -10369,6 +12125,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UptimeGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UptimeGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10423,6 +12190,14 @@ paths:
       operationId: GetNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -10448,6 +12223,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10501,6 +12287,14 @@ paths:
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -10514,6 +12308,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10592,6 +12397,14 @@ paths:
       operationId: DeleteNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserName'
       responses:
         "200":
@@ -10600,6 +12413,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10654,6 +12478,14 @@ paths:
       operationId: GetNodeUserByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserName'
       responses:
         "200":
@@ -10662,6 +12494,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10716,6 +12559,14 @@ paths:
       operationId: PutNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserName'
       requestBody:
         content:
@@ -10730,6 +12581,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10804,6 +12666,14 @@ paths:
       operationId: PutNodeUserPassword
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserPasswordName'
       requestBody:
         content:
@@ -10818,6 +12688,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserPasswordUpdateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPasswordUpdateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10874,6 +12755,14 @@ paths:
       operationId: DeleteNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserSshkeyName'
       requestBody:
         content:
@@ -10888,6 +12777,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserSshkeyDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSshkeyDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -10953,6 +12853,14 @@ paths:
       operationId: GetNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: The most items for each host; 100 when it is not set
           in: query
           name: limit
@@ -10970,6 +12878,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserSshkeyCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSshkeyCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -11024,6 +12943,14 @@ paths:
       operationId: PostNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/UserSshkeyName'
       requestBody:
         content:
@@ -11038,6 +12965,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserSshkeyCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSshkeyCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:

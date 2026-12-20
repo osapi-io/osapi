@@ -143,6 +143,7 @@ It needs the `command:shell` permission.
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--command`    | The command line, which /bin/sh -c reads, such as ls -la /tmp \| grep log; its JSON is at most 55 KiB. A record keeps only its length and its SHA-256 (required) |         |
 | `--cwd`        | The directory to run it in, an absolute path; / when empty; its JSON is at most 4 KiB                                                                            |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host                                     |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                                                |         |
 | `--timeout`    | Seconds to let it run before it is stopped, up to 300; 30 when 0                                                                                                 |         |
 

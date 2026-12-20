@@ -10,13 +10,13 @@ title: User
 
 ## Methods
 
-| Method                                    | Returns                              | Permission   | Description                 |
-| ----------------------------------------- | ------------------------------------ | ------------ | --------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[UserAccount]]` | `user:read`  | List the users of the host. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[UserResult]]`  | `user:write` | Add a user.                 |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[UserAccount]]` | `user:read`  | Get one user.               |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[UserResult]]`  | `user:write` | Change a user.              |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[UserResult]]`  | `user:write` | Remove a user.              |
+| Method                                            | Returns                              | Permission   | Description                 |
+| ------------------------------------------------- | ------------------------------------ | ------------ | --------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[UserAccount]]` | `user:read`  | List the users of the host. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[UserResult]]`  | `user:write` | Add a user.                 |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[UserAccount]]` | `user:read`  | Get one user.               |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[UserResult]]`  | `user:write` | Change a user.              |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[UserResult]]`  | `user:write` | Remove a user.              |
 
 ### List
 
@@ -56,6 +56,7 @@ func (s *UserService) Create(
 	ctx context.Context,
 	hostname string,
 	input UserCreateInput,
+	params UserCreateParams,
 ) (*Response[Collection[UserResult]], error)
 ```
 
@@ -79,7 +80,7 @@ The examples of the method's definition:
 Add a user, `go run user.go create`:
 
 ```go
-resp, err := c.User.Create(ctx, target, client.UserCreateInput{Name: "osapitest"})
+resp, err := c.User.Create(ctx, target, client.UserCreateInput{Name: "osapitest"}, client.UserCreateParams{})
 ```
 
 Add a user with a shell, groups and a password, `go run user.go create-2`:
@@ -90,7 +91,7 @@ resp, err := c.User.Create(ctx, target, client.UserCreateInput{
 	Name:     "osapitest",
 	Password: "-",
 	Shell:    "/bin/sh",
-})
+}, client.UserCreateParams{})
 ```
 
 Add a system user with its IDs and its home, `go run user.go create-3`:
@@ -102,7 +103,7 @@ resp, err := c.User.Create(ctx, target, client.UserCreateInput{
 	Name:   "osapitest",
 	System: true,
 	UID:    1999,
-})
+}, client.UserCreateParams{})
 ```
 
 Add the user of a service, with no home and no login shell,
@@ -114,7 +115,7 @@ resp, err := c.User.Create(ctx, target, client.UserCreateInput{
 	NoHome: true,
 	Shell:  "/usr/sbin/nologin",
 	System: true,
-})
+}, client.UserCreateParams{})
 ```
 
 ### Get
@@ -124,6 +125,7 @@ func (s *UserService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserGetParams,
 ) (*Response[Collection[UserAccount]], error)
 ```
 
@@ -140,7 +142,7 @@ The examples of the method's definition:
 A user, `go run user.go get`:
 
 ```go
-resp, err := c.User.Get(ctx, target, "alice")
+resp, err := c.User.Get(ctx, target, "alice", client.UserGetParams{})
 ```
 
 ### Update
@@ -150,6 +152,7 @@ func (s *UserService) Update(
 	ctx context.Context,
 	hostname string,
 	input UserUpdateInput,
+	params UserUpdateParams,
 ) (*Response[Collection[UserResult]], error)
 ```
 
@@ -173,7 +176,7 @@ Set the shell, `go run user.go update`:
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 	Name:  "osapitest",
 	Shell: "/usr/sbin/nologin",
-})
+}, client.UserUpdateParams{})
 ```
 
 The shell it has, `go run user.go update-2`:
@@ -182,7 +185,7 @@ The shell it has, `go run user.go update-2`:
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 	Name:  "osapitest",
 	Shell: "/bin/bash",
-})
+}, client.UserUpdateParams{})
 ```
 
 Move the home, set the groups and lock it, `go run user.go update-3`:
@@ -193,7 +196,7 @@ resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 	Home:   "/home/osapitest2",
 	Lock:   types.Lock("locked"),
 	Name:   "osapitest",
-})
+}, client.UserUpdateParams{})
 ```
 
 Unlock it, `go run user.go update-4`:
@@ -202,7 +205,7 @@ Unlock it, `go run user.go update-4`:
 resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 	Lock: types.Lock("unlocked"),
 	Name: "osapitest",
-})
+}, client.UserUpdateParams{})
 ```
 
 ### Delete
@@ -212,6 +215,7 @@ func (s *UserService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserDeleteParams,
 ) (*Response[Collection[UserResult]], error)
 ```
 
@@ -229,7 +233,7 @@ The examples of the method's definition:
 Remove a user, `go run user.go delete`:
 
 ```go
-resp, err := c.User.Delete(ctx, target, "osapitest")
+resp, err := c.User.Delete(ctx, target, "osapitest", client.UserDeleteParams{})
 ```
 
 ## Types

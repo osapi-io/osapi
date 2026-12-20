@@ -82,3 +82,16 @@ func ExportTimeout(
 ) time.Duration {
 	return c.hc.Timeout
 }
+
+// SetWaitInterval sets the time between two reads of Job.Wait.
+func SetWaitInterval(
+	d time.Duration,
+) {
+	waitInterval = d
+}
+
+// ResetWaitInterval sets the time between two reads of Job.Wait back to a
+// second.
+func ResetWaitInterval() {
+	waitInterval = time.Second
+}

@@ -38,7 +38,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Memory.Get(ctx, target)
+	resp, err := c.Memory.Get(ctx, target, client.MemoryGetParams{})
 	if err != nil {
 		return err
 	}

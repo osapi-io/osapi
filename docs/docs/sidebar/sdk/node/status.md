@@ -10,9 +10,9 @@ title: Status
 
 ## Methods
 
-| Method                       | Returns                              | Permission    | Description                         |
-| ---------------------------- | ------------------------------------ | ------------- | ----------------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[StatusEntry]]` | `status:read` | Get the status summary of the host. |
+| Method                               | Returns                              | Permission    | Description                         |
+| ------------------------------------ | ------------------------------------ | ------------- | ----------------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[StatusEntry]]` | `status:read` | Get the status summary of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: Status
 func (s *StatusService) Get(
 	ctx context.Context,
 	hostname string,
+	params StatusGetParams,
 ) (*Response[Collection[StatusEntry]], error)
 ```
 
@@ -37,7 +38,7 @@ The examples of the method's definition:
 An Ubuntu host, `go run status.go get`:
 
 ```go
-resp, err := c.Status.Get(ctx, target)
+resp, err := c.Status.Get(ctx, target, client.StatusGetParams{})
 ```
 
 ## Types

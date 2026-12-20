@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of group list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -45,12 +47,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (GroupCollectionResponse, error) {
-	return dispatch.Run[GroupCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, group.Behavior, "list", in.Hostname, group.ListInput{})
+	return dispatch.Run[GroupCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, group.Behavior, "list", in.Hostname, in.NoWait, group.ListInput{})
 }
 
 // GetRequest is the request of group get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The group, such as developers" in:"path" json:"name" param:"GroupGetName" validate:"required,max=32,account_name"`
 }
 
@@ -66,12 +69,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (GroupGetResponse, error) {
-	return dispatch.Run[GroupGetResponse](ctx, d, group.Behavior, "get", in.Hostname, group.GetInput{Name: in.Name})
+	return dispatch.Run[GroupGetResponse](ctx, d, group.Behavior, "get", in.Hostname, in.NoWait, group.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of group create: its target and its input.
 type CreateRequest struct {
 	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool               `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     GroupCreateRequest `in:"body" validate:"required"`
 }
 
@@ -103,12 +107,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (GroupCreateResponse, error) {
-	return dispatch.Run[GroupCreateResponse](ctx, d, group.Behavior, "create", in.Hostname, group.CreateInput{Name: in.Body.Name, GID: in.Body.GID, System: in.Body.System})
+	return dispatch.Run[GroupCreateResponse](ctx, d, group.Behavior, "create", in.Hostname, in.NoWait, group.CreateInput{Name: in.Body.Name, GID: in.Body.GID, System: in.Body.System})
 }
 
 // UpdateRequest is the request of group update: its target and its input.
 type UpdateRequest struct {
 	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool               `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string             `doc:"The group, such as developers" in:"path" json:"name" param:"GroupUpdateName" validate:"required,max=32,account_name,not_root_group"`
 	Body     GroupUpdateRequest `in:"body" validate:"required"`
 }
@@ -130,12 +135,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (GroupUpdateResponse, error) {
-	return dispatch.Run[GroupUpdateResponse](ctx, d, group.Behavior, "update", in.Hostname, group.UpdateInput{Name: in.Name, Members: in.Body.Members})
+	return dispatch.Run[GroupUpdateResponse](ctx, d, group.Behavior, "update", in.Hostname, in.NoWait, group.UpdateInput{Name: in.Name, Members: in.Body.Members})
 }
 
 // DeleteRequest is the request of group delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The group to remove, such as developers" in:"path" json:"name" param:"GroupDeleteName" validate:"required,max=32,account_name,not_root_group"`
 }
 
@@ -151,7 +157,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (GroupDeleteResponse, error) {
-	return dispatch.Run[GroupDeleteResponse](ctx, d, group.Behavior, "delete", in.Hostname, group.DeleteInput{Name: in.Name})
+	return dispatch.Run[GroupDeleteResponse](ctx, d, group.Behavior, "delete", in.Hostname, in.NoWait, group.DeleteInput{Name: in.Name})
 }
 
 // Group is group as an endpoint group, which its spec comes from.
@@ -170,6 +176,7 @@ var Group = endpoint.Define(
 		Describe("List the groups of the host").
 		Permission("group:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.").
 		Example("--target web-01", "A host with a group").
 		Example("--target web-01", "A host whose users the agent cannot read").
@@ -181,6 +188,7 @@ var Group = endpoint.Define(
 		Describe("Get one group").
 		Permission("group:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one group from the same list. A group that the host does not have is not found.").
 		Example("--target web-01 --name developers", "A group").
 		Result("A group, on one host:\n\n```ansi\n$ osapi client node group get --target web-01 --name developers\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME        \x1b[0m\x1b[38;2;10;143;176mGID   \x1b[0m\x1b[38;2;10;143;176mMEMBERS     \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mdevelopers\x1b[0m  1500  alice, bob  -\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node group get --target _all --name developers\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME        \x1b[0m\x1b[38;2;10;143;176mGID   \x1b[0m\x1b[38;2;10;143;176mMEMBERS     \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mdevelopers\x1b[0m  1500  alice, bob  -\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mdevelopers\x1b[0m  1500  alice, bob  -\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"gid\": 1500,\n      \"hostname\": \"web-01\",\n      \"members\": [\n        \"alice\",\n        \"bob\"\n      ],\n      \"name\": \"developers\",\n      \"status\": \"ok\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with | Not live |\n| --- | --- | --- | --- |\n| A group that the host does not have | `--name nobody` | not found | a real host can have a group nobody, as Fedora does |\n| A name that is an option | `--name -r` | account_name |  |\n| A name longer than 32 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max |  |").
@@ -191,6 +199,7 @@ var Group = endpoint.Define(
 		Describe("Add a group").
 		Permission("group:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.").
 		Example("--target web-01 --name osapitest", "Add a group").
 		Example("--target web-01 --name osapitest --gid 1999 --system", "Add a system group with its ID").
@@ -203,6 +212,7 @@ var Group = endpoint.Define(
 		Describe("Set the members of a group").
 		Permission("group:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0 and a member with the name of a group that gives root. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.").
 		Example("--target web-01 --name osapitest --members nobody", "Set the members").
 		Example("--target web-01 --name osapitest --members nobody", "The members it has").
@@ -214,6 +224,7 @@ var Group = endpoint.Define(
 		Describe("Remove a group").
 		Permission("group:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the group with groupdel, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0. A group that the host does not have does not change and reports changed: false.").
 		Example("--target web-01 --name osapitest", "Remove a group").
 		Example("--target web-01 --name osapitest", "A group that the host does not have").

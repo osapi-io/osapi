@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of sysctl list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose key matches this pattern; * matches any text" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -44,12 +46,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (SysctlCollectionResponse, error) {
-	return dispatch.Run[SysctlCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, sysctl.Behavior, "list", in.Hostname, sysctl.ListInput{})
+	return dispatch.Run[SysctlCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, sysctl.Behavior, "list", in.Hostname, in.NoWait, sysctl.ListInput{})
 }
 
 // GetRequest is the request of sysctl get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Key      string `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlGetKey" validate:"required,min=1,sysctl_key"`
 }
 
@@ -65,12 +68,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (SysctlGetResponse, error) {
-	return dispatch.Run[SysctlGetResponse](ctx, d, sysctl.Behavior, "get", in.Hostname, sysctl.GetInput{Key: in.Key})
+	return dispatch.Run[SysctlGetResponse](ctx, d, sysctl.Behavior, "get", in.Hostname, in.NoWait, sysctl.GetInput{Key: in.Key})
 }
 
 // CreateRequest is the request of sysctl create: its target and its input.
 type CreateRequest struct {
 	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     SysctlCreateRequest `in:"body" validate:"required"`
 }
 
@@ -102,12 +106,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (SysctlCreateResponse, error) {
-	return dispatch.Run[SysctlCreateResponse](ctx, d, sysctl.Behavior, "create", in.Hostname, sysctl.CreateInput{Key: in.Body.Key, Value: in.Body.Value, AllowDisruptive: in.Body.AllowDisruptive})
+	return dispatch.Run[SysctlCreateResponse](ctx, d, sysctl.Behavior, "create", in.Hostname, in.NoWait, sysctl.CreateInput{Key: in.Body.Key, Value: in.Body.Value, AllowDisruptive: in.Body.AllowDisruptive})
 }
 
 // UpdateRequest is the request of sysctl update: its target and its input.
 type UpdateRequest struct {
 	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Key      string              `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlUpdateKey" validate:"required,min=1,max=128,sysctl_key,sysctl_settable,sysctl_network=AllowDisruptive"`
 	Body     SysctlUpdateRequest `in:"body" validate:"required"`
 }
@@ -130,12 +135,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (SysctlUpdateResponse, error) {
-	return dispatch.Run[SysctlUpdateResponse](ctx, d, sysctl.Behavior, "update", in.Hostname, sysctl.UpdateInput{Key: in.Key, Value: in.Body.Value, AllowDisruptive: in.Body.AllowDisruptive})
+	return dispatch.Run[SysctlUpdateResponse](ctx, d, sysctl.Behavior, "update", in.Hostname, in.NoWait, sysctl.UpdateInput{Key: in.Key, Value: in.Body.Value, AllowDisruptive: in.Body.AllowDisruptive})
 }
 
 // DeleteRequest is the request of sysctl delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Key      string `doc:"Parameter name, such as net.ipv4.ip_forward" in:"path" json:"key" param:"SysctlDeleteKey" validate:"required,min=1,sysctl_key"`
 }
 
@@ -151,7 +157,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (SysctlDeleteResponse, error) {
-	return dispatch.Run[SysctlDeleteResponse](ctx, d, sysctl.Behavior, "delete", in.Hostname, sysctl.DeleteInput{Key: in.Key})
+	return dispatch.Run[SysctlDeleteResponse](ctx, d, sysctl.Behavior, "delete", in.Hostname, in.NoWait, sysctl.DeleteInput{Key: in.Key})
 }
 
 // Group is sysctl as an endpoint group, which its spec comes from.
@@ -170,6 +176,7 @@ var Group = endpoint.Define(
 		Describe("List the kernel's parameters and which osapi manages").
 		Permission("sysctl:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.").
 		Example("--target web-01", "Every parameter, and which osapi manages").
 		Example("--target web-01", "A managed parameter the kernel does not have right now").
@@ -181,6 +188,7 @@ var Group = endpoint.Define(
 		Describe("Get a kernel parameter's current value, and whether osapi manages it").
 		Permission("sysctl:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Example("--target web-01 --key vm.swappiness", "A parameter osapi manages").
 		Example("--target web-01 --key vm.swappiness", "A parameter osapi does not manage").
 		Example("--target web-01 --key net.ipv4.ping_group_range", "A value of several fields").
@@ -193,6 +201,7 @@ var Group = endpoint.Define(
 		Describe("Manage a kernel parameter and apply it").
 		Permission("sysctl:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The API refuses a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.").
 		Example("--target web-01 --key net.ipv4.ip_forward --value 1", "Turn on IP forwarding").
 		Example("--target web-01 --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive", "A network parameter that can cut the host off, with allow_disruptive").
@@ -204,6 +213,7 @@ var Group = endpoint.Define(
 		Describe("Set a kernel parameter, manage it, and apply it").
 		Permission("sysctl:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("The same as create, addressed by the parameter: osapi manages the parameter from then on whether it did before or not. Setting the value it already has reports changed: false. A parameter that the kernel does not have, and that osapi does not manage, is not found: create it.").
 		Example("--target web-01 --key vm.swappiness --value 10", "Lower swappiness").
 		Example("--target web-01 --key vm.swappiness --value 10", "A parameter osapi did not manage").
@@ -216,6 +226,7 @@ var Group = endpoint.Define(
 		Describe("Stop the management of a kernel parameter").
 		Permission("sysctl:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Sets the parameter back to the value on the # Before: line of the file that osapi wrote for it. Then it removes the file and reloads with sysctl --system. When a different file that sysctl --system reads sets the key, the delete puts back nothing, and the reload sets the value of that file. Without a # Before: line, the parameter keeps its current value until the next reboot. A delete of a parameter that osapi does not manage reports changed: false.").
 		Example("--target web-01 --key vm.swappiness", "Remove a parameter").
 		Example("--target web-01 --key vm.swappiness", "A parameter osapi does not manage").

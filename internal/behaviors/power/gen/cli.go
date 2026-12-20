@@ -20,10 +20,11 @@ var powerRebootCmd = &cobra.Command{
 	Long:    "Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		delay, _ := cmd.Flags().GetInt("delay")
 		message, _ := cmd.Flags().GetString("message")
 
-		endpointcommand.Run(cmd, Group, "reboot", RebootRequest{Hostname: hostname, Body: PowerRebootRequest{Delay: delay, Message: message}})
+		endpointcommand.Run(cmd, Group, "reboot", RebootRequest{Hostname: hostname, NoWait: noWait, Body: PowerRebootRequest{Delay: delay, Message: message}})
 	},
 	Short: "Reboot the host",
 	Use:   "reboot",
@@ -39,10 +40,11 @@ var powerShutdownCmd = &cobra.Command{
 	Long:    "Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		delay, _ := cmd.Flags().GetInt("delay")
 		message, _ := cmd.Flags().GetString("message")
 
-		endpointcommand.Run(cmd, Group, "shutdown", ShutdownRequest{Hostname: hostname, Body: PowerShutdownRequest{Delay: delay, Message: message}})
+		endpointcommand.Run(cmd, Group, "shutdown", ShutdownRequest{Hostname: hostname, NoWait: noWait, Body: PowerShutdownRequest{Delay: delay, Message: message}})
 	},
 	Short: "Shut the host down",
 	Use:   "shutdown",
@@ -51,10 +53,12 @@ var powerShutdownCmd = &cobra.Command{
 func init() {
 	powerRebootCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = powerRebootCmd.MarkFlagRequired("target")
+	powerRebootCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	powerRebootCmd.Flags().Int("delay", 0, "Seconds before the host goes down. It rounds to whole minutes, at least one")
 	powerRebootCmd.Flags().String("message", "", "A message to the logged-in users first, at most 255 bytes")
 	powerShutdownCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = powerShutdownCmd.MarkFlagRequired("target")
+	powerShutdownCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	powerShutdownCmd.Flags().Int("delay", 0, "Seconds before the host goes down. It rounds to whole minutes, at least one")
 	powerShutdownCmd.Flags().String("message", "", "A message to the logged-in users first, at most 255 bytes")
 	clicommand.AddCommands(Group, powerRebootCmd, powerShutdownCmd)

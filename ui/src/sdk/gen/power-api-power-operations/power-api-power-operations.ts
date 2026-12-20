@@ -6,6 +6,8 @@
  */
 import type {
   ErrorResponse,
+  PostNodePowerRebootParams,
+  PostNodePowerShutdownParams,
   PowerRebootRequest,
   PowerRebootResponse,
   PowerShutdownRequest,
@@ -45,6 +47,11 @@ export type postNodePowerRebootResponse200 = {
   status: 200
 }
 
+export type postNodePowerRebootResponse202 = {
+  data: PowerRebootResponse
+  status: 202
+}
+
 export type postNodePowerRebootResponse400 = {
   data: ErrorResponse
   status: 400
@@ -75,7 +82,7 @@ export type postNodePowerRebootResponse500 = {
   status: 500
 }
 
-export type postNodePowerRebootResponseSuccess = (postNodePowerRebootResponse200) & {
+export type postNodePowerRebootResponseSuccess = (postNodePowerRebootResponse200 | postNodePowerRebootResponse202) & {
   headers: Headers;
 };
 export type postNodePowerRebootResponseError = (postNodePowerRebootResponse400 | postNodePowerRebootResponse401 | postNodePowerRebootResponse403 | postNodePowerRebootResponse404 | postNodePowerRebootResponse409 | postNodePowerRebootResponse500) & {
@@ -84,12 +91,20 @@ export type postNodePowerRebootResponseError = (postNodePowerRebootResponse400 |
 
 export type postNodePowerRebootResponse = (postNodePowerRebootResponseSuccess | postNodePowerRebootResponseError)
 
-export const getPostNodePowerRebootUrl = (hostname: string,) => {
+export const getPostNodePowerRebootUrl = (hostname: string,
+    params?: PostNodePowerRebootParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/power/reboot`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/power/reboot?${stringifiedParams}` : `/api/node/${hostname}/power/reboot`
 }
 
 /**
@@ -97,9 +112,10 @@ export const getPostNodePowerRebootUrl = (hostname: string,) => {
  * @summary Reboot the host
  */
 export const postNodePowerReboot = async (hostname: string,
-    powerRebootRequest: PowerRebootRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePowerRebootResponse> => {
+    powerRebootRequest: PowerRebootRequest,
+    params?: PostNodePowerRebootParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePowerRebootResponse> => {
 
-  return apiFetch<postNodePowerRebootResponse>(getPostNodePowerRebootUrl(hostname),
+  return apiFetch<postNodePowerRebootResponse>(getPostNodePowerRebootUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', powerRebootRequest, options?.headers)
@@ -110,6 +126,11 @@ export const postNodePowerReboot = async (hostname: string,
 export type postNodePowerShutdownResponse200 = {
   data: PowerShutdownResponse
   status: 200
+}
+
+export type postNodePowerShutdownResponse202 = {
+  data: PowerShutdownResponse
+  status: 202
 }
 
 export type postNodePowerShutdownResponse400 = {
@@ -142,7 +163,7 @@ export type postNodePowerShutdownResponse500 = {
   status: 500
 }
 
-export type postNodePowerShutdownResponseSuccess = (postNodePowerShutdownResponse200) & {
+export type postNodePowerShutdownResponseSuccess = (postNodePowerShutdownResponse200 | postNodePowerShutdownResponse202) & {
   headers: Headers;
 };
 export type postNodePowerShutdownResponseError = (postNodePowerShutdownResponse400 | postNodePowerShutdownResponse401 | postNodePowerShutdownResponse403 | postNodePowerShutdownResponse404 | postNodePowerShutdownResponse409 | postNodePowerShutdownResponse500) & {
@@ -151,12 +172,20 @@ export type postNodePowerShutdownResponseError = (postNodePowerShutdownResponse4
 
 export type postNodePowerShutdownResponse = (postNodePowerShutdownResponseSuccess | postNodePowerShutdownResponseError)
 
-export const getPostNodePowerShutdownUrl = (hostname: string,) => {
+export const getPostNodePowerShutdownUrl = (hostname: string,
+    params?: PostNodePowerShutdownParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/power/shutdown`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/power/shutdown?${stringifiedParams}` : `/api/node/${hostname}/power/shutdown`
 }
 
 /**
@@ -164,9 +193,10 @@ export const getPostNodePowerShutdownUrl = (hostname: string,) => {
  * @summary Shut the host down
  */
 export const postNodePowerShutdown = async (hostname: string,
-    powerShutdownRequest: PowerShutdownRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePowerShutdownResponse> => {
+    powerShutdownRequest: PowerShutdownRequest,
+    params?: PostNodePowerShutdownParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePowerShutdownResponse> => {
 
-  return apiFetch<postNodePowerShutdownResponse>(getPostNodePowerShutdownUrl(hostname),
+  return apiFetch<postNodePowerShutdownResponse>(getPostNodePowerShutdownUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', powerShutdownRequest, options?.headers)

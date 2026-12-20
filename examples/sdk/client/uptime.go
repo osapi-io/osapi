@@ -38,7 +38,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Uptime.Get(ctx, target)
+	resp, err := c.Uptime.Get(ctx, target, client.UptimeGetParams{})
 	if err != nil {
 		return err
 	}

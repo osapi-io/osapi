@@ -60,7 +60,7 @@ func runCreate(
 	resp, err := c.UserSSHKey.Create(ctx, target, client.UserSSHKeyCreateInput{
 		Key:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example",
 		Name: "osapitest",
-	})
+	}, client.UserSSHKeyCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func runCreate2(
 	resp, err := c.UserSSHKey.Create(ctx, target, client.UserSSHKeyCreateInput{
 		Key:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example",
 		Name: "osapitest",
-	})
+	}, client.UserSSHKeyCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func runDelete(
 	resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 		Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk",
 		Name:        "osapitest",
-	})
+	}, client.UserSSHKeyDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func runDelete2(
 	resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 		Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE",
 		Name:        "osapitest",
-	})
+	}, client.UserSSHKeyDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -128,7 +128,7 @@ func runDelete3(
 	resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 		Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk",
 		Name:        "nobody",
-	})
+	}, client.UserSSHKeyDeleteParams{})
 	if err != nil {
 		return err
 	}

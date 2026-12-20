@@ -54,7 +54,7 @@ func runPull(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Image.Pull(ctx, target, client.ImagePullInput{Image: "alpine:3.20"})
+	resp, err := c.Image.Pull(ctx, target, client.ImagePullInput{Image: "alpine:3.20"}, client.ImagePullParams{})
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Image.Delete(ctx, target, client.ImageDeleteInput{Image: "alpine:3.20"})
+	resp, err := c.Image.Delete(ctx, target, client.ImageDeleteInput{Image: "alpine:3.20"}, client.ImageDeleteParams{})
 	if err != nil {
 		return err
 	}

@@ -17,6 +17,11 @@ export type getNodeLogSourceResponse200 = {
   status: 200
 }
 
+export type getNodeLogSourceResponse202 = {
+  data: LogSourceCollectionResponse
+  status: 202
+}
+
 export type getNodeLogSourceResponse400 = {
   data: ErrorResponse
   status: 400
@@ -47,7 +52,7 @@ export type getNodeLogSourceResponse500 = {
   status: 500
 }
 
-export type getNodeLogSourceResponseSuccess = (getNodeLogSourceResponse200) & {
+export type getNodeLogSourceResponseSuccess = (getNodeLogSourceResponse200 | getNodeLogSourceResponse202) & {
   headers: Headers;
 };
 export type getNodeLogSourceResponseError = (getNodeLogSourceResponse400 | getNodeLogSourceResponse401 | getNodeLogSourceResponse403 | getNodeLogSourceResponse404 | getNodeLogSourceResponse409 | getNodeLogSourceResponse500) & {

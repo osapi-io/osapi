@@ -5,12 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeDnsParams,
   DnsDeleteRequest,
   DnsDeleteResponse,
   DnsGetResponse,
   DnsUpdateRequest,
   DnsUpdateResponse,
-  ErrorResponse
+  ErrorResponse,
+  GetNodeDnsByKeyParams,
+  PutNodeDnsParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -46,6 +49,11 @@ export type deleteNodeDnsResponse200 = {
   status: 200
 }
 
+export type deleteNodeDnsResponse202 = {
+  data: DnsDeleteResponse
+  status: 202
+}
+
 export type deleteNodeDnsResponse400 = {
   data: ErrorResponse
   status: 400
@@ -76,7 +84,7 @@ export type deleteNodeDnsResponse500 = {
   status: 500
 }
 
-export type deleteNodeDnsResponseSuccess = (deleteNodeDnsResponse200) & {
+export type deleteNodeDnsResponseSuccess = (deleteNodeDnsResponse200 | deleteNodeDnsResponse202) & {
   headers: Headers;
 };
 export type deleteNodeDnsResponseError = (deleteNodeDnsResponse400 | deleteNodeDnsResponse401 | deleteNodeDnsResponse403 | deleteNodeDnsResponse404 | deleteNodeDnsResponse409 | deleteNodeDnsResponse500) & {
@@ -86,12 +94,20 @@ export type deleteNodeDnsResponseError = (deleteNodeDnsResponse400 | deleteNodeD
 export type deleteNodeDnsResponse = (deleteNodeDnsResponseSuccess | deleteNodeDnsResponseError)
 
 export const getDeleteNodeDnsUrl = (hostname: string,
-    interfaceName: string,) => {
+    interfaceName: string,
+    params?: DeleteNodeDnsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/dns/${interfaceName}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/dns/${interfaceName}?${stringifiedParams}` : `/api/node/${hostname}/dns/${interfaceName}`
 }
 
 /**
@@ -100,9 +116,10 @@ export const getDeleteNodeDnsUrl = (hostname: string,
  */
 export const deleteNodeDns = async (hostname: string,
     interfaceName: string,
-    dnsDeleteRequest: DnsDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDnsResponse> => {
+    dnsDeleteRequest: DnsDeleteRequest,
+    params?: DeleteNodeDnsParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeDnsResponse> => {
 
-  return apiFetch<deleteNodeDnsResponse>(getDeleteNodeDnsUrl(hostname,interfaceName),
+  return apiFetch<deleteNodeDnsResponse>(getDeleteNodeDnsUrl(hostname,interfaceName,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', dnsDeleteRequest, options?.headers)
@@ -113,6 +130,11 @@ export const deleteNodeDns = async (hostname: string,
 export type getNodeDnsByKeyResponse200 = {
   data: DnsGetResponse
   status: 200
+}
+
+export type getNodeDnsByKeyResponse202 = {
+  data: DnsGetResponse
+  status: 202
 }
 
 export type getNodeDnsByKeyResponse400 = {
@@ -145,7 +167,7 @@ export type getNodeDnsByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeDnsByKeyResponseSuccess = (getNodeDnsByKeyResponse200) & {
+export type getNodeDnsByKeyResponseSuccess = (getNodeDnsByKeyResponse200 | getNodeDnsByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeDnsByKeyResponseError = (getNodeDnsByKeyResponse400 | getNodeDnsByKeyResponse401 | getNodeDnsByKeyResponse403 | getNodeDnsByKeyResponse404 | getNodeDnsByKeyResponse409 | getNodeDnsByKeyResponse500) & {
@@ -155,12 +177,20 @@ export type getNodeDnsByKeyResponseError = (getNodeDnsByKeyResponse400 | getNode
 export type getNodeDnsByKeyResponse = (getNodeDnsByKeyResponseSuccess | getNodeDnsByKeyResponseError)
 
 export const getGetNodeDnsByKeyUrl = (hostname: string,
-    interfaceName: string,) => {
+    interfaceName: string,
+    params?: GetNodeDnsByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/dns/${interfaceName}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/dns/${interfaceName}?${stringifiedParams}` : `/api/node/${hostname}/dns/${interfaceName}`
 }
 
 /**
@@ -168,9 +198,10 @@ export const getGetNodeDnsByKeyUrl = (hostname: string,
  * @summary Get the DNS resolvers of an interface
  */
 export const getNodeDnsByKey = async (hostname: string,
-    interfaceName: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDnsByKeyResponse> => {
+    interfaceName: string,
+    params?: GetNodeDnsByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDnsByKeyResponse> => {
 
-  return apiFetch<getNodeDnsByKeyResponse>(getGetNodeDnsByKeyUrl(hostname,interfaceName),
+  return apiFetch<getNodeDnsByKeyResponse>(getGetNodeDnsByKeyUrl(hostname,interfaceName,params),
   {
     ...options,
     method: 'GET'
@@ -183,6 +214,11 @@ export const getNodeDnsByKey = async (hostname: string,
 export type putNodeDnsResponse200 = {
   data: DnsUpdateResponse
   status: 200
+}
+
+export type putNodeDnsResponse202 = {
+  data: DnsUpdateResponse
+  status: 202
 }
 
 export type putNodeDnsResponse400 = {
@@ -215,7 +251,7 @@ export type putNodeDnsResponse500 = {
   status: 500
 }
 
-export type putNodeDnsResponseSuccess = (putNodeDnsResponse200) & {
+export type putNodeDnsResponseSuccess = (putNodeDnsResponse200 | putNodeDnsResponse202) & {
   headers: Headers;
 };
 export type putNodeDnsResponseError = (putNodeDnsResponse400 | putNodeDnsResponse401 | putNodeDnsResponse403 | putNodeDnsResponse404 | putNodeDnsResponse409 | putNodeDnsResponse500) & {
@@ -225,12 +261,20 @@ export type putNodeDnsResponseError = (putNodeDnsResponse400 | putNodeDnsRespons
 export type putNodeDnsResponse = (putNodeDnsResponseSuccess | putNodeDnsResponseError)
 
 export const getPutNodeDnsUrl = (hostname: string,
-    interfaceName: string,) => {
+    interfaceName: string,
+    params?: PutNodeDnsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/dns/${interfaceName}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/dns/${interfaceName}?${stringifiedParams}` : `/api/node/${hostname}/dns/${interfaceName}`
 }
 
 /**
@@ -239,9 +283,10 @@ export const getPutNodeDnsUrl = (hostname: string,
  */
 export const putNodeDns = async (hostname: string,
     interfaceName: string,
-    dnsUpdateRequest: DnsUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeDnsResponse> => {
+    dnsUpdateRequest: DnsUpdateRequest,
+    params?: PutNodeDnsParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeDnsResponse> => {
 
-  return apiFetch<putNodeDnsResponse>(getPutNodeDnsUrl(hostname,interfaceName),
+  return apiFetch<putNodeDnsResponse>(getPutNodeDnsUrl(hostname,interfaceName,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', dnsUpdateRequest, options?.headers)

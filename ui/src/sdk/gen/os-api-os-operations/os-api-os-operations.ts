@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeOsParams,
   OsGetResponse
 } from '../schemas';
 
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeOsResponse200 = {
   data: OsGetResponse
   status: 200
+}
+
+export type getNodeOsResponse202 = {
+  data: OsGetResponse
+  status: 202
 }
 
 export type getNodeOsResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeOsResponse500 = {
   status: 500
 }
 
-export type getNodeOsResponseSuccess = (getNodeOsResponse200) & {
+export type getNodeOsResponseSuccess = (getNodeOsResponse200 | getNodeOsResponse202) & {
   headers: Headers;
 };
 export type getNodeOsResponseError = (getNodeOsResponse400 | getNodeOsResponse401 | getNodeOsResponse403 | getNodeOsResponse404 | getNodeOsResponse409 | getNodeOsResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeOsResponseError = (getNodeOsResponse400 | getNodeOsResponse40
 
 export type getNodeOsResponse = (getNodeOsResponseSuccess | getNodeOsResponseError)
 
-export const getGetNodeOsUrl = (hostname: string,) => {
+export const getGetNodeOsUrl = (hostname: string,
+    params?: GetNodeOsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/os`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/os?${stringifiedParams}` : `/api/node/${hostname}/os`
 }
 
 /**
  * Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release, such as ubuntu 24.04.
  * @summary Get the operating system of the host
  */
-export const getNodeOs = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeOsResponse> => {
+export const getNodeOs = async (hostname: string,
+    params?: GetNodeOsParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeOsResponse> => {
 
-  return apiFetch<getNodeOsResponse>(getGetNodeOsUrl(hostname),
+  return apiFetch<getNodeOsResponse>(getGetNodeOsUrl(hostname,params),
   {
     ...options,
     method: 'GET'

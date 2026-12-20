@@ -17,6 +17,11 @@ type GroupService struct {
 // GroupListParams are the parameters of GroupService.List that a request can
 // leave out.
 type GroupListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -43,6 +48,9 @@ func (s *GroupService) List(
 	params GroupListParams,
 ) (*Response[Collection[GroupAccount]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -50,6 +58,15 @@ func (s *GroupService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[GroupAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/group", q, nil)
+}
+
+// GroupCreateParams are the parameters of GroupService.Create that a request
+// can leave out.
+type GroupCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // GroupCreateInput is the input of GroupService.Create. A field of the path
@@ -81,8 +98,22 @@ func (s *GroupService) Create(
 	ctx context.Context,
 	hostname string,
 	input GroupCreateInput,
+	params GroupCreateParams,
 ) (*Response[Collection[GroupResult]], error) {
-	return send[Collection[GroupResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/group", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[GroupResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/group", q, input)
+}
+
+// GroupGetParams are the parameters of GroupService.Get that a request can
+// leave out.
+type GroupGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeGroupByKey: get one group.
@@ -96,8 +127,22 @@ func (s *GroupService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params GroupGetParams,
 ) (*Response[Collection[GroupAccount]], error) {
-	return send[Collection[GroupAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[GroupAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(name), q, nil)
+}
+
+// GroupUpdateParams are the parameters of GroupService.Update that a request
+// can leave out.
+type GroupUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // GroupUpdateInput is the input of GroupService.Update. A field of the path
@@ -125,8 +170,22 @@ func (s *GroupService) Update(
 	ctx context.Context,
 	hostname string,
 	input GroupUpdateInput,
+	params GroupUpdateParams,
 ) (*Response[Collection[GroupResult]], error) {
-	return send[Collection[GroupResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[GroupResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(input.Name), q, input)
+}
+
+// GroupDeleteParams are the parameters of GroupService.Delete that a request
+// can leave out.
+type GroupDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeGroup: remove a group.
@@ -142,6 +201,11 @@ func (s *GroupService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params GroupDeleteParams,
 ) (*Response[Collection[GroupResult]], error) {
-	return send[Collection[GroupResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[GroupResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/group/"+url.PathEscape(name), q, nil)
 }

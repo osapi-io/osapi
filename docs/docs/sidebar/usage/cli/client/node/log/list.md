@@ -140,13 +140,14 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                                                        | Default |
-| -------------- | -------------------------------------------------------------------------------------------------- | ------- |
-| `--limit`      | The most items for each host; 100 when it is not set                                               |         |
-| `--priority`   | Only the entries at this priority or above (emerg, alert, crit, err, warning, notice, info, debug) |         |
-| `--since`      | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago    |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                  |         |
-| `--unit`       | Only the entries of this systemd unit, such as nginx.service                                       |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--limit`      | The most items for each host; 100 when it is not set                                                                         |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--priority`   | Only the entries at this priority or above (emerg, alert, crit, err, warning, notice, info, debug)                           |         |
+| `--since`      | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago                              |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--unit`       | Only the entries of this systemd unit, such as nginx.service                                                                 |         |
 
 ## Global flags
 

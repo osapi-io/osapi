@@ -6,7 +6,8 @@
  */
 import type {
   DiskGetResponse,
-  ErrorResponse
+  ErrorResponse,
+  GetNodeDiskParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeDiskResponse200 = {
   data: DiskGetResponse
   status: 200
+}
+
+export type getNodeDiskResponse202 = {
+  data: DiskGetResponse
+  status: 202
 }
 
 export type getNodeDiskResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeDiskResponse500 = {
   status: 500
 }
 
-export type getNodeDiskResponseSuccess = (getNodeDiskResponse200) & {
+export type getNodeDiskResponseSuccess = (getNodeDiskResponse200 | getNodeDiskResponse202) & {
   headers: Headers;
 };
 export type getNodeDiskResponseError = (getNodeDiskResponse400 | getNodeDiskResponse401 | getNodeDiskResponse403 | getNodeDiskResponse404 | getNodeDiskResponse409 | getNodeDiskResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeDiskResponseError = (getNodeDiskResponse400 | getNodeDiskResp
 
 export type getNodeDiskResponse = (getNodeDiskResponseSuccess | getNodeDiskResponseError)
 
-export const getGetNodeDiskUrl = (hostname: string,) => {
+export const getGetNodeDiskUrl = (hostname: string,
+    params?: GetNodeDiskParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/disk`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/disk?${stringifiedParams}` : `/api/node/${hostname}/disk`
 }
 
 /**
  * Reads the size, the used space and the free space of each local filesystem, in bytes: the mounts of /proc/mounts, with their sizes from df. Local is ext2, ext3, ext4, xfs, btrfs, zfs, f2fs and bcachefs. Network and special filesystems are left out. A device that is mounted at more than one path, such as a btrfs filesystem with a subvolume at / and at /home, is one disk, at its shortest path. A read in part, such as a btrfs allocation that the agent cannot read, keeps the filesystems and gives the parts that failed as warnings.
  * @summary Get the disk usage of the host
  */
-export const getNodeDisk = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDiskResponse> => {
+export const getNodeDisk = async (hostname: string,
+    params?: GetNodeDiskParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeDiskResponse> => {
 
-  return apiFetch<getNodeDiskResponse>(getGetNodeDiskUrl(hostname),
+  return apiFetch<getNodeDiskResponse>(getGetNodeDiskUrl(hostname,params),
   {
     ...options,
     method: 'GET'

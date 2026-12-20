@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of process list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -50,12 +52,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ProcessCollectionResponse, error) {
-	return dispatch.Run[ProcessCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, process.Behavior, "list", in.Hostname, process.ListInput{})
+	return dispatch.Run[ProcessCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, process.Behavior, "list", in.Hostname, in.NoWait, process.ListInput{})
 }
 
 // GetRequest is the request of process get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	PID      int    `doc:"The process ID, such as 1234" in:"path" json:"pid" param:"ProcessGetPid" validate:"required,min=1,max=4194304"`
 }
 
@@ -71,12 +74,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ProcessGetResponse, error) {
-	return dispatch.Run[ProcessGetResponse](ctx, d, process.Behavior, "get", in.Hostname, process.GetInput{PID: in.PID})
+	return dispatch.Run[ProcessGetResponse](ctx, d, process.Behavior, "get", in.Hostname, in.NoWait, process.GetInput{PID: in.PID})
 }
 
 // SignalRequest is the request of process signal: its target and its input.
 type SignalRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	PID      int                  `doc:"The process ID, such as 1234; not 1, init" in:"path" json:"pid" param:"ProcessSignalPid" validate:"required,min=2,max=4194304"`
 	Body     ProcessSignalRequest `in:"body" validate:"required"`
 }
@@ -108,7 +112,7 @@ func HandleSignal(
 	d dispatch.Deps,
 	in SignalRequest,
 ) (ProcessSignalResponse, error) {
-	return dispatch.Run[ProcessSignalResponse](ctx, d, process.Behavior, "signal", in.Hostname, process.SignalInput{PID: in.PID, Signal: in.Body.Signal})
+	return dispatch.Run[ProcessSignalResponse](ctx, d, process.Behavior, "signal", in.Hostname, in.NoWait, process.SignalInput{PID: in.PID, Signal: in.Body.Signal})
 }
 
 // Group is process as an endpoint group, which its spec comes from.
@@ -127,6 +131,7 @@ var Group = endpoint.Define(
 		Describe("List the processes of the host").
 		Permission("process:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai, from /proc. A process that stops while the list is read is not in it.").
 		Example("--target web-01", "A host that runs sleep").
 		Result("A host that runs sleep, on one host:\n\n```ansi\n$ osapi client node process list --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mPID   \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUSER   \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mCPU PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM RSS  \x1b[0m\x1b[38;2;10;143;176mCOMMAND    \x1b[0m\x1b[38;2;10;143;176mSTART TIME\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node process list --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mPID   \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUSER   \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mCPU PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM RSS  \x1b[0m\x1b[38;2;10;143;176mCOMMAND    \x1b[0m\x1b[38;2;10;143;176mSTART TIME\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"command\": \"sleep 300\",\n      \"cpu_percent\": 5,\n      \"hostname\": \"web-01\",\n      \"mem_percent\": 1,\n      \"mem_rss\": 20971520,\n      \"name\": \"sleep\",\n      \"pid\": 1234,\n      \"start_time\": \"2026-01-02T02:55:45Z\",\n      \"state\": \"sleep\",\n      \"status\": \"ok\",\n      \"user\": \"alice\"\n    }\n  ]\n}\n```").
@@ -137,6 +142,7 @@ var Group = endpoint.Define(
 		Describe("Get one process").
 		Permission("process:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one process by its ID, without the others. A process that the host does not have is not found.").
 		Example("--target web-01 --pid 1234", "A process of the host").
 		Result("A process of the host, on one host:\n\n```ansi\n$ osapi client node process get --target web-01 --pid 1234\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mPID   \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUSER   \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mCPU PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM RSS  \x1b[0m\x1b[38;2;10;143;176mCOMMAND    \x1b[0m\x1b[38;2;10;143;176mSTART TIME\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node process get --target _all --pid 1234\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mPID   \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUSER   \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mCPU PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM PERCENT  \x1b[0m\x1b[38;2;10;143;176mMEM RSS  \x1b[0m\x1b[38;2;10;143;176mCOMMAND    \x1b[0m\x1b[38;2;10;143;176mSTART TIME\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      1234  \x1b[1msleep\x1b[0m  alice  sleep  5.00         1.00         20.0 MB  sleep 300  2026-01-02T02:55:45Z\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"command\": \"sleep 300\",\n      \"cpu_percent\": 5,\n      \"hostname\": \"web-01\",\n      \"mem_percent\": 1,\n      \"mem_rss\": 20971520,\n      \"name\": \"sleep\",\n      \"pid\": 1234,\n      \"start_time\": \"2026-01-02T02:55:45Z\",\n      \"state\": \"sleep\",\n      \"status\": \"ok\",\n      \"user\": \"alice\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with |\n| --- | --- | --- |\n| A process that the host does not have | `--pid 99999` | not found |\n| A process ID below 1 | `--pid -1` | min |\n| A process ID above the largest of Linux | `--pid 4194305` | max |").
@@ -147,6 +153,7 @@ var Group = endpoint.Define(
 		Describe("Send a signal to a process").
 		Permission("process:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("signal").
 		Explain("Sends TERM, KILL, HUP, INT, USR1 or USR2 to one process, as root, in the privileged step signal, and reports changed: true. A process that the host does not have is not found. Root refuses a process ID below 2, because kill sends to a group of processes for 0 and for a negative ID, and 1 is init. It also refuses a kernel thread and a process of osapi. The step signals through a pidfd, so a PID that goes to a new process gets no signal. To signal each other process of the host is the power of the operation, thus it is not safe: when process is enabled, a caller can stop each process that the osapi user does not own, such as sshd, journald or dbus.").
 		Example("--target web-01 --pid 1234 --signal TERM", "Stop a process").

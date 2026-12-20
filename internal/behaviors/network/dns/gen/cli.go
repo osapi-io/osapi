@@ -20,9 +20,10 @@ var dnsGetCmd = &cobra.Command{
 	Long:    "Reads the servers and the search domains of the interface: resolvectl, or nmcli on a host with NetworkManager and no systemd-resolved, with resolv.conf on a host that has no resolvers per interface, such as a container.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		interfaceName, _ := cmd.Flags().GetString("interface-name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, InterfaceName: interfaceName})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, InterfaceName: interfaceName})
 	},
 	Short: "Get the DNS resolvers of an interface",
 	Use:   "get",
@@ -38,13 +39,14 @@ var dnsUpdateCmd = &cobra.Command{
 	Long:    "Writes a netplan file of the interface's own, such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that matches the interface, and applies it. A definition that matches several interfaces, such as cloud-init's all for en*, gives each of them the resolvers. An empty list writes nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP gives, and then an empty list keeps the interface's current ones in the file; an interface with no resolvers yet starts from none. On the families with NetworkManager, the resolvers go in the profile of osapi of the interface, such as osapi-eth0 in /etc/NetworkManager/system-connections/osapi-eth0.nmconnection for eth0, as ipv4.dns, ipv6.dns and ipv4.dns-search, and override_dhcp sets ignore-auto-dns. NetworkManager takes no DNS of a family that the profile does not configure: a server of that family is refused, and the search domains go on IPv6 when IPv4 has no config. In a container it reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		interfaceName, _ := cmd.Flags().GetString("interface-name")
 		servers := clicommand.List(cmd.Flags(), "servers")
 		searchDomains := clicommand.List(cmd.Flags(), "search-domains")
 		overrideDHCP, _ := cmd.Flags().GetBool("override-dhcp")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, InterfaceName: interfaceName, Body: DnsUpdateRequest{Servers: servers, SearchDomains: searchDomains, OverrideDHCP: overrideDHCP, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, InterfaceName: interfaceName, Body: DnsUpdateRequest{Servers: servers, SearchDomains: searchDomains, OverrideDHCP: overrideDHCP, RescueAfter: rescueAfter}})
 	},
 	Short: "Set the DNS resolvers of an interface",
 	Use:   "update",
@@ -60,10 +62,11 @@ var dnsDeleteCmd = &cobra.Command{
 	Long:    "Removes the interface's netplan file and applies what is left. On the families with NetworkManager, drops the resolvers from the profile of osapi of the interface, and removes the profile when it has no other part. An interface osapi set nothing on does not change.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		interfaceName, _ := cmd.Flags().GetString("interface-name")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, InterfaceName: interfaceName, Body: DnsDeleteRequest{RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, InterfaceName: interfaceName, Body: DnsDeleteRequest{RescueAfter: rescueAfter}})
 	},
 	Short: "Drop the DNS resolvers osapi set on an interface",
 	Use:   "delete",
@@ -72,10 +75,12 @@ var dnsDeleteCmd = &cobra.Command{
 func init() {
 	dnsGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dnsGetCmd.MarkFlagRequired("target")
+	dnsGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dnsGetCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsGetCmd.MarkFlagRequired("interface-name")
 	dnsUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dnsUpdateCmd.MarkFlagRequired("target")
+	dnsUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dnsUpdateCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsUpdateCmd.MarkFlagRequired("interface-name")
 	dnsUpdateCmd.Flags().StringSlice("servers", nil, "The DNS servers, IPv4 or IPv6; the interface's own when absent")
@@ -84,6 +89,7 @@ func init() {
 	dnsUpdateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
 	dnsDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dnsDeleteCmd.MarkFlagRequired("target")
+	dnsDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dnsDeleteCmd.Flags().String("interface-name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = dnsDeleteCmd.MarkFlagRequired("interface-name")
 	dnsDeleteCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")

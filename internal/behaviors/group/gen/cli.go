@@ -20,10 +20,11 @@ var groupListCmd = &cobra.Command{
 	Long:    "Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the groups of the host",
 	Use:   "list",
@@ -39,9 +40,10 @@ var groupGetCmd = &cobra.Command{
 	Long:    "Reads one group from the same list. A group that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one group",
 	Use:   "get",
@@ -57,11 +59,12 @@ var groupCreateCmd = &cobra.Command{
 	Long:    "Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		gid, _ := cmd.Flags().GetInt("gid")
 		system, _ := cmd.Flags().GetBool("system")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: GroupCreateRequest{Name: name, GID: gid, System: system}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: GroupCreateRequest{Name: name, GID: gid, System: system}})
 	},
 	Short: "Add a group",
 	Use:   "create",
@@ -77,10 +80,11 @@ var groupUpdateCmd = &cobra.Command{
 	Long:    "Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0 and a member with the name of a group that gives root. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		members := clicommand.List(cmd.Flags(), "members")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: GroupUpdateRequest{Members: members}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: GroupUpdateRequest{Members: members}})
 	},
 	Short: "Set the members of a group",
 	Use:   "update",
@@ -96,9 +100,10 @@ var groupDeleteCmd = &cobra.Command{
 	Long:    "Removes the group with groupdel, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0. A group that the host does not have does not change and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a group",
 	Use:   "delete",
@@ -107,25 +112,30 @@ var groupDeleteCmd = &cobra.Command{
 func init() {
 	groupListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupListCmd.MarkFlagRequired("target")
+	groupListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	groupListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	groupListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	groupGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupGetCmd.MarkFlagRequired("target")
+	groupGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	groupGetCmd.Flags().String("name", "", "The group, such as developers")
 	_ = groupGetCmd.MarkFlagRequired("name")
 	groupCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupCreateCmd.MarkFlagRequired("target")
+	groupCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	groupCreateCmd.Flags().String("name", "", "The group to add, such as developers")
 	_ = groupCreateCmd.MarkFlagRequired("name")
 	groupCreateCmd.Flags().Int("gid", 0, "Its numeric group ID; the system assigns one when it is 0")
 	groupCreateCmd.Flags().Bool("system", false, "Add it as a system group, with an ID from the system range")
 	groupUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupUpdateCmd.MarkFlagRequired("target")
+	groupUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	groupUpdateCmd.Flags().String("name", "", "The group, such as developers")
 	_ = groupUpdateCmd.MarkFlagRequired("name")
 	groupUpdateCmd.Flags().StringSlice("members", nil, "Its members, which replace the members it has; none when empty")
 	groupDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupDeleteCmd.MarkFlagRequired("target")
+	groupDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	groupDeleteCmd.Flags().String("name", "", "The group to remove, such as developers")
 	_ = groupDeleteCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, groupListCmd, groupGetCmd, groupCreateCmd, groupUpdateCmd, groupDeleteCmd)

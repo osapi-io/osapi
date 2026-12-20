@@ -10,9 +10,9 @@ title: Disk
 
 ## Methods
 
-| Method                       | Returns                            | Permission  | Description                     |
-| ---------------------------- | ---------------------------------- | ----------- | ------------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[DiskEntry]]` | `disk:read` | Get the disk usage of the host. |
+| Method                               | Returns                            | Permission  | Description                     |
+| ------------------------------------ | ---------------------------------- | ----------- | ------------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[DiskEntry]]` | `disk:read` | Get the disk usage of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: Disk
 func (s *DiskService) Get(
 	ctx context.Context,
 	hostname string,
+	params DiskGetParams,
 ) (*Response[Collection[DiskEntry]], error)
 ```
 
@@ -40,7 +41,7 @@ The examples of the method's definition:
 A host with one local filesystem, `go run disk.go get`:
 
 ```go
-resp, err := c.Disk.Get(ctx, target)
+resp, err := c.Disk.Get(ctx, target, client.DiskGetParams{})
 ```
 
 ## Types

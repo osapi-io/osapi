@@ -11,13 +11,13 @@ that the host trusts.
 
 ## Methods
 
-| Method                                    | Returns                                    | Permission          | Description                                              |
-| ----------------------------------------- | ------------------------------------------ | ------------------- | -------------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | List the certificate authorities that the host trusts.   |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Add a certificate authority to the trust store.          |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | Get one certificate authority.                           |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Write a certificate authority that osapi deployed again. |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[CertificateResult]]` | `certificate:write` | Remove a certificate authority that osapi deployed.      |
+| Method                                            | Returns                                    | Permission          | Description                                              |
+| ------------------------------------------------- | ------------------------------------------ | ------------------- | -------------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | List the certificate authorities that the host trusts.   |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Add a certificate authority to the trust store.          |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | Get one certificate authority.                           |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Write a certificate authority that osapi deployed again. |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[CertificateResult]]` | `certificate:write` | Remove a certificate authority that osapi deployed.      |
 
 ### List
 
@@ -56,6 +56,7 @@ func (s *CertificateService) Create(
 	ctx context.Context,
 	hostname string,
 	input CertificateCreateInput,
+	params CertificateCreateParams,
 ) (*Response[Collection[CertificateResult]], error)
 ```
 
@@ -83,7 +84,7 @@ Add a CA, `go run certificate.go create`:
 resp, err := c.Certificate.Create(ctx, target, client.CertificateCreateInput{
 	Name:   "internal-ca",
 	Object: "internal-ca.pem",
-})
+}, client.CertificateCreateParams{})
 ```
 
 ### Get
@@ -93,6 +94,7 @@ func (s *CertificateService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params CertificateGetParams,
 ) (*Response[Collection[CertificateEntry]], error)
 ```
 
@@ -111,7 +113,7 @@ A CA that osapi deployed, by the name it was deployed with,
 `go run certificate.go get`:
 
 ```go
-resp, err := c.Certificate.Get(ctx, target, "internal-ca")
+resp, err := c.Certificate.Get(ctx, target, "internal-ca", client.CertificateGetParams{})
 ```
 
 ### Update
@@ -121,6 +123,7 @@ func (s *CertificateService) Update(
 	ctx context.Context,
 	hostname string,
 	input CertificateUpdateInput,
+	params CertificateUpdateParams,
 ) (*Response[Collection[CertificateResult]], error)
 ```
 
@@ -141,13 +144,13 @@ Write a CA from a new object, `go run certificate.go update`:
 resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{
 	Name:   "internal-ca",
 	Object: "internal-ca-2.pem",
-})
+}, client.CertificateUpdateParams{})
 ```
 
 The object that it was deployed from, `go run certificate.go update-2`:
 
 ```go
-resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{Name: "internal-ca"})
+resp, err := c.Certificate.Update(ctx, target, client.CertificateUpdateInput{Name: "internal-ca"}, client.CertificateUpdateParams{})
 ```
 
 ### Delete
@@ -157,6 +160,7 @@ func (s *CertificateService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params CertificateDeleteParams,
 ) (*Response[Collection[CertificateResult]], error)
 ```
 
@@ -176,7 +180,7 @@ The examples of the method's definition:
 Remove a CA, `go run certificate.go delete`:
 
 ```go
-resp, err := c.Certificate.Delete(ctx, target, "internal-ca")
+resp, err := c.Certificate.Delete(ctx, target, "internal-ca", client.CertificateDeleteParams{})
 ```
 
 ## Types

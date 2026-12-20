@@ -20,10 +20,11 @@ var certificateListCmd = &cobra.Command{
 	Long:    "Lists each CA of the trust store through gohai: the distribution's and the local ones, from the family's directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the certificate authorities that the host trusts",
 	Use:   "list",
@@ -39,9 +40,10 @@ var certificateGetCmd = &cobra.Command{
 	Long:    "Reads one CA from the same list, by the name that list gives it. A CA that the host does not trust is not found. A name with a slash, such as a system CA of the Debian family, is in list only.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one certificate authority",
 	Use:   "get",
@@ -57,10 +59,11 @@ var certificateCreateCmd = &cobra.Command{
 	Long:    "Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family's local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: CertificateCreateRequest{Name: name, Object: object}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: CertificateCreateRequest{Name: name, Object: object}})
 	},
 	Short: "Add a certificate authority to the trust store",
 	Use:   "create",
@@ -76,10 +79,11 @@ var certificateUpdateCmd = &cobra.Command{
 	Long:    "Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: CertificateUpdateRequest{Object: object}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: CertificateUpdateRequest{Object: object}})
 	},
 	Short: "Write a certificate authority that osapi deployed again",
 	Use:   "update",
@@ -95,9 +99,10 @@ var certificateDeleteCmd = &cobra.Command{
 	Long:    "Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi's to remove.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a certificate authority that osapi deployed",
 	Use:   "delete",
@@ -106,25 +111,30 @@ var certificateDeleteCmd = &cobra.Command{
 func init() {
 	certificateListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateListCmd.MarkFlagRequired("target")
+	certificateListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	certificateListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	certificateGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateGetCmd.MarkFlagRequired("target")
+	certificateGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateGetCmd.Flags().String("name", "", "The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one")
 	_ = certificateGetCmd.MarkFlagRequired("name")
 	certificateCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateCreateCmd.MarkFlagRequired("target")
+	certificateCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateCreateCmd.Flags().String("name", "", "The name of the CA, such as internal-ca, which osapi writes as osapi-internal-ca.crt")
 	_ = certificateCreateCmd.MarkFlagRequired("name")
 	certificateCreateCmd.Flags().String("object", "", "The object of the Object Store that has the PEM of the CA, as osapi client file upload stored it")
 	_ = certificateCreateCmd.MarkFlagRequired("object")
 	certificateUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateUpdateCmd.MarkFlagRequired("target")
+	certificateUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateUpdateCmd.Flags().String("name", "", "The CA that osapi deployed, such as internal-ca")
 	_ = certificateUpdateCmd.MarkFlagRequired("name")
 	certificateUpdateCmd.Flags().String("object", "", "The object that has the PEM; the one it was deployed from when empty")
 	certificateDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateDeleteCmd.MarkFlagRequired("target")
+	certificateDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	certificateDeleteCmd.Flags().String("name", "", "The CA that osapi deployed, such as internal-ca")
 	_ = certificateDeleteCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, certificateListCmd, certificateGetCmd, certificateCreateCmd, certificateUpdateCmd, certificateDeleteCmd)

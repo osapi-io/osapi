@@ -20,8 +20,9 @@ var osGetCmd = &cobra.Command{
 	Long:    "Reads the distribution and its version: the ID and VERSION_ID of /etc/os-release, such as ubuntu 24.04.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the operating system of the host",
 	Use:   "get",
@@ -30,5 +31,6 @@ var osGetCmd = &cobra.Command{
 func init() {
 	osGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = osGetCmd.MarkFlagRequired("target")
+	osGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, osGetCmd)
 }

@@ -7,7 +7,8 @@
 import type {
   ConnectivityPingRequest,
   ConnectivityPingResponse,
-  ErrorResponse
+  ErrorResponse,
+  PostNodeConnectivityPingParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -35,6 +36,11 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
 export type postNodeConnectivityPingResponse200 = {
   data: ConnectivityPingResponse
   status: 200
+}
+
+export type postNodeConnectivityPingResponse202 = {
+  data: ConnectivityPingResponse
+  status: 202
 }
 
 export type postNodeConnectivityPingResponse400 = {
@@ -67,7 +73,7 @@ export type postNodeConnectivityPingResponse500 = {
   status: 500
 }
 
-export type postNodeConnectivityPingResponseSuccess = (postNodeConnectivityPingResponse200) & {
+export type postNodeConnectivityPingResponseSuccess = (postNodeConnectivityPingResponse200 | postNodeConnectivityPingResponse202) & {
   headers: Headers;
 };
 export type postNodeConnectivityPingResponseError = (postNodeConnectivityPingResponse400 | postNodeConnectivityPingResponse401 | postNodeConnectivityPingResponse403 | postNodeConnectivityPingResponse404 | postNodeConnectivityPingResponse409 | postNodeConnectivityPingResponse500) & {
@@ -76,12 +82,20 @@ export type postNodeConnectivityPingResponseError = (postNodeConnectivityPingRes
 
 export type postNodeConnectivityPingResponse = (postNodeConnectivityPingResponseSuccess | postNodeConnectivityPingResponseError)
 
-export const getPostNodeConnectivityPingUrl = (hostname: string,) => {
+export const getPostNodeConnectivityPingUrl = (hostname: string,
+    params?: PostNodeConnectivityPingParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/connectivity/ping`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/connectivity/ping?${stringifiedParams}` : `/api/node/${hostname}/connectivity/ping`
 }
 
 /**
@@ -89,9 +103,10 @@ export const getPostNodeConnectivityPingUrl = (hostname: string,) => {
  * @summary Ping an address from the host
  */
 export const postNodeConnectivityPing = async (hostname: string,
-    connectivityPingRequest: ConnectivityPingRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeConnectivityPingResponse> => {
+    connectivityPingRequest: ConnectivityPingRequest,
+    params?: PostNodeConnectivityPingParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeConnectivityPingResponse> => {
 
-  return apiFetch<postNodeConnectivityPingResponse>(getPostNodeConnectivityPingUrl(hostname),
+  return apiFetch<postNodeConnectivityPingResponse>(getPostNodeConnectivityPingUrl(hostname,params),
   {
     ...options,
     method: 'POST',

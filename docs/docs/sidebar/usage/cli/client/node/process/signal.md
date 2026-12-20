@@ -91,11 +91,12 @@ It needs the `process:execute` permission.
 
 ## Flags
 
-| Flag           | Description                                                                                  | Default |
-| -------------- | -------------------------------------------------------------------------------------------- | ------- |
-| `--pid`        | The process ID, such as 1234; not 1, init (required)                                         |         |
-| `--signal`     | The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2) (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                            |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--pid`        | The process ID, such as 1234; not 1, init (required)                                                                         |         |
+| `--signal`     | The signal: TERM, KILL, HUP, INT, USR1 or USR2 (TERM, KILL, HUP, INT, USR1, USR2) (required)                                 |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of dns get: its target and its input.
 type GetRequest struct {
 	Hostname      string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait        bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	InterfaceName string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 }
 
@@ -41,12 +43,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DnsGetResponse, error) {
-	return dispatch.Run[DnsGetResponse](ctx, d, dns.Behavior, "get", in.Hostname, dns.GetInput{InterfaceName: in.InterfaceName})
+	return dispatch.Run[DnsGetResponse](ctx, d, dns.Behavior, "get", in.Hostname, in.NoWait, dns.GetInput{InterfaceName: in.InterfaceName})
 }
 
 // UpdateRequest is the request of dns update: its target and its input.
 type UpdateRequest struct {
 	Hostname      string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait        bool             `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	InterfaceName string           `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 	Body          DnsUpdateRequest `in:"body" validate:"required"`
 }
@@ -80,12 +83,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (DnsUpdateResponse, error) {
-	return dispatch.Run[DnsUpdateResponse](ctx, d, dns.Behavior, "update", in.Hostname, dns.UpdateInput{InterfaceName: in.InterfaceName, Servers: in.Body.Servers, SearchDomains: in.Body.SearchDomains, OverrideDHCP: in.Body.OverrideDHCP, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[DnsUpdateResponse](ctx, d, dns.Behavior, "update", in.Hostname, in.NoWait, dns.UpdateInput{InterfaceName: in.InterfaceName, Servers: in.Body.Servers, SearchDomains: in.Body.SearchDomains, OverrideDHCP: in.Body.OverrideDHCP, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of dns delete: its target and its input.
 type DeleteRequest struct {
 	Hostname      string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait        bool             `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	InterfaceName string           `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"interface_name" param:"DnsInterface_name" validate:"required,interface_name"`
 	Body          DnsDeleteRequest `in:"body" validate:"required"`
 }
@@ -107,7 +111,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DnsDeleteResponse, error) {
-	return dispatch.Run[DnsDeleteResponse](ctx, d, dns.Behavior, "delete", in.Hostname, dns.DeleteInput{InterfaceName: in.InterfaceName, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[DnsDeleteResponse](ctx, d, dns.Behavior, "delete", in.Hostname, in.NoWait, dns.DeleteInput{InterfaceName: in.InterfaceName, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is dns as an endpoint group, which its spec comes from.
@@ -126,6 +130,7 @@ var Group = endpoint.Define(
 		Describe("Get the DNS resolvers of an interface").
 		Permission("dns:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the servers and the search domains of the interface: resolvectl, or nmcli on a host with NetworkManager and no systemd-resolved, with resolv.conf on a host that has no resolvers per interface, such as a container.").
 		Example("--target web-01 --interface-name osapi0", "An interface with servers and a domain").
 		Example("--target web-01 --interface-name osapi0", "A container with no resolvers per interface").
@@ -138,6 +143,7 @@ var Group = endpoint.Define(
 		Describe("Set the DNS resolvers of an interface").
 		Permission("dns:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes a netplan file of the interface's own, such as /etc/netplan/osapi-dns-eth0.yaml for eth0, under the netplan definition that matches the interface, and applies it. A definition that matches several interfaces, such as cloud-init's all for en*, gives each of them the resolvers. An empty list writes nothing for that list, so the interface keeps what DHCP gives it. override_dhcp drops the servers and domains DHCP gives, and then an empty list keeps the interface's current ones in the file; an interface with no resolvers yet starts from none. On the families with NetworkManager, the resolvers go in the profile of osapi of the interface, such as osapi-eth0 in /etc/NetworkManager/system-connections/osapi-eth0.nmconnection for eth0, as ipv4.dns, ipv6.dns and ipv4.dns-search, and override_dhcp sets ignore-auto-dns. NetworkManager takes no DNS of a family that the profile does not configure: a server of that family is refused, and the search domains go on IPv6 when IPv4 has no config. In a container it reports skipped.").
 		Example("--target web-01 --interface-name osapi0 --servers 9.9.9.9", "Set the servers of an interface").
 		Example("--target web-01 --interface-name osapi0 --search-domains corp.example --override-dhcp", "Set the search domains, and keep the servers").
@@ -152,6 +158,7 @@ var Group = endpoint.Define(
 		Describe("Drop the DNS resolvers osapi set on an interface").
 		Permission("dns:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the interface's netplan file and applies what is left. On the families with NetworkManager, drops the resolvers from the profile of osapi of the interface, and removes the profile when it has no other part. An interface osapi set nothing on does not change.").
 		Example("--target web-01 --interface-name osapi0", "An interface osapi set").
 		Example("--target web-01 --interface-name osapi0", "An interface osapi set, in its profile of NetworkManager").

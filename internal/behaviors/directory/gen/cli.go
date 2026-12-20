@@ -20,9 +20,10 @@ var directoryGetCmd = &cobra.Command{
 	Long:    "Reads the directory at the path as root: whether it is there, its mode in octal with the setgid bit, and its owner and group by name. A path that is there and is not a directory is refused.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		path, _ := cmd.Flags().GetString("path")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Path: path})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Path: path})
 	},
 	Short: "Show a directory, with its mode, owner and group",
 	Use:   "get",
@@ -38,12 +39,13 @@ var directoryUpdateCmd = &cobra.Command{
 	Long:    "Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused. A path of osapi, such as /etc/osapi, a directory of the system, such as /run, and a directory above a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there can stop osapi or the host. A directory below one, such as /etc/app, is valid.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		path, _ := cmd.Flags().GetString("path")
 		mode, _ := cmd.Flags().GetString("mode")
 		owner, _ := cmd.Flags().GetString("owner")
 		group, _ := cmd.Flags().GetString("group")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Body: DirectoryUpdateRequest{Path: path, Mode: mode, Owner: owner, Group: group}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Body: DirectoryUpdateRequest{Path: path, Mode: mode, Owner: owner, Group: group}})
 	},
 	Short: "Make a directory, or give it its mode, owner and group",
 	Use:   "update",
@@ -59,10 +61,11 @@ var directoryDeleteCmd = &cobra.Command{
 	Long:    "Removes the directory at the path. Without recursive, a directory that holds something is refused. With recursive, it removes each entry first, by its own path: a link in the directory is removed, not the file that it names. A path with no directory reports changed: false. A path of osapi, such as /etc/osapi, and a directory of the system, such as /etc or /var/lib, are refused. Each directory under /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd is refused too. With recursive, a tree that has a different mount in it, such as a bind mount, is refused before anything is removed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		path, _ := cmd.Flags().GetString("path")
 		recursive, _ := cmd.Flags().GetBool("recursive")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Body: DirectoryDeleteRequest{Path: path, Recursive: recursive}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Body: DirectoryDeleteRequest{Path: path, Recursive: recursive}})
 	},
 	Short: "Remove a directory",
 	Use:   "delete",
@@ -71,10 +74,12 @@ var directoryDeleteCmd = &cobra.Command{
 func init() {
 	directoryGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = directoryGetCmd.MarkFlagRequired("target")
+	directoryGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	directoryGetCmd.Flags().String("path", "", "Absolute path of the directory")
 	_ = directoryGetCmd.MarkFlagRequired("path")
 	directoryUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = directoryUpdateCmd.MarkFlagRequired("target")
+	directoryUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	directoryUpdateCmd.Flags().String("path", "", "Absolute path of the directory; the parents that are not there are made with 0755")
 	_ = directoryUpdateCmd.MarkFlagRequired("path")
 	directoryUpdateCmd.Flags().String("mode", "", "Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes")
@@ -83,6 +88,7 @@ func init() {
 	directoryUpdateCmd.Flags().String("group", "", "Group that owns the directory; root for a new one, and left as it is when empty")
 	directoryDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = directoryDeleteCmd.MarkFlagRequired("target")
+	directoryDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	directoryDeleteCmd.Flags().String("path", "", "Absolute path of the directory")
 	_ = directoryDeleteCmd.MarkFlagRequired("path")
 	directoryDeleteCmd.Flags().Bool("recursive", false, "Also remove what the directory holds; without it, only an empty directory is removed")
