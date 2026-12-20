@@ -76,7 +76,10 @@ func (s *StorePublicTestSuite) serveJoin(
 	respondErr error,
 ) pki.JoinReply {
 	return s.serveJoinAs(
-		data, admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}), respondErr)
+		data,
+		admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "example-password"}),
+		respondErr,
+	)
 }
 
 // serveJoinAs runs ServeJoin with a listener that keeps the handler, sends
@@ -171,11 +174,11 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.Len(reply.ControllerPublicKey, 32)
 				s.Equal("agent", reply.NATS.Username)
 				// The password is sealed to the encryption key of the request.
-				s.NotContains(reply.NATS.Password, "pw")
+				s.NotContains(reply.NATS.Password, "example-password")
 				password, err := seal.OpenOne(pki.JoinPasswordID("m-1"), reply.NATS.Password,
 					reply.NATS.PasswordFrom, reply.NATS.PasswordKey, ekey)
 				s.Require().NoError(err)
-				s.Equal("pw", password.Reveal())
+				s.Equal("example-password", password.Reveal())
 				s.Equal(
 					map[string]string{"group": "web"},
 					reply.Labels,
@@ -423,7 +426,9 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 
 						return &nats.Subscription{}, nil
 					},
-					admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}),
+					admission.StaticUser(
+						pki.JoinNATS{Username: "agent", Password: "example-password"},
+					),
 				))
 				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
 				s.Require().NoError(err)
