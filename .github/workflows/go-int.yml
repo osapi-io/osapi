@@ -29,6 +29,8 @@ on:
       - 'cfg.yaml'
       - '.github/workflows/go-int.yml'
       - '.github/scripts/int-vm.sh'
+      - '.github/scripts/install-test.sh'
+      - 'install.sh'
 
 permissions:
   contents: read
@@ -217,3 +219,19 @@ jobs:
       - name: Journal
         if: failure() && steps.boot.outcome == 'success'
         run: .github/scripts/int-vm.sh journal
+
+  # install.sh in a container of each supported OS, against a file server with
+  # a build of this checkout. A container has no systemd, so the job checks
+  # what the script gives to osapi install, and not the install.
+  install-script:
+    if: *when
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          js: "false"
+      - name: Shellcheck
+        run: shellcheck install.sh .github/scripts/install-test.sh
+      - name: Install in each OS
+        run: .github/scripts/install-test.sh run
