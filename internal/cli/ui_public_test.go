@@ -176,6 +176,24 @@ func (suite *UIPublicTestSuite) TestShapes() {
 			}, "KEY", "VALUE"),
 		},
 		{
+			name: "a list that a host cut at its limit",
+			render: func() {
+				cli.PrintJobID("550e8400-e29b-41d4-a716-446655440000")
+				tr := cli.BuildBroadcastTable([]cli.ResultRow{
+					ok("web-01", "nginx", "1.24.0"),
+					ok("web-02", "nginx", "1.24.0"),
+				}, []string{"NAME", "VERSION"})
+				tr.Errors = append(tr.Errors, cli.ErrorEntry{
+					Hostname: "web-01",
+					Message:  "it has more items: give a --match, or a --limit up to 1000",
+					Status:   cli.StatusTruncated,
+				})
+				cli.PrintCompactTable(
+					[]cli.Section{{Headers: tr.Headers, Rows: tr.Rows, Errors: tr.Errors}},
+				)
+			},
+		},
+		{
 			name: "every host skipped",
 			render: results(
 				[]cli.ResultRow{skipped("arch-01"), skipped("arch-02")},

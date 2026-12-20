@@ -303,6 +303,8 @@ It needs the `certificate:read` permission.
 
 | Flag           | Description                                                       | Default |
 | -------------- | ----------------------------------------------------------------- | ------- |
+| `--limit`      | The most items for each host; 100 when it is not set              |         |
+| `--match`      | Only the items whose name matches this pattern, such as nginx\*   |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 
 ## Global flags

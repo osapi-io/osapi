@@ -10,12 +10,14 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	image "github.com/osapi-io/osapi/internal/behaviors/container/image"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of image list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // ImageEntry is the result of image on one host.
@@ -26,6 +28,7 @@ type ImageEntry struct {
 	Repository *string         `doc:"Its repository, such as alpine" json:"repository,omitempty"`
 	Tag        *string         `doc:"Its tag, such as 3.20" json:"tag,omitempty"`
 	Size       *string         `doc:"Its size, as docker prints it, such as 7.8MB" json:"size,omitempty"`
+	Truncated  bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error      *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -41,7 +44,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ImageCollectionResponse, error) {
-	return dispatch.Run[ImageCollectionResponse](ctx, d, image.Behavior, "list", in.Hostname, image.ListInput{})
+	return dispatch.Run[ImageCollectionResponse](job.WithList(ctx, "", in.Limit), d, image.Behavior, "list", in.Hostname, image.ListInput{})
 }
 
 // PullRequest is the request of image pull: its target and its input.

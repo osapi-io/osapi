@@ -349,6 +349,34 @@ func (s *BehaviorcmdPublicTestSuite) TestTable() {
 			},
 		},
 		{
+			name: "when a host cut its list, a line under the table says it and how to see the rest",
+			m:    behavior.Read("list", read).Match("key"),
+			r: command.Result{Results: []map[string]any{
+				{"hostname": "web-02", "status": "ok", "key": "a", "truncated": true},
+				{"hostname": "web-02", "status": "ok", "key": "b", "truncated": true},
+				{"hostname": "web-01", "status": "ok", "key": "c"},
+			}},
+			validateFunc: func(sec cli.Section) {
+				s.Len(sec.Rows, 3)
+				s.Equal([]cli.ErrorEntry{{
+					Hostname: "web-02",
+					Message:  "it has more items: give a --match, or a --limit up to 1000",
+					Status:   cli.StatusTruncated,
+				}}, sec.Errors)
+			},
+		},
+		{
+			name: "when a list that takes no match is cut, the line names only the limit",
+			m:    list,
+			r: command.Result{Results: []map[string]any{
+				{"hostname": "web-01", "status": "ok", "key": "a", "truncated": true},
+			}},
+			validateFunc: func(sec cli.Section) {
+				s.Require().Len(sec.Errors, 1)
+				s.Equal("it has more items: give a --limit up to 1000", sec.Errors[0].Message)
+			},
+		},
+		{
 			name: "when a write folds changed into the status",
 			m:    create,
 			r: command.Result{Results: []map[string]any{

@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeImageParams,
   ImageCollectionResponse,
   ImageDeleteRequest,
   ImageDeleteResponse,
@@ -85,21 +86,30 @@ export type getNodeImageResponseError = (getNodeImageResponse400 | getNodeImageR
 
 export type getNodeImageResponse = (getNodeImageResponseSuccess | getNodeImageResponseError)
 
-export const getGetNodeImageUrl = (hostname: string,) => {
+export const getGetNodeImageUrl = (hostname: string,
+    params?: GetNodeImageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/image`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/image?${stringifiedParams}` : `/api/node/${hostname}/image`
 }
 
 /**
  * Reads each image as root, in the read step images, through gohai's docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.
  * @summary List the images of the host
  */
-export const getNodeImage = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeImageResponse> => {
+export const getNodeImage = async (hostname: string,
+    params?: GetNodeImageParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeImageResponse> => {
 
-  return apiFetch<getNodeImageResponse>(getGetNodeImageUrl(hostname),
+  return apiFetch<getNodeImageResponse>(getGetNodeImageUrl(hostname,params),
   {
     ...options,
     method: 'GET'

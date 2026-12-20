@@ -6,11 +6,24 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // GroupService calls the API's Group group: the groups of the host.
 type GroupService struct {
 	client *Client
+}
+
+// GroupListParams are the parameters of GroupService.List that a request can
+// leave out.
+type GroupListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeGroup: list the groups of the host.
@@ -27,8 +40,16 @@ type GroupService struct {
 func (s *GroupService) List(
 	ctx context.Context,
 	hostname string,
+	params GroupListParams,
 ) (*Response[Collection[GroupAccount]], error) {
-	return send[Collection[GroupAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/group", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[GroupAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/group", q, nil)
 }
 
 // GroupCreateInput is the input of GroupService.Create. A field of the path

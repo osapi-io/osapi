@@ -18,4 +18,6 @@ export interface PackageUpdatesAvailable {
   /** The version the index has */
   new_version?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
 }

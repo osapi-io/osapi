@@ -75,6 +75,9 @@ components:
         timestamp:
           description: When journald recorded it, in RFC 3339
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         unit:
           description: The syslog identifier that wrote it
           type: string
@@ -116,10 +119,19 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/log:
     get:
-      description: 'Runs journalctl --output=json, the newest entries last: the last 100 unless lines says, of one unit when unit says, since a time when since says, and at a priority or above when priority says. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.'
+      description: 'Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.'
       operationId: GetNodeLog
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
         - description: Only the entries of this systemd unit, such as nginx.service
           in: query
           name: unit
@@ -129,15 +141,6 @@ paths:
             type: string
           x-oapi-codegen-extra-tags:
             validate: omitempty,unit_name
-        - description: How many of the newest entries; 100 when it is not set
-          in: query
-          name: lines
-          schema:
-            maximum: 10000
-            minimum: 1
-            type: integer
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=10000
         - description: Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago
           in: query
           name: since
@@ -206,10 +209,9 @@ paths:
         - doc: The newest entries
           input:
             hostname: web-01
-        - doc: The last entry of one unit at info or above
+        - doc: The entries of one unit at info or above
           input:
             hostname: web-01
-            lines: 1
             priority: info
             since: 1 hour ago
             unit: nginx.service

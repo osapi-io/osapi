@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -19,6 +20,14 @@ type DockerService struct {
 // DockerListParams are the parameters of DockerService.List that a request can
 // leave out.
 type DockerListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
+
 	// State is the state of the query: only the containers in this state: running,
 	// stopped or all, the default. The zero value leaves it out.
 	State types.ContainerState
@@ -41,6 +50,12 @@ func (s *DockerService) List(
 	params DockerListParams,
 ) (*Response[Collection[DockerEntry]], error) {
 	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
 	if params.State != "" {
 		q.Set("state", string(params.State))
 	}

@@ -145,7 +145,7 @@ func setSentEmpty(context.Context, testProvider, sentEmptyIn) (result, error) {
 // wideIn has an int64, which a CLI flag does not hold: the command
 // generator builds an int flag only.
 type wideIn struct {
-	Limit int64 `json:"limit" validate:"omitempty" doc:"test"`
+	Size int64 `json:"size" validate:"omitempty" doc:"test"`
 }
 
 func listWide(context.Context, testProvider, wideIn) ([]entry, error) {
@@ -210,6 +210,23 @@ func writeStringChanged(
 	_ getIn,
 ) (stringChanged, error) {
 	return stringChanged{}, nil
+}
+
+// cutIn and cutItem have the names of the fields of the request and the
+// rows of a list.
+type cutIn struct {
+	Match string `json:"match" validate:"omitempty" doc:"A pattern"`
+	Limit int    `json:"limit" validate:"omitempty" doc:"A count"`
+}
+
+type cutItem struct {
+	Name      string `json:"name"      doc:"The name"`
+	Size      int    `json:"size"      doc:"The size"`
+	Truncated bool   `json:"truncated" doc:"Cut"`
+}
+
+func listCut(context.Context, testProvider, cutIn) ([]cutItem, error) {
+	return nil, nil
 }
 
 func (s *ValidatePublicTestSuite) SetupSuite() {
@@ -293,6 +310,44 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			),
 		},
 		{
+			name: "when a list has the fields of the request and the rows of a list",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("list", listCut).Describe("List")),
+			wantRules: []string{behavior.RuleList, behavior.RuleList, behavior.RuleList},
+			wantMessagesOf: map[string][]string{behavior.RuleList: {
+				"input field match is a field of the request of each list",
+				"input field limit is a field of the request of each list",
+				"output field truncated is a field of the rows of each list",
+			}},
+		},
+		{
+			name: "when Match names a field that is not a string of the item",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("list", readList).Match("size").Describe("List")),
+			wantRules: []string{behavior.RuleList},
+			wantMessagesOf: map[string][]string{behavior.RuleList: {
+				".Match names size, which is not a string field of the item",
+			}},
+		},
+		{
+			name: "when Match is on a method that is not a list",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("status", readPointer).Key("key").Match("key").Describe("One")),
+			wantRules: []string{behavior.RuleList},
+			wantMessagesOf: map[string][]string{behavior.RuleList: {
+				".Match is on a method that is not a list",
+			}},
+		},
+		{
+			name: "when a list does not answer a slice",
+			b: behavior.Define("note", "x", behavior.Node, onLinux,
+				behavior.Read("list", get).Describe("List")),
+			wantRules: []string{behavior.RuleList},
+			wantMessagesOf: map[string][]string{behavior.RuleList: {
+				"a list is a read whose output is a slice of items",
+			}},
+		},
+		{
 			name: "when a key is optional",
 			b: behavior.Define("note", "x", behavior.Node, onLinux,
 				behavior.Read("get", readOptionalKey).Key("name").Describe("One")),
@@ -305,7 +360,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 			name: "when the input fields break the rules of an input",
 			b: behavior.Define("note", "x", behavior.Node, onLinux,
 				behavior.API, behavior.Area("config"), behavior.CLI,
-				behavior.Read("list", readBadInput).Describe("List")),
+				behavior.Read("status", readBadInput).Describe("Status")),
 			wantRules: []string{
 				behavior.RuleSurface, behavior.RuleExample,
 				behavior.RuleInput, behavior.RuleInput, behavior.RuleInput,
@@ -525,7 +580,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 						behavior.Action("reboot", set).Describe("Reboot"),
 					),
 				),
-				behavior.Read("list", get).Describe("List"),
+				behavior.Read("list", readList).Describe("List"),
 			),
 			wantRules: []string{behavior.RuleParent},
 		},
@@ -537,9 +592,9 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.Under(
-					behavior.Define("item", "x", behavior.Node, behavior.Read("list", get)),
+					behavior.Define("item", "x", behavior.Node, behavior.Read("list", readList)),
 				),
-				behavior.Read("list", get).Describe("List"),
+				behavior.Read("list", readList).Describe("List"),
 			),
 			wantRules: []string{behavior.RuleParent},
 		},
@@ -551,9 +606,9 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 				behavior.Node,
 				onLinux,
 				behavior.Of(
-					behavior.Define("item", "x", behavior.Node, behavior.Read("list", get)),
+					behavior.Define("item", "x", behavior.Node, behavior.Read("list", readList)),
 				),
-				behavior.Read("list", get).Describe("List"),
+				behavior.Read("list", readList).Describe("List"),
 			),
 			wantRules: []string{behavior.RuleParent},
 		},
@@ -572,7 +627,7 @@ func (s *ValidatePublicTestSuite) TestValidateBehavior() {
 						behavior.Read("get", get).Key("key"),
 					),
 				),
-				behavior.Read("list", get).Describe("List"),
+				behavior.Read("list", readList).Describe("List"),
 			),
 			wantRules: []string{behavior.RuleParent},
 		},

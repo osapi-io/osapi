@@ -6,12 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // UserSSHKeyService calls the API's UserSSHKey group: the authorized SSH keys
 // of a user.
 type UserSSHKeyService struct {
 	client *Client
+}
+
+// UserSSHKeyListParams are the parameters of UserSSHKeyService.List that a
+// request can leave out.
+type UserSSHKeyListParams struct {
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeUserSshkey: list the authorized SSH keys of a
@@ -34,8 +43,13 @@ func (s *UserSSHKeyService) List(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserSSHKeyListParams,
 ) (*Response[Collection[UserSshkeyKey]], error) {
-	return send[Collection[UserSshkeyKey]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name)+"/sshkey", nil, nil)
+	q := url.Values{}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[UserSshkeyKey]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name)+"/sshkey", q, nil)
 }
 
 // UserSSHKeyCreateInput is the input of UserSSHKeyService.Create. A field of

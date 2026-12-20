@@ -52,6 +52,9 @@ var instance = validator.New()
 // makes brute-forcing the HS256 secret and forging tokens practical.
 const MinSigningKeyLen = 32
 
+// tagNamePattern is the rule of the match of a list.
+const tagNamePattern = "name_pattern"
+
 // interfaceNamePattern is a Linux interface name: up to 15 characters, such
 // as eth0, br-lan or eth0.100. A name never starts with a dot or a dash, so it
 // never leaves a directory in a file name.
@@ -438,6 +441,14 @@ func init() {
 		return path.IsAbs(p) && path.Clean(p) == p
 	}))
 
+	// name_pattern is the match of a list, a pattern that path.Match reads,
+	// such as nginx*. Each host matches the name of each item with it.
+	register(instance.RegisterValidation(tagNamePattern, func(fl validator.FieldLevel) bool {
+		_, err := path.Match(fl.Field().String(), "")
+
+		return err == nil
+	}))
+
 	// env_name is the name of an environment variable that an env file takes
 	// as one: letters, digits and _, not starting with a digit.
 	register(instance.RegisterValidation("env_name", func(fl validator.FieldLevel) bool {
@@ -476,6 +487,9 @@ func init() {
 		rule.Describe("It is absolute and clean: no . or .. part, no // and no / at its end."),
 	))
 	rule.Register("env_name", rule.Pattern(envNamePattern.String()))
+	rule.Register(tagNamePattern, rule.Describe(
+		"It is a pattern that path.Match reads, such as nginx*: * is a run of characters, "+
+			"? is one, and [a-z] is one of a class."))
 	rule.Register("file_mode", rule.Pattern(`^[0-7]{3,4}$`))
 	// base64 is the validator's own rule, standard base64 with padding, which
 	// OpenAPI names the format byte.
@@ -766,6 +780,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	},
 	"clean_path": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf("%q is not an absolute, clean path", fe.Value())
+	},
+	tagNamePattern: func(_ context.Context, fe validator.FieldError) string {
+		return fmt.Sprintf("%q is not a pattern, such as nginx*", fe.Value())
 	},
 	"env_name": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(

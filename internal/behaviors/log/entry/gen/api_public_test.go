@@ -94,17 +94,16 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","message":"Started nginx","pid":1234,"priority":"info","status":"ok","timestamp":"2024-03-31T23:50:45.123456Z","unit":"nginx"},{"hostname":"server1","message":"Accepted key","pid":5678,"priority":"notice","status":"ok","timestamp":"2024-03-31T23:50:46Z","unit":"sshd"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"The last entry of one unit at info or above\" is sent, the host's result is returned",
+			Name: "when the example \"The entries of one unit at info or above\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/server1/log?lines=1&priority=info&since=1+hour+ago&unit=nginx.service",
+				Path:   "/api/node/server1/log?priority=info&since=1+hour+ago&unit=nginx.service",
 			},
 			Token: servertest.Read,
 			Job: servertest.Query(
 				"server1",
 				"log.list",
 				entry.ListInput{
-					Lines:    1,
 					Priority: entry.Priority("info"),
 					Since:    "1 hour ago",
 					Unit:     "nginx.service",
@@ -115,17 +114,16 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","message":"Started nginx","pid":1234,"priority":"info","status":"ok","timestamp":"2024-03-31T23:50:45.123456Z","unit":"nginx"}]}`,
 		},
 		{
-			Name: "when the example \"The last entry of one unit at info or above\" is broadcast, every host's result is returned",
+			Name: "when the example \"The entries of one unit at info or above\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/_all/log?lines=1&priority=info&since=1+hour+ago&unit=nginx.service",
+				Path:   "/api/node/_all/log?priority=info&since=1+hour+ago&unit=nginx.service",
 			},
 			Token: servertest.Read,
 			Job: servertest.Query(
 				"_all",
 				"log.list",
 				entry.ListInput{
-					Lines:    1,
 					Priority: entry.Priority("info"),
 					Since:    "1 hour ago",
 					Unit:     "nginx.service",
@@ -239,19 +237,10 @@ func (s *APIPublicTestSuite) TestListValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent lines below one, it is a 400",
+			Name: "when the limit is over 1000, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/server1/log?lines=-1",
-			},
-			Token:    servertest.Read,
-			WantCode: http.StatusBadRequest,
-		},
-		{
-			Name: "when sent more than 10000 lines, it is a 400",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/log?lines=10001",
+				Path:   "/api/node/server1/log?limit=1001",
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusBadRequest,

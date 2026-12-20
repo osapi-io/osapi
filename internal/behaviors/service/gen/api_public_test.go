@@ -273,6 +273,24 @@ func (s *APIPublicTestSuite) TestListValidationHTTP() {
 			Token:    servertest.Read,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when the limit is over 1000, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/service?limit=1001",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when the match is not a pattern, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/service?match=%5B",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 

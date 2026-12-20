@@ -128,6 +128,10 @@ const (
 	// the Root field of osapi dsl behavior spec get, and each probe of its
 	// rendered rules passes.
 	RuleRoot = "root"
+	// RuleList: a list is a read with a slice output, its input has no field
+	// named match or limit and its item no field named truncated, and the
+	// field that .Match names is a string field of its item.
+	RuleList = "list"
 )
 
 // tagProblems are the RuleTag problems of t's fields, and of the fields of
@@ -720,6 +724,9 @@ func ValidateBehavior(
 		}
 		for _, msg := range inputProblems(m.In) {
 			add(m.Name, RuleInput, "%s", msg)
+		}
+		for _, msg := range listProblems(m) {
+			add(m.Name, RuleList, "%s", msg)
 		}
 
 		out, err := SchemaFor(m.Out)

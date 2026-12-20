@@ -455,6 +455,18 @@ takes it in place of a Reads on each example.
 
 Use: On a write or an action that changes nothing that a read shows.
 
+### `.Match("field") on a list`
+
+Names the string field of an item, by its JSON name, that the match of the list
+reads, such as key for sysctl. Each list takes match and limit, and each host
+keeps the items that match, then the first limit of them. A list whose items
+have a name field reads name with no Match. A list with neither takes only a
+limit. dsl behavior validate refuses it on a method that is not a list, and on a
+field that is not a string of the item.
+
+Use: On a list whose items have no name, but have a string that a person looks
+for, such as the key of a kernel parameter.
+
 ### `.Disrupts("why")`
 
 Marks a method that takes the host down, such as a reboot or a shutdown, and

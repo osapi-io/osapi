@@ -52,6 +52,10 @@ type DockerEntry struct {
 
 	// What docker says of its state, such as Up 2 minutes.
 	Summary string `json:"summary,omitempty"`
+
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // DockerExecResult is the DockerExecResult of the spec.

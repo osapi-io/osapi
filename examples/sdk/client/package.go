@@ -41,7 +41,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Package.List(ctx, target)
+	resp, err := c.Package.List(ctx, target, client.PackageListParams{})
 	if err != nil {
 		return err
 	}

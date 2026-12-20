@@ -32,8 +32,8 @@ func (s *SysctlService) List(
 List the kernel's parameters and which osapi manages.
 
 Lists every parameter the kernel shows under /proc/sys, with its current value,
-as sysctl -a does, and marks the ones osapi manages. A prefix, such as net.ipv4,
-limits the list to that part of the tree. The kernel can lack a parameter that
+as sysctl -a does, and marks the ones osapi manages. A match of the key, such as
+net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that
 osapi manages, for example when its module is not loaded. Then the list shows
 the value that osapi wrote.
 
@@ -46,19 +46,6 @@ Every parameter, and which osapi manages, `go run sysctl.go list`:
 
 ```go
 resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{})
-```
-
-One part of the tree, `go run sysctl.go list-2`:
-
-```go
-resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{Prefix: "net.ipv4"})
-```
-
-A managed parameter the kernel does not have right now,
-`go run sysctl.go list-3`:
-
-```go
-resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{Prefix: "net.bridge"})
 ```
 
 ### Create
@@ -243,14 +230,15 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### SysctlEntry
 
-| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
-| `Key`      | `string`    | Parameter name.                                                                                                                                                                                                                                                                                                                                                      |
-| `Managed`  | `bool`      | Whether osapi manages it: a file of its own sets it at boot.                                                                                                                                                                                                                                                                                                         |
-| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
-| `Value`    | `string`    | Current runtime value.                                                                                                                                                                                                                                                                                                                                               |
+| Field       | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`     | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname`  | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Key`       | `string`    | Parameter name.                                                                                                                                                                                                                                                                                                                                                      |
+| `Managed`   | `bool`      | Whether osapi manages it: a file of its own sets it at boot.                                                                                                                                                                                                                                                                                                         |
+| `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
+| `Value`     | `string`    | Current runtime value.                                                                                                                                                                                                                                                                                                                                               |
 
 ### SysctlMutationResult
 

@@ -6,12 +6,25 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // PackageUpdatesService calls the API's PackageUpdates group: the updates the
 // package index has for the host.
 type PackageUpdatesService struct {
 	client *Client
+}
+
+// PackageUpdatesListParams are the parameters of PackageUpdatesService.List
+// that a request can leave out.
+type PackageUpdatesListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodePackageUpdates: list the packages the index has
@@ -28,8 +41,16 @@ type PackageUpdatesService struct {
 func (s *PackageUpdatesService) List(
 	ctx context.Context,
 	hostname string,
+	params PackageUpdatesListParams,
 ) (*Response[Collection[PackageUpdatesAvailable]], error) {
-	return send[Collection[PackageUpdatesAvailable]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package/updates", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[PackageUpdatesAvailable]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package/updates", q, nil)
 }
 
 // Update is the operation PutNodePackageUpdates: refresh the package index.

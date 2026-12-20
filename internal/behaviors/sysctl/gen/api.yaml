@@ -172,6 +172,9 @@ components:
           type: boolean
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         value:
           description: Current runtime value
           type: string
@@ -260,18 +263,28 @@ openapi: 3.0.0
 paths:
   /api/node/{hostname}/sysctl:
     get:
-      description: Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A prefix, such as net.ipv4, limits the list to that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
+      description: Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
       operationId: GetNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - description: Only this parameter and the ones under it, such as net.ipv4
+        - description: Only the items whose key matches this pattern; * matches any text
           in: query
-          name: prefix
+          name: match
           schema:
-            pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
             type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,sysctl_key
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -326,14 +339,6 @@ paths:
         - doc: Every parameter, and which osapi manages
           input:
             hostname: web-01
-        - doc: One part of the tree
-          input:
-            hostname: web-01
-            prefix: net.ipv4
-        - doc: A managed parameter the kernel does not have right now
-          input:
-            hostname: web-01
-            prefix: net.bridge
       x-osapi-method: list
     post:
       description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The API refuses a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'

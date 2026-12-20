@@ -28,13 +28,13 @@ import (
 // type, and returns its output type. They translate; the work is in the
 // provider.
 
-// List returns every parameter, or those under in.Prefix.
+// List returns every parameter.
 func List(
 	ctx context.Context,
 	p Provider,
-	in ListInput,
+	_ ListInput,
 ) ([]Entry, error) {
-	entries, err := p.List(ctx, in.Prefix)
+	entries, err := p.List(ctx)
 	if err != nil {
 		return nil, err
 	}

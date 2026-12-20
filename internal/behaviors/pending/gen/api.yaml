@@ -126,6 +126,9 @@ components:
         summary:
           description: What the change does
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -173,6 +176,15 @@ paths:
       operationId: GetNodePending
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:

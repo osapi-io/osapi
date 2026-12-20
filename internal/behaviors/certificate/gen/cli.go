@@ -20,8 +20,10 @@ var certificateListCmd = &cobra.Command{
 	Long:    "Lists each CA of the trust store through gohai: the distribution's and the local ones, from the family's directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the certificate authorities that the host trusts",
 	Use:   "list",
@@ -104,6 +106,8 @@ var certificateDeleteCmd = &cobra.Command{
 func init() {
 	certificateListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateListCmd.MarkFlagRequired("target")
+	certificateListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	certificateListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	certificateGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = certificateGetCmd.MarkFlagRequired("target")
 	certificateGetCmd.Flags().String("name", "", "The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one")

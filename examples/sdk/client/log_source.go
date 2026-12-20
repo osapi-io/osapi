@@ -38,7 +38,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.LogSource.List(ctx, target)
+	resp, err := c.LogSource.List(ctx, target, client.LogSourceListParams{})
 	if err != nil {
 		return err
 	}

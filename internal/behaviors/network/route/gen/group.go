@@ -10,12 +10,14 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	route "github.com/osapi-io/osapi/internal/behaviors/network/route"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of route list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Name     string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 }
 
@@ -31,6 +33,7 @@ type InterfaceRouteEntry struct {
 	Proto       *string         `doc:"Where the route came from, such as kernel, dhcp or static" json:"proto,omitempty"`
 	Scope       *string         `doc:"The scope, such as link; empty for a global route" json:"scope,omitempty"`
 	Warnings    *[]string       `doc:"The parts of the read that failed, when the host was read in part" json:"warnings,omitempty"`
+	Truncated   bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error       *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -46,7 +49,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (InterfaceRouteCollectionResponse, error) {
-	return dispatch.Run[InterfaceRouteCollectionResponse](ctx, d, route.Behavior, "list", in.Hostname, route.ListInput{Name: in.Name})
+	return dispatch.Run[InterfaceRouteCollectionResponse](job.WithList(ctx, "", in.Limit), d, route.Behavior, "list", in.Hostname, route.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of route create: its target and its input.

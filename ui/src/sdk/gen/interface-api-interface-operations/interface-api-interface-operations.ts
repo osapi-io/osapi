@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeInterfaceParams,
   InterfaceCollectionResponse,
   InterfaceCreateRequest,
   InterfaceCreateResponse,
@@ -88,21 +89,30 @@ export type getNodeInterfaceResponseError = (getNodeInterfaceResponse400 | getNo
 
 export type getNodeInterfaceResponse = (getNodeInterfaceResponseSuccess | getNodeInterfaceResponseError)
 
-export const getGetNodeInterfaceUrl = (hostname: string,) => {
+export const getGetNodeInterfaceUrl = (hostname: string,
+    params?: GetNodeInterfaceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface?${stringifiedParams}` : `/api/node/${hostname}/interface`
 }
 
 /**
  * Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.
  * @summary List the network interfaces of the host
  */
-export const getNodeInterface = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceResponse> => {
+export const getNodeInterface = async (hostname: string,
+    params?: GetNodeInterfaceParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceResponse> => {
 
-  return apiFetch<getNodeInterfaceResponse>(getGetNodeInterfaceUrl(hostname),
+  return apiFetch<getNodeInterfaceResponse>(getGetNodeInterfaceUrl(hostname,params),
   {
     ...options,
     method: 'GET'

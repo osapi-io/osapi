@@ -11,9 +11,9 @@ systemd journal.
 
 ## Methods
 
-| Method                         | Returns                                  | Permission | Description                      |
-| ------------------------------ | ---------------------------------------- | ---------- | -------------------------------- |
-| [`List(ctx, hostname)`](#list) | `*Response[Collection[LogSourceSource]]` | `log:read` | List the sources of the journal. |
+| Method                                 | Returns                                  | Permission | Description                      |
+| -------------------------------------- | ---------------------------------------- | ---------- | -------------------------------- |
+| [`List(ctx, hostname, params)`](#list) | `*Response[Collection[LogSourceSource]]` | `log:read` | List the sources of the journal. |
 
 ### List
 
@@ -21,6 +21,7 @@ systemd journal.
 func (s *LogSourceService) List(
 	ctx context.Context,
 	hostname string,
+	params LogSourceListParams,
 ) (*Response[Collection[LogSourceSource]], error)
 ```
 
@@ -38,7 +39,7 @@ The examples of the method's definition:
 The sources, `go run log_source.go list`:
 
 ```go
-resp, err := c.LogSource.List(ctx, target)
+resp, err := c.LogSource.List(ctx, target, client.LogSourceListParams{})
 ```
 
 ## Types
@@ -47,12 +48,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### LogSourceSource
 
-| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
-| `Name`     | `string`    | The syslog identifier, such as sshd.                                                                                                                                                                                                                                                                                                                                 |
-| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| Field       | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`     | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname`  | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Name`      | `string`    | The syslog identifier, such as sshd.                                                                                                                                                                                                                                                                                                                                 |
+| `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 
 ### RowStatus
 

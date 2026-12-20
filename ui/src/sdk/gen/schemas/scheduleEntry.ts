@@ -18,6 +18,8 @@ export interface ScheduleEntry {
   /** Its calendar, as systemd OnCalendar= takes it */
   schedule?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The user its command runs as */
   user?: string;
 }

@@ -10,12 +10,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	updatepackages "github.com/osapi-io/osapi/internal/behaviors/updatepackages"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of updates list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // PackageUpdatesAvailable is the result of updates on one host.
@@ -25,6 +28,7 @@ type PackageUpdatesAvailable struct {
 	Name           *string         `doc:"The package" json:"name,omitempty"`
 	CurrentVersion *string         `doc:"The installed version" json:"current_version,omitempty"`
 	NewVersion     *string         `doc:"The version the index has" json:"new_version,omitempty"`
+	Truncated      bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error          *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -40,7 +44,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageUpdatesCollectionResponse, error) {
-	return dispatch.Run[PackageUpdatesCollectionResponse](ctx, d, updatepackages.Behavior, "list", in.Hostname, updatepackages.ListInput{})
+	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, updatepackages.Behavior, "list", in.Hostname, updatepackages.ListInput{})
 }
 
 // UpdateRequest is the request of updates update: its target and its input.

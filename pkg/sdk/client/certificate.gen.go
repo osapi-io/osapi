@@ -6,12 +6,25 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // CertificateService calls the API's Certificate group: the certificate
 // authorities that the host trusts.
 type CertificateService struct {
 	client *Client
+}
+
+// CertificateListParams are the parameters of CertificateService.List that a
+// request can leave out.
+type CertificateListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeCertificate: list the certificate authorities
@@ -30,8 +43,16 @@ type CertificateService struct {
 func (s *CertificateService) List(
 	ctx context.Context,
 	hostname string,
+	params CertificateListParams,
 ) (*Response[Collection[CertificateEntry]], error) {
-	return send[Collection[CertificateEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/certificate", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[CertificateEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/certificate", q, nil)
 }
 
 // CertificateCreateInput is the input of CertificateService.Create. A field of

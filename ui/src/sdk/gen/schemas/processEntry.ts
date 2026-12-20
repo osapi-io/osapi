@@ -28,6 +28,8 @@ export interface ProcessEntry {
   /** Its state, such as running or sleep */
   state?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The user that runs it */
   user?: string;
 }

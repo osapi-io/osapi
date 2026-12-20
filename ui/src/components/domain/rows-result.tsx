@@ -14,6 +14,9 @@ import {
 import { RowStatus } from "@/sdk/gen/schemas";
 import { Text } from "@/components/ui/text";
 
+/** The most items that a host sends of a list, as the API takes a limit. */
+const maxLimit = 1000;
+
 /** The fields of an object or a list item, as label and value pairs. */
 export function Pairs({
   cols,
@@ -72,6 +75,7 @@ export function GenericRowsResult({
     status?: RowStatus;
     error?: string;
     changed: boolean;
+    truncated: boolean;
     rows: Row[];
   }[] = [];
   for (const row of rows) {
@@ -82,17 +86,24 @@ export function GenericRowsResult({
         status: row.status,
         error: row.error,
         changed: false,
+        truncated: false,
         rows: [],
       };
       hosts.push(host);
     }
     // A write that answers only changed has no row: its host keeps changed.
     host.changed ||= row.changed === true;
+    // A host that cut its list says so on each of its rows.
+    host.truncated ||= row.truncated === true;
     // A row whose only values are none texts is a row, as the CLI prints it.
     if (shown.some((c) => cellHasValue(row[c.name]) || c.none))
       host.rows.push(row);
   }
   const total = hosts.reduce((n, h) => n + h.rows.length, 0);
+  // The line of the CLI under the rows of a host that cut its list.
+  const more = def.fields.some((f) => f.name === "match")
+    ? `it has more items: give a --match, or a --limit up to ${maxLimit}`
+    : `it has more items: give a --limit up to ${maxLimit}`;
   return (
     <ResultShell
       jobId={data.job_id as string | undefined}
@@ -180,6 +191,16 @@ export function GenericRowsResult({
                   )}
               </div>
             ))}
+            {host.truncated && (
+              <p data-truncated className="px-4 py-2 pl-9 text-sm">
+                <Text variant="warn" as="span">
+                  truncated
+                </Text>{" "}
+                <Text variant="muted" as="span">
+                  {more}
+                </Text>
+              </p>
+            )}
           </div>
         );
       })}

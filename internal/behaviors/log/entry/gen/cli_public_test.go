@@ -33,11 +33,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"The last entry of one unit at info or above\" is run",
-			args: []string{"node", "log", "list", "--target", "server1", "--unit", "nginx.service", "--lines", "1", "--since", "1 hour ago", "--priority", "info"},
+			name: "when the example \"The entries of one unit at info or above\" is run",
+			args: []string{"node", "log", "list", "--target", "server1", "--unit", "nginx.service", "--since", "1 hour ago", "--priority", "info"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/log?lines=1&priority=info&since=1+hour+ago&unit=nginx.service",
+				Path:   "/api/node/server1/log?priority=info&since=1+hour+ago&unit=nginx.service",
 				Body:   "",
 			},
 		},

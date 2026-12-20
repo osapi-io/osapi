@@ -8,16 +8,16 @@ import type { Priority } from './priority';
 
 export type GetNodeLogParams = {
   /**
+   * The most items for each host; 100 when it is not set
+   * @minimum 1
+   * @maximum 1000
+   */
+  limit?: number;
+  /**
    * It does not start with a dash, except a root unit, such as -.mount.
    * @pattern ^[a-zA-Z0-9:_.@-]+$
    */
   unit?: string;
-  /**
-   * How many of the newest entries; 100 when it is not set
-   * @minimum 1
-   * @maximum 10000
-   */
-  lines?: number;
   /** Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago */
   since?: string;
   /** Only the entries at this priority or above */

@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeServiceParams,
   ServiceCollectionResponse,
   ServiceCreateRequest,
   ServiceCreateResponse,
@@ -92,21 +93,30 @@ export type getNodeServiceResponseError = (getNodeServiceResponse400 | getNodeSe
 
 export type getNodeServiceResponse = (getNodeServiceResponseSuccess | getNodeServiceResponseError)
 
-export const getGetNodeServiceUrl = (hostname: string,) => {
+export const getGetNodeServiceUrl = (hostname: string,
+    params?: GetNodeServiceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service?${stringifiedParams}` : `/api/node/${hostname}/service`
 }
 
 /**
  * Lists each service of the host, with its state, whether it starts at boot and its description, through gohai. A service that systemd has not loaded, such as one that is stopped and disabled, has the state dead. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.
  * @summary List the services of the host
  */
-export const getNodeService = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeServiceResponse> => {
+export const getNodeService = async (hostname: string,
+    params?: GetNodeServiceParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeServiceResponse> => {
 
-  return apiFetch<getNodeServiceResponse>(getGetNodeServiceUrl(hostname),
+  return apiFetch<getNodeServiceResponse>(getGetNodeServiceUrl(hostname,params),
   {
     ...options,
     method: 'GET'

@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeLogSourceParams,
   LogSourceCollectionResponse
 } from '../schemas';
 
@@ -55,21 +56,30 @@ export type getNodeLogSourceResponseError = (getNodeLogSourceResponse400 | getNo
 
 export type getNodeLogSourceResponse = (getNodeLogSourceResponseSuccess | getNodeLogSourceResponseError)
 
-export const getGetNodeLogSourceUrl = (hostname: string,) => {
+export const getGetNodeLogSourceUrl = (hostname: string,
+    params?: GetNodeLogSourceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/log/source`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/log/source?${stringifiedParams}` : `/api/node/${hostname}/log/source`
 }
 
 /**
  * Runs journalctl --field=SYSLOG_IDENTIFIER: each syslog identifier that has an entry, once, sorted. A name here is what log list takes as unit when the source is a systemd unit.
  * @summary List the sources of the journal
  */
-export const getNodeLogSource = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeLogSourceResponse> => {
+export const getNodeLogSource = async (hostname: string,
+    params?: GetNodeLogSourceParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeLogSourceResponse> => {
 
-  return apiFetch<getNodeLogSourceResponse>(getGetNodeLogSourceUrl(hostname),
+  return apiFetch<getNodeLogSourceResponse>(getGetNodeLogSourceUrl(hostname,params),
   {
     ...options,
     method: 'GET'

@@ -310,21 +310,13 @@ func (d *Linux) Delete(
 }
 
 // List returns every kernel parameter the host has, with its current value
-// from ProcDir, marking the ones osapi manages. A prefix, such as net.ipv4,
-// narrows it to that parameter and the ones under it. A managed parameter the
+// from ProcDir, marking the ones osapi manages. A managed parameter the
 // kernel does not have right now, such as one whose module is not loaded, is
 // listed with the value osapi wrote. A parameter whose file cannot be read,
 // such as one only root may read, is left out, as sysctl -a leaves it out.
 func (d *Linux) List(
 	ctx context.Context,
-	prefix string,
 ) ([]Entry, error) {
-	if prefix != "" {
-		if err := validateKey(prefix); err != nil {
-			return nil, fmt.Errorf("sysctl list: %w", err)
-		}
-	}
-
 	managed, err := d.managed(ctx)
 	if err != nil {
 		return nil, err
@@ -338,9 +330,6 @@ func (d *Linux) List(
 			return nil
 		}
 		key := strings.ReplaceAll(strings.TrimPrefix(path, ProcDir+"/"), "/", ".")
-		if !under(key, prefix) {
-			return nil
-		}
 		data, readErr := d.fs.ReadFile(path)
 		if readErr != nil {
 			return nil
@@ -355,7 +344,7 @@ func (d *Linux) List(
 	}
 
 	for key, v := range managed {
-		if _, ok := byKey[key]; !ok && under(key, prefix) {
+		if _, ok := byKey[key]; !ok {
 			byKey[key] = Entry{Key: key, Value: v, Managed: true}
 		}
 	}
@@ -566,14 +555,6 @@ func (d *Linux) managed(
 	}
 
 	return managed, nil
-}
-
-// under reports whether key is prefix or a parameter under it.
-func under(
-	key string,
-	prefix string,
-) bool {
-	return prefix == "" || key == prefix || strings.HasPrefix(key, prefix+".")
 }
 
 // value is a parameter's file content as one line: a value of several fields,

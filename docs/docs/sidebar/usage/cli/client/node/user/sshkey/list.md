@@ -227,6 +227,7 @@ shows what a role grants.
 
 | Flag           | Description                                                       | Default |
 | -------------- | ----------------------------------------------------------------- | ------- |
+| `--limit`      | The most items for each host; 100 when it is not set              |         |
 | `--name`       | The user, such as alice (required)                                |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
 

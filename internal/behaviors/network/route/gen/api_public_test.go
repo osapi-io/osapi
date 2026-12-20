@@ -244,6 +244,15 @@ func (s *APIPublicTestSuite) TestListValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when the limit is over 1000, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/interface/eth0/route?limit=1001",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a name that is not an interface name, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodGet,

@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -14,6 +15,18 @@ import (
 // the host.
 type InterfaceService struct {
 	client *Client
+}
+
+// InterfaceListParams are the parameters of InterfaceService.List that a
+// request can leave out.
+type InterfaceListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeInterface: list the network interfaces of the
@@ -28,8 +41,16 @@ type InterfaceService struct {
 func (s *InterfaceService) List(
 	ctx context.Context,
 	hostname string,
+	params InterfaceListParams,
 ) (*Response[Collection[InterfaceEntry]], error) {
-	return send[Collection[InterfaceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[InterfaceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface", q, nil)
 }
 
 // Get is the operation GetNodeInterfaceByKey: get a network interface of the

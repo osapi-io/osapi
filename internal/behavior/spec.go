@@ -422,6 +422,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindRefine,
+			Name: `.Match("field") on a list`,
+			Does: "Names the string field of an item, by its JSON name, that the match of the list reads, such as key for sysctl. Each list takes match and limit, and each host keeps the items that match, then the first limit of them. A list whose items have a name field reads name with no Match. A list with neither takes only a limit. dsl behavior validate refuses it on a method that is not a list, and on a field that is not a string of the item.",
+			When: "On a list whose items have no name, but have a string that a person looks for, such as the key of a kernel parameter.",
+		},
+		{
+			Kind: KindRefine,
 			Name: `.Disrupts("why")`,
 			Does: "Marks a method that takes the host down, such as a reboot or a shutdown, and says why. Its examples run on the fake host, but the integration test never runs them on a live host. dsl behavior validate refuses it with no reason.",
 			When: "On a method whose run would take down the host that the test runs on.",

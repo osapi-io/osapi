@@ -2,11 +2,11 @@
 
 List the entries of the journal.
 
-Runs journalctl --output=json, the newest entries last: the last 100 unless
-lines says, of one unit when unit says, since a time when since says, and at a
-priority or above when priority says. A priority is its name, such as err or
-info. The hand-written log domain read the Debian family only; this reads each
-Linux host that has journald.
+Runs journalctl --output=json --reverse: the newest 1001 entries, newest first,
+of one unit when unit says, since a time when since says, and at a priority or
+above when priority says. The limit keeps the newest of them, 100 when it is not
+set. A priority is its name, such as err or info. The hand-written log domain
+read the Debian family only; this reads each Linux host that has journald.
 
 ```bash
 osapi client node log list [flags]
@@ -18,8 +18,8 @@ osapi client node log list [flags]
 # The newest entries
 osapi client node log list --target web-01
 
-# The last entry of one unit at info or above
-osapi client node log list --target web-01 --unit nginx.service --lines 1 --since '1 hour ago' --priority info
+# The entries of one unit at info or above
+osapi client node log list --target web-01 --unit nginx.service --since '1 hour ago' --priority info
 ```
 
 ## Result
@@ -81,10 +81,10 @@ With `--json`, the API's response:
 }
 ```
 
-The last entry of one unit at info or above, on one host:
+The entries of one unit at info or above, on one host:
 
 ```ansi
-$ osapi client node log list --target web-01 --unit nginx.service --lines 1 --since '1 hour ago' --priority info
+$ osapi client node log list --target web-01 --unit nginx.service --since '1 hour ago' --priority info
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTIMESTAMP                    [0m[38;2;10;143;176mUNIT   [0m[38;2;10;143;176mPRIORITY  [0m[38;2;10;143;176mMESSAGE        [0m[38;2;10;143;176mPID[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [38;2;138;138;138m2024-03-31T23:50:45.123456Z[0m  nginx  info      Started nginx  1234
@@ -95,7 +95,7 @@ $ osapi client node log list --target web-01 --unit nginx.service --lines 1 --si
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node log list --target _all --unit nginx.service --lines 1 --since '1 hour ago' --priority info
+$ osapi client node log list --target _all --unit nginx.service --since '1 hour ago' --priority info
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS  [0m[38;2;10;143;176mTIMESTAMP                    [0m[38;2;10;143;176mUNIT   [0m[38;2;10;143;176mPRIORITY  [0m[38;2;10;143;176mMESSAGE        [0m[38;2;10;143;176mPID[0m
   [1mweb-01[0m    [38;2;103;234;147mok[0m      [38;2;138;138;138m2024-03-31T23:50:45.123456Z[0m  nginx  info      Started nginx  1234
@@ -130,8 +130,6 @@ The command fails in these cases:
 
 | Call                                   | Flags                    | Fails with |
 | -------------------------------------- | ------------------------ | ---------- |
-| Lines below one                        | `--lines -1`             | min        |
-| More than 10000 lines                  | `--lines 10001`          | max        |
 | A priority that journald does not have | `--priority loud`        | enum       |
 | A unit with a space in it              | `--unit 'nginx service'` | unit_name  |
 
@@ -144,7 +142,7 @@ shows what a role grants.
 
 | Flag           | Description                                                                                        | Default |
 | -------------- | -------------------------------------------------------------------------------------------------- | ------- |
-| `--lines`      | How many of the newest entries; 100 when it is not set                                             |         |
+| `--limit`      | The most items for each host; 100 when it is not set                                               |         |
 | `--priority`   | Only the entries at this priority or above (emerg, alert, crit, err, warning, notice, info, debug) |         |
 | `--since`      | Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago    |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                  |         |

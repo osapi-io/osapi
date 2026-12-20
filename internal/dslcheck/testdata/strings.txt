@@ -45,10 +45,13 @@ behavior.Method.Explain(long string)	free text	prose for a page or a message
 behavior.Method.Fails(doc string)	free text	prose for a page or a message
 behavior.Method.Fails(errorText string)	free text	prose for a page or a message
 behavior.Method.InPath(name string)	checked	an input field by json name; a path field that the route checks
+behavior.Method.Cut(match string)	boundary	the match of a request, which name_pattern checks at the API and Cut again on the agent
 behavior.Method.Key(field string)	checked	an input field by json name; validate checks that the input has it
 behavior.Method.KeyField string	checked	set only by Key, which validate checks
 behavior.Method.LimitReason string	free text	prose for a page or a message
 behavior.Method.Limited(reason string)	free text	prose for a page or a message
+behavior.Method.Match(field string)	checked	an item field by json name; validate checks that the item has it as a string
+behavior.Method.MatchOn string	checked	set only by Match, which validate checks
 behavior.Method.Long string	free text	prose for a page or a message
 behavior.Method.Name string	identity	a name that the registry, the route or the command path holds
 behavior.Method.Disruption string	free text	prose for a page or a message

@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/cli"
 	clicommand "github.com/osapi-io/osapi/internal/cli/command"
+	"github.com/osapi-io/osapi/internal/cli/termtext"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -245,7 +246,11 @@ func Table(
 	}
 
 	rows := make([]cli.ResultRow, 0, len(r.Results))
+	cut := map[string]bool{}
 	for _, res := range r.Results {
+		if t, ok := res[behavior.FieldTruncated].(bool); ok && t {
+			cut[fmt.Sprint(res[rowHostname])] = true
+		}
 		row := cli.ResultRow{
 			Hostname: fmt.Sprint(res[rowHostname]),
 			Status:   types.RowStatus(fmt.Sprint(res[rowStatus])),
@@ -267,6 +272,20 @@ func Table(
 	tr := cli.BuildBroadcastTable(rows, headers)
 	if m.Verb == types.VerbWrite {
 		tr = cli.BuildMutationTable(rows, headers)
+	}
+	// A host that cut its list has a line under Details, which tells how to
+	// see the rest.
+	hint := fmt.Sprintf("it has more items: give a --limit up to %d", behavior.MaxLimit)
+	if m.MatchKey() != "" {
+		hint = fmt.Sprintf("it has more items: give a --match, or a --limit up to %d",
+			behavior.MaxLimit)
+	}
+	for _, host := range slices.Sorted(maps.Keys(cut)) {
+		tr.Errors = append(tr.Errors, cli.ErrorEntry{
+			Hostname: termtext.Clean(host),
+			Message:  hint,
+			Status:   cli.StatusTruncated,
+		})
 	}
 
 	return cli.Section{Headers: tr.Headers, Rows: tr.Rows, Errors: tr.Errors}

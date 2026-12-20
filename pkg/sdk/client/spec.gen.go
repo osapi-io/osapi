@@ -1256,7 +1256,7 @@ func Services() []ServiceSpec {
 		Doc:  "Kernel parameters, written to sysctl.d files and applied",
 		Methods: []MethodSpec{{
 			Doc:        "List the kernel's parameters and which osapi manages",
-			Examples:   3,
+			Examples:   1,
 			HTTP:       "GET /api/node/{hostname}/sysctl",
 			Name:       "List",
 			Permission: "sysctl:read",

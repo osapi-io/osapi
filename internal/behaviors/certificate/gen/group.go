@@ -10,12 +10,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	certificate "github.com/osapi-io/osapi/internal/behaviors/certificate"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of certificate list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // CertificateEntry is the result of certificate on one host.
@@ -32,6 +35,7 @@ type CertificateEntry struct {
 	Managed     *bool           `doc:"Whether osapi deployed it, and its writes change it" json:"managed,omitempty"`
 	Object      *string         `doc:"The object that osapi deployed it from" json:"object,omitempty"`
 	Warnings    *[]string       `doc:"The parts of the read that failed, when the host was read in part" json:"warnings,omitempty"`
+	Truncated   bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error       *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -47,7 +51,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (CertificateCollectionResponse, error) {
-	return dispatch.Run[CertificateCollectionResponse](ctx, d, certificate.Behavior, "list", in.Hostname, certificate.ListInput{})
+	return dispatch.Run[CertificateCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, certificate.Behavior, "list", in.Hostname, certificate.ListInput{})
 }
 
 // GetRequest is the request of certificate get: its target and its input.

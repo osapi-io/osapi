@@ -21,9 +21,11 @@ var dockerListCmd = &cobra.Command{
 	Long:    "Reads each container as root, in the read step containers, through gohai's docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 		state, _ := cmd.Flags().GetString("state")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, State: types.ContainerState(state)})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit, State: types.ContainerState(state)})
 	},
 	Short: "List the containers of the host",
 	Use:   "list",
@@ -160,6 +162,8 @@ var dockerExecCmd = &cobra.Command{
 func init() {
 	dockerListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerListCmd.MarkFlagRequired("target")
+	dockerListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	dockerListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	dockerListCmd.Flags().String("state", "", "Only the containers in this state: running, stopped or all, the default (running, stopped, all)")
 	dockerGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerGetCmd.MarkFlagRequired("target")

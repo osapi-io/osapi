@@ -11,10 +11,10 @@ index has for the host.
 
 ## Methods
 
-| Method                             | Returns                                          | Permission      | Description                                        |
-| ---------------------------------- | ------------------------------------------------ | --------------- | -------------------------------------------------- |
-| [`List(ctx, hostname)`](#list)     | `*Response[Collection[PackageUpdatesAvailable]]` | `package:read`  | List the packages the index has newer versions of. |
-| [`Update(ctx, hostname)`](#update) | `*Response[Collection[PackageUpdatesResult]]`    | `package:write` | Refresh the package index.                         |
+| Method                                 | Returns                                          | Permission      | Description                                        |
+| -------------------------------------- | ------------------------------------------------ | --------------- | -------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list) | `*Response[Collection[PackageUpdatesAvailable]]` | `package:read`  | List the packages the index has newer versions of. |
+| [`Update(ctx, hostname)`](#update)     | `*Response[Collection[PackageUpdatesResult]]`    | `package:write` | Refresh the package index.                         |
 
 ### List
 
@@ -22,6 +22,7 @@ index has for the host.
 func (s *PackageUpdatesService) List(
 	ctx context.Context,
 	hostname string,
+	params PackageUpdatesListParams,
 ) (*Response[Collection[PackageUpdatesAvailable]], error)
 ```
 
@@ -41,7 +42,7 @@ The examples of the method's definition:
 Two updates, `go run package_updates.go list`:
 
 ```go
-resp, err := c.PackageUpdates.List(ctx, target)
+resp, err := c.PackageUpdates.List(ctx, target, client.PackageUpdatesListParams{})
 ```
 
 ### Update
@@ -89,6 +90,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Name`           | `string`    | The package.                                                                                                                                                                                                                                                                                                                                                         |
 | `NewVersion`     | `string`    | The version the index has.                                                                                                                                                                                                                                                                                                                                           |
 | `Status`         | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated`      | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 
 ### PackageUpdatesResult
 

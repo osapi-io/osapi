@@ -43,7 +43,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Certificate.List(ctx, target)
+	resp, err := c.Certificate.List(ctx, target, client.CertificateListParams{})
 	if err != nil {
 		return err
 	}

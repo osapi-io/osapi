@@ -57,6 +57,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -137,6 +140,24 @@ paths:
       operationId: GetNodePackageUpdates
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:

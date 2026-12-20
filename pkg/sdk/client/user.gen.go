@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -13,6 +14,18 @@ import (
 // UserService calls the API's User group: the users of the host.
 type UserService struct {
 	client *Client
+}
+
+// UserListParams are the parameters of UserService.List that a request can
+// leave out.
+type UserListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeUser: list the users of the host.
@@ -30,8 +43,16 @@ type UserService struct {
 func (s *UserService) List(
 	ctx context.Context,
 	hostname string,
+	params UserListParams,
 ) (*Response[Collection[UserAccount]], error) {
-	return send[Collection[UserAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[UserAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user", q, nil)
 }
 
 // UserCreateInput is the input of UserService.Create. A field of the path goes

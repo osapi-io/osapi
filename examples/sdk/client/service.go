@@ -57,7 +57,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.List(ctx, target)
+	resp, err := c.Service.List(ctx, target, client.ServiceListParams{})
 	if err != nil {
 		return err
 	}

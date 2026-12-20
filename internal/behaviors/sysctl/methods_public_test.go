@@ -59,7 +59,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		{
 			name: "when the provider lists entries",
 			setup: func() {
-				s.mock.EXPECT().List(gomock.Any(), "net.ipv4").Return([]sysctl.Entry{
+				s.mock.EXPECT().List(gomock.Any()).Return([]sysctl.Entry{
 					{Key: "vm.swappiness", Value: "10"},
 				}, nil)
 			},
@@ -68,7 +68,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		{
 			name: "when the provider fails",
 			setup: func() {
-				s.mock.EXPECT().List(gomock.Any(), "net.ipv4").Return(nil, errors.New("boom"))
+				s.mock.EXPECT().List(gomock.Any()).Return(nil, errors.New("boom"))
 			},
 			wantErr: true,
 		},
@@ -81,7 +81,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 			got, err := sysctl.List(
 				context.Background(),
 				s.mock,
-				sysctl.ListInput{Prefix: "net.ipv4"},
+				sysctl.ListInput{},
 			)
 
 			if tc.wantErr {

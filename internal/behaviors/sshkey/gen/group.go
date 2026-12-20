@@ -10,12 +10,14 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	sshkey "github.com/osapi-io/osapi/internal/behaviors/sshkey"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of sshkey list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Name     string `doc:"The user, such as alice" in:"path" json:"name" param:"UserSshkeyName" validate:"required,max=32,account_name"`
 }
 
@@ -28,6 +30,7 @@ type UserSshkeyKey struct {
 	Comment     *string         `doc:"The comment after the key, such as alice@laptop" json:"comment,omitempty"`
 	Options     *string         `doc:"The options before the key, such as from=\"192.0.2.0/24\"" json:"options,omitempty"`
 	Warnings    *[]string       `doc:"What the read could not see, such as a file that only its user can read" json:"warnings,omitempty"`
+	Truncated   bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error       *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -43,7 +46,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserSshkeyCollectionResponse, error) {
-	return dispatch.Run[UserSshkeyCollectionResponse](ctx, d, sshkey.Behavior, "list", in.Hostname, sshkey.ListInput{Name: in.Name})
+	return dispatch.Run[UserSshkeyCollectionResponse](job.WithList(ctx, "", in.Limit), d, sshkey.Behavior, "list", in.Hostname, sshkey.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of sshkey create: its target and its input.

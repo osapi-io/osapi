@@ -180,7 +180,7 @@ func (a *Agent) finishConfirm(
 	}
 	changed := true
 	if err := a.jobClient.WriteJobResponse(ctx, jobID, a.currentHostname(),
-		result, types.AgentJobStatusCompleted, "", "", &changed, nil); err != nil {
+		result, types.AgentJobStatusCompleted, "", "", &changed, nil, false); err != nil {
 		return fmt.Errorf("write the result of %s: %w", jobID, err)
 	}
 	if err := a.writeStatusEvent(ctx, jobID, types.AgentJobStatusCompleted,
@@ -192,7 +192,7 @@ func (a *Agent) finishConfirm(
 		// A repeat of the change is done with it, and changed nothing itself.
 		unchanged := false
 		if err := a.jobClient.WriteJobResponse(ctx, f.Job, a.currentHostname(),
-			f.Result, types.AgentJobStatusCompleted, "", "", &unchanged, nil); err != nil {
+			f.Result, types.AgentJobStatusCompleted, "", "", &unchanged, nil, false); err != nil {
 			return fmt.Errorf("write the result of %s: %w", f.Job, err)
 		}
 		if err := a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusCompleted,
@@ -240,8 +240,18 @@ func (a *Agent) reportPending(
 		}
 		//nolint:errcheck // a result that the handler did not keep, which it logged, is announced with no data
 		result, _ := a.pending.Result(c.JobID)
-		if err := a.jobClient.WriteJobResponse(ctx, c.JobID, a.currentHostname(), result,
-			types.AgentJobStatusPending, pendingMessage(c.RescueAt), "", nil, nil); err != nil {
+		if err := a.jobClient.WriteJobResponse(
+			ctx,
+			c.JobID,
+			a.currentHostname(),
+			result,
+			types.AgentJobStatusPending,
+			pendingMessage(c.RescueAt),
+			"",
+			nil,
+			nil,
+			false,
+		); err != nil {
 			errs = append(errs, fmt.Errorf("report the pending change of %s: %w", c.JobID, err))
 
 			continue
@@ -289,12 +299,22 @@ func (a *Agent) reportRolledBack(
 			return err
 		}
 		if err := a.jobClient.WriteJobResponse(ctx, id, a.currentHostname(), nil,
-			types.AgentJobStatusFailed, msg, job.ErrorCodeRolledBack, nil, nil); err != nil {
+			types.AgentJobStatusFailed, msg, job.ErrorCodeRolledBack, nil, nil, false); err != nil {
 			return err
 		}
 		for _, f := range r.Followers {
-			if err := a.jobClient.WriteJobResponse(ctx, f.Job, a.currentHostname(), nil,
-				types.AgentJobStatusFailed, msg, job.ErrorCodeRolledBack, nil, nil); err != nil {
+			if err := a.jobClient.WriteJobResponse(
+				ctx,
+				f.Job,
+				a.currentHostname(),
+				nil,
+				types.AgentJobStatusFailed,
+				msg,
+				job.ErrorCodeRolledBack,
+				nil,
+				nil,
+				false,
+			); err != nil {
 				return err
 			}
 			if err := a.writeStatusEvent(ctx, f.Job, types.AgentJobStatusFailed,

@@ -40,7 +40,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Image.List(ctx, target)
+	resp, err := c.Image.List(ctx, target, client.ImageListParams{})
 	if err != nil {
 		return err
 	}

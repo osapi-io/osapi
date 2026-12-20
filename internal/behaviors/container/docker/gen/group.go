@@ -10,6 +10,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	docker "github.com/osapi-io/osapi/internal/behaviors/container/docker"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	secret "github.com/osapi-io/osapi/internal/secret"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -17,25 +18,28 @@ import (
 // ListRequest is the request of docker list: its target and its input.
 type ListRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string               `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int                  `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	State    types.ContainerState `doc:"Only the containers in this state: running, stopped or all, the default" in:"query" json:"state,omitempty" validate:"omitempty,enum"`
 }
 
 // DockerEntry is the result of docker on one host.
 type DockerEntry struct {
-	Hostname string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
-	Status   types.RowStatus `doc:"The status of the operation for this host." json:"status"`
-	ID       *string         `doc:"The container's full ID" json:"id,omitempty"`
-	Name     *string         `doc:"The container's name" json:"name,omitempty"`
-	Image    *string         `doc:"The image it runs" json:"image,omitempty"`
-	State    *string         `doc:"running, exited, created, paused or restarting" json:"state,omitempty"`
-	Summary  *string         `doc:"What docker says of its state, such as Up 2 minutes" json:"summary,omitempty"`
-	Created  *string         `doc:"When it was created, RFC 3339" json:"created,omitempty"`
-	Health   *string         `doc:"The state of its health check: healthy, unhealthy or starting; empty without one" json:"health,omitempty"`
-	Ports    *[]string       `doc:"The published ports, host:port->container port" json:"ports,omitempty"`
-	Mounts   *[]string       `doc:"The mounts, source:destination, with :ro when read only" json:"mounts,omitempty"`
-	Networks *[]string       `doc:"The networks, with the container's address and gateway on each" json:"networks,omitempty"`
-	EnvNames *[]string       `doc:"The names of its environment variables; osapi never reads their values" json:"env_names,omitempty"`
-	Error    *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
+	Hostname  string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
+	Status    types.RowStatus `doc:"The status of the operation for this host." json:"status"`
+	ID        *string         `doc:"The container's full ID" json:"id,omitempty"`
+	Name      *string         `doc:"The container's name" json:"name,omitempty"`
+	Image     *string         `doc:"The image it runs" json:"image,omitempty"`
+	State     *string         `doc:"running, exited, created, paused or restarting" json:"state,omitempty"`
+	Summary   *string         `doc:"What docker says of its state, such as Up 2 minutes" json:"summary,omitempty"`
+	Created   *string         `doc:"When it was created, RFC 3339" json:"created,omitempty"`
+	Health    *string         `doc:"The state of its health check: healthy, unhealthy or starting; empty without one" json:"health,omitempty"`
+	Ports     *[]string       `doc:"The published ports, host:port->container port" json:"ports,omitempty"`
+	Mounts    *[]string       `doc:"The mounts, source:destination, with :ro when read only" json:"mounts,omitempty"`
+	Networks  *[]string       `doc:"The networks, with the container's address and gateway on each" json:"networks,omitempty"`
+	EnvNames  *[]string       `doc:"The names of its environment variables; osapi never reads their values" json:"env_names,omitempty"`
+	Truncated bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
+	Error     *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
 // DockerCollectionResponse is each target host's result.
@@ -50,7 +54,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (DockerCollectionResponse, error) {
-	return dispatch.Run[DockerCollectionResponse](ctx, d, docker.Behavior, "list", in.Hostname, docker.ListInput{State: in.State})
+	return dispatch.Run[DockerCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, docker.Behavior, "list", in.Hostname, docker.ListInput{State: in.State})
 }
 
 // GetRequest is the request of docker get: its target and its input.

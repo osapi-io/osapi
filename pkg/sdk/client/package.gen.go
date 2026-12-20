@@ -6,12 +6,25 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // PackageService calls the API's Package group: the packages installed on the
 // host.
 type PackageService struct {
 	client *Client
+}
+
+// PackageListParams are the parameters of PackageService.List that a request
+// can leave out.
+type PackageListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodePackage: list the packages installed on the
@@ -27,8 +40,16 @@ type PackageService struct {
 func (s *PackageService) List(
 	ctx context.Context,
 	hostname string,
+	params PackageListParams,
 ) (*Response[Collection[PackageInstalled]], error) {
-	return send[Collection[PackageInstalled]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[PackageInstalled]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package", q, nil)
 }
 
 // PackageCreateInput is the input of PackageService.Create. A field of the

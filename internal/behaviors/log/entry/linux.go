@@ -64,15 +64,16 @@ func (l *linux) Entries(
 	return parse(out), nil
 }
 
-// args is journalctl's arguments for opts: the last 100 entries unless
-// Lines says.
+// newest is how many entries journalctl reads: one more than the largest
+// limit of a list, so the agent knows when the journal has more entries than
+// the limit keeps.
+const newest = behavior.MaxLimit + 1
+
+// args is journalctl's arguments for opts: the newest entries that its
+// filters pass, newest first.
 func args(
 	opts ListInput,
 ) []string {
-	lines := opts.Lines
-	if lines <= 0 {
-		lines = 100
-	}
 	out := []string{"--output=json"}
 	// Each value is in the same argument as its option, so a value that
 	// starts with - is never read as an option.
@@ -86,7 +87,7 @@ func args(
 		out = append(out, "--priority="+string(opts.Priority))
 	}
 
-	return append(out, "-n", strconv.Itoa(lines))
+	return append(out, "--reverse", "-n", strconv.Itoa(newest))
 }
 
 // journalEntry is one line of journalctl --output=json.

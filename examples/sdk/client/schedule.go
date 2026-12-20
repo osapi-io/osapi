@@ -50,7 +50,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Schedule.List(ctx, target)
+	resp, err := c.Schedule.List(ctx, target, client.ScheduleListParams{})
 	if err != nil {
 		return err
 	}

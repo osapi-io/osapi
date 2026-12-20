@@ -12,7 +12,7 @@ title: Image
 
 | Method                                    | Returns                                  | Permission      | Description                  |
 | ----------------------------------------- | ---------------------------------------- | --------------- | ---------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[ImageEntry]]`      | `image:read`    | List the images of the host. |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ImageEntry]]`      | `image:read`    | List the images of the host. |
 | [`Pull(ctx, hostname, input)`](#pull)     | `*Response[Collection[ImagePullResult]]` | `image:execute` | Pull an image.               |
 | [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[ImageResult]]`     | `image:write`   | Remove an image.             |
 
@@ -22,6 +22,7 @@ title: Image
 func (s *ImageService) List(
 	ctx context.Context,
 	hostname string,
+	params ImageListParams,
 ) (*Response[Collection[ImageEntry]], error)
 ```
 
@@ -39,7 +40,7 @@ The examples of the method's definition:
 A host with an image, `go run image.go list`:
 
 ```go
-resp, err := c.Image.List(ctx, target)
+resp, err := c.Image.List(ctx, target, client.ImageListParams{})
 ```
 
 ### Pull
@@ -118,6 +119,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Size`       | `string`    | Its size, as docker prints it, such as 7.8MB.                                                                                                                                                                                                                                                                                                                        |
 | `Status`     | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 | `Tag`        | `string`    | Its tag, such as 3.20.                                                                                                                                                                                                                                                                                                                                               |
+| `Truncated`  | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 
 ### ImagePullInput
 

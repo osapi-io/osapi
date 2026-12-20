@@ -21,8 +21,10 @@ var userListCmd = &cobra.Command{
 	Long:    "Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the users of the host",
 	Use:   "list",
@@ -119,6 +121,8 @@ var userDeleteCmd = &cobra.Command{
 func init() {
 	userListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userListCmd.MarkFlagRequired("target")
+	userListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	userListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	userGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userGetCmd.MarkFlagRequired("target")
 	userGetCmd.Flags().String("name", "", "The user, such as alice")

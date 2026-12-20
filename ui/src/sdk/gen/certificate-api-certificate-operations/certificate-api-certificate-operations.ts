@@ -12,7 +12,8 @@ import type {
   CertificateGetResponse,
   CertificateUpdateRequest,
   CertificateUpdateResponse,
-  ErrorResponse
+  ErrorResponse,
+  GetNodeCertificateParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -87,21 +88,30 @@ export type getNodeCertificateResponseError = (getNodeCertificateResponse400 | g
 
 export type getNodeCertificateResponse = (getNodeCertificateResponseSuccess | getNodeCertificateResponseError)
 
-export const getGetNodeCertificateUrl = (hostname: string,) => {
+export const getGetNodeCertificateUrl = (hostname: string,
+    params?: GetNodeCertificateParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/certificate`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/certificate?${stringifiedParams}` : `/api/node/${hostname}/certificate`
 }
 
 /**
  * Lists each CA of the trust store through gohai: the distribution's and the local ones, from the family's directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.
  * @summary List the certificate authorities that the host trusts
  */
-export const getNodeCertificate = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeCertificateResponse> => {
+export const getNodeCertificate = async (hostname: string,
+    params?: GetNodeCertificateParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeCertificateResponse> => {
 
-  return apiFetch<getNodeCertificateResponse>(getGetNodeCertificateUrl(hostname),
+  return apiFetch<getNodeCertificateResponse>(getGetNodeCertificateUrl(hostname,params),
   {
     ...options,
     method: 'GET'

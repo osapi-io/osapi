@@ -709,6 +709,12 @@ func operation(
 	if req.RequestedBy != "" {
 		op["requested_by"] = req.RequestedBy
 	}
+	if req.Match != "" {
+		op["match"] = req.Match
+	}
+	if req.Limit != 0 {
+		op["limit"] = req.Limit
+	}
 	if len(req.SealedKeys) > 0 {
 		op["sealed_keys"] = req.SealedKeys
 		op["sealed_from"] = req.SealedFrom
@@ -742,6 +748,7 @@ func (c *Client) request(
 		Operation:   operation,
 		RequestedBy: authtoken.SubjectFrom(ctx),
 	}
+	req.Match, req.Limit = job.ListOf(ctx)
 	if !secret.Has(data) {
 		dataBytes, err := json.Marshal(secret.Plain(data))
 		if err != nil {

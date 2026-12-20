@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeGroupParams,
   GroupCollectionResponse,
   GroupCreateRequest,
   GroupCreateResponse,
@@ -87,21 +88,30 @@ export type getNodeGroupResponseError = (getNodeGroupResponse400 | getNodeGroupR
 
 export type getNodeGroupResponse = (getNodeGroupResponseSuccess | getNodeGroupResponseError)
 
-export const getGetNodeGroupUrl = (hostname: string,) => {
+export const getGetNodeGroupUrl = (hostname: string,
+    params?: GetNodeGroupParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/group`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/group?${stringifiedParams}` : `/api/node/${hostname}/group`
 }
 
 /**
  * Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.
  * @summary List the groups of the host
  */
-export const getNodeGroup = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeGroupResponse> => {
+export const getNodeGroup = async (hostname: string,
+    params?: GetNodeGroupParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeGroupResponse> => {
 
-  return apiFetch<getNodeGroupResponse>(getGetNodeGroupUrl(hostname),
+  return apiFetch<getNodeGroupResponse>(getGetNodeGroupUrl(hostname,params),
   {
     ...options,
     method: 'GET'

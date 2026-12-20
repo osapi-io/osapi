@@ -7,6 +7,17 @@
 import type { ContainerState } from './containerState';
 
 export type GetNodeDockerParams = {
+  /**
+   * It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.
+   * @maxLength 255
+   */
+  match?: string;
+  /**
+   * The most items for each host; 100 when it is not set
+   * @minimum 1
+   * @maximum 1000
+   */
+  limit?: number;
   /** Only the containers in this state: running, stopped or all, the default */
   state?: ContainerState;
 };

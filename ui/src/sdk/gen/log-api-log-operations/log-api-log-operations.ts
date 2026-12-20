@@ -73,7 +73,7 @@ export const getGetNodeLogUrl = (hostname: string,
 }
 
 /**
- * Runs journalctl --output=json, the newest entries last: the last 100 unless lines says, of one unit when unit says, since a time when since says, and at a priority or above when priority says. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.
+ * Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.
  * @summary List the entries of the journal
  */
 export const getNodeLog = async (hostname: string,

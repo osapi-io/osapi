@@ -34,10 +34,9 @@ package sysctl
 //     field a method names with Key is recorded without it, so only create,
 //     which takes the key in its body, tags it.
 
-// ListInput optionally narrows the list to one part of the tree.
-type ListInput struct {
-	Prefix string `json:"prefix" validate:"omitempty,sysctl_key" doc:"Only this parameter and the ones under it, such as net.ipv4"`
-}
+// ListInput is list's input: it takes none. The match of the request, such
+// as net.ipv4.*, keeps one part of the tree.
+type ListInput struct{}
 
 // GetInput names one parameter.
 type GetInput struct {

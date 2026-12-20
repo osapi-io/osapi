@@ -20,6 +20,8 @@ export interface LogEntry {
   status: RowStatus;
   /** When journald recorded it, in RFC 3339 */
   timestamp?: string;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The syslog identifier that wrote it */
   unit?: string;
 }

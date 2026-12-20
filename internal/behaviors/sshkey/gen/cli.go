@@ -20,9 +20,10 @@ var sshkeyListCmd = &cobra.Command{
 	Long:    "Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. Root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. For each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		limit, _ := cmd.Flags().GetInt("limit")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit, Name: name})
 	},
 	Short: "List the authorized SSH keys of a user",
 	Use:   "list",
@@ -69,6 +70,7 @@ var sshkeyDeleteCmd = &cobra.Command{
 func init() {
 	sshkeyListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sshkeyListCmd.MarkFlagRequired("target")
+	sshkeyListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	sshkeyListCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyListCmd.MarkFlagRequired("name")
 	sshkeyCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")

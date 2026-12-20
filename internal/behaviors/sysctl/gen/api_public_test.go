@@ -114,50 +114,16 @@ func (s *APIPublicTestSuite) TestList() {
 			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","key":"kernel.panic","managed":false,"status":"ok","value":"0"},{"hostname":"server1","key":"net.ipv4.ip_forward","managed":true,"status":"ok","value":"1"},{"hostname":"server1","key":"net.ipv4.ping_group_range","managed":false,"status":"ok","value":"0 2147483647"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
-			Name: "when the example \"One part of the tree\" is sent, the host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/server1/sysctl?prefix=net.ipv4",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"server1",
-				"sysctl.list",
-				sysctl.ListInput{Prefix: "net.ipv4"},
-				servertest.Completed("server1", `[{"key":"net.ipv4.ip_forward","value":"1","managed":true},{"key":"net.ipv4.ping_group_range","value":"0 2147483647","managed":false}]`),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","key":"net.ipv4.ip_forward","managed":true,"status":"ok","value":"1"},{"hostname":"server1","key":"net.ipv4.ping_group_range","managed":false,"status":"ok","value":"0 2147483647"}]}`,
-		},
-		{
-			Name: "when the example \"One part of the tree\" is broadcast, every host's result is returned",
-			Request: servertest.Request{
-				Method: http.MethodGet,
-				Path:   "/api/node/_all/sysctl?prefix=net.ipv4",
-			},
-			Token: servertest.Read,
-			Job: servertest.Query(
-				"_all",
-				"sysctl.list",
-				sysctl.ListInput{Prefix: "net.ipv4"},
-				servertest.Completed("server1", `[{"key":"net.ipv4.ip_forward","value":"1","managed":true},{"key":"net.ipv4.ping_group_range","value":"0 2147483647","managed":false}]`),
-				servertest.Skipped("server2"),
-				servertest.Failed("server3", "boom"),
-			),
-			WantCode: http.StatusOK,
-			WantBody: `{"job_id":"job-1","results":[{"hostname":"server1","key":"net.ipv4.ip_forward","managed":true,"status":"ok","value":"1"},{"hostname":"server1","key":"net.ipv4.ping_group_range","managed":false,"status":"ok","value":"0 2147483647"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
-		},
-		{
 			Name: "when the example \"A managed parameter the kernel does not have right now\" is sent, the host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/server1/sysctl?prefix=net.bridge",
+				Path:   "/api/node/server1/sysctl",
 			},
 			Token: servertest.Read,
 			Job: servertest.Query(
 				"server1",
 				"sysctl.list",
-				sysctl.ListInput{Prefix: "net.bridge"},
+				sysctl.ListInput{},
 				servertest.Completed("server1", `[{"key":"net.bridge.bridge-nf-call-iptables","value":"1","managed":true}]`),
 			),
 			WantCode: http.StatusOK,
@@ -167,13 +133,13 @@ func (s *APIPublicTestSuite) TestList() {
 			Name: "when the example \"A managed parameter the kernel does not have right now\" is broadcast, every host's result is returned",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/_all/sysctl?prefix=net.bridge",
+				Path:   "/api/node/_all/sysctl",
 			},
 			Token: servertest.Read,
 			Job: servertest.Query(
 				"_all",
 				"sysctl.list",
-				sysctl.ListInput{Prefix: "net.bridge"},
+				sysctl.ListInput{},
 				servertest.Completed("server1", `[{"key":"net.bridge.bridge-nf-call-iptables","value":"1","managed":true}]`),
 				servertest.Skipped("server2"),
 				servertest.Failed("server3", "boom"),
@@ -283,10 +249,19 @@ func (s *APIPublicTestSuite) TestListValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
-			Name: "when sent a prefix that is not a parameter name, it is a 400",
+			Name: "when the limit is over 1000, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodGet,
-				Path:   "/api/node/server1/sysctl?prefix=..%2Fetc",
+				Path:   "/api/node/server1/sysctl?limit=1001",
+			},
+			Token:    servertest.Read,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when the match is not a pattern, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/sysctl?match=%5B",
 			},
 			Token:    servertest.Read,
 			WantCode: http.StatusBadRequest,

@@ -87,6 +87,11 @@ var Checks = guide.Checks{
 		Fix:      "Put the value in a struct, rename a field that has one of those names, tag each field json:\"name\", use a slice for an array, and use a render value the output knows.",
 	},
 	{
+		Rule:     RuleList,
+		Requires: "A list is a read whose output is a slice of items. Its request has match and limit, and its rows have truncated, so its input has no field named match or limit, and its item no field named truncated. .Match is only on a list, and names a string field of the item.",
+		Fix:      "Make the list a read that returns a slice, rename the input or output field, or give .Match the JSON name of a string field of the item, such as key.",
+	},
+	{
 		Rule:     RuleChanged,
 		Requires: "The output of a write has Changed bool with json:\"changed\".",
 		Fix:      "Add Changed bool `json:\"changed\"` to the output, and set it to true only when the call changed the host.",

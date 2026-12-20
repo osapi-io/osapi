@@ -20,9 +20,10 @@ var routeListCmd = &cobra.Command{
 	Long:    "Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		limit, _ := cmd.Flags().GetInt("limit")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit, Name: name})
 	},
 	Short: "List the routes of an interface",
 	Use:   "list",
@@ -95,6 +96,7 @@ var routeDeleteCmd = &cobra.Command{
 func init() {
 	routeListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = routeListCmd.MarkFlagRequired("target")
+	routeListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	routeListCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = routeListCmd.MarkFlagRequired("name")
 	routeCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")

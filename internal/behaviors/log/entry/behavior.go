@@ -65,24 +65,24 @@ var Behavior = behavior.Register(behavior.Define(
 		NotAFact("the entries are what journald holds now, not a fact of the host").
 		Runs("journalctl").
 		Describe("List the entries of the journal").
-		Explain("Runs journalctl --output=json, the newest entries last: the last "+
-			"100 unless lines says, of one unit when unit says, since a time when "+
-			"since says, and at a priority or above when priority says. A priority "+
-			"is its name, such as err or info. The hand-written log domain read the "+
-			"Debian family only; this reads each Linux host that has journald.").
+		Explain("Runs journalctl --output=json --reverse: the newest 1001 entries, newest "+
+			"first, of one unit when unit says, since a time when since says, and at a "+
+			"priority or above when priority says. The limit keeps the newest of them, "+
+			"100 when it is not set. A priority is its name, such as err or info. The "+
+			"hand-written log domain read the Debian family only; this reads each Linux "+
+			"host that has journald.").
 		Example("The newest entries", ListInput{}, []Entry{nginxEntry, sshdEntry},
-			behavior.Prints("journalctl --output=json -n 100", nginx+"\n"+sshd+"\n"),
+			behavior.Prints("journalctl --output=json --reverse -n 1001", nginx+"\n"+sshd+"\n"),
 		).
-		Example("The last entry of one unit at info or above",
-			ListInput{Unit: "nginx.service", Lines: 1, Since: "1 hour ago", Priority: "info"},
+		Example("The entries of one unit at info or above",
+			ListInput{Unit: "nginx.service", Since: "1 hour ago", Priority: "info"},
 			[]Entry{nginxEntry},
 			behavior.Prints(
-				"journalctl --output=json --unit=nginx.service --since=1 hour ago --priority=info -n 1",
+				"journalctl --output=json --unit=nginx.service --since=1 hour ago --priority=info "+
+					"--reverse -n 1001",
 				nginx+"\n",
 			),
 		).
-		Fails("Lines below one", ListInput{Lines: -1}, "min").
-		Fails("More than 10000 lines", ListInput{Lines: 10001}, "max").
 		Fails("A priority that journald does not have", ListInput{Priority: "loud"}, "enum").
 		Fails("A unit with a space in it", ListInput{Unit: "nginx service"}, "unit_name"),
 ))

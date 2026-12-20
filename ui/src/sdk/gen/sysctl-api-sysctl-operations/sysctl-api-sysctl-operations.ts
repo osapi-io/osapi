@@ -105,7 +105,7 @@ export const getGetNodeSysctlUrl = (hostname: string,
 }
 
 /**
- * Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A prefix, such as net.ipv4, limits the list to that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
+ * Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
  * @summary List the kernel's parameters and which osapi manages
  */
 export const getNodeSysctl = async (hostname: string,

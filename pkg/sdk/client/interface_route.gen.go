@@ -6,12 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // InterfaceRouteService calls the API's InterfaceRoute group: the routes of an
 // interface.
 type InterfaceRouteService struct {
 	client *Client
+}
+
+// InterfaceRouteListParams are the parameters of InterfaceRouteService.List
+// that a request can leave out.
+type InterfaceRouteListParams struct {
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeInterfaceRoute: list the routes of an
@@ -28,8 +37,13 @@ func (s *InterfaceRouteService) List(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params InterfaceRouteListParams,
 ) (*Response[Collection[InterfaceRouteEntry]], error) {
-	return send[Collection[InterfaceRouteEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name)+"/route", nil, nil)
+	q := url.Values{}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[InterfaceRouteEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name)+"/route", q, nil)
 }
 
 // InterfaceRouteCreateInput is the input of InterfaceRouteService.Create. A

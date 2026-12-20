@@ -3792,6 +3792,24 @@ paths:
       operationId: GetNodeCertificate
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -4838,6 +4856,24 @@ paths:
       operationId: GetNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
         - description: 'Only the containers in this state: running, stopped or all, the default'
           in: query
           name: state
@@ -5532,6 +5568,24 @@ paths:
       operationId: GetNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -5993,6 +6047,15 @@ paths:
       operationId: GetNodeImage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -6433,6 +6496,24 @@ paths:
       operationId: GetNodeInterface
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -6858,6 +6939,15 @@ paths:
       operationId: GetNodeInterfaceRoute
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
         - $ref: '#/components/parameters/InterfaceRouteName'
       responses:
         "200":
@@ -7130,10 +7220,19 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/log:
     get:
-      description: 'Runs journalctl --output=json, the newest entries last: the last 100 unless lines says, of one unit when unit says, since a time when since says, and at a priority or above when priority says. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.'
+      description: 'Runs journalctl --output=json --reverse: the newest 1001 entries, newest first, of one unit when unit says, since a time when since says, and at a priority or above when priority says. The limit keeps the newest of them, 100 when it is not set. A priority is its name, such as err or info. The hand-written log domain read the Debian family only; this reads each Linux host that has journald.'
       operationId: GetNodeLog
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
         - description: Only the entries of this systemd unit, such as nginx.service
           in: query
           name: unit
@@ -7143,15 +7242,6 @@ paths:
             type: string
           x-oapi-codegen-extra-tags:
             validate: omitempty,unit_name
-        - description: How many of the newest entries; 100 when it is not set
-          in: query
-          name: lines
-          schema:
-            maximum: 10000
-            minimum: 1
-            type: integer
-          x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=10000
         - description: Only the entries since this time, in any form that journalctl --since takes, such as 1 hour ago
           in: query
           name: since
@@ -7220,10 +7310,9 @@ paths:
         - doc: The newest entries
           input:
             hostname: web-01
-        - doc: The last entry of one unit at info or above
+        - doc: The entries of one unit at info or above
           input:
             hostname: web-01
-            lines: 1
             priority: info
             since: 1 hour ago
             unit: nginx.service
@@ -7234,6 +7323,24 @@ paths:
       operationId: GetNodeLogSource
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -7685,6 +7792,24 @@ paths:
       operationId: GetNodePackage
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -7938,6 +8063,24 @@ paths:
       operationId: GetNodePackageUpdates
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -8059,6 +8202,15 @@ paths:
       operationId: GetNodePending
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -8327,6 +8479,24 @@ paths:
       operationId: GetNodeProcess
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -8521,6 +8691,24 @@ paths:
       operationId: GetNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -8888,6 +9076,24 @@ paths:
       operationId: GetNodeService
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -9660,18 +9866,28 @@ paths:
       x-osapi-method: get
   /api/node/{hostname}/sysctl:
     get:
-      description: Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A prefix, such as net.ipv4, limits the list to that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
+      description: Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote.
       operationId: GetNodeSysctl
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - description: Only this parameter and the ones under it, such as net.ipv4
+        - description: Only the items whose key matches this pattern; * matches any text
           in: query
-          name: prefix
+          name: match
           schema:
-            pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
             type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,sysctl_key
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -9726,14 +9942,6 @@ paths:
         - doc: Every parameter, and which osapi manages
           input:
             hostname: web-01
-        - doc: One part of the tree
-          input:
-            hostname: web-01
-            prefix: net.ipv4
-        - doc: A managed parameter the kernel does not have right now
-          input:
-            hostname: web-01
-            prefix: net.bridge
       x-osapi-method: list
     post:
       description: 'Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, which refuse the parameters that make the kernel run a program as root, such as kernel.core_pattern. To set a kernel parameter is root equivalent. The API refuses a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. The file keeps the value that the kernel had before osapi first set the parameter, on a # Before: line. A delete puts that value back. It fails when sysctl -w fails, because the value is not set. A second run with the same value changes nothing and reports changed: false. If the kernel has a different value, for example after a failed apply, it applies the value again.'
@@ -10215,6 +10423,24 @@ paths:
       operationId: GetNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: Only the items whose name matches this pattern, such as nginx*
+          in: query
+          name: match
+          schema:
+            description: 'It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.'
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255,name_pattern
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
       responses:
         "200":
           content:
@@ -10727,6 +10953,15 @@ paths:
       operationId: GetNodeUserSshkey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: The most items for each host; 100 when it is not set
+          in: query
+          name: limit
+          schema:
+            maximum: 1000
+            minimum: 1
+            type: integer
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,min=1,max=1000
         - $ref: '#/components/parameters/UserSshkeyName'
       responses:
         "200":
@@ -14160,6 +14395,9 @@ components:
         subject:
           description: Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         warnings:
           description: The parts of the read that failed, when the host was read in part
           items:
@@ -14945,6 +15183,9 @@ components:
         summary:
           description: What docker says of its state, such as Up 2 minutes
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -15301,6 +15542,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         warnings:
           description: The parts of the read that failed, when the host was read in part
           items:
@@ -15588,6 +15832,9 @@ components:
         tag:
           description: Its tag, such as 3.20
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -16070,6 +16317,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         warnings:
           description: The parts of the read that failed, when the host was read in part
           items:
@@ -16324,6 +16574,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         warnings:
           description: The parts of the read that failed, when the host was read in part
           items:
@@ -16488,6 +16741,9 @@ components:
         timestamp:
           description: When journald recorded it, in RFC 3339
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         unit:
           description: The syslog identifier that wrote it
           type: string
@@ -16535,6 +16791,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -16882,6 +17141,9 @@ components:
           type: integer
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         version:
           description: The installed version
           type: string
@@ -16933,6 +17195,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -17064,6 +17329,9 @@ components:
         summary:
           description: What the change does
           type: string
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -17221,6 +17489,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         user:
           description: The user that runs it
           type: string
@@ -17409,6 +17680,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         user:
           description: The user its command runs as
           type: string
@@ -17636,6 +17910,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
       required:
         - hostname
         - status
@@ -17913,6 +18190,9 @@ components:
           type: boolean
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         value:
           description: Current runtime value
           type: string
@@ -18149,6 +18429,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         uid:
           description: Its numeric user ID
           type: integer
@@ -18490,6 +18773,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/RowStatus'
+        truncated:
+          description: 'True when the host had more items that match than the limit: give a match, or a larger limit.'
+          type: boolean
         type:
           description: The key type, such as ssh-ed25519
           type: string

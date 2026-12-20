@@ -11,10 +11,10 @@ controller's confirm.
 
 ## Methods
 
-| Method                            | Returns                                | Permission     | Description                                              |
-| --------------------------------- | -------------------------------------- | -------------- | -------------------------------------------------------- |
-| [`List(ctx, hostname)`](#list)    | `*Response[Collection[PendingEntry]]`  | `pending:read` | List the changes that wait for the controller's confirm. |
-| [`Get(ctx, hostname, job)`](#get) | `*Response[Collection[PendingDetail]]` | `pending:read` | Get a pending change, and what its rescue does.          |
+| Method                                 | Returns                                | Permission     | Description                                              |
+| -------------------------------------- | -------------------------------------- | -------------- | -------------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list) | `*Response[Collection[PendingEntry]]`  | `pending:read` | List the changes that wait for the controller's confirm. |
+| [`Get(ctx, hostname, job)`](#get)      | `*Response[Collection[PendingDetail]]` | `pending:read` | Get a pending change, and what its rescue does.          |
 
 ### List
 
@@ -22,6 +22,7 @@ controller's confirm.
 func (s *PendingService) List(
 	ctx context.Context,
 	hostname string,
+	params PendingListParams,
 ) (*Response[Collection[PendingEntry]], error)
 ```
 
@@ -41,7 +42,7 @@ The examples of the method's definition:
 No change waits, `go run pending.go list`:
 
 ```go
-resp, err := c.Pending.List(ctx, target)
+resp, err := c.Pending.List(ctx, target, client.PendingListParams{})
 ```
 
 ### Get
@@ -102,6 +103,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `SecondsLeft` | `int`       | Seconds until the rescue; 0 when it is due.                                                                                                                                                                                                                                                                                                                          |
 | `Status`      | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 | `Summary`     | `string`    | What the change does.                                                                                                                                                                                                                                                                                                                                                |
+| `Truncated`   | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 
 ### RowStatus
 

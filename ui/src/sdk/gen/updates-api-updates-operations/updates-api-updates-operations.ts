@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodePackageUpdatesParams,
   PackageUpdatesCollectionResponse,
   PackageUpdatesUpdateResponse
 } from '../schemas';
@@ -56,21 +57,30 @@ export type getNodePackageUpdatesResponseError = (getNodePackageUpdatesResponse4
 
 export type getNodePackageUpdatesResponse = (getNodePackageUpdatesResponseSuccess | getNodePackageUpdatesResponseError)
 
-export const getGetNodePackageUpdatesUrl = (hostname: string,) => {
+export const getGetNodePackageUpdatesUrl = (hostname: string,
+    params?: GetNodePackageUpdatesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package/updates`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package/updates?${stringifiedParams}` : `/api/node/${hostname}/package/updates`
 }
 
 /**
  * Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now.
  * @summary List the packages the index has newer versions of
  */
-export const getNodePackageUpdates = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageUpdatesResponse> => {
+export const getNodePackageUpdates = async (hostname: string,
+    params?: GetNodePackageUpdatesParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageUpdatesResponse> => {
 
-  return apiFetch<getNodePackageUpdatesResponse>(getGetNodePackageUpdatesUrl(hostname),
+  return apiFetch<getNodePackageUpdatesResponse>(getGetNodePackageUpdatesUrl(hostname,params),
   {
     ...options,
     method: 'GET'

@@ -6,11 +6,20 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // ImageService calls the API's Image group: the Docker images of the host.
 type ImageService struct {
 	client *Client
+}
+
+// ImageListParams are the parameters of ImageService.List that a request can
+// leave out.
+type ImageListParams struct {
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeImage: list the images of the host.
@@ -24,8 +33,13 @@ type ImageService struct {
 func (s *ImageService) List(
 	ctx context.Context,
 	hostname string,
+	params ImageListParams,
 ) (*Response[Collection[ImageEntry]], error) {
-	return send[Collection[ImageEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/image", nil, nil)
+	q := url.Values{}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[ImageEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/image", q, nil)
 }
 
 // ImagePullInput is the input of ImageService.Pull. A field of the path goes

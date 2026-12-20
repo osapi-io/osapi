@@ -21,8 +21,10 @@ var processListCmd = &cobra.Command{
 	Long:    "Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai, from /proc. A process that stops while the list is read is not in it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the processes of the host",
 	Use:   "list",
@@ -68,6 +70,8 @@ var processSignalCmd = &cobra.Command{
 func init() {
 	processListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = processListCmd.MarkFlagRequired("target")
+	processListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	processListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	processGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = processGetCmd.MarkFlagRequired("target")
 	processGetCmd.Flags().Int("pid", 0, "The process ID, such as 1234")

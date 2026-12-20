@@ -13,7 +13,7 @@ host.
 
 | Method                                    | Returns                                  | Permission        | Description                                         |
 | ----------------------------------------- | ---------------------------------------- | ----------------- | --------------------------------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | List the network interfaces of the host.            |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | List the network interfaces of the host.            |
 | [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | Get a network interface of the host.                |
 | [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Configure a network interface.                      |
 | [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Change the config osapi has of a network interface. |
@@ -25,6 +25,7 @@ host.
 func (s *InterfaceService) List(
 	ctx context.Context,
 	hostname string,
+	params InterfaceListParams,
 ) (*Response[Collection[InterfaceEntry]], error)
 ```
 
@@ -42,7 +43,7 @@ The examples of the method's definition:
 A Linux host, `go run interface.go list`:
 
 ```go
-resp, err := c.Interface.List(ctx, target)
+resp, err := c.Interface.List(ctx, target, client.InterfaceListParams{})
 ```
 
 ### Get
@@ -256,6 +257,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Primary`   | `bool`      | Whether it has the default route.                                                                                                                                                                                                                                                                                                                                    |
 | `State`     | `string`    | up or down.                                                                                                                                                                                                                                                                                                                                                          |
 | `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `Warnings`  | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
 
 ### InterfaceResult

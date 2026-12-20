@@ -33,20 +33,11 @@ func (s *CLIPublicTestSuite) TestCommands() {
 			},
 		},
 		{
-			name: "when the example \"One part of the tree\" is run",
-			args: []string{"node", "sysctl", "list", "--target", "server1", "--prefix", "net.ipv4"},
-			want: commandtest.Request{
-				Method: "GET",
-				Path:   "/api/node/server1/sysctl?prefix=net.ipv4",
-				Body:   "",
-			},
-		},
-		{
 			name: "when the example \"A managed parameter the kernel does not have right now\" is run",
-			args: []string{"node", "sysctl", "list", "--target", "server1", "--prefix", "net.bridge"},
+			args: []string{"node", "sysctl", "list", "--target", "server1"},
 			want: commandtest.Request{
 				Method: "GET",
-				Path:   "/api/node/server1/sysctl?prefix=net.bridge",
+				Path:   "/api/node/server1/sysctl",
 				Body:   "",
 			},
 		},
