@@ -361,10 +361,10 @@ func (s *SealPublicTestSuite) TestOne() {
 			recipient: recipient,
 			validateFunc: func(value string, from string, key string, err error) {
 				s.Require().NoError(err)
-				s.NotContains(value, "pw")
+				s.NotContains(value, "hunter2")
 				got, err := seal.OpenOne("join:m-1", value, from, key, own)
 				s.Require().NoError(err)
-				s.Equal("pw", got.Reveal())
+				s.Equal("hunter2", got.Reveal())
 				_, err = seal.OpenOne("join:m-2", value, from, key, own)
 				s.ErrorContains(err, "open the job key")
 			},
@@ -397,7 +397,7 @@ func (s *SealPublicTestSuite) TestOne() {
 				tt.setup()
 			}
 
-			value, from, key, err := seal.One("join:m-1", tt.recipient, secret.Value("pw"))
+			value, from, key, err := seal.One("join:m-1", tt.recipient, secret.Value("hunter2"))
 
 			tt.validateFunc(value, from, key, err)
 		})
