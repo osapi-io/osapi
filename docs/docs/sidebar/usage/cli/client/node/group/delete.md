@@ -2,9 +2,10 @@
 
 Remove a group.
 
-Removes the group with groupdel, in a privileged step that runs as root. The
-step refuses a group that gives root to its members. A group that the host does
-not have does not change and reports changed: false.
+Removes the group with groupdel, in a privileged step that runs as root. A group
+that gives root to its members is refused, and the step refuses a group with the
+ID 0. A group that the host does not have does not change and reports changed:
+false.
 
 ```bash
 osapi client node group delete [flags]
@@ -114,13 +115,13 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                                          | Flags                                      | Fails with   |
-| ------------------------------------------------------------- | ------------------------------------------ | ------------ |
-| A name that is an option                                      | `--name -r`                                | account_name |
-| A name longer than 32 characters                              | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
-| A group that gives root to its members                        | `--name sudo`                              | refuses      |
-| The group wheel, which gives root on the RHEL family and SUSE | `--name wheel`                             | refuses      |
-| A group with the ID 0                                         | `--name toor`                              | refuses      |
+| Call                                                          | Flags                                      | Fails with     |
+| ------------------------------------------------------------- | ------------------------------------------ | -------------- |
+| A name that is an option                                      | `--name -r`                                | account_name   |
+| A name longer than 32 characters                              | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max            |
+| A group that gives root to its members                        | `--name sudo`                              | not_root_group |
+| The group wheel, which gives root on the RHEL family and SUSE | `--name wheel`                             | not_root_group |
+| A group with the ID 0                                         | `--name toor`                              | refuses        |
 
 ## Permission
 

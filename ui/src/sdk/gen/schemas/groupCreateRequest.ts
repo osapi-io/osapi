@@ -12,7 +12,7 @@ export interface GroupCreateRequest {
      */
   gid?: number;
   /**
-     * The group to add, such as developers
+     * The group to add, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.
      * @maxLength 32
      * @pattern ^[a-z_][a-z0-9_-]*\$?$
      */

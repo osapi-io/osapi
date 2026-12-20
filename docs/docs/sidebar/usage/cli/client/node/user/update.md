@@ -5,9 +5,9 @@ Change a user.
 Changes what the input gives and the user does not have already, with usermod:
 its shell, its home, which usermod moves the files to, its groups, which replace
 the groups it has, and whether it is locked. A privileged step runs usermod as
-root, and refuses the user root, each user whose ID is 0, a group that gives
-root to its members and a home outside /home. The same values report changed:
-false. A user that the host does not have is not found.
+root, and refuses the user root, each user and group whose ID is 0 and a home
+outside /home. A group that gives root to its members is refused. The same
+values report changed: false. A user that the host does not have is not found.
 
 ```bash
 osapi client node user update [flags]
@@ -223,7 +223,7 @@ The command fails in these cases:
 | A lock that is not locked or unlocked  | `--name alice --lock maybe`                               | enum           |
 | The user root                          | `--name root --shell /bin/sh`                             | refuses        |
 | A user whose ID is 0                   | `--name toor --shell /bin/bash`                           | refuses        |
-| A group that gives root to its members | `--name alice --groups docker`                            | refuses        |
+| A group that gives root to its members | `--name alice --groups docker`                            | not_root_group |
 | A home outside /home                   | `--name alice --home /srv/alice`                          | does not match |
 
 ## Permission

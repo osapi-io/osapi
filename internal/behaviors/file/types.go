@@ -27,8 +27,8 @@ import "github.com/osapi-io/osapi/pkg/sdk/types"
 type UpdateInput struct {
 	ObjectName  string            `json:"object_name,omitempty"  validate:"required_without=Content,excluded_with=Content,omitempty,min=1,max=255"     doc:"The object of the object store, from osapi client file list; give it or content"`
 	Content     string            `json:"content,omitempty"      validate:"required_without=ObjectName,excluded_with=ObjectName,omitempty,max=1048576" doc:"The whole content of the file, at most 1 MiB, in place of an object; give it or object_name"                                                                    form:"text"`
-	Path        string            `json:"path"                   validate:"required,startswith=/,not_osapi_path"                                       doc:"Absolute path of the file on the host"                                                                                                                                      telemetry:"attr"`
-	Mode        string            `json:"mode,omitempty"         validate:"omitempty,file_mode"                                                        doc:"Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644"`
+	Path        string            `json:"path"                   validate:"required,clean_path,not_osapi_path"                                         doc:"Absolute path of the file on the host"                                                                                                                                      telemetry:"attr"`
+	Mode        string            `json:"mode,omitempty"         validate:"omitempty,file_mode,plain_mode"                                             doc:"Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644"`
 	Owner       string            `json:"owner,omitempty"        validate:"omitempty,account_name"                                                     doc:"User that owns the file; left as written when empty"`
 	Group       string            `json:"group,omitempty"        validate:"omitempty,account_name"                                                     doc:"Group that owns the file; left as written when empty"`
 	ContentType types.ContentType `json:"content_type,omitempty" validate:"omitempty,enum"                                                             doc:"How the object or the content is written: raw as it is, or template rendered with .Facts, .Vars and .Hostname; the object's own when empty, or raw for content"`
@@ -44,7 +44,7 @@ type UpdateResult struct {
 
 // DeleteInput names the file that delete removes.
 type DeleteInput struct {
-	Path string `json:"path" validate:"required,startswith=/,not_osapi_path" doc:"Absolute path of the file on the host" telemetry:"attr"`
+	Path string `json:"path" validate:"required,clean_path,not_osapi_path" doc:"Absolute path of the file on the host" telemetry:"attr"`
 }
 
 // DeleteResult is the file that delete removed.
@@ -55,7 +55,7 @@ type DeleteResult struct {
 
 // StatusInput names the file that status reads.
 type StatusInput struct {
-	Path string `json:"path" validate:"required,startswith=/" doc:"Absolute path of the file on the host"`
+	Path string `json:"path" validate:"required,clean_path" doc:"Absolute path of the file on the host"`
 }
 
 // The states of a deployed file.

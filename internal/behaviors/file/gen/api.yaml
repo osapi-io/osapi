@@ -47,11 +47,11 @@ components:
     FileDeleteRequest:
       properties:
         path:
-          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/,not_osapi_path
+            validate: required,clean_path,not_osapi_path
       required:
         - path
       type: object
@@ -148,10 +148,10 @@ components:
             validate: omitempty,account_name
         mode:
           description: Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644
-          pattern: ^[0-7]{3,4}$
+          pattern: ^0?[0-7]{3}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,file_mode
+            validate: omitempty,file_mode,plain_mode
         object_name:
           description: The object of the object store, from osapi client file list; give it or content
           maxLength: 255
@@ -166,11 +166,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/,not_osapi_path
+            validate: required,clean_path,not_osapi_path
         vars:
           additionalProperties:
             pattern: ^[^\r\n]*$
@@ -320,10 +320,11 @@ paths:
           name: path
           required: true
           schema:
+            description: 'It is absolute and clean: no . or .. part, no // and no / at its end.'
             pattern: ^/
             type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       responses:
         "200":
           content:
@@ -381,7 +382,7 @@ paths:
             path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'

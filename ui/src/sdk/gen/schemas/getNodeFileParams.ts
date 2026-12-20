@@ -7,7 +7,7 @@
 
 export type GetNodeFileParams = {
   /**
-   * Absolute path of the file on the host
+   * It is absolute and clean: no . or .. part, no // and no / at its end.
    * @pattern ^/
    */
   path: string;

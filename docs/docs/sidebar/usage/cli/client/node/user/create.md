@@ -4,13 +4,13 @@ Add a user.
 
 Adds the user with useradd, with its home directory unless no_home is set, and
 sets its password with chpasswd when one is given, in a privileged step that
-runs as root. The step refuses the user root, a group that gives root to its
-members, such as sudo, wheel or docker, the ID 0 and a home outside /home. The
-controller hashes the password, so the job and NATS have only the hash. A user
-that the host has already does not change and reports changed: false. When
-chpasswd fails, the user is removed again with userdel, so a second run adds it
-with its password. Its home directory goes with it only when useradd made it, so
-a home that was there before stays.
+runs as root. A group that gives root to its members, such as sudo, wheel or
+docker, is refused, and the step refuses the user root, the ID 0, the ID of such
+a group and a home outside /home. The controller hashes the password, so the job
+and NATS have only the hash. A user that the host has already does not change
+and reports changed: false. When chpasswd fails, the user is removed again with
+userdel, so a second run adds it with its password. Its home directory goes with
+it only when useradd made it, so a home that was there before stays.
 
 ```bash
 osapi client node user create [flags]
@@ -320,7 +320,7 @@ The command fails in these cases:
 | A password with a line break                     | `--name osapitest --password -`                               | no_linebreak   |
 | A hash that is not a crypt hash                  | `--name osapitest`                                            | crypt hash     |
 | A name of a group that gives root                | `--name docker`                                               | refuses        |
-| A group that gives root to its members           | `--name osapitest --groups sudo`                              | refuses        |
+| A group that gives root to its members           | `--name osapitest --groups sudo`                              | not_root_group |
 | A group whose ID is 0                            | `--name osapitest --groups toor`                              | refuses        |
 | The ID of a group that gives root to its members | `--name osapitest --gid 27`                                   | refuses        |
 | A home outside /home                             | `--name osapitest --home /srv/osapitest`                      | does not match |

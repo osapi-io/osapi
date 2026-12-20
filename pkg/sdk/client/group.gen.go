@@ -37,7 +37,9 @@ type GroupCreateInput struct {
 	// Its numeric group ID; the system assigns one when it is 0.
 	GID int `json:"gid,omitempty"`
 
-	// The group to add, such as developers.
+	// The group to add, such as developers. It is not a group that gives root to
+	// its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin,
+	// incus, incus-admin, microk8s.
 	Name string `json:"name"`
 
 	// Add it as a system group, with an ID from the system range.
@@ -47,10 +49,10 @@ type GroupCreateInput struct {
 // Create is the operation PostNodeGroup: add a group.
 //
 // Adds the group with groupadd, with the ID when one is given, in a privileged
-// step that runs as root. The step refuses a group that gives root to its
-// members, such as sudo, wheel or docker, and the ID 0 or the ID of such a
-// group. A group that the host has already does not change and reports
-// changed: false, whatever its ID.
+// step that runs as root. A group that gives root to its members, such as
+// sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID
+// of such a group. A group that the host has already does not change and
+// reports changed: false, whatever its ID.
 //
 // It sends POST /api/node/{hostname}/group, and needs the permission
 // group:write.
@@ -80,7 +82,7 @@ func (s *GroupService) Get(
 // GroupUpdateInput is the input of GroupService.Update. A field of the path
 // goes in the path, and each other field in the body.
 type GroupUpdateInput struct {
-	// The name of the path: the group to remove, such as developers.
+	// The name of the path: the group, such as developers.
 	Name string `json:"-"`
 
 	// Its members, which replace the members it has; none when empty.
@@ -90,10 +92,11 @@ type GroupUpdateInput struct {
 // Update is the operation PutNodeGroup: set the members of a group.
 //
 // Sets the members with gpasswd -M, in place of the members that the group
-// has, in a privileged step that runs as root. The step refuses a group that
-// gives root to its members, and a member with the name of such a group. The
-// same members, in any order, do not change it and report changed: false. A
-// group that the host does not have is not found.
+// has, in a privileged step that runs as root. A group that gives root to its
+// members is refused, and the step refuses a group with the ID 0 and a member
+// with the name of a group that gives root. The same members, in any order, do
+// not change it and report changed: false. A group that the host does not have
+// is not found.
 //
 // It sends PUT /api/node/{hostname}/group/{name}, and needs the permission
 // group:write.
@@ -107,9 +110,10 @@ func (s *GroupService) Update(
 
 // Delete is the operation DeleteNodeGroup: remove a group.
 //
-// Removes the group with groupdel, in a privileged step that runs as root. The
-// step refuses a group that gives root to its members. A group that the host
-// does not have does not change and reports changed: false.
+// Removes the group with groupdel, in a privileged step that runs as root. A
+// group that gives root to its members is refused, and the step refuses a
+// group with the ID 0. A group that the host does not have does not change and
+// reports changed: false.
 //
 // It sends DELETE /api/node/{hostname}/group/{name}, and needs the permission
 // group:write.

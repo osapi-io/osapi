@@ -30,20 +30,20 @@ type GetInput struct {
 
 // CreateInput is the group to add.
 type CreateInput struct {
-	Name   string `json:"name"             validate:"required,max=32,account_name" doc:"The group to add, such as developers"                       telemetry:"attr"`
-	GID    int    `json:"gid,omitempty"    validate:"omitempty,min=0"              doc:"Its numeric group ID; the system assigns one when it is 0"`
-	System bool   `json:"system,omitempty" validate:"omitempty"                    doc:"Add it as a system group, with an ID from the system range"`
+	Name   string `json:"name"             validate:"required,max=32,account_name,not_root_group" doc:"The group to add, such as developers"                       telemetry:"attr"`
+	GID    int    `json:"gid,omitempty"    validate:"omitempty,min=0"                             doc:"Its numeric group ID; the system assigns one when it is 0"`
+	System bool   `json:"system,omitempty" validate:"omitempty"                                   doc:"Add it as a system group, with an ID from the system range"`
 }
 
 // UpdateInput sets the members of a group.
 type UpdateInput struct {
-	Name    string   `json:"name"              validate:"required,max=32,account_name"       doc:"The group, such as developers"`
-	Members []string `json:"members,omitempty" validate:"omitempty,dive,max=32,account_name" doc:"Its members, which replace the members it has; none when empty"`
+	Name    string   `json:"name"              validate:"required,max=32,account_name,not_root_group" doc:"The group, such as developers"`
+	Members []string `json:"members,omitempty" validate:"omitempty,dive,max=32,account_name"          doc:"Its members, which replace the members it has; none when empty"`
 }
 
 // DeleteInput names the group to remove.
 type DeleteInput struct {
-	Name string `json:"name" validate:"required,max=32,account_name" doc:"The group to remove, such as developers"`
+	Name string `json:"name" validate:"required,max=32,account_name,not_root_group" doc:"The group to remove, such as developers"`
 }
 
 // Account is a group of the host.

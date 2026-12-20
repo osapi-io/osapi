@@ -59,10 +59,10 @@ func (s *GroupService) Create(
 Add a group.
 
 Adds the group with groupadd, with the ID when one is given, in a privileged
-step that runs as root. The step refuses a group that gives root to its members,
-such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group
-that the host has already does not change and reports changed: false, whatever
-its ID.
+step that runs as root. A group that gives root to its members, such as sudo,
+wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a
+group. A group that the host has already does not change and reports changed:
+false, whatever its ID.
 
 It sends `POST /api/node/{hostname}/group`, and needs the permission
 `group:write`.
@@ -124,10 +124,10 @@ func (s *GroupService) Update(
 Set the members of a group.
 
 Sets the members with gpasswd -M, in place of the members that the group has, in
-a privileged step that runs as root. The step refuses a group that gives root to
-its members, and a member with the name of such a group. The same members, in
-any order, do not change it and report changed: false. A group that the host
-does not have is not found.
+a privileged step that runs as root. A group that gives root to its members is
+refused, and the step refuses a group with the ID 0 and a member with the name
+of a group that gives root. The same members, in any order, do not change it and
+report changed: false. A group that the host does not have is not found.
 
 It sends `PUT /api/node/{hostname}/group/{name}`, and needs the permission
 `group:write`.
@@ -155,9 +155,10 @@ func (s *GroupService) Delete(
 
 Remove a group.
 
-Removes the group with groupdel, in a privileged step that runs as root. The
-step refuses a group that gives root to its members. A group that the host does
-not have does not change and reports changed: false.
+Removes the group with groupdel, in a privileged step that runs as root. A group
+that gives root to its members is refused, and the step refuses a group with the
+ID 0. A group that the host does not have does not change and reports changed:
+false.
 
 It sends `DELETE /api/node/{hostname}/group/{name}`, and needs the permission
 `group:write`.
@@ -188,11 +189,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### GroupCreateInput
 
-| Field    | Type     | Description                                                 |
-| -------- | -------- | ----------------------------------------------------------- |
-| `GID`    | `int`    | Its numeric group ID; the system assigns one when it is 0.  |
-| `Name`   | `string` | The group to add, such as developers.                       |
-| `System` | `bool`   | Add it as a system group, with an ID from the system range. |
+| Field    | Type     | Description                                                                                                                                                                         |
+| -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GID`    | `int`    | Its numeric group ID; the system assigns one when it is 0.                                                                                                                          |
+| `Name`   | `string` | The group to add, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s. |
+| `System` | `bool`   | Add it as a system group, with an ID from the system range.                                                                                                                         |
 
 ### GroupResult
 
@@ -208,7 +209,7 @@ The fields of each type are the properties of its schema in the API's spec.
 
 | Field     | Type       | Description                                                     |
 | --------- | ---------- | --------------------------------------------------------------- |
-| `Name`    | `string`   | The name of the path. The group to remove, such as developers.  |
+| `Name`    | `string`   | The name of the path. The group, such as developers.            |
 | `Members` | `[]string` | Its members, which replace the members it has; none when empty. |
 
 ### RowStatus

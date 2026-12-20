@@ -5317,10 +5317,11 @@ paths:
           name: path
           required: true
           schema:
+            description: 'It is absolute and clean: no . or .. part, no // and no / at its end.'
             pattern: ^/
             type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/
+            validate: required,clean_path
       responses:
         "200":
           content:
@@ -5378,7 +5379,7 @@ paths:
             path: /etc/osapi-file-example.conf
       x-osapi-method: get
     put:
-      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
+      description: 'Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.'
       operationId: PutNodeFile
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5521,7 +5522,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.'
+      description: 'Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.'
       operationId: PostNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -5595,11 +5596,11 @@ paths:
       x-osapi-method: create
   /api/node/{hostname}/group/{name}:
     delete:
-      description: 'Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false.'
+      description: 'Removes the group with groupdel, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0. A group that the host does not have does not change and reports changed: false.'
       operationId: DeleteNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/GroupName'
+        - $ref: '#/components/parameters/GroupDeleteName'
       responses:
         "200":
           content:
@@ -5661,7 +5662,7 @@ paths:
       operationId: GetNodeGroupByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/GroupName'
+        - $ref: '#/components/parameters/GroupGetName'
       responses:
         "200":
           content:
@@ -5719,11 +5720,11 @@ paths:
             name: developers
       x-osapi-method: get
     put:
-      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.'
+      description: 'Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0 and a member with the name of a group that gives root. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.'
       operationId: PutNodeGroup
       parameters:
         - $ref: '#/components/parameters/Hostname'
-        - $ref: '#/components/parameters/GroupName'
+        - $ref: '#/components/parameters/GroupUpdateName'
       requestBody:
         content:
           application/json:
@@ -10192,7 +10193,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Adds the user with useradd, with its home directory unless no_home is set, and sets its password with chpasswd when one is given, in a privileged step that runs as root. The step refuses the user root, a group that gives root to its members, such as sudo, wheel or docker, the ID 0 and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays.'
+      description: 'Adds the user with useradd, with its home directory unless no_home is set, and sets its password with chpasswd when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the user root, the ID 0, the ID of such a group and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays.'
       operationId: PostNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -10407,7 +10408,7 @@ paths:
             name: alice
       x-osapi-method: get
     put:
-      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user whose ID is 0, a group that gives root to its members and a home outside /home. The same values report changed: false. A user that the host does not have is not found.'
+      description: 'Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user and group whose ID is 0 and a home outside /home. A group that gives root to its members is refused. The same values report changed: false. A user that the host does not have is not found.'
       operationId: PutNodeUser
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -15022,11 +15023,11 @@ components:
     FileDeleteRequest:
       properties:
         path:
-          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/,not_osapi_path
+            validate: required,clean_path,not_osapi_path
       required:
         - path
       type: object
@@ -15123,10 +15124,10 @@ components:
             validate: omitempty,account_name
         mode:
           description: Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644
-          pattern: ^[0-7]{3,4}$
+          pattern: ^0?[0-7]{3}$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,file_mode
+            validate: omitempty,file_mode,plain_mode
         object_name:
           description: The object of the object store, from osapi client file list; give it or content
           maxLength: 255
@@ -15141,11 +15142,11 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,account_name
         path:
-          description: 'Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
+          description: 'Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.'
           pattern: ^/
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,startswith=/,not_osapi_path
+            validate: required,clean_path,not_osapi_path
         vars:
           additionalProperties:
             pattern: ^[^\r\n]*$
@@ -15251,12 +15252,12 @@ components:
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=0
         name:
-          description: The group to add, such as developers
+          description: 'The group to add, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.'
           maxLength: 32
           pattern: ^[a-z_][a-z0-9_-]*\$?$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=32,account_name
+            validate: required,max=32,account_name,not_root_group
         system:
           description: Add it as a system group, with an ID from the system range
           type: boolean
@@ -18132,12 +18133,13 @@ components:
         groups:
           description: The groups it is a member of, besides its primary group
           items:
+            description: 'It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.'
             maxLength: 32
             pattern: ^[a-z_][a-z0-9_-]*\$?$
             type: string
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,dive,max=32,account_name
+            validate: omitempty,dive,max=32,account_name,not_root_group
         home:
           description: Its home directory; /home/<name> when empty
           pattern: ^[^\r\n]*$
@@ -18258,12 +18260,13 @@ components:
         groups:
           description: The groups it is a member of, which replace the groups it has
           items:
+            description: 'It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.'
             maxLength: 32
             pattern: ^[a-z_][a-z0-9_-]*\$?$
             type: string
           type: array
           x-oapi-codegen-extra-tags:
-            validate: omitempty,dive,max=32,account_name
+            validate: omitempty,dive,max=32,account_name,not_root_group
         home:
           description: Its home directory, which usermod moves the files to
           pattern: ^[^\r\n]*$
@@ -18532,8 +18535,20 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,container_id,max=255
-    GroupName:
+    GroupDeleteName:
       description: The group to remove, such as developers
+      in: path
+      name: name
+      required: true
+      schema:
+        description: 'It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.'
+        maxLength: 32
+        pattern: ^[a-z_][a-z0-9_-]*\$?$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=32,account_name,not_root_group
+    GroupGetName:
+      description: The group, such as developers
       in: path
       name: name
       required: true
@@ -18543,6 +18558,18 @@ components:
         type: string
       x-oapi-codegen-extra-tags:
         validate: required,max=32,account_name
+    GroupUpdateName:
+      description: The group, such as developers
+      in: path
+      name: name
+      required: true
+      schema:
+        description: 'It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.'
+        maxLength: 32
+        pattern: ^[a-z_][a-z0-9_-]*\$?$
+        type: string
+      x-oapi-codegen-extra-tags:
+        validate: required,max=32,account_name,not_root_group
     ImageImage:
       description: The image, by its reference or its ID
       in: path

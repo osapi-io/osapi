@@ -3,10 +3,10 @@
 Add a group.
 
 Adds the group with groupadd, with the ID when one is given, in a privileged
-step that runs as root. The step refuses a group that gives root to its members,
-such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group
-that the host has already does not change and reports changed: false, whatever
-its ID.
+step that runs as root. A group that gives root to its members, such as sudo,
+wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a
+group. A group that the host has already does not change and reports changed:
+false, whatever its ID.
 
 ```bash
 osapi client node group create [flags]
@@ -162,13 +162,13 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                             | Flags                                      | Fails with   |
-| ------------------------------------------------ | ------------------------------------------ | ------------ |
-| A name that is an option                         | `--name -r`                                | account_name |
-| A name longer than 32 characters                 | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
-| A negative ID                                    | `--name osapitest --gid -1`                | min          |
-| A group that gives root to its members           | `--name docker`                            | refuses      |
-| The ID of a group that gives root to its members | `--name osapitest --gid 27`                | refuses      |
+| Call                                             | Flags                                      | Fails with     |
+| ------------------------------------------------ | ------------------------------------------ | -------------- |
+| A name that is an option                         | `--name -r`                                | account_name   |
+| A name longer than 32 characters                 | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max            |
+| A negative ID                                    | `--name osapitest --gid -1`                | min            |
+| A group that gives root to its members           | `--name docker`                            | not_root_group |
+| The ID of a group that gives root to its members | `--name osapitest --gid 27`                | refuses        |
 
 ## Permission
 

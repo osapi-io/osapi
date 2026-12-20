@@ -17,9 +17,11 @@ Each change runs as root, in a privileged step of the root broker. The step
 builds the command line from the typed input and checks it again as root. It
 refuses the user `root`, each user and group with the ID 0, and each group that
 gives root to its members, such as `sudo`, `wheel`, `docker` or `shadow`, as a
-name and as a group that a user joins. The agent cannot read `/etc/shadow`, so a
-read step gets the lock state of each user, and nothing else. These behaviors
-are root equivalent: a user tool can change who can log in.
+name and as a group that a user joins. The controller refuses such a name of a
+group too, with **400 Bad Request**, before it makes a job. The agent cannot
+read `/etc/shadow`, so a read step gets the lock state of each user, and nothing
+else. These behaviors are root equivalent: a user tool can change who can log
+in.
 
 ### Users
 
