@@ -43,7 +43,9 @@ type ScheduleCreateInput struct {
 	// osapi-backup.timer.
 	Name string `json:"name"`
 
-	// The object that holds the command, from osapi client file upload.
+	// The object that holds the command, from osapi client file upload. The object
+	// exists, and a raw one is one command line that starts with an absolute path,
+	// with no \ and no ; word.
 	Object string `json:"object"`
 
 	// A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or
@@ -68,7 +70,8 @@ type ScheduleCreateInput struct {
 // timer. The first word of the command is an absolute path, and systemd runs
 // the command with no shell: a command that needs one starts with /bin/sh -c.
 // Each % and $ is written twice, so systemd runs the characters. A ; word, a \
-// and a quote with no end are refused. An object of content type template, or
+// and a quote with no end are refused, by the controller for a raw object and
+// by the host for a template. An object of content type template, or
 // content_type template, is rendered with the agent's facts and the vars. A
 // unit that has the content does not change. A unit that osapi did not deploy,
 // or that the service behavior deployed, is refused. A schedule runs as its
@@ -110,7 +113,9 @@ type ScheduleUpdateInput struct {
 	// template renders it with Go text/template and the agent's facts.
 	ContentType types.ContentType `json:"content_type,omitzero"`
 
-	// The object of the command; the schedule's own when empty.
+	// The object of the command; the schedule's own when empty. The object exists,
+	// and a raw one is one command line that starts with an absolute path, with no
+	// \ and no ; word.
 	Object string `json:"object,omitempty"`
 
 	// A new calendar; the schedule's own when empty.

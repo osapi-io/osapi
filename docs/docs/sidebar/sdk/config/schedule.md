@@ -65,11 +65,12 @@ and at the next boot for a time that the host missed. Then it enables and starts
 the timer. The first word of the command is an absolute path, and systemd runs
 the command with no shell: a command that needs one starts with /bin/sh -c. Each
 % and $ is written twice, so systemd runs the characters. A ; word, a \ and a
-quote with no end are refused. An object of content type template, or
-content_type template, is rendered with the agent's facts and the vars. A unit
-that has the content does not change. A unit that osapi did not deploy, or that
-the service behavior deployed, is refused. A schedule runs as its user, root
-included, so only admin can deploy one.
+quote with no end are refused, by the controller for a raw object and by the
+host for a template. An object of content type template, or content_type
+template, is rendered with the agent's facts and the vars. A unit that has the
+content does not change. A unit that osapi did not deploy, or that the service
+behavior deployed, is refused. A schedule runs as its user, root included, so
+only admin can deploy one.
 
 It sends `POST /api/node/{hostname}/schedule`, and needs the permission
 `schedule:write`.
@@ -265,14 +266,14 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### ScheduleCreateInput
 
-| Field         | Type                | Description                                                                                                                                   |
-| ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
-| `Name`        | `string`            | The schedule, and the name of its units, such as backup for osapi-backup.timer.                                                               |
-| `Object`      | `string`            | The object that holds the command, from osapi client file upload.                                                                             |
-| `Schedule`    | `string`            | A calendar of systemd OnCalendar=, such as _-_-* 02:00:00, Mon..Fri 08:00 or daily.                                                           |
-| `User`        | `string`            | The user the command runs as; root when empty.                                                                                                |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                    |
+| Field         | Type                | Description                                                                                                                                                                        |
+| ------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts.                                      |
+| `Name`        | `string`            | The schedule, and the name of its units, such as backup for osapi-backup.timer.                                                                                                    |
+| `Object`      | `string`            | The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word. |
+| `Schedule`    | `string`            | A calendar of systemd OnCalendar=, such as _-_-* 02:00:00, Mon..Fri 08:00 or daily.                                                                                                |
+| `User`        | `string`            | The user the command runs as; root when empty.                                                                                                                                     |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                                                         |
 
 ### ScheduleEntry
 
@@ -298,14 +299,14 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### ScheduleUpdateInput
 
-| Field         | Type                | Description                                                                                                                                   |
-| ------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Name`        | `string`            | The name of the path. The schedule, such as backup.                                                                                           |
-| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts. |
-| `Object`      | `string`            | The object of the command; the schedule's own when empty.                                                                                     |
-| `Schedule`    | `string`            | A new calendar; the schedule's own when empty.                                                                                                |
-| `User`        | `string`            | The user the command runs as; the schedule's own when empty.                                                                                  |
-| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                    |
+| Field         | Type                | Description                                                                                                                                                                |
+| ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Name`        | `string`            | The name of the path. The schedule, such as backup.                                                                                                                        |
+| `ContentType` | `ContentType`       | ContentType is how a deploy treats a file: raw writes its bytes as they are; template renders it with Go text/template and the agent's facts.                              |
+| `Object`      | `string`            | The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word. |
+| `Schedule`    | `string`            | A new calendar; the schedule's own when empty.                                                                                                                             |
+| `User`        | `string`            | The user the command runs as; the schedule's own when empty.                                                                                                               |
+| `Vars`        | `map[string]string` | The vars of a template, as key=value; a key or a value has no line breaks.                                                                                                 |
 
 ## Example
 

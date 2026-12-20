@@ -27,7 +27,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/go-playground/validator/v10"
@@ -35,13 +37,19 @@ import (
 	"github.com/osapi-io/gohai/pkg/gohai/family"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
+	"github.com/osapi-io/osapi/internal/behaviors/schedule"
+	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // readBuildInfo reads the build info of a Go binary. A test replaces it.
 var readBuildInfo = buildinfo.Read
+
+// maxCommand is the size of the longest line that systemd reads from a unit.
+const maxCommand = 1 << 20
 
 // lookups checks the input of a request against what the controller knows: the
 // objects of the Object Store, and the components and the agents of the
@@ -72,6 +80,7 @@ func registerLookups(
 	registerLookup(log, validation.RuleIdleComponents, l.idleComponents)
 	if bucket != "" {
 		registerLookup(log, validation.RuleInstallObject, l.installObject)
+		registerLookup(log, validation.RuleScheduleCommand, l.scheduleCommand)
 	}
 }
 
@@ -180,11 +189,49 @@ func (l *lookups) installHosts(
 	}), nil
 }
 
+// scheduleCommand says why systemd cannot run the object of fl as the command
+// of a schedule. The host checks a template, which it renders with its facts.
+func (l *lookups) scheduleCommand(
+	ctx context.Context,
+	_ string,
+	fl validator.FieldLevel,
+) (string, error) {
+	name := fl.Field().String()
+	info, err := l.nc.ObjectInfo(ctx, l.bucket, name)
+	if errors.Is(err, jetstream.ErrObjectNotFound) {
+		return noObject(name), nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("info of the object %s: %w", name, err)
+	}
+	contentType := types.ContentType(
+		reflect.Indirect(fl.Parent()).FieldByName("ContentType").String())
+	if contentType == "" {
+		contentType = types.ContentType(info.Headers.Get(fileEndpoint.ContentTypeHeader))
+	}
+	if contentType == types.ContentTemplate {
+		return "", nil
+	}
+	if info.Size > maxCommand {
+		return fmt.Sprintf("the object %s has %d bytes, and a command has at most %d",
+			name, info.Size, maxCommand), nil
+	}
+	data, err := l.nc.ObjectGetBytes(ctx, l.bucket, name)
+	if err != nil {
+		return "", fmt.Errorf("read the object %s: %w", name, err)
+	}
+	if err := schedule.CheckCommand(strings.TrimSpace(string(data))); err != nil {
+		return fmt.Sprintf("the object %s: %s", name, err), nil
+	}
+
+	return "", nil
+}
+
 // noObject is the refusal of an object that the Object Store does not have.
 func noObject(
 	name string,
 ) string {
-	return fmt.Sprintf("the object %s does not exist: osapi client file upload stores one", name)
+	return fmt.Sprintf("the object %s was not found: osapi client file upload stores one", name)
 }
 
 // build is the build of the object name. It reads the content one time for each

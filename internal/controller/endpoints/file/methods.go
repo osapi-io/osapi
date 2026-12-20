@@ -47,9 +47,9 @@ const (
 	sourceOsapi = "osapi"
 )
 
-// contentTypeHeader is the header of an object that holds how a deploy
+// ContentTypeHeader is the header of an object that holds how a deploy
 // treats it.
-const contentTypeHeader = "Osapi-Content-Type"
+const ContentTypeHeader = "Osapi-Content-Type"
 
 // List is each stored file.
 func List(
@@ -327,7 +327,7 @@ func (w write) store(
 ) error {
 	meta := jetstream.ObjectMeta{
 		Name:    w.name,
-		Headers: nats.Header{contentTypeHeader: []string{string(w.kind())}},
+		Headers: nats.Header{ContentTypeHeader: []string{string(w.kind())}},
 	}
 	if _, err := objects.Put(ctx, meta, bytes.NewReader(w.data)); err != nil {
 		return endpoint.Internal("failed to store file", err)
@@ -368,7 +368,7 @@ func contentType(
 		return ""
 	}
 
-	return types.ContentType(info.Headers.Get(contentTypeHeader))
+	return types.ContentType(info.Headers.Get(ContentTypeHeader))
 }
 
 // nameHosts gives each stale deploy, whose Hostname is the machine ID of

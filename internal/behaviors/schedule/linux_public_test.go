@@ -348,7 +348,7 @@ func (s *LinuxPublicTestSuite) TestCheckCommand() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			err := schedule.ExportCheckCommand(tc.line)
+			err := schedule.CheckCommand(tc.line)
 
 			if tc.wantErr == "" {
 				s.NoError(err)

@@ -312,7 +312,7 @@ func (d *linux) command(
 		}
 	}
 	line := strings.TrimSpace(content)
-	if err := checkCommand(line); err != nil {
+	if err := CheckCommand(line); err != nil {
 		return "", err
 	}
 	line = strings.ReplaceAll(line, "%", "%%")
@@ -320,12 +320,13 @@ func (d *linux) command(
 	return strings.ReplaceAll(line, "$", "$$"), nil
 }
 
-// checkCommand refuses a command that ExecStart= would not run as one
+// CheckCommand refuses a command that ExecStart= would not run as one
 // program: more than one line, a first word that is not an absolute path,
 // which a prefix of systemd such as - or + is not, a word that is only ;,
 // which starts a second command, a \, and a quote with no end, which
-// systemd does not load.
-func checkCommand(
+// systemd does not load. The controller checks a raw object with it before
+// the job.
+func CheckCommand(
 	line string,
 ) error {
 	invalid := func(why string) error {

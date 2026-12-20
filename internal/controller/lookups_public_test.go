@@ -31,18 +31,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	installgen "github.com/osapi-io/osapi/internal/behaviors/install/gen"
+	"github.com/osapi-io/osapi/internal/behaviors/schedule"
 	"github.com/osapi-io/osapi/internal/controller"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/validation"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 type LookupsPublicTestSuite struct {
@@ -71,6 +74,7 @@ func (s *LookupsPublicTestSuite) SetupSubTest() {
 func (s *LookupsPublicTestSuite) TearDownSubTest() {
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
 	validation.RegisterLookup(validation.RuleIdleComponents, nil)
+	validation.RegisterLookup(validation.RuleScheduleCommand, nil)
 	controller.ResetReadBuildInfo()
 }
 
@@ -168,7 +172,7 @@ func (s *LookupsPublicTestSuite) TestInstallObject() {
 			name:    "when the object does not exist, it is refused",
 			target:  "m-1",
 			infoErr: jetstream.ErrObjectNotFound,
-			want: "object: the object osapi-1.1.0 does not exist: osapi client file upload stores " +
+			want: "object: the object osapi-1.1.0 was not found: osapi client file upload stores " +
 				"one (rule install_object)",
 		},
 		{
@@ -322,6 +326,98 @@ func (s *LookupsPublicTestSuite) TestIdleComponents() {
 			}
 			s.Equal(tc.want, got)
 			s.Equal(tc.want == "", ok)
+		})
+	}
+}
+
+// TestScheduleCommand checks the input of a schedule create whose object is
+// backup.cmd.
+func (s *LookupsPublicTestSuite) TestScheduleCommand() {
+	const unread = "object: the controller could not read the object: try again " +
+		"(rule schedule_command)"
+	tests := []struct {
+		name string
+		// given is the content type of the input, and stored the one of the
+		// object.
+		given   types.ContentType
+		stored  types.ContentType
+		content string
+		size    uint64
+		infoErr error
+		readErr error
+		want    string
+	}{
+		{
+			name:    "when the object is one command, the input is valid",
+			content: "/bin/backup --full\n",
+			size:    1 << 20,
+		},
+		{
+			name:    "when the object is larger than a command, it is refused",
+			content: "/bin/backup --full\n",
+			size:    1<<20 + 1,
+			want: "object: the object backup.cmd has 1048577 bytes, and a command has at most " +
+				"1048576 (rule schedule_command)",
+		},
+		{
+			name:   "when the object is stored as a template, the host checks it",
+			stored: types.ContentTemplate, content: "{{ .Vars.command }}\n",
+		},
+		{
+			name:  "when the input makes the object a template, the host checks it",
+			given: types.ContentTemplate, content: "{{ .Vars.command }}\n",
+		},
+		{
+			name:    "when the input makes a stored template raw, its command is checked",
+			given:   types.ContentRaw,
+			stored:  types.ContentTemplate,
+			content: "{{ .Vars.command }}\n",
+			want: "object: the object backup.cmd: the command of a schedule starts with an absolute " +
+				"path: invalid input (rule schedule_command)",
+		},
+		{
+			name:    "when the object is two lines, it is refused",
+			content: "/bin/a\n/bin/b\n",
+			want: "object: the object backup.cmd: the command of a schedule is one command line: " +
+				"invalid input (rule schedule_command)",
+		},
+		{
+			name:    "when the object does not exist, it is refused",
+			infoErr: jetstream.ErrObjectNotFound,
+			want: "object: the object backup.cmd was not found: osapi client file upload stores " +
+				"one (rule schedule_command)",
+		},
+		{
+			name:    "when the info of the object does not read, it is refused",
+			infoErr: errBoom, want: unread,
+		},
+		{name: "when the object does not read, it is refused", readErr: errBoom, want: unread},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			info := &jetstream.ObjectInfo{Size: tc.size}
+			if tc.stored != "" {
+				info.Headers = nats.Header{
+					"Osapi-Content-Type": []string{string(tc.stored)},
+				}
+			}
+			s.nc.EXPECT().ObjectInfo(gomock.Any(), "objects", "backup.cmd").
+				Return(info, tc.infoErr).AnyTimes()
+			s.nc.EXPECT().ObjectGetBytes(gomock.Any(), "objects", "backup.cmd").
+				Return([]byte(tc.content), tc.readErr).AnyTimes()
+
+			for _, in := range []any{
+				schedule.CreateInput{
+					Name: "backup", Object: "backup.cmd", Schedule: "daily", ContentType: tc.given,
+				},
+				schedule.UpdateInput{Name: "backup", Object: "backup.cmd", ContentType: tc.given},
+			} {
+				got, ok := validation.Struct(context.Background(), in)
+
+				s.Equal(tc.want, got)
+				s.Equal(tc.want == "", ok)
+			}
 		})
 	}
 }

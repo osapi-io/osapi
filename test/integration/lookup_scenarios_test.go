@@ -26,7 +26,7 @@ import "strings"
 // with what it knows. No .Fails of a definition has one: the same input is
 // valid on another controller.
 func lookupScenarios() []scenario {
-	object := "osapi-int-lookup-{stamp}"
+	object, command := "osapi-int-lookup-{stamp}", "osapi-int-lookup-{stamp}.cmd"
 
 	return []scenario{
 		{
@@ -56,6 +56,34 @@ func lookupScenarios() []scenario {
 			cleanup: []step{{
 				name: "delete the object",
 				cli:  []string{"client", "file", "delete", "--name", object, "--json"},
+			}},
+		},
+		{
+			name: "a command of two lines is refused for a schedule", writeOp: "FILE",
+			steps: []step{
+				{
+					name:  "store two commands",
+					stdin: "/bin/true\n/bin/false\n",
+					cli: []string{
+						"client",
+						"file",
+						"upload",
+						"--name",
+						command,
+						"--file",
+						"/dev/stdin",
+						"--json",
+					},
+				},
+				lookupRefused(
+					"the schedule refuses the two commands", "object", "schedule_command",
+					"client", "node", "schedule", "create", "--target", "{target}",
+					"--name", "osapiintlookup", "--object", command, "--schedule", "daily",
+				),
+			},
+			cleanup: []step{{
+				name: "delete the object",
+				cli:  []string{"client", "file", "delete", "--name", command, "--json"},
 			}},
 		},
 		{

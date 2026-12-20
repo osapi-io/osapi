@@ -74,7 +74,7 @@ type CreateRequest struct {
 // ScheduleCreateRequest is the body of schedule create.
 type ScheduleCreateRequest struct {
 	Name        string            `doc:"The schedule, and the name of its units, such as backup for osapi-backup.timer" json:"name" validate:"required,max=64,resource_name,no_option"`
-	Object      string            `doc:"The object that holds the command, from osapi client file upload" json:"object" validate:"required,min=1,max=255"`
+	Object      string            `doc:"The object that holds the command, from osapi client file upload" json:"object" validate:"required,min=1,max=255,schedule_command"`
 	Schedule    string            `doc:"A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily" json:"schedule" validate:"required,calendar"`
 	User        string            `doc:"The user the command runs as; root when empty" json:"user,omitempty" validate:"omitempty,account_name"`
 	ContentType types.ContentType `doc:"The content type: raw, or template to render the object with the agent's facts and vars; the object's own when empty" json:"content_type,omitempty" validate:"omitempty,enum"`
@@ -114,7 +114,7 @@ type UpdateRequest struct {
 
 // ScheduleUpdateRequest is the body of schedule update.
 type ScheduleUpdateRequest struct {
-	Object      string            `doc:"The object of the command; the schedule's own when empty" json:"object,omitempty" validate:"omitempty,min=1,max=255"`
+	Object      string            `doc:"The object of the command; the schedule's own when empty" json:"object,omitempty" validate:"omitempty,min=1,max=255,schedule_command"`
 	Schedule    string            `doc:"A new calendar; the schedule's own when empty" json:"schedule,omitempty" validate:"omitempty,calendar"`
 	User        string            `doc:"The user the command runs as; the schedule's own when empty" json:"user,omitempty" validate:"omitempty,account_name"`
 	ContentType types.ContentType `doc:"The content type, raw or template; the object's own when empty" json:"content_type,omitempty" validate:"omitempty,enum"`
@@ -194,7 +194,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a schedule").
 		Permission("schedule:write").
 		Returns("Each target host's result, with whether it changed.").
-		Explain("Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \\ and a quote with no end are refused. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.").
+		Explain("Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \\ and a quote with no end are refused, by the controller for a raw object and by the host for a template. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.").
 		Example("--target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'", "A schedule").
 		Example("--target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody", "A schedule with a user").
 		Example("--target web-01 --name osapitest --object osapitest.cmd --schedule 'Mon..Fri 08:00 America/Los_Angeles'", "A calendar with a time zone").

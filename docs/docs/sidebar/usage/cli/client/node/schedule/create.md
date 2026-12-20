@@ -10,11 +10,12 @@ and at the next boot for a time that the host missed. Then it enables and starts
 the timer. The first word of the command is an absolute path, and systemd runs
 the command with no shell: a command that needs one starts with /bin/sh -c. Each
 % and $ is written twice, so systemd runs the characters. A ; word, a \ and a
-quote with no end are refused. An object of content type template, or
-content_type template, is rendered with the agent's facts and the vars. A unit
-that has the content does not change. A unit that osapi did not deploy, or that
-the service behavior deployed, is refused. A schedule runs as its user, root
-included, so only admin can deploy one.
+quote with no end are refused, by the controller for a raw object and by the
+host for a template. An object of content type template, or content_type
+template, is rendered with the agent's facts and the vars. A unit that has the
+content does not change. A unit that osapi did not deploy, or that the service
+behavior deployed, is refused. A schedule runs as its user, root included, so
+only admin can deploy one.
 
 ```bash
 osapi client node schedule create [flags]

@@ -23,7 +23,3 @@ package schedule
 // NewLinux builds the Linux provider, for the tests of its branches that
 // no example reaches.
 var NewLinux = newLinux
-
-// ExportCheckCommand is checkCommand, the check of a command for
-// ExecStart=, a contract of its own.
-var ExportCheckCommand = checkCommand

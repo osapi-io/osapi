@@ -81,6 +81,7 @@ func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	validation.RegisterOneHostValidator(nil)
 	validation.RegisterLookup(validation.RuleInstallObject, nil)
 	validation.RegisterLookup(validation.RuleIdleComponents, nil)
+	validation.RegisterLookup(validation.RuleScheduleCommand, nil)
 }
 
 func TestControllerPublicTestSuite(t *testing.T) {
