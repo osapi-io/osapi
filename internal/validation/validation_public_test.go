@@ -73,6 +73,10 @@ type ValidationPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *ValidationPublicTestSuite) TearDownSubTest() {
+	validation.ResetFIPSOnly()
+}
+
 type breaksBody struct {
 	Target string `validate:"omitempty,max=3"`
 }
@@ -1734,6 +1738,43 @@ func (s *ValidationPublicTestSuite) TestSuiteProblem() {
 			j := valid
 			tt.change(&j)
 			errMsg, ok := validation.Struct(context.Background(), j)
+			s.Equal(len(tt.wantContains) == 0, ok)
+			for _, want := range tt.wantContains {
+				s.Contains(errMsg, want)
+			}
+		})
+	}
+}
+
+func (s *ValidationPublicTestSuite) TestNoFIPSOnly() {
+	type jetStream struct {
+		KeyFile string `validate:"omitempty,no_fips_only"`
+	}
+
+	tests := []struct {
+		name         string
+		fipsOnly     bool
+		keyFile      string
+		wantContains []string
+	}{
+		{name: "a key file outside FIPS 140-3 only mode passes", keyFile: "/var/lib/osapi/js.key"},
+		{name: "no key file in FIPS 140-3 only mode passes", fipsOnly: true},
+		{
+			name:     "a key file in FIPS 140-3 only mode is refused, with what to do",
+			fipsOnly: true,
+			keyFile:  "/var/lib/osapi/js.key",
+			wantContains: []string{
+				"(rule no_fips_only)",
+				"FIPS 140-3 only mode cannot encrypt the JetStream store",
+				"Remove key_file, remove the store in store_dir, and join each agent again.",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			validation.SetFIPSOnly(tt.fipsOnly)
+			errMsg, ok := validation.Struct(context.Background(), jetStream{KeyFile: tt.keyFile})
 			s.Equal(len(tt.wantContains) == 0, ok)
 			for _, want := range tt.wantContains {
 				s.Contains(errMsg, want)

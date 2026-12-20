@@ -179,6 +179,13 @@ Do these steps on the host of NATS and the controller.
    Keep a copy of the key before you start NATS. After the start, the store is
    encrypted, and a lost key makes it unreadable.
 
+   In FIPS 140-3 only mode (`GODEBUG=fips140=only`), the rule `no_fips_only`
+   refuses `key_file` when the config loads, and NATS does not start: the server
+   makes the GCM of the store with a nonce that it selects, which only mode
+   refuses. osapi seals each secret that it writes to NATS, so it does not need
+   this key for a secret. To leave only mode on, remove `key_file`, remove the
+   store in `store_dir`, and join each agent again.
+
    A store that an osapi before osapi-io/osapi#1528 encrypted uses
    ChaCha20-Poly1305, and the server does not open it with AES-256-GCM. Stop
    NATS and the controller, remove `nats.server.store_dir`, and start them

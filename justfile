@@ -205,9 +205,9 @@ behavior-cover-check:
 # GODEBUG=fips140=only refuses each algorithm that FIPS 140-3 does not
 # approve, so these tests show that the seal of job secrets, the NATS
 # vault, the NATS JWTs and the agent's encryption key use only approved
-# ones. internal/bus/server does not pass yet: nats-server picks its own
-# GCM nonce for an encrypted JetStream store (osapi#1549). Add a package
-# here when it passes.
+# ones. internal/bus/server does not pass: nats-server picks its own GCM
+# nonce for an encrypted JetStream store, so in that mode osapi refuses
+# nats.server.jetstream.key_file. Add a package here when it passes.
 go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal/secret/vault/natsvault/ ./internal/authtoken/ ./internal/cli/commands/pkicert/ ./internal/pki/ ./internal/job/... ./internal/controller/admission/... ./internal/controller/endpoints/agent/ ./internal/controller/endpoints/admission/ ./internal/natsauth/ ./internal/natsjwt/... ./internal/natscallout/... ./internal/natsrevoke/ ./internal/bus/ ./internal/agent/ ./internal/cli/commands/join/ ./internal/behaviors/network/netconfig/"
 
 go-fips-test:

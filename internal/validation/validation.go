@@ -23,6 +23,7 @@ package validation
 
 import (
 	"context"
+	"crypto/fips140"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -566,6 +567,7 @@ func init() {
 	}
 	rule.Register("suite", rule.Describe("It names a suite of the suite table: "+
 		strings.Join(pki.SuiteNames(), ", ")+"."))
+	rule.Register("no_fips_only", rule.Describe("FIPS 140-3 only mode refuses it."))
 	// The limit of jsonmax is in the doc of the field.
 	rule.Register("jsonmax", rule.None)
 	// A pattern cannot say what these check: a target the controller
@@ -629,6 +631,12 @@ func init() {
 		_, err := pki.SuiteByName(fl.Field().String())
 
 		return err == nil
+	}))
+
+	// no_fips_only refuses a value in FIPS 140-3 only mode, for a setting
+	// that the mode cannot run.
+	register(instance.RegisterValidation("no_fips_only", func(_ validator.FieldLevel) bool {
+		return !fipsOnly()
 	}))
 
 	// signing_key rejects a JWT signing key shorter than MinSigningKeyLen,
@@ -863,6 +871,12 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 
 		return err.Error()
 	},
+	// The one field with the rule is nats.server.jetstream.key_file.
+	"no_fips_only": func(_ context.Context, _ validator.FieldError) string {
+		return "FIPS 140-3 only mode cannot encrypt the JetStream store. osapi seals each " +
+			"secret that it writes to NATS, and the disk encryption of the host covers the " +
+			"rest. Remove key_file, remove the store in store_dir, and join each agent again."
+	},
 }
 
 // The rules of a key or a signature of a suite of the suite table.
@@ -871,6 +885,10 @@ const (
 	tagSuiteEncryptionKey = "suite_encryption_key"
 	tagSuiteSignature     = "suite_signature"
 )
+
+// fipsOnly reports whether the process runs in FIPS 140-3 only mode. A test
+// replaces it.
+var fipsOnly = fips140.Enforced
 
 // suiteProblem is why value, of the field with the rule tag, is not a key or
 // a signature of a suite of the suite table, or nil.
