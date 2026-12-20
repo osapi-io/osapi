@@ -23,6 +23,7 @@ package packages_test
 import (
 	"context"
 	"errors"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -37,9 +38,19 @@ type RunManagerPublicTestSuite struct {
 }
 
 func (s *RunManagerPublicTestSuite) TestRunManager() {
+	const (
+		reading = "Reading package lists...\nBuilding dependency tree...\n" +
+			"Reading state information...\n"
+		refresh = "the package index of the host does not have it or is old: refresh the index " +
+			"with osapi client node package updates update, then try again: " +
+			"command apt-get failed with exit code 100: "
+	)
+	install := []string{"install", "-y", "--", "tree"}
 	tests := []struct {
 		name    string
 		program string
+		// args are the arguments, or refresh.
+		args    []string
 		stdout  string
 		stderr  string
 		code    int
@@ -80,6 +91,65 @@ func (s *RunManagerPublicTestSuite) TestRunManager() {
 			wantErr: "command apt-get failed with exit code 7: E: failed",
 		},
 		{
+			name:    "when the index of apt-get does not have the package",
+			program: "apt-get",
+			args:    install,
+			stdout:  reading,
+			stderr:  "E: Unable to locate package tree\n",
+			code:    100,
+			wantErr: refresh + reading + "E: Unable to locate package tree",
+		},
+		{
+			name:    "when the index of apt-get has only the name of the package",
+			program: "apt-get",
+			args:    install,
+			stdout: reading + "Package tree is not available, but is referred to by another " +
+				"package.\nThis may mean that the package is missing, has been obsoleted, or\n" +
+				"is only available from another source\n\n",
+			stderr:  "E: Package 'tree' has no installation candidate\n",
+			code:    100,
+			wantErr: refresh,
+		},
+		{
+			name:    "when the index of apt-get does not have the version",
+			program: "apt-get",
+			args:    install,
+			stdout:  reading,
+			stderr:  "E: Version '2.1.1-3' for 'tree' was not found\n",
+			code:    100,
+			wantErr: refresh,
+		},
+		{
+			name:    "when the mirror does not have the file of the index",
+			program: "apt-get",
+			args:    install,
+			stdout: reading + "Err:1 http://archive.example.com/ubuntu noble/universe arm64 tree " +
+				"arm64 2.1.1-2\n  404  Not Found [IP: 192.0.2.10 80]\n",
+			stderr: "E: Failed to fetch http://archive.example.com/ubuntu/pool/universe/t/tree/" +
+				"tree_2.1.1-2_arm64.deb  404  Not Found [IP: 192.0.2.10 80]\n" +
+				"E: Unable to fetch some archives, maybe run apt-get update or try with " +
+				"--fix-missing?\n",
+			code:    100,
+			wantErr: refresh,
+		},
+		{
+			name:    "when apt-get install fails for another reason, its error is as it is",
+			program: "apt-get",
+			args:    install,
+			stderr:  "E: You don't have enough free space in /var/cache/apt/archives/.\n",
+			code:    100,
+			wantErr: "command apt-get failed with exit code 100: E: You don't have enough",
+		},
+		{
+			name:    "when the refresh of the index fails, it does not say to refresh",
+			program: "apt-get",
+			args:    []string{"update"},
+			stderr: "E: The repository 'http://archive.example.com/ubuntu noble Release' " +
+				"was not found.\n",
+			code:    100,
+			wantErr: "command apt-get failed with exit code 100: E: The repository",
+		},
+		{
 			name:    "when the package manager does not run",
 			program: "zypper",
 			err:     errors.New("the broker is down"),
@@ -88,13 +158,18 @@ func (s *RunManagerPublicTestSuite) TestRunManager() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			args := tc.args
+			if args == nil {
+				args = []string{"refresh"}
+			}
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
-			exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), tc.program, []string{"refresh"}, "").
+			exec.EXPECT().RunPrivilegedCmdFull(gomock.Any(), tc.program, args, "").
 				Return(tc.stdout, tc.stderr, tc.code, tc.err)
 
-			err := packages.RunManager(context.Background(), exec, tc.program, []string{"refresh"})
+			err := packages.RunManager(context.Background(), exec, tc.program, args)
 			if tc.wantErr != "" {
-				s.ErrorContains(err, tc.wantErr)
+				s.Require().Error(err)
+				s.Regexp("^"+regexp.QuoteMeta(tc.wantErr), err.Error())
 
 				return
 			}
