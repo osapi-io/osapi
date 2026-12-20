@@ -108,6 +108,11 @@ type Request struct {
 	// as ops@example.com, or empty for a job of the controller. The agent
 	// sends it to the root broker, which records it.
 	RequestedBy string `json:"requested_by,omitempty"`
+	// Match and Limit are the cut of a list on each host: the items whose
+	// name matches the pattern Match, then the first Limit of them. Empty
+	// and zero for a job that is not a list.
+	Match string `json:"match,omitempty"`
+	Limit int    `json:"limit,omitempty"`
 	// Timestamp indicates when the request was created.
 	Timestamp time.Time `json:"timestamp"`
 }
@@ -129,6 +134,9 @@ type Response struct {
 	// Changed indicates whether the operation modified system state.
 	// Nil for query operations; set for mutation operations.
 	Changed *bool `json:"changed,omitempty"`
+	// Truncated is true when the host cut a list at the limit of the
+	// request, and had more items that matched.
+	Truncated bool `json:"truncated,omitempty"`
 	// Steps are the calls of other behaviors that the job's method made on
 	// the host, also when one failed. Empty for a method that calls none.
 	Steps []types.Step `json:"steps,omitempty"`

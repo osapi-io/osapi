@@ -17,13 +17,13 @@ type LogService struct {
 // LogListParams are the parameters of LogService.List that a request can leave
 // out.
 type LogListParams struct {
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
+
 	// Unit is the unit of the query: only the entries of this systemd unit, such
 	// as nginx.service. The zero value leaves it out.
 	Unit string
-
-	// Lines is the lines of the query: how many of the newest entries; 100 when it
-	// is not set. The zero value leaves it out.
-	Lines int
 
 	// Since is the since of the query: only the entries since this time, in any
 	// form that journalctl --since takes, such as 1 hour ago. The zero value
@@ -37,11 +37,12 @@ type LogListParams struct {
 
 // List is the operation GetNodeLog: list the entries of the journal.
 //
-// Runs journalctl --output=json, the newest entries last: the last 100 unless
-// lines says, of one unit when unit says, since a time when since says, and at
-// a priority or above when priority says. A priority is its name, such as err
-// or info. The hand-written log domain read the Debian family only; this reads
-// each Linux host that has journald.
+// Runs journalctl --output=json --reverse: the newest 1001 entries, newest
+// first, of one unit when unit says, since a time when since says, and at a
+// priority or above when priority says. The limit keeps the newest of them,
+// 100 when it is not set. A priority is its name, such as err or info. The
+// hand-written log domain read the Debian family only; this reads each Linux
+// host that has journald.
 //
 // It sends GET /api/node/{hostname}/log, and needs the permission log:read.
 func (s *LogService) List(
@@ -50,11 +51,11 @@ func (s *LogService) List(
 	params LogListParams,
 ) (*Response[Collection[LogEntry]], error) {
 	q := url.Values{}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
 	if params.Unit != "" {
 		q.Set("unit", params.Unit)
-	}
-	if params.Lines != 0 {
-		q.Set("lines", strconv.Itoa(params.Lines))
 	}
 	if params.Since != "" {
 		q.Set("since", params.Since)

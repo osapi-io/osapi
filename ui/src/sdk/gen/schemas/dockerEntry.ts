@@ -34,4 +34,6 @@ export interface DockerEntry {
   status: RowStatus;
   /** What docker says of its state, such as Up 2 minutes */
   summary?: string;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
 }

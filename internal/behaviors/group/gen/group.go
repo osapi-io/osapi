@@ -10,23 +10,27 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	group "github.com/osapi-io/osapi/internal/behaviors/group"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of group list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // GroupAccount is the result of group on one host.
 type GroupAccount struct {
-	Hostname string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
-	Status   types.RowStatus `doc:"The status of the operation for this host." json:"status"`
-	Name     *string         `doc:"The group" json:"name,omitempty"`
-	GID      *int            `doc:"Its numeric group ID" json:"gid,omitempty"`
-	Members  *[]string       `doc:"The users it has as members, besides those whose primary group it is" json:"members,omitempty"`
-	Warnings *[]string       `doc:"The parts of the read that failed, when the host was read in part" json:"warnings,omitempty"`
-	Error    *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
+	Hostname  string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
+	Status    types.RowStatus `doc:"The status of the operation for this host." json:"status"`
+	Name      *string         `doc:"The group" json:"name,omitempty"`
+	GID       *int            `doc:"Its numeric group ID" json:"gid,omitempty"`
+	Members   *[]string       `doc:"The users it has as members, besides those whose primary group it is" json:"members,omitempty"`
+	Warnings  *[]string       `doc:"The parts of the read that failed, when the host was read in part" json:"warnings,omitempty"`
+	Truncated bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
+	Error     *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
 // GroupCollectionResponse is each target host's result.
@@ -41,7 +45,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (GroupCollectionResponse, error) {
-	return dispatch.Run[GroupCollectionResponse](ctx, d, group.Behavior, "list", in.Hostname, group.ListInput{})
+	return dispatch.Run[GroupCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, group.Behavior, "list", in.Hostname, group.ListInput{})
 }
 
 // GetRequest is the request of group get: its target and its input.

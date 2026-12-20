@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeProcessParams,
   ProcessCollectionResponse,
   ProcessGetResponse,
   ProcessSignalRequest,
@@ -78,21 +79,30 @@ export type getNodeProcessResponseError = (getNodeProcessResponse400 | getNodePr
 
 export type getNodeProcessResponse = (getNodeProcessResponseSuccess | getNodeProcessResponseError)
 
-export const getGetNodeProcessUrl = (hostname: string,) => {
+export const getGetNodeProcessUrl = (hostname: string,
+    params?: GetNodeProcessParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/process`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/process?${stringifiedParams}` : `/api/node/${hostname}/process`
 }
 
 /**
  * Lists each process with its user, state, CPU and memory, its command line and when it started, through gohai, from /proc. A process that stops while the list is read is not in it.
  * @summary List the processes of the host
  */
-export const getNodeProcess = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeProcessResponse> => {
+export const getNodeProcess = async (hostname: string,
+    params?: GetNodeProcessParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeProcessResponse> => {
 
-  return apiFetch<getNodeProcessResponse>(getGetNodeProcessUrl(hostname),
+  return apiFetch<getNodeProcessResponse>(getGetNodeProcessUrl(hostname,params),
   {
     ...options,
     method: 'GET'

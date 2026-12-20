@@ -21,8 +21,10 @@ var interfaceListCmd = &cobra.Command{
 	Long:    "Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the network interfaces of the host",
 	Use:   "list",
@@ -124,6 +126,8 @@ var interfaceDeleteCmd = &cobra.Command{
 func init() {
 	interfaceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceListCmd.MarkFlagRequired("target")
+	interfaceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	interfaceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	interfaceGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = interfaceGetCmd.MarkFlagRequired("target")
 	interfaceGetCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")

@@ -1781,7 +1781,6 @@ func (suite *LinuxPublicTestSuite) TestList() {
 	tests := []struct {
 		name      string
 		setup     func()
-		prefix    string
 		want      []sysctl.Entry
 		wantErr   string
 		wantSteps string
@@ -1797,8 +1796,8 @@ func (suite *LinuxPublicTestSuite) TestList() {
 				})
 				suite.manage("net.ipv4.ip_forward", "1")
 			},
-			prefix: "net.ipv4",
 			want: []sysctl.Entry{
+				{Key: "kernel.panic", Value: "0"},
 				{Key: "net.ipv4.conf.all.forwarding", Value: "1"},
 				{Key: "net.ipv4.ip_forward", Value: "1", Managed: true},
 				{Key: "net.ipv4.ping_group_range", Value: "0 2147483647"},
@@ -1887,11 +1886,6 @@ func (suite *LinuxPublicTestSuite) TestList() {
 			},
 			wantErr: "sysctl list: read state: nats: timeout",
 		},
-		{
-			name:    "when the prefix is not a parameter name",
-			prefix:  "../etc",
-			wantErr: "invalid sysctl key",
-		},
 	}
 
 	for _, tc := range tests {
@@ -1900,10 +1894,7 @@ func (suite *LinuxPublicTestSuite) TestList() {
 				tc.setup()
 			}
 
-			got, err := suite.provider.List(
-				behavior.Record(context.Background(), suite.steps),
-				tc.prefix,
-			)
+			got, err := suite.provider.List(behavior.Record(context.Background(), suite.steps))
 
 			if tc.wantSteps != "" {
 				suite.Equal(tc.wantSteps, types.FormatSteps(suite.steps.Wire()))

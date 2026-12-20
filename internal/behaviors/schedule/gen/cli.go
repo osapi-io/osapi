@@ -21,8 +21,10 @@ var scheduleListCmd = &cobra.Command{
 	Long:    "Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the schedules that osapi deployed",
 	Use:   "list",
@@ -113,6 +115,8 @@ var scheduleDeleteCmd = &cobra.Command{
 func init() {
 	scheduleListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleListCmd.MarkFlagRequired("target")
+	scheduleListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	scheduleListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	scheduleGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = scheduleGetCmd.MarkFlagRequired("target")
 	scheduleGetCmd.Flags().String("name", "", "The schedule, such as backup")

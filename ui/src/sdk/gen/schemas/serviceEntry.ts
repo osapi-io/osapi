@@ -26,4 +26,6 @@ export interface ServiceEntry {
   /** What systemd says it does now, such as running, exited or dead */
   state?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
 }

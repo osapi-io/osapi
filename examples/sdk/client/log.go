@@ -30,7 +30,7 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"list", "The newest entries", runList},
-	{"list-2", "The last entry of one unit at info or above", runList2},
+	{"list-2", "The entries of one unit at info or above", runList2},
 }
 
 // runList runs the example list: the newest entries.
@@ -47,14 +47,13 @@ func runList(
 	return show(resp.Data)
 }
 
-// runList2 runs the example list-2: the last entry of one unit at info or above.
+// runList2 runs the example list-2: the entries of one unit at info or above.
 func runList2(
 	ctx context.Context,
 	c *client.Client,
 	target string,
 ) error {
 	resp, err := c.Log.List(ctx, target, client.LogListParams{
-		Lines:    1,
 		Priority: client.Priority("info"),
 		Since:    "1 hour ago",
 		Unit:     "nginx.service",

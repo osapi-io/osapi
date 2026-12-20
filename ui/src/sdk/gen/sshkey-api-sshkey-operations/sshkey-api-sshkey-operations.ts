@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeUserSshkeyParams,
   UserSshkeyCollectionResponse,
   UserSshkeyCreateRequest,
   UserSshkeyCreateResponse,
@@ -155,12 +156,20 @@ export type getNodeUserSshkeyResponseError = (getNodeUserSshkeyResponse400 | get
 export type getNodeUserSshkeyResponse = (getNodeUserSshkeyResponseSuccess | getNodeUserSshkeyResponseError)
 
 export const getGetNodeUserSshkeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeUserSshkeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}/sshkey`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}/sshkey?${stringifiedParams}` : `/api/node/${hostname}/user/${name}/sshkey`
 }
 
 /**
@@ -168,9 +177,10 @@ export const getGetNodeUserSshkeyUrl = (hostname: string,
  * @summary List the authorized SSH keys of a user
  */
 export const getNodeUserSshkey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserSshkeyResponse> => {
+    name: string,
+    params?: GetNodeUserSshkeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserSshkeyResponse> => {
 
-  return apiFetch<getNodeUserSshkeyResponse>(getGetNodeUserSshkeyUrl(hostname,name),
+  return apiFetch<getNodeUserSshkeyResponse>(getGetNodeUserSshkeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'

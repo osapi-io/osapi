@@ -10,12 +10,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	packages "github.com/osapi-io/osapi/internal/behaviors/packages"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of package list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // PackageInstalled is the result of package on one host.
@@ -29,6 +32,7 @@ type PackageInstalled struct {
 	Description  *string         `doc:"Its one-line summary" json:"description,omitempty"`
 	Size         *int64          `doc:"Its installed size in bytes" json:"size,omitempty"`
 	Warnings     *[]string       `doc:"The parts of the read that failed, when the host was read in part" json:"warnings,omitempty"`
+	Truncated    bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error        *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -44,7 +48,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageCollectionResponse, error) {
-	return dispatch.Run[PackageCollectionResponse](ctx, d, packages.Behavior, "list", in.Hostname, packages.ListInput{})
+	return dispatch.Run[PackageCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, packages.Behavior, "list", in.Hostname, packages.ListInput{})
 }
 
 // GetRequest is the request of package get: its target and its input.

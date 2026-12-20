@@ -24,6 +24,8 @@ export interface UserAccount {
   /** Its login shell */
   shell?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** Its numeric user ID */
   uid?: number;
   /** The parts of the read that failed, when the host was read in part */

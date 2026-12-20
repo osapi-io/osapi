@@ -124,6 +124,7 @@ func (c *Client) WriteJobResponse(
 	errorCode job.ErrorCode,
 	changed *bool,
 	steps []types.Step,
+	truncated bool,
 ) error {
 	// Create response key with timestamp to ensure uniqueness
 	responseKey := fmt.Sprintf("responses.%s.%s.%d",
@@ -137,6 +138,7 @@ func (c *Client) WriteJobResponse(
 		Error:     errorMsg,
 		ErrorCode: errorCode,
 		Changed:   changed,
+		Truncated: truncated,
 		Steps:     steps,
 		Hostname:  hostname,
 		Timestamp: time.Now(),

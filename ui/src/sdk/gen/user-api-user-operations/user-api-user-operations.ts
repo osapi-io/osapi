@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeUserParams,
   UserCollectionResponse,
   UserCreateRequest,
   UserCreateResponse,
@@ -87,21 +88,30 @@ export type getNodeUserResponseError = (getNodeUserResponse400 | getNodeUserResp
 
 export type getNodeUserResponse = (getNodeUserResponseSuccess | getNodeUserResponseError)
 
-export const getGetNodeUserUrl = (hostname: string,) => {
+export const getGetNodeUserUrl = (hostname: string,
+    params?: GetNodeUserParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user?${stringifiedParams}` : `/api/node/${hostname}/user`
 }
 
 /**
  * Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.
  * @summary List the users of the host
  */
-export const getNodeUser = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserResponse> => {
+export const getNodeUser = async (hostname: string,
+    params?: GetNodeUserParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeUserResponse> => {
 
-  return apiFetch<getNodeUserResponse>(getGetNodeUserUrl(hostname),
+  return apiFetch<getNodeUserResponse>(getGetNodeUserUrl(hostname,params),
   {
     ...options,
     method: 'GET'

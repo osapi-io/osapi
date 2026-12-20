@@ -6,12 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // PendingService calls the API's Pending group: the changes that wait for the
 // controller's confirm.
 type PendingService struct {
 	client *Client
+}
+
+// PendingListParams are the parameters of PendingService.List that a request
+// can leave out.
+type PendingListParams struct {
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodePending: list the changes that wait for the
@@ -28,8 +37,13 @@ type PendingService struct {
 func (s *PendingService) List(
 	ctx context.Context,
 	hostname string,
+	params PendingListParams,
 ) (*Response[Collection[PendingEntry]], error) {
-	return send[Collection[PendingEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/pending", nil, nil)
+	q := url.Values{}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[PendingEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/pending", q, nil)
 }
 
 // Get is the operation GetNodePendingByKey: get a pending change, and what its

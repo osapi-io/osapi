@@ -193,6 +193,18 @@ func (s *BehaviorsPublicTestSuite) TestBehaviors() {
 			{Name: "labels", In: "query", Kind: "object", Doc: "Labels"},
 			{Name: "token", In: "query", Kind: "string", Doc: "A secret", Secret: true},
 			{Name: "body", In: "query", Kind: "text", Doc: "A file"},
+			{
+				Name: "match",
+				In:   "query",
+				Kind: "string",
+				Doc:  "Only the items whose name matches this pattern, such as nginx*",
+			},
+			{
+				Name: "limit",
+				In:   "query",
+				Kind: "number",
+				Doc:  "The most items for each host; 100 when it is not set",
+			},
 		}, list.Fields)
 		total := []catalog.Column{
 			{Name: "total", Label: "Total", Doc: "Total bytes", Render: "bytes", Kind: "value"},

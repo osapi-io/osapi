@@ -30,8 +30,6 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client, target string) error
 }{
 	{"list", "Every parameter, and which osapi manages", runList},
-	{"list-2", "One part of the tree", runList2},
-	{"list-3", "A managed parameter the kernel does not have right now", runList3},
 	{"create", "Turn on IP forwarding", runCreate},
 	{"create-2", "A network parameter that can cut the host off, with allow_disruptive", runCreate2},
 	{"get", "A parameter osapi manages", runGet},
@@ -49,34 +47,6 @@ func runList(
 	target string,
 ) error {
 	resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{})
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runList2 runs the example list-2: one part of the tree.
-func runList2(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{Prefix: "net.ipv4"})
-	if err != nil {
-		return err
-	}
-
-	return show(resp.Data)
-}
-
-// runList3 runs the example list-3: a managed parameter the kernel does not have right now.
-func runList3(
-	ctx context.Context,
-	c *client.Client,
-	target string,
-) error {
-	resp, err := c.Sysctl.List(ctx, target, client.SysctlListParams{Prefix: "net.bridge"})
 	if err != nil {
 		return err
 	}

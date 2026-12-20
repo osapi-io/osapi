@@ -39,7 +39,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.PackageUpdates.List(ctx, target)
+	resp, err := c.PackageUpdates.List(ctx, target, client.PackageUpdatesListParams{})
 	if err != nil {
 		return err
 	}

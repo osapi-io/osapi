@@ -553,7 +553,7 @@ func (s *ConsumerPublicTestSuite) TestHandleJobMessageJS() {
 
 				// Mock response write
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-key", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "test-job-key", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {

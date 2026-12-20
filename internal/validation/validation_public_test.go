@@ -1211,6 +1211,23 @@ func (s *ValidationPublicTestSuite) TestInputRules() {
 			},
 		},
 		{
+			name:  "when a pattern has a star, name_pattern takes it",
+			tag:   "name_pattern",
+			field: "nginx*",
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when a pattern has an open class, name_pattern refuses it",
+			tag:   "name_pattern",
+			field: "[",
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Contains(msg, `"[" is not a pattern`)
+			},
+		},
+		{
 			name:  "when a name starts with a digit, env_name refuses it",
 			tag:   "env_name",
 			field: "1X",

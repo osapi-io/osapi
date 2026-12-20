@@ -20,8 +20,9 @@ var imageListCmd = &cobra.Command{
 	Long:    "Reads each image as root, in the read step images, through gohai's docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit})
 	},
 	Short: "List the images of the host",
 	Use:   "list",
@@ -67,6 +68,7 @@ var imageDeleteCmd = &cobra.Command{
 func init() {
 	imageListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = imageListCmd.MarkFlagRequired("target")
+	imageListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	imagePullCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = imagePullCmd.MarkFlagRequired("target")
 	imagePullCmd.Flags().String("image", "", "The image, such as alpine:3.20")

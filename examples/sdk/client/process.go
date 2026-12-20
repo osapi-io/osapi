@@ -41,7 +41,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Process.List(ctx, target)
+	resp, err := c.Process.List(ctx, target, client.ProcessListParams{})
 	if err != nil {
 		return err
 	}

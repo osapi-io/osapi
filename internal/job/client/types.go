@@ -333,6 +333,7 @@ type JobClient interface {
 		errorCode job.ErrorCode,
 		changed *bool,
 		steps []types.Step,
+		truncated bool,
 	) error
 	ConsumeJobs(
 		ctx context.Context,

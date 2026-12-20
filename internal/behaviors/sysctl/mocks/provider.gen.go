@@ -87,18 +87,18 @@ func (mr *MockProviderMockRecorder) Get(ctx, key any) *gomock.Call {
 }
 
 // List mocks base method.
-func (m *MockProvider) List(ctx context.Context, prefix string) ([]sysctl.Entry, error) {
+func (m *MockProvider) List(ctx context.Context) ([]sysctl.Entry, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", ctx, prefix)
+	ret := m.ctrl.Call(m, "List", ctx)
 	ret0, _ := ret[0].([]sysctl.Entry)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // List indicates an expected call of List.
-func (mr *MockProviderMockRecorder) List(ctx, prefix any) *gomock.Call {
+func (mr *MockProviderMockRecorder) List(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockProvider)(nil).List), ctx, prefix)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockProvider)(nil).List), ctx)
 }
 
 // Update mocks base method.

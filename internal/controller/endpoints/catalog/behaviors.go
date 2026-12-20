@@ -238,6 +238,20 @@ func fields(
 		}
 		out = append(out, field)
 	}
+	// The form of a list asks for its match and its limit, which its
+	// request has beside the input.
+	if m.List() {
+		if m.MatchKey() != "" {
+			out = append(out, Field{
+				Name: behavior.FieldMatch, In: types.FieldInQuery, Kind: types.FieldString,
+				Doc: m.MatchDoc(),
+			})
+		}
+		out = append(out, Field{
+			Name: behavior.FieldLimit, In: types.FieldInQuery, Kind: types.FieldNumber,
+			Doc: behavior.LimitDoc,
+		})
+	}
 
 	return out
 }

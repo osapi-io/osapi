@@ -34,6 +34,10 @@ type PackageInstalled struct {
 	// the host off ran, and waits for the confirm of the controller.
 	Status types.RowStatus `json:"status"`
 
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
+
 	// The installed version.
 	Version string `json:"version,omitempty"`
 

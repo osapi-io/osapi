@@ -20,4 +20,6 @@ export interface ImageEntry {
   status: RowStatus;
   /** Its tag, such as 3.20 */
   tag?: string;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
 }

@@ -517,17 +517,17 @@ func (mr *MockJobClientMockRecorder) WriteAgentTimelineEvent(ctx, machineID, hos
 }
 
 // WriteJobResponse mocks base method.
-func (m *MockJobClient) WriteJobResponse(ctx context.Context, jobID, hostname string, responseData []byte, status types.AgentJobStatus, errorMsg string, errorCode job.ErrorCode, changed *bool, steps []types.Step) error {
+func (m *MockJobClient) WriteJobResponse(ctx context.Context, jobID, hostname string, responseData []byte, status types.AgentJobStatus, errorMsg string, errorCode job.ErrorCode, changed *bool, steps []types.Step, truncated bool) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WriteJobResponse", ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps)
+	ret := m.ctrl.Call(m, "WriteJobResponse", ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps, truncated)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // WriteJobResponse indicates an expected call of WriteJobResponse.
-func (mr *MockJobClientMockRecorder) WriteJobResponse(ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps any) *gomock.Call {
+func (mr *MockJobClientMockRecorder) WriteJobResponse(ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps, truncated any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteJobResponse", reflect.TypeOf((*MockJobClient)(nil).WriteJobResponse), ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WriteJobResponse", reflect.TypeOf((*MockJobClient)(nil).WriteJobResponse), ctx, jobID, hostname, responseData, status, errorMsg, errorCode, changed, steps, truncated)
 }
 
 // WriteStatusEvent mocks base method.

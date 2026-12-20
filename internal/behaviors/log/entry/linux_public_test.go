@@ -93,7 +93,7 @@ func (s *LinuxPublicTestSuite) TestEntries() {
 		s.Run(tc.name, func() {
 			exec := hostmocks.NewMockExec(gomock.NewController(s.T()))
 			exec.EXPECT().
-				RunCmd(gomock.Any(), "journalctl", []string{"--output=json", "-n", "100"}).
+				RunCmd(gomock.Any(), "journalctl", []string{"--output=json", "--reverse", "-n", "1001"}).
 				Return(tc.out, tc.err)
 			p, err := entry.ExportNewLinux(host.Host{Exec: exec})
 			s.Require().NoError(err)

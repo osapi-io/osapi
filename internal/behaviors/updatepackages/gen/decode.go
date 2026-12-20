@@ -16,6 +16,12 @@ func decodeList(
 	if msg, ok := server.Param(c, "hostname", &in.Hostname); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "match", &in.Match); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Valid(c, in); !ok {
 		return in, msg, false
 	}

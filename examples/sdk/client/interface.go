@@ -46,7 +46,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Interface.List(ctx, target)
+	resp, err := c.Interface.List(ctx, target, client.InterfaceListParams{})
 	if err != nil {
 		return err
 	}

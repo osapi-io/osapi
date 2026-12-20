@@ -234,6 +234,13 @@ Name and shape each field so the generated layers can build it.
   the server does not apply. Make the provider treat the empty value as the
   default, and say in the `doc` what it is. No input field is named `hostname`
   or `target`: every request has the target host as both.
+- **A list** is a read whose output is a slice. Each list request has `match`
+  and `limit`, and each row of a list has `truncated`. Thus no input field of a
+  list is named `match` or `limit`, and no field of its item is named
+  `truncated`. The match reads the `name` of each item. When the item has no
+  `name`, give `.Match` the JSON name of a string field of the item, such as
+  `.Match("key")` for sysctl. A list with neither takes only a limit. `.Match`
+  is only on a list.
 - **An optional field of a write's body**, `validate:"omitempty,..."`, is
   `json:"name,omitempty"` too. Without it the client sends `""`, and the field's
   other rules refuse it. The endpoint layer owns this rule.

@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // SysctlService calls the API's Sysctl group: kernel parameters, written to
@@ -17,17 +18,21 @@ type SysctlService struct {
 // SysctlListParams are the parameters of SysctlService.List that a request can
 // leave out.
 type SysctlListParams struct {
-	// Prefix is the prefix of the query: only this parameter and the ones under
-	// it, such as net.ipv4. The zero value leaves it out.
-	Prefix string
+	// Match is the match of the query: only the items whose key matches this
+	// pattern; * matches any text. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeSysctl: list the kernel's parameters and which
 // osapi manages.
 //
 // Lists every parameter the kernel shows under /proc/sys, with its current
-// value, as sysctl -a does, and marks the ones osapi manages. A prefix, such
-// as net.ipv4, limits the list to that part of the tree. The kernel can lack a
+// value, as sysctl -a does, and marks the ones osapi manages. A match of the
+// key, such as net.ipv4.*, keeps that part of the tree. The kernel can lack a
 // parameter that osapi manages, for example when its module is not loaded.
 // Then the list shows the value that osapi wrote.
 //
@@ -39,8 +44,11 @@ func (s *SysctlService) List(
 	params SysctlListParams,
 ) (*Response[Collection[SysctlEntry]], error) {
 	q := url.Values{}
-	if params.Prefix != "" {
-		q.Set("prefix", params.Prefix)
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[SysctlEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/sysctl", q, nil)
 }

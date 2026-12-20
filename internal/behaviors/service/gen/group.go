@@ -10,12 +10,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	service "github.com/osapi-io/osapi/internal/behaviors/service"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of service list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // ServiceEntry is the result of service on one host.
@@ -29,6 +32,7 @@ type ServiceEntry struct {
 	Description *string         `doc:"The Description= of its unit" json:"description,omitempty"`
 	Managed     *bool           `doc:"Whether service deployed it, so its writes and actions act on it" json:"managed,omitempty"`
 	Behavior    *string         `doc:"The behavior that deployed it: service, or a behavior that deploys units through service, such as schedule" json:"behavior,omitempty"`
+	Truncated   bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error       *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -44,7 +48,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ServiceCollectionResponse, error) {
-	return dispatch.Run[ServiceCollectionResponse](ctx, d, service.Behavior, "list", in.Hostname, service.ListInput{})
+	return dispatch.Run[ServiceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, service.Behavior, "list", in.Hostname, service.ListInput{})
 }
 
 // GetRequest is the request of service get: its target and its input.

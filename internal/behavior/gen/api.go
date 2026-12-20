@@ -369,6 +369,23 @@ func validationCases(
 		}
 	}
 
+	// A list refuses a limit over the most that a host sends, and a match
+	// that is not a pattern.
+	if m.List() {
+		sep := "?"
+		if strings.Contains(base.path, "?") {
+			sep = "&"
+		}
+		c := base
+		c.path += fmt.Sprintf("%s%s=%d", sep, behavior.FieldLimit, behavior.MaxLimit+1)
+		add(c, fmt.Sprintf("when the limit is over %d, it is a 400", behavior.MaxLimit))
+		if m.MatchKey() != "" {
+			c := base
+			c.path += sep + behavior.FieldMatch + "=" + url.QueryEscape("[")
+			add(c, "when the match is not a pattern, it is a 400")
+		}
+	}
+
 	for _, tf := range behavior.TemplateFields(m.In) {
 		c, err := request(b, m, "server1", withText(input, tf.Field, "{{.Vars.osapi_missing}}"))
 		if err != nil {

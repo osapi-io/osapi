@@ -9382,7 +9382,7 @@
           ]
         },
         {
-          "doc": "The last entry of one unit at info or above",
+          "doc": "The entries of one unit at info or above",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -15848,91 +15848,6 @@
               "ok",
               "kernel.panic",
               "0",
-              "no"
-            ],
-            [
-              "web-02",
-              "ok",
-              "net.ipv4.ip_forward",
-              "1",
-              "yes"
-            ],
-            [
-              "web-02",
-              "ok",
-              "net.ipv4.ping_group_range",
-              "0 2147483647",
-              "no"
-            ]
-          ],
-          "errors": [
-            {
-              "hostname": "arch-01",
-              "status": "skipped",
-              "message": "operation not supported on this OS family"
-            }
-          ]
-        },
-        {
-          "doc": "One part of the tree",
-          "response": {
-            "job_id": "550e8400-e29b-41d4-a716-446655440000",
-            "results": [
-              {
-                "hostname": "web-01",
-                "key": "net.ipv4.ip_forward",
-                "managed": true,
-                "status": "ok",
-                "value": "1"
-              },
-              {
-                "hostname": "web-01",
-                "key": "net.ipv4.ping_group_range",
-                "managed": false,
-                "status": "ok",
-                "value": "0 2147483647"
-              },
-              {
-                "hostname": "web-02",
-                "key": "net.ipv4.ip_forward",
-                "managed": true,
-                "status": "ok",
-                "value": "1"
-              },
-              {
-                "hostname": "web-02",
-                "key": "net.ipv4.ping_group_range",
-                "managed": false,
-                "status": "ok",
-                "value": "0 2147483647"
-              },
-              {
-                "error": "operation not supported on this OS family",
-                "hostname": "arch-01",
-                "status": "skipped"
-              }
-            ]
-          },
-          "headers": [
-            "HOSTNAME",
-            "STATUS",
-            "KEY",
-            "VALUE",
-            "MANAGED"
-          ],
-          "rows": [
-            [
-              "web-01",
-              "ok",
-              "net.ipv4.ip_forward",
-              "1",
-              "yes"
-            ],
-            [
-              "web-01",
-              "ok",
-              "net.ipv4.ping_group_range",
-              "0 2147483647",
               "no"
             ],
             [

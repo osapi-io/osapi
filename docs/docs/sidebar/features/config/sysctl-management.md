@@ -64,8 +64,9 @@ under `/proc/sys`, as `sysctl -a` does, and get returns any parameter's current
 value, whoever set it. A host has about a thousand parameters.
 
 sysctl is a [behavior](../../reference/behaviors/config/sysctl/sysctl.md). Each
-entry also says whether osapi manages it, and list takes a `--prefix`, such as
-`net.ipv4`, to return one part of the tree.
+entry also says whether osapi manages it. List takes a `--match` of the key,
+such as `'net.ipv4.*'`, to return one part of the tree, and a `--limit`, 100
+when you do not give it.
 
 ## Network parameters
 

@@ -12,7 +12,7 @@ title: Process
 
 | Method                                    | Returns                                | Permission        | Description                     |
 | ----------------------------------------- | -------------------------------------- | ----------------- | ------------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[ProcessEntry]]`  | `process:read`    | List the processes of the host. |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ProcessEntry]]`  | `process:read`    | List the processes of the host. |
 | [`Get(ctx, hostname, pid)`](#get)         | `*Response[Collection[ProcessEntry]]`  | `process:read`    | Get one process.                |
 | [`Signal(ctx, hostname, input)`](#signal) | `*Response[Collection[ProcessResult]]` | `process:execute` | Send a signal to a process.     |
 
@@ -22,6 +22,7 @@ title: Process
 func (s *ProcessService) List(
 	ctx context.Context,
 	hostname string,
+	params ProcessListParams,
 ) (*Response[Collection[ProcessEntry]], error)
 ```
 
@@ -39,7 +40,7 @@ The examples of the method's definition:
 A host that runs sleep, `go run process.go list`:
 
 ```go
-resp, err := c.Process.List(ctx, target)
+resp, err := c.Process.List(ctx, target, client.ProcessListParams{})
 ```
 
 ### Get
@@ -123,6 +124,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `StartTime`  | `string`    | When it started, in RFC 3339.                                                                                                                                                                                                                                                                                                                                        |
 | `State`      | `string`    | Its state, such as running or sleep.                                                                                                                                                                                                                                                                                                                                 |
 | `Status`     | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated`  | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `User`       | `string`    | The user that runs it.                                                                                                                                                                                                                                                                                                                                               |
 
 ### ProcessResult

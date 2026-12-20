@@ -70,6 +70,19 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 			if m.Verb == types.VerbWrite && (!writes || m.Disruptive) {
 				continue
 			}
+			// Each list refuses a limit over the most that a host sends.
+			if m.List() && len(m.Examples) > 0 &&
+				b.ExampleRunsOn(m.Examples[0], s.platform()) {
+				count++
+				s.Run(b.Name+" "+m.Name+" a limit over 1000", func() {
+					c := commandLine(b, m, m.Examples[0].Input)
+					c.args = append(c.args, "--limit", "1001")
+					code, stderr, _ := s.rawResults(c)
+					s.NotRegexp(connectionError, stderr)
+					s.NotZero(code)
+					s.Contains(stderr, "limit")
+				})
+			}
 			for _, r := range m.Refusals {
 				if len(r.Given) > 0 || r.NotLive != "" ||
 					!b.ExampleRunsOn(r.Example, s.platform()) {

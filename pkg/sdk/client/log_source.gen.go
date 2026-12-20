@@ -6,12 +6,25 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // LogSourceService calls the API's LogSource group: the sources that write to
 // the systemd journal.
 type LogSourceService struct {
 	client *Client
+}
+
+// LogSourceListParams are the parameters of LogSourceService.List that a
+// request can leave out.
+type LogSourceListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeLogSource: list the sources of the journal.
@@ -25,6 +38,14 @@ type LogSourceService struct {
 func (s *LogSourceService) List(
 	ctx context.Context,
 	hostname string,
+	params LogSourceListParams,
 ) (*Response[Collection[LogSourceSource]], error) {
-	return send[Collection[LogSourceSource]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/log/source", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[LogSourceSource]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/log/source", q, nil)
 }

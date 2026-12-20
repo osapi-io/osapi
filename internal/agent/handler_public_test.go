@@ -239,7 +239,7 @@ func (s *HandlerPublicTestSuite) expectSealedJob(
 			Return(nil)
 	}
 	s.mockJobClient.EXPECT().
-		WriteJobResponse(gomock.Any(), jobID, gomock.Any(), gomock.Any(), status, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		WriteJobResponse(gomock.Any(), jobID, gomock.Any(), gomock.Any(), status, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(nil)
 }
 
@@ -268,7 +268,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			Return(nil).
 			Times(3)
 		s.mockJobClient.EXPECT().
-			WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+			WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(nil)
 	}
 	// recorder has the spans of the row that traces, refused has the spans of
@@ -287,6 +287,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	}
 	notFound := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 	failedWrite := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
+	cut := observed{tracetest.NewSpanRecorder(), sdkmetric.NewManualReader()}
 
 	tests := []struct {
 		name       string
@@ -340,7 +341,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 
 				// Mock response write
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-123", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "test-job-123", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -379,8 +380,8 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil).
 					Times(3)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-by", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step) error {
+					WriteJobResponse(gomock.Any(), "test-job-by", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step, bool) error {
 						s.Equal("test-job-by", gotID)
 						s.Equal("ops@example.com", gotBy)
 						s.Equal(time.Date(2026, 12, 20, 8, 57, 42, 0, time.UTC), gotCreated)
@@ -421,8 +422,8 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil).
 					Times(3)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-noby", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
-					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step) error {
+					WriteJobResponse(gomock.Any(), "test-job-noby", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step, bool) error {
 						s.Equal("test-job-noby", gotID)
 						s.Equal("", gotBy)
 
@@ -468,7 +469,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 
 				// Mock response write for failed job
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-456", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "test-job-456", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -515,7 +516,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil).
 					Times(3)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-hung", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "test-job-hung", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
@@ -526,6 +527,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						_ job.ErrorCode,
 						_ *bool,
 						_ []types.Step,
+						_ bool,
 					) error {
 						// The job's goroutine read the processor before it
 						// blocked, so TearDownSubTest may put it back.
@@ -569,7 +571,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil).
 					Times(3)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "test-job-panic", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "test-job-panic", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					DoAndReturn(func(
 						_ context.Context,
 						_ string,
@@ -580,6 +582,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						_ job.ErrorCode,
 						_ *bool,
 						_ []types.Step,
+						_ bool,
 					) error {
 						s.Contains(errMsg, "the operation panicked")
 
@@ -768,7 +771,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "ack-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "ack-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -806,7 +809,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "start-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "start-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -844,7 +847,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(errors.New("completed write failed"))
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "comp-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "comp-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -882,7 +885,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(errors.New("failed write failed"))
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "fail-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "fail-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -912,7 +915,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "nf-read", gomock.Any(), gomock.Any(), types.AgentJobStatusNotFound, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "nf-read", gomock.Any(), gomock.Any(), types.AgentJobStatusNotFound, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
 					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusNotFound, gomock.Any(), gomock.Any()).
@@ -925,6 +928,43 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.Equal("not_found", attrs(process.Attributes())["job.status"])
 				s.Equal(codes.Unset, process.Status().Code)
 				s.Equal(map[string]int64{"not_found": 1}, processedByStatus(notFound.metrics))
+			},
+		},
+		{
+			name: "when a list has more items that match than its limit, the host keeps the first and says truncated",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("cut-list"))
+			},
+			setupMocks: func() {
+				s.traceAndCount(cut.spans, cut.metrics)
+				s.registerProbe()
+				agent.SetAgentProcessorFn(s.testAgent, "behavior",
+					func(context.Context, job.Request) (json.RawMessage, error) {
+						return json.RawMessage(
+							`[{"name":"web-1"},{"name":"db-1"},{"name":"web-2"}]`,
+						), nil
+					})
+				s.T().Cleanup(func() { agent.ResetAgentProcessorFn(s.testAgent) })
+				s.expectNotAnswered("cut-list")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.cut-list").
+					Return(signedJob(`{"id":"cut-list","subject":"jobs.query.host.test-agent","operation":{"type":"behavior.probe.list","data":{},"match":"web*","limit":1}}`), nil)
+				s.mockJobClient.EXPECT().
+					WriteStatusEvent(gomock.Any(), "cut-list", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					Times(3)
+				s.mockJobClient.EXPECT().
+					WriteJobResponse(gomock.Any(), "cut-list", gomock.Any(), []byte(`[{"name":"web-1"}]`), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), true).
+					Return(nil)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+				process := endedSpan(cut.spans, "job.process")
+				s.Require().NotNil(process)
+				got := attrs(process.Attributes())
+				s.Equal("web*", got["job.match"])
+				s.Equal("1", got["job.limit"])
+				s.Equal("true", got["job.truncated"])
 			},
 		},
 		{
@@ -948,7 +988,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "nf-write", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "nf-write", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, `interface "eth9": not found`, job.ErrorCodeNotFound, gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
 					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).
@@ -998,7 +1038,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "skip-job", gomock.Any(), gomock.Any(), types.AgentJobStatusSkipped, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "skip-job", gomock.Any(), gomock.Any(), types.AgentJobStatusSkipped, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1039,7 +1079,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(errors.New("skipped write failed"))
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "skip-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusSkipped, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "skip-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusSkipped, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1081,7 +1121,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "fact-resolve-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "fact-resolve-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1121,7 +1161,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "fact-nil-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "fact-nil-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1164,7 +1204,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "fact-fail-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "fact-fail-job", gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1203,7 +1243,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				// Response is written before the status event; failure
 				// here prevents the completed event from being written.
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "storage-fail-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "storage-fail-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("storage failure"))
 
 				// The handler falls back to recording the storage failure
@@ -1254,7 +1294,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "storage-fail-double-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "storage-fail-double-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("storage failure"))
 
 				// Even the fallback failed-event write fails; this is only
@@ -1343,7 +1383,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil)
 
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "check-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "check-err-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -1381,7 +1421,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					Return(nil).
 					AnyTimes()
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "trace-job", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			handle: func() error {
@@ -1443,6 +1483,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						gomock.Any(),
 						gomock.Any(),
 						gomock.Any(),
+						gomock.Any(),
 					).
 					Return(nil)
 			},
@@ -1468,7 +1509,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 						Return(nil).
 						Times(3)
 					s.mockJobClient.EXPECT().
-						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusFailed, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil)
 				}
 			},
@@ -1559,7 +1600,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					WriteStatusEvent(gomock.Any(), "signed-job-ok", types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
-					WriteJobResponse(gomock.Any(), "signed-job-ok", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteJobResponse(gomock.Any(), "signed-job-ok", gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(err error) {
@@ -2256,7 +2297,7 @@ func (s *HandlerPublicTestSuite) TestReadJob() {
 		},
 		{
 			name: "when the behavior has no such method, it is not",
-			req:  job.Request{Category: job.CategoryBehavior, Operation: "probe.list"},
+			req:  job.Request{Category: job.CategoryBehavior, Operation: "probe.status"},
 			validateFunc: func(read bool) {
 				s.False(read)
 			},
@@ -2460,12 +2501,28 @@ func probe(
 	return probeIO{}, nil
 }
 
-// registerProbe registers the probe behavior, with a read and a write, for
-// the row, as the agent finds the verb of a job in the registry. Other
-// tests of the package empty the registry.
+// probeItem is an item of the list of the probe behavior.
+type probeItem struct {
+	Name string `json:"name"`
+}
+
+// probeList is the list of the probe behavior. The rows that use it replace
+// the processor, so it does not run.
+func probeList(
+	context.Context,
+	any,
+	probeIO,
+) ([]probeItem, error) {
+	return nil, nil
+}
+
+// registerProbe registers the probe behavior, with a read, a list and a
+// write, for the row, as the agent finds the verb of a job in the registry.
+// Other tests of the package empty the registry.
 func (s *HandlerPublicTestSuite) registerProbe() {
 	behavior.Register(behavior.Define("probe", "Finds nothing", behavior.Node,
 		behavior.Read("get", probe),
+		behavior.Read("list", probeList),
 		behavior.Write("delete", probe),
 	))
 	s.T().Cleanup(behavior.Reset)

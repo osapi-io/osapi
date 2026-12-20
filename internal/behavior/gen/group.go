@@ -23,6 +23,7 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/dave/jennifer/jen"
@@ -41,6 +42,7 @@ const (
 	behaviorPkg    = module + "/internal/behavior"
 	dispatchPath   = module + "/internal/behavior/dispatch"
 	typesPath      = module + "/pkg/sdk/types"
+	jobPath        = module + "/internal/job"
 )
 
 // hostnameDoc is the description of the target of each behavior method.
@@ -54,7 +56,11 @@ const (
 	tagJSON     = "json"
 	tagValidate = "validate"
 	tagDoc      = "doc"
+	tagIn       = "in"
 )
+
+// inQuery is the value of the in tag of a query field.
+const inQuery = "query"
 
 // The JSON names of the fields that each result row has.
 const (
@@ -130,13 +136,24 @@ func groupFile(
 				m.Name,
 			),
 		)
+		// The job of a list carries its match and its limit, which the
+		// agent applies after the method returns.
+		ctx := jen.Id("ctx")
+		if m.List() {
+			match := jen.Lit("")
+			if m.MatchKey() != "" {
+				match = jen.Id("in").Dot("Match")
+			}
+			ctx = jen.Qual(jobPath, "WithList").
+				Call(jen.Id("ctx"), match, jen.Id("in").Dot("Limit"))
+		}
 		f.Func().Id(handle).Add(params(
 			jen.Id("ctx").Qual("context", "Context"),
 			jen.Id("d").Qual(dispatchPath, "Deps"),
 			jen.Id("in").Id(req),
 		)).Params(jen.Id(resp), jen.Error()).Block(
 			jen.Return(jen.Qual(dispatchPath, "Run").Types(jen.Id(resp)).Call(
-				jen.Id("ctx"), jen.Id("d"), jen.Qual(pkgPath(b), "Behavior"), jen.Lit(m.Name),
+				ctx, jen.Id("d"), jen.Qual(pkgPath(b), "Behavior"), jen.Lit(m.Name),
 				jen.Id("in").Dot("Hostname"), input(m),
 			)),
 		)
@@ -252,6 +269,21 @@ func requestFields(
 			"flag": "target", "short": "T",
 		}),
 	}
+	// Each list takes a limit, and a match when its items have a field
+	// that the match reads. Each host cuts its own list with them.
+	if m.List() {
+		if m.MatchKey() != "" {
+			out = append(out, jen.Id("Match").String().Tag(map[string]string{
+				tagJSON: behavior.FieldMatch + ",omitempty", tagIn: inQuery,
+				tagValidate: "omitempty,max=255,name_pattern", tagDoc: m.MatchDoc(),
+			}))
+		}
+		out = append(out, jen.Id("Limit").Int().Tag(map[string]string{
+			tagJSON: behavior.FieldLimit + ",omitempty", tagIn: inQuery,
+			tagValidate: fmt.Sprintf("omitempty,min=1,max=%d", behavior.MaxLimit),
+			tagDoc:      behavior.LimitDoc,
+		}))
+	}
 
 	var body []jen.Code
 	for i := range m.In.NumField() {
@@ -273,7 +305,7 @@ func requestFields(
 			tags["param"] = paramName(b, m, name)
 			out = append(out, field().Tag(tags))
 		case m.Verb == types.VerbRead:
-			tags["in"] = "query"
+			tags[tagIn] = inQuery
 			out = append(out, field().Tag(tags))
 		default:
 			body = append(body, field().Tag(tags))
@@ -330,10 +362,7 @@ func rowType(
 	b *behavior.Behavior,
 	m *behavior.Method,
 ) ([]jen.Code, string) {
-	elem := m.Out
-	for elem.Kind() == reflect.Slice || elem.Kind() == reflect.Pointer {
-		elem = elem.Elem()
-	}
+	elem := elemOf(m.Out)
 
 	fields := []jen.Code{
 		jen.Id("Hostname").String().Tag(map[string]string{
@@ -356,6 +385,17 @@ func rowType(
 		}
 		fields = append(fields, jen.Id(fld.Name).Add(optional(fld.Type)).Tag(tags))
 	}
+	// A row type that a list answers has truncated, also when a get of the
+	// behavior, which shares it, writes it first.
+	if slices.ContainsFunc(b.Methods, func(o *behavior.Method) bool {
+		return o.List() && elemOf(o.Out) == elem
+	}) {
+		fields = append(fields, jen.Id("Truncated").Bool().Tag(map[string]string{
+			tagJSON: behavior.FieldTruncated + ",omitempty",
+			tagDoc: "True when the host had more items that match than the limit: " +
+				"give a match, or a larger limit.",
+		}))
+	}
 	// A pointer keeps a value that the host sent as it was, a false or an
 	// empty string included, where omitempty would drop it; the schema is
 	// the same.
@@ -364,6 +404,17 @@ func rowType(
 	}))
 
 	return fields, b.TypeName() + elem.Name()
+}
+
+// elemOf is t with each slice and pointer taken off: the type of one row.
+func elemOf(
+	t reflect.Type,
+) reflect.Type {
+	for t.Kind() == reflect.Slice || t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	return t
 }
 
 // responseName is the name of a method's response: the collection of a

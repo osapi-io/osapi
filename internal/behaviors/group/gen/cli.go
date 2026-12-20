@@ -20,8 +20,10 @@ var groupListCmd = &cobra.Command{
 	Long:    "Lists each group with its ID and its members, by name, from /etc/group through gohai, on every platform. The members are the users that /etc/group names; a user whose primary group it is is not listed again. A read in part, such as of a file that the agent cannot read, keeps each group that it read and gives each the parts that failed as warnings; a read with no group fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the groups of the host",
 	Use:   "list",
@@ -105,6 +107,8 @@ var groupDeleteCmd = &cobra.Command{
 func init() {
 	groupListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupListCmd.MarkFlagRequired("target")
+	groupListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	groupListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	groupGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = groupGetCmd.MarkFlagRequired("target")
 	groupGetCmd.Flags().String("name", "", "The group, such as developers")

@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodePendingParams,
   PendingCollectionResponse,
   PendingGetResponse
 } from '../schemas';
@@ -56,21 +57,30 @@ export type getNodePendingResponseError = (getNodePendingResponse400 | getNodePe
 
 export type getNodePendingResponse = (getNodePendingResponseSuccess | getNodePendingResponseError)
 
-export const getGetNodePendingUrl = (hostname: string,) => {
+export const getGetNodePendingUrl = (hostname: string,
+    params?: GetNodePendingParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/pending`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/pending?${stringifiedParams}` : `/api/node/${hostname}/pending`
 }
 
 /**
  * Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.
  * @summary List the changes that wait for the controller's confirm
  */
-export const getNodePending = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePendingResponse> => {
+export const getNodePending = async (hostname: string,
+    params?: GetNodePendingParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePendingResponse> => {
 
-  return apiFetch<getNodePendingResponse>(getGetNodePendingUrl(hostname),
+  return apiFetch<getNodePendingResponse>(getGetNodePendingUrl(hostname,params),
   {
     ...options,
     method: 'GET'

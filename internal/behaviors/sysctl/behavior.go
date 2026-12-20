@@ -135,11 +135,11 @@ var Behavior = behavior.Register(behavior.Define(
 			"and the neighbors that it answers. Set allow_disruptive (--allow-disruptive) to set "+
 			"it, or set it on the host by hand with a timer that puts the old value back "+
 			"(Sysctl management, Network parameters)"),
-	behavior.Read("list", List).
+	behavior.Read("list", List).Match("key").
 		Describe("List the kernel's parameters and which osapi manages").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current "+
-			"value, as sysctl -a does, and marks the ones osapi manages. A prefix, such as "+
-			"net.ipv4, limits the list to that part of the tree. The kernel can lack a "+
+			"value, as sysctl -a does, and marks the ones osapi manages. A match of the key, "+
+			"such as net.ipv4.*, keeps that part of the tree. The kernel can lack a "+
 			"parameter that osapi manages, for example when its module is not loaded. "+
 			"Then the list shows the value that osapi wrote.").
 		Example("Every parameter, and which osapi manages", ListInput{}, []Entry{
@@ -147,18 +147,12 @@ var Behavior = behavior.Register(behavior.Define(
 			{Key: "net.ipv4.ip_forward", Value: "1", Managed: true},
 			{Key: "net.ipv4.ping_group_range", Value: "0 2147483647"},
 		}, kernel()...).
-		Example("One part of the tree", ListInput{Prefix: "net.ipv4"}, []Entry{
-			{Key: "net.ipv4.ip_forward", Value: "1", Managed: true},
-			{Key: "net.ipv4.ping_group_range", Value: "0 2147483647"},
-		}, kernel()...).
 		Example("A managed parameter the kernel does not have right now",
-			ListInput{Prefix: "net.bridge"}, []Entry{
+			ListInput{}, []Entry{
 				{Key: "net.bridge.bridge-nf-call-iptables", Value: "1", Managed: true},
 			},
 			behavior.After(CreateInput{Key: "net.bridge.bridge-nf-call-iptables", Value: "1"}),
-		).
-		Fails("A prefix that is not a parameter name", ListInput{Prefix: "../etc"},
-			"invalid sysctl key"),
+		),
 	behavior.Read("get", Get).Key("key").
 		Describe("Get a kernel parameter's current value, and whether osapi manages it").
 		Example("A parameter osapi manages", GetInput{Key: "vm.swappiness"},

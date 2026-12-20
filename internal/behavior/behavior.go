@@ -358,6 +358,9 @@ type Method struct {
 	// KeyField is the input field that goes in the path, by its JSON name.
 	// Empty means the method addresses the whole collection.
 	KeyField string
+	// MatchOn is the string field of an item, by its JSON name, that the
+	// match of a list reads, as .Match sets it. Empty means name.
+	MatchOn string
 	// In and Out are the method's input and output types. An output that is a
 	// slice becomes one result row per element, each with the host's name.
 	In  reflect.Type

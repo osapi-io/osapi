@@ -14,4 +14,6 @@ export interface LogSourceSource {
   /** The syslog identifier, such as sshd */
   name?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
 }

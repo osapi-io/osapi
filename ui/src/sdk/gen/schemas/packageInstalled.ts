@@ -22,6 +22,8 @@ export interface PackageInstalled {
   /** Its installed size in bytes */
   size?: number;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The installed version */
   version?: string;
   /** The parts of the read that failed, when the host was read in part */

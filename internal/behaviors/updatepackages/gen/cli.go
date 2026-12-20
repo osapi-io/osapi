@@ -20,8 +20,10 @@ var updatesListCmd = &cobra.Command{
 	Long:    "Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the packages the index has newer versions of",
 	Use:   "list",
@@ -47,6 +49,8 @@ var updatesUpdateCmd = &cobra.Command{
 func init() {
 	updatesListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = updatesListCmd.MarkFlagRequired("target")
+	updatesListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	updatesListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	updatesUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = updatesUpdateCmd.MarkFlagRequired("target")
 	clicommand.AddCommands(Group, updatesListCmd, updatesUpdateCmd)

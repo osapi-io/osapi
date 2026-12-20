@@ -11,11 +11,11 @@ user.
 
 ## Methods
 
-| Method                                    | Returns                                   | Permission   | Description                             |
-| ----------------------------------------- | ----------------------------------------- | ------------ | --------------------------------------- |
-| [`List(ctx, hostname, name)`](#list)      | `*Response[Collection[UserSshkeyKey]]`    | `user:read`  | List the authorized SSH keys of a user. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Add an authorized SSH key to a user.    |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Remove an authorized SSH key of a user. |
+| Method                                       | Returns                                   | Permission   | Description                             |
+| -------------------------------------------- | ----------------------------------------- | ------------ | --------------------------------------- |
+| [`List(ctx, hostname, name, params)`](#list) | `*Response[Collection[UserSshkeyKey]]`    | `user:read`  | List the authorized SSH keys of a user. |
+| [`Create(ctx, hostname, input)`](#create)    | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Add an authorized SSH key to a user.    |
+| [`Delete(ctx, hostname, input)`](#delete)    | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Remove an authorized SSH key of a user. |
 
 ### List
 
@@ -24,6 +24,7 @@ func (s *UserSSHKeyService) List(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserSSHKeyListParams,
 ) (*Response[Collection[UserSshkeyKey]], error)
 ```
 
@@ -48,7 +49,7 @@ The examples of the method's definition:
 A user with keys, `go run user_ssh_key.go list`:
 
 ```go
-resp, err := c.UserSSHKey.List(ctx, target, "osapitest")
+resp, err := c.UserSSHKey.List(ctx, target, "osapitest", client.UserSSHKeyListParams{})
 ```
 
 ### Create
@@ -182,6 +183,7 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 | `Hostname`    | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
 | `Options`     | `string`    | The options before the key, such as from="192.0.2.0/24".                                                                                                                                                                                                                                                                                                             |
 | `Status`      | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated`   | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `Type`        | `string`    | The key type, such as ssh-ed25519.                                                                                                                                                                                                                                                                                                                                   |
 | `Warnings`    | `[]string`  | What the read could not see, such as a file that only its user can read.                                                                                                                                                                                                                                                                                             |
 

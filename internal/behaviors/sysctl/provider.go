@@ -33,8 +33,8 @@ import (
 // its cutover.
 type Provider interface {
 	// List returns every parameter with its current value and whether osapi
-	// manages it, narrowed to prefix and the parameters under it if set.
-	List(ctx context.Context, prefix string) ([]Entry, error)
+	// manages it.
+	List(ctx context.Context) ([]Entry, error)
 	// Get returns one parameter's current value and whether osapi manages it.
 	Get(ctx context.Context, key string) (*Entry, error)
 	// Create deploys a new sysctl conf file and applies it. Idempotent: returns Changed: false if already managed.

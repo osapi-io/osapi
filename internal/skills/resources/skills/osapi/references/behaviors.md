@@ -41,6 +41,14 @@ And per method, in `methods`:
   is `false` when the host was already in that state.
 - `examples`: sample inputs with the output one host returns for each.
 
+Each `list` takes `--match` and `--limit`. Each host keeps the items whose name
+matches the pattern of `--match`, such as `nginx*`, then the first `--limit` of
+them: 100 when you do not give it, and 1000 at most. sysctl matches the key,
+such as `net.ipv4.*`. A list whose items have no name, such as the entries of
+the journal, takes only `--limit`. When a host has more items than it sends,
+each of its rows has `truncated: true`. Then give a `--match`, or a larger
+`--limit`.
+
 A read (`verb: read`) changes nothing. You can safely do a write again. A create
 of something that exists succeeds with `changed: false`. A delete of something
 that is not there also succeeds with `changed: false`. Updating something absent

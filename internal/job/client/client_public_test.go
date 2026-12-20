@@ -2477,9 +2477,26 @@ func (s *ClientPublicTestSuite) TestRequest() {
 		resolved     string
 		data         any
 		subject      string
+		match        string
+		limit        int
 		wantErr      string
 		validateFunc func(req *job.Request)
 	}{
+		{
+			name:   "when the request is a list, the job has its match and its limit",
+			store:  func() client.AgentKeyStore { return nil },
+			target: "_all",
+			data:   createInput{Name: "app"},
+			match:  "nginx*",
+			limit:  20,
+			validateFunc: func(req *job.Request) {
+				s.Equal("nginx*", req.Match)
+				s.Equal(20, req.Limit)
+				op := client.ExportOperation(req)
+				s.Equal("nginx*", op["match"])
+				s.Equal(20, op["limit"])
+			},
+		},
 		{
 			name:     "when the request has a token, the job names its subject",
 			store:    func() client.AgentKeyStore { return nil },
@@ -2513,6 +2530,8 @@ func (s *ClientPublicTestSuite) TestRequest() {
 				s.Empty(req.SealedKeys)
 				s.Empty(req.RequestedBy)
 				s.NotContains(client.ExportOperation(req), "requested_by")
+				s.NotContains(client.ExportOperation(req), "match")
+				s.NotContains(client.ExportOperation(req), "limit")
 			},
 		},
 		{
@@ -2619,6 +2638,9 @@ func (s *ClientPublicTestSuite) TestRequest() {
 			ctx := s.ctx
 			if tc.subject != "" {
 				ctx = authtoken.WithSubject(ctx, tc.subject)
+			}
+			if tc.match != "" || tc.limit != 0 {
+				ctx = job.WithList(ctx, tc.match, tc.limit)
 			}
 			req, err := c.ExportRequest(ctx, types.JobTypeModify, tc.target, tc.resolved,
 				job.CategoryBehavior, "docker.create", tc.data)

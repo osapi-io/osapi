@@ -20,8 +20,10 @@ var packageListCmd = &cobra.Command{
 	Long:    "Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the packages installed on the host",
 	Use:   "list",
@@ -85,6 +87,8 @@ var packageDeleteCmd = &cobra.Command{
 func init() {
 	packageListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageListCmd.MarkFlagRequired("target")
+	packageListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	packageListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	packageGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = packageGetCmd.MarkFlagRequired("target")
 	packageGetCmd.Flags().String("name", "", "The package, such as curl")

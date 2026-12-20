@@ -16,6 +16,8 @@ export interface SysctlEntry {
   /** Whether osapi manages it: a file of its own sets it at boot */
   managed?: boolean;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** Current runtime value */
   value?: string;
 }

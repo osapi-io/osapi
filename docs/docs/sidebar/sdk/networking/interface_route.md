@@ -11,12 +11,12 @@ interface.
 
 ## Methods
 
-| Method                                    | Returns                                       | Permission        | Description                                  |
-| ----------------------------------------- | --------------------------------------------- | ----------------- | -------------------------------------------- |
-| [`List(ctx, hostname, name)`](#list)      | `*Response[Collection[InterfaceRouteEntry]]`  | `interface:read`  | List the routes of an interface.             |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Add a static route to an interface.          |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Change the gateway or the metric of a route. |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Drop a route that osapi wrote.               |
+| Method                                       | Returns                                       | Permission        | Description                                  |
+| -------------------------------------------- | --------------------------------------------- | ----------------- | -------------------------------------------- |
+| [`List(ctx, hostname, name, params)`](#list) | `*Response[Collection[InterfaceRouteEntry]]`  | `interface:read`  | List the routes of an interface.             |
+| [`Create(ctx, hostname, input)`](#create)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Add a static route to an interface.          |
+| [`Update(ctx, hostname, input)`](#update)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Change the gateway or the metric of a route. |
+| [`Delete(ctx, hostname, input)`](#delete)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Drop a route that osapi wrote.               |
 
 ### List
 
@@ -25,6 +25,7 @@ func (s *InterfaceRouteService) List(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params InterfaceRouteListParams,
 ) (*Response[Collection[InterfaceRouteEntry]], error)
 ```
 
@@ -42,13 +43,13 @@ The examples of the method's definition:
 An interface with routes, `go run interface_route.go list`:
 
 ```go
-resp, err := c.InterfaceRoute.List(ctx, target, "eth0")
+resp, err := c.InterfaceRoute.List(ctx, target, "eth0", client.InterfaceRouteListParams{})
 ```
 
 An interface with no routes, `go run interface_route.go list-2`:
 
 ```go
-resp, err := c.InterfaceRoute.List(ctx, target, "eth1")
+resp, err := c.InterfaceRoute.List(ctx, target, "eth1", client.InterfaceRouteListParams{})
 ```
 
 ### Create
@@ -202,6 +203,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Proto`       | `string`    | Where the route came from, such as kernel, dhcp or static.                                                                                                                                                                                                                                                                                                           |
 | `Scope`       | `string`    | The scope, such as link; empty for a global route.                                                                                                                                                                                                                                                                                                                   |
 | `Status`      | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated`   | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `Warnings`    | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
 
 ### InterfaceRouteResult

@@ -7,17 +7,21 @@ the host, so gohai does not read it. Both are read-only.
 
 ## Entries
 
-`log list` runs `journalctl --output=json`, and returns the newest entries last.
-Each entry has its time in RFC 3339, the syslog identifier that wrote it, its
-priority by name, its message and its process ID. These filters select the
-entries, and each one is optional:
+`log list` runs `journalctl --output=json --reverse`, and returns the newest
+entries first. Each entry has its time in RFC 3339, the syslog identifier that
+wrote it, its priority by name, its message and its process ID. These filters
+select the entries, and each one is optional:
 
 | Filter     | Selects                                                                |
 | ---------- | ---------------------------------------------------------------------- |
 | `unit`     | the entries of one systemd unit, such as `nginx.service`               |
-| `lines`    | how many of the newest entries, from 1 to 10000; 100 by default        |
 | `since`    | the entries since a time, in each form that `journalctl --since` takes |
 | `priority` | the entries at a priority or above: `emerg` to `debug`                 |
+| `limit`    | how many of the newest entries, from 1 to 1000; 100 by default         |
+
+The agent reads the newest 1001 entries that the filters pass, and keeps the
+newest `limit` of them. When the journal has more, each row of the host has
+`truncated: true`.
 
 osapi gives each filter to `journalctl` in the same argument as its option, such
 as `--unit=nginx.service`. Thus a value that starts with `-` is not read as an
@@ -37,7 +41,7 @@ osapi client node log list --target web-01
 
 # The 50 newest errors of the last hour
 osapi client node log list --target web-01 \
-  --lines 50 --since "1 hour ago" --priority err
+  --limit 50 --since "1 hour ago" --priority err
 
 # The entries of one unit
 osapi client node log list --target web-01 --unit sshd.service
@@ -46,7 +50,7 @@ osapi client node log list --target web-01 --unit sshd.service
 osapi client node log source list --target web-01
 
 # The 20 newest entries of each host
-osapi client node log list --target _all --lines 20
+osapi client node log list --target _all --limit 20
 ```
 
 Each command takes `--json` for the response body.

@@ -7,8 +7,14 @@
 
 export type GetNodeSysctlParams = {
   /**
-   * Only this parameter and the ones under it, such as net.ipv4
-   * @pattern ^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$
+   * It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.
+   * @maxLength 255
    */
-  prefix?: string;
+  match?: string;
+  /**
+   * The most items for each host; 100 when it is not set
+   * @minimum 1
+   * @maximum 1000
+   */
+  limit?: number;
 };

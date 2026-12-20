@@ -49,6 +49,10 @@ type CertificateEntry struct {
 	// Group,C=US.
 	Subject string `json:"subject,omitempty"`
 
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
+
 	// The parts of the read that failed, when the host was read in part.
 	Warnings []string `json:"warnings,omitempty"`
 }

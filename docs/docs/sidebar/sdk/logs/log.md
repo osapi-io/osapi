@@ -26,11 +26,11 @@ func (s *LogService) List(
 
 List the entries of the journal.
 
-Runs journalctl --output=json, the newest entries last: the last 100 unless
-lines says, of one unit when unit says, since a time when since says, and at a
-priority or above when priority says. A priority is its name, such as err or
-info. The hand-written log domain read the Debian family only; this reads each
-Linux host that has journald.
+Runs journalctl --output=json --reverse: the newest 1001 entries, newest first,
+of one unit when unit says, since a time when since says, and at a priority or
+above when priority says. The limit keeps the newest of them, 100 when it is not
+set. A priority is its name, such as err or info. The hand-written log domain
+read the Debian family only; this reads each Linux host that has journald.
 
 It sends `GET /api/node/{hostname}/log`, and needs the permission `log:read`.
 
@@ -42,11 +42,10 @@ The newest entries, `go run log.go list`:
 resp, err := c.Log.List(ctx, target, client.LogListParams{})
 ```
 
-The last entry of one unit at info or above, `go run log.go list-2`:
+The entries of one unit at info or above, `go run log.go list-2`:
 
 ```go
 resp, err := c.Log.List(ctx, target, client.LogListParams{
-	Lines:    1,
 	Priority: client.Priority("info"),
 	Since:    "1 hour ago",
 	Unit:     "nginx.service",
@@ -68,6 +67,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Priority`  | `Priority`  |                                                                                                                                                                                                                                                                                                                                                                      |
 | `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 | `Timestamp` | `string`    | When journald recorded it, in RFC 3339.                                                                                                                                                                                                                                                                                                                              |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `Unit`      | `string`    | The syslog identifier that wrote it.                                                                                                                                                                                                                                                                                                                                 |
 
 ### Priority

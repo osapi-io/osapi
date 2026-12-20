@@ -30,6 +30,8 @@ export interface CertificateEntry {
   status: RowStatus;
   /** Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US */
   subject?: string;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The parts of the read that failed, when the host was read in part */
   warnings?: string[];
 }

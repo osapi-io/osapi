@@ -246,7 +246,8 @@ func refuse(
 // one row per element; anything else is one row. A host whose slice is empty
 // is still one row, with only its name and status, so a host that answered
 // is never missing from the results. Every row carries the host's name and
-// status, and a write's row carries changed.
+// status, a write's row carries changed, and the row of a host that cut its
+// list carries truncated.
 func rows(
 	m *behavior.Method,
 	host string,
@@ -287,6 +288,10 @@ func rows(
 			if _, ok := row["changed"]; !ok && resp.Changed != nil {
 				row["changed"] = *resp.Changed
 			}
+		}
+		// A host that cut its list says so on each of its rows.
+		if resp.Truncated {
+			row[behavior.FieldTruncated] = true
 		}
 	}
 

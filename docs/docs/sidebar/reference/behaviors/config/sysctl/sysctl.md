@@ -47,7 +47,7 @@ examples make.
 
 | NAME                     | INPUT                                                      | OUTPUT                                     |
 | ------------------------ | ---------------------------------------------------------- | ------------------------------------------ |
-| [list](#method-list)     | ListInput &#123; prefix &#125;                             | \[]Entry &#123; key, value, managed &#125; |
+| [list](#method-list)     | ListInput                                                  | \[]Entry &#123; key, value, managed &#125; |
 | [get](#method-get)       | GetInput &#123; key\* &#125;                               | Entry &#123; key, value, managed &#125;    |
 | [create](#method-create) | CreateInput &#123; key\*, value\*, allow_disruptive &#125; | MutationResult &#123; key, changed &#125;  |
 | [update](#method-update) | UpdateInput &#123; key\*, value\*, allow_disruptive &#125; | MutationResult &#123; key, changed &#125;  |
@@ -76,7 +76,7 @@ examples make.
 | Name        | list                                                                                                                                                                                                                                                                                                                                                      |
 | Verb        | read                                                                                                                                                                                                                                                                                                                                                      |
 | Description | List the kernel's parameters and which osapi manages                                                                                                                                                                                                                                                                                                      |
-| Detail      | Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A prefix, such as net.ipv4, limits the list to that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote. |
+| Detail      | Lists every parameter the kernel shows under /proc/sys, with its current value, as sysctl -a does, and marks the ones osapi manages. A match of the key, such as net.ipv4.\*, keeps that part of the tree. The kernel can lack a parameter that osapi manages, for example when its module is not loaded. Then the list shows the value that osapi wrote. |
 | HTTP        | GET                                                                                                                                                                                                                                                                                                                                                       |
 | Route       | /api/node/&#123;hostname&#125;/sysctl                                                                                                                                                                                                                                                                                                                     |
 | Permission  | sysctl:read                                                                                                                                                                                                                                                                                                                                               |
@@ -84,11 +84,9 @@ examples make.
 | Input type  | ListInput                                                                                                                                                                                                                                                                                                                                                 |
 | Output type | \[]Entry                                                                                                                                                                                                                                                                                                                                                  |
 
-### Input (1)
+### Input (0)
 
-| FIELD  | TYPE   | REQUIRED | CONSTRAINTS                                                 | DESCRIPTION                                                 |
-| ------ | ------ | -------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| prefix | string | no       | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9_-]\*(\.\[a-zA-Z0-9_-]+)\*$ | Only this parameter and the ones under it, such as net.ipv4 |
+None. The method takes no input; its command needs only --target.
 
 ### Output (3)
 
@@ -98,13 +96,12 @@ examples make.
 | value   | string  | Current runtime value                                       |
 | managed | boolean | Whether osapi manages it: a file of its own sets it at boot |
 
-### Examples (3)
+### Examples (2)
 
-| EXAMPLE                                                | INPUT             | OUTPUT                                                                                                                                                            |
-| ------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Every parameter, and which osapi manages               | prefix=           | \[key=kernel.panic, managed=false, value=0] \[key=net.ipv4.ip_forward, managed=true, value=1] \[key=net.ipv4.ping_group_range, managed=false, value=0 2147483647] |
-| One part of the tree                                   | prefix=net.ipv4   | \[key=net.ipv4.ip_forward, managed=true, value=1] \[key=net.ipv4.ping_group_range, managed=false, value=0 2147483647]                                             |
-| A managed parameter the kernel does not have right now | prefix=net.bridge | \[key=net.bridge.bridge-nf-call-iptables, managed=true, value=1]                                                                                                  |
+| EXAMPLE                                                | INPUT  | OUTPUT                                                                                                                                                            |
+| ------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every parameter, and which osapi manages               | (none) | \[key=kernel.panic, managed=false, value=0] \[key=net.ipv4.ip_forward, managed=true, value=1] \[key=net.ipv4.ping_group_range, managed=false, value=0 2147483647] |
+| A managed parameter the kernel does not have right now | (none) | \[key=net.bridge.bridge-nf-call-iptables, managed=true, value=1]                                                                                                  |
 
 ## Method get
 

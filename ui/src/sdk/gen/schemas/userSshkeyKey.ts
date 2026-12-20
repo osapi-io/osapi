@@ -18,6 +18,8 @@ export interface UserSshkeyKey {
   /** The options before the key, such as from="192.0.2.0/24" */
   options?: string;
   status: RowStatus;
+  /** True when the host had more items that match than the limit: give a match, or a larger limit. */
+  truncated?: boolean;
   /** The key type, such as ssh-ed25519 */
   type?: string;
   /** What the read could not see, such as a file that only its user can read */

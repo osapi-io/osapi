@@ -35,6 +35,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/config"
@@ -609,6 +610,9 @@ func (a *Agent) handleJobMessage(
 		}
 		result, response.Steps, err = a.runJob(jobCtx, jobRequest)
 		stopKeepAlive()
+		if err == nil {
+			result, response.Truncated, err = cutList(span, jobRequest, result)
+		}
 	}
 	if pj != nil && pj.Aborted() {
 		if settleErr := a.settle(ctx, pj.Files(), jobKey, false); settleErr != nil {
@@ -721,7 +725,7 @@ func (a *Agent) handleJobMessage(
 
 	err = a.jobClient.WriteJobResponse(ctx, jobKey, hostname,
 		response.Data, response.Status, errorMsg, response.ErrorCode, response.Changed,
-		response.Steps)
+		response.Steps, response.Truncated)
 	if response.Status == types.AgentJobStatusPending && pj.Follows() == "" {
 		// The reporter writes the pending result again only after this
 		// write was tried, so it does not write a second one beside it.
@@ -899,17 +903,49 @@ func classifyProviderError(
 func readJob(
 	req job.Request,
 ) bool {
+	m := methodOf(req)
+
+	return m != nil && m.Verb == types.VerbRead
+}
+
+// cutList is result, the answer of req, as its request asks for it when req
+// is a list: the items that its match matches, then the first of them up to
+// its limit. The span records the match, the limit and whether the host had
+// more items. The answer of another job is result.
+func cutList(
+	span trace.Span,
+	req job.Request,
+	result json.RawMessage,
+) (json.RawMessage, bool, error) {
+	m := methodOf(req)
+	if m == nil || !m.List() {
+		return result, false, nil
+	}
+	out, truncated, err := m.Cut(result, req.Match, req.Limit)
+	span.SetAttributes(
+		attribute.String("job.match", req.Match),
+		attribute.Int("job.limit", req.Limit),
+		attribute.Bool("job.truncated", truncated),
+	)
+
+	return out, truncated, err
+}
+
+// methodOf is the behavior method that req runs, which the agent finds in
+// the registry of its binary by the operation of the job, or nil.
+func methodOf(
+	req job.Request,
+) *behavior.Method {
 	if req.Category != job.CategoryBehavior {
-		return false
+		return nil
 	}
 	name, method, _ := strings.Cut(req.Operation, ".")
 	b := behavior.Lookup(name)
 	if b == nil {
-		return false
+		return nil
 	}
-	m := b.Method(method)
 
-	return m != nil && m.Verb == types.VerbRead
+	return b.Method(method)
 }
 
 // openJob is the Opener of the sealed secrets of req: the job key that the

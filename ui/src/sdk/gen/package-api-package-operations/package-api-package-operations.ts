@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodePackageParams,
   PackageCollectionResponse,
   PackageCreateRequest,
   PackageCreateResponse,
@@ -79,21 +80,30 @@ export type getNodePackageResponseError = (getNodePackageResponse400 | getNodePa
 
 export type getNodePackageResponse = (getNodePackageResponseSuccess | getNodePackageResponseError)
 
-export const getGetNodePackageUrl = (hostname: string,) => {
+export const getGetNodePackageUrl = (hostname: string,
+    params?: GetNodePackageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package?${stringifiedParams}` : `/api/node/${hostname}/package`
 }
 
 /**
  * Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.
  * @summary List the packages installed on the host
  */
-export const getNodePackage = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageResponse> => {
+export const getNodePackage = async (hostname: string,
+    params?: GetNodePackageParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageResponse> => {
 
-  return apiFetch<getNodePackageResponse>(getGetNodePackageUrl(hostname),
+  return apiFetch<getNodePackageResponse>(getGetNodePackageUrl(hostname,params),
   {
     ...options,
     method: 'GET'

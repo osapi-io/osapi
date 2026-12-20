@@ -39,7 +39,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Pending.List(ctx, target)
+	resp, err := c.Pending.List(ctx, target, client.PendingListParams{})
 	if err != nil {
 		return err
 	}

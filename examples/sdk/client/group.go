@@ -43,7 +43,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Group.List(ctx, target)
+	resp, err := c.Group.List(ctx, target, client.GroupListParams{})
 	if err != nil {
 		return err
 	}

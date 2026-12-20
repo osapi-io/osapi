@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeInterfaceRouteParams,
   InterfaceRouteCollectionResponse,
   InterfaceRouteCreateRequest,
   InterfaceRouteCreateResponse,
@@ -157,12 +158,20 @@ export type getNodeInterfaceRouteResponseError = (getNodeInterfaceRouteResponse4
 export type getNodeInterfaceRouteResponse = (getNodeInterfaceRouteResponseSuccess | getNodeInterfaceRouteResponseError)
 
 export const getGetNodeInterfaceRouteUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeInterfaceRouteParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}/route`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}/route?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}/route`
 }
 
 /**
@@ -170,9 +179,10 @@ export const getGetNodeInterfaceRouteUrl = (hostname: string,
  * @summary List the routes of an interface
  */
 export const getNodeInterfaceRoute = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceRouteResponse> => {
+    name: string,
+    params?: GetNodeInterfaceRouteParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceRouteResponse> => {
 
-  return apiFetch<getNodeInterfaceRouteResponse>(getGetNodeInterfaceRouteUrl(hostname,name),
+  return apiFetch<getNodeInterfaceRouteResponse>(getGetNodeInterfaceRouteUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'

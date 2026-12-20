@@ -61,6 +61,10 @@ const (
 	statusSkipped = "skipped"
 )
 
+// StatusTruncated is the status of a line under Details for a host that cut
+// its list: its rows are in the table, and the line says how to see the rest.
+const StatusTruncated = "truncated"
+
 // ResultRow is a per-host result used by BuildBroadcastTable and
 // BuildMutationTable.
 type ResultRow struct {
@@ -369,9 +373,10 @@ func printSummary(
 		}
 	}
 
-	// Count hosts listed under Details by their own status.
+	// Count hosts listed under Details by their own status. A host that cut
+	// its list is counted by its rows.
 	for _, e := range section.Errors {
-		if _, ok := hostStatuses[e.Hostname]; !ok {
+		if _, ok := hostStatuses[e.Hostname]; !ok && e.Status != StatusTruncated {
 			status := e.Status
 			if status != string(types.RowStatusSkipped) &&
 				status != string(types.RowStatusNotFound) &&
@@ -527,7 +532,7 @@ func statusWeight(
 }
 
 // PrintErrors renders error and skip entries below a table. Errors are
-// red, skips are yellow. Each entry shows hostname and message.
+// red, skips and cut lists are yellow. Each entry shows hostname and message.
 func PrintErrors(
 	errors []ErrorEntry,
 ) {
@@ -557,6 +562,8 @@ func PrintErrors(
 			outcome, style = "not found", WarnStyle
 		case string(types.RowStatusTimeout):
 			outcome = string(types.RowStatusTimeout)
+		case StatusTruncated:
+			outcome, style = StatusTruncated, WarnStyle
 		}
 		fmt.Printf(
 			"  %s  %s  %s\n",

@@ -43,7 +43,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.InterfaceRoute.List(ctx, target, "eth0")
+	resp, err := c.InterfaceRoute.List(ctx, target, "eth0", client.InterfaceRouteListParams{})
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func runList2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.InterfaceRoute.List(ctx, target, "eth1")
+	resp, err := c.InterfaceRoute.List(ctx, target, "eth1", client.InterfaceRouteListParams{})
 	if err != nil {
 		return err
 	}

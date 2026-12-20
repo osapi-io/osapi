@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -14,6 +15,18 @@ import (
 // at the times of a calendar.
 type ScheduleService struct {
 	client *Client
+}
+
+// ScheduleListParams are the parameters of ScheduleService.List that a request
+// can leave out.
+type ScheduleListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeSchedule: list the schedules that osapi
@@ -28,8 +41,16 @@ type ScheduleService struct {
 func (s *ScheduleService) List(
 	ctx context.Context,
 	hostname string,
+	params ScheduleListParams,
 ) (*Response[Collection[ScheduleEntry]], error) {
-	return send[Collection[ScheduleEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/schedule", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[ScheduleEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/schedule", q, nil)
 }
 
 // ScheduleCreateInput is the input of ScheduleService.Create. A field of the

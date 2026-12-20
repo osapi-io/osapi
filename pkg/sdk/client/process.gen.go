@@ -16,6 +16,18 @@ type ProcessService struct {
 	client *Client
 }
 
+// ProcessListParams are the parameters of ProcessService.List that a request
+// can leave out.
+type ProcessListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
+}
+
 // List is the operation GetNodeProcess: list the processes of the host.
 //
 // Lists each process with its user, state, CPU and memory, its command line
@@ -27,8 +39,16 @@ type ProcessService struct {
 func (s *ProcessService) List(
 	ctx context.Context,
 	hostname string,
+	params ProcessListParams,
 ) (*Response[Collection[ProcessEntry]], error) {
-	return send[Collection[ProcessEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/process", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[ProcessEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/process", q, nil)
 }
 
 // Get is the operation GetNodeProcessByKey: get one process.

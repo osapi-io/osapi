@@ -10,20 +10,24 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	source "github.com/osapi-io/osapi/internal/behaviors/log/source"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of source list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // LogSourceSource is the result of source on one host.
 type LogSourceSource struct {
-	Hostname string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
-	Status   types.RowStatus `doc:"The status of the operation for this host." json:"status"`
-	Name     *string         `doc:"The syslog identifier, such as sshd" json:"name,omitempty"`
-	Error    *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
+	Hostname  string          `doc:"Hostname of the agent that produced this result." json:"hostname"`
+	Status    types.RowStatus `doc:"The status of the operation for this host." json:"status"`
+	Name      *string         `doc:"The syslog identifier, such as sshd" json:"name,omitempty"`
+	Truncated bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
+	Error     *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
 // LogSourceCollectionResponse is each target host's result.
@@ -38,7 +42,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (LogSourceCollectionResponse, error) {
-	return dispatch.Run[LogSourceCollectionResponse](ctx, d, source.Behavior, "list", in.Hostname, source.ListInput{})
+	return dispatch.Run[LogSourceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, source.Behavior, "list", in.Hostname, source.ListInput{})
 }
 
 // Group is source as an endpoint group, which its spec comes from.

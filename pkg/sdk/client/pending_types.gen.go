@@ -72,4 +72,8 @@ type PendingEntry struct {
 
 	// What the change does.
 	Summary string `json:"summary,omitempty"`
+
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
 }

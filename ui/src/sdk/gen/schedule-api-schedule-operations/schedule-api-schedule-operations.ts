@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeScheduleParams,
   ScheduleCollectionResponse,
   ScheduleCreateRequest,
   ScheduleCreateResponse,
@@ -87,21 +88,30 @@ export type getNodeScheduleResponseError = (getNodeScheduleResponse400 | getNode
 
 export type getNodeScheduleResponse = (getNodeScheduleResponseSuccess | getNodeScheduleResponseError)
 
-export const getGetNodeScheduleUrl = (hostname: string,) => {
+export const getGetNodeScheduleUrl = (hostname: string,
+    params?: GetNodeScheduleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/schedule`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/schedule?${stringifiedParams}` : `/api/node/${hostname}/schedule`
 }
 
 /**
  * Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.
  * @summary List the schedules that osapi deployed
  */
-export const getNodeSchedule = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleResponse> => {
+export const getNodeSchedule = async (hostname: string,
+    params?: GetNodeScheduleParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleResponse> => {
 
-  return apiFetch<getNodeScheduleResponse>(getGetNodeScheduleUrl(hostname),
+  return apiFetch<getNodeScheduleResponse>(getGetNodeScheduleUrl(hostname,params),
   {
     ...options,
     method: 'GET'

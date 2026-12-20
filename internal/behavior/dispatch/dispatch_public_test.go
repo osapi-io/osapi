@@ -246,6 +246,24 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				`{"error":"key \"a\": not found","hostname":"server2","status":"not_found"}]}`,
 		},
 		{
+			name:   "when a host cut its list, each of its rows says truncated",
+			method: "list",
+			target: "_all",
+			setup: func() {
+				cut := completed("server1", `[{"key":"a"}]`, nil)
+				cut.Truncated = true
+				s.jobs.EXPECT().
+					QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+"list", kvIn{}).
+					Return("job-1", map[string]*job.Response{
+						"server1": cut,
+						"server2": completed("server2", `[{"key":"b"}]`, nil),
+					}, nil)
+			},
+			wantBody: `{"job_id":"job-1","results":[` +
+				`{"hostname":"server1","key":"a","status":"ok","truncated":true},` +
+				`{"hostname":"server2","key":"b","status":"ok"}]}`,
+		},
+		{
 			name:   "when a list is empty, the host's row has only its name and status",
 			method: "list",
 			target: "server1",

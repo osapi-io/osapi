@@ -30,6 +30,10 @@ type ImageEntry struct {
 
 	// Its tag, such as 3.20.
 	Tag string `json:"tag,omitempty"`
+
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // ImagePullResult is the ImagePullResult of the spec.

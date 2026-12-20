@@ -20,8 +20,9 @@ var pendingListCmd = &cobra.Command{
 	Long:    "Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit})
 	},
 	Short: "List the changes that wait for the controller's confirm",
 	Use:   "list",
@@ -48,6 +49,7 @@ var pendingGetCmd = &cobra.Command{
 func init() {
 	pendingListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingListCmd.MarkFlagRequired("target")
+	pendingListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	pendingGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingGetCmd.MarkFlagRequired("target")
 	pendingGetCmd.Flags().String("job", "", "The job that made the change")

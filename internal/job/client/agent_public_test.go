@@ -206,6 +206,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 		errorCode    job.ErrorCode
 		changed      *bool
 		steps        []types.Step
+		truncated    bool
 		kvError      error
 		// wantMarker is the marker of a pending change that the agent
 		// writes after the result, and markerErr the answer of its write.
@@ -294,6 +295,17 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 			status:       "failed",
 			errorMsg:     `user "nobody": not found`,
 			errorCode:    job.ErrorCodeNotFound,
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name:         "when the host cut a list, the stored response says truncated",
+			jobID:        "job-cut",
+			hostname:     "agent-1",
+			responseData: []byte(`[{"name":"nginx"}]`),
+			status:       "completed",
+			truncated:    true,
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -392,8 +404,10 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 				tt.errorCode,
 				tt.changed,
 				tt.steps,
+				tt.truncated,
 			))
 			s.Equal(tt.jobID, stored.JobID)
+			s.Equal(tt.truncated, stored.Truncated)
 			s.Equal(tt.steps, stored.Steps, "the steps are in what the KV holds")
 			s.Equal(
 				tt.errorCode,
@@ -489,6 +503,7 @@ func (s *AgentPublicTestSuite) TestWriteJobResponse() {
 				"",
 				tt.changed,
 				nil,
+				false,
 			))
 		})
 	}

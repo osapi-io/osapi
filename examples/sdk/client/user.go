@@ -49,7 +49,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.User.List(ctx, target)
+	resp, err := c.User.List(ctx, target, client.UserListParams{})
 	if err != nil {
 		return err
 	}

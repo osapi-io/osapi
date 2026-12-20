@@ -31,6 +31,10 @@ type LogEntry struct {
 	// When journald recorded it, in RFC 3339.
 	Timestamp string `json:"timestamp,omitempty"`
 
+	// True when the host had more items that match than the limit: give a match,
+	// or a larger limit.
+	Truncated bool `json:"truncated,omitempty"`
+
 	// The syslog identifier that wrote it.
 	Unit string `json:"unit,omitempty"`
 }

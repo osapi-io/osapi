@@ -6,12 +6,25 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // ServiceService calls the API's Service group: the systemd services of the
 // host.
 type ServiceService struct {
 	client *Client
+}
+
+// ServiceListParams are the parameters of ServiceService.List that a request
+// can leave out.
+type ServiceListParams struct {
+	// Match is the match of the query: only the items whose name matches this
+	// pattern, such as nginx*. The zero value leaves it out.
+	Match string
+
+	// Limit is the limit of the query: the most items for each host; 100 when it
+	// is not set. The zero value leaves it out.
+	Limit int
 }
 
 // List is the operation GetNodeService: list the services of the host.
@@ -27,8 +40,16 @@ type ServiceService struct {
 func (s *ServiceService) List(
 	ctx context.Context,
 	hostname string,
+	params ServiceListParams,
 ) (*Response[Collection[ServiceEntry]], error) {
-	return send[Collection[ServiceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/service", nil, nil)
+	q := url.Values{}
+	if params.Match != "" {
+		q.Set("match", params.Match)
+	}
+	if params.Limit != 0 {
+		q.Set("limit", strconv.Itoa(params.Limit))
+	}
+	return send[Collection[ServiceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/service", q, nil)
 }
 
 // ServiceCreateInput is the input of ServiceService.Create. A field of the

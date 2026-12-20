@@ -12,7 +12,7 @@ title: Group
 
 | Method                                    | Returns                               | Permission    | Description                  |
 | ----------------------------------------- | ------------------------------------- | ------------- | ---------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[GroupAccount]]` | `group:read`  | List the groups of the host. |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[GroupAccount]]` | `group:read`  | List the groups of the host. |
 | [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[GroupResult]]`  | `group:write` | Add a group.                 |
 | [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[GroupAccount]]` | `group:read`  | Get one group.               |
 | [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[GroupResult]]`  | `group:write` | Set the members of a group.  |
@@ -24,6 +24,7 @@ title: Group
 func (s *GroupService) List(
 	ctx context.Context,
 	hostname string,
+	params GroupListParams,
 ) (*Response[Collection[GroupAccount]], error)
 ```
 
@@ -43,7 +44,7 @@ The examples of the method's definition:
 A host with a group, `go run group.go list`:
 
 ```go
-resp, err := c.Group.List(ctx, target)
+resp, err := c.Group.List(ctx, target, client.GroupListParams{})
 ```
 
 ### Create
@@ -177,15 +178,16 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### GroupAccount
 
-| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
-| `GID`      | `int`       | Its numeric group ID.                                                                                                                                                                                                                                                                                                                                                |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
-| `Members`  | `[]string`  | The users it has as members, besides those whose primary group it is.                                                                                                                                                                                                                                                                                                |
-| `Name`     | `string`    | The group.                                                                                                                                                                                                                                                                                                                                                           |
-| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
-| `Warnings` | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
+| Field       | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`     | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `GID`       | `int`       | Its numeric group ID.                                                                                                                                                                                                                                                                                                                                                |
+| `Hostname`  | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Members`   | `[]string`  | The users it has as members, besides those whose primary group it is.                                                                                                                                                                                                                                                                                                |
+| `Name`      | `string`    | The group.                                                                                                                                                                                                                                                                                                                                                           |
+| `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
+| `Warnings`  | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
 
 ### GroupCreateInput
 

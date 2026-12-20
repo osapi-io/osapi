@@ -10,12 +10,14 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	pending "github.com/osapi-io/osapi/internal/behaviors/pending"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of pending list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // PendingEntry is the result of pending on one host.
@@ -27,6 +29,7 @@ type PendingEntry struct {
 	Summary     *string         `doc:"What the change does" json:"summary,omitempty"`
 	RescueAt    *string         `doc:"When the rescue rolls the change back unless the controller confirms it, in RFC 3339" json:"rescue_at,omitempty"`
 	SecondsLeft *int            `doc:"Seconds until the rescue; 0 when it is due" json:"seconds_left,omitempty"`
+	Truncated   bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error       *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -42,7 +45,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PendingCollectionResponse, error) {
-	return dispatch.Run[PendingCollectionResponse](ctx, d, pending.Behavior, "list", in.Hostname, pending.ListInput{})
+	return dispatch.Run[PendingCollectionResponse](job.WithList(ctx, "", in.Limit), d, pending.Behavior, "list", in.Hostname, pending.ListInput{})
 }
 
 // GetRequest is the request of pending get: its target and its input.

@@ -13,7 +13,7 @@ times of a calendar.
 
 | Method                                    | Returns                                 | Permission       | Description                                  |
 | ----------------------------------------- | --------------------------------------- | ---------------- | -------------------------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the schedules that osapi deployed.      |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the schedules that osapi deployed.      |
 | [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule.                           |
 | [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | Get one schedule that osapi deployed.        |
 | [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule that osapi deployed again. |
@@ -25,6 +25,7 @@ times of a calendar.
 func (s *ScheduleService) List(
 	ctx context.Context,
 	hostname string,
+	params ScheduleListParams,
 ) (*Response[Collection[ScheduleEntry]], error)
 ```
 
@@ -42,7 +43,7 @@ The examples of the method's definition:
 A schedule that osapi deployed, `go run schedule.go list`:
 
 ```go
-resp, err := c.Schedule.List(ctx, target)
+resp, err := c.Schedule.List(ctx, target, client.ScheduleListParams{})
 ```
 
 ### Create
@@ -277,15 +278,16 @@ A `string`, one of `ok`, `failed`, `skipped`, `not_found`, `timeout`, `pending`.
 
 ### ScheduleEntry
 
-| Field      | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Error`    | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
-| `Hostname` | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
-| `Name`     | `string`    | The schedule.                                                                                                                                                                                                                                                                                                                                                        |
-| `Object`   | `string`    | The object of its command.                                                                                                                                                                                                                                                                                                                                           |
-| `Schedule` | `string`    | Its calendar, as systemd OnCalendar= takes it.                                                                                                                                                                                                                                                                                                                       |
-| `Status`   | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
-| `User`     | `string`    | The user its command runs as.                                                                                                                                                                                                                                                                                                                                        |
+| Field       | Type        | Description                                                                                                                                                                                                                                                                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Error`     | `string`    | Error message if the agent failed.                                                                                                                                                                                                                                                                                                                                   |
+| `Hostname`  | `string`    | Hostname of the agent that produced this result.                                                                                                                                                                                                                                                                                                                     |
+| `Name`      | `string`    | The schedule.                                                                                                                                                                                                                                                                                                                                                        |
+| `Object`    | `string`    | The object of its command.                                                                                                                                                                                                                                                                                                                                           |
+| `Schedule`  | `string`    | Its calendar, as systemd OnCalendar= takes it.                                                                                                                                                                                                                                                                                                                       |
+| `Status`    | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
+| `Truncated` | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
+| `User`      | `string`    | The user its command runs as.                                                                                                                                                                                                                                                                                                                                        |
 
 ### ScheduleResult
 

@@ -10,12 +10,15 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/dispatch"
 	process "github.com/osapi-io/osapi/internal/behaviors/process"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	job "github.com/osapi-io/osapi/internal/job"
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ListRequest is the request of process list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
+	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 // ProcessEntry is the result of process on one host.
@@ -31,6 +34,7 @@ type ProcessEntry struct {
 	MemRSS     *int64          `doc:"Its resident memory in bytes" json:"mem_rss,omitempty"`
 	Command    *string         `doc:"Its full command line" json:"command,omitempty"`
 	StartTime  *string         `doc:"When it started, in RFC 3339" json:"start_time,omitempty"`
+	Truncated  bool            `doc:"True when the host had more items that match than the limit: give a match, or a larger limit." json:"truncated,omitempty"`
 	Error      *string         `doc:"Error message if the agent failed." json:"error,omitempty"`
 }
 
@@ -46,7 +50,7 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ProcessCollectionResponse, error) {
-	return dispatch.Run[ProcessCollectionResponse](ctx, d, process.Behavior, "list", in.Hostname, process.ListInput{})
+	return dispatch.Run[ProcessCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, process.Behavior, "list", in.Hostname, process.ListInput{})
 }
 
 // GetRequest is the request of process get: its target and its input.

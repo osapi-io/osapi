@@ -13,7 +13,7 @@ that the host trusts.
 
 | Method                                    | Returns                                    | Permission          | Description                                              |
 | ----------------------------------------- | ------------------------------------------ | ------------------- | -------------------------------------------------------- |
-| [`List(ctx, hostname)`](#list)            | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | List the certificate authorities that the host trusts.   |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | List the certificate authorities that the host trusts.   |
 | [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Add a certificate authority to the trust store.          |
 | [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[CertificateEntry]]`  | `certificate:read`  | Get one certificate authority.                           |
 | [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[CertificateResult]]` | `certificate:write` | Write a certificate authority that osapi deployed again. |
@@ -25,6 +25,7 @@ that the host trusts.
 func (s *CertificateService) List(
 	ctx context.Context,
 	hostname string,
+	params CertificateListParams,
 ) (*Response[Collection[CertificateEntry]], error)
 ```
 
@@ -45,7 +46,7 @@ The examples of the method's definition:
 A Debian host with a system CA, `go run certificate.go list`:
 
 ```go
-resp, err := c.Certificate.List(ctx, target)
+resp, err := c.Certificate.List(ctx, target, client.CertificateListParams{})
 ```
 
 ### Create
@@ -205,6 +206,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Source`      | `string`    | system for a CA of the distribution, local for one an administrator added.                                                                                                                                                                                                                                                                                           |
 | `Status`      | `RowStatus` | What happened on the host. ok: it ran and succeeded. failed: it ran and did not succeed. skipped: the OS family of the host does not support it. not_found: a read found no item, which is not a failure. timeout: the host did not answer, so nobody knows if it ran. pending: a change that can cut the host off ran, and waits for the confirm of the controller. |
 | `Subject`     | `string`    | Its subject, such as CN=ISRG Root X1,O=Internet Security Research Group,C=US.                                                                                                                                                                                                                                                                                        |
+| `Truncated`   | `bool`      | True when the host had more items that match than the limit: give a match, or a larger limit.                                                                                                                                                                                                                                                                        |
 | `Warnings`    | `[]string`  | The parts of the read that failed, when the host was read in part.                                                                                                                                                                                                                                                                                                   |
 
 ### CertificateResult

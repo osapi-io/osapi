@@ -151,6 +151,62 @@ describe("GenericRowsResult", () => {
     expect(container.querySelector(".text-status-error")).toBeNull();
     expect(container.querySelector(".text-status-pending")).not.toBeNull();
   });
+
+  test("a host that cut its list has the line of the CLI under its rows", () => {
+    const list: CatalogMethod = {
+      ...ping,
+      name: "list",
+      kind: "read",
+      http_method: "GET",
+      fields: [
+        {
+          name: "match",
+          in: "query",
+          kind: "string",
+          required: false,
+          doc: "",
+        },
+        {
+          name: "limit",
+          in: "query",
+          kind: "number",
+          required: false,
+          doc: "",
+        },
+      ],
+      columns: [col("name", "Name")],
+    };
+    const { container } = render(
+      <WithCatalog>
+        <GenericRowsResult
+          data={{
+            results: [
+              {
+                hostname: "web-01",
+                status: "ok",
+                name: "nginx",
+                truncated: true,
+              },
+              { hostname: "web-02", status: "ok", name: "nginx" },
+            ],
+          }}
+          def={list}
+          noun="package list"
+        />
+      </WithCatalog>,
+    );
+    const cut = container.querySelectorAll("[data-truncated]");
+    expect(cut.length).toBe(1);
+    expect(cut[0].closest("[data-host]")?.getAttribute("data-host")).toBe(
+      "web-01",
+    );
+    expect(cut[0].textContent).toBe(
+      "truncated it has more items: give a --match, or a --limit up to 1000",
+    );
+    expect(cut[0].querySelector(".text-status-pending")?.textContent).toBe(
+      "truncated",
+    );
+  });
 });
 
 // The rows that the CLI prints for the response of the fleet to each

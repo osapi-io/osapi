@@ -20,8 +20,10 @@ var serviceListCmd = &cobra.Command{
 	Long:    "Lists each service of the host, with its state, whether it starts at boot and its description, through gohai. A service that systemd has not loaded, such as one that is stopped and disabled, has the state dead. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		match, _ := cmd.Flags().GetString("match")
+		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
 	},
 	Short: "List the services of the host",
 	Use:   "list",
@@ -196,6 +198,8 @@ var serviceDisableCmd = &cobra.Command{
 func init() {
 	serviceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceListCmd.MarkFlagRequired("target")
+	serviceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
+	serviceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	serviceGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceGetCmd.MarkFlagRequired("target")
 	serviceGetCmd.Flags().String("name", "", "The service, such as nginx, with .service or without it")

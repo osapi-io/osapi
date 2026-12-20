@@ -342,12 +342,12 @@ func (s *PendingPublicTestSuite) TestHandle() {
 					gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-					gomock.Any(), gomock.Any()).Return(nil)
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-					gomock.Any(), gomock.Any()).
+					gomock.Any(), gomock.Any(), gomock.Any()).
 					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus,
-						string, job.ErrorCode, *bool, []types.Step,
+						string, job.ErrorCode, *bool, []types.Step, bool,
 					) error {
 						record("completed")
 
@@ -442,9 +442,9 @@ func (s *PendingPublicTestSuite) TestHandle() {
 			s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 				types.AgentJobStatusStarted, gomock.Any(), gomock.Any()).Return(nil)
 			s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
-				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, _, _ string, _ []byte, status types.AgentJobStatus,
-					msg string, _ job.ErrorCode, changed *bool, _ []types.Step,
+					msg string, _ job.ErrorCode, changed *bool, _ []types.Step, _ bool,
 				) error {
 					if status == types.AgentJobStatusPending && tc.interleave {
 						// The confirm of the first change arrives now.
@@ -511,7 +511,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					[]byte(
 						`{"changed":true}`,
 					), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
-					gomock.Any(), gomock.Any()).
+					gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
@@ -535,11 +535,11 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				s.settled(jetstream.ErrKeyNotFound)
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
-					gomock.Any(), gomock.Any()).Return(nil)
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
 					[]byte(`{"n":1}`), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
 					gomock.Cond(func(changed *bool) bool { return changed != nil && !*changed }),
-					gomock.Any()).Return(nil)
+					gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), gomock.Any(),
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).
 					Return(nil).Times(2)
@@ -563,7 +563,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				agent.SetAgentLogger(s.agent, slog.New(slog.NewTextHandler(logs, nil)))
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), gomock.Any(), gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, "", job.ErrorCode(""),
-					gomock.Any(), gomock.Any()).Return(nil).Times(2)
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).Times(2)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), holderJobID,
@@ -587,12 +587,12 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				s.settled(jetstream.ErrKeyNotFound)
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-					gomock.Any(), gomock.Any()).Return(nil)
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
 				s.jobs.EXPECT().WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(),
 					gomock.Any(), types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-					gomock.Any(), gomock.Any()).Return(errors.New("down"))
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(errors.New("down"))
 			},
 			validateFunc: func(_ json.RawMessage, err error) {
 				s.ErrorContains(err, "write the result of "+holderJobID)
@@ -629,12 +629,12 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 					s.jobs.EXPECT().
 						WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 							types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-							gomock.Any(), gomock.Any()).
+							gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(errors.New("down")),
 					s.jobs.EXPECT().
 						WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(),
 							[]byte(`{"changed":true}`), types.AgentJobStatusCompleted,
-							gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+							gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil),
 				)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
@@ -684,7 +684,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
@@ -727,6 +727,7 @@ func (s *PendingPublicTestSuite) TestConfirm() {
 				s.settled(jetstream.ErrKeyNotFound)
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
+						gomock.Any(),
 						gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("down"))
 			},
@@ -810,7 +811,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(s.store.MarkHandled(pendingJobID))
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
-						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.T().Cleanup(func() { s.True(s.store.Announced(pendingJobID)) })
 			},
@@ -823,7 +824,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(s.store.MarkHandled(pendingJobID))
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
-						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("down"))
 			},
 			wantErr: "report the pending change of ",
@@ -849,7 +850,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed,
 						"rolled back: the controller did not hear from web-1 within 1m0s",
-						job.ErrorCodeRolledBack, gomock.Any(), gomock.Any()).
+						job.ErrorCodeRolledBack, gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
@@ -876,9 +877,9 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					DoAndReturn(func(_ context.Context, _, _ string, _ []byte, _ types.AgentJobStatus,
-						msg string, _ job.ErrorCode, _ *bool, _ []types.Step,
+						msg string, _ job.ErrorCode, _ *bool, _ []types.Step, _ bool,
 					) error {
 						s.Contains(
 							msg,
@@ -925,7 +926,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), []byte(`{"ok":true}`),
 						types.AgentJobStatusCompleted, gomock.Any(), gomock.Any(),
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusCompleted, gomock.Any(), gomock.Any()).Return(nil)
@@ -992,7 +993,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
@@ -1030,7 +1031,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).Times(1)
 				s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), pendingJobID,
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil).Times(1)
@@ -1050,7 +1051,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					s.jobs.EXPECT().
 						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(),
 							types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-							gomock.Any(), gomock.Any()).
+							gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil)
 					s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), id,
 						types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil)
@@ -1076,7 +1077,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					s.jobs.EXPECT().
 						WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(),
 							types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-							gomock.Any(), gomock.Any()).
+							gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil)
 					s.jobs.EXPECT().WriteStatusEvent(gomock.Any(), id,
 						types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).
@@ -1101,12 +1102,12 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), pendingJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.jobs.EXPECT().
 					WriteJobResponse(gomock.Any(), holderJobID, gomock.Any(), gomock.Any(),
 						types.AgentJobStatusFailed, gomock.Any(), job.ErrorCodeRolledBack,
-						gomock.Any(), gomock.Any()).
+						gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("down"))
 				s.T().Cleanup(func() { s.False(s.store.Reported(pendingJobID)) })
 			},

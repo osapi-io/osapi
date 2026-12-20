@@ -43,7 +43,7 @@ func runList(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.UserSSHKey.List(ctx, target, "osapitest")
+	resp, err := c.UserSSHKey.List(ctx, target, "osapitest", client.UserSSHKeyListParams{})
 	if err != nil {
 		return err
 	}
