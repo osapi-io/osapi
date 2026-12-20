@@ -869,8 +869,8 @@ github.com/opencontainers/go-digest v1.0.0 h1:apOUWs51W5PlhuyGyz9FCeeBIOUDA/6nW8
 github.com/opencontainers/go-digest v1.0.0/go.mod h1:0JzlMkj0TRzQZfJkVvzbP0HBR3IKzErnv2BNG4W4MAM=
 github.com/osapi-io/gohai v1.27.0 h1:QQycexfjCAzZ9dcJe5nWOU8akUJCf4B1cHxC+Nk5Hs4=
 github.com/osapi-io/gohai v1.27.0/go.mod h1:qNFtzyqg/f/nntDH7ejQtNqgVkQvq9FSSW5EgAw1+Is=
-github.com/osapi-io/nats-client v1.13.1 h1:qi/I6sxn8+bZ2Cqx5bXe0DO244FknuWnjKUEGSL+0PY=
-github.com/osapi-io/nats-client v1.13.1/go.mod h1:ktdpNuotDeCGU3wWuNuOIXNAgSUcuahZeCaC+V7yPbg=
+github.com/osapi-io/nats-client v1.14.0 h1:r8rZbbXNFPEA4gbNoRRrXfCM35r9oDCwjexOG16JfA4=
+github.com/osapi-io/nats-client v1.14.0/go.mod h1:ktdpNuotDeCGU3wWuNuOIXNAgSUcuahZeCaC+V7yPbg=
 github.com/osapi-io/nats-server v1.3.1 h1:keM5vaA+QU/6xMjPQvCTwuV+HkmOMMZ5bsQmwy/ssk8=
 github.com/osapi-io/nats-server v1.3.1/go.mod h1:bImUoz5R5WG96py+SkN9onsX5vJIuJtpAUjCogaifWw=
 github.com/otiai10/copy v1.2.0/go.mod h1:rrF5dJ5F0t/EWSYODDu4j9/vEeYHMkc8jt0zJChqQWw=

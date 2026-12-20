@@ -193,6 +193,59 @@ func (s *ActorPublicTestSuite) TestRecordLocal() {
 	}
 }
 
+func (s *ActorPublicTestSuite) TestRecordLocalFailure() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a change fails, the entry has the code 500 and the error",
+			validateFunc: func() {
+				var got []audit.Entry
+				audit.RecordLocalFailure(
+					context.Background(),
+					func(_ context.Context, e audit.Entry) error {
+						got = append(got, e)
+
+						return nil
+					},
+					"key.rotate",
+					"jetstream",
+					"key_id=61be55a8e2f6b4e1",
+					errors.New("start NATS: unit failed"),
+				)
+				s.Require().Len(got, 1)
+				s.Equal(audit.ActorLocal, got[0].Actor)
+				s.Equal("key.rotate", got[0].Action)
+				s.Equal(500, got[0].ResponseCode)
+				s.Equal(
+					"key_id=61be55a8e2f6b4e1 error=start NATS: unit failed",
+					got[0].RequestSummary,
+				)
+			},
+		},
+		{
+			name: "when there is no writer, it does not panic",
+			validateFunc: func() {
+				s.NotPanics(func() {
+					audit.RecordLocalFailure(
+						context.Background(),
+						nil,
+						"x",
+						"y",
+						"",
+						errors.New("z"),
+					)
+				})
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 func (s *ActorPublicTestSuite) TearDownSubTest() {
 	audit.ResetLookupEnv()
 	audit.ResetCurrentUser()

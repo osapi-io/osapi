@@ -8,6 +8,7 @@ osapi pki key list --json                         # each key: kind, algorithm, s
 osapi pki key get --name agent --json             # the agent's fingerprint, and the command that admits it
 osapi pki key create --name vault:default --json  # make a key that is not there
 osapi pki key rotate --name vault:default --json  # a new vault key; each value is encrypted again
+sudo osapi pki key rotate --name jetstream --key-file jetstream.new --json  # copy the NATS store to a new key
 osapi pki list --json                             # each key and each certificate, in one list
 osapi client pki key get --json                   # the controller's key, and its rotation: the agents that the switch waits for
 osapi client pki key rotate --json                # rotate the controller's key, from any host, with no new admission
@@ -28,8 +29,21 @@ has not made it on this host; `off`, for a store with no `key_file`; or
 `create` refuses a key that is there. The controller and the agent make their
 keys at their first start. NATS makes the JetStream key at its first start, when
 `nats.server.jetstream.key_file` names a file that does not exist and the store
-has no stream, so `create` refuses it. The JetStream key does not rotate: a new
-one makes the store unreadable.
+has no stream, so `create` refuses it.
+
+`rotate --name jetstream` runs on the host of the embedded NATS server, with
+sudo. Write the new key first, with
+`umask 077 && openssl rand -hex 32 > jetstream.new`, and give the file with
+`--key-file`. The command stops `osapi-nats`, copies each stream and KV bucket
+with its consumers to a new store with the new key, compares the counts of
+messages and consumers, writes the new key to `key_file`, and starts
+`osapi-nats`. The output has `streams`, `messages` and `consumers`. Each
+connection to NATS stops until NATS starts again. When a step fails, the command
+puts back the old key and the old store. The command refuses a file with no key
+of 32 bytes as hex, the key that the store has now, a store with no key, a host
+where `osapi-nats` does not run, a file system with less free space than the
+store, and a store with a `rotate/` directory of a rotation that did not
+complete.
 
 `rotate --name agent` sends the agent's new keys to the controller, signed with
 the old key, with no new admission. `rotate --name controller` on the

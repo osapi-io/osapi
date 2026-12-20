@@ -156,3 +156,46 @@ func (s *LookupPublicTestSuite) TestRegisterLookup() {
 		})
 	}
 }
+
+func (s *LookupPublicTestSuite) TestWithRefusals() {
+	refuse := func(_ context.Context, target string, fl validator.FieldLevel) (string, error) {
+		return fl.Field().String() + " is not for " + target, nil
+	}
+	tests := []struct {
+		name string
+		// refusals is whether the check has a place for the reasons.
+		refusals     bool
+		validateFunc func(hint string)
+	}{
+		{
+			name:     "with a place for the reasons, the hint of a rule is the reason of its lookup",
+			refusals: true,
+			validateFunc: func(hint string) {
+				s.Equal("osapi-1.1.0 is not for m-1", hint)
+			},
+		},
+		{
+			name: "with no place, a rule of a lookup has no hint",
+			validateFunc: func(hint string) {
+				s.Empty(hint)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			validation.RegisterLookup(validation.RuleInstallObject, refuse)
+			ctx := context.Background()
+			if tc.refusals {
+				ctx = validation.WithRefusals(ctx)
+			}
+			in := lookupRequest{Hostname: "m-1", Body: lookupBody{Object: "osapi-1.1.0"}}
+
+			err := validation.Instance().StructCtx(ctx, in)
+
+			var errs validator.ValidationErrors
+			s.Require().ErrorAs(err, &errs)
+			tc.validateFunc(validation.Hint(ctx, errs[0]))
+		})
+	}
+}

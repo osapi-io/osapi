@@ -272,6 +272,7 @@ func init() {
 	register(instance.RegisterValidationCtx(RuleClusterSpec, lookedUp))
 	// template has the lookup that package behavior gives at its start.
 	register(instance.RegisterValidationCtx(RuleTemplate, lookedUp))
+	register(instance.RegisterValidationCtx(RuleJetStreamNewKey, lookedUp))
 
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
@@ -536,6 +537,10 @@ func init() {
 	rule.Register(RuleTemplate, rule.Describe(
 		"It is a Go template that reads only .Facts, .Hostname and the .Vars that the request gives.",
 	))
+	rule.RegisterLookup(RuleJetStreamNewKey, rule.Describe(
+		"Only the jetstream key takes it, and it needs it: a file with a key of 32 bytes as hex "+
+			"that the store does not have, on a host where osapi-nats runs the server with a key, "+
+			"with free space for a second copy of the store, and no rotation that did not complete."))
 	rule.RegisterLookup(RuleClusterServers, rule.Describe(
 		"The host with nats is the machine of the NATS server, and the host with controller is "+
 			"the machine of the controller. With two hosts, the host with nats keeps its address."))
@@ -788,6 +793,7 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 	RuleClusterServers:  refusalHint,
 	RuleClusterSpec:     refusalHint,
 	RuleTemplate:        refusalHint,
+	RuleJetStreamNewKey: refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",

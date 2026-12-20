@@ -39,6 +39,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/cli/commands/pkikey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -91,6 +92,7 @@ func (s *MethodsPublicTestSuite) deps() pkikey.Deps {
 	c.Controller.PKI.KeyDir = "/ctl"
 	c.Agent.PKI.KeyDir = "/agt"
 	c.NATS.Server.JetStream.KeyFile = "/nats/js.key"
+	c.NATS.Server.StoreDir = "/var/lib/osapi/nats"
 	c.NATS.Secrets.Bucket = "secrets"
 	c.Controller.Secrets.Vaults = []vault.Spec{
 		{Name: "default", Type: natsvault.TypeName, KeyFile: "/v/default.key"},
@@ -497,16 +499,49 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 	}
 }
 
+// newJSKey is the new JetStream key of the rotations, an example value.
+var newJSKey = strings.Repeat("cd", 32)
+
+// rotatedStore is a copy of the JetStream store that writes the new key, as
+// storekey.Rotate does, and is res and err.
+func (s *MethodsPublicTestSuite) rotatedStore(
+	res storekey.Result,
+	err error,
+) func(context.Context, storekey.Rotation) (storekey.Result, error) {
+	return func(_ context.Context, r storekey.Rotation) (storekey.Result, error) {
+		s.Equal("/nats/js.key", r.KeyFile)
+		s.Equal("/var/lib/osapi/nats", r.StoreDir)
+		s.Equal(newJSKey, r.NewKey)
+		if res.KeyID != "" {
+			s.Require().NoError(s.fs.WriteFile(r.KeyFile, []byte(r.NewKey+"\n"), 0o640))
+		}
+
+		return res, err
+	}
+}
+
 func (s *MethodsPublicTestSuite) TestRotate() {
+	copied := storekey.Result{
+		KeyID: storekey.ID(newJSKey),
+		Streams: []storekey.Count{
+			{Account: "$G", Stream: "JOBS", Messages: 3, Consumers: 2},
+			{Account: "$G", Stream: "KV_facts", Messages: 2},
+		},
+	}
 	tests := []struct {
 		name    string
 		in      string
+		keyFile string
 		setup   func(d *pkikey.Deps)
 		wantErr string
 		// agent is a rotation of the agent's keys, which has no values.
 		agent bool
 		// next is a rotation of the controller's key, which has a next key.
 		next bool
+		// jetstream is a rotation of the JetStream key, which has counts.
+		jetstream bool
+		// wantCode is the code of the audit entry of a row with an error.
+		wantCode int
 	}{
 		{
 			name: "a vault key, and each value again with it",
@@ -555,9 +590,43 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			wantErr: "no route",
 		},
 		{
-			name:    "the JetStream key is refused",
+			name:    "the JetStream key, copied to the new key in the file",
 			in:      "jetstream",
-			wantErr: "jetstream: osapi does not rotate this key: a new key makes each stream",
+			keyFile: "/nats/new.key",
+			setup: func(d *pkikey.Deps) {
+				d.RotateStore = s.rotatedStore(copied, nil)
+			},
+			jetstream: true,
+		},
+		{
+			name:    "a rotation of the JetStream key that fails writes its entry with the error",
+			in:      "jetstream",
+			keyFile: "/nats/new.key",
+			setup: func(d *pkikey.Deps) {
+				d.RotateStore = s.rotatedStore(
+					storekey.Result{},
+					errors.New("start NATS: unit failed"),
+				)
+			},
+			wantErr:  "start NATS: unit failed",
+			wantCode: 500,
+		},
+		{
+			name:    "a rotation of the JetStream key that leaves its directory writes its entry",
+			in:      "jetstream",
+			keyFile: "/nats/new.key",
+			setup: func(d *pkikey.Deps) {
+				d.RotateStore = s.rotatedStore(copied,
+					errors.New("NATS runs with the new key, and /var/lib/osapi/nats/rotate stays"))
+			},
+			wantErr:  "NATS runs with the new key",
+			wantCode: 200,
+		},
+		{
+			name:    "a new key file that is not there",
+			in:      "jetstream",
+			keyFile: "/nats/missing.key",
+			wantErr: "read the new key",
 		},
 		{
 			name: "the controller's key, which starts a rotation",
@@ -658,10 +727,23 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			d := s.deps()
 			_, err := natsvault.CreateKey(context.Background(), s.fs, "/v/default.key")
 			s.Require().NoError(err)
+			s.jetStreamKey()
+			s.Require().NoError(s.fs.WriteFile("/nats/new.key", []byte(newJSKey+"\n"), 0o600))
 			if tc.setup != nil {
 				tc.setup(&d)
 			}
-			got, err := pkikey.Rotate(context.Background(), d, pkikey.RotateInput{Name: tc.in})
+			got, err := pkikey.Rotate(context.Background(), d,
+				pkikey.RotateInput{Name: tc.in, KeyFile: tc.keyFile})
+			if tc.wantCode != 0 {
+				s.Require().Len(s.audits, 1)
+				s.Equal(tc.wantCode, s.audits[0].ResponseCode)
+				s.Equal(
+					tc.wantCode == 500,
+					strings.Contains(s.audits[0].RequestSummary, tc.wantErr),
+				)
+			}
+			s.Empty(audittest.Leaks(newJSKey, s.audits, nil))
+			s.Empty(audittest.Leaks(strings.Repeat("ab", 32), s.audits, nil))
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -672,6 +754,17 @@ func (s *MethodsPublicTestSuite) TestRotate() {
 			s.Equal(tc.next, got.Next != "")
 			s.Require().Len(s.audits, 1)
 			s.Equal("key.rotate", s.audits[0].Action)
+			if tc.jetstream {
+				s.Equal(storekey.ID(newJSKey), got.Key.KeyID)
+				s.Equal(2, got.Streams)
+				s.Equal(uint64(5), got.Messages)
+				s.Equal(2, got.Consumers)
+				s.Equal(200, s.audits[0].ResponseCode)
+				s.Equal("key_id="+storekey.ID(newJSKey)+" streams=2 messages=5 consumers=2",
+					s.audits[0].RequestSummary)
+
+				return
+			}
 			if tc.agent {
 				s.Equal("agent", got.Key.Name)
 				s.Equal(pkikey.StateOK, got.Key.State)

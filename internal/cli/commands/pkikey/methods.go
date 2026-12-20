@@ -22,8 +22,6 @@ package pkikey
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -32,6 +30,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/controller/keyrotation"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
@@ -43,7 +42,6 @@ var (
 	ErrNoKey    = errors.New("no key with this name: list shows each")
 	ErrNotMade  = errors.New("not made")
 	ErrExists   = errors.New("the key exists")
-	ErrNoRotate = errors.New("osapi does not rotate this key")
 	ErrNoCreate = errors.New("osapi pki key create does not make this key")
 )
 
@@ -162,8 +160,8 @@ func Create(
 // Rotate makes a new key in place of the one with the name. The agent's two
 // keys go to the controller, which takes them in place of the admitted ones.
 // A vault gets a new key, each value of the vault is encrypted again with
-// it, and the old key is dropped. Any other key is refused, with what to do
-// instead.
+// it, and the old key is dropped. The JetStream store is copied to the key
+// in the key file of in.
 func Rotate(
 	ctx context.Context,
 	d Deps,
@@ -179,8 +177,8 @@ func Rotate(
 	if s.name == controllerName {
 		return rotateController(ctx, d, s)
 	}
-	if s.typ != typeVault {
-		return RotateOutput{}, fmt.Errorf("%s: %w: %s", s.name, ErrNoRotate, rotateHint(s))
+	if s.typ == typeJetStream {
+		return rotateJetStream(ctx, d, s, in.KeyFile)
 	}
 	kv, closeKV, err := d.Dial(ctx)
 	if err != nil {
@@ -214,6 +212,45 @@ func Rotate(
 	)
 
 	return RotateOutput{Key: k, Values: n}, nil
+}
+
+// rotateJetStream copies the JetStream store to the key in file, which the
+// rule jetstream_new_key checked. The audit entry comes after NATS started
+// on the new store, or with the code 500 when the rotation failed and put
+// the old store back.
+func rotateJetStream(
+	ctx context.Context,
+	d Deps,
+	s source,
+	file string,
+) (RotateOutput, error) {
+	data, err := d.FS.ReadFile(file)
+	if err != nil {
+		return RotateOutput{}, fmt.Errorf("read the new key: %w", err)
+	}
+	key := strings.TrimSpace(string(data))
+	res, err := d.RotateStore(ctx, storekey.Rotation{
+		FS: d.FS, StoreDir: d.Config.NATS.Server.StoreDir, KeyFile: s.file,
+		NewKey: key, Unit: d.Unit,
+	})
+	out := RotateOutput{Streams: len(res.Streams)}
+	for _, c := range res.Streams {
+		out.Messages += c.Messages
+		out.Consumers += c.Consumers
+	}
+	summ := fmt.Sprintf("key_id=%s streams=%d messages=%d consumers=%d",
+		storekey.ID(key), out.Streams, out.Messages, out.Consumers)
+	// A rotation that failed with no ID did not start NATS on the new
+	// store, and put the old one back.
+	if err != nil && res.KeyID == "" {
+		audit.RecordLocalFailure(ctx, d.Audit, "key.rotate", s.name, summ, err)
+
+		return RotateOutput{}, err
+	}
+	audit.RecordLocal(ctx, d.Audit, "key.rotate", s.name, summ)
+	out.Key = read(d, s)
+
+	return out, err
 }
 
 // rotateAgent rotates the agent's two keys with the controller.
@@ -295,9 +332,6 @@ func rotateHint(
 	case s.typ == typeVault:
 		return "osapi pki key rotate --name " + s.name + " makes a new one and " +
 			"encrypts each value again with it"
-	case s.typ == typeJetStream:
-		return "a new key makes each stream and bucket of nats.server.store_dir " +
-			"unreadable; keep this key, and a copy of it apart from the store"
 	case s.name == controllerName:
 		return "osapi pki key rotate --name controller makes the next key, which " +
 			"each agent takes before the controller switches to it"
@@ -453,7 +487,7 @@ func readJetStream(
 	if key == "" {
 		return fmt.Errorf("%s is empty", file)
 	}
-	k.KeyID = keyID([]byte(key))
+	k.KeyID = storekey.ID(key)
 
 	return nil
 }
@@ -489,16 +523,6 @@ func readVault(
 	k.KeyID, k.Keys = ring.ID(), ring.Len()
 
 	return nil
-}
-
-// keyID is the ID of a secret key: the first 16 hex digits of its SHA-256,
-// as a vault records the ID of its key.
-func keyID(
-	key []byte,
-) string {
-	sum := sha256.Sum256(key)
-
-	return hex.EncodeToString(sum[:8])
 }
 
 // state is why a key could not be read: not made when its file is not

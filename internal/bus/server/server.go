@@ -45,6 +45,7 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controllerkey"
 	"github.com/osapi-io/osapi/internal/heartbeat"
@@ -132,6 +133,9 @@ func New(
 	}
 	// The server's own connection trusts its own certificate.
 	selfTLS := config.SelfClient(opts.TLSConfig)
+	if err := rotated(log, sc); err != nil {
+		return nil, fmt.Errorf("NATS server: %w", err)
+	}
 	if err := selfMadeJetStreamKey(ctx, p, sc); err != nil {
 		return nil, fmt.Errorf("NATS server: %w", err)
 	}
@@ -395,6 +399,30 @@ func Pending(
 	log *slog.Logger,
 ) audit.Pending {
 	return audit.Pending{Dir: sc.StoreDir, User: componentNATS, Log: log}
+}
+
+// rotated checks the record that a rotation of the JetStream key leaves in
+// store_dir, before a key is made or read: a store that the rotation moved
+// aside does not start with a key that is not its own. A rotation that left
+// rotate/ with the new store complete is a warning.
+func rotated(
+	log *slog.Logger,
+	sc config.NATSServer,
+) error {
+	key := ""
+	if sc.JetStream.KeyFile != "" {
+		// A key that cannot be read is the error of bus.JetStreamKey.
+		if b, err := hostFS.ReadFile(sc.JetStream.KeyFile); err == nil {
+			key = string(b)
+		}
+	}
+	left, err := storekey.Check(hostFS, sc.StoreDir, key)
+	if left {
+		log.Warn("a rotation of the JetStream key did not remove its directory: remove it",
+			slog.String("path", filepath.Join(sc.StoreDir, storekey.RotateDir)))
+	}
+
+	return err
 }
 
 // selfMadeJetStreamKey makes a random key in nats.server.jetstream.key_file

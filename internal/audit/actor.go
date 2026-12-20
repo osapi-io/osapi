@@ -129,10 +129,37 @@ func RecordLocal(
 	target string,
 	summary string,
 ) {
+	recordLocal(ctx, record, action, target, http.StatusOK, summary)
+}
+
+// RecordLocalFailure is RecordLocal for a change that a local command
+// tried and that failed: the entry has the code 500, and the error after
+// summary. The error holds no secret.
+func RecordLocalFailure(
+	ctx context.Context,
+	record Recorder,
+	action string,
+	target string,
+	summary string,
+	failed error,
+) {
+	recordLocal(ctx, record, action, target, http.StatusInternalServerError,
+		summary+" error="+failed.Error())
+}
+
+// recordLocal writes the entry of a local command with the code.
+func recordLocal(
+	ctx context.Context,
+	record Recorder,
+	action string,
+	target string,
+	code int,
+	summary string,
+) {
 	if record == nil {
 		return
 	}
-	err := record(ctx, Change(ctx, ActorLocal, LocalUser(), action, target, http.StatusOK, summary))
+	err := record(ctx, Change(ctx, ActorLocal, LocalUser(), action, target, code, summary))
 	if err != nil {
 		slog.WarnContext(ctx, "the audit entry of a local command was not written",
 			slog.String("subsystem", "audit"),

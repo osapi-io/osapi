@@ -88,6 +88,76 @@ func (s *DiskPublicTestSuite) TestGetLocalUsageStats() {
 	}
 }
 
+func (s *DiskPublicTestSuite) TestFree() {
+	const dfHead = "Filesystem 1024-blocks Used Available Capacity Mounted on\n"
+	mounts := map[string]string{
+		"/proc/mounts": "/dev/sda1 / ext4 rw 0 0\n" +
+			"/dev/sdb1 /var/lib xfs rw 0 0\n" +
+			"/dev/sdc1 /var/lib/osapi/nats/x xfs rw 0 0\n",
+	}
+	sizes := map[string]string{
+		"df -akP": dfHead +
+			"/dev/sda1 100 40 60 40% /\n" +
+			"/dev/sdb1 100 90 10 90% /var/lib\n" +
+			"/dev/sdc1 100 0 100 0% /var/lib/osapi/nats/x\n",
+	}
+	tests := []struct {
+		name         string
+		files        map[string]string
+		commands     map[string]string
+		dir          string
+		validateFunc func(got uint64, err error)
+	}{
+		{
+			name:     "is the free bytes of the longest mount that holds the directory",
+			files:    mounts,
+			commands: sizes,
+			dir:      "/var/lib/osapi/nats",
+			validateFunc: func(got uint64, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(10*1024), got)
+			},
+		},
+		{
+			name:     "a mountpoint is the directory itself",
+			files:    mounts,
+			commands: sizes,
+			dir:      "/var/lib",
+			validateFunc: func(got uint64, err error) {
+				s.Require().NoError(err)
+				s.Equal(uint64(10*1024), got)
+			},
+		},
+		{
+			name: "no mount with sizes is an error",
+			files: map[string]string{
+				"/proc/mounts": "/dev/sdb1 /data xfs rw 0 0\n",
+			},
+			commands: map[string]string{"df -akP": dfHead},
+			dir:      "/data/nats",
+			validateFunc: func(_ uint64, err error) {
+				s.ErrorContains(err, "no mount with sizes holds /data/nats")
+			},
+		},
+		{
+			name: "a host with no mounts is an error",
+			dir:  "/var/lib/osapi/nats",
+			validateFunc: func(_ uint64, err error) {
+				s.ErrorContains(err, "get disk usage")
+			},
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			g := &disk.Gohai{Sources: gohaitest.Linux(s.T(), tt.files, tt.commands)}
+
+			got, err := g.Free(context.Background(), tt.dir)
+
+			tt.validateFunc(got, err)
+		})
+	}
+}
+
 func (s *DiskPublicTestSuite) TestNew() {
 	tests := []struct {
 		name         string

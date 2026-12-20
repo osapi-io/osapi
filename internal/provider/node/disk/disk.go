@@ -23,6 +23,8 @@ package disk
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/filesystem"
 	"github.com/osapi-io/gohai/pkg/gohai/source"
@@ -71,4 +73,31 @@ func (g *Gohai) GetLocalUsageStats(
 	}
 
 	return out, nil
+}
+
+// Free is the free bytes of the file system that holds dir: the mount with
+// sizes whose mountpoint is the longest one that dir is in.
+func (g *Gohai) Free(
+	ctx context.Context,
+	dir string,
+) (uint64, error) {
+	got, err := filesystem.NewWith(g.Sources).Collect(ctx, nil)
+	info, err := collected.As[filesystem.Info](got, err, "disk usage")
+	if err != nil {
+		return 0, err
+	}
+	best, free := -1, uint64(0)
+	for _, m := range info.Mounts {
+		in := dir == m.Mountpoint ||
+			strings.HasPrefix(dir, strings.TrimSuffix(m.Mountpoint, "/")+"/")
+		if m.Total == 0 || !in || len(m.Mountpoint) <= best {
+			continue
+		}
+		best, free = len(m.Mountpoint), m.Free
+	}
+	if best < 0 {
+		return 0, fmt.Errorf("no mount with sizes holds %s", dir)
+	}
+
+	return free, nil
 }
