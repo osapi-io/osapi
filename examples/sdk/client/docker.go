@@ -78,7 +78,7 @@ func runCreate(
 		Command: []string{"sleep", "300"},
 		Image:   "alpine:3.20",
 		Name:    "osapitest",
-	})
+	}, client.DockerCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Docker.Get(ctx, target, "osapitest")
+	resp, err := c.Docker.Get(ctx, target, "osapitest", client.DockerGetParams{})
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Docker.Delete(ctx, target, "osapitest")
+	resp, err := c.Docker.Delete(ctx, target, "osapitest", client.DockerDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -123,7 +123,7 @@ func runExec(
 	resp, err := c.Docker.Exec(ctx, target, client.DockerExecInput{
 		Command: []string{"echo", "hello"},
 		Name:    "osapitest",
-	})
+	}, client.DockerExecParams{})
 	if err != nil {
 		return err
 	}
@@ -137,7 +137,7 @@ func runStart(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Docker.Start(ctx, target, "osapitest")
+	resp, err := c.Docker.Start(ctx, target, "osapitest", client.DockerStartParams{})
 	if err != nil {
 		return err
 	}
@@ -154,7 +154,7 @@ func runStop(
 	resp, err := c.Docker.Stop(ctx, target, client.DockerStopInput{
 		Name:    "osapitest",
 		Timeout: 1,
-	})
+	}, client.DockerStopParams{})
 	if err != nil {
 		return err
 	}

@@ -234,6 +234,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/docker?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"docker.list",
+				docker.ListInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -442,6 +457,21 @@ func (s *APIPublicTestSuite) TestGet() {
 				docker.GetInput{Name: "osapitest"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/docker/osapitest?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"docker.get",
+				docker.GetInput{Name: "osapitest"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -735,6 +765,26 @@ func (s *APIPublicTestSuite) TestCreate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker?no_wait=true",
+				Body:   `{"name":"osapitest","image":"alpine:3.20","command":["sleep","300"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"docker.create",
+				docker.CreateInput{
+					Command: []string{"sleep", "300"},
+					Image:   "alpine:3.20",
+					Name:    "osapitest",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1151,6 +1201,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 			WantCode: http.StatusInternalServerError,
 		},
 		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/docker/osapitest?no_wait=true",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"docker.delete",
+				docker.DeleteInput{Name: "osapitest"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name: "when the host does not have it, it is a 404",
 			Request: servertest.Request{
 				Method: http.MethodDelete,
@@ -1434,6 +1500,22 @@ func (s *APIPublicTestSuite) TestStart() {
 				docker.StartInput{Name: "osapitest"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/start?no_wait=true",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"docker.start",
+				docker.StartInput{Name: "osapitest"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -1746,6 +1828,25 @@ func (s *APIPublicTestSuite) TestStop() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/stop?no_wait=true",
+				Body:   `{"name":"osapitest","timeout":1}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"docker.stop",
+				docker.StopInput{
+					Name:    "osapitest",
+					Timeout: 1,
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -2062,6 +2163,25 @@ func (s *APIPublicTestSuite) TestExec() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/docker/osapitest/exec?no_wait=true",
+				Body:   `{"name":"osapitest","command":["echo","hello"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"docker.exec",
+				docker.ExecInput{
+					Command: []string{"echo", "hello"},
+					Name:    "osapitest",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

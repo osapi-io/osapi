@@ -12,8 +12,12 @@ import type {
   CertificateGetResponse,
   CertificateUpdateRequest,
   CertificateUpdateResponse,
+  DeleteNodeCertificateParams,
   ErrorResponse,
-  GetNodeCertificateParams
+  GetNodeCertificateByKeyParams,
+  GetNodeCertificateParams,
+  PostNodeCertificateParams,
+  PutNodeCertificateParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -49,6 +53,11 @@ export type getNodeCertificateResponse200 = {
   status: 200
 }
 
+export type getNodeCertificateResponse202 = {
+  data: CertificateCollectionResponse
+  status: 202
+}
+
 export type getNodeCertificateResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +88,7 @@ export type getNodeCertificateResponse500 = {
   status: 500
 }
 
-export type getNodeCertificateResponseSuccess = (getNodeCertificateResponse200) & {
+export type getNodeCertificateResponseSuccess = (getNodeCertificateResponse200 | getNodeCertificateResponse202) & {
   headers: Headers;
 };
 export type getNodeCertificateResponseError = (getNodeCertificateResponse400 | getNodeCertificateResponse401 | getNodeCertificateResponse403 | getNodeCertificateResponse404 | getNodeCertificateResponse409 | getNodeCertificateResponse500) & {
@@ -126,6 +135,11 @@ export type postNodeCertificateResponse200 = {
   status: 200
 }
 
+export type postNodeCertificateResponse202 = {
+  data: CertificateCreateResponse
+  status: 202
+}
+
 export type postNodeCertificateResponse400 = {
   data: ErrorResponse
   status: 400
@@ -156,7 +170,7 @@ export type postNodeCertificateResponse500 = {
   status: 500
 }
 
-export type postNodeCertificateResponseSuccess = (postNodeCertificateResponse200) & {
+export type postNodeCertificateResponseSuccess = (postNodeCertificateResponse200 | postNodeCertificateResponse202) & {
   headers: Headers;
 };
 export type postNodeCertificateResponseError = (postNodeCertificateResponse400 | postNodeCertificateResponse401 | postNodeCertificateResponse403 | postNodeCertificateResponse404 | postNodeCertificateResponse409 | postNodeCertificateResponse500) & {
@@ -165,12 +179,20 @@ export type postNodeCertificateResponseError = (postNodeCertificateResponse400 |
 
 export type postNodeCertificateResponse = (postNodeCertificateResponseSuccess | postNodeCertificateResponseError)
 
-export const getPostNodeCertificateUrl = (hostname: string,) => {
+export const getPostNodeCertificateUrl = (hostname: string,
+    params?: PostNodeCertificateParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/certificate`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/certificate?${stringifiedParams}` : `/api/node/${hostname}/certificate`
 }
 
 /**
@@ -178,9 +200,10 @@ export const getPostNodeCertificateUrl = (hostname: string,) => {
  * @summary Add a certificate authority to the trust store
  */
 export const postNodeCertificate = async (hostname: string,
-    certificateCreateRequest: CertificateCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCertificateResponse> => {
+    certificateCreateRequest: CertificateCreateRequest,
+    params?: PostNodeCertificateParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCertificateResponse> => {
 
-  return apiFetch<postNodeCertificateResponse>(getPostNodeCertificateUrl(hostname),
+  return apiFetch<postNodeCertificateResponse>(getPostNodeCertificateUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', certificateCreateRequest, options?.headers)
@@ -191,6 +214,11 @@ export const postNodeCertificate = async (hostname: string,
 export type deleteNodeCertificateResponse200 = {
   data: CertificateDeleteResponse
   status: 200
+}
+
+export type deleteNodeCertificateResponse202 = {
+  data: CertificateDeleteResponse
+  status: 202
 }
 
 export type deleteNodeCertificateResponse400 = {
@@ -223,7 +251,7 @@ export type deleteNodeCertificateResponse500 = {
   status: 500
 }
 
-export type deleteNodeCertificateResponseSuccess = (deleteNodeCertificateResponse200) & {
+export type deleteNodeCertificateResponseSuccess = (deleteNodeCertificateResponse200 | deleteNodeCertificateResponse202) & {
   headers: Headers;
 };
 export type deleteNodeCertificateResponseError = (deleteNodeCertificateResponse400 | deleteNodeCertificateResponse401 | deleteNodeCertificateResponse403 | deleteNodeCertificateResponse404 | deleteNodeCertificateResponse409 | deleteNodeCertificateResponse500) & {
@@ -233,12 +261,20 @@ export type deleteNodeCertificateResponseError = (deleteNodeCertificateResponse4
 export type deleteNodeCertificateResponse = (deleteNodeCertificateResponseSuccess | deleteNodeCertificateResponseError)
 
 export const getDeleteNodeCertificateUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeCertificateParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/certificate/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/certificate/${name}?${stringifiedParams}` : `/api/node/${hostname}/certificate/${name}`
 }
 
 /**
@@ -246,9 +282,10 @@ export const getDeleteNodeCertificateUrl = (hostname: string,
  * @summary Remove a certificate authority that osapi deployed
  */
 export const deleteNodeCertificate = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeCertificateResponse> => {
+    name: string,
+    params?: DeleteNodeCertificateParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeCertificateResponse> => {
 
-  return apiFetch<deleteNodeCertificateResponse>(getDeleteNodeCertificateUrl(hostname,name),
+  return apiFetch<deleteNodeCertificateResponse>(getDeleteNodeCertificateUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -261,6 +298,11 @@ export const deleteNodeCertificate = async (hostname: string,
 export type getNodeCertificateByKeyResponse200 = {
   data: CertificateGetResponse
   status: 200
+}
+
+export type getNodeCertificateByKeyResponse202 = {
+  data: CertificateGetResponse
+  status: 202
 }
 
 export type getNodeCertificateByKeyResponse400 = {
@@ -293,7 +335,7 @@ export type getNodeCertificateByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeCertificateByKeyResponseSuccess = (getNodeCertificateByKeyResponse200) & {
+export type getNodeCertificateByKeyResponseSuccess = (getNodeCertificateByKeyResponse200 | getNodeCertificateByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeCertificateByKeyResponseError = (getNodeCertificateByKeyResponse400 | getNodeCertificateByKeyResponse401 | getNodeCertificateByKeyResponse403 | getNodeCertificateByKeyResponse404 | getNodeCertificateByKeyResponse409 | getNodeCertificateByKeyResponse500) & {
@@ -303,12 +345,20 @@ export type getNodeCertificateByKeyResponseError = (getNodeCertificateByKeyRespo
 export type getNodeCertificateByKeyResponse = (getNodeCertificateByKeyResponseSuccess | getNodeCertificateByKeyResponseError)
 
 export const getGetNodeCertificateByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeCertificateByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/certificate/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/certificate/${name}?${stringifiedParams}` : `/api/node/${hostname}/certificate/${name}`
 }
 
 /**
@@ -316,9 +366,10 @@ export const getGetNodeCertificateByKeyUrl = (hostname: string,
  * @summary Get one certificate authority
  */
 export const getNodeCertificateByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeCertificateByKeyResponse> => {
+    name: string,
+    params?: GetNodeCertificateByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeCertificateByKeyResponse> => {
 
-  return apiFetch<getNodeCertificateByKeyResponse>(getGetNodeCertificateByKeyUrl(hostname,name),
+  return apiFetch<getNodeCertificateByKeyResponse>(getGetNodeCertificateByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -331,6 +382,11 @@ export const getNodeCertificateByKey = async (hostname: string,
 export type putNodeCertificateResponse200 = {
   data: CertificateUpdateResponse
   status: 200
+}
+
+export type putNodeCertificateResponse202 = {
+  data: CertificateUpdateResponse
+  status: 202
 }
 
 export type putNodeCertificateResponse400 = {
@@ -363,7 +419,7 @@ export type putNodeCertificateResponse500 = {
   status: 500
 }
 
-export type putNodeCertificateResponseSuccess = (putNodeCertificateResponse200) & {
+export type putNodeCertificateResponseSuccess = (putNodeCertificateResponse200 | putNodeCertificateResponse202) & {
   headers: Headers;
 };
 export type putNodeCertificateResponseError = (putNodeCertificateResponse400 | putNodeCertificateResponse401 | putNodeCertificateResponse403 | putNodeCertificateResponse404 | putNodeCertificateResponse409 | putNodeCertificateResponse500) & {
@@ -373,12 +429,20 @@ export type putNodeCertificateResponseError = (putNodeCertificateResponse400 | p
 export type putNodeCertificateResponse = (putNodeCertificateResponseSuccess | putNodeCertificateResponseError)
 
 export const getPutNodeCertificateUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeCertificateParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/certificate/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/certificate/${name}?${stringifiedParams}` : `/api/node/${hostname}/certificate/${name}`
 }
 
 /**
@@ -387,9 +451,10 @@ export const getPutNodeCertificateUrl = (hostname: string,
  */
 export const putNodeCertificate = async (hostname: string,
     name: string,
-    certificateUpdateRequest: CertificateUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeCertificateResponse> => {
+    certificateUpdateRequest: CertificateUpdateRequest,
+    params?: PutNodeCertificateParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeCertificateResponse> => {
 
-  return apiFetch<putNodeCertificateResponse>(getPutNodeCertificateUrl(hostname,name),
+  return apiFetch<putNodeCertificateResponse>(getPutNodeCertificateUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', certificateUpdateRequest, options?.headers)

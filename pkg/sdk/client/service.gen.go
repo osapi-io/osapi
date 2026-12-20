@@ -18,6 +18,11 @@ type ServiceService struct {
 // ServiceListParams are the parameters of ServiceService.List that a request
 // can leave out.
 type ServiceListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -43,6 +48,9 @@ func (s *ServiceService) List(
 	params ServiceListParams,
 ) (*Response[Collection[ServiceEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -50,6 +58,15 @@ func (s *ServiceService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[ServiceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/service", q, nil)
+}
+
+// ServiceCreateParams are the parameters of ServiceService.Create that a
+// request can leave out.
+type ServiceCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ServiceCreateInput is the input of ServiceService.Create. A field of the
@@ -89,8 +106,22 @@ func (s *ServiceService) Create(
 	ctx context.Context,
 	hostname string,
 	input ServiceCreateInput,
+	params ServiceCreateParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service", q, input)
+}
+
+// ServiceGetParams are the parameters of ServiceService.Get that a request can
+// leave out.
+type ServiceGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeServiceByKey: get one service.
@@ -108,8 +139,22 @@ func (s *ServiceService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceGetParams,
 ) (*Response[Collection[ServiceEntry]], error) {
-	return send[Collection[ServiceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name), q, nil)
+}
+
+// ServiceUpdateParams are the parameters of ServiceService.Update that a
+// request can leave out.
+type ServiceUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ServiceUpdateInput is the input of ServiceService.Update. A field of the
@@ -140,8 +185,22 @@ func (s *ServiceService) Update(
 	ctx context.Context,
 	hostname string,
 	input ServiceUpdateInput,
+	params ServiceUpdateParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(input.Name), q, input)
+}
+
+// ServiceDeleteParams are the parameters of ServiceService.Delete that a
+// request can leave out.
+type ServiceDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeService: remove a service that osapi
@@ -156,8 +215,22 @@ func (s *ServiceService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceDeleteParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name), q, nil)
+}
+
+// ServiceDisableParams are the parameters of ServiceService.Disable that a
+// request can leave out.
+type ServiceDisableParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Disable is the operation PostNodeServiceDisable: make a service that osapi
@@ -172,8 +245,22 @@ func (s *ServiceService) Disable(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceDisableParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/disable", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/disable", q, nil)
+}
+
+// ServiceEnableParams are the parameters of ServiceService.Enable that a
+// request can leave out.
+type ServiceEnableParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Enable is the operation PostNodeServiceEnable: make a service that osapi
@@ -189,8 +276,22 @@ func (s *ServiceService) Enable(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceEnableParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/enable", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/enable", q, nil)
+}
+
+// ServiceRestartParams are the parameters of ServiceService.Restart that a
+// request can leave out.
+type ServiceRestartParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Restart is the operation PostNodeServiceRestart: restart a service that
@@ -205,8 +306,22 @@ func (s *ServiceService) Restart(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceRestartParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/restart", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/restart", q, nil)
+}
+
+// ServiceStartParams are the parameters of ServiceService.Start that a request
+// can leave out.
+type ServiceStartParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Start is the operation PostNodeServiceStart: start a service that osapi
@@ -221,8 +336,22 @@ func (s *ServiceService) Start(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceStartParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/start", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/start", q, nil)
+}
+
+// ServiceStopParams are the parameters of ServiceService.Stop that a request
+// can leave out.
+type ServiceStopParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Stop is the operation PostNodeServiceStop: stop a service that osapi
@@ -237,6 +366,11 @@ func (s *ServiceService) Stop(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ServiceStopParams,
 ) (*Response[Collection[ServiceResult]], error) {
-	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/stop", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ServiceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/service/"+url.PathEscape(name)+"/stop", q, nil)
 }

@@ -10,9 +10,9 @@ title: Uptime
 
 ## Methods
 
-| Method                       | Returns                              | Permission    | Description                 |
-| ---------------------------- | ------------------------------------ | ------------- | --------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[UptimeEntry]]` | `uptime:read` | Get the uptime of the host. |
+| Method                               | Returns                              | Permission    | Description                 |
+| ------------------------------------ | ------------------------------------ | ------------- | --------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[UptimeEntry]]` | `uptime:read` | Get the uptime of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: Uptime
 func (s *UptimeService) Get(
 	ctx context.Context,
 	hostname string,
+	params UptimeGetParams,
 ) (*Response[Collection[UptimeEntry]], error)
 ```
 
@@ -38,7 +39,7 @@ The examples of the method's definition:
 A host up for a day, two hours and five minutes, `go run uptime.go get`:
 
 ```go
-resp, err := c.Uptime.Get(ctx, target)
+resp, err := c.Uptime.Get(ctx, target, client.UptimeGetParams{})
 ```
 
 ## Types

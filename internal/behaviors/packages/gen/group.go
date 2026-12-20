@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of package list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -48,12 +50,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageCollectionResponse, error) {
-	return dispatch.Run[PackageCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, packages.Behavior, "list", in.Hostname, packages.ListInput{})
+	return dispatch.Run[PackageCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, packages.Behavior, "list", in.Hostname, in.NoWait, packages.ListInput{})
 }
 
 // GetRequest is the request of package get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The package, such as curl" in:"path" json:"name" param:"PackageGetName" validate:"required,max=255,package_name"`
 }
 
@@ -69,12 +72,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (PackageGetResponse, error) {
-	return dispatch.Run[PackageGetResponse](ctx, d, packages.Behavior, "get", in.Hostname, packages.GetInput{Name: in.Name})
+	return dispatch.Run[PackageGetResponse](ctx, d, packages.Behavior, "get", in.Hostname, in.NoWait, packages.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of package create: its target and its input.
 type CreateRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     PackageCreateRequest `in:"body" validate:"required"`
 }
 
@@ -105,12 +109,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (PackageCreateResponse, error) {
-	return dispatch.Run[PackageCreateResponse](ctx, d, packages.Behavior, "create", in.Hostname, packages.CreateInput{Name: in.Body.Name, Version: in.Body.Version})
+	return dispatch.Run[PackageCreateResponse](ctx, d, packages.Behavior, "create", in.Hostname, in.NoWait, packages.CreateInput{Name: in.Body.Name, Version: in.Body.Version})
 }
 
 // DeleteRequest is the request of package delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The package to remove, such as curl" in:"path" json:"name" param:"PackageDeleteName" validate:"required,max=255,package_name,removable_package"`
 }
 
@@ -126,7 +131,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (PackageDeleteResponse, error) {
-	return dispatch.Run[PackageDeleteResponse](ctx, d, packages.Behavior, "delete", in.Hostname, packages.DeleteInput{Name: in.Name})
+	return dispatch.Run[PackageDeleteResponse](ctx, d, packages.Behavior, "delete", in.Hostname, in.NoWait, packages.DeleteInput{Name: in.Name})
 }
 
 // Group is package as an endpoint group, which its spec comes from.
@@ -145,6 +150,7 @@ var Group = endpoint.Define(
 		Describe("List the packages installed on the host").
 		Permission("package:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each installed package with its version: dpkg on the Debian family, and rpm on the other Linux families. A read in part keeps each package that it read and gives each the parts that failed as warnings; a read with no package fails.").
 		Example("--target web-01", "A Debian host").
 		Example("--target web-01", "A Fedora host").
@@ -157,6 +163,7 @@ var Group = endpoint.Define(
 		Describe("Get one installed package").
 		Permission("package:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one package from the same list. A package that is not installed is not found.").
 		Example("--target web-01 --name curl", "An installed package").
 		Example("--target web-01 --name curl", "An installed RPM").
@@ -169,6 +176,7 @@ var Group = endpoint.Define(
 		Describe("Install a package").
 		Permission("package:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Installs the package, at the version when one is given: with apt-get install on the Debian family, zypper install on SUSE, and dnf install on Fedora and the RHEL family. The version is the one that list gives, such as 2.2.1-1.fc42, and a version below the installed one installs too. A package that is installed, at that version when one is given, does not change and reports changed: false. The package that installs has the name that the call gives: zypper takes it as a name with --name, and an install that leaves no package of that name, such as an install of a name that a package of another name provides, fails and names both. zypper and dnf do not wait for a lock that another process holds: the install then fails at once, and says that the package manager is busy.").
 		Example("--target web-01 --name tree", "Install a package").
 		Example("--target web-01 --name tree", "Install a package on SUSE").
@@ -181,6 +189,7 @@ var Group = endpoint.Define(
 		Describe("Remove a package").
 		Permission("package:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd.").
 		Example("--target web-01 --name tree", "Remove a package").
 		Example("--target web-01 --name tree", "Remove a package on SUSE").

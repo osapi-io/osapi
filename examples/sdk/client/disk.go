@@ -38,7 +38,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Disk.Get(ctx, target)
+	resp, err := c.Disk.Get(ctx, target, client.DiskGetParams{})
 	if err != nil {
 		return err
 	}

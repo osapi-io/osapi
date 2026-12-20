@@ -732,7 +732,8 @@ func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 }
 
 // TestOneHost sends the requests of an interface create and update through
-// their validate tags, as the routes do.
+// their validate tags, as the routes do: an address, a MAC address and
+// no_wait are each for one host.
 func (s *ControllerPublicTestSuite) TestOneHost() {
 	web := map[string]string{"group": "web"}
 	agent := func(id string, labels map[string]string, state types.AgentState) job.AgentInfo {
@@ -749,8 +750,7 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 	addresses := []string{"192.0.2.5/24"}
 	address := ifacegen.InterfaceCreateRequest{Addresses: addresses}
 	refused := func(field string, target string) string {
-		return "Body." + field + ": the target " + target + " is 2 hosts, and a static address " +
-			"or a MAC address is for one host: send it to each host by its own name " +
+		return field + ": the target " + target + " is 2 hosts, and the field is for one host " +
 			"(rule one_host)"
 	}
 
@@ -776,7 +776,7 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 		{
 			name: "when _all is two hosts, an address is refused",
 			in:   create("_all", address), agents: two,
-			want: refused("addresses", "_all"),
+			want: refused("Body.addresses", "_all"),
 		},
 		{
 			name: "when _all is two hosts, a MAC address is refused",
@@ -784,7 +784,7 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 				MACAddress: "52:54:00:aa:bb:cc",
 			}),
 			agents: two,
-			want:   refused("mac_address", "_all"),
+			want:   refused("Body.mac_address", "_all"),
 		},
 		{
 			name: "when _all is two hosts, an update is refused too",
@@ -793,7 +793,24 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 				Body: ifacegen.InterfaceUpdateRequest{Addresses: addresses},
 			},
 			agents: two,
-			want:   refused("addresses", "_all"),
+			want:   refused("Body.addresses", "_all"),
+		},
+		{
+			name: "when _all is two hosts, no_wait is refused",
+			in: ifacegen.CreateRequest{
+				Hostname: "_all", Name: "eth0", NoWait: true,
+				Body: ifacegen.InterfaceCreateRequest{DHCP4: true},
+			},
+			agents: two,
+			want:   refused("no_wait", "_all"),
+		},
+		{
+			name: "when the target is _any, no_wait is valid",
+			in: ifacegen.CreateRequest{
+				Hostname: "_any", Name: "eth0", NoWait: true,
+				Body: ifacegen.InterfaceCreateRequest{DHCP4: true},
+			},
+			agents: two,
 		},
 		{
 			name: "when _all is two hosts, DHCP is valid",
@@ -809,7 +826,7 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 			agents: []job.AgentInfo{
 				agent("m-1", web, types.AgentReady), agent("m-2", web, types.AgentDraining),
 			},
-			want: refused("addresses", "group:web"),
+			want: refused("Body.addresses", "group:web"),
 		},
 		{
 			name: "when a label is a host and a cordoned one, it is refused",
@@ -817,7 +834,7 @@ func (s *ControllerPublicTestSuite) TestOneHost() {
 			agents: []job.AgentInfo{
 				agent("m-1", web, types.AgentReady), agent("m-2", web, types.AgentCordoned),
 			},
-			want: refused("addresses", "group:web"),
+			want: refused("Body.addresses", "group:web"),
 		},
 		{
 			name: "when the agents cannot be listed, an address for more hosts is refused",

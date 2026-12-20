@@ -223,13 +223,14 @@ It needs the `install:read` permission.
 
 ## Flags
 
-| Flag           | Description                                                                                      | Default |
-| -------------- | ------------------------------------------------------------------------------------------------ | ------- |
-| `--components` | The components to read: nats, controller and agent (nats, controller, agent) (required)          |         |
-| `--privileged` | The behaviors of the enabled list of the root broker; the list stays as it is when empty         |         |
-| `--restart`    | Restart each component, also when nothing of it changed                                          |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                |         |
-| `--url`        | Where a person reaches the API and the UI of the controller, in the new config of the controller |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--components` | The components to read: nats, controller and agent (nats, controller, agent) (required)                                      |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--privileged` | The behaviors of the enabled list of the root broker; the list stays as it is when empty                                     |         |
+| `--restart`    | Restart each component, also when nothing of it changed                                                                      |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--url`        | Where a person reaches the API and the UI of the controller, in the new config of the controller                             |         |
 
 ## Global flags
 

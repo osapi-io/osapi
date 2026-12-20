@@ -19,6 +19,11 @@ type UserService struct {
 // UserListParams are the parameters of UserService.List that a request can
 // leave out.
 type UserListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -46,6 +51,9 @@ func (s *UserService) List(
 	params UserListParams,
 ) (*Response[Collection[UserAccount]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -53,6 +61,15 @@ func (s *UserService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[UserAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user", q, nil)
+}
+
+// UserCreateParams are the parameters of UserService.Create that a request can
+// leave out.
+type UserCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // UserCreateInput is the input of UserService.Create. A field of the path goes
@@ -106,8 +123,22 @@ func (s *UserService) Create(
 	ctx context.Context,
 	hostname string,
 	input UserCreateInput,
+	params UserCreateParams,
 ) (*Response[Collection[UserResult]], error) {
-	return send[Collection[UserResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/user", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/user", q, input)
+}
+
+// UserGetParams are the parameters of UserService.Get that a request can leave
+// out.
+type UserGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeUserByKey: get one user.
@@ -121,8 +152,22 @@ func (s *UserService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserGetParams,
 ) (*Response[Collection[UserAccount]], error) {
-	return send[Collection[UserAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserAccount]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name), q, nil)
+}
+
+// UserUpdateParams are the parameters of UserService.Update that a request can
+// leave out.
+type UserUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // UserUpdateInput is the input of UserService.Update. A field of the path goes
@@ -161,8 +206,22 @@ func (s *UserService) Update(
 	ctx context.Context,
 	hostname string,
 	input UserUpdateInput,
+	params UserUpdateParams,
 ) (*Response[Collection[UserResult]], error) {
-	return send[Collection[UserResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name), q, input)
+}
+
+// UserDeleteParams are the parameters of UserService.Delete that a request can
+// leave out.
+type UserDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeUser: remove a user.
@@ -178,6 +237,11 @@ func (s *UserService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params UserDeleteParams,
 ) (*Response[Collection[UserResult]], error) {
-	return send[Collection[UserResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name), q, nil)
 }

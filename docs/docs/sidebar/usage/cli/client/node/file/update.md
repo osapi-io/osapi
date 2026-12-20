@@ -248,6 +248,7 @@ shows what a role grants.
 | `--content-type` | How the object or the content is written: raw as it is, or template rendered with .Facts, .Vars and .Hostname; the object's own when empty, or raw for content (raw, template) |         |
 | `--group`        | Group that owns the file; left as written when empty                                                                                                                           |         |
 | `--mode`         | Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644                                                                                 |         |
+| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host                                                   |         |
 | `--object-name`  | The object of the object store, from osapi client file list; give it or content                                                                                                |         |
 | `--owner`        | User that owns the file; left as written when empty                                                                                                                            |         |
 | `--path`         | Absolute path of the file on the host (required)                                                                                                                               |         |

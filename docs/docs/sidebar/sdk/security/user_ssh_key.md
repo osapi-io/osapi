@@ -11,11 +11,11 @@ user.
 
 ## Methods
 
-| Method                                       | Returns                                   | Permission   | Description                             |
-| -------------------------------------------- | ----------------------------------------- | ------------ | --------------------------------------- |
-| [`List(ctx, hostname, name, params)`](#list) | `*Response[Collection[UserSshkeyKey]]`    | `user:read`  | List the authorized SSH keys of a user. |
-| [`Create(ctx, hostname, input)`](#create)    | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Add an authorized SSH key to a user.    |
-| [`Delete(ctx, hostname, input)`](#delete)    | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Remove an authorized SSH key of a user. |
+| Method                                            | Returns                                   | Permission   | Description                             |
+| ------------------------------------------------- | ----------------------------------------- | ------------ | --------------------------------------- |
+| [`List(ctx, hostname, name, params)`](#list)      | `*Response[Collection[UserSshkeyKey]]`    | `user:read`  | List the authorized SSH keys of a user. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Add an authorized SSH key to a user.    |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[UserSshkeyResult]]` | `user:write` | Remove an authorized SSH key of a user. |
 
 ### List
 
@@ -59,6 +59,7 @@ func (s *UserSSHKeyService) Create(
 	ctx context.Context,
 	hostname string,
 	input UserSSHKeyCreateInput,
+	params UserSSHKeyCreateParams,
 ) (*Response[Collection[UserSshkeyResult]], error)
 ```
 
@@ -81,7 +82,7 @@ Add a key, `go run user_ssh_key.go create`:
 resp, err := c.UserSSHKey.Create(ctx, target, client.UserSSHKeyCreateInput{
 	Key:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJl85dcLw7lIdX+IyXEXT00CTCezv/2E1jvolleleo6Z osapitest@example",
 	Name: "osapitest",
-})
+}, client.UserSSHKeyCreateParams{})
 ```
 
 Add a second key, `go run user_ssh_key.go create-2`:
@@ -90,7 +91,7 @@ Add a second key, `go run user_ssh_key.go create-2`:
 resp, err := c.UserSSHKey.Create(ctx, target, client.UserSSHKeyCreateInput{
 	Key:  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLPeEZQDbhOrSIx6gISjxXIcREV3rwL517pX6m9G5jc other@example",
 	Name: "osapitest",
-})
+}, client.UserSSHKeyCreateParams{})
 ```
 
 ### Delete
@@ -100,6 +101,7 @@ func (s *UserSSHKeyService) Delete(
 	ctx context.Context,
 	hostname string,
 	input UserSSHKeyDeleteInput,
+	params UserSSHKeyDeleteParams,
 ) (*Response[Collection[UserSshkeyResult]], error)
 ```
 
@@ -124,7 +126,7 @@ Remove a key, `go run user_ssh_key.go delete`:
 resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 	Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk",
 	Name:        "osapitest",
-})
+}, client.UserSSHKeyDeleteParams{})
 ```
 
 A key the user does not have, `go run user_ssh_key.go delete-2`:
@@ -133,7 +135,7 @@ A key the user does not have, `go run user_ssh_key.go delete-2`:
 resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 	Fingerprint: "SHA256:a5CeY6Lh3ZXkJOqGyuwb24kQeVjgag1gc9ujzv++nhE",
 	Name:        "osapitest",
-})
+}, client.UserSSHKeyDeleteParams{})
 ```
 
 A user that the host does not have, `go run user_ssh_key.go delete-3`:
@@ -142,7 +144,7 @@ A user that the host does not have, `go run user_ssh_key.go delete-3`:
 resp, err := c.UserSSHKey.Delete(ctx, target, client.UserSSHKeyDeleteInput{
 	Fingerprint: "SHA256:mnpIO1El26FsWnOeLzppADcNXgXRNHh9MPNPLPvSCwk",
 	Name:        "nobody",
-})
+}, client.UserSSHKeyDeleteParams{})
 ```
 
 ## Types

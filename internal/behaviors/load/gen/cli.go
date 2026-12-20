@@ -20,8 +20,9 @@ var loadGetCmd = &cobra.Command{
 	Long:    "Reads the averages of the run queue over 1, 5 and 15 minutes.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the load averages of the host",
 	Use:   "get",
@@ -30,5 +31,6 @@ var loadGetCmd = &cobra.Command{
 func init() {
 	loadGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = loadGetCmd.MarkFlagRequired("target")
+	loadGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, loadGetCmd)
 }

@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // ExecRequest is the request of command exec: its target and its input.
 type ExecRequest struct {
 	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool               `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     CommandExecRequest `in:"body" validate:"required"`
 }
 
@@ -51,12 +53,13 @@ func HandleExec(
 	d dispatch.Deps,
 	in ExecRequest,
 ) (CommandExecResponse, error) {
-	return dispatch.Run[CommandExecResponse](ctx, d, command.Behavior, "exec", in.Hostname, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandExecResponse](ctx, d, command.Behavior, "exec", in.Hostname, in.NoWait, command.ExecInput{Command: in.Body.Command, Args: in.Body.Args, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // ShellRequest is the request of command shell: its target and its input.
 type ShellRequest struct {
 	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     CommandShellRequest `in:"body" validate:"required"`
 }
 
@@ -79,7 +82,7 @@ func HandleShell(
 	d dispatch.Deps,
 	in ShellRequest,
 ) (CommandShellResponse, error) {
-	return dispatch.Run[CommandShellResponse](ctx, d, command.Behavior, "shell", in.Hostname, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
+	return dispatch.Run[CommandShellResponse](ctx, d, command.Behavior, "shell", in.Hostname, in.NoWait, command.ShellInput{Command: in.Body.Command, Cwd: in.Body.Cwd, Timeout: in.Body.Timeout})
 }
 
 // Group is command as an endpoint group, which its spec comes from.
@@ -98,6 +101,7 @@ var Group = endpoint.Define(
 		Describe("Run a program with its arguments").
 		Permission("command:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("exec").
 		Explain("Runs the program with its arguments, each one word, with no shell between them: a ; or a | in an argument is that character. It answers with standard output and standard error apart, the exit code and the duration. A program that exits non-zero is a result, not an error. It runs as root through the root broker, on a host whose enabled list names command (osapi agent privileged enable --name command). Only the admin role may run it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the JSON of the arguments.").
 		Example("--target web-01 --command echo --args hello", "Print a word").
@@ -111,6 +115,7 @@ var Group = endpoint.Define(
 		Describe("Run a command line through /bin/sh -c").
 		Permission("command:shell").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("shell").
 		Explain("Runs the command line through /bin/sh -c, so pipes, redirects and variables work. It answers as exec does. Its permission is command:shell, apart from exec's command:execute: a token that may run a program may not open a shell. Only the admin role gets it. The audit entry and the answer of job get and job list keep only the length and the SHA-256 of the command line.").
 		Example("--target web-01 --command 'echo hello | tr a-z A-Z'", "A pipe").

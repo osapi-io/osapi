@@ -68,4 +68,19 @@ for _, row := range resp.Data.Results {
 }
 ```
 
+## A call that does not wait
+
+Set `NoWait: true` in the params of a method of a behavior. The API sends the
+job and answers at once with the job ID and no rows. `c.Job.Wait` reads the job
+until it is final. `osapi sdk spec get --json` describes both. The target is one
+host.
+
+```go
+resp, err := c.Hostname.Get(ctx, "web-01", client.HostnameGetParams{NoWait: true})
+if err != nil {
+	return err
+}
+job, err := c.Job.Wait(ctx, resp.Data.JobID)
+```
+
 `osapi sdk validate` checks that the SDK of the build agrees with its rules.

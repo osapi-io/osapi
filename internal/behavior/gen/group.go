@@ -48,6 +48,13 @@ const (
 // hostnameDoc is the description of the target of each behavior method.
 const hostnameDoc = "Target: _all, _any, hostname, or label (group:web.dev)."
 
+// noWaitDoc is the description of the no_wait of each behavior method.
+const noWaitDoc = "Do not wait for the host: answer 202 at once, with the job ID. " +
+	"osapi client job get reads the result. The target is one host."
+
+// acceptedDoc is the description of the 202 of each behavior method.
+const acceptedDoc = "The job is sent, with no_wait. Location names the job."
+
 // jobID is the example of a response's job_id.
 const jobID = "550e8400-e29b-41d4-a716-446655440000"
 
@@ -154,7 +161,7 @@ func groupFile(
 		)).Params(jen.Id(resp), jen.Error()).Block(
 			jen.Return(jen.Qual(dispatchPath, "Run").Types(jen.Id(resp)).Call(
 				ctx, jen.Id("d"), jen.Qual(pkgPath(b), "Behavior"), jen.Lit(m.Name),
-				jen.Id("in").Dot("Hostname"), input(m),
+				jen.Id("in").Dot("Hostname"), jen.Id("in").Dot("NoWait"), input(m),
 			)),
 		)
 		f.Line()
@@ -164,7 +171,9 @@ func groupFile(
 			Op(".").Line().Id("ID").Call(jen.Lit(b.OperationID(m))).
 			Op(".").Line().Id("Describe").Call(jen.Lit(m.Doc)).
 			Op(".").Line().Id("Permission").Call(jen.Lit(string(b.Permission(m.PermissionVerb())))).
-			Op(".").Line().Id("Returns").Call(jen.Lit(ok))
+			Op(".").Line().Id("Returns").Call(jen.Lit(ok)).
+			Op(".").
+			Line().Id("Answers").Call(jen.Qual("net/http", "StatusAccepted"), jen.Lit(acceptedDoc))
 		if m.Action {
 			def = def.Op(".").Line().Id("Action").Call(jen.Lit(m.Name))
 		}
@@ -255,8 +264,8 @@ func groupPrefix(
 	return strings.TrimPrefix(route[:i], "/api/"), nil
 }
 
-// requestFields are the fields of a method's request: the target, the key,
-// and the input as query fields for a read or a body for a write.
+// requestFields are the fields of a method's request: the target, no_wait,
+// the key, and the input as query fields for a read or a body for a write.
 func requestFields(
 	b *behavior.Behavior,
 	m *behavior.Method,
@@ -267,6 +276,10 @@ func requestFields(
 			tagJSON: fieldHostname, "in": "path", "param": "Hostname",
 			tagValidate: "required,min=1,valid_target", tagDoc: hostnameDoc,
 			"flag": "target", "short": "T",
+		}),
+		jen.Id("NoWait").Bool().Tag(map[string]string{
+			tagJSON: "no_wait,omitempty", tagIn: inQuery,
+			tagValidate: "omitempty,one_host", tagDoc: noWaitDoc,
 		}),
 	}
 	// Each list takes a limit, and a match when its items have a field

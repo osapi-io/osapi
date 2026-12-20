@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeMemoryParams,
   MemoryGetResponse
 } from '../schemas';
 
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeMemoryResponse200 = {
   data: MemoryGetResponse
   status: 200
+}
+
+export type getNodeMemoryResponse202 = {
+  data: MemoryGetResponse
+  status: 202
 }
 
 export type getNodeMemoryResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeMemoryResponse500 = {
   status: 500
 }
 
-export type getNodeMemoryResponseSuccess = (getNodeMemoryResponse200) & {
+export type getNodeMemoryResponseSuccess = (getNodeMemoryResponse200 | getNodeMemoryResponse202) & {
   headers: Headers;
 };
 export type getNodeMemoryResponseError = (getNodeMemoryResponse400 | getNodeMemoryResponse401 | getNodeMemoryResponse403 | getNodeMemoryResponse404 | getNodeMemoryResponse409 | getNodeMemoryResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeMemoryResponseError = (getNodeMemoryResponse400 | getNodeMemo
 
 export type getNodeMemoryResponse = (getNodeMemoryResponseSuccess | getNodeMemoryResponseError)
 
-export const getGetNodeMemoryUrl = (hostname: string,) => {
+export const getGetNodeMemoryUrl = (hostname: string,
+    params?: GetNodeMemoryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/memory`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/memory?${stringifiedParams}` : `/api/node/${hostname}/memory`
 }
 
 /**
  * Reads the total, the free and the used memory, in bytes. Used is the total less what is available, which includes the cache, as free(1) reports it.
  * @summary Get the memory usage of the host
  */
-export const getNodeMemory = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeMemoryResponse> => {
+export const getNodeMemory = async (hostname: string,
+    params?: GetNodeMemoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeMemoryResponse> => {
 
-  return apiFetch<getNodeMemoryResponse>(getGetNodeMemoryUrl(hostname),
+  return apiFetch<getNodeMemoryResponse>(getGetNodeMemoryUrl(hostname,params),
   {
     ...options,
     method: 'GET'

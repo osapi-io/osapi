@@ -55,7 +55,7 @@ func runCreate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Package.Create(ctx, target, client.PackageCreateInput{Name: "tree"})
+	resp, err := c.Package.Create(ctx, target, client.PackageCreateInput{Name: "tree"}, client.PackageCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Package.Get(ctx, target, "curl")
+	resp, err := c.Package.Get(ctx, target, "curl", client.PackageGetParams{})
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Package.Delete(ctx, target, "tree")
+	resp, err := c.Package.Delete(ctx, target, "tree", client.PackageDeleteParams{})
 	if err != nil {
 		return err
 	}

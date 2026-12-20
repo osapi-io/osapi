@@ -224,6 +224,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/schedule?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"schedule.list",
+				schedule.ListInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -423,6 +438,21 @@ func (s *APIPublicTestSuite) TestGet() {
 				schedule.GetInput{Name: "osapitest"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/schedule/osapitest?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"schedule.get",
+				schedule.GetInput{Name: "osapitest"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -907,6 +937,26 @@ func (s *APIPublicTestSuite) TestCreate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/schedule?no_wait=true",
+				Body:   `{"name":"osapitest","object":"osapitest.cmd","schedule":"*-*-* 02:00:00"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"schedule.create",
+				schedule.CreateInput{
+					Name:     "osapitest",
+					Object:   "osapitest.cmd",
+					Schedule: "*-*-* 02:00:00",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -1444,6 +1494,25 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantCode: http.StatusInternalServerError,
 		},
 		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/schedule/osapitest?no_wait=true",
+				Body:   `{"name":"osapitest","object":"osapitest-v2.cmd"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"schedule.update",
+				schedule.UpdateInput{
+					Name:   "osapitest",
+					Object: "osapitest-v2.cmd",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name: "when the host does not have it, it is a 404",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1823,6 +1892,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				schedule.DeleteInput{Name: "osapitest"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/schedule/osapitest?no_wait=true",
+				Body:   `{"name":"osapitest"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"schedule.delete",
+				schedule.DeleteInput{Name: "osapitest"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

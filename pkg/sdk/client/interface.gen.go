@@ -20,6 +20,11 @@ type InterfaceService struct {
 // InterfaceListParams are the parameters of InterfaceService.List that a
 // request can leave out.
 type InterfaceListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -44,6 +49,9 @@ func (s *InterfaceService) List(
 	params InterfaceListParams,
 ) (*Response[Collection[InterfaceEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -51,6 +59,15 @@ func (s *InterfaceService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[InterfaceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface", q, nil)
+}
+
+// InterfaceGetParams are the parameters of InterfaceService.Get that a request
+// can leave out.
+type InterfaceGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeInterfaceByKey: get a network interface of the
@@ -64,8 +81,22 @@ func (s *InterfaceService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params InterfaceGetParams,
 ) (*Response[Collection[InterfaceEntry]], error) {
-	return send[Collection[InterfaceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name), q, nil)
+}
+
+// InterfaceCreateParams are the parameters of InterfaceService.Create that a
+// request can leave out.
+type InterfaceCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceCreateInput is the input of InterfaceService.Create. A field of the
@@ -136,8 +167,22 @@ func (s *InterfaceService) Create(
 	ctx context.Context,
 	hostname string,
 	input InterfaceCreateInput,
+	params InterfaceCreateParams,
 ) (*Response[Collection[InterfaceResult]], error) {
-	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), q, input)
+}
+
+// InterfaceUpdateParams are the parameters of InterfaceService.Update that a
+// request can leave out.
+type InterfaceUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceUpdateInput is the input of InterfaceService.Update. A field of the
@@ -197,8 +242,22 @@ func (s *InterfaceService) Update(
 	ctx context.Context,
 	hostname string,
 	input InterfaceUpdateInput,
+	params InterfaceUpdateParams,
 ) (*Response[Collection[InterfaceResult]], error) {
-	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), q, input)
+}
+
+// InterfaceDeleteParams are the parameters of InterfaceService.Delete that a
+// request can leave out.
+type InterfaceDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceDeleteInput is the input of InterfaceService.Delete. A field of the
@@ -229,6 +288,11 @@ func (s *InterfaceService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InterfaceDeleteInput,
+	params InterfaceDeleteParams,
 ) (*Response[Collection[InterfaceResult]], error) {
-	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name), q, input)
 }

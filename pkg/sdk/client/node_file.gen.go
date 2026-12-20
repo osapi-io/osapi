@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -14,6 +15,15 @@ import (
 // deployed to the host.
 type NodeFileService struct {
 	client *Client
+}
+
+// NodeFileGetParams are the parameters of NodeFileService.Get that a request
+// can leave out.
+type NodeFileGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeFile: show whether a deployed file holds what
@@ -30,10 +40,23 @@ func (s *NodeFileService) Get(
 	ctx context.Context,
 	hostname string,
 	path string,
+	params NodeFileGetParams,
 ) (*Response[Collection[FileStatus]], error) {
 	q := url.Values{}
 	q.Set("path", path)
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	return send[Collection[FileStatus]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/file", q, nil)
+}
+
+// NodeFileUpdateParams are the parameters of NodeFileService.Update that a
+// request can leave out.
+type NodeFileUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // NodeFileUpdateInput is the input of NodeFileService.Update. A field of the
@@ -92,8 +115,22 @@ func (s *NodeFileService) Update(
 	ctx context.Context,
 	hostname string,
 	input NodeFileUpdateInput,
+	params NodeFileUpdateParams,
 ) (*Response[Collection[FileUpdateResult]], error) {
-	return send[Collection[FileUpdateResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/file", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[FileUpdateResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/file", q, input)
+}
+
+// NodeFileDeleteParams are the parameters of NodeFileService.Delete that a
+// request can leave out.
+type NodeFileDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // NodeFileDeleteInput is the input of NodeFileService.Delete. A field of the
@@ -120,6 +157,11 @@ func (s *NodeFileService) Delete(
 	ctx context.Context,
 	hostname string,
 	input NodeFileDeleteInput,
+	params NodeFileDeleteParams,
 ) (*Response[Collection[FileDeleteResult]], error) {
-	return send[Collection[FileDeleteResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/file", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[FileDeleteResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/file", q, input)
 }

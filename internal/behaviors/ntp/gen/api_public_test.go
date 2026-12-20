@@ -218,6 +218,21 @@ func (s *APIPublicTestSuite) TestGet() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/ntp?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"ntp.get",
+				ntp.GetInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -550,6 +565,22 @@ func (s *APIPublicTestSuite) TestCreate() {
 				ntp.CreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/ntp?no_wait=true",
+				Body:   `{"servers":["0.pool.ntp.org","1.pool.ntp.org"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"ntp.create",
+				ntp.CreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }
@@ -943,6 +974,22 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/ntp?no_wait=true",
+				Body:   `{"servers":["time.cloudflare.com"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"ntp.update",
+				ntp.UpdateInput{Servers: []string{"time.cloudflare.com"}},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -1334,6 +1381,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				ntp.DeleteInput{},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/ntp?no_wait=true",
+				Body:   `{}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"ntp.delete",
+				ntp.DeleteInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

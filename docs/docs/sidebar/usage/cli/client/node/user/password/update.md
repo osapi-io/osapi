@@ -93,6 +93,7 @@ shows what a role grants.
 | Flag           | Description                                                                                                                                | Default |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `--name`       | The user, such as alice (required)                                                                                                         |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host               |         |
 | `--password`   | The new password, which osapi hashes on the controller (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
 | `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                          |         |
 

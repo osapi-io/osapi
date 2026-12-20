@@ -1012,7 +1012,8 @@ in osapi-io/specs states. `TestConventions`, in `internal/apicontract`, fails on
 an operation that breaks one:
 
 - An operationId is Pascal case, such as `GetJobs`.
-- An operation answers when its work is done, so no operation answers 202.
+- An operation answers when its work is done. Only an operation of a node with
+  `no_wait` answers 202, with a `Location` header that names the job.
 - A 201 has a `Location` header that names what it created.
 - Each error is `{"error": "..."}`. The readiness probe's 503 is the one
   exception.

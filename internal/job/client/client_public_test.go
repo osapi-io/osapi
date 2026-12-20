@@ -1544,6 +1544,89 @@ func (s *ClientPublicTestSuite) TestModify() {
 	}
 }
 
+// TestPublish sends a job that a request does not wait for: the job is
+// stored and announced, and nothing watches for its answer.
+func (s *ClientPublicTestSuite) TestPublish() {
+	tests := []struct {
+		name        string
+		jobType     types.JobType
+		target      string
+		subject     string
+		data        any
+		putErr      error
+		publishErr  error
+		expectedErr string
+	}{
+		{
+			name:        "when the data does not marshal, nothing is sent",
+			jobType:     types.JobTypeModify,
+			target:      "m-server1",
+			data:        make(chan int),
+			expectedErr: "marshal data",
+		},
+		{
+			name:    "when a write to one host is sent, it is not collected",
+			jobType: types.JobTypeModify,
+			target:  "m-server1",
+			subject: "jobs.modify.host.m_server1",
+		},
+		{
+			name:    "when a read of _all is sent, it goes to the broadcast subject",
+			jobType: types.JobTypeQuery,
+			target:  "_all",
+			subject: "jobs.query._all",
+		},
+		{
+			name:        "when the job cannot be stored, it is an error",
+			jobType:     types.JobTypeModify,
+			target:      "m-server1",
+			putErr:      errors.New("kv put failed"),
+			expectedErr: "failed to store job in KV",
+		},
+		{
+			name:        "when the job cannot be announced, it is an error",
+			jobType:     types.JobTypeQuery,
+			target:      "m-server1",
+			subject:     "jobs.query.host.m_server1",
+			publishErr:  errors.New("publish failed"),
+			expectedErr: "failed to publish notification",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			if tt.data == nil {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), tt.putErr)
+			}
+			if tt.data == nil && tt.putErr == nil {
+				s.mockNATSClient.EXPECT().
+					Publish(gomock.Any(), tt.subject, gomock.Any()).
+					Return(tt.publishErr)
+			}
+
+			jobID, err := s.jobsClient.Publish(
+				s.ctx,
+				tt.jobType,
+				tt.target,
+				"node",
+				job.OperationType("node.hostname.get"),
+				tt.data,
+			)
+
+			if tt.expectedErr != "" {
+				s.ErrorContains(err, tt.expectedErr)
+				s.Empty(jobID)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.NotEmpty(jobID)
+		})
+	}
+}
+
 func (s *ClientPublicTestSuite) TestModifyBroadcast() {
 	const (
 		target    = "_all"

@@ -53,7 +53,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Pending.Get(ctx, target, "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35")
+	resp, err := c.Pending.Get(ctx, target, "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35", client.PendingGetParams{})
 	if err != nil {
 		return err
 	}

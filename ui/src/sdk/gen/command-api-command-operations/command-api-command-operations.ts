@@ -9,7 +9,9 @@ import type {
   CommandExecResponse,
   CommandShellRequest,
   CommandShellResponse,
-  ErrorResponse
+  ErrorResponse,
+  PostNodeCommandExecParams,
+  PostNodeCommandShellParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -45,6 +47,11 @@ export type postNodeCommandExecResponse200 = {
   status: 200
 }
 
+export type postNodeCommandExecResponse202 = {
+  data: CommandExecResponse
+  status: 202
+}
+
 export type postNodeCommandExecResponse400 = {
   data: ErrorResponse
   status: 400
@@ -75,7 +82,7 @@ export type postNodeCommandExecResponse500 = {
   status: 500
 }
 
-export type postNodeCommandExecResponseSuccess = (postNodeCommandExecResponse200) & {
+export type postNodeCommandExecResponseSuccess = (postNodeCommandExecResponse200 | postNodeCommandExecResponse202) & {
   headers: Headers;
 };
 export type postNodeCommandExecResponseError = (postNodeCommandExecResponse400 | postNodeCommandExecResponse401 | postNodeCommandExecResponse403 | postNodeCommandExecResponse404 | postNodeCommandExecResponse409 | postNodeCommandExecResponse500) & {
@@ -84,12 +91,20 @@ export type postNodeCommandExecResponseError = (postNodeCommandExecResponse400 |
 
 export type postNodeCommandExecResponse = (postNodeCommandExecResponseSuccess | postNodeCommandExecResponseError)
 
-export const getPostNodeCommandExecUrl = (hostname: string,) => {
+export const getPostNodeCommandExecUrl = (hostname: string,
+    params?: PostNodeCommandExecParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/command/exec`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/command/exec?${stringifiedParams}` : `/api/node/${hostname}/command/exec`
 }
 
 /**
@@ -97,9 +112,10 @@ export const getPostNodeCommandExecUrl = (hostname: string,) => {
  * @summary Run a program with its arguments
  */
 export const postNodeCommandExec = async (hostname: string,
-    commandExecRequest: CommandExecRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCommandExecResponse> => {
+    commandExecRequest: CommandExecRequest,
+    params?: PostNodeCommandExecParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCommandExecResponse> => {
 
-  return apiFetch<postNodeCommandExecResponse>(getPostNodeCommandExecUrl(hostname),
+  return apiFetch<postNodeCommandExecResponse>(getPostNodeCommandExecUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', commandExecRequest, options?.headers)
@@ -110,6 +126,11 @@ export const postNodeCommandExec = async (hostname: string,
 export type postNodeCommandShellResponse200 = {
   data: CommandShellResponse
   status: 200
+}
+
+export type postNodeCommandShellResponse202 = {
+  data: CommandShellResponse
+  status: 202
 }
 
 export type postNodeCommandShellResponse400 = {
@@ -142,7 +163,7 @@ export type postNodeCommandShellResponse500 = {
   status: 500
 }
 
-export type postNodeCommandShellResponseSuccess = (postNodeCommandShellResponse200) & {
+export type postNodeCommandShellResponseSuccess = (postNodeCommandShellResponse200 | postNodeCommandShellResponse202) & {
   headers: Headers;
 };
 export type postNodeCommandShellResponseError = (postNodeCommandShellResponse400 | postNodeCommandShellResponse401 | postNodeCommandShellResponse403 | postNodeCommandShellResponse404 | postNodeCommandShellResponse409 | postNodeCommandShellResponse500) & {
@@ -151,12 +172,20 @@ export type postNodeCommandShellResponseError = (postNodeCommandShellResponse400
 
 export type postNodeCommandShellResponse = (postNodeCommandShellResponseSuccess | postNodeCommandShellResponseError)
 
-export const getPostNodeCommandShellUrl = (hostname: string,) => {
+export const getPostNodeCommandShellUrl = (hostname: string,
+    params?: PostNodeCommandShellParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/command/shell`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/command/shell?${stringifiedParams}` : `/api/node/${hostname}/command/shell`
 }
 
 /**
@@ -164,9 +193,10 @@ export const getPostNodeCommandShellUrl = (hostname: string,) => {
  * @summary Run a command line through /bin/sh -c
  */
 export const postNodeCommandShell = async (hostname: string,
-    commandShellRequest: CommandShellRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCommandShellResponse> => {
+    commandShellRequest: CommandShellRequest,
+    params?: PostNodeCommandShellParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeCommandShellResponse> => {
 
-  return apiFetch<postNodeCommandShellResponse>(getPostNodeCommandShellUrl(hostname),
+  return apiFetch<postNodeCommandShellResponse>(getPostNodeCommandShellUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', commandShellRequest, options?.headers)

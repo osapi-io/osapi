@@ -5,13 +5,16 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodePackageParams,
   ErrorResponse,
+  GetNodePackageByKeyParams,
   GetNodePackageParams,
   PackageCollectionResponse,
   PackageCreateRequest,
   PackageCreateResponse,
   PackageDeleteResponse,
-  PackageGetResponse
+  PackageGetResponse,
+  PostNodePackageParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -39,6 +42,11 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
 export type getNodePackageResponse200 = {
   data: PackageCollectionResponse
   status: 200
+}
+
+export type getNodePackageResponse202 = {
+  data: PackageCollectionResponse
+  status: 202
 }
 
 export type getNodePackageResponse400 = {
@@ -71,7 +79,7 @@ export type getNodePackageResponse500 = {
   status: 500
 }
 
-export type getNodePackageResponseSuccess = (getNodePackageResponse200) & {
+export type getNodePackageResponseSuccess = (getNodePackageResponse200 | getNodePackageResponse202) & {
   headers: Headers;
 };
 export type getNodePackageResponseError = (getNodePackageResponse400 | getNodePackageResponse401 | getNodePackageResponse403 | getNodePackageResponse404 | getNodePackageResponse409 | getNodePackageResponse500) & {
@@ -118,6 +126,11 @@ export type postNodePackageResponse200 = {
   status: 200
 }
 
+export type postNodePackageResponse202 = {
+  data: PackageCreateResponse
+  status: 202
+}
+
 export type postNodePackageResponse400 = {
   data: ErrorResponse
   status: 400
@@ -148,7 +161,7 @@ export type postNodePackageResponse500 = {
   status: 500
 }
 
-export type postNodePackageResponseSuccess = (postNodePackageResponse200) & {
+export type postNodePackageResponseSuccess = (postNodePackageResponse200 | postNodePackageResponse202) & {
   headers: Headers;
 };
 export type postNodePackageResponseError = (postNodePackageResponse400 | postNodePackageResponse401 | postNodePackageResponse403 | postNodePackageResponse404 | postNodePackageResponse409 | postNodePackageResponse500) & {
@@ -157,12 +170,20 @@ export type postNodePackageResponseError = (postNodePackageResponse400 | postNod
 
 export type postNodePackageResponse = (postNodePackageResponseSuccess | postNodePackageResponseError)
 
-export const getPostNodePackageUrl = (hostname: string,) => {
+export const getPostNodePackageUrl = (hostname: string,
+    params?: PostNodePackageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package?${stringifiedParams}` : `/api/node/${hostname}/package`
 }
 
 /**
@@ -170,9 +191,10 @@ export const getPostNodePackageUrl = (hostname: string,) => {
  * @summary Install a package
  */
 export const postNodePackage = async (hostname: string,
-    packageCreateRequest: PackageCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePackageResponse> => {
+    packageCreateRequest: PackageCreateRequest,
+    params?: PostNodePackageParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodePackageResponse> => {
 
-  return apiFetch<postNodePackageResponse>(getPostNodePackageUrl(hostname),
+  return apiFetch<postNodePackageResponse>(getPostNodePackageUrl(hostname,params),
   {
     ...options,
     method: 'POST',
@@ -185,6 +207,11 @@ export const postNodePackage = async (hostname: string,
 export type deleteNodePackageResponse200 = {
   data: PackageDeleteResponse
   status: 200
+}
+
+export type deleteNodePackageResponse202 = {
+  data: PackageDeleteResponse
+  status: 202
 }
 
 export type deleteNodePackageResponse400 = {
@@ -217,7 +244,7 @@ export type deleteNodePackageResponse500 = {
   status: 500
 }
 
-export type deleteNodePackageResponseSuccess = (deleteNodePackageResponse200) & {
+export type deleteNodePackageResponseSuccess = (deleteNodePackageResponse200 | deleteNodePackageResponse202) & {
   headers: Headers;
 };
 export type deleteNodePackageResponseError = (deleteNodePackageResponse400 | deleteNodePackageResponse401 | deleteNodePackageResponse403 | deleteNodePackageResponse404 | deleteNodePackageResponse409 | deleteNodePackageResponse500) & {
@@ -227,12 +254,20 @@ export type deleteNodePackageResponseError = (deleteNodePackageResponse400 | del
 export type deleteNodePackageResponse = (deleteNodePackageResponseSuccess | deleteNodePackageResponseError)
 
 export const getDeleteNodePackageUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodePackageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package/${name}?${stringifiedParams}` : `/api/node/${hostname}/package/${name}`
 }
 
 /**
@@ -240,9 +275,10 @@ export const getDeleteNodePackageUrl = (hostname: string,
  * @summary Remove a package
  */
 export const deleteNodePackage = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodePackageResponse> => {
+    name: string,
+    params?: DeleteNodePackageParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodePackageResponse> => {
 
-  return apiFetch<deleteNodePackageResponse>(getDeleteNodePackageUrl(hostname,name),
+  return apiFetch<deleteNodePackageResponse>(getDeleteNodePackageUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -255,6 +291,11 @@ export const deleteNodePackage = async (hostname: string,
 export type getNodePackageByKeyResponse200 = {
   data: PackageGetResponse
   status: 200
+}
+
+export type getNodePackageByKeyResponse202 = {
+  data: PackageGetResponse
+  status: 202
 }
 
 export type getNodePackageByKeyResponse400 = {
@@ -287,7 +328,7 @@ export type getNodePackageByKeyResponse500 = {
   status: 500
 }
 
-export type getNodePackageByKeyResponseSuccess = (getNodePackageByKeyResponse200) & {
+export type getNodePackageByKeyResponseSuccess = (getNodePackageByKeyResponse200 | getNodePackageByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodePackageByKeyResponseError = (getNodePackageByKeyResponse400 | getNodePackageByKeyResponse401 | getNodePackageByKeyResponse403 | getNodePackageByKeyResponse404 | getNodePackageByKeyResponse409 | getNodePackageByKeyResponse500) & {
@@ -297,12 +338,20 @@ export type getNodePackageByKeyResponseError = (getNodePackageByKeyResponse400 |
 export type getNodePackageByKeyResponse = (getNodePackageByKeyResponseSuccess | getNodePackageByKeyResponseError)
 
 export const getGetNodePackageByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodePackageByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package/${name}?${stringifiedParams}` : `/api/node/${hostname}/package/${name}`
 }
 
 /**
@@ -310,9 +359,10 @@ export const getGetNodePackageByKeyUrl = (hostname: string,
  * @summary Get one installed package
  */
 export const getNodePackageByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageByKeyResponse> => {
+    name: string,
+    params?: GetNodePackageByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePackageByKeyResponse> => {
 
-  return apiFetch<getNodePackageByKeyResponse>(getGetNodePackageByKeyUrl(hostname,name),
+  return apiFetch<getNodePackageByKeyResponse>(getGetNodePackageByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'

@@ -129,11 +129,12 @@ It needs the `power:execute` permission.
 
 ## Flags
 
-| Flag           | Description                                                                 | Default |
-| -------------- | --------------------------------------------------------------------------- | ------- |
-| `--delay`      | Seconds before the host goes down. It rounds to whole minutes, at least one |         |
-| `--message`    | A message to the logged-in users first, at most 255 bytes                   |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)           |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--delay`      | Seconds before the host goes down. It rounds to whole minutes, at least one                                                  |         |
+| `--message`    | A message to the logged-in users first, at most 255 bytes                                                                    |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

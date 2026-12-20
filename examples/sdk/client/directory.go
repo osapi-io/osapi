@@ -42,7 +42,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Directory.Get(ctx, target, "/var/lib/osapi-directory-example")
+	resp, err := c.Directory.Get(ctx, target, "/var/lib/osapi-directory-example", client.DirectoryGetParams{})
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func runUpdate(
 		Mode:  "2750",
 		Owner: "root",
 		Path:  "/var/lib/osapi-directory-example",
-	})
+	}, client.DirectoryUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func runUpdate2(
 	resp, err := c.Directory.Update(ctx, target, client.DirectoryUpdateInput{
 		Mode: "0700",
 		Path: "/var/lib/osapi-directory-example",
-	})
+	}, client.DirectoryUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{Path: "/var/lib/osapi-directory-example"})
+	resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{Path: "/var/lib/osapi-directory-example"}, client.DirectoryDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ func runDelete2(
 	resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{
 		Path:      "/var/lib/osapi-directory-example",
 		Recursive: true,
-	})
+	}, client.DirectoryDeleteParams{})
 	if err != nil {
 		return err
 	}

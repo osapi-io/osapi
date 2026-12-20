@@ -190,6 +190,21 @@ func (s *APIPublicTestSuite) TestList() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/interface?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"interface.list",
+				iface.ListInput{},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -389,6 +404,21 @@ func (s *APIPublicTestSuite) TestGet() {
 				iface.GetInput{Name: "eth0"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodGet,
+				Path:   "/api/node/server1/interface/eth0?no_wait=true",
+			},
+			Token: servertest.Read,
+			Job: servertest.Query(
+				"server1",
+				"interface.get",
+				iface.GetInput{Name: "eth0"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -820,6 +850,26 @@ func (s *APIPublicTestSuite) TestCreate() {
 				},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/interface/osapi0?no_wait=true",
+				Body:   `{"name":"osapi0","type":"dummy","addresses":["198.51.100.5/24"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"interface.create",
+				iface.CreateInput{
+					Addresses: []string{"198.51.100.5/24"},
+					Name:      "osapi0",
+					Type:      types.InterfaceType("dummy"),
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",
@@ -1281,6 +1331,26 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			WantCode: http.StatusInternalServerError,
 		},
 		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/interface/osapi0?no_wait=true",
+				Body:   `{"name":"osapi0","type":"dummy","dhcp4":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"interface.update",
+				iface.UpdateInput{
+					DHCP4: true,
+					Name:  "osapi0",
+					Type:  types.InterfaceType("dummy"),
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
+		{
 			Name: "when the host does not have it, it is a 404",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -1738,6 +1808,22 @@ func (s *APIPublicTestSuite) TestDelete() {
 				iface.DeleteInput{Name: "osapi0"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/interface/osapi0?no_wait=true",
+				Body:   `{"name":"osapi0"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"interface.delete",
+				iface.DeleteInput{Name: "osapi0"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 		{
 			Name: "when the host does not have it, it is a 404",

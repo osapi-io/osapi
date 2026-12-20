@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of timezone get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // TimezoneEntry is the result of timezone on one host.
@@ -39,12 +41,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (TimezoneGetResponse, error) {
-	return dispatch.Run[TimezoneGetResponse](ctx, d, timezone.Behavior, "get", in.Hostname, timezone.GetInput{})
+	return dispatch.Run[TimezoneGetResponse](ctx, d, timezone.Behavior, "get", in.Hostname, in.NoWait, timezone.GetInput{})
 }
 
 // UpdateRequest is the request of timezone update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                  `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     TimezoneUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -74,7 +77,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (TimezoneUpdateResponse, error) {
-	return dispatch.Run[TimezoneUpdateResponse](ctx, d, timezone.Behavior, "update", in.Hostname, timezone.UpdateInput{Timezone: in.Body.Timezone})
+	return dispatch.Run[TimezoneUpdateResponse](ctx, d, timezone.Behavior, "update", in.Hostname, in.NoWait, timezone.UpdateInput{Timezone: in.Body.Timezone})
 }
 
 // Group is timezone as an endpoint group, which its spec comes from.
@@ -93,6 +96,7 @@ var Group = endpoint.Define(
 		Describe("Get the timezone of the host").
 		Permission("timezone:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.").
 		Example("--target web-01", "A host on UTC").
 		Example("--target web-01", "A host with no /etc/timezone").
@@ -104,6 +108,7 @@ var Group = endpoint.Define(
 		Describe("Set the timezone of the host").
 		Permission("timezone:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Sets the timezone with timedatectl set-timezone. A host that already has the timezone, as gohai reads it, does not change and reports changed: false.").
 		Example("--target web-01 --timezone America/New_York", "Set a new timezone").
 		Example("--target web-01 --timezone UTC", "A host that already has the timezone").

@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -57,7 +58,7 @@ const RowStatusDoc = "What happened on the host. ok: it ran and succeeded. faile
 var ErrInvalid = behavior.ErrInvalid
 
 // JobClient is the part of the job client a behavior's routes use: a read
-// or a write, on one host or broadcast.
+// or a write, on one host or broadcast, or a job that is sent with no wait.
 type JobClient interface {
 	Query(
 		ctx context.Context,
@@ -87,6 +88,14 @@ type JobClient interface {
 		operation job.OperationType,
 		data any,
 	) (string, map[string]*job.Response, error)
+	Publish(
+		ctx context.Context,
+		jobType types.JobType,
+		target string,
+		category string,
+		operation job.OperationType,
+		data any,
+	) (string, error)
 }
 
 // Deps is what every behavior's endpoint group uses: the job client. The
@@ -108,13 +117,15 @@ type response struct {
 // and ErrNotInstalled are a 409, and its ErrInvalid is a 400, as the group
 // maps them; on a broadcast each
 // host's row says it. A job that cannot be sent is a 500 that does not tell
-// its cause.
+// its cause. With noWait, Run sends the job and answers at once with its ID
+// and no rows, and the error endpoint.Answer(202).
 func Run[Out any](
 	ctx context.Context,
 	d Deps,
 	b *behavior.Behavior,
 	method string,
 	target string,
+	noWait bool,
 	input any,
 ) (Out, error) {
 	var out Out
@@ -133,6 +144,7 @@ func Run[Out any](
 		behavior.AttrMethod.String(m.Name),
 		behavior.AttrVerb.String(string(m.Verb)),
 		attribute.String("osapi.target", target),
+		attribute.Bool("osapi.no_wait", noWait),
 	)
 
 	// The agent reads the category from the operation's first segment.
@@ -140,7 +152,21 @@ func Run[Out any](
 	write := m.Verb == types.VerbWrite
 
 	var answer response
-	if job.IsBroadcastTarget(target) {
+	switch {
+	case noWait:
+		jobType := types.JobTypeQuery
+		if write {
+			jobType = types.JobTypeModify
+		}
+		jobID, err := d.JobClient.Publish(ctx, jobType, target, job.CategoryBehavior, op, input)
+		switch {
+		case errors.Is(err, job.ErrStoreFull):
+			return out, job.ErrStoreFull
+		case err != nil:
+			return out, endpoint.Internal("the job could not be sent", err)
+		}
+		answer.JobID = jobID
+	case job.IsBroadcastTarget(target):
 		send := d.JobClient.QueryBroadcast
 		if write {
 			send = d.JobClient.ModifyBroadcast
@@ -159,7 +185,7 @@ func Run[Out any](
 		for _, host := range slices.Sorted(maps.Keys(responses)) {
 			answer.Results = append(answer.Results, rows(m, host, responses[host])...)
 		}
-	} else {
+	default:
 		send := d.JobClient.Query
 		if write {
 			send = d.JobClient.Modify
@@ -204,6 +230,9 @@ func Run[Out any](
 	data, _ := json.Marshal(answer)
 	if err := json.Unmarshal(data, &out); err != nil {
 		return out, endpoint.Internal("the answer is not the method's output", err)
+	}
+	if noWait {
+		return out, endpoint.Answer(http.StatusAccepted)
 	}
 
 	return out, nil

@@ -11,9 +11,9 @@ address, by ICMP ping.
 
 ## Methods
 
-| Method                                | Returns                                         | Permission             | Description                    |
-| ------------------------------------- | ----------------------------------------------- | ---------------------- | ------------------------------ |
-| [`Ping(ctx, hostname, input)`](#ping) | `*Response[Collection[ConnectivityPingResult]]` | `connectivity:execute` | Ping an address from the host. |
+| Method                                        | Returns                                         | Permission             | Description                    |
+| --------------------------------------------- | ----------------------------------------------- | ---------------------- | ------------------------------ |
+| [`Ping(ctx, hostname, input, params)`](#ping) | `*Response[Collection[ConnectivityPingResult]]` | `connectivity:execute` | Ping an address from the host. |
 
 ### Ping
 
@@ -22,6 +22,7 @@ func (s *ConnectivityService) Ping(
 	ctx context.Context,
 	hostname string,
 	input ConnectivityPingInput,
+	params ConnectivityPingParams,
 ) (*Response[Collection[ConnectivityPingResult]], error)
 ```
 
@@ -41,13 +42,13 @@ The examples of the method's definition:
 A host that answers, `go run connectivity.go ping`:
 
 ```go
-resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "127.0.0.1"})
+resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "127.0.0.1"}, client.ConnectivityPingParams{})
 ```
 
 A host that does not answer, `go run connectivity.go ping-2`:
 
 ```go
-resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "192.0.2.1"})
+resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "192.0.2.1"}, client.ConnectivityPingParams{})
 ```
 
 ## Types

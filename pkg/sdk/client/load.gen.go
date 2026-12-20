@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // LoadService calls the API's Load group: get the load averages of target
 // hosts.
 type LoadService struct {
 	client *Client
+}
+
+// LoadGetParams are the parameters of LoadService.Get that a request can leave
+// out.
+type LoadGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeLoad: get the load averages of the host.
@@ -22,6 +32,11 @@ type LoadService struct {
 func (s *LoadService) Get(
 	ctx context.Context,
 	hostname string,
+	params LoadGetParams,
 ) (*Response[Collection[LoadEntry]], error) {
-	return send[Collection[LoadEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/load", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[LoadEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/load", q, nil)
 }

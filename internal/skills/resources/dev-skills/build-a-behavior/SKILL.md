@@ -232,8 +232,9 @@ Name and shape each field so the generated layers can build it.
   takes `osapi dsl behavior create --package <go-package>` for the directory.
 - **Each input field** has a `json` name and a `doc`, and no `default`, which
   the server does not apply. Make the provider treat the empty value as the
-  default, and say in the `doc` what it is. No input field is named `hostname`
-  or `target`: every request has the target host as both.
+  default, and say in the `doc` what it is. No input field is named `hostname`,
+  `target` or `no_wait`: every request has the target host as `hostname` and
+  `target`, and has `no_wait`.
 - **A list** is a read whose output is a slice. Each list request has `match`
   and `limit`, and each row of a list has `truncated`. Thus no input field of a
   list is named `match` or `limit`, and no field of its item is named

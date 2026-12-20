@@ -11,12 +11,12 @@ interface.
 
 ## Methods
 
-| Method                                       | Returns                                       | Permission        | Description                                  |
-| -------------------------------------------- | --------------------------------------------- | ----------------- | -------------------------------------------- |
-| [`List(ctx, hostname, name, params)`](#list) | `*Response[Collection[InterfaceRouteEntry]]`  | `interface:read`  | List the routes of an interface.             |
-| [`Create(ctx, hostname, input)`](#create)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Add a static route to an interface.          |
-| [`Update(ctx, hostname, input)`](#update)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Change the gateway or the metric of a route. |
-| [`Delete(ctx, hostname, input)`](#delete)    | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Drop a route that osapi wrote.               |
+| Method                                            | Returns                                       | Permission        | Description                                  |
+| ------------------------------------------------- | --------------------------------------------- | ----------------- | -------------------------------------------- |
+| [`List(ctx, hostname, name, params)`](#list)      | `*Response[Collection[InterfaceRouteEntry]]`  | `interface:read`  | List the routes of an interface.             |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Add a static route to an interface.          |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Change the gateway or the metric of a route. |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[InterfaceRouteResult]]` | `interface:write` | Drop a route that osapi wrote.               |
 
 ### List
 
@@ -59,6 +59,7 @@ func (s *InterfaceRouteService) Create(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteCreateInput,
+	params InterfaceRouteCreateParams,
 ) (*Response[Collection[InterfaceRouteResult]], error)
 ```
 
@@ -91,7 +92,7 @@ resp, err := c.InterfaceRoute.Create(ctx, target, client.InterfaceRouteCreateInp
 	Destination: "203.0.113.0/24",
 	Name:        "osapi0",
 	Via:         "198.51.100.1",
-})
+}, client.InterfaceRouteCreateParams{})
 ```
 
 A second route, with a metric, `go run interface_route.go create-2`:
@@ -102,7 +103,7 @@ resp, err := c.InterfaceRoute.Create(ctx, target, client.InterfaceRouteCreateInp
 	Metric:      200,
 	Name:        "osapi0",
 	Via:         "2001:db8::1",
-})
+}, client.InterfaceRouteCreateParams{})
 ```
 
 ### Update
@@ -112,6 +113,7 @@ func (s *InterfaceRouteService) Update(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteUpdateInput,
+	params InterfaceRouteUpdateParams,
 ) (*Response[Collection[InterfaceRouteResult]], error)
 ```
 
@@ -134,7 +136,7 @@ resp, err := c.InterfaceRoute.Update(ctx, target, client.InterfaceRouteUpdateInp
 	Metric:      10,
 	Name:        "osapi0",
 	Via:         "198.51.100.2",
-})
+}, client.InterfaceRouteUpdateParams{})
 ```
 
 ### Delete
@@ -144,6 +146,7 @@ func (s *InterfaceRouteService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteDeleteInput,
+	params InterfaceRouteDeleteParams,
 ) (*Response[Collection[InterfaceRouteResult]], error)
 ```
 
@@ -164,7 +167,7 @@ One of two routes, `go run interface_route.go delete`:
 resp, err := c.InterfaceRoute.Delete(ctx, target, client.InterfaceRouteDeleteInput{
 	Destination: "203.0.113.0/24",
 	Name:        "osapi0",
-})
+}, client.InterfaceRouteDeleteParams{})
 ```
 
 ## Types

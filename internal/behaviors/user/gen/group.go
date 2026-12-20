@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -18,6 +19,7 @@ import (
 // ListRequest is the request of user list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -50,12 +52,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (UserCollectionResponse, error) {
-	return dispatch.Run[UserCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, user.Behavior, "list", in.Hostname, user.ListInput{})
+	return dispatch.Run[UserCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, user.Behavior, "list", in.Hostname, in.NoWait, user.ListInput{})
 }
 
 // GetRequest is the request of user get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The user, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 }
 
@@ -71,12 +74,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (UserGetResponse, error) {
-	return dispatch.Run[UserGetResponse](ctx, d, user.Behavior, "get", in.Hostname, user.GetInput{Name: in.Name})
+	return dispatch.Run[UserGetResponse](ctx, d, user.Behavior, "get", in.Hostname, in.NoWait, user.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of user create: its target and its input.
 type CreateRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     UserCreateRequest `in:"body" validate:"required"`
 }
 
@@ -114,12 +118,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (UserCreateResponse, error) {
-	return dispatch.Run[UserCreateResponse](ctx, d, user.Behavior, "create", in.Hostname, user.CreateInput{Name: in.Body.Name, UID: in.Body.UID, GID: in.Body.GID, Home: in.Body.Home, Shell: in.Body.Shell, Groups: in.Body.Groups, System: in.Body.System, NoHome: in.Body.NoHome, Password: in.Body.Password})
+	return dispatch.Run[UserCreateResponse](ctx, d, user.Behavior, "create", in.Hostname, in.NoWait, user.CreateInput{Name: in.Body.Name, UID: in.Body.UID, GID: in.Body.GID, Home: in.Body.Home, Shell: in.Body.Shell, Groups: in.Body.Groups, System: in.Body.System, NoHome: in.Body.NoHome, Password: in.Body.Password})
 }
 
 // UpdateRequest is the request of user update: its target and its input.
 type UpdateRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string            `doc:"The user, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 	Body     UserUpdateRequest `in:"body" validate:"required"`
 }
@@ -144,12 +149,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (UserUpdateResponse, error) {
-	return dispatch.Run[UserUpdateResponse](ctx, d, user.Behavior, "update", in.Hostname, user.UpdateInput{Name: in.Name, Shell: in.Body.Shell, Home: in.Body.Home, Groups: in.Body.Groups, Lock: in.Body.Lock})
+	return dispatch.Run[UserUpdateResponse](ctx, d, user.Behavior, "update", in.Hostname, in.NoWait, user.UpdateInput{Name: in.Name, Shell: in.Body.Shell, Home: in.Body.Home, Groups: in.Body.Groups, Lock: in.Body.Lock})
 }
 
 // DeleteRequest is the request of user delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The user to remove, with its home directory, such as alice" in:"path" json:"name" param:"UserName" validate:"required,max=32,account_name"`
 }
 
@@ -165,7 +171,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (UserDeleteResponse, error) {
-	return dispatch.Run[UserDeleteResponse](ctx, d, user.Behavior, "delete", in.Hostname, user.DeleteInput{Name: in.Name})
+	return dispatch.Run[UserDeleteResponse](ctx, d, user.Behavior, "delete", in.Hostname, in.NoWait, user.DeleteInput{Name: in.Name})
 }
 
 // Group is user as an endpoint group, which its spec comes from.
@@ -184,6 +190,7 @@ var Group = endpoint.Define(
 		Describe("List the users of the host").
 		Permission("user:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.").
 		Example("--target web-01", "A host with users").
 		Example("--target web-01", "A host whose groups the agent cannot read").
@@ -196,6 +203,7 @@ var Group = endpoint.Define(
 		Describe("Get one user").
 		Permission("user:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one user from the same list. A user that the host does not have is not found.").
 		Example("--target web-01 --name alice", "A user").
 		Result("A user, on one host:\n\n```ansi\n$ osapi client node user get --target web-01 --name alice\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUID   \x1b[0m\x1b[38;2;10;143;176mGID   \x1b[0m\x1b[38;2;10;143;176mHOME         \x1b[0m\x1b[38;2;10;143;176mSHELL      \x1b[0m\x1b[38;2;10;143;176mGROUPS      \x1b[0m\x1b[38;2;10;143;176mLOCKED  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1malice\x1b[0m  1000  1000  /home/alice  /bin/bash  developers  no      -\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node user get --target _all --name alice\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME   \x1b[0m\x1b[38;2;10;143;176mUID   \x1b[0m\x1b[38;2;10;143;176mGID   \x1b[0m\x1b[38;2;10;143;176mHOME         \x1b[0m\x1b[38;2;10;143;176mSHELL      \x1b[0m\x1b[38;2;10;143;176mGROUPS      \x1b[0m\x1b[38;2;10;143;176mLOCKED  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1malice\x1b[0m  1000  1000  /home/alice  /bin/bash  developers  no      -\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1malice\x1b[0m  1000  1000  /home/alice  /bin/bash  developers  no      -\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"gid\": 1000,\n      \"groups\": [\n        \"developers\"\n      ],\n      \"home\": \"/home/alice\",\n      \"hostname\": \"web-01\",\n      \"locked\": false,\n      \"name\": \"alice\",\n      \"shell\": \"/bin/bash\",\n      \"status\": \"ok\",\n      \"uid\": 1000\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with | Not live |\n| --- | --- | --- | --- |\n| A user that the host does not have | `--name nobody` | not found | each real host has nobody |\n| A name that is an option | `--name -r` | account_name |  |\n| A name longer than 32 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max |  |").
@@ -206,6 +214,7 @@ var Group = endpoint.Define(
 		Describe("Add a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Adds the user with useradd, with its home directory unless no_home is set, and sets its password with chpasswd when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the user root, the ID 0, the ID of such a group and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays.").
 		Example("--target web-01 --name osapitest", "Add a user").
 		Example("--target web-01 --name osapitest", "Add a user on the RHEL family or SUSE, whose useradd gives bash and a mail spool").
@@ -221,6 +230,7 @@ var Group = endpoint.Define(
 		Describe("Change a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user and group whose ID is 0 and a home outside /home. A group that gives root to its members is refused. The same values report changed: false. A user that the host does not have is not found.").
 		Example("--target web-01 --name osapitest --shell /usr/sbin/nologin", "Set the shell").
 		Example("--target web-01 --name osapitest --shell /bin/bash", "The shell it has").
@@ -234,6 +244,7 @@ var Group = endpoint.Define(
 		Describe("Remove a user").
 		Permission("user:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false.").
 		Example("--target web-01 --name osapitest", "Remove a user").
 		Example("--target web-01 --name osapitest", "A user that the host does not have").

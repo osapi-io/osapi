@@ -20,9 +20,10 @@ var imageListCmd = &cobra.Command{
 	Long:    "Reads each image as root, in the read step images, through gohai's docker collector, which runs docker images: the agent is in no group that reaches docker. A host whose docker does not answer reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Limit: limit})
 	},
 	Short: "List the images of the host",
 	Use:   "list",
@@ -38,9 +39,10 @@ var imagePullCmd = &cobra.Command{
 	Long:    "Runs docker pull as root, in the step pull, and answers the ID and the size of the image that the host has after it. A pull that gets nothing new, because the host had the image of that reference already, reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		imageFlag, _ := cmd.Flags().GetString("image")
 
-		endpointcommand.Run(cmd, Group, "pull", PullRequest{Hostname: hostname, Body: ImagePullRequest{Image: imageFlag}})
+		endpointcommand.Run(cmd, Group, "pull", PullRequest{Hostname: hostname, NoWait: noWait, Body: ImagePullRequest{Image: imageFlag}})
 	},
 	Short: "Pull an image",
 	Use:   "pull",
@@ -56,10 +58,11 @@ var imageDeleteCmd = &cobra.Command{
 	Long:    "Runs docker rmi as root, in the step remove, with -f when force is set, which removes an image that a container uses. An image that the host does not have reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		imageFlag, _ := cmd.Flags().GetString("image")
 		force, _ := cmd.Flags().GetBool("force")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Image: imageFlag, Body: ImageDeleteRequest{Force: force}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Image: imageFlag, Body: ImageDeleteRequest{Force: force}})
 	},
 	Short: "Remove an image",
 	Use:   "delete",
@@ -68,13 +71,16 @@ var imageDeleteCmd = &cobra.Command{
 func init() {
 	imageListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = imageListCmd.MarkFlagRequired("target")
+	imageListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	imageListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	imagePullCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = imagePullCmd.MarkFlagRequired("target")
+	imagePullCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	imagePullCmd.Flags().String("image", "", "The image, such as alpine:3.20")
 	_ = imagePullCmd.MarkFlagRequired("image")
 	imageDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = imageDeleteCmd.MarkFlagRequired("target")
+	imageDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	imageDeleteCmd.Flags().String("image", "", "The image, by its reference or its ID")
 	_ = imageDeleteCmd.MarkFlagRequired("image")
 	imageDeleteCmd.Flags().Bool("force", false, "Remove it also when a container uses it")

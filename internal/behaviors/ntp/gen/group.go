@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of ntp get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // NtpStatus is the result of ntp on one host.
@@ -42,12 +44,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (NtpGetResponse, error) {
-	return dispatch.Run[NtpGetResponse](ctx, d, ntp.Behavior, "get", in.Hostname, ntp.GetInput{})
+	return dispatch.Run[NtpGetResponse](ctx, d, ntp.Behavior, "get", in.Hostname, in.NoWait, ntp.GetInput{})
 }
 
 // CreateRequest is the request of ntp create: its target and its input.
 type CreateRequest struct {
 	Hostname string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool             `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     NtpCreateRequest `in:"body" validate:"required"`
 }
 
@@ -76,12 +79,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (NtpCreateResponse, error) {
-	return dispatch.Run[NtpCreateResponse](ctx, d, ntp.Behavior, "create", in.Hostname, ntp.CreateInput{Servers: in.Body.Servers})
+	return dispatch.Run[NtpCreateResponse](ctx, d, ntp.Behavior, "create", in.Hostname, in.NoWait, ntp.CreateInput{Servers: in.Body.Servers})
 }
 
 // UpdateRequest is the request of ntp update: its target and its input.
 type UpdateRequest struct {
 	Hostname string           `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool             `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     NtpUpdateRequest `in:"body" validate:"required"`
 }
 
@@ -102,12 +106,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (NtpUpdateResponse, error) {
-	return dispatch.Run[NtpUpdateResponse](ctx, d, ntp.Behavior, "update", in.Hostname, ntp.UpdateInput{Servers: in.Body.Servers})
+	return dispatch.Run[NtpUpdateResponse](ctx, d, ntp.Behavior, "update", in.Hostname, in.NoWait, ntp.UpdateInput{Servers: in.Body.Servers})
 }
 
 // DeleteRequest is the request of ntp delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // NtpDeleteResponse is each target host's result.
@@ -122,7 +127,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (NtpDeleteResponse, error) {
-	return dispatch.Run[NtpDeleteResponse](ctx, d, ntp.Behavior, "delete", in.Hostname, ntp.DeleteInput{})
+	return dispatch.Run[NtpDeleteResponse](ctx, d, ntp.Behavior, "delete", in.Hostname, in.NoWait, ntp.DeleteInput{})
 }
 
 // Group is ntp as an endpoint group, which its spec comes from.
@@ -141,6 +146,7 @@ var Group = endpoint.Define(
 		Describe("Get the sync status of chrony and its sources").
 		Permission("ntp:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads chronyc tracking, for whether chrony is synchronized, its stratum, its offset from NTP time and the source that it follows, and chronyc sources, for each source that it has.").
 		Example("--target web-01", "A host synchronized to time.cloudflare.com").
 		Example("--target web-01", "A host that chrony does not synchronize").
@@ -152,6 +158,7 @@ var Group = endpoint.Define(
 		Describe("Set the NTP servers that chrony uses").
 		Permission("ntp:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes a server line for each server. On the Debian family, it writes /etc/chrony/sources.d/osapi-ntp.sources and reloads the sources with chronyc reload sources. On SUSE and the RHEL family, it writes /etc/chrony.d/osapi-ntp.conf and restarts chronyd, because chrony reads that directory only at its start. systemctl reset-failed chronyd runs before the restart, so that a few changes in a row do not reach the start limit of chronyd. The stock config of openSUSE reads /etc/chrony.d. The stock config of the RHEL family does not, so the write adds the line confdir /etc/chrony.d to /etc/chrony.conf one time. The config keeps its mode, its owner and its SELinux label, and the line stays after a delete. A file that has the same servers does not change, and reports changed: false.").
 		Example("--target web-01 --servers 0.pool.ntp.org --servers 1.pool.ntp.org", "Set two servers").
 		Example("--target web-01 --servers 0.pool.ntp.org", "Set a server on SUSE").
@@ -166,6 +173,7 @@ var Group = endpoint.Define(
 		Describe("Replace the NTP servers that osapi set").
 		Permission("ntp:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("The same as create, for servers that osapi set already. It fails with not found when osapi set none. The servers that the file has already report changed: false.").
 		Example("--target web-01 --servers time.cloudflare.com", "Replace the servers").
 		Example("--target web-01 --servers time.cloudflare.com", "Replace the servers on SUSE").
@@ -179,6 +187,7 @@ var Group = endpoint.Define(
 		Describe("Remove the NTP servers that osapi set").
 		Permission("ntp:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the file of the servers, and reloads the sources on the Debian family or restarts chronyd on SUSE and the RHEL family, so chrony uses its other sources. When osapi set no servers, it reports changed: false.").
 		Example("--target web-01", "Remove the servers").
 		Example("--target web-01", "Remove the servers on SUSE").

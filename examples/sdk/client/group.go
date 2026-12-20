@@ -57,7 +57,7 @@ func runCreate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Group.Create(ctx, target, client.GroupCreateInput{Name: "osapitest"})
+	resp, err := c.Group.Create(ctx, target, client.GroupCreateInput{Name: "osapitest"}, client.GroupCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func runCreate2(
 		GID:    1999,
 		Name:   "osapitest",
 		System: true,
-	})
+	}, client.GroupCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Group.Get(ctx, target, "developers")
+	resp, err := c.Group.Get(ctx, target, "developers", client.GroupGetParams{})
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func runUpdate(
 	resp, err := c.Group.Update(ctx, target, client.GroupUpdateInput{
 		Members: []string{"nobody"},
 		Name:    "osapitest",
-	})
+	}, client.GroupUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Group.Delete(ctx, target, "osapitest")
+	resp, err := c.Group.Delete(ctx, target, "osapitest", client.GroupDeleteParams{})
 	if err != nil {
 		return err
 	}

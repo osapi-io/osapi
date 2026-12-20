@@ -21,12 +21,13 @@ var installGetCmd = &cobra.Command{
 	Long:    "Reads each item that update makes for the components: the groups, the users, the directories, the files with their owners and modes, the copy of the credentials of NATS, the enabled list of the broker, the units and the state of each service, the range of ping of the agent, and the restart of each service that update starts again, with the binary that runs. Each step says whether update would change it. It does not read the labels, so it shows a config of the agent that the host has as it is. It changes nothing: osapi install --dry-run prints it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		components := clicommand.List(cmd.Flags(), "components")
 		privileged := clicommand.List(cmd.Flags(), "privileged")
 		restart, _ := cmd.Flags().GetBool("restart")
 		url, _ := cmd.Flags().GetString("url")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Components: clicommand.Strings[install.Part](components), Privileged: privileged, Restart: restart, URL: url})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Components: clicommand.Strings[install.Part](components), Privileged: privileged, Restart: restart, URL: url})
 	},
 	Short: "Show what the install would change",
 	Use:   "get",
@@ -42,6 +43,7 @@ var installUpdateCmd = &cobra.Command{
 	Long:    "Makes each component, in the order NATS, the controller and the agent, with the behaviors that it requires: group create, user create, directory update, file update, service create or update, service enable and start, and for the agent sysctl create for the range of ping. It waits for NATS to make its certificate and its credentials, starts NATS again when its binary is new, and copies the credentials that the controller uses. The request takes no credential of NATS. It waits for the controller to make its key, and copies its public key, controller.pub, to the key directory of NATS on the same host. It writes the config of NATS and of the controller only when the host does not have it. In the config of the agent that the host has, it sets the labels, removes each other label, and keeps each other key, such as the join string. With managed, for a host of the Cluster spec, it writes the config of each component from the keys of the input. It keeps the NATS settings that its file has, and each key that can cut the host from the cluster, such as a port, a key directory or a certificate of NATS: the input cannot have such a key. Each other edit of the file goes away, and goes in the spec. With NATS and the controller on two hosts, only osapi cluster apply writes the first config, so it refuses a host with none. It refuses a config that breaks a rule of osapi config validate, and the host keeps its file. It refuses a join string when the host has the config of the agent. It refuses a join string that is not a NATS join string (nats:// or tls://), and a config of the agent with no NATS join string and no NATS of its own: an osapi:// join gives the agent no NATS settings, and such an agent cannot read the certificate and the credentials of the NATS server of the host. It restarts a service whose unit or config changed, the controller when its credentials changed, each one when the binary changed, and each one with restart. It runs the chain as root, in the privileged step install of the root broker, which is root equivalent: a host runs it only when its admin ran sudo osapi agent privileged enable --name install. Thus a list of privileged that is not empty has install: without it, the host takes no later update. With object and sha256, it first copies a new binary from the object store to binary: the agent writes the object in its state directory, and the step checks its SHA-256 as root, and that it is osapi for the CPU of the host, and copies the bytes that it checked. The controller refuses an object that is not osapi for each host of the target before it sends the job. When the agent of the host runs the update, the step restarts the agent five seconds later, so the agent writes the result of its job first.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		components := clicommand.List(cmd.Flags(), "components")
 		binary, _ := cmd.Flags().GetString("binary")
 		join, _ := cmd.Flags().GetString("join")
@@ -64,7 +66,7 @@ var installUpdateCmd = &cobra.Command{
 		controllerKeys, _ := cmd.Flags().GetStringToString("controller-keys")
 		agentKeys, _ := cmd.Flags().GetStringToString("agent-keys")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Body: InstallUpdateRequest{Components: clicommand.Strings[install.Part](components), Binary: binary, Join: joinValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, Restart: restart, URL: url, Object: object, SHA256: sha256, Managed: managed, NATSKeys: nATSKeys, ControllerKeys: controllerKeys, AgentKeys: agentKeys}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Body: InstallUpdateRequest{Components: clicommand.Strings[install.Part](components), Binary: binary, Join: joinValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, Restart: restart, URL: url, Object: object, SHA256: sha256, Managed: managed, NATSKeys: nATSKeys, ControllerKeys: controllerKeys, AgentKeys: agentKeys}})
 	},
 	Short: "Install osapi on the host",
 	Use:   "update",
@@ -80,10 +82,11 @@ var installDeleteCmd = &cobra.Command{
 	Long:    "Stops and removes the units of each component, the agent first, and the range of ping of the agent. With purge it also removes the config files and the state directories, and when it removes each component, all of /var/lib/osapi, so the host is new to osapi. It keeps the users and the groups: a file that a user owns can stay on the host, and a new user with its ID would get it. When the agent of the host runs the delete and the components name agent, the delete stops the agent and the root broker that run it. Thus the step starts a timer of systemd, and its result has one step, the delete of the service agent. Five seconds later the timer removes each component that the request names. The log of the unit osapi-uninstall has each step: journalctl -u osapi-uninstall. The controller refuses to remove nats or a controller that runs on a host of the target, because the request needs them: run sudo osapi uninstall on that host.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		components := clicommand.List(cmd.Flags(), "components")
 		purge, _ := cmd.Flags().GetBool("purge")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Body: InstallDeleteRequest{Components: clicommand.Strings[install.Part](components), Purge: purge}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Body: InstallDeleteRequest{Components: clicommand.Strings[install.Part](components), Purge: purge}})
 	},
 	Short: "Remove osapi from the host",
 	Use:   "delete",
@@ -92,6 +95,7 @@ var installDeleteCmd = &cobra.Command{
 func init() {
 	installGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = installGetCmd.MarkFlagRequired("target")
+	installGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	installGetCmd.Flags().StringSlice("components", nil, "The components to read: nats, controller and agent (nats, controller, agent)")
 	_ = installGetCmd.MarkFlagRequired("components")
 	installGetCmd.Flags().StringSlice("privileged", nil, "The behaviors of the enabled list of the root broker; the list stays as it is when empty")
@@ -99,6 +103,7 @@ func init() {
 	installGetCmd.Flags().String("url", "", "Where a person reaches the API and the UI of the controller, in the new config of the controller")
 	installUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = installUpdateCmd.MarkFlagRequired("target")
+	installUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	installUpdateCmd.Flags().StringSlice("components", nil, "The components to install: nats, controller and agent (nats, controller, agent)")
 	_ = installUpdateCmd.MarkFlagRequired("components")
 	installUpdateCmd.Flags().String("binary", "", "The absolute path of the osapi binary that each unit runs")
@@ -120,6 +125,7 @@ func init() {
 	installUpdateCmd.Flags().StringToString("agent-keys", nil, "With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text")
 	installDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = installDeleteCmd.MarkFlagRequired("target")
+	installDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	installDeleteCmd.Flags().StringSlice("components", nil, "The components to remove: nats, controller and agent (nats, controller, agent)")
 	_ = installDeleteCmd.MarkFlagRequired("components")
 	installDeleteCmd.Flags().Bool("purge", false, "Also remove the config files and the state directories")

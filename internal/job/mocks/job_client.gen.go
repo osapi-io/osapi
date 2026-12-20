@@ -364,6 +364,21 @@ func (mr *MockJobClientMockRecorder) NATSCert(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NATSCert", reflect.TypeOf((*MockJobClient)(nil).NATSCert), ctx)
 }
 
+// Publish mocks base method.
+func (m *MockJobClient) Publish(ctx context.Context, jobType types.JobType, target, category string, operation job.OperationType, data any) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Publish", ctx, jobType, target, category, operation, data)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Publish indicates an expected call of Publish.
+func (mr *MockJobClientMockRecorder) Publish(ctx, jobType, target, category, operation, data any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Publish", reflect.TypeOf((*MockJobClient)(nil).Publish), ctx, jobType, target, category, operation, data)
+}
+
 // Query mocks base method.
 func (m *MockJobClient) Query(ctx context.Context, target, category string, operation job.OperationType, data any) (string, *job.Response, error) {
 	m.ctrl.T.Helper()

@@ -420,6 +420,14 @@ paths:
       operationId: GetNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - description: Only the items whose name matches this pattern, such as nginx*
           in: query
           name: match
@@ -452,6 +460,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerCollectionResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerCollectionResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -509,6 +528,14 @@ paths:
       operationId: PostNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
       requestBody:
         content:
           application/json:
@@ -522,6 +549,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerCreateResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerCreateResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -581,6 +619,14 @@ paths:
       operationId: DeleteNodeDocker
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -589,6 +635,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerDeleteResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerDeleteResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -643,6 +700,14 @@ paths:
       operationId: GetNodeDockerByKey
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -651,6 +716,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerGetResponse'
           description: Each target host's result.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerGetResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -706,6 +782,14 @@ paths:
       operationId: PostNodeDockerExec
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       requestBody:
         content:
@@ -720,6 +804,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerExecResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerExecResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -778,6 +873,14 @@ paths:
       operationId: PostNodeDockerStart
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       responses:
         "200":
@@ -786,6 +889,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerStartResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerStartResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:
@@ -841,6 +955,14 @@ paths:
       operationId: PostNodeDockerStop
       parameters:
         - $ref: '#/components/parameters/Hostname'
+        - description: 'Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host.'
+          in: query
+          name: no_wait
+          schema:
+            description: It needs a target of one host, not _all or a label of more hosts.
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,one_host
         - $ref: '#/components/parameters/DockerName'
       requestBody:
         content:
@@ -855,6 +977,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/DockerStopResponse'
           description: Each target host's result, with whether it changed.
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerStopResponse'
+          description: The job is sent, with no_wait. Location names the job.
+          headers:
+            Location:
+              description: The URL of the job that the request sent.
+              schema:
+                type: string
         "400":
           content:
             application/json:

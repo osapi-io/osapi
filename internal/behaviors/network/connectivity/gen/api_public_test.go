@@ -212,6 +212,22 @@ func (s *APIPublicTestSuite) TestPing() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/connectivity/ping?no_wait=true",
+				Body:   `{"address":"127.0.0.1"}`,
+			},
+			Token: servertest.Write,
+			Job: servertest.Modify(
+				"server1",
+				"connectivity.ping",
+				connectivity.PingInput{Address: "127.0.0.1"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 

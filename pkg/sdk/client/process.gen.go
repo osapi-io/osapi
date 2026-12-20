@@ -19,6 +19,11 @@ type ProcessService struct {
 // ProcessListParams are the parameters of ProcessService.List that a request
 // can leave out.
 type ProcessListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -42,6 +47,9 @@ func (s *ProcessService) List(
 	params ProcessListParams,
 ) (*Response[Collection[ProcessEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -49,6 +57,15 @@ func (s *ProcessService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[ProcessEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/process", q, nil)
+}
+
+// ProcessGetParams are the parameters of ProcessService.Get that a request can
+// leave out.
+type ProcessGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeProcessByKey: get one process.
@@ -62,8 +79,22 @@ func (s *ProcessService) Get(
 	ctx context.Context,
 	hostname string,
 	pid int,
+	params ProcessGetParams,
 ) (*Response[Collection[ProcessEntry]], error) {
-	return send[Collection[ProcessEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/process/"+strconv.Itoa(pid), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ProcessEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/process/"+strconv.Itoa(pid), q, nil)
+}
+
+// ProcessSignalParams are the parameters of ProcessService.Signal that a
+// request can leave out.
+type ProcessSignalParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ProcessSignalInput is the input of ProcessService.Signal. A field of the
@@ -94,6 +125,11 @@ func (s *ProcessService) Signal(
 	ctx context.Context,
 	hostname string,
 	input ProcessSignalInput,
+	params ProcessSignalParams,
 ) (*Response[Collection[ProcessResult]], error) {
-	return send[Collection[ProcessResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/process/"+strconv.Itoa(input.PID)+"/signal", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ProcessResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/process/"+strconv.Itoa(input.PID)+"/signal", q, input)
 }

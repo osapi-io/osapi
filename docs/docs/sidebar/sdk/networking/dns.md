@@ -11,11 +11,11 @@ host.
 
 ## Methods
 
-| Method                                      | Returns                            | Permission  | Description                                       |
-| ------------------------------------------- | ---------------------------------- | ----------- | ------------------------------------------------- |
-| [`Get(ctx, hostname, interfaceName)`](#get) | `*Response[Collection[DnsEntry]]`  | `dns:read`  | Get the DNS resolvers of an interface.            |
-| [`Update(ctx, hostname, input)`](#update)   | `*Response[Collection[DnsResult]]` | `dns:write` | Set the DNS resolvers of an interface.            |
-| [`Delete(ctx, hostname, input)`](#delete)   | `*Response[Collection[DnsResult]]` | `dns:write` | Drop the DNS resolvers osapi set on an interface. |
+| Method                                              | Returns                            | Permission  | Description                                       |
+| --------------------------------------------------- | ---------------------------------- | ----------- | ------------------------------------------------- |
+| [`Get(ctx, hostname, interfaceName, params)`](#get) | `*Response[Collection[DnsEntry]]`  | `dns:read`  | Get the DNS resolvers of an interface.            |
+| [`Update(ctx, hostname, input, params)`](#update)   | `*Response[Collection[DnsResult]]` | `dns:write` | Set the DNS resolvers of an interface.            |
+| [`Delete(ctx, hostname, input, params)`](#delete)   | `*Response[Collection[DnsResult]]` | `dns:write` | Drop the DNS resolvers osapi set on an interface. |
 
 ### Get
 
@@ -24,6 +24,7 @@ func (s *DNSService) Get(
 	ctx context.Context,
 	hostname string,
 	interfaceName string,
+	params DNSGetParams,
 ) (*Response[Collection[DnsEntry]], error)
 ```
 
@@ -41,7 +42,7 @@ The examples of the method's definition:
 An interface with servers and a domain, `go run dns.go get`:
 
 ```go
-resp, err := c.DNS.Get(ctx, target, "osapi0")
+resp, err := c.DNS.Get(ctx, target, "osapi0", client.DNSGetParams{})
 ```
 
 ### Update
@@ -51,6 +52,7 @@ func (s *DNSService) Update(
 	ctx context.Context,
 	hostname string,
 	input DNSUpdateInput,
+	params DNSUpdateParams,
 ) (*Response[Collection[DnsResult]], error)
 ```
 
@@ -82,7 +84,7 @@ Set the servers of an interface, `go run dns.go update`:
 resp, err := c.DNS.Update(ctx, target, client.DNSUpdateInput{
 	InterfaceName: "osapi0",
 	Servers:       []string{"9.9.9.9"},
-})
+}, client.DNSUpdateParams{})
 ```
 
 Set the search domains, and keep the servers, `go run dns.go update-2`:
@@ -92,7 +94,7 @@ resp, err := c.DNS.Update(ctx, target, client.DNSUpdateInput{
 	InterfaceName: "osapi0",
 	OverrideDHCP:  true,
 	SearchDomains: []string{"corp.example"},
-})
+}, client.DNSUpdateParams{})
 ```
 
 An interface with no resolvers yet, with DHCP's dropped,
@@ -103,7 +105,7 @@ resp, err := c.DNS.Update(ctx, target, client.DNSUpdateInput{
 	InterfaceName: "osapi0",
 	OverrideDHCP:  true,
 	Servers:       []string{"9.9.9.9"},
-})
+}, client.DNSUpdateParams{})
 ```
 
 ### Delete
@@ -113,6 +115,7 @@ func (s *DNSService) Delete(
 	ctx context.Context,
 	hostname string,
 	input DNSDeleteInput,
+	params DNSDeleteParams,
 ) (*Response[Collection[DnsResult]], error)
 ```
 
@@ -131,7 +134,7 @@ The examples of the method's definition:
 An interface osapi set, `go run dns.go delete`:
 
 ```go
-resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"})
+resp, err := c.DNS.Delete(ctx, target, client.DNSDeleteInput{InterfaceName: "osapi0"}, client.DNSDeleteParams{})
 ```
 
 ## Types

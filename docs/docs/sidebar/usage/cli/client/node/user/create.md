@@ -339,6 +339,7 @@ shows what a role grants.
 | `--home`       | Its home directory; /home/&lt;name&gt; when empty                                                                                                       |         |
 | `--name`       | The user to add, such as alice (required)                                                                                                               |         |
 | `--no-home`    | Do not make its home directory, such as for the user of a service                                                                                       |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host                            |         |
 | `--password`   | Its password, which osapi hashes on the controller; none when empty (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
 | `--shell`      | Its login shell, such as /bin/bash; the system's default when empty                                                                                     |         |
 | `--system`     | Add it as a system user, with an ID from the system range                                                                                               |         |

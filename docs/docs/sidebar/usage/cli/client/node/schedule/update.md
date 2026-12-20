@@ -227,15 +227,16 @@ It needs the `schedule:write` permission.
 
 ## Flags
 
-| Flag             | Description                                                                    | Default |
-| ---------------- | ------------------------------------------------------------------------------ | ------- |
-| `--content-type` | The content type, raw or template; the object's own when empty (raw, template) |         |
-| `--name`         | The schedule, such as backup (required)                                        |         |
-| `--object`       | The object of the command; the schedule's own when empty                       |         |
-| `--schedule`     | A new calendar; the schedule's own when empty                                  |         |
-| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)              |         |
-| `--user`         | The user the command runs as; the schedule's own when empty                    |         |
-| `--vars`         | The vars of a template, as key=value; a key or a value has no line breaks      |         |
+| Flag             | Description                                                                                                                  | Default |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--content-type` | The content type, raw or template; the object's own when empty (raw, template)                                               |         |
+| `--name`         | The schedule, such as backup (required)                                                                                      |         |
+| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--object`       | The object of the command; the schedule's own when empty                                                                     |         |
+| `--schedule`     | A new calendar; the schedule's own when empty                                                                                |         |
+| `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--user`         | The user the command runs as; the schedule's own when empty                                                                  |         |
+| `--vars`         | The vars of a template, as key=value; a key or a value has no line breaks                                                    |         |
 
 ## Global flags
 

@@ -5,13 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeInstallParams,
   ErrorResponse,
   GetNodeInstallParams,
   InstallDeleteRequest,
   InstallDeleteResponse,
   InstallGetResponse,
   InstallUpdateRequest,
-  InstallUpdateResponse
+  InstallUpdateResponse,
+  PutNodeInstallParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -47,6 +49,11 @@ export type deleteNodeInstallResponse200 = {
   status: 200
 }
 
+export type deleteNodeInstallResponse202 = {
+  data: InstallDeleteResponse
+  status: 202
+}
+
 export type deleteNodeInstallResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +84,7 @@ export type deleteNodeInstallResponse500 = {
   status: 500
 }
 
-export type deleteNodeInstallResponseSuccess = (deleteNodeInstallResponse200) & {
+export type deleteNodeInstallResponseSuccess = (deleteNodeInstallResponse200 | deleteNodeInstallResponse202) & {
   headers: Headers;
 };
 export type deleteNodeInstallResponseError = (deleteNodeInstallResponse400 | deleteNodeInstallResponse401 | deleteNodeInstallResponse403 | deleteNodeInstallResponse404 | deleteNodeInstallResponse409 | deleteNodeInstallResponse500) & {
@@ -86,12 +93,20 @@ export type deleteNodeInstallResponseError = (deleteNodeInstallResponse400 | del
 
 export type deleteNodeInstallResponse = (deleteNodeInstallResponseSuccess | deleteNodeInstallResponseError)
 
-export const getDeleteNodeInstallUrl = (hostname: string,) => {
+export const getDeleteNodeInstallUrl = (hostname: string,
+    params?: DeleteNodeInstallParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/install`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/install?${stringifiedParams}` : `/api/node/${hostname}/install`
 }
 
 /**
@@ -99,9 +114,10 @@ export const getDeleteNodeInstallUrl = (hostname: string,) => {
  * @summary Remove osapi from the host
  */
 export const deleteNodeInstall = async (hostname: string,
-    installDeleteRequest: InstallDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInstallResponse> => {
+    installDeleteRequest: InstallDeleteRequest,
+    params?: DeleteNodeInstallParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInstallResponse> => {
 
-  return apiFetch<deleteNodeInstallResponse>(getDeleteNodeInstallUrl(hostname),
+  return apiFetch<deleteNodeInstallResponse>(getDeleteNodeInstallUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', installDeleteRequest, options?.headers)
@@ -112,6 +128,11 @@ export const deleteNodeInstall = async (hostname: string,
 export type getNodeInstallResponse200 = {
   data: InstallGetResponse
   status: 200
+}
+
+export type getNodeInstallResponse202 = {
+  data: InstallGetResponse
+  status: 202
 }
 
 export type getNodeInstallResponse400 = {
@@ -144,7 +165,7 @@ export type getNodeInstallResponse500 = {
   status: 500
 }
 
-export type getNodeInstallResponseSuccess = (getNodeInstallResponse200) & {
+export type getNodeInstallResponseSuccess = (getNodeInstallResponse200 | getNodeInstallResponse202) & {
   headers: Headers;
 };
 export type getNodeInstallResponseError = (getNodeInstallResponse400 | getNodeInstallResponse401 | getNodeInstallResponse403 | getNodeInstallResponse404 | getNodeInstallResponse409 | getNodeInstallResponse500) & {
@@ -199,6 +220,11 @@ export type putNodeInstallResponse200 = {
   status: 200
 }
 
+export type putNodeInstallResponse202 = {
+  data: InstallUpdateResponse
+  status: 202
+}
+
 export type putNodeInstallResponse400 = {
   data: ErrorResponse
   status: 400
@@ -229,7 +255,7 @@ export type putNodeInstallResponse500 = {
   status: 500
 }
 
-export type putNodeInstallResponseSuccess = (putNodeInstallResponse200) & {
+export type putNodeInstallResponseSuccess = (putNodeInstallResponse200 | putNodeInstallResponse202) & {
   headers: Headers;
 };
 export type putNodeInstallResponseError = (putNodeInstallResponse400 | putNodeInstallResponse401 | putNodeInstallResponse403 | putNodeInstallResponse404 | putNodeInstallResponse409 | putNodeInstallResponse500) & {
@@ -238,12 +264,20 @@ export type putNodeInstallResponseError = (putNodeInstallResponse400 | putNodeIn
 
 export type putNodeInstallResponse = (putNodeInstallResponseSuccess | putNodeInstallResponseError)
 
-export const getPutNodeInstallUrl = (hostname: string,) => {
+export const getPutNodeInstallUrl = (hostname: string,
+    params?: PutNodeInstallParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/install`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/install?${stringifiedParams}` : `/api/node/${hostname}/install`
 }
 
 /**
@@ -251,9 +285,10 @@ export const getPutNodeInstallUrl = (hostname: string,) => {
  * @summary Install osapi on the host
  */
 export const putNodeInstall = async (hostname: string,
-    installUpdateRequest: InstallUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInstallResponse> => {
+    installUpdateRequest: InstallUpdateRequest,
+    params?: PutNodeInstallParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInstallResponse> => {
 
-  return apiFetch<putNodeInstallResponse>(getPutNodeInstallUrl(hostname),
+  return apiFetch<putNodeInstallResponse>(getPutNodeInstallUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', installUpdateRequest, options?.headers)

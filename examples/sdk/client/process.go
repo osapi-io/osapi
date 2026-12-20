@@ -55,7 +55,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Process.Get(ctx, target, 1234)
+	resp, err := c.Process.Get(ctx, target, 1234, client.ProcessGetParams{})
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func runSignal(
 	resp, err := c.Process.Signal(ctx, target, client.ProcessSignalInput{
 		PID:    1234,
 		Signal: types.Signal("TERM"),
-	})
+	}, client.ProcessSignalParams{})
 	if err != nil {
 		return err
 	}

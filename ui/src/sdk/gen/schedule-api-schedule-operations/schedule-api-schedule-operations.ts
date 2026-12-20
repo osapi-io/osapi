@@ -5,8 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeScheduleParams,
   ErrorResponse,
+  GetNodeScheduleByKeyParams,
   GetNodeScheduleParams,
+  PostNodeScheduleParams,
+  PutNodeScheduleParams,
   ScheduleCollectionResponse,
   ScheduleCreateRequest,
   ScheduleCreateResponse,
@@ -49,6 +53,11 @@ export type getNodeScheduleResponse200 = {
   status: 200
 }
 
+export type getNodeScheduleResponse202 = {
+  data: ScheduleCollectionResponse
+  status: 202
+}
+
 export type getNodeScheduleResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +88,7 @@ export type getNodeScheduleResponse500 = {
   status: 500
 }
 
-export type getNodeScheduleResponseSuccess = (getNodeScheduleResponse200) & {
+export type getNodeScheduleResponseSuccess = (getNodeScheduleResponse200 | getNodeScheduleResponse202) & {
   headers: Headers;
 };
 export type getNodeScheduleResponseError = (getNodeScheduleResponse400 | getNodeScheduleResponse401 | getNodeScheduleResponse403 | getNodeScheduleResponse404 | getNodeScheduleResponse409 | getNodeScheduleResponse500) & {
@@ -126,6 +135,11 @@ export type postNodeScheduleResponse200 = {
   status: 200
 }
 
+export type postNodeScheduleResponse202 = {
+  data: ScheduleCreateResponse
+  status: 202
+}
+
 export type postNodeScheduleResponse400 = {
   data: ErrorResponse
   status: 400
@@ -156,7 +170,7 @@ export type postNodeScheduleResponse500 = {
   status: 500
 }
 
-export type postNodeScheduleResponseSuccess = (postNodeScheduleResponse200) & {
+export type postNodeScheduleResponseSuccess = (postNodeScheduleResponse200 | postNodeScheduleResponse202) & {
   headers: Headers;
 };
 export type postNodeScheduleResponseError = (postNodeScheduleResponse400 | postNodeScheduleResponse401 | postNodeScheduleResponse403 | postNodeScheduleResponse404 | postNodeScheduleResponse409 | postNodeScheduleResponse500) & {
@@ -165,12 +179,20 @@ export type postNodeScheduleResponseError = (postNodeScheduleResponse400 | postN
 
 export type postNodeScheduleResponse = (postNodeScheduleResponseSuccess | postNodeScheduleResponseError)
 
-export const getPostNodeScheduleUrl = (hostname: string,) => {
+export const getPostNodeScheduleUrl = (hostname: string,
+    params?: PostNodeScheduleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/schedule`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/schedule?${stringifiedParams}` : `/api/node/${hostname}/schedule`
 }
 
 /**
@@ -178,9 +200,10 @@ export const getPostNodeScheduleUrl = (hostname: string,) => {
  * @summary Deploy a schedule
  */
 export const postNodeSchedule = async (hostname: string,
-    scheduleCreateRequest: ScheduleCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeScheduleResponse> => {
+    scheduleCreateRequest: ScheduleCreateRequest,
+    params?: PostNodeScheduleParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeScheduleResponse> => {
 
-  return apiFetch<postNodeScheduleResponse>(getPostNodeScheduleUrl(hostname),
+  return apiFetch<postNodeScheduleResponse>(getPostNodeScheduleUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', scheduleCreateRequest, options?.headers)
@@ -191,6 +214,11 @@ export const postNodeSchedule = async (hostname: string,
 export type deleteNodeScheduleResponse200 = {
   data: ScheduleDeleteResponse
   status: 200
+}
+
+export type deleteNodeScheduleResponse202 = {
+  data: ScheduleDeleteResponse
+  status: 202
 }
 
 export type deleteNodeScheduleResponse400 = {
@@ -223,7 +251,7 @@ export type deleteNodeScheduleResponse500 = {
   status: 500
 }
 
-export type deleteNodeScheduleResponseSuccess = (deleteNodeScheduleResponse200) & {
+export type deleteNodeScheduleResponseSuccess = (deleteNodeScheduleResponse200 | deleteNodeScheduleResponse202) & {
   headers: Headers;
 };
 export type deleteNodeScheduleResponseError = (deleteNodeScheduleResponse400 | deleteNodeScheduleResponse401 | deleteNodeScheduleResponse403 | deleteNodeScheduleResponse404 | deleteNodeScheduleResponse409 | deleteNodeScheduleResponse500) & {
@@ -233,12 +261,20 @@ export type deleteNodeScheduleResponseError = (deleteNodeScheduleResponse400 | d
 export type deleteNodeScheduleResponse = (deleteNodeScheduleResponseSuccess | deleteNodeScheduleResponseError)
 
 export const getDeleteNodeScheduleUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeScheduleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/schedule/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/schedule/${name}?${stringifiedParams}` : `/api/node/${hostname}/schedule/${name}`
 }
 
 /**
@@ -246,9 +282,10 @@ export const getDeleteNodeScheduleUrl = (hostname: string,
  * @summary Remove a schedule that osapi deployed
  */
 export const deleteNodeSchedule = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeScheduleResponse> => {
+    name: string,
+    params?: DeleteNodeScheduleParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeScheduleResponse> => {
 
-  return apiFetch<deleteNodeScheduleResponse>(getDeleteNodeScheduleUrl(hostname,name),
+  return apiFetch<deleteNodeScheduleResponse>(getDeleteNodeScheduleUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -261,6 +298,11 @@ export const deleteNodeSchedule = async (hostname: string,
 export type getNodeScheduleByKeyResponse200 = {
   data: ScheduleGetResponse
   status: 200
+}
+
+export type getNodeScheduleByKeyResponse202 = {
+  data: ScheduleGetResponse
+  status: 202
 }
 
 export type getNodeScheduleByKeyResponse400 = {
@@ -293,7 +335,7 @@ export type getNodeScheduleByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeScheduleByKeyResponseSuccess = (getNodeScheduleByKeyResponse200) & {
+export type getNodeScheduleByKeyResponseSuccess = (getNodeScheduleByKeyResponse200 | getNodeScheduleByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeScheduleByKeyResponseError = (getNodeScheduleByKeyResponse400 | getNodeScheduleByKeyResponse401 | getNodeScheduleByKeyResponse403 | getNodeScheduleByKeyResponse404 | getNodeScheduleByKeyResponse409 | getNodeScheduleByKeyResponse500) & {
@@ -303,12 +345,20 @@ export type getNodeScheduleByKeyResponseError = (getNodeScheduleByKeyResponse400
 export type getNodeScheduleByKeyResponse = (getNodeScheduleByKeyResponseSuccess | getNodeScheduleByKeyResponseError)
 
 export const getGetNodeScheduleByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeScheduleByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/schedule/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/schedule/${name}?${stringifiedParams}` : `/api/node/${hostname}/schedule/${name}`
 }
 
 /**
@@ -316,9 +366,10 @@ export const getGetNodeScheduleByKeyUrl = (hostname: string,
  * @summary Get one schedule that osapi deployed
  */
 export const getNodeScheduleByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleByKeyResponse> => {
+    name: string,
+    params?: GetNodeScheduleByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeScheduleByKeyResponse> => {
 
-  return apiFetch<getNodeScheduleByKeyResponse>(getGetNodeScheduleByKeyUrl(hostname,name),
+  return apiFetch<getNodeScheduleByKeyResponse>(getGetNodeScheduleByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -331,6 +382,11 @@ export const getNodeScheduleByKey = async (hostname: string,
 export type putNodeScheduleResponse200 = {
   data: ScheduleUpdateResponse
   status: 200
+}
+
+export type putNodeScheduleResponse202 = {
+  data: ScheduleUpdateResponse
+  status: 202
 }
 
 export type putNodeScheduleResponse400 = {
@@ -363,7 +419,7 @@ export type putNodeScheduleResponse500 = {
   status: 500
 }
 
-export type putNodeScheduleResponseSuccess = (putNodeScheduleResponse200) & {
+export type putNodeScheduleResponseSuccess = (putNodeScheduleResponse200 | putNodeScheduleResponse202) & {
   headers: Headers;
 };
 export type putNodeScheduleResponseError = (putNodeScheduleResponse400 | putNodeScheduleResponse401 | putNodeScheduleResponse403 | putNodeScheduleResponse404 | putNodeScheduleResponse409 | putNodeScheduleResponse500) & {
@@ -373,12 +429,20 @@ export type putNodeScheduleResponseError = (putNodeScheduleResponse400 | putNode
 export type putNodeScheduleResponse = (putNodeScheduleResponseSuccess | putNodeScheduleResponseError)
 
 export const getPutNodeScheduleUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeScheduleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/schedule/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/schedule/${name}?${stringifiedParams}` : `/api/node/${hostname}/schedule/${name}`
 }
 
 /**
@@ -387,9 +451,10 @@ export const getPutNodeScheduleUrl = (hostname: string,
  */
 export const putNodeSchedule = async (hostname: string,
     name: string,
-    scheduleUpdateRequest: ScheduleUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeScheduleResponse> => {
+    scheduleUpdateRequest: ScheduleUpdateRequest,
+    params?: PutNodeScheduleParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeScheduleResponse> => {
 
-  return apiFetch<putNodeScheduleResponse>(getPutNodeScheduleUrl(hostname,name),
+  return apiFetch<putNodeScheduleResponse>(getPutNodeScheduleUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', scheduleUpdateRequest, options?.headers)

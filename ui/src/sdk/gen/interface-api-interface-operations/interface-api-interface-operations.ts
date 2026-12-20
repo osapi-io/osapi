@@ -5,7 +5,9 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeInterfaceParams,
   ErrorResponse,
+  GetNodeInterfaceByKeyParams,
   GetNodeInterfaceParams,
   InterfaceCollectionResponse,
   InterfaceCreateRequest,
@@ -14,7 +16,9 @@ import type {
   InterfaceDeleteResponse,
   InterfaceGetResponse,
   InterfaceUpdateRequest,
-  InterfaceUpdateResponse
+  InterfaceUpdateResponse,
+  PostNodeInterfaceParams,
+  PutNodeInterfaceParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -50,6 +54,11 @@ export type getNodeInterfaceResponse200 = {
   status: 200
 }
 
+export type getNodeInterfaceResponse202 = {
+  data: InterfaceCollectionResponse
+  status: 202
+}
+
 export type getNodeInterfaceResponse400 = {
   data: ErrorResponse
   status: 400
@@ -80,7 +89,7 @@ export type getNodeInterfaceResponse500 = {
   status: 500
 }
 
-export type getNodeInterfaceResponseSuccess = (getNodeInterfaceResponse200) & {
+export type getNodeInterfaceResponseSuccess = (getNodeInterfaceResponse200 | getNodeInterfaceResponse202) & {
   headers: Headers;
 };
 export type getNodeInterfaceResponseError = (getNodeInterfaceResponse400 | getNodeInterfaceResponse401 | getNodeInterfaceResponse403 | getNodeInterfaceResponse404 | getNodeInterfaceResponse409 | getNodeInterfaceResponse500) & {
@@ -127,6 +136,11 @@ export type deleteNodeInterfaceResponse200 = {
   status: 200
 }
 
+export type deleteNodeInterfaceResponse202 = {
+  data: InterfaceDeleteResponse
+  status: 202
+}
+
 export type deleteNodeInterfaceResponse400 = {
   data: ErrorResponse
   status: 400
@@ -157,7 +171,7 @@ export type deleteNodeInterfaceResponse500 = {
   status: 500
 }
 
-export type deleteNodeInterfaceResponseSuccess = (deleteNodeInterfaceResponse200) & {
+export type deleteNodeInterfaceResponseSuccess = (deleteNodeInterfaceResponse200 | deleteNodeInterfaceResponse202) & {
   headers: Headers;
 };
 export type deleteNodeInterfaceResponseError = (deleteNodeInterfaceResponse400 | deleteNodeInterfaceResponse401 | deleteNodeInterfaceResponse403 | deleteNodeInterfaceResponse404 | deleteNodeInterfaceResponse409 | deleteNodeInterfaceResponse500) & {
@@ -167,12 +181,20 @@ export type deleteNodeInterfaceResponseError = (deleteNodeInterfaceResponse400 |
 export type deleteNodeInterfaceResponse = (deleteNodeInterfaceResponseSuccess | deleteNodeInterfaceResponseError)
 
 export const getDeleteNodeInterfaceUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeInterfaceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}`
 }
 
 /**
@@ -181,9 +203,10 @@ export const getDeleteNodeInterfaceUrl = (hostname: string,
  */
 export const deleteNodeInterface = async (hostname: string,
     name: string,
-    interfaceDeleteRequest: InterfaceDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceResponse> => {
+    interfaceDeleteRequest: InterfaceDeleteRequest,
+    params?: DeleteNodeInterfaceParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeInterfaceResponse> => {
 
-  return apiFetch<deleteNodeInterfaceResponse>(getDeleteNodeInterfaceUrl(hostname,name),
+  return apiFetch<deleteNodeInterfaceResponse>(getDeleteNodeInterfaceUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', interfaceDeleteRequest, options?.headers)
@@ -194,6 +217,11 @@ export const deleteNodeInterface = async (hostname: string,
 export type getNodeInterfaceByKeyResponse200 = {
   data: InterfaceGetResponse
   status: 200
+}
+
+export type getNodeInterfaceByKeyResponse202 = {
+  data: InterfaceGetResponse
+  status: 202
 }
 
 export type getNodeInterfaceByKeyResponse400 = {
@@ -226,7 +254,7 @@ export type getNodeInterfaceByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeInterfaceByKeyResponseSuccess = (getNodeInterfaceByKeyResponse200) & {
+export type getNodeInterfaceByKeyResponseSuccess = (getNodeInterfaceByKeyResponse200 | getNodeInterfaceByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeInterfaceByKeyResponseError = (getNodeInterfaceByKeyResponse400 | getNodeInterfaceByKeyResponse401 | getNodeInterfaceByKeyResponse403 | getNodeInterfaceByKeyResponse404 | getNodeInterfaceByKeyResponse409 | getNodeInterfaceByKeyResponse500) & {
@@ -236,12 +264,20 @@ export type getNodeInterfaceByKeyResponseError = (getNodeInterfaceByKeyResponse4
 export type getNodeInterfaceByKeyResponse = (getNodeInterfaceByKeyResponseSuccess | getNodeInterfaceByKeyResponseError)
 
 export const getGetNodeInterfaceByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeInterfaceByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}`
 }
 
 /**
@@ -249,9 +285,10 @@ export const getGetNodeInterfaceByKeyUrl = (hostname: string,
  * @summary Get a network interface of the host
  */
 export const getNodeInterfaceByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceByKeyResponse> => {
+    name: string,
+    params?: GetNodeInterfaceByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeInterfaceByKeyResponse> => {
 
-  return apiFetch<getNodeInterfaceByKeyResponse>(getGetNodeInterfaceByKeyUrl(hostname,name),
+  return apiFetch<getNodeInterfaceByKeyResponse>(getGetNodeInterfaceByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -264,6 +301,11 @@ export const getNodeInterfaceByKey = async (hostname: string,
 export type postNodeInterfaceResponse200 = {
   data: InterfaceCreateResponse
   status: 200
+}
+
+export type postNodeInterfaceResponse202 = {
+  data: InterfaceCreateResponse
+  status: 202
 }
 
 export type postNodeInterfaceResponse400 = {
@@ -296,7 +338,7 @@ export type postNodeInterfaceResponse500 = {
   status: 500
 }
 
-export type postNodeInterfaceResponseSuccess = (postNodeInterfaceResponse200) & {
+export type postNodeInterfaceResponseSuccess = (postNodeInterfaceResponse200 | postNodeInterfaceResponse202) & {
   headers: Headers;
 };
 export type postNodeInterfaceResponseError = (postNodeInterfaceResponse400 | postNodeInterfaceResponse401 | postNodeInterfaceResponse403 | postNodeInterfaceResponse404 | postNodeInterfaceResponse409 | postNodeInterfaceResponse500) & {
@@ -306,12 +348,20 @@ export type postNodeInterfaceResponseError = (postNodeInterfaceResponse400 | pos
 export type postNodeInterfaceResponse = (postNodeInterfaceResponseSuccess | postNodeInterfaceResponseError)
 
 export const getPostNodeInterfaceUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeInterfaceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}`
 }
 
 /**
@@ -320,9 +370,10 @@ export const getPostNodeInterfaceUrl = (hostname: string,
  */
 export const postNodeInterface = async (hostname: string,
     name: string,
-    interfaceCreateRequest: InterfaceCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeInterfaceResponse> => {
+    interfaceCreateRequest: InterfaceCreateRequest,
+    params?: PostNodeInterfaceParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeInterfaceResponse> => {
 
-  return apiFetch<postNodeInterfaceResponse>(getPostNodeInterfaceUrl(hostname,name),
+  return apiFetch<postNodeInterfaceResponse>(getPostNodeInterfaceUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('POST', interfaceCreateRequest, options?.headers)
@@ -333,6 +384,11 @@ export const postNodeInterface = async (hostname: string,
 export type putNodeInterfaceResponse200 = {
   data: InterfaceUpdateResponse
   status: 200
+}
+
+export type putNodeInterfaceResponse202 = {
+  data: InterfaceUpdateResponse
+  status: 202
 }
 
 export type putNodeInterfaceResponse400 = {
@@ -365,7 +421,7 @@ export type putNodeInterfaceResponse500 = {
   status: 500
 }
 
-export type putNodeInterfaceResponseSuccess = (putNodeInterfaceResponse200) & {
+export type putNodeInterfaceResponseSuccess = (putNodeInterfaceResponse200 | putNodeInterfaceResponse202) & {
   headers: Headers;
 };
 export type putNodeInterfaceResponseError = (putNodeInterfaceResponse400 | putNodeInterfaceResponse401 | putNodeInterfaceResponse403 | putNodeInterfaceResponse404 | putNodeInterfaceResponse409 | putNodeInterfaceResponse500) & {
@@ -375,12 +431,20 @@ export type putNodeInterfaceResponseError = (putNodeInterfaceResponse400 | putNo
 export type putNodeInterfaceResponse = (putNodeInterfaceResponseSuccess | putNodeInterfaceResponseError)
 
 export const getPutNodeInterfaceUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeInterfaceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/interface/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/interface/${name}?${stringifiedParams}` : `/api/node/${hostname}/interface/${name}`
 }
 
 /**
@@ -389,9 +453,10 @@ export const getPutNodeInterfaceUrl = (hostname: string,
  */
 export const putNodeInterface = async (hostname: string,
     name: string,
-    interfaceUpdateRequest: InterfaceUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInterfaceResponse> => {
+    interfaceUpdateRequest: InterfaceUpdateRequest,
+    params?: PutNodeInterfaceParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeInterfaceResponse> => {
 
-  return apiFetch<putNodeInterfaceResponse>(getPutNodeInterfaceUrl(hostname,name),
+  return apiFetch<putNodeInterfaceResponse>(getPutNodeInterfaceUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', interfaceUpdateRequest, options?.headers)

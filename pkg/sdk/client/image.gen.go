@@ -17,6 +17,11 @@ type ImageService struct {
 // ImageListParams are the parameters of ImageService.List that a request can
 // leave out.
 type ImageListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Limit is the limit of the query: the most items for each host; 100 when it
 	// is not set. The zero value leaves it out.
 	Limit int
@@ -36,10 +41,22 @@ func (s *ImageService) List(
 	params ImageListParams,
 ) (*Response[Collection[ImageEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[ImageEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/image", q, nil)
+}
+
+// ImagePullParams are the parameters of ImageService.Pull that a request can
+// leave out.
+type ImagePullParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ImagePullInput is the input of ImageService.Pull. A field of the path goes
@@ -62,8 +79,22 @@ func (s *ImageService) Pull(
 	ctx context.Context,
 	hostname string,
 	input ImagePullInput,
+	params ImagePullParams,
 ) (*Response[Collection[ImagePullResult]], error) {
-	return send[Collection[ImagePullResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/image/pull", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ImagePullResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/image/pull", q, input)
+}
+
+// ImageDeleteParams are the parameters of ImageService.Delete that a request
+// can leave out.
+type ImageDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ImageDeleteInput is the input of ImageService.Delete. A field of the path
@@ -88,6 +119,11 @@ func (s *ImageService) Delete(
 	ctx context.Context,
 	hostname string,
 	input ImageDeleteInput,
+	params ImageDeleteParams,
 ) (*Response[Collection[ImageResult]], error) {
-	return send[Collection[ImageResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/image/"+url.PathEscape(input.Image), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ImageResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/image/"+url.PathEscape(input.Image), q, input)
 }

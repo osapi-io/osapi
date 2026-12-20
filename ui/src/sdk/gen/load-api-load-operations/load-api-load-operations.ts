@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeLoadParams,
   LoadGetResponse
 } from '../schemas';
 
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeLoadResponse200 = {
   data: LoadGetResponse
   status: 200
+}
+
+export type getNodeLoadResponse202 = {
+  data: LoadGetResponse
+  status: 202
 }
 
 export type getNodeLoadResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeLoadResponse500 = {
   status: 500
 }
 
-export type getNodeLoadResponseSuccess = (getNodeLoadResponse200) & {
+export type getNodeLoadResponseSuccess = (getNodeLoadResponse200 | getNodeLoadResponse202) & {
   headers: Headers;
 };
 export type getNodeLoadResponseError = (getNodeLoadResponse400 | getNodeLoadResponse401 | getNodeLoadResponse403 | getNodeLoadResponse404 | getNodeLoadResponse409 | getNodeLoadResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeLoadResponseError = (getNodeLoadResponse400 | getNodeLoadResp
 
 export type getNodeLoadResponse = (getNodeLoadResponseSuccess | getNodeLoadResponseError)
 
-export const getGetNodeLoadUrl = (hostname: string,) => {
+export const getGetNodeLoadUrl = (hostname: string,
+    params?: GetNodeLoadParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/load`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/load?${stringifiedParams}` : `/api/node/${hostname}/load`
 }
 
 /**
  * Reads the averages of the run queue over 1, 5 and 15 minutes.
  * @summary Get the load averages of the host
  */
-export const getNodeLoad = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeLoadResponse> => {
+export const getNodeLoad = async (hostname: string,
+    params?: GetNodeLoadParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeLoadResponse> => {
 
-  return apiFetch<getNodeLoadResponse>(getGetNodeLoadUrl(hostname),
+  return apiFetch<getNodeLoadResponse>(getGetNodeLoadUrl(hostname,params),
   {
     ...options,
     method: 'GET'

@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // ConnectivityService calls the API's Connectivity group: whether the host
 // reaches an address, by ICMP ping.
 type ConnectivityService struct {
 	client *Client
+}
+
+// ConnectivityPingParams are the parameters of ConnectivityService.Ping that a
+// request can leave out.
+type ConnectivityPingParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ConnectivityPingInput is the input of ConnectivityService.Ping. A field of
@@ -38,6 +48,11 @@ func (s *ConnectivityService) Ping(
 	ctx context.Context,
 	hostname string,
 	input ConnectivityPingInput,
+	params ConnectivityPingParams,
 ) (*Response[Collection[ConnectivityPingResult]], error) {
-	return send[Collection[ConnectivityPingResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/connectivity/ping", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ConnectivityPingResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/connectivity/ping", q, input)
 }

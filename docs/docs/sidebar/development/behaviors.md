@@ -241,7 +241,7 @@ The generated layers need each field in a form they can build.
 | Rule       | Requires                                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`     | The behavior is lowercase letters and digits, with no dash. A Go keyword, such as `package`, takes `osapi dsl behavior create --package`                      |
-| `input`    | Each input field has a `json` name and a `doc`, no `default` (the server does not apply it), no array, and is not named `hostname` or `target`                |
+| `input`    | Each input field has a `json` name and a `doc`, no `default` (the server does not apply it), no array, and is not named `hostname`, `target` or `no_wait`     |
 | `optional` | An optional field of a write's body, `validate:"omitempty,..."`, is `json:"name,omitempty"` too, so the client does not send `""`. The endpoint layer owns it |
 | `key`      | A key is `validate:"required"`: it is a path segment                                                                                                          |
 | `output`   | Each output field has a `json` name and no array, and each `render` tag is one the output knows. The CLI owns the render values                               |

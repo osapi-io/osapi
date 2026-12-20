@@ -20,10 +20,11 @@ var serviceListCmd = &cobra.Command{
 	Long:    "Lists each service of the host, with its state, whether it starts at boot and its description, through gohai. A service that systemd has not loaded, such as one that is stopped and disabled, has the state dead. A service that osapi deployed shows by the name it was deployed with, not its unit's osapi- name, and is managed.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the services of the host",
 	Use:   "list",
@@ -39,9 +40,10 @@ var serviceGetCmd = &cobra.Command{
 	Long:    "Reads one service from the same list, by its name with .service or without it, or a socket unit by its name with .socket. A service that osapi deployed reads by the name it was deployed with, such as app, as its writes take it, or by its unit's name, osapi-app. A service that systemd has not loaded is in the list too, with the state dead and its description. A service that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one service",
 	Use:   "get",
@@ -57,11 +59,12 @@ var serviceCreateCmd = &cobra.Command{
 	Long:    "Gets the object from the object store, or takes the content of the input, and writes it as the unit file of the service, such as /etc/systemd/system/osapi-app.service for app, then reloads systemd. A name that ends in @, such as app@, is a template unit, osapi-app@.service, which systemd starts only as an instance. A name that ends in .socket, such as app.socket, is a socket unit, osapi-app.socket, which systemd listens on and starts its service from when a client connects. A name that ends in .timer, such as app.timer, is a timer unit, osapi-app.timer, which starts its service at the times of its calendar. A unit file at that path that osapi did not write, such as the agent's own osapi-agent.service, is refused. A unit file that already has the content does not change. The service does not start: start and enable are their own actions.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 		content, _ := cmd.Flags().GetString("content")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: ServiceCreateRequest{Name: name, Object: object, Content: content}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: ServiceCreateRequest{Name: name, Object: object, Content: content}})
 	},
 	Short: "Deploy a service",
 	Use:   "create",
@@ -77,11 +80,12 @@ var serviceUpdateCmd = &cobra.Command{
 	Long:    "Writes the object, or the content of the input, as the unit file of a service that osapi deployed, then reloads systemd when the file changed. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		object, _ := cmd.Flags().GetString("object")
 		content, _ := cmd.Flags().GetString("content")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: ServiceUpdateRequest{Object: object, Content: content}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: ServiceUpdateRequest{Object: object, Content: content}})
 	},
 	Short: "Deploy a new unit file for a service",
 	Use:   "update",
@@ -97,9 +101,10 @@ var serviceDeleteCmd = &cobra.Command{
 	Long:    "Stops and disables the service, removes its unit file and reloads systemd. A service with no unit file does not change.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a service that osapi deployed",
 	Use:   "delete",
@@ -115,9 +120,10 @@ var serviceStartCmd = &cobra.Command{
 	Long:    "Starts the service. A service that runs does not change. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "start", StartRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "start", StartRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Start a service that osapi deployed",
 	Use:   "start",
@@ -133,9 +139,10 @@ var serviceStopCmd = &cobra.Command{
 	Long:    "Stops the service. A service that does not run does not change. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "stop", StopRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "stop", StopRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Stop a service that osapi deployed",
 	Use:   "stop",
@@ -151,9 +158,10 @@ var serviceRestartCmd = &cobra.Command{
 	Long:    "Restarts the service. It always changes the host. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "restart", RestartRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "restart", RestartRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Restart a service that osapi deployed",
 	Use:   "restart",
@@ -169,9 +177,10 @@ var serviceEnableCmd = &cobra.Command{
 	Long:    "Enables the service. A service that is enabled does not change, and nor does a unit with no [Install] section, which systemd calls static: it cannot start at boot. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "enable", EnableRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "enable", EnableRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Make a service that osapi deployed start at boot",
 	Use:   "enable",
@@ -187,9 +196,10 @@ var serviceDisableCmd = &cobra.Command{
 	Long:    "Disables the service. A service that is not enabled does not change. A service that osapi did not deploy is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "disable", DisableRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "disable", DisableRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Make a service that osapi deployed not start at boot",
 	Use:   "disable",
@@ -198,46 +208,56 @@ var serviceDisableCmd = &cobra.Command{
 func init() {
 	serviceListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceListCmd.MarkFlagRequired("target")
+	serviceListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	serviceListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	serviceGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceGetCmd.MarkFlagRequired("target")
+	serviceGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceGetCmd.Flags().String("name", "", "The service, such as nginx, with .service or without it")
 	_ = serviceGetCmd.MarkFlagRequired("name")
 	serviceCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceCreateCmd.MarkFlagRequired("target")
+	serviceCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceCreateCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceCreateCmd.MarkFlagRequired("name")
 	serviceCreateCmd.Flags().String("object", "", "The object that holds the unit file, from osapi client file upload; give it or content")
 	serviceCreateCmd.Flags().String("content", "", "The whole unit file, at most 1 MiB, in place of an object; give it or object")
 	serviceUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceUpdateCmd.MarkFlagRequired("target")
+	serviceUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceUpdateCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceUpdateCmd.MarkFlagRequired("name")
 	serviceUpdateCmd.Flags().String("object", "", "The object that holds the unit file, from osapi client file upload; give it or content")
 	serviceUpdateCmd.Flags().String("content", "", "The whole unit file, at most 1 MiB, in place of an object; give it or object")
 	serviceDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceDeleteCmd.MarkFlagRequired("target")
+	serviceDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceDeleteCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceDeleteCmd.MarkFlagRequired("name")
 	serviceStartCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceStartCmd.MarkFlagRequired("target")
+	serviceStartCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceStartCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceStartCmd.MarkFlagRequired("name")
 	serviceStopCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceStopCmd.MarkFlagRequired("target")
+	serviceStopCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceStopCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceStopCmd.MarkFlagRequired("name")
 	serviceRestartCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceRestartCmd.MarkFlagRequired("target")
+	serviceRestartCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceRestartCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceRestartCmd.MarkFlagRequired("name")
 	serviceEnableCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceEnableCmd.MarkFlagRequired("target")
+	serviceEnableCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceEnableCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceEnableCmd.MarkFlagRequired("name")
 	serviceDisableCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = serviceDisableCmd.MarkFlagRequired("target")
+	serviceDisableCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	serviceDisableCmd.Flags().String("name", "", "The service, such as app for osapi-app.service")
 	_ = serviceDisableCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, serviceListCmd, serviceGetCmd, serviceCreateCmd, serviceUpdateCmd, serviceDeleteCmd, serviceStartCmd, serviceStopCmd, serviceRestartCmd, serviceEnableCmd, serviceDisableCmd)

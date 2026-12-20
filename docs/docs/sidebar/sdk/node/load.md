@@ -10,9 +10,9 @@ title: Load
 
 ## Methods
 
-| Method                       | Returns                            | Permission  | Description                        |
-| ---------------------------- | ---------------------------------- | ----------- | ---------------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[LoadEntry]]` | `load:read` | Get the load averages of the host. |
+| Method                               | Returns                            | Permission  | Description                        |
+| ------------------------------------ | ---------------------------------- | ----------- | ---------------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[LoadEntry]]` | `load:read` | Get the load averages of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: Load
 func (s *LoadService) Get(
 	ctx context.Context,
 	hostname string,
+	params LoadGetParams,
 ) (*Response[Collection[LoadEntry]], error)
 ```
 
@@ -34,7 +35,7 @@ The examples of the method's definition:
 A host under a light load, `go run load.go get`:
 
 ```go
-resp, err := c.Load.Get(ctx, target)
+resp, err := c.Load.Get(ctx, target, client.LoadGetParams{})
 ```
 
 ## Types

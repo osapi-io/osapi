@@ -282,6 +282,25 @@ func (s *APIPublicTestSuite) TestExec() {
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
 		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/command/exec?no_wait=true",
+				Body:   `{"command":"echo","args":["hello"]}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"command.exec",
+				command.ExecInput{
+					Args:    []string{"hello"},
+					Command: "echo",
+				},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
+		},
 	})
 }
 
@@ -634,6 +653,22 @@ func (s *APIPublicTestSuite) TestShell() {
 				command.ShellInput{Command: "echo hello | tr a-z A-Z"},
 			).Fails(servertest.ErrUnreachable),
 			WantCode: http.StatusInternalServerError,
+		},
+		{
+			Name: "when the request does not wait, it answers 202 with the job and no rows",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/command/shell?no_wait=true",
+				Body:   `{"command":"echo hello | tr a-z A-Z"}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"command.shell",
+				command.ShellInput{Command: "echo hello | tr a-z A-Z"},
+			).NoWait(),
+			WantCode: http.StatusAccepted,
+			WantBody: `{"job_id":"job-1","results":[]}`,
 		},
 	})
 }

@@ -24,10 +24,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -136,6 +140,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 					kv,
 					"get",
 					"_all",
+					false,
 					kvIn{},
 				)
 				s.Require().NoError(err)
@@ -154,7 +159,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				Return("job-1", completed("server1", `{"key":"a"}`, nil), nil)
 			_, err := dispatch.Run[struct {
 				Results []int `json:"results"`
-			}](context.Background(), dispatch.Deps{JobClient: s.jobs}, kv, "get", "server1", kvIn{})
+			}](context.Background(), dispatch.Deps{JobClient: s.jobs}, kv, "get", "server1", false, kvIn{})
 			var internal *endpoint.InternalError
 			s.ErrorAs(err, &internal)
 		})
@@ -162,7 +167,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 			QueryBroadcast(gomock.Any(), "_all", job.CategoryBehavior, op+job.OperationType(tc.method), kvIn{}).
 			Return("job-1", map[string]*job.Response{"server1": tc.resp}, nil)
 		got, err := dispatch.Run[answer](context.Background(), dispatch.Deps{JobClient: s.jobs},
-			kv, tc.method, "_all", kvIn{})
+			kv, tc.method, "_all", false, kvIn{})
 		s.Require().NoError(err)
 		data, err := json.Marshal(got)
 		s.Require().NoError(err)
@@ -173,6 +178,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 		name     string
 		method   string
 		target   string
+		noWait   bool
 		input    kvIn
 		setup    func()
 		wantErr  func(error)
@@ -180,6 +186,74 @@ func (s *DispatchPublicTestSuite) TestRun() {
 		// check, when set, is the whole check of the row.
 		check func()
 	}{
+		{
+			name: "when a write does not wait, it answers 202 with the job, no rows and the span",
+			check: func() {
+				recorder := tracetest.NewSpanRecorder()
+				tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+				ctx, span := tp.Tracer("test").Start(context.Background(), "request")
+				s.jobs.EXPECT().
+					Publish(gomock.Any(), types.JobTypeModify, "server1", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("job-1", nil)
+
+				got, err := dispatch.Run[answer](
+					ctx, dispatch.Deps{JobClient: s.jobs}, kv, "set", "server1", true, kvIn{})
+				span.End()
+
+				var accepted *endpoint.AnswerError
+				s.Require().ErrorAs(err, &accepted)
+				s.Equal(http.StatusAccepted, accepted.Code)
+				data, err := json.Marshal(got)
+				s.Require().NoError(err)
+				s.JSONEq(`{"job_id":"job-1","results":[]}`, string(data))
+				s.Require().Len(recorder.Ended(), 1)
+				s.Contains(recorder.Ended()[0].Attributes(), attribute.Bool("osapi.no_wait", true))
+			},
+		},
+		{
+			name:   "when a read of _all does not wait, the job is sent and not collected",
+			method: "get",
+			target: "_all",
+			noWait: true,
+			setup: func() {
+				s.jobs.EXPECT().
+					Publish(gomock.Any(), types.JobTypeQuery, "_all", job.CategoryBehavior, op+"get", kvIn{}).
+					Return("job-1", nil)
+			},
+			wantErr: func(err error) {
+				var accepted *endpoint.AnswerError
+				s.Require().ErrorAs(err, &accepted)
+				s.Equal(http.StatusAccepted, accepted.Code)
+			},
+		},
+		{
+			name:   "when the job store is full, a job that does not wait is ErrStoreFull",
+			method: "set",
+			target: "server1",
+			noWait: true,
+			setup: func() {
+				s.jobs.EXPECT().
+					Publish(gomock.Any(), types.JobTypeModify, "server1", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("", fmt.Errorf("store: %w", job.ErrStoreFull))
+			},
+			wantErr: func(err error) { s.Equal(job.ErrStoreFull, err) },
+		},
+		{
+			name:   "when a job that does not wait cannot be sent, it is an internal error",
+			method: "set",
+			target: "server1",
+			noWait: true,
+			setup: func() {
+				s.jobs.EXPECT().
+					Publish(gomock.Any(), types.JobTypeModify, "server1", job.CategoryBehavior, op+"set", kvIn{}).
+					Return("", errBoom)
+			},
+			wantErr: func(err error) {
+				var internal *endpoint.InternalError
+				s.Require().ErrorAs(err, &internal)
+				s.ErrorIs(internal.Cause, errBoom)
+			},
+		},
 		{
 			name:   "when a list on one host returns a row per element",
 			method: "list",
@@ -562,6 +636,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 								account,
 								"update",
 								"server1",
+								false,
 								pwIn{Name: "web", Password: "hunter2"},
 							)
 							s.NoError(err)
@@ -576,6 +651,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 								account,
 								"update",
 								"server1",
+								false,
 								pwIn{Name: "web", Password: "boom"},
 							)
 							s.ErrorContains(err, "the controller step failed")
@@ -603,6 +679,7 @@ func (s *DispatchPublicTestSuite) TestRun() {
 				kv,
 				tc.method,
 				tc.target,
+				tc.noWait,
 				tc.input,
 			)
 			if tc.wantErr != nil {

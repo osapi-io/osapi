@@ -68,7 +68,7 @@ func runCreate(
 		Name:     "osapitest",
 		Object:   "osapitest.cmd",
 		Schedule: "*-*-* 02:00:00",
-	})
+	}, client.ScheduleCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func runCreate2(
 		Object:   "osapitest.cmd",
 		Schedule: "*-*-* 02:00:00",
 		User:     "nobody",
-	})
+	}, client.ScheduleCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,7 @@ func runCreate3(
 		Name:     "osapitest",
 		Object:   "osapitest.cmd",
 		Schedule: "Mon..Fri 08:00 America/Los_Angeles",
-	})
+	}, client.ScheduleCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -123,7 +123,7 @@ func runCreate4(
 		Name:     "osapitest",
 		Object:   "osapitest.date",
 		Schedule: "*-*-* 02:00:00",
-	})
+	}, client.ScheduleCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func runCreate5(
 		Object:      "osapitest.tmpl",
 		Schedule:    "*-*-* 02:00:00",
 		Vars:        map[string]string{"target": "/srv"},
-	})
+	}, client.ScheduleCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Schedule.Get(ctx, target, "osapitest")
+	resp, err := c.Schedule.Get(ctx, target, "osapitest", client.ScheduleGetParams{})
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func runUpdate(
 	resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 		Name:   "osapitest",
 		Object: "osapitest-v2.cmd",
-	})
+	}, client.ScheduleUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -191,7 +191,7 @@ func runUpdate2(
 	resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 		Name:     "osapitest",
 		Schedule: "Mon..Fri 08:00",
-	})
+	}, client.ScheduleUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -208,7 +208,7 @@ func runUpdate3(
 	resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 		Name: "osapitest",
 		User: "nobody",
-	})
+	}, client.ScheduleUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -225,7 +225,7 @@ func runUpdate4(
 	resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 		Name:   "osapitest",
 		Object: "osapitest.cmd",
-	})
+	}, client.ScheduleUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -239,7 +239,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Schedule.Delete(ctx, target, "osapitest")
+	resp, err := c.Schedule.Delete(ctx, target, "osapitest", client.ScheduleDeleteParams{})
 	if err != nil {
 		return err
 	}

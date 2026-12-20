@@ -6,6 +6,8 @@
  */
 import type {
   ErrorResponse,
+  GetNodeTimezoneParams,
+  PutNodeTimezoneParams,
   TimezoneGetResponse,
   TimezoneUpdateRequest,
   TimezoneUpdateResponse
@@ -38,6 +40,11 @@ export type getNodeTimezoneResponse200 = {
   status: 200
 }
 
+export type getNodeTimezoneResponse202 = {
+  data: TimezoneGetResponse
+  status: 202
+}
+
 export type getNodeTimezoneResponse400 = {
   data: ErrorResponse
   status: 400
@@ -68,7 +75,7 @@ export type getNodeTimezoneResponse500 = {
   status: 500
 }
 
-export type getNodeTimezoneResponseSuccess = (getNodeTimezoneResponse200) & {
+export type getNodeTimezoneResponseSuccess = (getNodeTimezoneResponse200 | getNodeTimezoneResponse202) & {
   headers: Headers;
 };
 export type getNodeTimezoneResponseError = (getNodeTimezoneResponse400 | getNodeTimezoneResponse401 | getNodeTimezoneResponse403 | getNodeTimezoneResponse404 | getNodeTimezoneResponse409 | getNodeTimezoneResponse500) & {
@@ -77,21 +84,30 @@ export type getNodeTimezoneResponseError = (getNodeTimezoneResponse400 | getNode
 
 export type getNodeTimezoneResponse = (getNodeTimezoneResponseSuccess | getNodeTimezoneResponseError)
 
-export const getGetNodeTimezoneUrl = (hostname: string,) => {
+export const getGetNodeTimezoneUrl = (hostname: string,
+    params?: GetNodeTimezoneParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/timezone`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/timezone?${stringifiedParams}` : `/api/node/${hostname}/timezone`
 }
 
 /**
  * Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.
  * @summary Get the timezone of the host
  */
-export const getNodeTimezone = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeTimezoneResponse> => {
+export const getNodeTimezone = async (hostname: string,
+    params?: GetNodeTimezoneParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeTimezoneResponse> => {
 
-  return apiFetch<getNodeTimezoneResponse>(getGetNodeTimezoneUrl(hostname),
+  return apiFetch<getNodeTimezoneResponse>(getGetNodeTimezoneUrl(hostname,params),
   {
     ...options,
     method: 'GET'
@@ -104,6 +120,11 @@ export const getNodeTimezone = async (hostname: string, options?: Parameters<typ
 export type putNodeTimezoneResponse200 = {
   data: TimezoneUpdateResponse
   status: 200
+}
+
+export type putNodeTimezoneResponse202 = {
+  data: TimezoneUpdateResponse
+  status: 202
 }
 
 export type putNodeTimezoneResponse400 = {
@@ -136,7 +157,7 @@ export type putNodeTimezoneResponse500 = {
   status: 500
 }
 
-export type putNodeTimezoneResponseSuccess = (putNodeTimezoneResponse200) & {
+export type putNodeTimezoneResponseSuccess = (putNodeTimezoneResponse200 | putNodeTimezoneResponse202) & {
   headers: Headers;
 };
 export type putNodeTimezoneResponseError = (putNodeTimezoneResponse400 | putNodeTimezoneResponse401 | putNodeTimezoneResponse403 | putNodeTimezoneResponse404 | putNodeTimezoneResponse409 | putNodeTimezoneResponse500) & {
@@ -145,12 +166,20 @@ export type putNodeTimezoneResponseError = (putNodeTimezoneResponse400 | putNode
 
 export type putNodeTimezoneResponse = (putNodeTimezoneResponseSuccess | putNodeTimezoneResponseError)
 
-export const getPutNodeTimezoneUrl = (hostname: string,) => {
+export const getPutNodeTimezoneUrl = (hostname: string,
+    params?: PutNodeTimezoneParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/timezone`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/timezone?${stringifiedParams}` : `/api/node/${hostname}/timezone`
 }
 
 /**
@@ -158,9 +187,10 @@ export const getPutNodeTimezoneUrl = (hostname: string,) => {
  * @summary Set the timezone of the host
  */
 export const putNodeTimezone = async (hostname: string,
-    timezoneUpdateRequest: TimezoneUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeTimezoneResponse> => {
+    timezoneUpdateRequest: TimezoneUpdateRequest,
+    params?: PutNodeTimezoneParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeTimezoneResponse> => {
 
-  return apiFetch<putNodeTimezoneResponse>(getPutNodeTimezoneUrl(hostname),
+  return apiFetch<putNodeTimezoneResponse>(getPutNodeTimezoneUrl(hostname,params),
   {
     ...options,
     method: 'PUT',

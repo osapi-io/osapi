@@ -10,9 +10,9 @@ title: UserPassword
 
 ## Methods
 
-| Method                                    | Returns                                     | Permission   | Description                 |
-| ----------------------------------------- | ------------------------------------------- | ------------ | --------------------------- |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[UserPasswordResult]]` | `user:write` | Set the password of a user. |
+| Method                                            | Returns                                     | Permission   | Description                 |
+| ------------------------------------------------- | ------------------------------------------- | ------------ | --------------------------- |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[UserPasswordResult]]` | `user:write` | Set the password of a user. |
 
 ### Update
 
@@ -21,6 +21,7 @@ func (s *UserPasswordService) Update(
 	ctx context.Context,
 	hostname string,
 	input UserPasswordUpdateInput,
+	params UserPasswordUpdateParams,
 ) (*Response[Collection[UserPasswordResult]], error)
 ```
 
@@ -44,7 +45,7 @@ Set a password, `go run user_password.go update`:
 resp, err := c.UserPassword.Update(ctx, target, client.UserPasswordUpdateInput{
 	Name:     "osapitest",
 	Password: "-",
-})
+}, client.UserPasswordUpdateParams{})
 ```
 
 ## Types

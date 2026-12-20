@@ -317,6 +317,30 @@ func (c *Client) ModifyBroadcast(
 	return jobID, responses, nil
 }
 
+// Publish sends a job of jobType to the host, or the hosts, that target
+// names, and returns its ID at once: it does not wait for an answer. The
+// job's status and results are read with GetJobStatus.
+func (c *Client) Publish(
+	ctx context.Context,
+	jobType types.JobType,
+	target string,
+	category string,
+	operation job.OperationType,
+	data any,
+) (string, error) {
+	resolved := c.resolveTarget(ctx, target)
+	req, err := c.request(ctx, jobType, target, resolved, category, operation, data)
+	if err != nil {
+		return "", err
+	}
+	prefix := job.JobsQueryPrefix
+	if jobType == types.JobTypeModify {
+		prefix = job.JobsModifyPrefix
+	}
+
+	return c.publish(ctx, job.BuildSubjectFromTarget(prefix, resolved), target, req)
+}
+
 // publishAndWait stores a job in KV, publishes a notification, and waits for
 // the agent response. At the timeout, the response is a timeout of target with
 // the job ID: the job is sent, and the agent can still run it.
@@ -327,67 +351,9 @@ func (c *Client) publishAndWait(
 	target string,
 	req *job.Request,
 ) (string, *job.Response, error) {
-	req.Timestamp = time.Now()
-
-	jobID := req.JobID
-	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
-
-	// Tell the audit trail which job answered this request, so an entry can be
-	// joined to the job's own status timeline. Outside a request, such as in
-	// an agent, a background task or a test, there is no sink and this does
-	// nothing.
-	audit.RecordJobID(ctx, jobID)
-	createdTime := req.Timestamp.Format(time.RFC3339)
-
-	operationData := operation(req)
-
-	// Store immutable job data in KV (same structure as CreateJob)
-	jobData := map[string]interface{}{
-		"id":         jobID,
-		keyStatus:    types.JobStatusSubmitted,
-		keyCreated:   createdTime,
-		keySubject:   subject,
-		keyTarget:    target,
-		keyOperation: operationData,
-	}
-
-	//nolint:errcheck // the data of a job is JSON values
-	jobJSON, _ := json.Marshal(jobData)
-
-	// Sign the job data with the key of the controller.
-	kvPayload, err := c.sign(jobJSON)
+	jobID, err := c.publish(ctx, subject, target, req)
 	if err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
-	}
-
-	kvKey := "jobs." + jobID
-
-	c.logger.DebugContext(
-		ctx, "kv.put",
-		slog.String("key", kvKey),
-		slog.String(keyJobID, jobID),
-	)
-
-	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
-	}
-
-	c.logger.InfoContext(
-		ctx, "publishing job request",
-		slog.String(keyJobID, jobID),
-		slog.String(keySubject, subject),
-		slog.String("type", string(req.Type)),
-	)
-
-	// Publish just the job ID to the stream as a notification.
-	// Trace context is propagated via NATS message headers automatically by nats-client.
-	if err := c.natsClient.Publish(pubCtx, subject, []byte(jobID)); err != nil {
-		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to publish notification: %w", err))
-	}
-	pubSpan.End()
-
-	if c.jobsCreated != nil {
-		c.jobsCreated.Add(ctx, 1)
+		return "", nil, err
 	}
 
 	// Watch for agent response in KV
@@ -463,6 +429,80 @@ func (c *Client) publishAndWait(
 			return jobID, response, nil
 		}
 	}
+}
+
+// publish stores a job in KV and publishes its notification, in the
+// job.publish span, and returns the job ID.
+func (c *Client) publish(
+	ctx context.Context,
+	subject string,
+	target string,
+	req *job.Request,
+) (string, error) {
+	req.Timestamp = time.Now()
+
+	jobID := req.JobID
+	pubCtx, pubSpan := startPublishSpan(ctx, jobID, subject, target, req)
+
+	// Tell the audit trail which job answered this request, so an entry can be
+	// joined to the job's own status timeline. Outside a request, such as in
+	// an agent, a background task or a test, there is no sink and this does
+	// nothing.
+	audit.RecordJobID(ctx, jobID)
+	createdTime := req.Timestamp.Format(time.RFC3339)
+
+	operationData := operation(req)
+
+	// Store immutable job data in KV (same structure as CreateJob)
+	jobData := map[string]interface{}{
+		"id":         jobID,
+		keyStatus:    types.JobStatusSubmitted,
+		keyCreated:   createdTime,
+		keySubject:   subject,
+		keyTarget:    target,
+		keyOperation: operationData,
+	}
+
+	//nolint:errcheck // the data of a job is JSON values
+	jobJSON, _ := json.Marshal(jobData)
+
+	// Sign the job data with the key of the controller.
+	kvPayload, err := c.sign(jobJSON)
+	if err != nil {
+		return "", endSpan(pubSpan, fmt.Errorf("failed to sign job data: %w", err))
+	}
+
+	kvKey := "jobs." + jobID
+
+	c.logger.DebugContext(
+		ctx, "kv.put",
+		slog.String("key", kvKey),
+		slog.String(keyJobID, jobID),
+	)
+
+	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
+		return "", endSpan(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
+	}
+
+	c.logger.InfoContext(
+		ctx, "publishing job request",
+		slog.String(keyJobID, jobID),
+		slog.String(keySubject, subject),
+		slog.String("type", string(req.Type)),
+	)
+
+	// Publish just the job ID to the stream as a notification.
+	// Trace context is propagated via NATS message headers automatically by nats-client.
+	if err := c.natsClient.Publish(pubCtx, subject, []byte(jobID)); err != nil {
+		return "", endSpan(pubSpan, fmt.Errorf("failed to publish notification: %w", err))
+	}
+	pubSpan.End()
+
+	if c.jobsCreated != nil {
+		c.jobsCreated.Add(ctx, 1)
+	}
+
+	return jobID, nil
 }
 
 // publishAndCollect stores a job in KV, publishes a notification, and collects

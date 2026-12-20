@@ -10,15 +10,15 @@ title: Docker
 
 ## Methods
 
-| Method                                    | Returns                                   | Permission       | Description                      |
-| ----------------------------------------- | ----------------------------------------- | ---------------- | -------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[DockerEntry]]`      | `docker:read`    | List the containers of the host. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[DockerResult]]`     | `docker:write`   | Create a container.              |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[DockerEntry]]`      | `docker:read`    | Get one container.               |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[DockerResult]]`     | `docker:write`   | Remove a container.              |
-| [`Exec(ctx, hostname, input)`](#exec)     | `*Response[Collection[DockerExecResult]]` | `docker:exec`    | Run a command in a container.    |
-| [`Start(ctx, hostname, name)`](#start)    | `*Response[Collection[DockerResult]]`     | `docker:execute` | Start a container.               |
-| [`Stop(ctx, hostname, input)`](#stop)     | `*Response[Collection[DockerResult]]`     | `docker:execute` | Stop a container.                |
+| Method                                            | Returns                                   | Permission       | Description                      |
+| ------------------------------------------------- | ----------------------------------------- | ---------------- | -------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[DockerEntry]]`      | `docker:read`    | List the containers of the host. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[DockerResult]]`     | `docker:write`   | Create a container.              |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[DockerEntry]]`      | `docker:read`    | Get one container.               |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[DockerResult]]`     | `docker:write`   | Remove a container.              |
+| [`Exec(ctx, hostname, input, params)`](#exec)     | `*Response[Collection[DockerExecResult]]` | `docker:exec`    | Run a command in a container.    |
+| [`Start(ctx, hostname, name, params)`](#start)    | `*Response[Collection[DockerResult]]`     | `docker:execute` | Start a container.               |
+| [`Stop(ctx, hostname, input, params)`](#stop)     | `*Response[Collection[DockerResult]]`     | `docker:execute` | Stop a container.                |
 
 ### List
 
@@ -62,6 +62,7 @@ func (s *DockerService) Create(
 	ctx context.Context,
 	hostname string,
 	input DockerCreateInput,
+	params DockerCreateParams,
 ) (*Response[Collection[DockerResult]], error)
 ```
 
@@ -88,7 +89,7 @@ resp, err := c.Docker.Create(ctx, target, client.DockerCreateInput{
 	Command: []string{"sleep", "300"},
 	Image:   "alpine:3.20",
 	Name:    "osapitest",
-})
+}, client.DockerCreateParams{})
 ```
 
 ### Get
@@ -98,6 +99,7 @@ func (s *DockerService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerGetParams,
 ) (*Response[Collection[DockerEntry]], error)
 ```
 
@@ -114,7 +116,7 @@ The examples of the method's definition:
 A container, `go run docker.go get`:
 
 ```go
-resp, err := c.Docker.Get(ctx, target, "osapitest")
+resp, err := c.Docker.Get(ctx, target, "osapitest", client.DockerGetParams{})
 ```
 
 ### Delete
@@ -124,6 +126,7 @@ func (s *DockerService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerDeleteParams,
 ) (*Response[Collection[DockerResult]], error)
 ```
 
@@ -141,7 +144,7 @@ The examples of the method's definition:
 Remove a container, `go run docker.go delete`:
 
 ```go
-resp, err := c.Docker.Delete(ctx, target, "osapitest")
+resp, err := c.Docker.Delete(ctx, target, "osapitest", client.DockerDeleteParams{})
 ```
 
 ### Exec
@@ -151,6 +154,7 @@ func (s *DockerService) Exec(
 	ctx context.Context,
 	hostname string,
 	input DockerExecInput,
+	params DockerExecParams,
 ) (*Response[Collection[DockerExecResult]], error)
 ```
 
@@ -178,7 +182,7 @@ Run a command, `go run docker.go exec`:
 resp, err := c.Docker.Exec(ctx, target, client.DockerExecInput{
 	Command: []string{"echo", "hello"},
 	Name:    "osapitest",
-})
+}, client.DockerExecParams{})
 ```
 
 ### Start
@@ -188,6 +192,7 @@ func (s *DockerService) Start(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params DockerStartParams,
 ) (*Response[Collection[DockerResult]], error)
 ```
 
@@ -204,7 +209,7 @@ The examples of the method's definition:
 Start a container, `go run docker.go start`:
 
 ```go
-resp, err := c.Docker.Start(ctx, target, "osapitest")
+resp, err := c.Docker.Start(ctx, target, "osapitest", client.DockerStartParams{})
 ```
 
 ### Stop
@@ -214,6 +219,7 @@ func (s *DockerService) Stop(
 	ctx context.Context,
 	hostname string,
 	input DockerStopInput,
+	params DockerStopParams,
 ) (*Response[Collection[DockerResult]], error)
 ```
 
@@ -234,7 +240,7 @@ Stop a container, `go run docker.go stop`:
 resp, err := c.Docker.Stop(ctx, target, client.DockerStopInput{
 	Name:    "osapitest",
 	Timeout: 1,
-})
+}, client.DockerStopParams{})
 ```
 
 ## Types

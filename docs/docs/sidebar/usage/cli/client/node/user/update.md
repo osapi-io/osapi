@@ -233,14 +233,15 @@ shows what a role grants.
 
 ## Flags
 
-| Flag           | Description                                                                                              | Default |
-| -------------- | -------------------------------------------------------------------------------------------------------- | ------- |
-| `--groups`     | The groups it is a member of, which replace the groups it has                                            |         |
-| `--home`       | Its home directory, which usermod moves the files to                                                     |         |
-| `--lock`       | Whether to refuse logins with its password: locked refuses them, unlocked allows them (locked, unlocked) |         |
-| `--name`       | The user, such as alice (required)                                                                       |         |
-| `--shell`      | Its login shell, such as /bin/bash                                                                       |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                        |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--groups`     | The groups it is a member of, which replace the groups it has                                                                |         |
+| `--home`       | Its home directory, which usermod moves the files to                                                                         |         |
+| `--lock`       | Whether to refuse logins with its password: locked refuses them, unlocked allows them (locked, unlocked)                     |         |
+| `--name`       | The user, such as alice (required)                                                                                           |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--shell`      | Its login shell, such as /bin/bash                                                                                           |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

@@ -6,11 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // UptimeService calls the API's Uptime group: get the uptime of target hosts.
 type UptimeService struct {
 	client *Client
+}
+
+// UptimeGetParams are the parameters of UptimeService.Get that a request can
+// leave out.
+type UptimeGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeUptime: get the uptime of the host.
@@ -25,6 +35,11 @@ type UptimeService struct {
 func (s *UptimeService) Get(
 	ctx context.Context,
 	hostname string,
+	params UptimeGetParams,
 ) (*Response[Collection[UptimeEntry]], error) {
-	return send[Collection[UptimeEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/uptime", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UptimeEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/uptime", q, nil)
 }

@@ -84,10 +84,11 @@ It needs the `image:execute` permission.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--image`      | The image, such as alpine:3.20 (required)                         |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--image`      | The image, such as alpine:3.20 (required)                                                                                    |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

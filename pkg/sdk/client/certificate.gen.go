@@ -18,6 +18,11 @@ type CertificateService struct {
 // CertificateListParams are the parameters of CertificateService.List that a
 // request can leave out.
 type CertificateListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -46,6 +51,9 @@ func (s *CertificateService) List(
 	params CertificateListParams,
 ) (*Response[Collection[CertificateEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -53,6 +61,15 @@ func (s *CertificateService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[CertificateEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/certificate", q, nil)
+}
+
+// CertificateCreateParams are the parameters of CertificateService.Create that
+// a request can leave out.
+type CertificateCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // CertificateCreateInput is the input of CertificateService.Create. A field of
@@ -87,8 +104,22 @@ func (s *CertificateService) Create(
 	ctx context.Context,
 	hostname string,
 	input CertificateCreateInput,
+	params CertificateCreateParams,
 ) (*Response[Collection[CertificateResult]], error) {
-	return send[Collection[CertificateResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/certificate", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CertificateResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/certificate", q, input)
+}
+
+// CertificateGetParams are the parameters of CertificateService.Get that a
+// request can leave out.
+type CertificateGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeCertificateByKey: get one certificate authority.
@@ -103,8 +134,22 @@ func (s *CertificateService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params CertificateGetParams,
 ) (*Response[Collection[CertificateEntry]], error) {
-	return send[Collection[CertificateEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CertificateEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(name), q, nil)
+}
+
+// CertificateUpdateParams are the parameters of CertificateService.Update that
+// a request can leave out.
+type CertificateUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // CertificateUpdateInput is the input of CertificateService.Update. A field of
@@ -130,8 +175,22 @@ func (s *CertificateService) Update(
 	ctx context.Context,
 	hostname string,
 	input CertificateUpdateInput,
+	params CertificateUpdateParams,
 ) (*Response[Collection[CertificateResult]], error) {
-	return send[Collection[CertificateResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CertificateResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(input.Name), q, input)
+}
+
+// CertificateDeleteParams are the parameters of CertificateService.Delete that
+// a request can leave out.
+type CertificateDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeCertificate: remove a certificate
@@ -149,6 +208,11 @@ func (s *CertificateService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params CertificateDeleteParams,
 ) (*Response[Collection[CertificateResult]], error) {
-	return send[Collection[CertificateResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CertificateResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/certificate/"+url.PathEscape(name), q, nil)
 }

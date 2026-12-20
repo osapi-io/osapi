@@ -21,10 +21,11 @@ var userListCmd = &cobra.Command{
 	Long:    "Lists each user with its IDs, home, shell, groups and whether it is locked, through gohai: from /etc/passwd, /etc/group and /etc/shadow. The agent cannot read /etc/shadow, so a read step reads whether each user is locked as root, and returns only that. A user whose locked state is still unknown gets a warning that says so. The groups are those that list the user as a member, besides its primary group. A read in part, such as of a file that the agent cannot read, keeps each user that it read and gives each the parts that failed as warnings; a read with no user fails.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the users of the host",
 	Use:   "list",
@@ -40,9 +41,10 @@ var userGetCmd = &cobra.Command{
 	Long:    "Reads one user from the same list. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one user",
 	Use:   "get",
@@ -58,6 +60,7 @@ var userCreateCmd = &cobra.Command{
 	Long:    "Adds the user with useradd, with its home directory unless no_home is set, and sets its password with chpasswd when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the user root, the ID 0, the ID of such a group and a home outside /home. The controller hashes the password, so the job and NATS have only the hash. A user that the host has already does not change and reports changed: false. When chpasswd fails, the user is removed again with userdel, so a second run adds it with its password. Its home directory goes with it only when useradd made it, so a home that was there before stays.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		uid, _ := cmd.Flags().GetInt("uid")
 		gid, _ := cmd.Flags().GetInt("gid")
@@ -72,7 +75,7 @@ var userCreateCmd = &cobra.Command{
 			return
 		}
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: UserCreateRequest{Name: name, UID: uid, GID: gid, Home: home, Shell: shell, Groups: groups, System: system, NoHome: noHome, Password: passwordValue}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: UserCreateRequest{Name: name, UID: uid, GID: gid, Home: home, Shell: shell, Groups: groups, System: system, NoHome: noHome, Password: passwordValue}})
 	},
 	Short: "Add a user",
 	Use:   "create",
@@ -88,13 +91,14 @@ var userUpdateCmd = &cobra.Command{
 	Long:    "Changes what the input gives and the user does not have already, with usermod: its shell, its home, which usermod moves the files to, its groups, which replace the groups it has, and whether it is locked. A privileged step runs usermod as root, and refuses the user root, each user and group whose ID is 0 and a home outside /home. A group that gives root to its members is refused. The same values report changed: false. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		shell, _ := cmd.Flags().GetString("shell")
 		home, _ := cmd.Flags().GetString("home")
 		groups := clicommand.List(cmd.Flags(), "groups")
 		lock, _ := cmd.Flags().GetString("lock")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: UserUpdateRequest{Shell: shell, Home: home, Groups: groups, Lock: types.Lock(lock)}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: UserUpdateRequest{Shell: shell, Home: home, Groups: groups, Lock: types.Lock(lock)}})
 	},
 	Short: "Change a user",
 	Use:   "update",
@@ -110,9 +114,10 @@ var userDeleteCmd = &cobra.Command{
 	Long:    "Removes the user and its home directory with userdel -r, in a privileged step that runs as root. The step refuses the user root and each user whose ID is 0. A user that the host does not have does not change and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a user",
 	Use:   "delete",
@@ -121,14 +126,17 @@ var userDeleteCmd = &cobra.Command{
 func init() {
 	userListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userListCmd.MarkFlagRequired("target")
+	userListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	userListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	userListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	userGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userGetCmd.MarkFlagRequired("target")
+	userGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	userGetCmd.Flags().String("name", "", "The user, such as alice")
 	_ = userGetCmd.MarkFlagRequired("name")
 	userCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userCreateCmd.MarkFlagRequired("target")
+	userCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	userCreateCmd.Flags().String("name", "", "The user to add, such as alice")
 	_ = userCreateCmd.MarkFlagRequired("name")
 	userCreateCmd.Flags().Int("uid", 0, "Its numeric user ID; the system assigns one when it is 0")
@@ -141,6 +149,7 @@ func init() {
 	userCreateCmd.Flags().String("password", "", "Its password, which osapi hashes on the controller; none when empty (a secret: secret://<vault>/<key>, or - to read it from standard input)")
 	userUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userUpdateCmd.MarkFlagRequired("target")
+	userUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	userUpdateCmd.Flags().String("name", "", "The user, such as alice")
 	_ = userUpdateCmd.MarkFlagRequired("name")
 	userUpdateCmd.Flags().String("shell", "", "Its login shell, such as /bin/bash")
@@ -149,6 +158,7 @@ func init() {
 	userUpdateCmd.Flags().String("lock", "", "Whether to refuse logins with its password: locked refuses them, unlocked allows them (locked, unlocked)")
 	userDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = userDeleteCmd.MarkFlagRequired("target")
+	userDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	userDeleteCmd.Flags().String("name", "", "The user to remove, with its home directory, such as alice")
 	_ = userDeleteCmd.MarkFlagRequired("name")
 	clicommand.AddCommands(Group, userListCmd, userGetCmd, userCreateCmd, userUpdateCmd, userDeleteCmd)

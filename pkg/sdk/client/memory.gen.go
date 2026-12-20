@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // MemoryService calls the API's Memory group: get the memory usage of target
 // hosts.
 type MemoryService struct {
 	client *Client
+}
+
+// MemoryGetParams are the parameters of MemoryService.Get that a request can
+// leave out.
+type MemoryGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeMemory: get the memory usage of the host.
@@ -24,6 +34,11 @@ type MemoryService struct {
 func (s *MemoryService) Get(
 	ctx context.Context,
 	hostname string,
+	params MemoryGetParams,
 ) (*Response[Collection[MemoryEntry]], error) {
-	return send[Collection[MemoryEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/memory", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[MemoryEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/memory", q, nil)
 }

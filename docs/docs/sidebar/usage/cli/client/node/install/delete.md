@@ -104,11 +104,12 @@ It needs the `install:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                                               | Default |
-| -------------- | ----------------------------------------------------------------------------------------- | ------- |
-| `--components` | The components to remove: nats, controller and agent (nats, controller, agent) (required) |         |
-| `--purge`      | Also remove the config files and the state directories                                    |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                         |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--components` | The components to remove: nats, controller and agent (nats, controller, agent) (required)                                    |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--purge`      | Also remove the config files and the state directories                                                                       |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

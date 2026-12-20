@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of certificate list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -51,12 +53,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (CertificateCollectionResponse, error) {
-	return dispatch.Run[CertificateCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, certificate.Behavior, "list", in.Hostname, certificate.ListInput{})
+	return dispatch.Run[CertificateCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, certificate.Behavior, "list", in.Hostname, in.NoWait, certificate.ListInput{})
 }
 
 // GetRequest is the request of certificate get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The CA, as list names it, such as internal-ca; a name with a slash, such as mozilla/ISRG_Root_X1, is in list only, because a path segment cannot have one" in:"path" json:"name" param:"CertificateGetName" validate:"required,max=255,ca_name"`
 }
 
@@ -72,12 +75,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (CertificateGetResponse, error) {
-	return dispatch.Run[CertificateGetResponse](ctx, d, certificate.Behavior, "get", in.Hostname, certificate.GetInput{Name: in.Name})
+	return dispatch.Run[CertificateGetResponse](ctx, d, certificate.Behavior, "get", in.Hostname, in.NoWait, certificate.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of certificate create: its target and its input.
 type CreateRequest struct {
 	Hostname string                   `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                     `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     CertificateCreateRequest `in:"body" validate:"required"`
 }
 
@@ -108,12 +112,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (CertificateCreateResponse, error) {
-	return dispatch.Run[CertificateCreateResponse](ctx, d, certificate.Behavior, "create", in.Hostname, certificate.CreateInput{Name: in.Body.Name, Object: in.Body.Object})
+	return dispatch.Run[CertificateCreateResponse](ctx, d, certificate.Behavior, "create", in.Hostname, in.NoWait, certificate.CreateInput{Name: in.Body.Name, Object: in.Body.Object})
 }
 
 // UpdateRequest is the request of certificate update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                   `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                     `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                   `doc:"The CA that osapi deployed, such as internal-ca" in:"path" json:"name" param:"CertificateUpdateName" validate:"required,resource_name,no_option"`
 	Body     CertificateUpdateRequest `in:"body" validate:"required"`
 }
@@ -135,12 +140,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (CertificateUpdateResponse, error) {
-	return dispatch.Run[CertificateUpdateResponse](ctx, d, certificate.Behavior, "update", in.Hostname, certificate.UpdateInput{Name: in.Name, Object: in.Body.Object})
+	return dispatch.Run[CertificateUpdateResponse](ctx, d, certificate.Behavior, "update", in.Hostname, in.NoWait, certificate.UpdateInput{Name: in.Name, Object: in.Body.Object})
 }
 
 // DeleteRequest is the request of certificate delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The CA that osapi deployed, such as internal-ca" in:"path" json:"name" param:"CertificateDeleteName" validate:"required,resource_name,no_option"`
 }
 
@@ -156,7 +162,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (CertificateDeleteResponse, error) {
-	return dispatch.Run[CertificateDeleteResponse](ctx, d, certificate.Behavior, "delete", in.Hostname, certificate.DeleteInput{Name: in.Name})
+	return dispatch.Run[CertificateDeleteResponse](ctx, d, certificate.Behavior, "delete", in.Hostname, in.NoWait, certificate.DeleteInput{Name: in.Name})
 }
 
 // Group is certificate as an endpoint group, which its spec comes from.
@@ -175,6 +181,7 @@ var Group = endpoint.Define(
 		Describe("List the certificate authorities that the host trusts").
 		Permission("certificate:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each CA of the trust store through gohai: the distribution's and the local ones, from the family's directories, each with its subject, fingerprint and expiry. A CA that osapi deployed reads by the name that it was deployed with, not its file's osapi- name, and is managed. A read in part, such as of a file that the agent cannot read, keeps each CA that it read and gives each the parts that failed as warnings; a read with no CA fails.").
 		Example("--target web-01", "A Debian host with a system CA").
 		Example("--target web-01", "A host with a CA file that the agent cannot read").
@@ -189,6 +196,7 @@ var Group = endpoint.Define(
 		Describe("Get one certificate authority").
 		Permission("certificate:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one CA from the same list, by the name that list gives it. A CA that the host does not trust is not found. A name with a slash, such as a system CA of the Debian family, is in list only.").
 		Example("--target web-01 --name internal-ca", "A CA that osapi deployed, by the name it was deployed with").
 		Example("--target web-01 --name internal-ca", "A CA that osapi deployed on the RHEL family").
@@ -201,6 +209,7 @@ var Group = endpoint.Define(
 		Describe("Add a certificate authority to the trust store").
 		Permission("certificate:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the PEM of the object as a file with the osapi- prefix, such as osapi-internal-ca.crt for internal-ca, in the family's local directory: /usr/local/share/ca-certificates on the Debian family, /etc/pki/trust/anchors on SUSE, /etc/pki/ca-trust/source/anchors on RHEL and Fedora. Then it rebuilds the trust store: with update-ca-certificates on the Debian family and SUSE, and with update-ca-trust on the others. Alpine reports skipped. A CA that osapi deployed already with the same content does not change and reports changed: false. A file of that name that osapi did not write is refused. A CA in the trust store is trusted by each program of the host, thus to enable certificate is the same as to give root.").
 		Example("--target web-01 --name internal-ca --object internal-ca.pem", "Add a CA").
 		Example("--target web-01 --name internal-ca --object internal-ca.pem", "Add a CA on the RHEL family").
@@ -214,6 +223,7 @@ var Group = endpoint.Define(
 		Describe("Write a certificate authority that osapi deployed again").
 		Permission("certificate:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the CA from the object, or from the one that it was deployed from when the object is empty, and rebuilds the trust store when the file changed. A CA that osapi did not deploy is not found.").
 		Example("--target web-01 --name internal-ca --object internal-ca-2.pem", "Write a CA from a new object").
 		Example("--target web-01 --name internal-ca --object internal-ca-2.pem", "Write a CA from a new object on the RHEL family").
@@ -227,6 +237,7 @@ var Group = endpoint.Define(
 		Describe("Remove a certificate authority that osapi deployed").
 		Permission("certificate:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the file of the CA and rebuilds the trust store: with update-ca-certificates --fresh on the Debian family and SUSE, which removes the links of the CA from /etc/ssl/certs, and update-ca-trust on the RHEL family. A CA that osapi did not deploy does not change and reports changed: false: a system CA is not osapi's to remove.").
 		Example("--target web-01 --name internal-ca", "Remove a CA").
 		Example("--target web-01 --name internal-ca", "Remove a CA on the RHEL family").

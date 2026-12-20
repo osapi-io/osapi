@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of route list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	Name     string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 }
@@ -49,12 +51,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (InterfaceRouteCollectionResponse, error) {
-	return dispatch.Run[InterfaceRouteCollectionResponse](job.WithList(ctx, "", in.Limit), d, route.Behavior, "list", in.Hostname, route.ListInput{Name: in.Name})
+	return dispatch.Run[InterfaceRouteCollectionResponse](job.WithList(ctx, "", in.Limit), d, route.Behavior, "list", in.Hostname, in.NoWait, route.ListInput{Name: in.Name})
 }
 
 // CreateRequest is the request of route create: its target and its input.
 type CreateRequest struct {
 	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                        `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteCreateRequest `in:"body" validate:"required"`
 }
@@ -88,12 +91,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (InterfaceRouteCreateResponse, error) {
-	return dispatch.Run[InterfaceRouteCreateResponse](ctx, d, route.Behavior, "create", in.Hostname, route.CreateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteCreateResponse](ctx, d, route.Behavior, "create", in.Hostname, in.NoWait, route.CreateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
 }
 
 // UpdateRequest is the request of route update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                        `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteUpdateRequest `in:"body" validate:"required"`
 }
@@ -118,12 +122,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (InterfaceRouteUpdateResponse, error) {
-	return dispatch.Run[InterfaceRouteUpdateResponse](ctx, d, route.Behavior, "update", in.Hostname, route.UpdateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteUpdateResponse](ctx, d, route.Behavior, "update", in.Hostname, in.NoWait, route.UpdateInput{Name: in.Name, Destination: in.Body.Destination, Via: in.Body.Via, Metric: in.Body.Metric, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of route delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string                      `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                        `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                      `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceRouteName" validate:"required,interface_name"`
 	Body     InterfaceRouteDeleteRequest `in:"body" validate:"required"`
 }
@@ -146,7 +151,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (InterfaceRouteDeleteResponse, error) {
-	return dispatch.Run[InterfaceRouteDeleteResponse](ctx, d, route.Behavior, "delete", in.Hostname, route.DeleteInput{Name: in.Name, Destination: in.Body.Destination, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceRouteDeleteResponse](ctx, d, route.Behavior, "delete", in.Hostname, in.NoWait, route.DeleteInput{Name: in.Name, Destination: in.Body.Destination, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is route as an endpoint group, which its spec comes from.
@@ -165,6 +170,7 @@ var Group = endpoint.Define(
 		Describe("List the routes of an interface").
 		Permission("interface:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.").
 		Example("--target web-01 --name eth0", "An interface with routes").
 		Example("--target web-01 --name eth1", "An interface with no routes").
@@ -176,6 +182,7 @@ var Group = endpoint.Define(
 		Describe("Add a static route to an interface").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. A gateway that is in no network of the interface is refused, because the host adds no route through it: give the interface an address in that network first. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en*, is refused, because the route would go on each interface the match takes. On the families with NetworkManager, the route goes in the profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it reports skipped.").
 		Example("--target web-01 --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.1", "A route").
 		Example("--target web-01 --name osapi0 --destination 2001:db8:1::/48 --via 2001:db8::1 --metric 200", "A second route, with a metric").
@@ -189,6 +196,7 @@ var Group = endpoint.Define(
 		Describe("Change the gateway or the metric of a route").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the route over the one osapi has to the same destination, in the netplan file or in the profile of NetworkManager of the interface, and applies it. A destination osapi has no route to is not found: create adds it.").
 		Example("--target web-01 --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2 --metric 10", "A new gateway and metric").
 		Example("--target web-01 --name osapi0 --destination 203.0.113.0/24 --via 198.51.100.2 --metric 10", "A new gateway, in the profile of NetworkManager").
@@ -200,6 +208,7 @@ var Group = endpoint.Define(
 		Describe("Drop a route that osapi wrote").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Drops the route from the interface's netplan file, or from its profile of NetworkManager, and applies what is left; the last route removes the netplan file. A route osapi does not have does not change.").
 		Example("--target web-01 --name osapi0 --destination 203.0.113.0/24", "One of two routes").
 		Example("--target web-01 --name osapi0 --destination 203.0.113.0/24", "The last route").

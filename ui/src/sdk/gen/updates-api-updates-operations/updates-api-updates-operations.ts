@@ -8,7 +8,8 @@ import type {
   ErrorResponse,
   GetNodePackageUpdatesParams,
   PackageUpdatesCollectionResponse,
-  PackageUpdatesUpdateResponse
+  PackageUpdatesUpdateResponse,
+  PutNodePackageUpdatesParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -16,6 +17,11 @@ import { apiFetch } from '../../fetch';
 export type getNodePackageUpdatesResponse200 = {
   data: PackageUpdatesCollectionResponse
   status: 200
+}
+
+export type getNodePackageUpdatesResponse202 = {
+  data: PackageUpdatesCollectionResponse
+  status: 202
 }
 
 export type getNodePackageUpdatesResponse400 = {
@@ -48,7 +54,7 @@ export type getNodePackageUpdatesResponse500 = {
   status: 500
 }
 
-export type getNodePackageUpdatesResponseSuccess = (getNodePackageUpdatesResponse200) & {
+export type getNodePackageUpdatesResponseSuccess = (getNodePackageUpdatesResponse200 | getNodePackageUpdatesResponse202) & {
   headers: Headers;
 };
 export type getNodePackageUpdatesResponseError = (getNodePackageUpdatesResponse400 | getNodePackageUpdatesResponse401 | getNodePackageUpdatesResponse403 | getNodePackageUpdatesResponse404 | getNodePackageUpdatesResponse409 | getNodePackageUpdatesResponse500) & {
@@ -95,6 +101,11 @@ export type putNodePackageUpdatesResponse200 = {
   status: 200
 }
 
+export type putNodePackageUpdatesResponse202 = {
+  data: PackageUpdatesUpdateResponse
+  status: 202
+}
+
 export type putNodePackageUpdatesResponse400 = {
   data: ErrorResponse
   status: 400
@@ -125,7 +136,7 @@ export type putNodePackageUpdatesResponse500 = {
   status: 500
 }
 
-export type putNodePackageUpdatesResponseSuccess = (putNodePackageUpdatesResponse200) & {
+export type putNodePackageUpdatesResponseSuccess = (putNodePackageUpdatesResponse200 | putNodePackageUpdatesResponse202) & {
   headers: Headers;
 };
 export type putNodePackageUpdatesResponseError = (putNodePackageUpdatesResponse400 | putNodePackageUpdatesResponse401 | putNodePackageUpdatesResponse403 | putNodePackageUpdatesResponse404 | putNodePackageUpdatesResponse409 | putNodePackageUpdatesResponse500) & {
@@ -134,21 +145,30 @@ export type putNodePackageUpdatesResponseError = (putNodePackageUpdatesResponse4
 
 export type putNodePackageUpdatesResponse = (putNodePackageUpdatesResponseSuccess | putNodePackageUpdatesResponseError)
 
-export const getPutNodePackageUpdatesUrl = (hostname: string,) => {
+export const getPutNodePackageUpdatesUrl = (hostname: string,
+    params?: PutNodePackageUpdatesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/package/updates`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/package/updates?${stringifiedParams}` : `/api/node/${hostname}/package/updates`
 }
 
 /**
  * Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged. zypper and dnf do not wait for a lock that another process holds: the refresh then fails at once, and says that the package manager is busy.
  * @summary Refresh the package index
  */
-export const putNodePackageUpdates = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<putNodePackageUpdatesResponse> => {
+export const putNodePackageUpdates = async (hostname: string,
+    params?: PutNodePackageUpdatesParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodePackageUpdatesResponse> => {
 
-  return apiFetch<putNodePackageUpdatesResponse>(getPutNodePackageUpdatesUrl(hostname),
+  return apiFetch<putNodePackageUpdatesResponse>(getPutNodePackageUpdatesUrl(hostname,params),
   {
     ...options,
     method: 'PUT'

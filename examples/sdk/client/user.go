@@ -63,7 +63,7 @@ func runCreate(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.User.Create(ctx, target, client.UserCreateInput{Name: "osapitest"})
+	resp, err := c.User.Create(ctx, target, client.UserCreateInput{Name: "osapitest"}, client.UserCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -82,7 +82,7 @@ func runCreate2(
 		Name:     "osapitest",
 		Password: "-",
 		Shell:    "/bin/sh",
-	})
+	}, client.UserCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -102,7 +102,7 @@ func runCreate3(
 		Name:   "osapitest",
 		System: true,
 		UID:    1999,
-	})
+	}, client.UserCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func runCreate4(
 		NoHome: true,
 		Shell:  "/usr/sbin/nologin",
 		System: true,
-	})
+	}, client.UserCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.User.Get(ctx, target, "alice")
+	resp, err := c.User.Get(ctx, target, "alice", client.UserGetParams{})
 	if err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func runUpdate(
 	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 		Name:  "osapitest",
 		Shell: "/usr/sbin/nologin",
-	})
+	}, client.UserUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -169,7 +169,7 @@ func runUpdate2(
 	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 		Name:  "osapitest",
 		Shell: "/bin/bash",
-	})
+	}, client.UserUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func runUpdate3(
 		Home:   "/home/osapitest2",
 		Lock:   types.Lock("locked"),
 		Name:   "osapitest",
-	})
+	}, client.UserUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func runUpdate4(
 	resp, err := c.User.Update(ctx, target, client.UserUpdateInput{
 		Lock: types.Lock("unlocked"),
 		Name: "osapitest",
-	})
+	}, client.UserUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -219,7 +219,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.User.Delete(ctx, target, "osapitest")
+	resp, err := c.User.Delete(ctx, target, "osapitest", client.UserDeleteParams{})
 	if err != nil {
 		return err
 	}

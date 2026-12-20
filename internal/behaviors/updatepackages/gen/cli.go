@@ -20,10 +20,11 @@ var updatesListCmd = &cobra.Command{
 	Long:    "Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit})
 	},
 	Short: "List the packages the index has newer versions of",
 	Use:   "list",
@@ -39,8 +40,9 @@ var updatesUpdateCmd = &cobra.Command{
 	Long:    "Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged. zypper and dnf do not wait for a lock that another process holds: the refresh then fails at once, and says that the package manager is busy.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Refresh the package index",
 	Use:   "update",
@@ -49,9 +51,11 @@ var updatesUpdateCmd = &cobra.Command{
 func init() {
 	updatesListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = updatesListCmd.MarkFlagRequired("target")
+	updatesListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	updatesListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	updatesListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	updatesUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = updatesUpdateCmd.MarkFlagRequired("target")
+	updatesUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	clicommand.AddCommands(Group, updatesListCmd, updatesUpdateCmd)
 }

@@ -186,13 +186,14 @@ It needs the `directory:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                                                                                 | Default |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--group`      | Group that owns the directory; root for a new one, and left as it is when empty                                             |         |
-| `--mode`       | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes (required) |         |
-| `--owner`      | User that owns the directory; root for a new one, and left as it is when empty                                              |         |
-| `--path`       | Absolute path of the directory; the parents that are not there are made with 0755 (required)                                |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                           |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--group`      | Group that owns the directory; root for a new one, and left as it is when empty                                              |         |
+| `--mode`       | Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes (required)  |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--owner`      | User that owns the directory; root for a new one, and left as it is when empty                                               |         |
+| `--path`       | Absolute path of the directory; the parents that are not there are made with 0755 (required)                                 |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

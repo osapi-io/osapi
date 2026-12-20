@@ -41,7 +41,7 @@ func runReboot(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{})
+	resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{}, client.PowerRebootParams{})
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func runReboot2(
 	resp, err := c.Power.Reboot(ctx, target, client.PowerRebootInput{
 		Delay:   300,
 		Message: "maintenance",
-	})
+	}, client.PowerRebootParams{})
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func runShutdown(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{})
+	resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{}, client.PowerShutdownParams{})
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func runShutdown2(
 	resp, err := c.Power.Shutdown(ctx, target, client.PowerShutdownInput{
 		Delay:   300,
 		Message: "maintenance",
-	})
+	}, client.PowerShutdownParams{})
 	if err != nil {
 		return err
 	}

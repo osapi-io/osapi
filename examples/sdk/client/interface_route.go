@@ -75,7 +75,7 @@ func runCreate(
 		Destination: "203.0.113.0/24",
 		Name:        "osapi0",
 		Via:         "198.51.100.1",
-	})
+	}, client.InterfaceRouteCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func runCreate2(
 		Metric:      200,
 		Name:        "osapi0",
 		Via:         "2001:db8::1",
-	})
+	}, client.InterfaceRouteCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -113,7 +113,7 @@ func runUpdate(
 		Metric:      10,
 		Name:        "osapi0",
 		Via:         "198.51.100.2",
-	})
+	}, client.InterfaceRouteUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func runDelete(
 	resp, err := c.InterfaceRoute.Delete(ctx, target, client.InterfaceRouteDeleteInput{
 		Destination: "203.0.113.0/24",
 		Name:        "osapi0",
-	})
+	}, client.InterfaceRouteDeleteParams{})
 	if err != nil {
 		return err
 	}

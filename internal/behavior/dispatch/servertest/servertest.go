@@ -123,6 +123,7 @@ type Job struct {
 	input   any
 	replies []*job.Response
 	err     error
+	noWait  bool
 }
 
 // Query expects a read of op on target with input, answered by replies: one
@@ -154,6 +155,14 @@ func (j *Job) Fails(
 	err error,
 ) *Job {
 	j.err = err
+
+	return j
+}
+
+// NoWait makes the job one that the request sends with no wait: the job
+// client publishes it and collects no answer.
+func (j *Job) NoWait() *Job {
+	j.noWait = true
 
 	return j
 }
@@ -253,6 +262,10 @@ func (h *Harness) Run(
 			rec := h.serve(jobs, request(tc))
 
 			require.Equal(t, tc.WantCode, rec.Code, rec.Body.String())
+			// A 202 names the job that it sent.
+			if rec.Code == http.StatusAccepted {
+				assert.Equal(t, "/api/job/"+jobID, rec.Header().Get("Location"))
+			}
 			if tc.WantBody != "" {
 				assert.JSONEq(t, tc.WantBody, sorted(t, rec.Body.Bytes()))
 			}
@@ -268,6 +281,13 @@ func (j *Job) expect(
 	cat := job.CategoryBehavior
 	input := jobInput(j.input)
 	switch {
+	case j.noWait:
+		jobType := types.JobTypeQuery
+		if j.write {
+			jobType = types.JobTypeModify
+		}
+		jobs.EXPECT().Publish(gomock.Any(), jobType, j.target, cat, j.op, input).
+			Return(jobID, j.err)
 	case job.IsBroadcastTarget(j.target) && j.write:
 		jobs.EXPECT().ModifyBroadcast(gomock.Any(), j.target, cat, j.op, input).
 			Return(jobID, byHost(j.replies), j.err)

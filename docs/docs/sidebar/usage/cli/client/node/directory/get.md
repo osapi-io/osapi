@@ -125,10 +125,11 @@ It needs the `directory:read` permission.
 
 ## Flags
 
-| Flag           | Description                                                       | Default |
-| -------------- | ----------------------------------------------------------------- | ------- |
-| `--path`       | Absolute path of the directory (required)                         |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required) |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--path`       | Absolute path of the directory (required)                                                                                    |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

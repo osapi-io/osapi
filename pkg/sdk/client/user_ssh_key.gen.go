@@ -18,6 +18,11 @@ type UserSSHKeyService struct {
 // UserSSHKeyListParams are the parameters of UserSSHKeyService.List that a
 // request can leave out.
 type UserSSHKeyListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Limit is the limit of the query: the most items for each host; 100 when it
 	// is not set. The zero value leaves it out.
 	Limit int
@@ -46,10 +51,22 @@ func (s *UserSSHKeyService) List(
 	params UserSSHKeyListParams,
 ) (*Response[Collection[UserSshkeyKey]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[UserSshkeyKey]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(name)+"/sshkey", q, nil)
+}
+
+// UserSSHKeyCreateParams are the parameters of UserSSHKeyService.Create that a
+// request can leave out.
+type UserSSHKeyCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // UserSSHKeyCreateInput is the input of UserSSHKeyService.Create. A field of
@@ -78,8 +95,22 @@ func (s *UserSSHKeyService) Create(
 	ctx context.Context,
 	hostname string,
 	input UserSSHKeyCreateInput,
+	params UserSSHKeyCreateParams,
 ) (*Response[Collection[UserSshkeyResult]], error) {
-	return send[Collection[UserSshkeyResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/sshkey", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserSshkeyResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/sshkey", q, input)
+}
+
+// UserSSHKeyDeleteParams are the parameters of UserSSHKeyService.Delete that a
+// request can leave out.
+type UserSSHKeyDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // UserSSHKeyDeleteInput is the input of UserSSHKeyService.Delete. A field of
@@ -109,6 +140,11 @@ func (s *UserSSHKeyService) Delete(
 	ctx context.Context,
 	hostname string,
 	input UserSSHKeyDeleteInput,
+	params UserSSHKeyDeleteParams,
 ) (*Response[Collection[UserSshkeyResult]], error) {
-	return send[Collection[UserSshkeyResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/sshkey", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[UserSshkeyResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/user/"+url.PathEscape(input.Name)+"/sshkey", q, input)
 }

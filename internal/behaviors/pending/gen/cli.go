@@ -20,9 +20,10 @@ var pendingListCmd = &cobra.Command{
 	Long:    "Reads the snapshots in /var/lib/osapi/agent/pending. A change that can cut the host off from osapi, such as a netplan change, stays pending until the controller confirms it. Its rescue rolls it back at rescue_at otherwise. A confirmed or a rolled-back change is not in the list: its job has the final result.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		limit, _ := cmd.Flags().GetInt("limit")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Limit: limit})
 	},
 	Short: "List the changes that wait for the controller's confirm",
 	Use:   "list",
@@ -38,9 +39,10 @@ var pendingGetCmd = &cobra.Command{
 	Long:    "Reads the snapshot of the job's change. rescue lists what the rescue does when no confirm comes before rescue_at, in order: each file that it puts back or removes, then the command that applies the restored config.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		job, _ := cmd.Flags().GetString("job")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Job: job})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Job: job})
 	},
 	Short: "Get a pending change, and what its rescue does",
 	Use:   "get",
@@ -49,9 +51,11 @@ var pendingGetCmd = &cobra.Command{
 func init() {
 	pendingListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingListCmd.MarkFlagRequired("target")
+	pendingListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	pendingListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	pendingGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = pendingGetCmd.MarkFlagRequired("target")
+	pendingGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	pendingGetCmd.Flags().String("job", "", "The job that made the change")
 	_ = pendingGetCmd.MarkFlagRequired("job")
 	clicommand.AddCommands(Group, pendingListCmd, pendingGetCmd)

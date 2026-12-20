@@ -5,7 +5,9 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeGroupParams,
   ErrorResponse,
+  GetNodeGroupByKeyParams,
   GetNodeGroupParams,
   GroupCollectionResponse,
   GroupCreateRequest,
@@ -13,7 +15,9 @@ import type {
   GroupDeleteResponse,
   GroupGetResponse,
   GroupUpdateRequest,
-  GroupUpdateResponse
+  GroupUpdateResponse,
+  PostNodeGroupParams,
+  PutNodeGroupParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -49,6 +53,11 @@ export type getNodeGroupResponse200 = {
   status: 200
 }
 
+export type getNodeGroupResponse202 = {
+  data: GroupCollectionResponse
+  status: 202
+}
+
 export type getNodeGroupResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +88,7 @@ export type getNodeGroupResponse500 = {
   status: 500
 }
 
-export type getNodeGroupResponseSuccess = (getNodeGroupResponse200) & {
+export type getNodeGroupResponseSuccess = (getNodeGroupResponse200 | getNodeGroupResponse202) & {
   headers: Headers;
 };
 export type getNodeGroupResponseError = (getNodeGroupResponse400 | getNodeGroupResponse401 | getNodeGroupResponse403 | getNodeGroupResponse404 | getNodeGroupResponse409 | getNodeGroupResponse500) & {
@@ -126,6 +135,11 @@ export type postNodeGroupResponse200 = {
   status: 200
 }
 
+export type postNodeGroupResponse202 = {
+  data: GroupCreateResponse
+  status: 202
+}
+
 export type postNodeGroupResponse400 = {
   data: ErrorResponse
   status: 400
@@ -156,7 +170,7 @@ export type postNodeGroupResponse500 = {
   status: 500
 }
 
-export type postNodeGroupResponseSuccess = (postNodeGroupResponse200) & {
+export type postNodeGroupResponseSuccess = (postNodeGroupResponse200 | postNodeGroupResponse202) & {
   headers: Headers;
 };
 export type postNodeGroupResponseError = (postNodeGroupResponse400 | postNodeGroupResponse401 | postNodeGroupResponse403 | postNodeGroupResponse404 | postNodeGroupResponse409 | postNodeGroupResponse500) & {
@@ -165,12 +179,20 @@ export type postNodeGroupResponseError = (postNodeGroupResponse400 | postNodeGro
 
 export type postNodeGroupResponse = (postNodeGroupResponseSuccess | postNodeGroupResponseError)
 
-export const getPostNodeGroupUrl = (hostname: string,) => {
+export const getPostNodeGroupUrl = (hostname: string,
+    params?: PostNodeGroupParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/group`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/group?${stringifiedParams}` : `/api/node/${hostname}/group`
 }
 
 /**
@@ -178,9 +200,10 @@ export const getPostNodeGroupUrl = (hostname: string,) => {
  * @summary Add a group
  */
 export const postNodeGroup = async (hostname: string,
-    groupCreateRequest: GroupCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeGroupResponse> => {
+    groupCreateRequest: GroupCreateRequest,
+    params?: PostNodeGroupParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeGroupResponse> => {
 
-  return apiFetch<postNodeGroupResponse>(getPostNodeGroupUrl(hostname),
+  return apiFetch<postNodeGroupResponse>(getPostNodeGroupUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', groupCreateRequest, options?.headers)
@@ -191,6 +214,11 @@ export const postNodeGroup = async (hostname: string,
 export type deleteNodeGroupResponse200 = {
   data: GroupDeleteResponse
   status: 200
+}
+
+export type deleteNodeGroupResponse202 = {
+  data: GroupDeleteResponse
+  status: 202
 }
 
 export type deleteNodeGroupResponse400 = {
@@ -223,7 +251,7 @@ export type deleteNodeGroupResponse500 = {
   status: 500
 }
 
-export type deleteNodeGroupResponseSuccess = (deleteNodeGroupResponse200) & {
+export type deleteNodeGroupResponseSuccess = (deleteNodeGroupResponse200 | deleteNodeGroupResponse202) & {
   headers: Headers;
 };
 export type deleteNodeGroupResponseError = (deleteNodeGroupResponse400 | deleteNodeGroupResponse401 | deleteNodeGroupResponse403 | deleteNodeGroupResponse404 | deleteNodeGroupResponse409 | deleteNodeGroupResponse500) & {
@@ -233,12 +261,20 @@ export type deleteNodeGroupResponseError = (deleteNodeGroupResponse400 | deleteN
 export type deleteNodeGroupResponse = (deleteNodeGroupResponseSuccess | deleteNodeGroupResponseError)
 
 export const getDeleteNodeGroupUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeGroupParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/group/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/group/${name}?${stringifiedParams}` : `/api/node/${hostname}/group/${name}`
 }
 
 /**
@@ -246,9 +282,10 @@ export const getDeleteNodeGroupUrl = (hostname: string,
  * @summary Remove a group
  */
 export const deleteNodeGroup = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeGroupResponse> => {
+    name: string,
+    params?: DeleteNodeGroupParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeGroupResponse> => {
 
-  return apiFetch<deleteNodeGroupResponse>(getDeleteNodeGroupUrl(hostname,name),
+  return apiFetch<deleteNodeGroupResponse>(getDeleteNodeGroupUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -261,6 +298,11 @@ export const deleteNodeGroup = async (hostname: string,
 export type getNodeGroupByKeyResponse200 = {
   data: GroupGetResponse
   status: 200
+}
+
+export type getNodeGroupByKeyResponse202 = {
+  data: GroupGetResponse
+  status: 202
 }
 
 export type getNodeGroupByKeyResponse400 = {
@@ -293,7 +335,7 @@ export type getNodeGroupByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeGroupByKeyResponseSuccess = (getNodeGroupByKeyResponse200) & {
+export type getNodeGroupByKeyResponseSuccess = (getNodeGroupByKeyResponse200 | getNodeGroupByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeGroupByKeyResponseError = (getNodeGroupByKeyResponse400 | getNodeGroupByKeyResponse401 | getNodeGroupByKeyResponse403 | getNodeGroupByKeyResponse404 | getNodeGroupByKeyResponse409 | getNodeGroupByKeyResponse500) & {
@@ -303,12 +345,20 @@ export type getNodeGroupByKeyResponseError = (getNodeGroupByKeyResponse400 | get
 export type getNodeGroupByKeyResponse = (getNodeGroupByKeyResponseSuccess | getNodeGroupByKeyResponseError)
 
 export const getGetNodeGroupByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeGroupByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/group/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/group/${name}?${stringifiedParams}` : `/api/node/${hostname}/group/${name}`
 }
 
 /**
@@ -316,9 +366,10 @@ export const getGetNodeGroupByKeyUrl = (hostname: string,
  * @summary Get one group
  */
 export const getNodeGroupByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeGroupByKeyResponse> => {
+    name: string,
+    params?: GetNodeGroupByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeGroupByKeyResponse> => {
 
-  return apiFetch<getNodeGroupByKeyResponse>(getGetNodeGroupByKeyUrl(hostname,name),
+  return apiFetch<getNodeGroupByKeyResponse>(getGetNodeGroupByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -331,6 +382,11 @@ export const getNodeGroupByKey = async (hostname: string,
 export type putNodeGroupResponse200 = {
   data: GroupUpdateResponse
   status: 200
+}
+
+export type putNodeGroupResponse202 = {
+  data: GroupUpdateResponse
+  status: 202
 }
 
 export type putNodeGroupResponse400 = {
@@ -363,7 +419,7 @@ export type putNodeGroupResponse500 = {
   status: 500
 }
 
-export type putNodeGroupResponseSuccess = (putNodeGroupResponse200) & {
+export type putNodeGroupResponseSuccess = (putNodeGroupResponse200 | putNodeGroupResponse202) & {
   headers: Headers;
 };
 export type putNodeGroupResponseError = (putNodeGroupResponse400 | putNodeGroupResponse401 | putNodeGroupResponse403 | putNodeGroupResponse404 | putNodeGroupResponse409 | putNodeGroupResponse500) & {
@@ -373,12 +429,20 @@ export type putNodeGroupResponseError = (putNodeGroupResponse400 | putNodeGroupR
 export type putNodeGroupResponse = (putNodeGroupResponseSuccess | putNodeGroupResponseError)
 
 export const getPutNodeGroupUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeGroupParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/group/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/group/${name}?${stringifiedParams}` : `/api/node/${hostname}/group/${name}`
 }
 
 /**
@@ -387,9 +451,10 @@ export const getPutNodeGroupUrl = (hostname: string,
  */
 export const putNodeGroup = async (hostname: string,
     name: string,
-    groupUpdateRequest: GroupUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeGroupResponse> => {
+    groupUpdateRequest: GroupUpdateRequest,
+    params?: PutNodeGroupParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeGroupResponse> => {
 
-  return apiFetch<putNodeGroupResponse>(getPutNodeGroupUrl(hostname,name),
+  return apiFetch<putNodeGroupResponse>(getPutNodeGroupUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', groupUpdateRequest, options?.headers)

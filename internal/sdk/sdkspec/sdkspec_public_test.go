@@ -34,8 +34,9 @@ type SDKSpecPublicTestSuite struct {
 	suite.Suite
 }
 
-// TestSpec has the packages, the calls, a section of the types and one of
-// the services, each service with its methods.
+// TestSpec has the packages, the calls with a call that does not wait, a
+// section of the types and one of the services, each service with its
+// methods.
 func (s *SDKSpecPublicTestSuite) TestSpec() {
 	spec := sdkspec.Spec(
 		[]types.TypeSpec{{Name: "Shade", Doc: "Shade is a tone.", Values: []string{"light"}}},
@@ -45,7 +46,10 @@ func (s *SDKSpecPublicTestSuite) TestSpec() {
 	)
 
 	s.Len(spec.Of(sdkspec.KindPackage), 2)
-	s.Len(spec.Of(sdkspec.KindCall), 2)
+	calls := spec.Of(sdkspec.KindCall)
+	s.Require().Len(calls, 4)
+	s.Equal("NoWait: true", calls[2].Name)
+	s.Equal("c.Job.Wait(ctx, id)", calls[3].Name)
 	s.Len(spec.Of("type"), 1)
 	services := spec.Of(sdkspec.KindService)
 	s.Require().Len(services, 1)

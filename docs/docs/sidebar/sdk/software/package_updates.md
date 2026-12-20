@@ -11,10 +11,10 @@ index has for the host.
 
 ## Methods
 
-| Method                                 | Returns                                          | Permission      | Description                                        |
-| -------------------------------------- | ------------------------------------------------ | --------------- | -------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list) | `*Response[Collection[PackageUpdatesAvailable]]` | `package:read`  | List the packages the index has newer versions of. |
-| [`Update(ctx, hostname)`](#update)     | `*Response[Collection[PackageUpdatesResult]]`    | `package:write` | Refresh the package index.                         |
+| Method                                     | Returns                                          | Permission      | Description                                        |
+| ------------------------------------------ | ------------------------------------------------ | --------------- | -------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)     | `*Response[Collection[PackageUpdatesAvailable]]` | `package:read`  | List the packages the index has newer versions of. |
+| [`Update(ctx, hostname, params)`](#update) | `*Response[Collection[PackageUpdatesResult]]`    | `package:write` | Refresh the package index.                         |
 
 ### List
 
@@ -51,6 +51,7 @@ resp, err := c.PackageUpdates.List(ctx, target, client.PackageUpdatesListParams{
 func (s *PackageUpdatesService) Update(
 	ctx context.Context,
 	hostname string,
+	params PackageUpdatesUpdateParams,
 ) (*Response[Collection[PackageUpdatesResult]], error)
 ```
 
@@ -73,7 +74,7 @@ The repositories are unchanged since the last refresh,
 `go run package_updates.go update`:
 
 ```go
-resp, err := c.PackageUpdates.Update(ctx, target)
+resp, err := c.PackageUpdates.Update(ctx, target, client.PackageUpdatesUpdateParams{})
 ```
 
 ## Types

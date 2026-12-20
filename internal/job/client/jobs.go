@@ -24,6 +24,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -274,12 +275,20 @@ func (c *Client) jobStatus(
 		return nil, fmt.Errorf("failed to get response keys: %w", err)
 	}
 
+	// Get response data for this job. A result that does not verify is the
+	// refusal of its host, as the wait records it. A refusal that this read
+	// records is a status event, so the status reads the events again.
+	responses, refusals := c.getJobResponses(
+		ctx, responseKeys, jobID, getStringField(jobData, keySubject))
+	if c.refuseOnce(ctx, jobID, refusals, statusKeys) {
+		statusKeys, err = c.natsClient.KVKeys(ctx, c.jobsBucket, "status."+jobID+".>")
+		if err != nil {
+			return nil, fmt.Errorf("failed to get status events: %w", err)
+		}
+	}
+
 	// Compute current status from events
 	computedStatus := c.computeStatusFromEvents(ctx, statusKeys, jobID)
-
-	// Get response data for this job
-	responses := c.getJobResponses(
-		ctx, responseKeys, jobID, getStringField(jobData, keySubject))
 
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
@@ -483,7 +492,7 @@ func (c *Client) getJobStatusFromKeys(
 	}
 
 	computedStatus := c.computeStatusFromEvents(ctx, allKeys, jobID)
-	responses := c.getJobResponses(ctx, allKeys, jobID, getStringField(jobData, keySubject))
+	responses, _ := c.getJobResponses(ctx, allKeys, jobID, getStringField(jobData, keySubject))
 
 	queuedJob := &job.QueuedJob{
 		ID:          jobID,
@@ -960,18 +969,20 @@ func jobStatusOf(
 // keeps the steps of the pending one, with a step for the confirm or the
 // rollback, so the chain of the job shows that the change was kept or rolled
 // back. A response that does not verify against the stored key of the agent,
-// or that is not of the job, is not reported.
+// or that is not of the job, is not reported. The refusal of each response
+// that the admitted key did not sign is returned.
 func (c *Client) getJobResponses(
 	ctx context.Context,
 	allKeys []string,
 	jobID string,
 	subject string,
-) map[string]job.Response {
+) (map[string]job.Response, []*RefusedError) {
 	type keyed struct {
 		at       int64
 		response job.Response
 	}
 	byHost := make(map[string][]keyed)
+	var refusals []*RefusedError
 
 	responsePrefix := "responses." + jobID + "."
 	for _, key := range allKeys {
@@ -985,6 +996,10 @@ func (c *Client) getJobResponses(
 		}
 
 		response, verifyErr := c.verifyResponse(ctx, jobID, subject, entry.Value())
+		var refusal *RefusedError
+		if errors.As(verifyErr, &refusal) {
+			refusals = append(refusals, refusal)
+		}
 		if verifyErr != nil {
 			continue
 		}
@@ -1012,7 +1027,34 @@ func (c *Client) getJobResponses(
 		responses[hostname] = final
 	}
 
-	return responses
+	return responses, refusals
+}
+
+// refuseOnce records each refusal as the wait does, for a host that has no
+// refused event in statusKeys, and says whether it recorded one.
+func (c *Client) refuseOnce(
+	ctx context.Context,
+	jobID string,
+	refusals []*RefusedError,
+	statusKeys []string,
+) bool {
+	recorded := map[string]bool{}
+	for _, r := range refusals {
+		prefix := fmt.Sprintf("status.%s.%s.%s.",
+			jobID, types.AgentJobStatusRefused, sanitizeKeyForNATS(r.Hostname))
+		if recorded[prefix] ||
+			slices.ContainsFunc(
+				statusKeys,
+				func(k string) bool { return strings.HasPrefix(k, prefix) },
+			) {
+			continue
+		}
+		if _, ok := c.refused(ctx, jobID, r); ok {
+			recorded[prefix] = true
+		}
+	}
+
+	return len(recorded) > 0
 }
 
 // settledSteps are the steps of the final response of a change that went

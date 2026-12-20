@@ -18,6 +18,11 @@ type InterfaceRouteService struct {
 // InterfaceRouteListParams are the parameters of InterfaceRouteService.List
 // that a request can leave out.
 type InterfaceRouteListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Limit is the limit of the query: the most items for each host; 100 when it
 	// is not set. The zero value leaves it out.
 	Limit int
@@ -40,10 +45,22 @@ func (s *InterfaceRouteService) List(
 	params InterfaceRouteListParams,
 ) (*Response[Collection[InterfaceRouteEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[InterfaceRouteEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(name)+"/route", q, nil)
+}
+
+// InterfaceRouteCreateParams are the parameters of
+// InterfaceRouteService.Create that a request can leave out.
+type InterfaceRouteCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceRouteCreateInput is the input of InterfaceRouteService.Create. A
@@ -92,8 +109,22 @@ func (s *InterfaceRouteService) Create(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteCreateInput,
+	params InterfaceRouteCreateParams,
 ) (*Response[Collection[InterfaceRouteResult]], error) {
-	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", q, input)
+}
+
+// InterfaceRouteUpdateParams are the parameters of
+// InterfaceRouteService.Update that a request can leave out.
+type InterfaceRouteUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceRouteUpdateInput is the input of InterfaceRouteService.Update. A
@@ -132,8 +163,22 @@ func (s *InterfaceRouteService) Update(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteUpdateInput,
+	params InterfaceRouteUpdateParams,
 ) (*Response[Collection[InterfaceRouteResult]], error) {
-	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", q, input)
+}
+
+// InterfaceRouteDeleteParams are the parameters of
+// InterfaceRouteService.Delete that a request can leave out.
+type InterfaceRouteDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // InterfaceRouteDeleteInput is the input of InterfaceRouteService.Delete. A
@@ -164,6 +209,11 @@ func (s *InterfaceRouteService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InterfaceRouteDeleteInput,
+	params InterfaceRouteDeleteParams,
 ) (*Response[Collection[InterfaceRouteResult]], error) {
-	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[InterfaceRouteResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/interface/"+url.PathEscape(input.Name)+"/route", q, input)
 }

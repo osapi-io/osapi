@@ -1311,9 +1311,41 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			Return(responseLister, nil)
 	}
 
+	// forgedResponse is a response at responseKey that machine-001 signed
+	// with a key that is not the one the controller admitted.
+	forgedResponse := func(store *jobmocks.MockAgentKeyStore, responseKey string) {
+		signer, _ := newSigner(s.mockCtrl)
+		otherPub, _, err := ed25519.GenerateKey(nil)
+		s.Require().NoError(err)
+		store.EXPECT().
+			LookupAgentKey(gomock.Any(), "machine-001").
+			Return(&client.AgentKey{
+				MachineID: "machine-001", Hostname: "server1", PublicKey: otherPub,
+			}, nil)
+		wrapped, err := client.ExportWrapInSignedEnvelope(
+			signer, "machine-001", []byte(`{"status":"completed","hostname":"server1"}`))
+		s.Require().NoError(err)
+		respEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		respEntry.EXPECT().Value().Return(wrapped)
+		s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", responseKey).Return(respEntry, nil)
+	}
+	// refusedEvent lists the refused event status.<suffix> as the job's
+	// one status event.
+	refusedEvent := func(suffix string) {
+		key := "status." + suffix
+		s.mockNATSClient.EXPECT().
+			KVKeys(gomock.Any(), "jobs", "status."+jobID+".>").
+			Return([]string{key}, nil)
+		entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+		entry.EXPECT().Value().Return([]byte(`{"job_id":"` + jobID + `","event":"refused",` +
+			`"hostname":"server1","timestamp":"2026-01-01T00:00:01Z","data":{"error":"refused"}}`))
+		s.mockNATSClient.EXPECT().KVGet(gomock.Any(), "jobs", key).Return(entry, nil)
+	}
+
 	withAgentKeyStoreEnforcingTests := []struct {
 		name         string
 		setupMocks   func(store *jobmocks.MockAgentKeyStore)
+		wantErr      string
 		validateFunc func(qj *job.QueuedJob)
 	}{
 		{
@@ -1383,6 +1415,63 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 				s.Len(qj.Responses, 0)
 			},
 		},
+		{
+			name: "a response that the admitted key did not sign is the refusal of its host, recorded once",
+			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
+				responseKey := "responses." + jobID + ".server1.12345"
+				setupJobAndKeys(responseKey)
+				forgedResponse(store, responseKey)
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(k any) bool {
+						return strings.HasPrefix(k.(string), "status."+jobID+".refused.server1.")
+					}), gomock.Any()).
+					Return(uint64(1), nil)
+				// The status reads the events again, with the refusal.
+				refusedEvent(jobID + ".refused.server1.100")
+			},
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Require().NotNil(qj)
+				s.Len(qj.Responses, 0)
+				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["server1"].Status)
+			},
+		},
+		{
+			name: "when the events cannot be read again after a refusal, it is an error",
+			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
+				responseKey := "responses." + jobID + ".server1.12345"
+				setupJobAndKeys(responseKey)
+				forgedResponse(store, responseKey)
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "status."+jobID+".>").
+					Return(nil, errors.New("nats: timeout"))
+			},
+			wantErr: "failed to get status events: nats: timeout",
+		},
+		{
+			name: "a refused response of a host that has its refusal is not recorded again",
+			setupMocks: func(store *jobmocks.MockAgentKeyStore) {
+				responseKey := "responses." + jobID + ".server1.12345"
+				jobEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				jobEntry.EXPECT().Value().Return([]byte(`{"id":"` + jobID +
+					`","created":"2026-01-01T00:00:00Z","subject":"jobs.query.host.machine_001",` +
+					`"operation":{"type":"node.hostname.get"}}`))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs."+jobID).
+					Return(jobEntry, nil)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "jobs", "responses."+jobID+".>").
+					Return([]string{responseKey}, nil)
+				forgedResponse(store, responseKey)
+				refusedEvent(jobID + ".refused.server1.100")
+			},
+			validateFunc: func(qj *job.QueuedJob) {
+				s.Require().NotNil(qj)
+				s.Equal(types.AgentJobStatusRefused, qj.AgentStates["server1"].Status)
+			},
+		},
 	}
 
 	for _, tt := range withAgentKeyStoreEnforcingTests {
@@ -1400,6 +1489,11 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			c.SetAgentKeyStore(store)
 
 			qj, err := c.GetJobStatus(s.ctx, jobID)
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+
+				return
+			}
 			s.NoError(err)
 			tt.validateFunc(qj)
 		})

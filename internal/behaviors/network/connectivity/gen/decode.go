@@ -19,6 +19,9 @@ func decodePing(
 	if msg, ok := server.Param(c, "hostname", &in.Hostname); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "no_wait", &in.NoWait); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Valid(c, in); !ok {
 		return in, msg, false
 	}

@@ -11,13 +11,13 @@ host.
 
 ## Methods
 
-| Method                                    | Returns                                  | Permission        | Description                                         |
-| ----------------------------------------- | ---------------------------------------- | ----------------- | --------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | List the network interfaces of the host.            |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | Get a network interface of the host.                |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Configure a network interface.                      |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Change the config osapi has of a network interface. |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Drop the config osapi has of a network interface.   |
+| Method                                            | Returns                                  | Permission        | Description                                         |
+| ------------------------------------------------- | ---------------------------------------- | ----------------- | --------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | List the network interfaces of the host.            |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[InterfaceEntry]]`  | `interface:read`  | Get a network interface of the host.                |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Configure a network interface.                      |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Change the config osapi has of a network interface. |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[InterfaceResult]]` | `interface:write` | Drop the config osapi has of a network interface.   |
 
 ### List
 
@@ -53,6 +53,7 @@ func (s *InterfaceService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params InterfaceGetParams,
 ) (*Response[Collection[InterfaceEntry]], error)
 ```
 
@@ -68,7 +69,7 @@ The examples of the method's definition:
 An interface with a DHCP address, `go run interface.go get`:
 
 ```go
-resp, err := c.Interface.Get(ctx, target, "eth0")
+resp, err := c.Interface.Get(ctx, target, "eth0", client.InterfaceGetParams{})
 ```
 
 ### Create
@@ -78,6 +79,7 @@ func (s *InterfaceService) Create(
 	ctx context.Context,
 	hostname string,
 	input InterfaceCreateInput,
+	params InterfaceCreateParams,
 ) (*Response[Collection[InterfaceResult]], error)
 ```
 
@@ -113,7 +115,7 @@ resp, err := c.Interface.Create(ctx, target, client.InterfaceCreateInput{
 	Addresses: []string{"198.51.100.5/24"},
 	Name:      "osapi0",
 	Type:      types.InterfaceType("dummy"),
-})
+}, client.InterfaceCreateParams{})
 ```
 
 Each setting, `go run interface.go create-2`:
@@ -126,7 +128,7 @@ resp, err := c.Interface.Create(ctx, target, client.InterfaceCreateInput{
 	MTU:        9000,
 	Name:       "osapi0",
 	Type:       types.InterfaceType("dummy"),
-})
+}, client.InterfaceCreateParams{})
 ```
 
 An interface the host has, `go run interface.go create-3`:
@@ -136,7 +138,7 @@ resp, err := c.Interface.Create(ctx, target, client.InterfaceCreateInput{
 	DHCP4:     true,
 	Name:      "eth1",
 	Wakeonlan: true,
-})
+}, client.InterfaceCreateParams{})
 ```
 
 ### Update
@@ -146,6 +148,7 @@ func (s *InterfaceService) Update(
 	ctx context.Context,
 	hostname string,
 	input InterfaceUpdateInput,
+	params InterfaceUpdateParams,
 ) (*Response[Collection[InterfaceResult]], error)
 ```
 
@@ -170,7 +173,7 @@ resp, err := c.Interface.Update(ctx, target, client.InterfaceUpdateInput{
 	DHCP4: true,
 	Name:  "osapi0",
 	Type:  types.InterfaceType("dummy"),
-})
+}, client.InterfaceUpdateParams{})
 ```
 
 Change the address of an interface, in its profile of NetworkManager,
@@ -181,7 +184,7 @@ resp, err := c.Interface.Update(ctx, target, client.InterfaceUpdateInput{
 	Addresses: []string{"198.51.100.6/24"},
 	Name:      "osapi0",
 	Type:      types.InterfaceType("dummy"),
-})
+}, client.InterfaceUpdateParams{})
 ```
 
 ### Delete
@@ -191,6 +194,7 @@ func (s *InterfaceService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InterfaceDeleteInput,
+	params InterfaceDeleteParams,
 ) (*Response[Collection[InterfaceResult]], error)
 ```
 
@@ -211,7 +215,7 @@ The examples of the method's definition:
 A dummy interface osapi configures, `go run interface.go delete`:
 
 ```go
-resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"})
+resp, err := c.Interface.Delete(ctx, target, client.InterfaceDeleteInput{Name: "osapi0"}, client.InterfaceDeleteParams{})
 ```
 
 ## Types

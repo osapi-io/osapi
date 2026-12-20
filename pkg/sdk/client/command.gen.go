@@ -6,11 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // CommandService calls the API's Command group: run a command on target hosts.
 type CommandService struct {
 	client *Client
+}
+
+// CommandExecParams are the parameters of CommandService.Exec that a request
+// can leave out.
+type CommandExecParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // CommandExecInput is the input of CommandService.Exec. A field of the path
@@ -49,8 +59,22 @@ func (s *CommandService) Exec(
 	ctx context.Context,
 	hostname string,
 	input CommandExecInput,
+	params CommandExecParams,
 ) (*Response[Collection[CommandResult]], error) {
-	return send[Collection[CommandResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/command/exec", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CommandResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/command/exec", q, input)
+}
+
+// CommandShellParams are the parameters of CommandService.Shell that a request
+// can leave out.
+type CommandShellParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // CommandShellInput is the input of CommandService.Shell. A field of the path
@@ -83,6 +107,11 @@ func (s *CommandService) Shell(
 	ctx context.Context,
 	hostname string,
 	input CommandShellInput,
+	params CommandShellParams,
 ) (*Response[Collection[CommandResult]], error) {
-	return send[Collection[CommandResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/command/shell", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[CommandResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/command/shell", q, input)
 }

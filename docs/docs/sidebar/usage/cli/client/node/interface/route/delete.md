@@ -224,6 +224,7 @@ It needs the `interface:write` permission.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `--destination`  | The destination of the route, in CIDR notation, such as 203.0.113.0/24 (required)                                                     |         |
 | `--name`         | The interface, such as eth0, or a fact such as @fact.interface.primary (required)                                                     |         |
+| `--no-wait`      | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host          |         |
 | `--rescue-after` | How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty |         |
 | `-T, --target`   | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                                     |         |
 

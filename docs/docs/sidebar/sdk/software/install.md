@@ -10,11 +10,11 @@ title: Install
 
 ## Methods
 
-| Method                                           | Returns                                | Permission      | Description                         |
-| ------------------------------------------------ | -------------------------------------- | --------------- | ----------------------------------- |
-| [`Get(ctx, hostname, components, params)`](#get) | `*Response[Collection[InstallResult]]` | `install:read`  | Show what the install would change. |
-| [`Update(ctx, hostname, input)`](#update)        | `*Response[Collection[InstallResult]]` | `install:write` | Install osapi on the host.          |
-| [`Delete(ctx, hostname, input)`](#delete)        | `*Response[Collection[InstallResult]]` | `install:write` | Remove osapi from the host.         |
+| Method                                            | Returns                                | Permission      | Description                         |
+| ------------------------------------------------- | -------------------------------------- | --------------- | ----------------------------------- |
+| [`Get(ctx, hostname, components, params)`](#get)  | `*Response[Collection[InstallResult]]` | `install:read`  | Show what the install would change. |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[InstallResult]]` | `install:write` | Install osapi on the host.          |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[InstallResult]]` | `install:write` | Remove osapi from the host.         |
 
 ### Get
 
@@ -57,6 +57,7 @@ func (s *InstallService) Update(
 	ctx context.Context,
 	hostname string,
 	input InstallUpdateInput,
+	params InstallUpdateParams,
 ) (*Response[Collection[InstallResult]], error)
 ```
 
@@ -114,7 +115,7 @@ resp, err := c.Install.Update(ctx, target, client.InstallUpdateInput{
 	Labels:     map[string]string{"group": "web"},
 	Object:     "osapi-1.1.0",
 	SHA256:     "282721ce79a6517f6c85b31c7b3bbdbaab1122e21c2fb82f562333838d6756c9",
-})
+}, client.InstallUpdateParams{})
 ```
 
 ### Delete
@@ -124,6 +125,7 @@ func (s *InstallService) Delete(
 	ctx context.Context,
 	hostname string,
 	input InstallDeleteInput,
+	params InstallDeleteParams,
 ) (*Response[Collection[InstallResult]], error)
 ```
 
@@ -153,7 +155,7 @@ Remove a NATS server that the host does not have, `go run install.go delete`:
 resp, err := c.Install.Delete(ctx, target, client.InstallDeleteInput{
 	Components: []client.Part{client.Part("nats")},
 	Purge:      true,
-})
+}, client.InstallDeleteParams{})
 ```
 
 ## Types

@@ -74,7 +74,7 @@ func runCreate(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Name:   "app",
 		Object: "app.service",
-	})
+	}, client.ServiceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func runCreate2(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\n",
 		Name:    "app",
-	})
+	}, client.ServiceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ func runCreate3(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Content: "[Unit]\nDescription=Example app socket\n\n[Socket]\nListenStream=/run/osapi-app.sock\n\n[Install]\nWantedBy=sockets.target\n",
 		Name:    "app.socket",
-	})
+	}, client.ServiceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func runCreate4(
 	resp, err := c.Service.Create(ctx, target, client.ServiceCreateInput{
 		Content: "[Unit]\nDescription=Example app timer\n\n[Timer]\nOnCalendar=daily\n\n[Install]\nWantedBy=timers.target\n",
 		Name:    "app.timer",
-	})
+	}, client.ServiceCreateParams{})
 	if err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func runGet(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Get(ctx, target, "ssh")
+	resp, err := c.Service.Get(ctx, target, "ssh", client.ServiceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ func runGet2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Get(ctx, target, "ssh.service")
+	resp, err := c.Service.Get(ctx, target, "ssh.service", client.ServiceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -167,7 +167,7 @@ func runGet3(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Get(ctx, target, "app")
+	resp, err := c.Service.Get(ctx, target, "app", client.ServiceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func runGet4(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Get(ctx, target, "osapi-app")
+	resp, err := c.Service.Get(ctx, target, "osapi-app", client.ServiceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -195,7 +195,7 @@ func runGet5(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Get(ctx, target, "ssh.socket")
+	resp, err := c.Service.Get(ctx, target, "ssh.socket", client.ServiceGetParams{})
 	if err != nil {
 		return err
 	}
@@ -212,7 +212,7 @@ func runUpdate(
 	resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
 		Name:   "app",
 		Object: "app-v2.service",
-	})
+	}, client.ServiceUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -229,7 +229,7 @@ func runUpdate2(
 	resp, err := c.Service.Update(ctx, target, client.ServiceUpdateInput{
 		Content: "[Unit]\nDescription=Example app\n\n[Service]\nExecStart=/bin/sleep infinity\n\n[Install]\nWantedBy=multi-user.target\nRestart=always\n",
 		Name:    "app",
-	})
+	}, client.ServiceUpdateParams{})
 	if err != nil {
 		return err
 	}
@@ -243,7 +243,7 @@ func runDelete(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Delete(ctx, target, "app")
+	resp, err := c.Service.Delete(ctx, target, "app", client.ServiceDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func runDelete2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Delete(ctx, target, "agent")
+	resp, err := c.Service.Delete(ctx, target, "agent", client.ServiceDeleteParams{})
 	if err != nil {
 		return err
 	}
@@ -271,7 +271,7 @@ func runDisable(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Disable(ctx, target, "app")
+	resp, err := c.Service.Disable(ctx, target, "app", client.ServiceDisableParams{})
 	if err != nil {
 		return err
 	}
@@ -285,7 +285,7 @@ func runEnable(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Enable(ctx, target, "app")
+	resp, err := c.Service.Enable(ctx, target, "app", client.ServiceEnableParams{})
 	if err != nil {
 		return err
 	}
@@ -299,7 +299,7 @@ func runEnable2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Enable(ctx, target, "static")
+	resp, err := c.Service.Enable(ctx, target, "static", client.ServiceEnableParams{})
 	if err != nil {
 		return err
 	}
@@ -313,7 +313,7 @@ func runRestart(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Restart(ctx, target, "app")
+	resp, err := c.Service.Restart(ctx, target, "app", client.ServiceRestartParams{})
 	if err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func runStart(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Start(ctx, target, "app")
+	resp, err := c.Service.Start(ctx, target, "app", client.ServiceStartParams{})
 	if err != nil {
 		return err
 	}
@@ -341,7 +341,7 @@ func runStop(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Service.Stop(ctx, target, "app")
+	resp, err := c.Service.Stop(ctx, target, "app", client.ServiceStopParams{})
 	if err != nil {
 		return err
 	}

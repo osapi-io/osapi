@@ -21,9 +21,10 @@ var fileGetCmd = &cobra.Command{
 	Long:    "Compares the file on the host with the record that osapi keeps of what it deployed: in-sync when they agree, drifted when something changed the file, missing when no file is at the path, and unmanaged when a file is there that osapi did not deploy or undeployed. A deployed path that is a directory is refused.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		path, _ := cmd.Flags().GetString("path")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Path: path})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Path: path})
 	},
 	Short: "Show whether a deployed file holds what osapi wrote",
 	Use:   "get",
@@ -39,6 +40,7 @@ var fileUpdateCmd = &cobra.Command{
 	Long:    "Writes the object, or the content of the input, at the path with its mode and ownership, and keeps a record of it. Content reads no object, so a host with no object store deploys it. A template object, or content_type template, is rendered first with .Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it was read. A path of osapi is refused: its binary, its units of systemd, and each path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. A mode with a setuid, setgid or sticky bit is refused. A file that holds the content, mode and owner already, from the same object, does not change and reports changed: false. osapi client file stale list compares the object now with that SHA-256, so it shows the deployments whose object changed since.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		objectName, _ := cmd.Flags().GetString("object-name")
 		content, _ := cmd.Flags().GetString("content")
 		path, _ := cmd.Flags().GetString("path")
@@ -48,7 +50,7 @@ var fileUpdateCmd = &cobra.Command{
 		contentType, _ := cmd.Flags().GetString("content-type")
 		vars, _ := cmd.Flags().GetStringToString("vars")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Body: FileUpdateRequest{ObjectName: objectName, Content: content, Path: path, Mode: mode, Owner: owner, Group: group, ContentType: types.ContentType(contentType), Vars: vars}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Body: FileUpdateRequest{ObjectName: objectName, Content: content, Path: path, Mode: mode, Owner: owner, Group: group, ContentType: types.ContentType(contentType), Vars: vars}})
 	},
 	Short: "Deploy an object of the object store, or content, to a path",
 	Use:   "update",
@@ -64,9 +66,10 @@ var fileDeleteCmd = &cobra.Command{
 	Long:    "Removes the file and keeps its record, marked undeployed, so status reports missing. A path that osapi did not deploy, or deleted already, does not change and reports changed: false. A path of osapi is refused, as update refuses it. The object stays in the object store.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		path, _ := cmd.Flags().GetString("path")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Body: FileDeleteRequest{Path: path}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Body: FileDeleteRequest{Path: path}})
 	},
 	Short: "Remove a file that osapi deployed",
 	Use:   "delete",
@@ -75,10 +78,12 @@ var fileDeleteCmd = &cobra.Command{
 func init() {
 	fileGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = fileGetCmd.MarkFlagRequired("target")
+	fileGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	fileGetCmd.Flags().String("path", "", "Absolute path of the file on the host")
 	_ = fileGetCmd.MarkFlagRequired("path")
 	fileUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = fileUpdateCmd.MarkFlagRequired("target")
+	fileUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	fileUpdateCmd.Flags().String("object-name", "", "The object of the object store, from osapi client file list; give it or content")
 	fileUpdateCmd.Flags().String("content", "", "The whole content of the file, at most 1 MiB, in place of an object; give it or object_name")
 	fileUpdateCmd.Flags().String("path", "", "Absolute path of the file on the host")
@@ -90,6 +95,7 @@ func init() {
 	fileUpdateCmd.Flags().StringToString("vars", nil, "The vars of a template, as key=value; a key or a value has no line breaks")
 	fileDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = fileDeleteCmd.MarkFlagRequired("target")
+	fileDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	fileDeleteCmd.Flags().String("path", "", "Absolute path of the file on the host")
 	_ = fileDeleteCmd.MarkFlagRequired("path")
 	clicommand.AddCommands(Group, fileGetCmd, fileUpdateCmd, fileDeleteCmd)

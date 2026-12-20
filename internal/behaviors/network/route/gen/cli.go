@@ -20,10 +20,11 @@ var routeListCmd = &cobra.Command{
 	Long:    "Reads the routes of the main table that go out of the interface, with ip route. proto says where a route came from, such as dhcp, kernel or static. An interface with no routes has none; one the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		limit, _ := cmd.Flags().GetInt("limit")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit, Name: name})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Limit: limit, Name: name})
 	},
 	Short: "List the routes of an interface",
 	Use:   "list",
@@ -39,13 +40,14 @@ var routeCreateCmd = &cobra.Command{
 	Long:    "Adds the route to the interface's netplan file, such as /etc/netplan/osapi-osapi0-routes.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. A route osapi already has, the same, does not change; one to the same destination by another gateway or metric is refused: update changes it. A default route is refused: the interface behavior sets the gateway. A gateway that is in no network of the interface is refused, because the host adds no route through it: give the interface an address in that network first. An interface the host does not have is not found. An interface that a match defines, such as cloud-init's all for en*, is refused, because the route would go on each interface the match takes. On the families with NetworkManager, the route goes in the profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, as an item of ipv4.routes or ipv6.routes. In a container it reports skipped.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		destination, _ := cmd.Flags().GetString("destination")
 		via, _ := cmd.Flags().GetString("via")
 		metric, _ := cmd.Flags().GetInt("metric")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Name: name, Body: InterfaceRouteCreateRequest{Destination: destination, Via: via, Metric: metric, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceRouteCreateRequest{Destination: destination, Via: via, Metric: metric, RescueAfter: rescueAfter}})
 	},
 	Short: "Add a static route to an interface",
 	Use:   "create",
@@ -61,13 +63,14 @@ var routeUpdateCmd = &cobra.Command{
 	Long:    "Writes the route over the one osapi has to the same destination, in the netplan file or in the profile of NetworkManager of the interface, and applies it. A destination osapi has no route to is not found: create adds it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		destination, _ := cmd.Flags().GetString("destination")
 		via, _ := cmd.Flags().GetString("via")
 		metric, _ := cmd.Flags().GetInt("metric")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Name: name, Body: InterfaceRouteUpdateRequest{Destination: destination, Via: via, Metric: metric, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceRouteUpdateRequest{Destination: destination, Via: via, Metric: metric, RescueAfter: rescueAfter}})
 	},
 	Short: "Change the gateway or the metric of a route",
 	Use:   "update",
@@ -83,11 +86,12 @@ var routeDeleteCmd = &cobra.Command{
 	Long:    "Drops the route from the interface's netplan file, or from its profile of NetworkManager, and applies what is left; the last route removes the netplan file. A route osapi does not have does not change.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		destination, _ := cmd.Flags().GetString("destination")
 		rescueAfter, _ := cmd.Flags().GetString("rescue-after")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name, Body: InterfaceRouteDeleteRequest{Destination: destination, RescueAfter: rescueAfter}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: InterfaceRouteDeleteRequest{Destination: destination, RescueAfter: rescueAfter}})
 	},
 	Short: "Drop a route that osapi wrote",
 	Use:   "delete",
@@ -96,11 +100,13 @@ var routeDeleteCmd = &cobra.Command{
 func init() {
 	routeListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = routeListCmd.MarkFlagRequired("target")
+	routeListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	routeListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	routeListCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = routeListCmd.MarkFlagRequired("name")
 	routeCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = routeCreateCmd.MarkFlagRequired("target")
+	routeCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	routeCreateCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = routeCreateCmd.MarkFlagRequired("name")
 	routeCreateCmd.Flags().String("destination", "", "Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route")
@@ -111,6 +117,7 @@ func init() {
 	routeCreateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
 	routeUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = routeUpdateCmd.MarkFlagRequired("target")
+	routeUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	routeUpdateCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = routeUpdateCmd.MarkFlagRequired("name")
 	routeUpdateCmd.Flags().String("destination", "", "Where the route goes, in CIDR notation, such as 203.0.113.0/24; not a default route")
@@ -121,6 +128,7 @@ func init() {
 	routeUpdateCmd.Flags().String("rescue-after", "", "How long the change stays pending before the rescue rolls it back, from 15s to 10m, such as 2m; agent.pending.rescue_after when empty")
 	routeDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = routeDeleteCmd.MarkFlagRequired("target")
+	routeDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	routeDeleteCmd.Flags().String("name", "", "The interface, such as eth0, or a fact such as @fact.interface.primary")
 	_ = routeDeleteCmd.MarkFlagRequired("name")
 	routeDeleteCmd.Flags().String("destination", "", "The destination of the route, in CIDR notation, such as 203.0.113.0/24")

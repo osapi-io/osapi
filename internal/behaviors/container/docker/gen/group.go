@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -18,6 +19,7 @@ import (
 // ListRequest is the request of docker list: its target and its input.
 type ListRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string               `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int                  `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 	State    types.ContainerState `doc:"Only the containers in this state: running, stopped or all, the default" in:"query" json:"state,omitempty" validate:"omitempty,enum"`
@@ -54,12 +56,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (DockerCollectionResponse, error) {
-	return dispatch.Run[DockerCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, docker.Behavior, "list", in.Hostname, docker.ListInput{State: in.State})
+	return dispatch.Run[DockerCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, docker.Behavior, "list", in.Hostname, in.NoWait, docker.ListInput{State: in.State})
 }
 
 // GetRequest is the request of docker get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -75,12 +78,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (DockerGetResponse, error) {
-	return dispatch.Run[DockerGetResponse](ctx, d, docker.Behavior, "get", in.Hostname, docker.GetInput{Name: in.Name})
+	return dispatch.Run[DockerGetResponse](ctx, d, docker.Behavior, "get", in.Hostname, in.NoWait, docker.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of docker create: its target and its input.
 type CreateRequest struct {
 	Hostname string              `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     DockerCreateRequest `in:"body" validate:"required"`
 }
 
@@ -119,12 +123,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (DockerCreateResponse, error) {
-	return dispatch.Run[DockerCreateResponse](ctx, d, docker.Behavior, "create", in.Hostname, docker.CreateInput{Name: in.Body.Name, Image: in.Body.Image, HostName: in.Body.HostName, DNS: in.Body.DNS, Command: in.Body.Command, Env: in.Body.Env, Ports: in.Body.Ports, Volumes: in.Body.Volumes, AutoStart: in.Body.AutoStart})
+	return dispatch.Run[DockerCreateResponse](ctx, d, docker.Behavior, "create", in.Hostname, in.NoWait, docker.CreateInput{Name: in.Body.Name, Image: in.Body.Image, HostName: in.Body.HostName, DNS: in.Body.DNS, Command: in.Body.Command, Env: in.Body.Env, Ports: in.Body.Ports, Volumes: in.Body.Volumes, AutoStart: in.Body.AutoStart})
 }
 
 // DeleteRequest is the request of docker delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -140,12 +145,13 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (DockerDeleteResponse, error) {
-	return dispatch.Run[DockerDeleteResponse](ctx, d, docker.Behavior, "delete", in.Hostname, docker.DeleteInput{Name: in.Name})
+	return dispatch.Run[DockerDeleteResponse](ctx, d, docker.Behavior, "delete", in.Hostname, in.NoWait, docker.DeleteInput{Name: in.Name})
 }
 
 // StartRequest is the request of docker start: its target and its input.
 type StartRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 }
 
@@ -161,12 +167,13 @@ func HandleStart(
 	d dispatch.Deps,
 	in StartRequest,
 ) (DockerStartResponse, error) {
-	return dispatch.Run[DockerStartResponse](ctx, d, docker.Behavior, "start", in.Hostname, docker.StartInput{Name: in.Name})
+	return dispatch.Run[DockerStartResponse](ctx, d, docker.Behavior, "start", in.Hostname, in.NoWait, docker.StartInput{Name: in.Name})
 }
 
 // StopRequest is the request of docker stop: its target and its input.
 type StopRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string            `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 	Body     DockerStopRequest `in:"body" validate:"required"`
 }
@@ -188,12 +195,13 @@ func HandleStop(
 	d dispatch.Deps,
 	in StopRequest,
 ) (DockerStopResponse, error) {
-	return dispatch.Run[DockerStopResponse](ctx, d, docker.Behavior, "stop", in.Hostname, docker.StopInput{Name: in.Name, Timeout: in.Body.Timeout})
+	return dispatch.Run[DockerStopResponse](ctx, d, docker.Behavior, "stop", in.Hostname, in.NoWait, docker.StopInput{Name: in.Name, Timeout: in.Body.Timeout})
 }
 
 // ExecRequest is the request of docker exec: its target and its input.
 type ExecRequest struct {
 	Hostname string            `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool              `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string            `doc:"The container's name or ID" in:"path" json:"name" param:"DockerName" validate:"required,container_id,max=255"`
 	Body     DockerExecRequest `in:"body" validate:"required"`
 }
@@ -228,7 +236,7 @@ func HandleExec(
 	d dispatch.Deps,
 	in ExecRequest,
 ) (DockerExecResponse, error) {
-	return dispatch.Run[DockerExecResponse](ctx, d, docker.Behavior, "exec", in.Hostname, docker.ExecInput{Name: in.Name, Command: in.Body.Command, Env: in.Body.Env, WorkingDir: in.Body.WorkingDir})
+	return dispatch.Run[DockerExecResponse](ctx, d, docker.Behavior, "exec", in.Hostname, in.NoWait, docker.ExecInput{Name: in.Name, Command: in.Body.Command, Env: in.Body.Env, WorkingDir: in.Body.WorkingDir})
 }
 
 // Group is docker as an endpoint group, which its spec comes from.
@@ -247,6 +255,7 @@ var Group = endpoint.Define(
 		Describe("List the containers of the host").
 		Permission("docker:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads each container as root, in the read step containers, through gohai's docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.").
 		Example("--target web-01", "A host with a container").
 		Example("--target web-01 --state stopped", "Only the stopped ones").
@@ -258,6 +267,7 @@ var Group = endpoint.Define(
 		Describe("Get one container").
 		Permission("docker:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads one container by its name, its ID or the start of its ID. A container that the host does not have is not found.").
 		Example("--target web-01 --name osapitest", "A container").
 		Result("A container, on one host:\n\n```ansi\n$ osapi client node docker get --target web-01 --name osapitest\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mID                                                                \x1b[0m\x1b[38;2;10;143;176mNAME       \x1b[0m\x1b[38;2;10;143;176mIMAGE        \x1b[0m\x1b[38;2;10;143;176mSTATE    \x1b[0m\x1b[38;2;10;143;176mSUMMARY       \x1b[0m\x1b[38;2;10;143;176mCREATED              \x1b[0m\x1b[38;2;10;143;176mHEALTH  \x1b[0m\x1b[38;2;10;143;176mPORTS                 \x1b[0m\x1b[38;2;10;143;176mMOUNTS              \x1b[0m\x1b[38;2;10;143;176mNETWORKS                              \x1b[0m\x1b[38;2;10;143;176mENV NAMES\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7\x1b[0m  \x1b[1mosapitest\x1b[0m  alpine:3.20  \x1b[38;2;103;234;147mrunning\x1b[0m  Up 2 minutes  \x1b[38;2;138;138;138m2026-11-22 10:00:00\x1b[0m          0.0.0.0:8080->80/tcp  /srv/data:/data:ro  bridge 198.51.100.2 via 198.51.100.1  PATH, APP_TOKEN\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node docker get --target _all --name osapitest\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mID                                                                \x1b[0m\x1b[38;2;10;143;176mNAME       \x1b[0m\x1b[38;2;10;143;176mIMAGE        \x1b[0m\x1b[38;2;10;143;176mSTATE    \x1b[0m\x1b[38;2;10;143;176mSUMMARY       \x1b[0m\x1b[38;2;10;143;176mCREATED              \x1b[0m\x1b[38;2;10;143;176mHEALTH  \x1b[0m\x1b[38;2;10;143;176mPORTS                 \x1b[0m\x1b[38;2;10;143;176mMOUNTS              \x1b[0m\x1b[38;2;10;143;176mNETWORKS                              \x1b[0m\x1b[38;2;10;143;176mENV NAMES\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7\x1b[0m  \x1b[1mosapitest\x1b[0m  alpine:3.20  \x1b[38;2;103;234;147mrunning\x1b[0m  Up 2 minutes  \x1b[38;2;138;138;138m2026-11-22 10:00:00\x1b[0m          0.0.0.0:8080->80/tcp  /srv/data:/data:ro  bridge 198.51.100.2 via 198.51.100.1  PATH, APP_TOKEN\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[38;2;138;138;138m3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7\x1b[0m  \x1b[1mosapitest\x1b[0m  alpine:3.20  \x1b[38;2;103;234;147mrunning\x1b[0m  Up 2 minutes  \x1b[38;2;138;138;138m2026-11-22 10:00:00\x1b[0m          0.0.0.0:8080->80/tcp  /srv/data:/data:ro  bridge 198.51.100.2 via 198.51.100.1  PATH, APP_TOKEN\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"created\": \"2026-11-22T10:00:00Z\",\n      \"env_names\": [\n        \"PATH\",\n        \"APP_TOKEN\"\n      ],\n      \"hostname\": \"web-01\",\n      \"id\": \"3f4e8a1b2c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7\",\n      \"image\": \"alpine:3.20\",\n      \"mounts\": [\n        \"/srv/data:/data:ro\"\n      ],\n      \"name\": \"osapitest\",\n      \"networks\": [\n        \"bridge 198.51.100.2 via 198.51.100.1\"\n      ],\n      \"ports\": [\n        \"0.0.0.0:8080-\\u003e80/tcp\"\n      ],\n      \"state\": \"running\",\n      \"status\": \"ok\",\n      \"summary\": \"Up 2 minutes\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with |\n| --- | --- | --- |\n| A container that the host does not have | `--name nothere` | not found |\n| A name that is an option | `--name -f` | container_id |\n| A name longer than 255 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max |").
@@ -268,6 +278,7 @@ var Group = endpoint.Define(
 		Describe("Create a container").
 		Permission("docker:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. A host whose enabled list does not name command refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker's standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.").
 		Example("--target web-01 --name osapitest --image alpine:3.20 --command sleep --command 300", "Create a container").
 		Example("--target web-01 --name osapitest --image alpine:3.20 --command sleep --command 300", "A container that the host has").
@@ -279,6 +290,7 @@ var Group = endpoint.Define(
 		Describe("Remove a container").
 		Permission("docker:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Runs docker rm -f, which also removes a container that runs: a delete leaves no container of the name. A container that the host does not have reports changed: false.").
 		Example("--target web-01 --name osapitest", "Remove a container").
 		Example("--target web-01 --name osapitest", "A container that the host does not have").
@@ -290,6 +302,7 @@ var Group = endpoint.Define(
 		Describe("Start a container").
 		Permission("docker:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("start").
 		Explain("Runs docker start. A container that runs already reports changed: false, and one that the host does not have is not found.").
 		Example("--target web-01 --name osapitest", "Start a container").
@@ -302,6 +315,7 @@ var Group = endpoint.Define(
 		Describe("Stop a container").
 		Permission("docker:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("stop").
 		Explain("Runs docker stop, which waits timeout seconds before docker kills the container, or docker's default of 10 when it is 0. A container that does not run reports changed: false.").
 		Example("--target web-01 --name osapitest --timeout 1", "Stop a container").
@@ -314,6 +328,7 @@ var Group = endpoint.Define(
 		Describe("Run a command in a container").
 		Permission("docker:exec").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("exec").
 		Explain("Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. A host whose enabled list does not name command (osapi agent privileged enable --name command) refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].").
 		Example("--target web-01 --name osapitest --command echo --command hello", "Run a command").

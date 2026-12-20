@@ -20,10 +20,11 @@ var sshkeyListCmd = &cobra.Command{
 	Long:    "Reads ~/.ssh/authorized_keys of the user, and gives the type, the SHA256 fingerprint, the comment and the options of each key, with the value of a command= or an environment= option removed. Root reads the file of a user whose home is in /home, such as /home/osapitest, in the privileged step keys, which gives only the public keys, so a file that only the user can read has its keys here. The step refuses root and each user with uid 0. For each other user, the agent reads the file through gohai, not as root, so a file that only the user can read has no keys there, and each key it reads carries a warning that says so. A user with no file has no keys. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		limit, _ := cmd.Flags().GetInt("limit")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Limit: limit, Name: name})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Limit: limit, Name: name})
 	},
 	Short: "List the authorized SSH keys of a user",
 	Use:   "list",
@@ -39,10 +40,11 @@ var sshkeyCreateCmd = &cobra.Command{
 	Long:    "Root adds the key line to the end of ~/.ssh/authorized_keys of the user, in the privileged step add, and makes the directory and the file if they are missing, with modes 700 and 600, owned by the user. A key that the file has already, by its fingerprint, does not change it. A line with no public key is refused. A user that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		key, _ := cmd.Flags().GetString("key")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Name: name, Body: UserSshkeyCreateRequest{Key: key}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: UserSshkeyCreateRequest{Key: key}})
 	},
 	Short: "Add an authorized SSH key to a user",
 	Use:   "create",
@@ -58,10 +60,11 @@ var sshkeyDeleteCmd = &cobra.Command{
 	Long:    "Root removes each line of the key with the fingerprint, in the privileged step remove, from ~/.ssh/authorized_keys of the user, and keeps the other lines as they are. A key that the file does not have, a user with no file, or a user that the host does not have, changes nothing. The step writes only the file of a user in /home: a user outside it, such as a system user, with no such key changes nothing, and one with the key is an error. The file that it writes is owned by the user again, so that sshd reads it.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		fingerprint, _ := cmd.Flags().GetString("fingerprint")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name, Body: UserSshkeyDeleteRequest{Fingerprint: fingerprint}})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: UserSshkeyDeleteRequest{Fingerprint: fingerprint}})
 	},
 	Short: "Remove an authorized SSH key of a user",
 	Use:   "delete",
@@ -70,17 +73,20 @@ var sshkeyDeleteCmd = &cobra.Command{
 func init() {
 	sshkeyListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sshkeyListCmd.MarkFlagRequired("target")
+	sshkeyListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sshkeyListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	sshkeyListCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyListCmd.MarkFlagRequired("name")
 	sshkeyCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sshkeyCreateCmd.MarkFlagRequired("target")
+	sshkeyCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sshkeyCreateCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyCreateCmd.MarkFlagRequired("name")
 	sshkeyCreateCmd.Flags().String("key", "", "The public key line, such as ssh-ed25519 AAAA... alice@laptop, with options before it if any")
 	_ = sshkeyCreateCmd.MarkFlagRequired("key")
 	sshkeyDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = sshkeyDeleteCmd.MarkFlagRequired("target")
+	sshkeyDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	sshkeyDeleteCmd.Flags().String("name", "", "The user, such as alice")
 	_ = sshkeyDeleteCmd.MarkFlagRequired("name")
 	sshkeyDeleteCmd.Flags().String("fingerprint", "", "The SHA256 fingerprint of the key, as list shows it")

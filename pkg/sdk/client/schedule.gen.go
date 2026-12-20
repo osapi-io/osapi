@@ -20,6 +20,11 @@ type ScheduleService struct {
 // ScheduleListParams are the parameters of ScheduleService.List that a request
 // can leave out.
 type ScheduleListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -44,6 +49,9 @@ func (s *ScheduleService) List(
 	params ScheduleListParams,
 ) (*Response[Collection[ScheduleEntry]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -51,6 +59,15 @@ func (s *ScheduleService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[ScheduleEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/schedule", q, nil)
+}
+
+// ScheduleCreateParams are the parameters of ScheduleService.Create that a
+// request can leave out.
+type ScheduleCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ScheduleCreateInput is the input of ScheduleService.Create. A field of the
@@ -104,8 +121,22 @@ func (s *ScheduleService) Create(
 	ctx context.Context,
 	hostname string,
 	input ScheduleCreateInput,
+	params ScheduleCreateParams,
 ) (*Response[Collection[ScheduleResult]], error) {
-	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/schedule", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/schedule", q, input)
+}
+
+// ScheduleGetParams are the parameters of ScheduleService.Get that a request
+// can leave out.
+type ScheduleGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeScheduleByKey: get one schedule that osapi
@@ -120,8 +151,22 @@ func (s *ScheduleService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ScheduleGetParams,
 ) (*Response[Collection[ScheduleEntry]], error) {
-	return send[Collection[ScheduleEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ScheduleEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(name), q, nil)
+}
+
+// ScheduleUpdateParams are the parameters of ScheduleService.Update that a
+// request can leave out.
+type ScheduleUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // ScheduleUpdateInput is the input of ScheduleService.Update. A field of the
@@ -163,8 +208,22 @@ func (s *ScheduleService) Update(
 	ctx context.Context,
 	hostname string,
 	input ScheduleUpdateInput,
+	params ScheduleUpdateParams,
 ) (*Response[Collection[ScheduleResult]], error) {
-	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(input.Name), nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(input.Name), q, input)
+}
+
+// ScheduleDeleteParams are the parameters of ScheduleService.Delete that a
+// request can leave out.
+type ScheduleDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodeSchedule: remove a schedule that osapi
@@ -181,6 +240,11 @@ func (s *ScheduleService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ScheduleDeleteParams,
 ) (*Response[Collection[ScheduleResult]], error) {
-	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[ScheduleResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/schedule/"+url.PathEscape(name), q, nil)
 }

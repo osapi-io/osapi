@@ -294,11 +294,14 @@ func (s *ContractPublicTestSuite) TestConventions() {
 		for code, r := range responses {
 			switch {
 			case code == "202":
-				s.Failf(
-					"async",
-					"%s: 202 is for work that is not done when the answer goes; each operation answers when it is done",
-					where,
-				)
+				headers, _ := r.(map[string]any)["headers"].(map[string]any)
+				if _, located := headers["Location"]; !node || !located {
+					s.Failf(
+						"async",
+						"%s: a 202 is a request of a node that does not wait, and its Location names the job",
+						where,
+					)
+				}
 			case code == "201":
 				headers, _ := r.(map[string]any)["headers"].(map[string]any)
 				s.Containsf(

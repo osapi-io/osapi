@@ -69,6 +69,27 @@ Refer to [CLI Reference](../../usage/cli/client/job/job.mdx) for usage and
 examples, or the [API Reference](/gen/api/job-management-api-job-operations) for
 the REST endpoints.
 
+## A request that does not wait
+
+The controller waits for the answer of each host, and the response has the
+result. Thus a slow host holds the request until `controller.api.job_timeout`. A
+request of a behavior can ask the controller to not wait:
+
+- The API: add `no_wait=true` to the query. The API answers 202 with the job ID
+  and no rows. The `Location` header names the job, such as
+  `/api/job/550e8400-e29b-41d4-a716-446655440000`.
+- The CLI: add `--no-wait`. The command prints the job ID.
+- The SDK: set `NoWait: true` in the params of the method, such as
+  `client.HostnameGetParams{NoWait: true}`. `c.Job.Wait(ctx, id)` reads the job
+  until it is final.
+
+Read the result with `osapi client job get --id <id>`. The job stays `submitted`
+or `processing` until the host answers. No host gets a `timeout` row.
+
+The target is one host: `_any`, a hostname, or `_all` or a label of one host.
+The API refuses `no_wait` with a 400 when the target is more hosts, because the
+job does not keep the hosts that a broadcast expects.
+
 ## When the job store is full
 
 `nats.kv.max_bytes` limits the job bucket, 512 MiB by default. When a new job

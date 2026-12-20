@@ -11,11 +11,11 @@ group and mode.
 
 ## Methods
 
-| Method                                    | Returns                                  | Permission        | Description                                             |
-| ----------------------------------------- | ---------------------------------------- | ----------------- | ------------------------------------------------------- |
-| [`Get(ctx, hostname, path)`](#get)        | `*Response[Collection[DirectoryEntry]]`  | `directory:read`  | Show a directory, with its mode, owner and group.       |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[DirectoryResult]]` | `directory:write` | Make a directory, or give it its mode, owner and group. |
-| [`Delete(ctx, hostname, input)`](#delete) | `*Response[Collection[DirectoryResult]]` | `directory:write` | Remove a directory.                                     |
+| Method                                            | Returns                                  | Permission        | Description                                             |
+| ------------------------------------------------- | ---------------------------------------- | ----------------- | ------------------------------------------------------- |
+| [`Get(ctx, hostname, path, params)`](#get)        | `*Response[Collection[DirectoryEntry]]`  | `directory:read`  | Show a directory, with its mode, owner and group.       |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[DirectoryResult]]` | `directory:write` | Make a directory, or give it its mode, owner and group. |
+| [`Delete(ctx, hostname, input, params)`](#delete) | `*Response[Collection[DirectoryResult]]` | `directory:write` | Remove a directory.                                     |
 
 ### Get
 
@@ -24,6 +24,7 @@ func (s *DirectoryService) Get(
 	ctx context.Context,
 	hostname string,
 	path string,
+	params DirectoryGetParams,
 ) (*Response[Collection[DirectoryEntry]], error)
 ```
 
@@ -41,7 +42,7 @@ The examples of the method's definition:
 A directory, `go run directory.go get`:
 
 ```go
-resp, err := c.Directory.Get(ctx, target, "/var/lib/osapi-directory-example")
+resp, err := c.Directory.Get(ctx, target, "/var/lib/osapi-directory-example", client.DirectoryGetParams{})
 ```
 
 ### Update
@@ -51,6 +52,7 @@ func (s *DirectoryService) Update(
 	ctx context.Context,
 	hostname string,
 	input DirectoryUpdateInput,
+	params DirectoryUpdateParams,
 ) (*Response[Collection[DirectoryResult]], error)
 ```
 
@@ -80,7 +82,7 @@ resp, err := c.Directory.Update(ctx, target, client.DirectoryUpdateInput{
 	Mode:  "2750",
 	Owner: "root",
 	Path:  "/var/lib/osapi-directory-example",
-})
+}, client.DirectoryUpdateParams{})
 ```
 
 A new mode, `go run directory.go update-2`:
@@ -89,7 +91,7 @@ A new mode, `go run directory.go update-2`:
 resp, err := c.Directory.Update(ctx, target, client.DirectoryUpdateInput{
 	Mode: "0700",
 	Path: "/var/lib/osapi-directory-example",
-})
+}, client.DirectoryUpdateParams{})
 ```
 
 ### Delete
@@ -99,6 +101,7 @@ func (s *DirectoryService) Delete(
 	ctx context.Context,
 	hostname string,
 	input DirectoryDeleteInput,
+	params DirectoryDeleteParams,
 ) (*Response[Collection[DirectoryResult]], error)
 ```
 
@@ -123,7 +126,7 @@ The examples of the method's definition:
 Remove an empty directory, `go run directory.go delete`:
 
 ```go
-resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{Path: "/var/lib/osapi-directory-example"})
+resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{Path: "/var/lib/osapi-directory-example"}, client.DirectoryDeleteParams{})
 ```
 
 Remove a directory and what it holds, `go run directory.go delete-2`:
@@ -132,7 +135,7 @@ Remove a directory and what it holds, `go run directory.go delete-2`:
 resp, err := c.Directory.Delete(ctx, target, client.DirectoryDeleteInput{
 	Path:      "/var/lib/osapi-directory-example",
 	Recursive: true,
-})
+}, client.DirectoryDeleteParams{})
 ```
 
 ## Types

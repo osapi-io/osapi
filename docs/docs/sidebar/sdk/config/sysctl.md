@@ -11,13 +11,13 @@ files and applied.
 
 ## Methods
 
-| Method                                    | Returns                                       | Permission     | Description                                                           |
-| ----------------------------------------- | --------------------------------------------- | -------------- | --------------------------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[SysctlEntry]]`          | `sysctl:read`  | List the kernel's parameters and which osapi manages.                 |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Manage a kernel parameter and apply it.                               |
-| [`Get(ctx, hostname, key)`](#get)         | `*Response[Collection[SysctlEntry]]`          | `sysctl:read`  | Get a kernel parameter's current value, and whether osapi manages it. |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Set a kernel parameter, manage it, and apply it.                      |
-| [`Delete(ctx, hostname, key)`](#delete)   | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Stop the management of a kernel parameter.                            |
+| Method                                            | Returns                                       | Permission     | Description                                                           |
+| ------------------------------------------------- | --------------------------------------------- | -------------- | --------------------------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[SysctlEntry]]`          | `sysctl:read`  | List the kernel's parameters and which osapi manages.                 |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Manage a kernel parameter and apply it.                               |
+| [`Get(ctx, hostname, key, params)`](#get)         | `*Response[Collection[SysctlEntry]]`          | `sysctl:read`  | Get a kernel parameter's current value, and whether osapi manages it. |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Set a kernel parameter, manage it, and apply it.                      |
+| [`Delete(ctx, hostname, key, params)`](#delete)   | `*Response[Collection[SysctlMutationResult]]` | `sysctl:write` | Stop the management of a kernel parameter.                            |
 
 ### List
 
@@ -55,6 +55,7 @@ func (s *SysctlService) Create(
 	ctx context.Context,
 	hostname string,
 	input SysctlCreateInput,
+	params SysctlCreateParams,
 ) (*Response[Collection[SysctlMutationResult]], error)
 ```
 
@@ -84,7 +85,7 @@ Turn on IP forwarding, `go run sysctl.go create`:
 resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
 	Key:   "net.ipv4.ip_forward",
 	Value: "1",
-})
+}, client.SysctlCreateParams{})
 ```
 
 A network parameter that can cut the host off, with allow_disruptive,
@@ -95,7 +96,7 @@ resp, err := c.Sysctl.Create(ctx, target, client.SysctlCreateInput{
 	AllowDisruptive: true,
 	Key:             "net.ipv6.conf.all.forwarding",
 	Value:           "1",
-})
+}, client.SysctlCreateParams{})
 ```
 
 ### Get
@@ -105,6 +106,7 @@ func (s *SysctlService) Get(
 	ctx context.Context,
 	hostname string,
 	key string,
+	params SysctlGetParams,
 ) (*Response[Collection[SysctlEntry]], error)
 ```
 
@@ -118,20 +120,20 @@ The examples of the method's definition:
 A parameter osapi manages, `go run sysctl.go get`:
 
 ```go
-resp, err := c.Sysctl.Get(ctx, target, "vm.swappiness")
+resp, err := c.Sysctl.Get(ctx, target, "vm.swappiness", client.SysctlGetParams{})
 ```
 
 A value of several fields, `go run sysctl.go get-2`:
 
 ```go
-resp, err := c.Sysctl.Get(ctx, target, "net.ipv4.ping_group_range")
+resp, err := c.Sysctl.Get(ctx, target, "net.ipv4.ping_group_range", client.SysctlGetParams{})
 ```
 
 A managed parameter the kernel does not have right now,
 `go run sysctl.go get-3`:
 
 ```go
-resp, err := c.Sysctl.Get(ctx, target, "net.bridge.bridge-nf-call-iptables")
+resp, err := c.Sysctl.Get(ctx, target, "net.bridge.bridge-nf-call-iptables", client.SysctlGetParams{})
 ```
 
 ### Update
@@ -141,6 +143,7 @@ func (s *SysctlService) Update(
 	ctx context.Context,
 	hostname string,
 	input SysctlUpdateInput,
+	params SysctlUpdateParams,
 ) (*Response[Collection[SysctlMutationResult]], error)
 ```
 
@@ -162,7 +165,7 @@ Lower swappiness, `go run sysctl.go update`:
 resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
 	Key:   "vm.swappiness",
 	Value: "10",
-})
+}, client.SysctlUpdateParams{})
 ```
 
 A network parameter that can cut the host off, with allow_disruptive,
@@ -173,7 +176,7 @@ resp, err := c.Sysctl.Update(ctx, target, client.SysctlUpdateInput{
 	AllowDisruptive: true,
 	Key:             "net.ipv4.conf.all.rp_filter",
 	Value:           "2",
-})
+}, client.SysctlUpdateParams{})
 ```
 
 ### Delete
@@ -183,6 +186,7 @@ func (s *SysctlService) Delete(
 	ctx context.Context,
 	hostname string,
 	key string,
+	params SysctlDeleteParams,
 ) (*Response[Collection[SysctlMutationResult]], error)
 ```
 
@@ -203,7 +207,7 @@ The examples of the method's definition:
 Remove a parameter, `go run sysctl.go delete`:
 
 ```go
-resp, err := c.Sysctl.Delete(ctx, target, "vm.swappiness")
+resp, err := c.Sysctl.Delete(ctx, target, "vm.swappiness", client.SysctlDeleteParams{})
 ```
 
 ## Types

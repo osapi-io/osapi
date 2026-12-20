@@ -240,7 +240,7 @@ func (s *RequestPublicTestSuite) TestSend() {
 					`"results":[{"hostname":"web-01","status":"ok","servers":["1.1.1.1"]}]}`))
 			},
 			call: func(c *client.Client) (any, error) {
-				return c.DNS.Get(s.ctx, "web-01", "eth 0")
+				return c.DNS.Get(s.ctx, "web-01", "eth 0", client.DNSGetParams{})
 			},
 			validateFunc: func(got any, err error, seen *http.Request, body string) {
 				s.Require().NoError(err)
@@ -269,7 +269,7 @@ func (s *RequestPublicTestSuite) TestSend() {
 				return c.DNS.Update(s.ctx, "_all", client.DNSUpdateInput{
 					InterfaceName: "eth0",
 					Servers:       []string{"9.9.9.9"},
-				})
+				}, client.DNSUpdateParams{})
 			},
 			validateFunc: func(_ any, err error, seen *http.Request, body string) {
 				s.Require().NoError(err)
@@ -298,7 +298,7 @@ func (s *RequestPublicTestSuite) TestSend() {
 				_, _ = w.Write([]byte(`{"job_id":7}`))
 			},
 			call: func(c *client.Client) (any, error) {
-				return c.DNS.Get(s.ctx, "web-01", "eth0")
+				return c.DNS.Get(s.ctx, "web-01", "eth0", client.DNSGetParams{})
 			},
 			validateFunc: func(_ any, err error, _ *http.Request, _ string) {
 				s.ErrorContains(err, "GET /api/node/web-01/dns/eth0: decode response")
@@ -311,7 +311,7 @@ func (s *RequestPublicTestSuite) TestSend() {
 				_, _ = w.Write([]byte(`{"error":"no interface eth9","reason":"not_found"}`))
 			},
 			call: func(c *client.Client) (any, error) {
-				return c.DNS.Get(s.ctx, "web-01", "eth9")
+				return c.DNS.Get(s.ctx, "web-01", "eth9", client.DNSGetParams{})
 			},
 			validateFunc: func(_ any, err error, _ *http.Request, _ string) {
 				var notFound *client.NotFoundError

@@ -10,9 +10,9 @@ title: Memory
 
 ## Methods
 
-| Method                       | Returns                              | Permission    | Description                       |
-| ---------------------------- | ------------------------------------ | ------------- | --------------------------------- |
-| [`Get(ctx, hostname)`](#get) | `*Response[Collection[MemoryEntry]]` | `memory:read` | Get the memory usage of the host. |
+| Method                               | Returns                              | Permission    | Description                       |
+| ------------------------------------ | ------------------------------------ | ------------- | --------------------------------- |
+| [`Get(ctx, hostname, params)`](#get) | `*Response[Collection[MemoryEntry]]` | `memory:read` | Get the memory usage of the host. |
 
 ### Get
 
@@ -20,6 +20,7 @@ title: Memory
 func (s *MemoryService) Get(
 	ctx context.Context,
 	hostname string,
+	params MemoryGetParams,
 ) (*Response[Collection[MemoryEntry]], error)
 ```
 
@@ -36,7 +37,7 @@ The examples of the method's definition:
 A host with 8 GiB, 2 GiB of it free, `go run memory.go get`:
 
 ```go
-resp, err := c.Memory.Get(ctx, target)
+resp, err := c.Memory.Get(ctx, target, client.MemoryGetParams{})
 ```
 
 ## Types

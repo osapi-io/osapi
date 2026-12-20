@@ -5,8 +5,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeSysctlParams,
   ErrorResponse,
+  GetNodeSysctlByKeyParams,
   GetNodeSysctlParams,
+  PostNodeSysctlParams,
+  PutNodeSysctlParams,
   SysctlCollectionResponse,
   SysctlCreateRequest,
   SysctlCreateResponse,
@@ -49,6 +53,11 @@ export type getNodeSysctlResponse200 = {
   status: 200
 }
 
+export type getNodeSysctlResponse202 = {
+  data: SysctlCollectionResponse
+  status: 202
+}
+
 export type getNodeSysctlResponse400 = {
   data: ErrorResponse
   status: 400
@@ -79,7 +88,7 @@ export type getNodeSysctlResponse500 = {
   status: 500
 }
 
-export type getNodeSysctlResponseSuccess = (getNodeSysctlResponse200) & {
+export type getNodeSysctlResponseSuccess = (getNodeSysctlResponse200 | getNodeSysctlResponse202) & {
   headers: Headers;
 };
 export type getNodeSysctlResponseError = (getNodeSysctlResponse400 | getNodeSysctlResponse401 | getNodeSysctlResponse403 | getNodeSysctlResponse404 | getNodeSysctlResponse409 | getNodeSysctlResponse500) & {
@@ -126,6 +135,11 @@ export type postNodeSysctlResponse200 = {
   status: 200
 }
 
+export type postNodeSysctlResponse202 = {
+  data: SysctlCreateResponse
+  status: 202
+}
+
 export type postNodeSysctlResponse400 = {
   data: ErrorResponse
   status: 400
@@ -156,7 +170,7 @@ export type postNodeSysctlResponse500 = {
   status: 500
 }
 
-export type postNodeSysctlResponseSuccess = (postNodeSysctlResponse200) & {
+export type postNodeSysctlResponseSuccess = (postNodeSysctlResponse200 | postNodeSysctlResponse202) & {
   headers: Headers;
 };
 export type postNodeSysctlResponseError = (postNodeSysctlResponse400 | postNodeSysctlResponse401 | postNodeSysctlResponse403 | postNodeSysctlResponse404 | postNodeSysctlResponse409 | postNodeSysctlResponse500) & {
@@ -165,12 +179,20 @@ export type postNodeSysctlResponseError = (postNodeSysctlResponse400 | postNodeS
 
 export type postNodeSysctlResponse = (postNodeSysctlResponseSuccess | postNodeSysctlResponseError)
 
-export const getPostNodeSysctlUrl = (hostname: string,) => {
+export const getPostNodeSysctlUrl = (hostname: string,
+    params?: PostNodeSysctlParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/sysctl`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/sysctl?${stringifiedParams}` : `/api/node/${hostname}/sysctl`
 }
 
 /**
@@ -178,9 +200,10 @@ export const getPostNodeSysctlUrl = (hostname: string,) => {
  * @summary Manage a kernel parameter and apply it
  */
 export const postNodeSysctl = async (hostname: string,
-    sysctlCreateRequest: SysctlCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeSysctlResponse> => {
+    sysctlCreateRequest: SysctlCreateRequest,
+    params?: PostNodeSysctlParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeSysctlResponse> => {
 
-  return apiFetch<postNodeSysctlResponse>(getPostNodeSysctlUrl(hostname),
+  return apiFetch<postNodeSysctlResponse>(getPostNodeSysctlUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', sysctlCreateRequest, options?.headers)
@@ -191,6 +214,11 @@ export const postNodeSysctl = async (hostname: string,
 export type deleteNodeSysctlResponse200 = {
   data: SysctlDeleteResponse
   status: 200
+}
+
+export type deleteNodeSysctlResponse202 = {
+  data: SysctlDeleteResponse
+  status: 202
 }
 
 export type deleteNodeSysctlResponse400 = {
@@ -223,7 +251,7 @@ export type deleteNodeSysctlResponse500 = {
   status: 500
 }
 
-export type deleteNodeSysctlResponseSuccess = (deleteNodeSysctlResponse200) & {
+export type deleteNodeSysctlResponseSuccess = (deleteNodeSysctlResponse200 | deleteNodeSysctlResponse202) & {
   headers: Headers;
 };
 export type deleteNodeSysctlResponseError = (deleteNodeSysctlResponse400 | deleteNodeSysctlResponse401 | deleteNodeSysctlResponse403 | deleteNodeSysctlResponse404 | deleteNodeSysctlResponse409 | deleteNodeSysctlResponse500) & {
@@ -233,12 +261,20 @@ export type deleteNodeSysctlResponseError = (deleteNodeSysctlResponse400 | delet
 export type deleteNodeSysctlResponse = (deleteNodeSysctlResponseSuccess | deleteNodeSysctlResponseError)
 
 export const getDeleteNodeSysctlUrl = (hostname: string,
-    key: string,) => {
+    key: string,
+    params?: DeleteNodeSysctlParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/sysctl/${key}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/sysctl/${key}?${stringifiedParams}` : `/api/node/${hostname}/sysctl/${key}`
 }
 
 /**
@@ -246,9 +282,10 @@ export const getDeleteNodeSysctlUrl = (hostname: string,
  * @summary Stop the management of a kernel parameter
  */
 export const deleteNodeSysctl = async (hostname: string,
-    key: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeSysctlResponse> => {
+    key: string,
+    params?: DeleteNodeSysctlParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeSysctlResponse> => {
 
-  return apiFetch<deleteNodeSysctlResponse>(getDeleteNodeSysctlUrl(hostname,key),
+  return apiFetch<deleteNodeSysctlResponse>(getDeleteNodeSysctlUrl(hostname,key,params),
   {
     ...options,
     method: 'DELETE'
@@ -261,6 +298,11 @@ export const deleteNodeSysctl = async (hostname: string,
 export type getNodeSysctlByKeyResponse200 = {
   data: SysctlGetResponse
   status: 200
+}
+
+export type getNodeSysctlByKeyResponse202 = {
+  data: SysctlGetResponse
+  status: 202
 }
 
 export type getNodeSysctlByKeyResponse400 = {
@@ -293,7 +335,7 @@ export type getNodeSysctlByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeSysctlByKeyResponseSuccess = (getNodeSysctlByKeyResponse200) & {
+export type getNodeSysctlByKeyResponseSuccess = (getNodeSysctlByKeyResponse200 | getNodeSysctlByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeSysctlByKeyResponseError = (getNodeSysctlByKeyResponse400 | getNodeSysctlByKeyResponse401 | getNodeSysctlByKeyResponse403 | getNodeSysctlByKeyResponse404 | getNodeSysctlByKeyResponse409 | getNodeSysctlByKeyResponse500) & {
@@ -303,21 +345,30 @@ export type getNodeSysctlByKeyResponseError = (getNodeSysctlByKeyResponse400 | g
 export type getNodeSysctlByKeyResponse = (getNodeSysctlByKeyResponseSuccess | getNodeSysctlByKeyResponseError)
 
 export const getGetNodeSysctlByKeyUrl = (hostname: string,
-    key: string,) => {
+    key: string,
+    params?: GetNodeSysctlByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/sysctl/${key}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/sysctl/${key}?${stringifiedParams}` : `/api/node/${hostname}/sysctl/${key}`
 }
 
 /**
  * @summary Get a kernel parameter's current value, and whether osapi manages it
  */
 export const getNodeSysctlByKey = async (hostname: string,
-    key: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeSysctlByKeyResponse> => {
+    key: string,
+    params?: GetNodeSysctlByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeSysctlByKeyResponse> => {
 
-  return apiFetch<getNodeSysctlByKeyResponse>(getGetNodeSysctlByKeyUrl(hostname,key),
+  return apiFetch<getNodeSysctlByKeyResponse>(getGetNodeSysctlByKeyUrl(hostname,key,params),
   {
     ...options,
     method: 'GET'
@@ -330,6 +381,11 @@ export const getNodeSysctlByKey = async (hostname: string,
 export type putNodeSysctlResponse200 = {
   data: SysctlUpdateResponse
   status: 200
+}
+
+export type putNodeSysctlResponse202 = {
+  data: SysctlUpdateResponse
+  status: 202
 }
 
 export type putNodeSysctlResponse400 = {
@@ -362,7 +418,7 @@ export type putNodeSysctlResponse500 = {
   status: 500
 }
 
-export type putNodeSysctlResponseSuccess = (putNodeSysctlResponse200) & {
+export type putNodeSysctlResponseSuccess = (putNodeSysctlResponse200 | putNodeSysctlResponse202) & {
   headers: Headers;
 };
 export type putNodeSysctlResponseError = (putNodeSysctlResponse400 | putNodeSysctlResponse401 | putNodeSysctlResponse403 | putNodeSysctlResponse404 | putNodeSysctlResponse409 | putNodeSysctlResponse500) & {
@@ -372,12 +428,20 @@ export type putNodeSysctlResponseError = (putNodeSysctlResponse400 | putNodeSysc
 export type putNodeSysctlResponse = (putNodeSysctlResponseSuccess | putNodeSysctlResponseError)
 
 export const getPutNodeSysctlUrl = (hostname: string,
-    key: string,) => {
+    key: string,
+    params?: PutNodeSysctlParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/sysctl/${key}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/sysctl/${key}?${stringifiedParams}` : `/api/node/${hostname}/sysctl/${key}`
 }
 
 /**
@@ -386,9 +450,10 @@ export const getPutNodeSysctlUrl = (hostname: string,
  */
 export const putNodeSysctl = async (hostname: string,
     key: string,
-    sysctlUpdateRequest: SysctlUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeSysctlResponse> => {
+    sysctlUpdateRequest: SysctlUpdateRequest,
+    params?: PutNodeSysctlParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeSysctlResponse> => {
 
-  return apiFetch<putNodeSysctlResponse>(getPutNodeSysctlUrl(hostname,key),
+  return apiFetch<putNodeSysctlResponse>(getPutNodeSysctlUrl(hostname,key,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', sysctlUpdateRequest, options?.headers)

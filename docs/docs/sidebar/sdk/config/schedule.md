@@ -11,13 +11,13 @@ times of a calendar.
 
 ## Methods
 
-| Method                                    | Returns                                 | Permission       | Description                                  |
-| ----------------------------------------- | --------------------------------------- | ---------------- | -------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the schedules that osapi deployed.      |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule.                           |
-| [`Get(ctx, hostname, name)`](#get)        | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | Get one schedule that osapi deployed.        |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule that osapi deployed again. |
-| [`Delete(ctx, hostname, name)`](#delete)  | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Remove a schedule that osapi deployed.       |
+| Method                                            | Returns                                 | Permission       | Description                                  |
+| ------------------------------------------------- | --------------------------------------- | ---------------- | -------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)            | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | List the schedules that osapi deployed.      |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule.                           |
+| [`Get(ctx, hostname, name, params)`](#get)        | `*Response[Collection[ScheduleEntry]]`  | `schedule:read`  | Get one schedule that osapi deployed.        |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Deploy a schedule that osapi deployed again. |
+| [`Delete(ctx, hostname, name, params)`](#delete)  | `*Response[Collection[ScheduleResult]]` | `schedule:write` | Remove a schedule that osapi deployed.       |
 
 ### List
 
@@ -53,6 +53,7 @@ func (s *ScheduleService) Create(
 	ctx context.Context,
 	hostname string,
 	input ScheduleCreateInput,
+	params ScheduleCreateParams,
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
@@ -85,7 +86,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Name:     "osapitest",
 	Object:   "osapitest.cmd",
 	Schedule: "*-*-* 02:00:00",
-})
+}, client.ScheduleCreateParams{})
 ```
 
 A schedule with a user, `go run schedule.go create-2`:
@@ -96,7 +97,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Object:   "osapitest.cmd",
 	Schedule: "*-*-* 02:00:00",
 	User:     "nobody",
-})
+}, client.ScheduleCreateParams{})
 ```
 
 A calendar with a time zone, `go run schedule.go create-3`:
@@ -106,7 +107,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Name:     "osapitest",
 	Object:   "osapitest.cmd",
 	Schedule: "Mon..Fri 08:00 America/Los_Angeles",
-})
+}, client.ScheduleCreateParams{})
 ```
 
 A command with % and $, which systemd runs as they are,
@@ -117,7 +118,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Name:     "osapitest",
 	Object:   "osapitest.date",
 	Schedule: "*-*-* 02:00:00",
-})
+}, client.ScheduleCreateParams{})
 ```
 
 A template, rendered with its vars, `go run schedule.go create-5`:
@@ -129,7 +130,7 @@ resp, err := c.Schedule.Create(ctx, target, client.ScheduleCreateInput{
 	Object:      "osapitest.tmpl",
 	Schedule:    "*-*-* 02:00:00",
 	Vars:        map[string]string{"target": "/srv"},
-})
+}, client.ScheduleCreateParams{})
 ```
 
 ### Get
@@ -139,6 +140,7 @@ func (s *ScheduleService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ScheduleGetParams,
 ) (*Response[Collection[ScheduleEntry]], error)
 ```
 
@@ -155,7 +157,7 @@ The examples of the method's definition:
 A schedule that osapi deployed, `go run schedule.go get`:
 
 ```go
-resp, err := c.Schedule.Get(ctx, target, "osapitest")
+resp, err := c.Schedule.Get(ctx, target, "osapitest", client.ScheduleGetParams{})
 ```
 
 ### Update
@@ -165,6 +167,7 @@ func (s *ScheduleService) Update(
 	ctx context.Context,
 	hostname string,
 	input ScheduleUpdateInput,
+	params ScheduleUpdateParams,
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
@@ -186,7 +189,7 @@ A new object, `go run schedule.go update`:
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:   "osapitest",
 	Object: "osapitest-v2.cmd",
-})
+}, client.ScheduleUpdateParams{})
 ```
 
 A new calendar, with the same object, `go run schedule.go update-2`:
@@ -195,7 +198,7 @@ A new calendar, with the same object, `go run schedule.go update-2`:
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:     "osapitest",
 	Schedule: "Mon..Fri 08:00",
-})
+}, client.ScheduleUpdateParams{})
 ```
 
 A new user, `go run schedule.go update-3`:
@@ -204,7 +207,7 @@ A new user, `go run schedule.go update-3`:
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name: "osapitest",
 	User: "nobody",
-})
+}, client.ScheduleUpdateParams{})
 ```
 
 A schedule that has the content, `go run schedule.go update-4`:
@@ -213,7 +216,7 @@ A schedule that has the content, `go run schedule.go update-4`:
 resp, err := c.Schedule.Update(ctx, target, client.ScheduleUpdateInput{
 	Name:   "osapitest",
 	Object: "osapitest.cmd",
-})
+}, client.ScheduleUpdateParams{})
 ```
 
 ### Delete
@@ -223,6 +226,7 @@ func (s *ScheduleService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params ScheduleDeleteParams,
 ) (*Response[Collection[ScheduleResult]], error)
 ```
 
@@ -241,7 +245,7 @@ The examples of the method's definition:
 Remove a schedule, `go run schedule.go delete`:
 
 ```go
-resp, err := c.Schedule.Delete(ctx, target, "osapitest")
+resp, err := c.Schedule.Delete(ctx, target, "osapitest", client.ScheduleDeleteParams{})
 ```
 
 ## Types

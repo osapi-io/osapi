@@ -6,6 +6,8 @@
  */
 
 export type GetNodeDirectoryParams = {
+  /** It needs a target of one host, not _all or a label of more hosts. */
+  no_wait?: boolean;
   /**
    * It is absolute and clean: no . or .. part, no // and no / at its end.
    * @pattern ^/

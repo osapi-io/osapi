@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodePendingByKeyParams,
   GetNodePendingParams,
   PendingCollectionResponse,
   PendingGetResponse
@@ -16,6 +17,11 @@ import { apiFetch } from '../../fetch';
 export type getNodePendingResponse200 = {
   data: PendingCollectionResponse
   status: 200
+}
+
+export type getNodePendingResponse202 = {
+  data: PendingCollectionResponse
+  status: 202
 }
 
 export type getNodePendingResponse400 = {
@@ -48,7 +54,7 @@ export type getNodePendingResponse500 = {
   status: 500
 }
 
-export type getNodePendingResponseSuccess = (getNodePendingResponse200) & {
+export type getNodePendingResponseSuccess = (getNodePendingResponse200 | getNodePendingResponse202) & {
   headers: Headers;
 };
 export type getNodePendingResponseError = (getNodePendingResponse400 | getNodePendingResponse401 | getNodePendingResponse403 | getNodePendingResponse404 | getNodePendingResponse409 | getNodePendingResponse500) & {
@@ -95,6 +101,11 @@ export type getNodePendingByKeyResponse200 = {
   status: 200
 }
 
+export type getNodePendingByKeyResponse202 = {
+  data: PendingGetResponse
+  status: 202
+}
+
 export type getNodePendingByKeyResponse400 = {
   data: ErrorResponse
   status: 400
@@ -125,7 +136,7 @@ export type getNodePendingByKeyResponse500 = {
   status: 500
 }
 
-export type getNodePendingByKeyResponseSuccess = (getNodePendingByKeyResponse200) & {
+export type getNodePendingByKeyResponseSuccess = (getNodePendingByKeyResponse200 | getNodePendingByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodePendingByKeyResponseError = (getNodePendingByKeyResponse400 | getNodePendingByKeyResponse401 | getNodePendingByKeyResponse403 | getNodePendingByKeyResponse404 | getNodePendingByKeyResponse409 | getNodePendingByKeyResponse500) & {
@@ -135,12 +146,20 @@ export type getNodePendingByKeyResponseError = (getNodePendingByKeyResponse400 |
 export type getNodePendingByKeyResponse = (getNodePendingByKeyResponseSuccess | getNodePendingByKeyResponseError)
 
 export const getGetNodePendingByKeyUrl = (hostname: string,
-    job: string,) => {
+    job: string,
+    params?: GetNodePendingByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/pending/${job}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/pending/${job}?${stringifiedParams}` : `/api/node/${hostname}/pending/${job}`
 }
 
 /**
@@ -148,9 +167,10 @@ export const getGetNodePendingByKeyUrl = (hostname: string,
  * @summary Get a pending change, and what its rescue does
  */
 export const getNodePendingByKey = async (hostname: string,
-    job: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePendingByKeyResponse> => {
+    job: string,
+    params?: GetNodePendingByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodePendingByKeyResponse> => {
 
-  return apiFetch<getNodePendingByKeyResponse>(getGetNodePendingByKeyUrl(hostname,job),
+  return apiFetch<getNodePendingByKeyResponse>(getGetNodePendingByKeyUrl(hostname,job,params),
   {
     ...options,
     method: 'GET'

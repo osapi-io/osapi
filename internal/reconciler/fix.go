@@ -116,6 +116,7 @@ func fix(
 		b,
 		method,
 		target,
+		false,
 		input,
 	)
 	switch {

@@ -90,11 +90,12 @@ The rules:
   it the same way. Fix: Add ,omitempty to the field's json tag, such as
   json:"version,omitempty".
 - `input`: Each input field has a json name and a doc, has no default, which the
-  server does not apply, is not an array, and is not named hostname or target:
-  every request has the target host as its hostname path segment and its
-  --target flag. Fix: Tag the field json:"name" and doc:"...", drop the default
-  tag and make the provider treat the empty value as the default, use a slice
-  for an array, and rename a field called hostname or target.
+  server does not apply, is not an array, and is not named hostname, target or
+  no_wait: every request has the target host as its hostname path segment and
+  its --target flag, and has no_wait as its query field and its --no-wait flag.
+  Fix: Tag the field json:"name" and doc:"...", drop the default tag and make
+  the provider treat the empty value as the default, use a slice for an array,
+  and rename a field called hostname, target or no_wait.
 - `fails`: Each rule of an input field has a .Fails input that breaks it, which
   the API refuses with 400. An endpoint's required needs one, with the field
   empty; a behavior's needs none, as its generated tests leave the field out. A

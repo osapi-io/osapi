@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  GetNodeStatusParams,
   StatusGetResponse
 } from '../schemas';
 
@@ -14,6 +15,11 @@ import { apiFetch } from '../../fetch';
 export type getNodeStatusResponse200 = {
   data: StatusGetResponse
   status: 200
+}
+
+export type getNodeStatusResponse202 = {
+  data: StatusGetResponse
+  status: 202
 }
 
 export type getNodeStatusResponse400 = {
@@ -46,7 +52,7 @@ export type getNodeStatusResponse500 = {
   status: 500
 }
 
-export type getNodeStatusResponseSuccess = (getNodeStatusResponse200) & {
+export type getNodeStatusResponseSuccess = (getNodeStatusResponse200 | getNodeStatusResponse202) & {
   headers: Headers;
 };
 export type getNodeStatusResponseError = (getNodeStatusResponse400 | getNodeStatusResponse401 | getNodeStatusResponse403 | getNodeStatusResponse404 | getNodeStatusResponse409 | getNodeStatusResponse500) & {
@@ -55,21 +61,30 @@ export type getNodeStatusResponseError = (getNodeStatusResponse400 | getNodeStat
 
 export type getNodeStatusResponse = (getNodeStatusResponseSuccess | getNodeStatusResponseError)
 
-export const getGetNodeStatusUrl = (hostname: string,) => {
+export const getGetNodeStatusUrl = (hostname: string,
+    params?: GetNodeStatusParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/status`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/status?${stringifiedParams}` : `/api/node/${hostname}/status`
 }
 
 /**
  * Runs the get of the hostname, uptime, os, load, memory and disk behaviors on the host, and answers with each. A read that fails is in errors, as its name and its error, and the other fields still answer.
  * @summary Get the status summary of the host
  */
-export const getNodeStatus = async (hostname: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeStatusResponse> => {
+export const getNodeStatus = async (hostname: string,
+    params?: GetNodeStatusParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeStatusResponse> => {
 
-  return apiFetch<getNodeStatusResponse>(getGetNodeStatusUrl(hostname),
+  return apiFetch<getNodeStatusResponse>(getGetNodeStatusUrl(hostname,params),
   {
     ...options,
     method: 'GET'

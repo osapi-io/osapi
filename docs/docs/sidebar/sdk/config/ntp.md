@@ -11,12 +11,12 @@ status.
 
 ## Methods
 
-| Method                                    | Returns                            | Permission  | Description                                    |
-| ----------------------------------------- | ---------------------------------- | ----------- | ---------------------------------------------- |
-| [`Get(ctx, hostname)`](#get)              | `*Response[Collection[NtpStatus]]` | `ntp:read`  | Get the sync status of chrony and its sources. |
-| [`Create(ctx, hostname, input)`](#create) | `*Response[Collection[NtpResult]]` | `ntp:write` | Set the NTP servers that chrony uses.          |
-| [`Update(ctx, hostname, input)`](#update) | `*Response[Collection[NtpResult]]` | `ntp:write` | Replace the NTP servers that osapi set.        |
-| [`Delete(ctx, hostname)`](#delete)        | `*Response[Collection[NtpResult]]` | `ntp:write` | Remove the NTP servers that osapi set.         |
+| Method                                            | Returns                            | Permission  | Description                                    |
+| ------------------------------------------------- | ---------------------------------- | ----------- | ---------------------------------------------- |
+| [`Get(ctx, hostname, params)`](#get)              | `*Response[Collection[NtpStatus]]` | `ntp:read`  | Get the sync status of chrony and its sources. |
+| [`Create(ctx, hostname, input, params)`](#create) | `*Response[Collection[NtpResult]]` | `ntp:write` | Set the NTP servers that chrony uses.          |
+| [`Update(ctx, hostname, input, params)`](#update) | `*Response[Collection[NtpResult]]` | `ntp:write` | Replace the NTP servers that osapi set.        |
+| [`Delete(ctx, hostname, params)`](#delete)        | `*Response[Collection[NtpResult]]` | `ntp:write` | Remove the NTP servers that osapi set.         |
 
 ### Get
 
@@ -24,6 +24,7 @@ status.
 func (s *NTPService) Get(
 	ctx context.Context,
 	hostname string,
+	params NTPGetParams,
 ) (*Response[Collection[NtpStatus]], error)
 ```
 
@@ -40,7 +41,7 @@ The examples of the method's definition:
 A host synchronized to time.cloudflare.com, `go run ntp.go get`:
 
 ```go
-resp, err := c.NTP.Get(ctx, target)
+resp, err := c.NTP.Get(ctx, target, client.NTPGetParams{})
 ```
 
 ### Create
@@ -50,6 +51,7 @@ func (s *NTPService) Create(
 	ctx context.Context,
 	hostname string,
 	input NTPCreateInput,
+	params NTPCreateParams,
 ) (*Response[Collection[NtpResult]], error)
 ```
 
@@ -74,13 +76,13 @@ The examples of the method's definition:
 Set two servers, `go run ntp.go create`:
 
 ```go
-resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}})
+resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org", "1.pool.ntp.org"}}, client.NTPCreateParams{})
 ```
 
 Set a server on SUSE, `go run ntp.go create-2`:
 
 ```go
-resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org"}})
+resp, err := c.NTP.Create(ctx, target, client.NTPCreateInput{Servers: []string{"0.pool.ntp.org"}}, client.NTPCreateParams{})
 ```
 
 ### Update
@@ -90,6 +92,7 @@ func (s *NTPService) Update(
 	ctx context.Context,
 	hostname string,
 	input NTPUpdateInput,
+	params NTPUpdateParams,
 ) (*Response[Collection[NtpResult]], error)
 ```
 
@@ -106,13 +109,13 @@ The examples of the method's definition:
 Replace the servers, `go run ntp.go update`:
 
 ```go
-resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"time.cloudflare.com"}})
+resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"time.cloudflare.com"}}, client.NTPUpdateParams{})
 ```
 
 The servers that the file has, `go run ntp.go update-2`:
 
 ```go
-resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"0.pool.ntp.org"}})
+resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"0.pool.ntp.org"}}, client.NTPUpdateParams{})
 ```
 
 ### Delete
@@ -121,6 +124,7 @@ resp, err := c.NTP.Update(ctx, target, client.NTPUpdateInput{Servers: []string{"
 func (s *NTPService) Delete(
 	ctx context.Context,
 	hostname string,
+	params NTPDeleteParams,
 ) (*Response[Collection[NtpResult]], error)
 ```
 
@@ -138,7 +142,7 @@ The examples of the method's definition:
 Remove the servers, `go run ntp.go delete`:
 
 ```go
-resp, err := c.NTP.Delete(ctx, target)
+resp, err := c.NTP.Delete(ctx, target, client.NTPDeleteParams{})
 ```
 
 ## Types

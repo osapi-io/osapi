@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // RebootRequest is the request of power reboot: its target and its input.
 type RebootRequest struct {
 	Hostname string             `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool               `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     PowerRebootRequest `in:"body" validate:"required"`
 }
 
@@ -47,12 +49,13 @@ func HandleReboot(
 	d dispatch.Deps,
 	in RebootRequest,
 ) (PowerRebootResponse, error) {
-	return dispatch.Run[PowerRebootResponse](ctx, d, power.Behavior, "reboot", in.Hostname, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
+	return dispatch.Run[PowerRebootResponse](ctx, d, power.Behavior, "reboot", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
 }
 
 // ShutdownRequest is the request of power shutdown: its target and its input.
 type ShutdownRequest struct {
 	Hostname string               `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                 `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     PowerShutdownRequest `in:"body" validate:"required"`
 }
 
@@ -74,7 +77,7 @@ func HandleShutdown(
 	d dispatch.Deps,
 	in ShutdownRequest,
 ) (PowerShutdownResponse, error) {
-	return dispatch.Run[PowerShutdownResponse](ctx, d, power.Behavior, "shutdown", in.Hostname, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
+	return dispatch.Run[PowerShutdownResponse](ctx, d, power.Behavior, "shutdown", in.Hostname, in.NoWait, power.Input{Delay: in.Body.Delay, Message: in.Body.Message})
 }
 
 // Group is power as an endpoint group, which its spec comes from.
@@ -93,6 +96,7 @@ var Group = endpoint.Define(
 		Describe("Reboot the host").
 		Permission("power:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("reboot").
 		Explain("Runs shutdown -r -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.").
 		Example("--target web-01", "In one minute").
@@ -105,6 +109,7 @@ var Group = endpoint.Define(
 		Describe("Shut the host down").
 		Permission("power:execute").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Action("shutdown").
 		Explain("Runs shutdown -h -- +N as root, in the privileged step shutdown, with N the delay in whole minutes and at least one, so the agent can answer before the host goes down. A message goes to the logged-in users. Each run changes the host.").
 		Example("--target web-01", "In one minute").

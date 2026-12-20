@@ -5,13 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeImageParams,
   ErrorResponse,
   GetNodeImageParams,
   ImageCollectionResponse,
   ImageDeleteRequest,
   ImageDeleteResponse,
   ImagePullRequest,
-  ImagePullResponse
+  ImagePullResponse,
+  PostNodeImagePullParams
 } from '../schemas';
 
 import { apiFetch } from '../../fetch';
@@ -47,6 +49,11 @@ export type getNodeImageResponse200 = {
   status: 200
 }
 
+export type getNodeImageResponse202 = {
+  data: ImageCollectionResponse
+  status: 202
+}
+
 export type getNodeImageResponse400 = {
   data: ErrorResponse
   status: 400
@@ -77,7 +84,7 @@ export type getNodeImageResponse500 = {
   status: 500
 }
 
-export type getNodeImageResponseSuccess = (getNodeImageResponse200) & {
+export type getNodeImageResponseSuccess = (getNodeImageResponse200 | getNodeImageResponse202) & {
   headers: Headers;
 };
 export type getNodeImageResponseError = (getNodeImageResponse400 | getNodeImageResponse401 | getNodeImageResponse403 | getNodeImageResponse404 | getNodeImageResponse409 | getNodeImageResponse500) & {
@@ -124,6 +131,11 @@ export type deleteNodeImageResponse200 = {
   status: 200
 }
 
+export type deleteNodeImageResponse202 = {
+  data: ImageDeleteResponse
+  status: 202
+}
+
 export type deleteNodeImageResponse400 = {
   data: ErrorResponse
   status: 400
@@ -154,7 +166,7 @@ export type deleteNodeImageResponse500 = {
   status: 500
 }
 
-export type deleteNodeImageResponseSuccess = (deleteNodeImageResponse200) & {
+export type deleteNodeImageResponseSuccess = (deleteNodeImageResponse200 | deleteNodeImageResponse202) & {
   headers: Headers;
 };
 export type deleteNodeImageResponseError = (deleteNodeImageResponse400 | deleteNodeImageResponse401 | deleteNodeImageResponse403 | deleteNodeImageResponse404 | deleteNodeImageResponse409 | deleteNodeImageResponse500) & {
@@ -164,12 +176,20 @@ export type deleteNodeImageResponseError = (deleteNodeImageResponse400 | deleteN
 export type deleteNodeImageResponse = (deleteNodeImageResponseSuccess | deleteNodeImageResponseError)
 
 export const getDeleteNodeImageUrl = (hostname: string,
-    image: string,) => {
+    image: string,
+    params?: DeleteNodeImageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/image/${image}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/image/${image}?${stringifiedParams}` : `/api/node/${hostname}/image/${image}`
 }
 
 /**
@@ -178,9 +198,10 @@ export const getDeleteNodeImageUrl = (hostname: string,
  */
 export const deleteNodeImage = async (hostname: string,
     image: string,
-    imageDeleteRequest: ImageDeleteRequest, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeImageResponse> => {
+    imageDeleteRequest: ImageDeleteRequest,
+    params?: DeleteNodeImageParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeImageResponse> => {
 
-  return apiFetch<deleteNodeImageResponse>(getDeleteNodeImageUrl(hostname,image),
+  return apiFetch<deleteNodeImageResponse>(getDeleteNodeImageUrl(hostname,image,params),
   {
     ...options,
     ...jsonRequestOptions('DELETE', imageDeleteRequest, options?.headers)
@@ -191,6 +212,11 @@ export const deleteNodeImage = async (hostname: string,
 export type postNodeImagePullResponse200 = {
   data: ImagePullResponse
   status: 200
+}
+
+export type postNodeImagePullResponse202 = {
+  data: ImagePullResponse
+  status: 202
 }
 
 export type postNodeImagePullResponse400 = {
@@ -223,7 +249,7 @@ export type postNodeImagePullResponse500 = {
   status: 500
 }
 
-export type postNodeImagePullResponseSuccess = (postNodeImagePullResponse200) & {
+export type postNodeImagePullResponseSuccess = (postNodeImagePullResponse200 | postNodeImagePullResponse202) & {
   headers: Headers;
 };
 export type postNodeImagePullResponseError = (postNodeImagePullResponse400 | postNodeImagePullResponse401 | postNodeImagePullResponse403 | postNodeImagePullResponse404 | postNodeImagePullResponse409 | postNodeImagePullResponse500) & {
@@ -232,12 +258,20 @@ export type postNodeImagePullResponseError = (postNodeImagePullResponse400 | pos
 
 export type postNodeImagePullResponse = (postNodeImagePullResponseSuccess | postNodeImagePullResponseError)
 
-export const getPostNodeImagePullUrl = (hostname: string,) => {
+export const getPostNodeImagePullUrl = (hostname: string,
+    params?: PostNodeImagePullParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/image/pull`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/image/pull?${stringifiedParams}` : `/api/node/${hostname}/image/pull`
 }
 
 /**
@@ -245,9 +279,10 @@ export const getPostNodeImagePullUrl = (hostname: string,) => {
  * @summary Pull an image
  */
 export const postNodeImagePull = async (hostname: string,
-    imagePullRequest: ImagePullRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeImagePullResponse> => {
+    imagePullRequest: ImagePullRequest,
+    params?: PostNodeImagePullParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeImagePullResponse> => {
 
-  return apiFetch<postNodeImagePullResponse>(getPostNodeImagePullUrl(hostname),
+  return apiFetch<postNodeImagePullResponse>(getPostNodeImagePullUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', imagePullRequest, options?.headers)

@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -16,6 +17,7 @@ import (
 // GetRequest is the request of uptime get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // UptimeEntry is the result of uptime on one host.
@@ -40,7 +42,7 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (UptimeGetResponse, error) {
-	return dispatch.Run[UptimeGetResponse](ctx, d, uptime.Behavior, "get", in.Hostname, uptime.GetInput{})
+	return dispatch.Run[UptimeGetResponse](ctx, d, uptime.Behavior, "get", in.Hostname, in.NoWait, uptime.GetInput{})
 }
 
 // Group is uptime as an endpoint group, which its spec comes from.
@@ -59,6 +61,7 @@ var Group = endpoint.Define(
 		Describe("Get the uptime of the host").
 		Permission("uptime:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads how long the host has run since it booted, from /proc/uptime. The uptime is in days, hours and minutes, and in seconds. A read in part, such as a boot time that the agent cannot read, keeps the uptime and gives the parts that failed as warnings.").
 		Example("--target web-01", "A host up for a day, two hours and five minutes").
 		Example("--target web-01", "A host whose boot time the agent cannot read").

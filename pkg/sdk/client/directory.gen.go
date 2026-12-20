@@ -6,12 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // DirectoryService calls the API's Directory group: directories, with their
 // owner, group and mode.
 type DirectoryService struct {
 	client *Client
+}
+
+// DirectoryGetParams are the parameters of DirectoryService.Get that a request
+// can leave out.
+type DirectoryGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeDirectory: show a directory, with its mode,
@@ -27,10 +37,23 @@ func (s *DirectoryService) Get(
 	ctx context.Context,
 	hostname string,
 	path string,
+	params DirectoryGetParams,
 ) (*Response[Collection[DirectoryEntry]], error) {
 	q := url.Values{}
 	q.Set("path", path)
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	return send[Collection[DirectoryEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/directory", q, nil)
+}
+
+// DirectoryUpdateParams are the parameters of DirectoryService.Update that a
+// request can leave out.
+type DirectoryUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DirectoryUpdateInput is the input of DirectoryService.Update. A field of the
@@ -79,8 +102,22 @@ func (s *DirectoryService) Update(
 	ctx context.Context,
 	hostname string,
 	input DirectoryUpdateInput,
+	params DirectoryUpdateParams,
 ) (*Response[Collection[DirectoryResult]], error) {
-	return send[Collection[DirectoryResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/directory", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DirectoryResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/directory", q, input)
+}
+
+// DirectoryDeleteParams are the parameters of DirectoryService.Delete that a
+// request can leave out.
+type DirectoryDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // DirectoryDeleteInput is the input of DirectoryService.Delete. A field of the
@@ -122,6 +159,11 @@ func (s *DirectoryService) Delete(
 	ctx context.Context,
 	hostname string,
 	input DirectoryDeleteInput,
+	params DirectoryDeleteParams,
 ) (*Response[Collection[DirectoryResult]], error) {
-	return send[Collection[DirectoryResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/directory", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[DirectoryResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/directory", q, input)
 }

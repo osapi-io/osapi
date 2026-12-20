@@ -6,11 +6,21 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 // TimezoneService calls the API's Timezone group: the timezone of the host.
 type TimezoneService struct {
 	client *Client
+}
+
+// TimezoneGetParams are the parameters of TimezoneService.Get that a request
+// can leave out.
+type TimezoneGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodeTimezone: get the timezone of the host.
@@ -23,8 +33,22 @@ type TimezoneService struct {
 func (s *TimezoneService) Get(
 	ctx context.Context,
 	hostname string,
+	params TimezoneGetParams,
 ) (*Response[Collection[TimezoneEntry]], error) {
-	return send[Collection[TimezoneEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/timezone", nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[TimezoneEntry]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/timezone", q, nil)
+}
+
+// TimezoneUpdateParams are the parameters of TimezoneService.Update that a
+// request can leave out.
+type TimezoneUpdateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // TimezoneUpdateInput is the input of TimezoneService.Update. A field of the
@@ -45,6 +69,11 @@ func (s *TimezoneService) Update(
 	ctx context.Context,
 	hostname string,
 	input TimezoneUpdateInput,
+	params TimezoneUpdateParams,
 ) (*Response[Collection[TimezoneResult]], error) {
-	return send[Collection[TimezoneResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/timezone", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[TimezoneResult]](ctx, s.client, http.MethodPut, "/api/node/"+url.PathEscape(hostname)+"/timezone", q, input)
 }

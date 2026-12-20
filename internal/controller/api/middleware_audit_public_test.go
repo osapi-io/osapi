@@ -278,6 +278,28 @@ func (s *AuditMiddlewarePublicTestSuite) TestAuditMiddleware() {
 			},
 		},
 		{
+			name:        "a request that does not wait records the 202 and its job, with no steps",
+			path:        "/api/node/web-01/sysctl/net.ipv4.ip_forward?no_wait=true",
+			route:       "/api/node/web-01/sysctl/net.ipv4.ip_forward",
+			method:      http.MethodPost,
+			body:        `{"value":"1"}`,
+			contentType: "application/json",
+			jobID:       "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+			subject:     "user@example.com",
+			wantWrite:   true,
+			respond: func(c *echo.Context) error {
+				return c.JSON(http.StatusAccepted, map[string]any{
+					"job_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "results": []any{},
+				})
+			},
+			wantCode: http.StatusAccepted,
+			validateFunc: func(entry audit.Entry) {
+				s.Equal(http.StatusAccepted, entry.ResponseCode)
+				s.Equal("7c9e6679-7425-40de-944b-e07fc1f90ae7", entry.JobID)
+				s.Empty(entry.Steps)
+			},
+		},
+		{
 			name:        "a request that creates no job records none",
 			path:        "/api/node/command/shell",
 			method:      http.MethodPost,

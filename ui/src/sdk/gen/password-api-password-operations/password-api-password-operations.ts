@@ -6,6 +6,7 @@
  */
 import type {
   ErrorResponse,
+  PutNodeUserPasswordParams,
   UserPasswordUpdateRequest,
   UserPasswordUpdateResponse
 } from '../schemas';
@@ -35,6 +36,11 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
 export type putNodeUserPasswordResponse200 = {
   data: UserPasswordUpdateResponse
   status: 200
+}
+
+export type putNodeUserPasswordResponse202 = {
+  data: UserPasswordUpdateResponse
+  status: 202
 }
 
 export type putNodeUserPasswordResponse400 = {
@@ -67,7 +73,7 @@ export type putNodeUserPasswordResponse500 = {
   status: 500
 }
 
-export type putNodeUserPasswordResponseSuccess = (putNodeUserPasswordResponse200) & {
+export type putNodeUserPasswordResponseSuccess = (putNodeUserPasswordResponse200 | putNodeUserPasswordResponse202) & {
   headers: Headers;
 };
 export type putNodeUserPasswordResponseError = (putNodeUserPasswordResponse400 | putNodeUserPasswordResponse401 | putNodeUserPasswordResponse403 | putNodeUserPasswordResponse404 | putNodeUserPasswordResponse409 | putNodeUserPasswordResponse500) & {
@@ -77,12 +83,20 @@ export type putNodeUserPasswordResponseError = (putNodeUserPasswordResponse400 |
 export type putNodeUserPasswordResponse = (putNodeUserPasswordResponseSuccess | putNodeUserPasswordResponseError)
 
 export const getPutNodeUserPasswordUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeUserPasswordParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/user/${name}/password`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/user/${name}/password?${stringifiedParams}` : `/api/node/${hostname}/user/${name}/password`
 }
 
 /**
@@ -91,9 +105,10 @@ export const getPutNodeUserPasswordUrl = (hostname: string,
  */
 export const putNodeUserPassword = async (hostname: string,
     name: string,
-    userPasswordUpdateRequest: UserPasswordUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeUserPasswordResponse> => {
+    userPasswordUpdateRequest: UserPasswordUpdateRequest,
+    params?: PutNodeUserPasswordParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeUserPasswordResponse> => {
 
-  return apiFetch<putNodeUserPasswordResponse>(getPutNodeUserPasswordUrl(hostname,name),
+  return apiFetch<putNodeUserPasswordResponse>(getPutNodeUserPasswordUrl(hostname,name,params),
   {
     ...options,
     method: 'PUT',

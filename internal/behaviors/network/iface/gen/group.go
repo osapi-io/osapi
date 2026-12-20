@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of interface list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -51,12 +53,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (InterfaceCollectionResponse, error) {
-	return dispatch.Run[InterfaceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, iface.Behavior, "list", in.Hostname, iface.ListInput{})
+	return dispatch.Run[InterfaceCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, iface.Behavior, "list", in.Hostname, in.NoWait, iface.ListInput{})
 }
 
 // GetRequest is the request of interface get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceName" validate:"required,interface_name"`
 }
 
@@ -72,12 +75,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (InterfaceGetResponse, error) {
-	return dispatch.Run[InterfaceGetResponse](ctx, d, iface.Behavior, "get", in.Hostname, iface.GetInput{Name: in.Name})
+	return dispatch.Run[InterfaceGetResponse](ctx, d, iface.Behavior, "get", in.Hostname, in.NoWait, iface.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of interface create: its target and its input.
 type CreateRequest struct {
 	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                 `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceName" validate:"required,interface_name"`
 	Body     InterfaceCreateRequest `in:"body" validate:"required"`
 }
@@ -117,12 +121,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (InterfaceCreateResponse, error) {
-	return dispatch.Run[InterfaceCreateResponse](ctx, d, iface.Behavior, "create", in.Hostname, iface.CreateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceCreateResponse](ctx, d, iface.Behavior, "create", in.Hostname, in.NoWait, iface.CreateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
 }
 
 // UpdateRequest is the request of interface update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                 `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceName" validate:"required,interface_name"`
 	Body     InterfaceUpdateRequest `in:"body" validate:"required"`
 }
@@ -153,12 +158,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (InterfaceUpdateResponse, error) {
-	return dispatch.Run[InterfaceUpdateResponse](ctx, d, iface.Behavior, "update", in.Hostname, iface.UpdateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceUpdateResponse](ctx, d, iface.Behavior, "update", in.Hostname, in.NoWait, iface.UpdateInput{Name: in.Name, Type: in.Body.Type, DHCP4: in.Body.DHCP4, DHCP6: in.Body.DHCP6, Addresses: in.Body.Addresses, Gateway4: in.Body.Gateway4, Gateway6: in.Body.Gateway6, MTU: in.Body.MTU, MACAddress: in.Body.MACAddress, WakeOnLAN: in.Body.WakeOnLAN, RescueAfter: in.Body.RescueAfter})
 }
 
 // DeleteRequest is the request of interface delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string                 `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                 `doc:"The interface, such as eth0, or a fact such as @fact.interface.primary" in:"path" json:"name" param:"InterfaceName" validate:"required,interface_name"`
 	Body     InterfaceDeleteRequest `in:"body" validate:"required"`
 }
@@ -180,7 +186,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (InterfaceDeleteResponse, error) {
-	return dispatch.Run[InterfaceDeleteResponse](ctx, d, iface.Behavior, "delete", in.Hostname, iface.DeleteInput{Name: in.Name, RescueAfter: in.Body.RescueAfter})
+	return dispatch.Run[InterfaceDeleteResponse](ctx, d, iface.Behavior, "delete", in.Hostname, in.NoWait, iface.DeleteInput{Name: in.Name, RescueAfter: in.Body.RescueAfter})
 }
 
 // Group is interface as an endpoint group, which its spec comes from.
@@ -199,6 +205,7 @@ var Group = endpoint.Define(
 		Describe("List the network interfaces of the host").
 		Permission("interface:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads each interface but the loopback, in the order of its index: /sys/class/net and ip. dhcp4 is true when a route of the interface has proto dhcp, and primary when it has the default route.").
 		Example("--target web-01", "A Linux host").
 		Result("A Linux host, on one host:\n\n```ansi\n$ osapi client node interface list --target web-01\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mMAC                \x1b[0m\x1b[38;2;10;143;176mMTU   \x1b[0m\x1b[38;2;10;143;176mIPV4       \x1b[0m\x1b[38;2;10;143;176mIPV6         \x1b[0m\x1b[38;2;10;143;176mADDRESSES                                                 \x1b[0m\x1b[38;2;10;143;176mDHCP4  \x1b[0m\x1b[38;2;10;143;176mPRIMARY  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node interface list --target _all\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mMAC                \x1b[0m\x1b[38;2;10;143;176mMTU   \x1b[0m\x1b[38;2;10;143;176mIPV4       \x1b[0m\x1b[38;2;10;143;176mIPV6         \x1b[0m\x1b[38;2;10;143;176mADDRESSES                                                 \x1b[0m\x1b[38;2;10;143;176mDHCP4  \x1b[0m\x1b[38;2;10;143;176mPRIMARY  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"addresses\": [\n        \"192.0.2.5/24\",\n        \"2001:db8::5/64\",\n        \"fe80::5054:ff:fe12:3456/64\"\n      ],\n      \"dhcp4\": true,\n      \"hostname\": \"web-01\",\n      \"ipv4\": \"192.0.2.5\",\n      \"ipv6\": \"2001:db8::5\",\n      \"mac\": \"52:54:00:12:34:56\",\n      \"mtu\": 1500,\n      \"name\": \"eth0\",\n      \"primary\": true,\n      \"state\": \"up\",\n      \"status\": \"ok\"\n    }\n  ]\n}\n```").
@@ -209,6 +216,7 @@ var Group = endpoint.Define(
 		Describe("Get a network interface of the host").
 		Permission("interface:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the interface as list does.").
 		Example("--target web-01 --name eth0", "An interface with a DHCP address").
 		Result("An interface with a DHCP address, on one host:\n\n```ansi\n$ osapi client node interface get --target web-01 --name eth0\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mMAC                \x1b[0m\x1b[38;2;10;143;176mMTU   \x1b[0m\x1b[38;2;10;143;176mIPV4       \x1b[0m\x1b[38;2;10;143;176mIPV6         \x1b[0m\x1b[38;2;10;143;176mADDRESSES                                                 \x1b[0m\x1b[38;2;10;143;176mDHCP4  \x1b[0m\x1b[38;2;10;143;176mPRIMARY  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node interface get --target _all --name eth0\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME  \x1b[0m\x1b[38;2;10;143;176mSTATE  \x1b[0m\x1b[38;2;10;143;176mMAC                \x1b[0m\x1b[38;2;10;143;176mMTU   \x1b[0m\x1b[38;2;10;143;176mIPV4       \x1b[0m\x1b[38;2;10;143;176mIPV6         \x1b[0m\x1b[38;2;10;143;176mADDRESSES                                                 \x1b[0m\x1b[38;2;10;143;176mDHCP4  \x1b[0m\x1b[38;2;10;143;176mPRIMARY  \x1b[0m\x1b[38;2;10;143;176mWARNINGS\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1meth0\x1b[0m  up     52:54:00:12:34:56  1500  192.0.2.5  2001:db8::5  192.0.2.5/24, 2001:db8::5/64, fe80::5054:ff:fe12:3456/64  yes    yes      -\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"addresses\": [\n        \"192.0.2.5/24\",\n        \"2001:db8::5/64\",\n        \"fe80::5054:ff:fe12:3456/64\"\n      ],\n      \"dhcp4\": true,\n      \"hostname\": \"web-01\",\n      \"ipv4\": \"192.0.2.5\",\n      \"ipv6\": \"2001:db8::5\",\n      \"mac\": \"52:54:00:12:34:56\",\n      \"mtu\": 1500,\n      \"name\": \"eth0\",\n      \"primary\": true,\n      \"state\": \"up\",\n      \"status\": \"ok\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with |\n| --- | --- | --- |\n| An interface the host does not have | `--name eth9` | not found |\n| A name that is not an interface name | `--name 'eth0;reboot'` | name |\n| A fact the agent does not know | `--name @fact.nonexistent` | name |").
@@ -219,6 +227,7 @@ var Group = endpoint.Define(
 		Describe("Configure a network interface").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes a netplan file of the interface's own, such as /etc/netplan/osapi-osapi0.yaml for osapi0, under a netplan definition that is the interface's own, and applies it. type is ethernet, the default, or dummy. An ethernet is an interface the host has, in the netplan section that netplan status gives for it: one the host does not have is not found. A dummy goes under dummy-devices, and netplan apply makes it, so the host need not have it. dummy-devices needs netplan 0.107 or later. dhcp4 and dhcp6 are false unless given, so the interface has only the addresses given. An interface that a match defines, such as cloud-init's all for en*, is refused, because the config would change each interface the match takes, now and later. On the families with NetworkManager, the config goes in a profile of osapi of the interface, such as osapi-osapi0 in /etc/NetworkManager/system-connections/osapi-osapi0.nmconnection for osapi0, which nmcli connection load reads and nmcli connection up activates: NetworkManager makes a dummy. A bridge, a bond and a VLAN keep the settings of their kind. A profile of another type, or a port, is refused. An interface osapi already configures does not change: update replaces its config. In a container it reports skipped.").
 		Example("--target web-01 --name osapi0 --type dummy --addresses 198.51.100.5/24", "A dummy interface with a static address").
 		Example("--target web-01 --name osapi0 --type dummy --dhcp6 --addresses 2001:db8::5/64 --mtu 9000 --mac-address 52:54:00:aa:bb:cc", "Each setting").
@@ -233,6 +242,7 @@ var Group = endpoint.Define(
 		Describe("Change the config osapi has of a network interface").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the interface's netplan file over the one osapi has, as create writes it, and applies it. Without type dummy, the config goes in the section that netplan status gives, which is dummy-devices for a dummy, so a dummy stays a dummy. On the families with NetworkManager, writes the config part of the profile of osapi of the interface, and loads and activates it. An interface osapi does not configure is not found: create configures it.").
 		Example("--target web-01 --name osapi0 --type dummy --dhcp4", "Move an interface to DHCP").
 		Example("--target web-01 --name osapi0 --type dummy --addresses 198.51.100.6/24", "Change the address of an interface, in its profile of NetworkManager").
@@ -244,6 +254,7 @@ var Group = endpoint.Define(
 		Describe("Drop the config osapi has of a network interface").
 		Permission("interface:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Removes the interface's netplan file and applies what is left. netplan apply leaves the link of a dummy, so delete then deletes the link with ip link delete. On the families with NetworkManager, drops the config part from the profile of osapi of the interface. A profile with no other part goes, and NetworkManager removes the dummy that it made. An interface osapi does not configure does not change.").
 		Example("--target web-01 --name osapi0", "A dummy interface osapi configures").
 		Example("--target web-01 --name osapi0", "A dummy interface osapi configures, in its profile of NetworkManager").

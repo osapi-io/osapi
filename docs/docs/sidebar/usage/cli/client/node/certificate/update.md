@@ -219,11 +219,12 @@ It needs the `certificate:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                          | Default |
-| -------------- | -------------------------------------------------------------------- | ------- |
-| `--name`       | The CA that osapi deployed, such as internal-ca (required)           |         |
-| `--object`     | The object that has the PEM; the one it was deployed from when empty |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)    |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--name`       | The CA that osapi deployed, such as internal-ca (required)                                                                   |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `--object`     | The object that has the PEM; the one it was deployed from when empty                                                         |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

@@ -184,11 +184,12 @@ It needs the `package:write` permission.
 
 ## Flags
 
-| Flag           | Description                                                            | Default |
-| -------------- | ---------------------------------------------------------------------- | ------- |
-| `--name`       | The package to install, such as curl (required)                        |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)      |         |
-| `--version`    | The version to install, such as 8.5.0-2ubuntu10; the newest when empty |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--name`       | The package to install, such as curl (required)                                                                              |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--version`    | The version to install, such as 8.5.0-2ubuntu10; the newest when empty                                                       |         |
 
 ## Global flags
 

@@ -18,6 +18,11 @@ type PackageService struct {
 // PackageListParams are the parameters of PackageService.List that a request
 // can leave out.
 type PackageListParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
+
 	// Match is the match of the query: only the items whose name matches this
 	// pattern, such as nginx*. The zero value leaves it out.
 	Match string
@@ -43,6 +48,9 @@ func (s *PackageService) List(
 	params PackageListParams,
 ) (*Response[Collection[PackageInstalled]], error) {
 	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
 	if params.Match != "" {
 		q.Set("match", params.Match)
 	}
@@ -50,6 +58,15 @@ func (s *PackageService) List(
 		q.Set("limit", strconv.Itoa(params.Limit))
 	}
 	return send[Collection[PackageInstalled]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package", q, nil)
+}
+
+// PackageCreateParams are the parameters of PackageService.Create that a
+// request can leave out.
+type PackageCreateParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // PackageCreateInput is the input of PackageService.Create. A field of the
@@ -82,8 +99,22 @@ func (s *PackageService) Create(
 	ctx context.Context,
 	hostname string,
 	input PackageCreateInput,
+	params PackageCreateParams,
 ) (*Response[Collection[PackageResult]], error) {
-	return send[Collection[PackageResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/package", nil, input)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PackageResult]](ctx, s.client, http.MethodPost, "/api/node/"+url.PathEscape(hostname)+"/package", q, input)
+}
+
+// PackageGetParams are the parameters of PackageService.Get that a request can
+// leave out.
+type PackageGetParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Get is the operation GetNodePackageByKey: get one installed package.
@@ -97,8 +128,22 @@ func (s *PackageService) Get(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params PackageGetParams,
 ) (*Response[Collection[PackageInstalled]], error) {
-	return send[Collection[PackageInstalled]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PackageInstalled]](ctx, s.client, http.MethodGet, "/api/node/"+url.PathEscape(hostname)+"/package/"+url.PathEscape(name), q, nil)
+}
+
+// PackageDeleteParams are the parameters of PackageService.Delete that a
+// request can leave out.
+type PackageDeleteParams struct {
+	// NoWait is the no_wait of the query: do not wait for the host: answer 202 at
+	// once, with the job ID. osapi client job get reads the result. The target is
+	// one host. The zero value leaves it out.
+	NoWait bool
 }
 
 // Delete is the operation DeleteNodePackage: remove a package.
@@ -115,6 +160,11 @@ func (s *PackageService) Delete(
 	ctx context.Context,
 	hostname string,
 	name string,
+	params PackageDeleteParams,
 ) (*Response[Collection[PackageResult]], error) {
-	return send[Collection[PackageResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/package/"+url.PathEscape(name), nil, nil)
+	q := url.Values{}
+	if params.NoWait != false {
+		q.Set("no_wait", strconv.FormatBool(params.NoWait))
+	}
+	return send[Collection[PackageResult]](ctx, s.client, http.MethodDelete, "/api/node/"+url.PathEscape(hostname)+"/package/"+url.PathEscape(name), q, nil)
 }

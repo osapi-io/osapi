@@ -16,6 +16,9 @@ func decodeList(
 	if msg, ok := server.Param(c, "hostname", &in.Hostname); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "no_wait", &in.NoWait); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}
@@ -37,6 +40,9 @@ func decodePull(
 	if msg, ok := server.Param(c, "hostname", &in.Hostname); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "no_wait", &in.NoWait); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Valid(c, in); !ok {
 		return in, msg, false
 	}
@@ -56,6 +62,9 @@ func decodeDelete(
 		return in, msg, false
 	}
 	if msg, ok := server.Param(c, "image", &in.Image); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "no_wait", &in.NoWait); !ok {
 		return in, msg, false
 	}
 	if msg, ok := server.Valid(c, in); !ok {

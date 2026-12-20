@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of updates list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -44,12 +46,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (PackageUpdatesCollectionResponse, error) {
-	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, updatepackages.Behavior, "list", in.Hostname, updatepackages.ListInput{})
+	return dispatch.Run[PackageUpdatesCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, updatepackages.Behavior, "list", in.Hostname, in.NoWait, updatepackages.ListInput{})
 }
 
 // UpdateRequest is the request of updates update: its target and its input.
 type UpdateRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 }
 
 // PackageUpdatesResult is the result of updates on one host.
@@ -72,7 +75,7 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (PackageUpdatesUpdateResponse, error) {
-	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, updatepackages.Behavior, "update", in.Hostname, updatepackages.UpdateInput{})
+	return dispatch.Run[PackageUpdatesUpdateResponse](ctx, d, updatepackages.Behavior, "update", in.Hostname, in.NoWait, updatepackages.UpdateInput{})
 }
 
 // Group is updates as an endpoint group, which its spec comes from.
@@ -91,6 +94,7 @@ var Group = endpoint.Define(
 		Describe("List the packages the index has newer versions of").
 		Permission("package:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each package with its installed version and the version the index has: with apt list --upgradable on the Debian family, with zypper list-updates on SUSE, and with dnf repoquery --upgrades on Fedora and the RHEL family. It reads the index that the host has. Refresh the index first for what the repositories have now.").
 		Example("--target web-01", "Two updates").
 		Example("--target web-01", "Two updates on SUSE").
@@ -103,6 +107,7 @@ var Group = endpoint.Define(
 		Describe("Refresh the package index").
 		Permission("package:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Gets the index again: with apt-get update on the Debian family, with zypper refresh on SUSE, and with dnf makecache --refresh on Fedora and the RHEL family. It reports changed: true when the metadata of a repository changed: a Release file under /var/lib/apt/lists, or a repomd.xml under /var/cache/zypp/raw or /var/cache/libdnf5. It reports changed: false when each repository was unchanged. zypper and dnf do not wait for a lock that another process holds: the refresh then fails at once, and says that the package manager is busy.").
 		Example("--target web-01", "The repositories are unchanged since the last refresh").
 		Example("--target web-01", "The repositories are unchanged on SUSE").

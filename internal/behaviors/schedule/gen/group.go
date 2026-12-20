@@ -4,6 +4,7 @@ package gen
 
 import (
 	"context"
+	"net/http"
 
 	area "github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -17,6 +18,7 @@ import (
 // ListRequest is the request of schedule list: its target and its input.
 type ListRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Match    string `doc:"Only the items whose name matches this pattern, such as nginx*" in:"query" json:"match,omitempty" validate:"omitempty,max=255,name_pattern"`
 	Limit    int    `doc:"The most items for each host; 100 when it is not set" in:"query" json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
 }
@@ -45,12 +47,13 @@ func HandleList(
 	d dispatch.Deps,
 	in ListRequest,
 ) (ScheduleCollectionResponse, error) {
-	return dispatch.Run[ScheduleCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, schedule.Behavior, "list", in.Hostname, schedule.ListInput{})
+	return dispatch.Run[ScheduleCollectionResponse](job.WithList(ctx, in.Match, in.Limit), d, schedule.Behavior, "list", in.Hostname, in.NoWait, schedule.ListInput{})
 }
 
 // GetRequest is the request of schedule get: its target and its input.
 type GetRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The schedule, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name,no_option"`
 }
 
@@ -66,12 +69,13 @@ func HandleGet(
 	d dispatch.Deps,
 	in GetRequest,
 ) (ScheduleGetResponse, error) {
-	return dispatch.Run[ScheduleGetResponse](ctx, d, schedule.Behavior, "get", in.Hostname, schedule.GetInput{Name: in.Name})
+	return dispatch.Run[ScheduleGetResponse](ctx, d, schedule.Behavior, "get", in.Hostname, in.NoWait, schedule.GetInput{Name: in.Name})
 }
 
 // CreateRequest is the request of schedule create: its target and its input.
 type CreateRequest struct {
 	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                  `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Body     ScheduleCreateRequest `in:"body" validate:"required"`
 }
 
@@ -106,12 +110,13 @@ func HandleCreate(
 	d dispatch.Deps,
 	in CreateRequest,
 ) (ScheduleCreateResponse, error) {
-	return dispatch.Run[ScheduleCreateResponse](ctx, d, schedule.Behavior, "create", in.Hostname, schedule.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[ScheduleCreateResponse](ctx, d, schedule.Behavior, "create", in.Hostname, in.NoWait, schedule.CreateInput{Name: in.Body.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // UpdateRequest is the request of schedule update: its target and its input.
 type UpdateRequest struct {
 	Hostname string                `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool                  `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string                `doc:"The schedule, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name,no_option"`
 	Body     ScheduleUpdateRequest `in:"body" validate:"required"`
 }
@@ -137,12 +142,13 @@ func HandleUpdate(
 	d dispatch.Deps,
 	in UpdateRequest,
 ) (ScheduleUpdateResponse, error) {
-	return dispatch.Run[ScheduleUpdateResponse](ctx, d, schedule.Behavior, "update", in.Hostname, schedule.UpdateInput{Name: in.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
+	return dispatch.Run[ScheduleUpdateResponse](ctx, d, schedule.Behavior, "update", in.Hostname, in.NoWait, schedule.UpdateInput{Name: in.Name, Object: in.Body.Object, Schedule: in.Body.Schedule, User: in.Body.User, ContentType: in.Body.ContentType, Vars: in.Body.Vars})
 }
 
 // DeleteRequest is the request of schedule delete: its target and its input.
 type DeleteRequest struct {
 	Hostname string `doc:"Target: _all, _any, hostname, or label (group:web.dev)." flag:"target" in:"path" json:"hostname" param:"Hostname" short:"T" validate:"required,min=1,valid_target"`
+	NoWait   bool   `doc:"Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host." in:"query" json:"no_wait,omitempty" validate:"omitempty,one_host"`
 	Name     string `doc:"The schedule, such as backup" in:"path" json:"name" param:"ScheduleName" validate:"required,max=64,resource_name,no_option"`
 }
 
@@ -158,7 +164,7 @@ func HandleDelete(
 	d dispatch.Deps,
 	in DeleteRequest,
 ) (ScheduleDeleteResponse, error) {
-	return dispatch.Run[ScheduleDeleteResponse](ctx, d, schedule.Behavior, "delete", in.Hostname, schedule.DeleteInput{Name: in.Name})
+	return dispatch.Run[ScheduleDeleteResponse](ctx, d, schedule.Behavior, "delete", in.Hostname, in.NoWait, schedule.DeleteInput{Name: in.Name})
 }
 
 // Group is schedule as an endpoint group, which its spec comes from.
@@ -177,6 +183,7 @@ var Group = endpoint.Define(
 		Describe("List the schedules that osapi deployed").
 		Permission("schedule:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Lists each timer unit, such as /etc/systemd/system/osapi-backup.timer, that a schedule deployed, with its object, its calendar and its user. A unit that osapi did not deploy, or that the service behavior deployed, is not listed.").
 		Example("--target web-01", "A schedule that osapi deployed").
 		Example("--target web-01", "A host where osapi deployed none").
@@ -188,6 +195,7 @@ var Group = endpoint.Define(
 		Describe("Get one schedule that osapi deployed").
 		Permission("schedule:read").
 		Returns("Each target host's result.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Reads the record of the timer unit of the schedule. A schedule that osapi did not deploy is not found.").
 		Example("--target web-01 --name osapitest", "A schedule that osapi deployed").
 		Result("A schedule that osapi deployed, on one host:\n\n```ansi\n$ osapi client node schedule get --target web-01 --name osapitest\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME       \x1b[0m\x1b[38;2;10;143;176mOBJECT         \x1b[0m\x1b[38;2;10;143;176mSCHEDULE        \x1b[0m\x1b[38;2;10;143;176mUSER\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mosapitest\x1b[0m  osapitest.cmd  *-*-* 02:00:00  root\n\n  1 host: \x1b[38;2;103;234;147m1 ok\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nOn each host, where one cannot run it:\n\n```ansi\n$ osapi client node schedule get --target _all --name osapitest\n\x1b[1;38;2;0;213;255mResults:\x1b[0m\n  \x1b[38;2;10;143;176mHOSTNAME  \x1b[0m\x1b[38;2;10;143;176mSTATUS  \x1b[0m\x1b[38;2;10;143;176mNAME       \x1b[0m\x1b[38;2;10;143;176mOBJECT         \x1b[0m\x1b[38;2;10;143;176mSCHEDULE        \x1b[0m\x1b[38;2;10;143;176mUSER\x1b[0m\n  \x1b[1mweb-01\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mosapitest\x1b[0m  osapitest.cmd  *-*-* 02:00:00  root\n  \x1b[1mweb-02\x1b[0m    \x1b[38;2;103;234;147mok\x1b[0m      \x1b[1mosapitest\x1b[0m  osapitest.cmd  *-*-* 02:00:00  root\n\n  3 hosts: \x1b[38;2;103;234;147m2 ok\x1b[0m, \x1b[38;5;222m1 skipped\x1b[0m   \x1b[38;2;138;138;138mjob 550e8400-e29b-41d4-a716-446655440000\x1b[0m   \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n\n\x1b[1;38;2;255;0;255mDetails:\x1b[0m\n  \x1b[1march-01\x1b[0m  \x1b[38;5;222mskipped\x1b[0m  operation not supported on this OS family\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"job_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"results\": [\n    {\n      \"hostname\": \"web-01\",\n      \"name\": \"osapitest\",\n      \"object\": \"osapitest.cmd\",\n      \"schedule\": \"*-*-* 02:00:00\",\n      \"status\": \"ok\",\n      \"user\": \"root\"\n    }\n  ]\n}\n```\n\nThe command fails in these cases:\n\n| Call | Flags | Fails with |\n| --- | --- | --- |\n| A schedule that osapi did not deploy | `--name osapitest` | not found |\n| A name with a space | `--name 'a b'` | name |\n| A name that is an option | `--name --now` | no_option |\n| A name over 64 characters | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | name |").
@@ -198,6 +206,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a schedule").
 		Permission("schedule:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \\ and a quote with no end are refused, by the controller for a raw object and by the host for a template. An object of content type template, or content_type template, is rendered with the agent's facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.").
 		Example("--target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00'", "A schedule").
 		Example("--target web-01 --name osapitest --object osapitest.cmd --schedule '*-*-* 02:00:00' --user nobody", "A schedule with a user").
@@ -213,6 +222,7 @@ var Group = endpoint.Define(
 		Describe("Deploy a schedule that osapi deployed again").
 		Permission("schedule:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Writes the units of the schedule again, with the fields that the request gives and the schedule's own for the rest, and restarts the timer when a unit changed, so the timer uses the new calendar. A unit that has the content does not change. A schedule that osapi did not deploy is not found.").
 		Example("--target web-01 --name osapitest --object osapitest-v2.cmd", "A new object").
 		Example("--target web-01 --name osapitest --schedule 'Mon..Fri 08:00'", "A new calendar, with the same object").
@@ -226,6 +236,7 @@ var Group = endpoint.Define(
 		Describe("Remove a schedule that osapi deployed").
 		Permission("schedule:write").
 		Returns("Each target host's result, with whether it changed.").
+		Answers(http.StatusAccepted, "The job is sent, with no_wait. Location names the job.").
 		Explain("Stops and disables the timer and removes its unit, then stops the service, which can run the command now, and removes its unit, and reloads systemd. A schedule that osapi did not deploy does not change, and a unit that osapi did not deploy stays.").
 		Example("--target web-01 --name osapitest", "Remove a schedule").
 		Example("--target web-01 --name osapitest", "A schedule that osapi did not deploy").

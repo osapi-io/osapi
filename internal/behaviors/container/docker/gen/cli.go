@@ -21,11 +21,12 @@ var dockerListCmd = &cobra.Command{
 	Long:    "Reads each container as root, in the read step containers, through gohai's docker collector, which runs docker ps and docker inspect: the agent is in no group that reaches docker. state limits the list to the running or the stopped ones. A host whose docker does not answer reports skipped. The environment of a container shows only the names of its variables: osapi never reads their values.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		match, _ := cmd.Flags().GetString("match")
 		limit, _ := cmd.Flags().GetInt("limit")
 		state, _ := cmd.Flags().GetString("state")
 
-		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, Match: match, Limit: limit, State: types.ContainerState(state)})
+		endpointcommand.Run(cmd, Group, "list", ListRequest{Hostname: hostname, NoWait: noWait, Match: match, Limit: limit, State: types.ContainerState(state)})
 	},
 	Short: "List the containers of the host",
 	Use:   "list",
@@ -41,9 +42,10 @@ var dockerGetCmd = &cobra.Command{
 	Long:    "Reads one container by its name, its ID or the start of its ID. A container that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Get one container",
 	Use:   "get",
@@ -59,6 +61,7 @@ var dockerCreateCmd = &cobra.Command{
 	Long:    "Runs docker create, which pulls the image when the host does not have it. Its permission is docker:write, which only the admin role gets: a container that names a command and a bind mount of / runs as root on the host. A host whose enabled list does not name command refuses a create with a command or a bind mount, as it refuses a command. The environment goes on docker's standard input, not in its arguments, which each user of the host can read. auto_start starts the container once it is made. A container of the name that the host has already is not made again, and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		image, _ := cmd.Flags().GetString("image")
 		hostName, _ := cmd.Flags().GetString("container-hostname")
@@ -73,7 +76,7 @@ var dockerCreateCmd = &cobra.Command{
 		volumes := clicommand.List(cmd.Flags(), "volumes")
 		autoStart, _ := cmd.Flags().GetBool("auto-start")
 
-		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, Body: DockerCreateRequest{Name: name, Image: image, HostName: hostName, DNS: dns, Command: command, Env: envValue, Ports: ports, Volumes: volumes, AutoStart: autoStart}})
+		endpointcommand.Run(cmd, Group, "create", CreateRequest{Hostname: hostname, NoWait: noWait, Body: DockerCreateRequest{Name: name, Image: image, HostName: hostName, DNS: dns, Command: command, Env: envValue, Ports: ports, Volumes: volumes, AutoStart: autoStart}})
 	},
 	Short: "Create a container",
 	Use:   "create",
@@ -89,9 +92,10 @@ var dockerDeleteCmd = &cobra.Command{
 	Long:    "Runs docker rm -f, which also removes a container that runs: a delete leaves no container of the name. A container that the host does not have reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "delete", DeleteRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Remove a container",
 	Use:   "delete",
@@ -107,9 +111,10 @@ var dockerStartCmd = &cobra.Command{
 	Long:    "Runs docker start. A container that runs already reports changed: false, and one that the host does not have is not found.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 
-		endpointcommand.Run(cmd, Group, "start", StartRequest{Hostname: hostname, Name: name})
+		endpointcommand.Run(cmd, Group, "start", StartRequest{Hostname: hostname, NoWait: noWait, Name: name})
 	},
 	Short: "Start a container",
 	Use:   "start",
@@ -125,10 +130,11 @@ var dockerStopCmd = &cobra.Command{
 	Long:    "Runs docker stop, which waits timeout seconds before docker kills the container, or docker's default of 10 when it is 0. A container that does not run reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		timeout, _ := cmd.Flags().GetInt("timeout")
 
-		endpointcommand.Run(cmd, Group, "stop", StopRequest{Hostname: hostname, Name: name, Body: DockerStopRequest{Timeout: timeout}})
+		endpointcommand.Run(cmd, Group, "stop", StopRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: DockerStopRequest{Timeout: timeout}})
 	},
 	Short: "Stop a container",
 	Use:   "stop",
@@ -144,6 +150,7 @@ var dockerExecCmd = &cobra.Command{
 	Long:    "Runs docker exec, and answers what the command wrote to standard output and to standard error, and its exit code. A command that exits with a code other than 0 is an answer, not a failure. It changes what the command changes, which osapi cannot tell, so it reports changed: true. Its permission is docker:exec, which only the admin role gets, apart from the docker:execute of start and stop. A host whose enabled list does not name command (osapi agent privileged enable --name command) refuses it, as it refuses a command. The answer fits in the 1 MiB of output that the root broker keeps. A stream gets half of it, and the room that the other stream does not use. A stream that is longer ends with the line [N more bytes of output not kept].",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		name, _ := cmd.Flags().GetString("name")
 		command := clicommand.List(cmd.Flags(), "command")
 		env, _ := cmd.Flags().GetStringToString("env")
@@ -153,7 +160,7 @@ var dockerExecCmd = &cobra.Command{
 		}
 		workingDir, _ := cmd.Flags().GetString("working-dir")
 
-		endpointcommand.Run(cmd, Group, "exec", ExecRequest{Hostname: hostname, Name: name, Body: DockerExecRequest{Command: command, Env: envValue, WorkingDir: workingDir}})
+		endpointcommand.Run(cmd, Group, "exec", ExecRequest{Hostname: hostname, NoWait: noWait, Name: name, Body: DockerExecRequest{Command: command, Env: envValue, WorkingDir: workingDir}})
 	},
 	Short: "Run a command in a container",
 	Use:   "exec",
@@ -162,15 +169,18 @@ var dockerExecCmd = &cobra.Command{
 func init() {
 	dockerListCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerListCmd.MarkFlagRequired("target")
+	dockerListCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerListCmd.Flags().String("match", "", "Only the items whose name matches this pattern, such as nginx*")
 	dockerListCmd.Flags().Int("limit", 0, "The most items for each host; 100 when it is not set")
 	dockerListCmd.Flags().String("state", "", "Only the containers in this state: running, stopped or all, the default (running, stopped, all)")
 	dockerGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerGetCmd.MarkFlagRequired("target")
+	dockerGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerGetCmd.Flags().String("name", "", "The container's name or ID")
 	_ = dockerGetCmd.MarkFlagRequired("name")
 	dockerCreateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerCreateCmd.MarkFlagRequired("target")
+	dockerCreateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerCreateCmd.Flags().String("name", "", "The container's name")
 	_ = dockerCreateCmd.MarkFlagRequired("name")
 	dockerCreateCmd.Flags().String("image", "", "The image to run, such as alpine:3.20; docker pulls it when the host does not have it")
@@ -184,19 +194,23 @@ func init() {
 	dockerCreateCmd.Flags().Bool("auto-start", false, "Start the container once it is created")
 	dockerDeleteCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerDeleteCmd.MarkFlagRequired("target")
+	dockerDeleteCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerDeleteCmd.Flags().String("name", "", "The container's name or ID")
 	_ = dockerDeleteCmd.MarkFlagRequired("name")
 	dockerStartCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerStartCmd.MarkFlagRequired("target")
+	dockerStartCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerStartCmd.Flags().String("name", "", "The container's name or ID")
 	_ = dockerStartCmd.MarkFlagRequired("name")
 	dockerStopCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerStopCmd.MarkFlagRequired("target")
+	dockerStopCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerStopCmd.Flags().String("name", "", "The container's name or ID")
 	_ = dockerStopCmd.MarkFlagRequired("name")
 	dockerStopCmd.Flags().Int("timeout", 0, "Seconds to wait before docker kills it; docker's default when 0")
 	dockerExecCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = dockerExecCmd.MarkFlagRequired("target")
+	dockerExecCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	dockerExecCmd.Flags().String("name", "", "The container's name or ID")
 	_ = dockerExecCmd.MarkFlagRequired("name")
 	dockerExecCmd.Flags().StringSlice("command", nil, "The command and its arguments. A record keeps only the length and the SHA-256 of its JSON")

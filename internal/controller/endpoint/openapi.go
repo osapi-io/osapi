@@ -284,11 +284,19 @@ func (b *builder) operation(
 				}},
 			}}
 		}
-		// A status that Answers added has the output too.
+		// A status that Answers added has the output too. A 202 is a job
+		// that is not done yet, and its Location names the job.
 		for _, a := range m.answers {
-			op.Responses.Set(strconv.Itoa(a.Code), &openapi3.ResponseRef{
-				Value: openapi3.NewResponse().WithDescription(a.Doc).WithJSONSchemaRef(out),
-			})
+			answer := openapi3.NewResponse().WithDescription(a.Doc).WithJSONSchemaRef(out)
+			if a.Code == http.StatusAccepted {
+				answer.Headers = openapi3.Headers{"Location": &openapi3.HeaderRef{
+					Value: &openapi3.Header{Parameter: openapi3.Parameter{
+						Description: "The URL of the job that the request sent.",
+						Schema:      openapi3.NewStringSchema().NewRef(),
+					}},
+				}}
+			}
+			op.Responses.Set(strconv.Itoa(a.Code), &openapi3.ResponseRef{Value: answer})
 		}
 	}
 	op.Responses.Set(strconv.Itoa(m.status), &openapi3.ResponseRef{Value: success})

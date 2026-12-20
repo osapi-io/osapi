@@ -128,10 +128,11 @@ It needs the `connectivity:execute` permission.
 
 ## Flags
 
-| Flag           | Description                                                                                 | Default |
-| -------------- | ------------------------------------------------------------------------------------------- | ------- |
-| `--address`    | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves (required) |         |
-| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                           |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--address`    | The IPv4 or IPv6 address to ping, or an @fact. reference that the agent resolves (required)                                  |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
 
 ## Global flags
 

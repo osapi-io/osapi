@@ -337,7 +337,8 @@ func printResults(
 
 // Print writes the answer of method of b, out, the method's response type:
 // the job ID, the trace ID of the call, and the table every behavior
-// renders. The command runtime calls it through printResults.
+// renders, or only the job ID and the trace ID of a request that did not
+// wait. The command runtime calls it through printResults.
 func Print(
 	b *behavior.Behavior,
 	method string,
@@ -349,6 +350,15 @@ func Print(
 	data, _ := json.Marshal(out)
 	//nolint:errcheck // a body that is not a Result gives no job ID
 	_ = json.Unmarshal(data, &r)
+
+	// A request that did not wait answers with its job and no rows.
+	if len(r.Results) == 0 && r.JobID != "" {
+		cli.PrintKV("Job ID", r.JobID, "Result", "osapi client job get --id "+r.JobID)
+		cli.PrintTraceID(traceID)
+		cli.FlushTraceID()
+
+		return
+	}
 
 	cli.PrintJobID(r.JobID)
 	cli.PrintTraceID(traceID)

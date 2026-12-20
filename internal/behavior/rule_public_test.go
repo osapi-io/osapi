@@ -92,8 +92,10 @@ type badInput struct {
 	NoJSON   string `validate:"omitempty" doc:"test"`
 	Hostname string `validate:"omitempty" doc:"test" json:"host"`
 	Target   string `validate:"omitempty" doc:"test" json:"target"`
+	Wait     bool   `validate:"omitempty" doc:"test" json:"no_wait"`
+	NoWait   bool   `validate:"omitempty" doc:"test" json:"later"`
 	NoDoc    string `validate:"omitempty"            json:"nodoc"`
-	Def      string `validate:"omitempty" doc:"test" json:"def"    default:"x"`
+	Def      string `validate:"omitempty" doc:"test" json:"def"     default:"x"`
 	Arr      [2]int `validate:"omitempty" doc:"test" json:"arr"`
 	Hidden   string `                                json:"-"`
 	_        string

@@ -5,8 +5,17 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  DeleteNodeServiceParams,
   ErrorResponse,
+  GetNodeServiceByKeyParams,
   GetNodeServiceParams,
+  PostNodeServiceDisableParams,
+  PostNodeServiceEnableParams,
+  PostNodeServiceParams,
+  PostNodeServiceRestartParams,
+  PostNodeServiceStartParams,
+  PostNodeServiceStopParams,
+  PutNodeServiceParams,
   ServiceCollectionResponse,
   ServiceCreateRequest,
   ServiceCreateResponse,
@@ -54,6 +63,11 @@ export type getNodeServiceResponse200 = {
   status: 200
 }
 
+export type getNodeServiceResponse202 = {
+  data: ServiceCollectionResponse
+  status: 202
+}
+
 export type getNodeServiceResponse400 = {
   data: ErrorResponse
   status: 400
@@ -84,7 +98,7 @@ export type getNodeServiceResponse500 = {
   status: 500
 }
 
-export type getNodeServiceResponseSuccess = (getNodeServiceResponse200) & {
+export type getNodeServiceResponseSuccess = (getNodeServiceResponse200 | getNodeServiceResponse202) & {
   headers: Headers;
 };
 export type getNodeServiceResponseError = (getNodeServiceResponse400 | getNodeServiceResponse401 | getNodeServiceResponse403 | getNodeServiceResponse404 | getNodeServiceResponse409 | getNodeServiceResponse500) & {
@@ -131,6 +145,11 @@ export type postNodeServiceResponse200 = {
   status: 200
 }
 
+export type postNodeServiceResponse202 = {
+  data: ServiceCreateResponse
+  status: 202
+}
+
 export type postNodeServiceResponse400 = {
   data: ErrorResponse
   status: 400
@@ -161,7 +180,7 @@ export type postNodeServiceResponse500 = {
   status: 500
 }
 
-export type postNodeServiceResponseSuccess = (postNodeServiceResponse200) & {
+export type postNodeServiceResponseSuccess = (postNodeServiceResponse200 | postNodeServiceResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceResponseError = (postNodeServiceResponse400 | postNodeServiceResponse401 | postNodeServiceResponse403 | postNodeServiceResponse404 | postNodeServiceResponse409 | postNodeServiceResponse500) & {
@@ -170,12 +189,20 @@ export type postNodeServiceResponseError = (postNodeServiceResponse400 | postNod
 
 export type postNodeServiceResponse = (postNodeServiceResponseSuccess | postNodeServiceResponseError)
 
-export const getPostNodeServiceUrl = (hostname: string,) => {
+export const getPostNodeServiceUrl = (hostname: string,
+    params?: PostNodeServiceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service?${stringifiedParams}` : `/api/node/${hostname}/service`
 }
 
 /**
@@ -183,9 +210,10 @@ export const getPostNodeServiceUrl = (hostname: string,) => {
  * @summary Deploy a service
  */
 export const postNodeService = async (hostname: string,
-    serviceCreateRequest: ServiceCreateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceResponse> => {
+    serviceCreateRequest: ServiceCreateRequest,
+    params?: PostNodeServiceParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceResponse> => {
 
-  return apiFetch<postNodeServiceResponse>(getPostNodeServiceUrl(hostname),
+  return apiFetch<postNodeServiceResponse>(getPostNodeServiceUrl(hostname,params),
   {
     ...options,
     ...jsonRequestOptions('POST', serviceCreateRequest, options?.headers)
@@ -196,6 +224,11 @@ export const postNodeService = async (hostname: string,
 export type deleteNodeServiceResponse200 = {
   data: ServiceDeleteResponse
   status: 200
+}
+
+export type deleteNodeServiceResponse202 = {
+  data: ServiceDeleteResponse
+  status: 202
 }
 
 export type deleteNodeServiceResponse400 = {
@@ -228,7 +261,7 @@ export type deleteNodeServiceResponse500 = {
   status: 500
 }
 
-export type deleteNodeServiceResponseSuccess = (deleteNodeServiceResponse200) & {
+export type deleteNodeServiceResponseSuccess = (deleteNodeServiceResponse200 | deleteNodeServiceResponse202) & {
   headers: Headers;
 };
 export type deleteNodeServiceResponseError = (deleteNodeServiceResponse400 | deleteNodeServiceResponse401 | deleteNodeServiceResponse403 | deleteNodeServiceResponse404 | deleteNodeServiceResponse409 | deleteNodeServiceResponse500) & {
@@ -238,12 +271,20 @@ export type deleteNodeServiceResponseError = (deleteNodeServiceResponse400 | del
 export type deleteNodeServiceResponse = (deleteNodeServiceResponseSuccess | deleteNodeServiceResponseError)
 
 export const getDeleteNodeServiceUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: DeleteNodeServiceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}?${stringifiedParams}` : `/api/node/${hostname}/service/${name}`
 }
 
 /**
@@ -251,9 +292,10 @@ export const getDeleteNodeServiceUrl = (hostname: string,
  * @summary Remove a service that osapi deployed
  */
 export const deleteNodeService = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeServiceResponse> => {
+    name: string,
+    params?: DeleteNodeServiceParams, options?: Parameters<typeof apiFetch>[1]): Promise<deleteNodeServiceResponse> => {
 
-  return apiFetch<deleteNodeServiceResponse>(getDeleteNodeServiceUrl(hostname,name),
+  return apiFetch<deleteNodeServiceResponse>(getDeleteNodeServiceUrl(hostname,name,params),
   {
     ...options,
     method: 'DELETE'
@@ -266,6 +308,11 @@ export const deleteNodeService = async (hostname: string,
 export type getNodeServiceByKeyResponse200 = {
   data: ServiceGetResponse
   status: 200
+}
+
+export type getNodeServiceByKeyResponse202 = {
+  data: ServiceGetResponse
+  status: 202
 }
 
 export type getNodeServiceByKeyResponse400 = {
@@ -298,7 +345,7 @@ export type getNodeServiceByKeyResponse500 = {
   status: 500
 }
 
-export type getNodeServiceByKeyResponseSuccess = (getNodeServiceByKeyResponse200) & {
+export type getNodeServiceByKeyResponseSuccess = (getNodeServiceByKeyResponse200 | getNodeServiceByKeyResponse202) & {
   headers: Headers;
 };
 export type getNodeServiceByKeyResponseError = (getNodeServiceByKeyResponse400 | getNodeServiceByKeyResponse401 | getNodeServiceByKeyResponse403 | getNodeServiceByKeyResponse404 | getNodeServiceByKeyResponse409 | getNodeServiceByKeyResponse500) & {
@@ -308,12 +355,20 @@ export type getNodeServiceByKeyResponseError = (getNodeServiceByKeyResponse400 |
 export type getNodeServiceByKeyResponse = (getNodeServiceByKeyResponseSuccess | getNodeServiceByKeyResponseError)
 
 export const getGetNodeServiceByKeyUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: GetNodeServiceByKeyParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}?${stringifiedParams}` : `/api/node/${hostname}/service/${name}`
 }
 
 /**
@@ -321,9 +376,10 @@ export const getGetNodeServiceByKeyUrl = (hostname: string,
  * @summary Get one service
  */
 export const getNodeServiceByKey = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeServiceByKeyResponse> => {
+    name: string,
+    params?: GetNodeServiceByKeyParams, options?: Parameters<typeof apiFetch>[1]): Promise<getNodeServiceByKeyResponse> => {
 
-  return apiFetch<getNodeServiceByKeyResponse>(getGetNodeServiceByKeyUrl(hostname,name),
+  return apiFetch<getNodeServiceByKeyResponse>(getGetNodeServiceByKeyUrl(hostname,name,params),
   {
     ...options,
     method: 'GET'
@@ -336,6 +392,11 @@ export const getNodeServiceByKey = async (hostname: string,
 export type putNodeServiceResponse200 = {
   data: ServiceUpdateResponse
   status: 200
+}
+
+export type putNodeServiceResponse202 = {
+  data: ServiceUpdateResponse
+  status: 202
 }
 
 export type putNodeServiceResponse400 = {
@@ -368,7 +429,7 @@ export type putNodeServiceResponse500 = {
   status: 500
 }
 
-export type putNodeServiceResponseSuccess = (putNodeServiceResponse200) & {
+export type putNodeServiceResponseSuccess = (putNodeServiceResponse200 | putNodeServiceResponse202) & {
   headers: Headers;
 };
 export type putNodeServiceResponseError = (putNodeServiceResponse400 | putNodeServiceResponse401 | putNodeServiceResponse403 | putNodeServiceResponse404 | putNodeServiceResponse409 | putNodeServiceResponse500) & {
@@ -378,12 +439,20 @@ export type putNodeServiceResponseError = (putNodeServiceResponse400 | putNodeSe
 export type putNodeServiceResponse = (putNodeServiceResponseSuccess | putNodeServiceResponseError)
 
 export const getPutNodeServiceUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PutNodeServiceParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}?${stringifiedParams}` : `/api/node/${hostname}/service/${name}`
 }
 
 /**
@@ -392,9 +461,10 @@ export const getPutNodeServiceUrl = (hostname: string,
  */
 export const putNodeService = async (hostname: string,
     name: string,
-    serviceUpdateRequest: ServiceUpdateRequest, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeServiceResponse> => {
+    serviceUpdateRequest: ServiceUpdateRequest,
+    params?: PutNodeServiceParams, options?: Parameters<typeof apiFetch>[1]): Promise<putNodeServiceResponse> => {
 
-  return apiFetch<putNodeServiceResponse>(getPutNodeServiceUrl(hostname,name),
+  return apiFetch<putNodeServiceResponse>(getPutNodeServiceUrl(hostname,name,params),
   {
     ...options,
     ...jsonRequestOptions('PUT', serviceUpdateRequest, options?.headers)
@@ -405,6 +475,11 @@ export const putNodeService = async (hostname: string,
 export type postNodeServiceDisableResponse200 = {
   data: ServiceDisableResponse
   status: 200
+}
+
+export type postNodeServiceDisableResponse202 = {
+  data: ServiceDisableResponse
+  status: 202
 }
 
 export type postNodeServiceDisableResponse400 = {
@@ -437,7 +512,7 @@ export type postNodeServiceDisableResponse500 = {
   status: 500
 }
 
-export type postNodeServiceDisableResponseSuccess = (postNodeServiceDisableResponse200) & {
+export type postNodeServiceDisableResponseSuccess = (postNodeServiceDisableResponse200 | postNodeServiceDisableResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceDisableResponseError = (postNodeServiceDisableResponse400 | postNodeServiceDisableResponse401 | postNodeServiceDisableResponse403 | postNodeServiceDisableResponse404 | postNodeServiceDisableResponse409 | postNodeServiceDisableResponse500) & {
@@ -447,12 +522,20 @@ export type postNodeServiceDisableResponseError = (postNodeServiceDisableRespons
 export type postNodeServiceDisableResponse = (postNodeServiceDisableResponseSuccess | postNodeServiceDisableResponseError)
 
 export const getPostNodeServiceDisableUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeServiceDisableParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}/disable`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}/disable?${stringifiedParams}` : `/api/node/${hostname}/service/${name}/disable`
 }
 
 /**
@@ -460,9 +543,10 @@ export const getPostNodeServiceDisableUrl = (hostname: string,
  * @summary Make a service that osapi deployed not start at boot
  */
 export const postNodeServiceDisable = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceDisableResponse> => {
+    name: string,
+    params?: PostNodeServiceDisableParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceDisableResponse> => {
 
-  return apiFetch<postNodeServiceDisableResponse>(getPostNodeServiceDisableUrl(hostname,name),
+  return apiFetch<postNodeServiceDisableResponse>(getPostNodeServiceDisableUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'
@@ -475,6 +559,11 @@ export const postNodeServiceDisable = async (hostname: string,
 export type postNodeServiceEnableResponse200 = {
   data: ServiceEnableResponse
   status: 200
+}
+
+export type postNodeServiceEnableResponse202 = {
+  data: ServiceEnableResponse
+  status: 202
 }
 
 export type postNodeServiceEnableResponse400 = {
@@ -507,7 +596,7 @@ export type postNodeServiceEnableResponse500 = {
   status: 500
 }
 
-export type postNodeServiceEnableResponseSuccess = (postNodeServiceEnableResponse200) & {
+export type postNodeServiceEnableResponseSuccess = (postNodeServiceEnableResponse200 | postNodeServiceEnableResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceEnableResponseError = (postNodeServiceEnableResponse400 | postNodeServiceEnableResponse401 | postNodeServiceEnableResponse403 | postNodeServiceEnableResponse404 | postNodeServiceEnableResponse409 | postNodeServiceEnableResponse500) & {
@@ -517,12 +606,20 @@ export type postNodeServiceEnableResponseError = (postNodeServiceEnableResponse4
 export type postNodeServiceEnableResponse = (postNodeServiceEnableResponseSuccess | postNodeServiceEnableResponseError)
 
 export const getPostNodeServiceEnableUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeServiceEnableParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}/enable`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}/enable?${stringifiedParams}` : `/api/node/${hostname}/service/${name}/enable`
 }
 
 /**
@@ -530,9 +627,10 @@ export const getPostNodeServiceEnableUrl = (hostname: string,
  * @summary Make a service that osapi deployed start at boot
  */
 export const postNodeServiceEnable = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceEnableResponse> => {
+    name: string,
+    params?: PostNodeServiceEnableParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceEnableResponse> => {
 
-  return apiFetch<postNodeServiceEnableResponse>(getPostNodeServiceEnableUrl(hostname,name),
+  return apiFetch<postNodeServiceEnableResponse>(getPostNodeServiceEnableUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'
@@ -545,6 +643,11 @@ export const postNodeServiceEnable = async (hostname: string,
 export type postNodeServiceRestartResponse200 = {
   data: ServiceRestartResponse
   status: 200
+}
+
+export type postNodeServiceRestartResponse202 = {
+  data: ServiceRestartResponse
+  status: 202
 }
 
 export type postNodeServiceRestartResponse400 = {
@@ -577,7 +680,7 @@ export type postNodeServiceRestartResponse500 = {
   status: 500
 }
 
-export type postNodeServiceRestartResponseSuccess = (postNodeServiceRestartResponse200) & {
+export type postNodeServiceRestartResponseSuccess = (postNodeServiceRestartResponse200 | postNodeServiceRestartResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceRestartResponseError = (postNodeServiceRestartResponse400 | postNodeServiceRestartResponse401 | postNodeServiceRestartResponse403 | postNodeServiceRestartResponse404 | postNodeServiceRestartResponse409 | postNodeServiceRestartResponse500) & {
@@ -587,12 +690,20 @@ export type postNodeServiceRestartResponseError = (postNodeServiceRestartRespons
 export type postNodeServiceRestartResponse = (postNodeServiceRestartResponseSuccess | postNodeServiceRestartResponseError)
 
 export const getPostNodeServiceRestartUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeServiceRestartParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}/restart`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}/restart?${stringifiedParams}` : `/api/node/${hostname}/service/${name}/restart`
 }
 
 /**
@@ -600,9 +711,10 @@ export const getPostNodeServiceRestartUrl = (hostname: string,
  * @summary Restart a service that osapi deployed
  */
 export const postNodeServiceRestart = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceRestartResponse> => {
+    name: string,
+    params?: PostNodeServiceRestartParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceRestartResponse> => {
 
-  return apiFetch<postNodeServiceRestartResponse>(getPostNodeServiceRestartUrl(hostname,name),
+  return apiFetch<postNodeServiceRestartResponse>(getPostNodeServiceRestartUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'
@@ -615,6 +727,11 @@ export const postNodeServiceRestart = async (hostname: string,
 export type postNodeServiceStartResponse200 = {
   data: ServiceStartResponse
   status: 200
+}
+
+export type postNodeServiceStartResponse202 = {
+  data: ServiceStartResponse
+  status: 202
 }
 
 export type postNodeServiceStartResponse400 = {
@@ -647,7 +764,7 @@ export type postNodeServiceStartResponse500 = {
   status: 500
 }
 
-export type postNodeServiceStartResponseSuccess = (postNodeServiceStartResponse200) & {
+export type postNodeServiceStartResponseSuccess = (postNodeServiceStartResponse200 | postNodeServiceStartResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceStartResponseError = (postNodeServiceStartResponse400 | postNodeServiceStartResponse401 | postNodeServiceStartResponse403 | postNodeServiceStartResponse404 | postNodeServiceStartResponse409 | postNodeServiceStartResponse500) & {
@@ -657,12 +774,20 @@ export type postNodeServiceStartResponseError = (postNodeServiceStartResponse400
 export type postNodeServiceStartResponse = (postNodeServiceStartResponseSuccess | postNodeServiceStartResponseError)
 
 export const getPostNodeServiceStartUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeServiceStartParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}/start`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}/start?${stringifiedParams}` : `/api/node/${hostname}/service/${name}/start`
 }
 
 /**
@@ -670,9 +795,10 @@ export const getPostNodeServiceStartUrl = (hostname: string,
  * @summary Start a service that osapi deployed
  */
 export const postNodeServiceStart = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceStartResponse> => {
+    name: string,
+    params?: PostNodeServiceStartParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceStartResponse> => {
 
-  return apiFetch<postNodeServiceStartResponse>(getPostNodeServiceStartUrl(hostname,name),
+  return apiFetch<postNodeServiceStartResponse>(getPostNodeServiceStartUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'
@@ -685,6 +811,11 @@ export const postNodeServiceStart = async (hostname: string,
 export type postNodeServiceStopResponse200 = {
   data: ServiceStopResponse
   status: 200
+}
+
+export type postNodeServiceStopResponse202 = {
+  data: ServiceStopResponse
+  status: 202
 }
 
 export type postNodeServiceStopResponse400 = {
@@ -717,7 +848,7 @@ export type postNodeServiceStopResponse500 = {
   status: 500
 }
 
-export type postNodeServiceStopResponseSuccess = (postNodeServiceStopResponse200) & {
+export type postNodeServiceStopResponseSuccess = (postNodeServiceStopResponse200 | postNodeServiceStopResponse202) & {
   headers: Headers;
 };
 export type postNodeServiceStopResponseError = (postNodeServiceStopResponse400 | postNodeServiceStopResponse401 | postNodeServiceStopResponse403 | postNodeServiceStopResponse404 | postNodeServiceStopResponse409 | postNodeServiceStopResponse500) & {
@@ -727,12 +858,20 @@ export type postNodeServiceStopResponseError = (postNodeServiceStopResponse400 |
 export type postNodeServiceStopResponse = (postNodeServiceStopResponseSuccess | postNodeServiceStopResponseError)
 
 export const getPostNodeServiceStopUrl = (hostname: string,
-    name: string,) => {
+    name: string,
+    params?: PostNodeServiceStopParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/node/${hostname}/service/${name}/stop`
+  return stringifiedParams.length > 0 ? `/api/node/${hostname}/service/${name}/stop?${stringifiedParams}` : `/api/node/${hostname}/service/${name}/stop`
 }
 
 /**
@@ -740,9 +879,10 @@ export const getPostNodeServiceStopUrl = (hostname: string,
  * @summary Stop a service that osapi deployed
  */
 export const postNodeServiceStop = async (hostname: string,
-    name: string, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceStopResponse> => {
+    name: string,
+    params?: PostNodeServiceStopParams, options?: Parameters<typeof apiFetch>[1]): Promise<postNodeServiceStopResponse> => {
 
-  return apiFetch<postNodeServiceStopResponse>(getPostNodeServiceStopUrl(hostname,name),
+  return apiFetch<postNodeServiceStopResponse>(getPostNodeServiceStopUrl(hostname,name,params),
   {
     ...options,
     method: 'POST'

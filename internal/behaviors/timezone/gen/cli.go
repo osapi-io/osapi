@@ -20,8 +20,9 @@ var timezoneGetCmd = &cobra.Command{
 	Long:    "Reads the IANA name of the timezone and its offset from UTC now: the zone that /etc/localtime links to, or /etc/timezone.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 
-		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname})
+		endpointcommand.Run(cmd, Group, "get", GetRequest{Hostname: hostname, NoWait: noWait})
 	},
 	Short: "Get the timezone of the host",
 	Use:   "get",
@@ -37,9 +38,10 @@ var timezoneUpdateCmd = &cobra.Command{
 	Long:    "Sets the timezone with timedatectl set-timezone. A host that already has the timezone, as gohai reads it, does not change and reports changed: false.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		hostname, _ := cmd.Flags().GetString("target")
+		noWait, _ := cmd.Flags().GetBool("no-wait")
 		timezoneFlag, _ := cmd.Flags().GetString("timezone")
 
-		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, Body: TimezoneUpdateRequest{Timezone: timezoneFlag}})
+		endpointcommand.Run(cmd, Group, "update", UpdateRequest{Hostname: hostname, NoWait: noWait, Body: TimezoneUpdateRequest{Timezone: timezoneFlag}})
 	},
 	Short: "Set the timezone of the host",
 	Use:   "update",
@@ -48,8 +50,10 @@ var timezoneUpdateCmd = &cobra.Command{
 func init() {
 	timezoneGetCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = timezoneGetCmd.MarkFlagRequired("target")
+	timezoneGetCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	timezoneUpdateCmd.Flags().StringP("target", "T", "", "Target: _all, _any, hostname, or label (group:web.dev)")
 	_ = timezoneUpdateCmd.MarkFlagRequired("target")
+	timezoneUpdateCmd.Flags().Bool("no-wait", false, "Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host")
 	timezoneUpdateCmd.Flags().String("timezone", "", "The IANA name of the timezone, such as UTC or America/New_York")
 	_ = timezoneUpdateCmd.MarkFlagRequired("timezone")
 	clicommand.AddCommands(Group, timezoneGetCmd, timezoneUpdateCmd)

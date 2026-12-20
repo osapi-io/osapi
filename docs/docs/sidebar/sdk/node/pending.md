@@ -11,10 +11,10 @@ controller's confirm.
 
 ## Methods
 
-| Method                                 | Returns                                | Permission     | Description                                              |
-| -------------------------------------- | -------------------------------------- | -------------- | -------------------------------------------------------- |
-| [`List(ctx, hostname, params)`](#list) | `*Response[Collection[PendingEntry]]`  | `pending:read` | List the changes that wait for the controller's confirm. |
-| [`Get(ctx, hostname, job)`](#get)      | `*Response[Collection[PendingDetail]]` | `pending:read` | Get a pending change, and what its rescue does.          |
+| Method                                    | Returns                                | Permission     | Description                                              |
+| ----------------------------------------- | -------------------------------------- | -------------- | -------------------------------------------------------- |
+| [`List(ctx, hostname, params)`](#list)    | `*Response[Collection[PendingEntry]]`  | `pending:read` | List the changes that wait for the controller's confirm. |
+| [`Get(ctx, hostname, job, params)`](#get) | `*Response[Collection[PendingDetail]]` | `pending:read` | Get a pending change, and what its rescue does.          |
 
 ### List
 
@@ -52,6 +52,7 @@ func (s *PendingService) Get(
 	ctx context.Context,
 	hostname string,
 	job string,
+	params PendingGetParams,
 ) (*Response[Collection[PendingDetail]], error)
 ```
 
@@ -69,7 +70,7 @@ The examples of the method's definition:
 A change of netconfig, `go run pending.go get`:
 
 ```go
-resp, err := c.Pending.Get(ctx, target, "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35")
+resp, err := c.Pending.Get(ctx, target, "9a5c3e2f-7b1d-4c8e-a0f6-2d4b8e1c7a35", client.PendingGetParams{})
 ```
 
 ## Types

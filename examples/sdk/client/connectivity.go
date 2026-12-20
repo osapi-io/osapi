@@ -39,7 +39,7 @@ func runPing(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "127.0.0.1"})
+	resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "127.0.0.1"}, client.ConnectivityPingParams{})
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func runPing2(
 	c *client.Client,
 	target string,
 ) error {
-	resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "192.0.2.1"})
+	resp, err := c.Connectivity.Ping(ctx, target, client.ConnectivityPingInput{Address: "192.0.2.1"}, client.ConnectivityPingParams{})
 	if err != nil {
 		return err
 	}

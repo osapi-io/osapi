@@ -145,12 +145,13 @@ It needs the `sysctl:write` permission.
 
 ## Flags
 
-| Flag                 | Description                                                                                             | Default |
-| -------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
-| `--allow-disruptive` | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding |         |
-| `--key`              | Parameter name, such as net.ipv4.ip_forward (required)                                                  |         |
-| `-T, --target`       | Target: _all, _any, hostname, or label (group:web.dev) (required)                                       |         |
-| `--value`            | Value to set (required)                                                                                 |         |
+| Flag                 | Description                                                                                                                  | Default |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--allow-disruptive` | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding                      |         |
+| `--key`              | Parameter name, such as net.ipv4.ip_forward (required)                                                                       |         |
+| `--no-wait`          | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target`       | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--value`            | Value to set (required)                                                                                                      |         |
 
 ## Global flags
 

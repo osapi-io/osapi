@@ -7,6 +7,8 @@
 import type { ContainerState } from './containerState';
 
 export type GetNodeDockerParams = {
+  /** It needs a target of one host, not _all or a label of more hosts. */
+  no_wait?: boolean;
   /**
    * It is a pattern that path.Match reads, such as nginx*: * is a run of characters, ? is one, and [a-z] is one of a class.
    * @maxLength 255
