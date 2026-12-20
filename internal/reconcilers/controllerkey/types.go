@@ -26,10 +26,14 @@ import "context"
 type Deps struct {
 	// Rotation switches the key: the controller's key rotation.
 	Rotation Stepper
+	// loaded is true after the record of the key was loaded one time.
+	loaded *bool
 }
 
-// Stepper switches to the next key when a rotation is ready, and reports
-// whether it switched.
+// Stepper loads the record of the controller's key at the start of the
+// controller. Then it switches to the next key when a rotation is ready, and
+// reports whether it switched.
 type Stepper interface {
+	Load(ctx context.Context) error
 	Step(ctx context.Context) (bool, error)
 }

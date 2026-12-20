@@ -21,6 +21,8 @@
 package controller_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -28,6 +30,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	clustermocks "github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
@@ -35,12 +38,14 @@ import (
 	controllerkeymocks "github.com/osapi-io/osapi/internal/reconcilers/controllerkey/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
 	hostnamemocks "github.com/osapi-io/osapi/internal/reconcilers/hostname/mocks"
+	"github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	keycachemocks "github.com/osapi-io/osapi/internal/reconcilers/keycache/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	natscertmocks "github.com/osapi-io/osapi/internal/reconcilers/natscert/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
 	pendingconfirmmocks "github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm/mocks"
+	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	revocationmocks "github.com/osapi-io/osapi/internal/reconcilers/revocation/mocks"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
@@ -71,6 +76,8 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 	keys := keycache.Deps{Keys: keycachemocks.NewMockForgetter(ctrl)}
 	spec := cluster.Deps{Spec: clustermocks.NewMockSpec(ctrl), Install: cluster.Install{}}
 
+	errJoin, errRenew := errors.New("join"), errors.New("renew")
+
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -87,6 +94,13 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 				s.Equal(pending, pendingconfirm.Reconciler.Provided())
 				s.Equal(keys, keycache.Reconciler.Provided())
 				s.Equal(spec, cluster.Reconciler.Provided())
+				for d, want := range map[*reconciler.Definition]error{
+					joinrequests.Reconciler: errJoin, renewrequests.Reconciler: errRenew,
+				} {
+					step, ok := d.Provided().(reconciler.Step)
+					s.Require().True(ok)
+					s.Equal(want, step(context.Background()))
+				}
 			},
 		},
 	}
@@ -94,7 +108,21 @@ func (s *ReconcilersPublicTestSuite) TestProvide() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			s.Require().NoError(
-				controller.ExportProvide(host, revoke, stale, key, cert, cond, pending, keys, spec))
+				controller.ExportProvide(controller.ExportProvided{
+					Hostname:      host,
+					Revocation:    revoke,
+					StaleMachine:  stale,
+					ControllerKey: key,
+					NATSCert:      cert,
+					Conditions:    cond,
+					Pending:       pending,
+					KeyCache:      keys,
+					Cluster:       spec,
+					Steps: map[*reconciler.Definition]reconciler.Step{
+						joinrequests.Reconciler:  func(context.Context) error { return errJoin },
+						renewrequests.Reconciler: func(context.Context) error { return errRenew },
+					},
+				}))
 
 			tc.validateFunc()
 		})

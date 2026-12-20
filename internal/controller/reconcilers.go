@@ -36,6 +36,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	// Registers each reconciler.
 	_ "github.com/osapi-io/osapi/internal/reconcilers/all"
+	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
@@ -43,6 +44,7 @@ import (
 	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
+	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
 	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
@@ -54,32 +56,45 @@ var (
 	newManagerFn = reconciler.New
 )
 
+// provided has the deps of each reconciler of the controller.
+type provided struct {
+	Hostname      hostname.Deps
+	Revocation    revocation.Deps
+	StaleMachine  stalemachine.Deps
+	ControllerKey controllerkey.Deps
+	NATSCert      natscert.Deps
+	Conditions    conditions.Deps
+	Pending       pendingconfirm.Deps
+	KeyCache      keycache.Deps
+	Cluster       cluster.Deps
+	// Steps are the step of each reconciler whose work is one function of the
+	// controller, by reconciler.
+	Steps map[*reconciler.Definition]reconciler.Step
+}
+
 // provide gives each reconciler its deps.
 func provide(
-	host hostname.Deps,
-	revoke revocation.Deps,
-	stale stalemachine.Deps,
-	key controllerkey.Deps,
-	cert natscert.Deps,
-	cond conditions.Deps,
-	pending pendingconfirm.Deps,
-	keys keycache.Deps,
-	spec cluster.Deps,
+	d provided,
 ) error {
-	return errors.Join(
-		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return host }),
-		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return revoke }),
-		reconciler.Provide(stalemachine.Reconciler, func() stalemachine.Deps { return stale }),
-		reconciler.Provide(controllerkey.Reconciler, func() controllerkey.Deps { return key }),
-		reconciler.Provide(natscert.Reconciler, func() natscert.Deps { return cert }),
-		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return cond }),
-		reconciler.Provide(
-			pendingconfirm.Reconciler,
-			func() pendingconfirm.Deps { return pending },
-		),
-		reconciler.Provide(keycache.Reconciler, func() keycache.Deps { return keys }),
-		reconciler.Provide(cluster.Reconciler, func() cluster.Deps { return spec }),
+	err := errors.Join(
+		reconciler.Provide(hostname.Reconciler, func() hostname.Deps { return d.Hostname }),
+		reconciler.Provide(revocation.Reconciler, func() revocation.Deps { return d.Revocation }),
+		reconciler.Provide(stalemachine.Reconciler,
+			func() stalemachine.Deps { return d.StaleMachine }),
+		reconciler.Provide(controllerkey.Reconciler,
+			func() controllerkey.Deps { return d.ControllerKey }),
+		reconciler.Provide(natscert.Reconciler, func() natscert.Deps { return d.NATSCert }),
+		reconciler.Provide(conditions.Reconciler, func() conditions.Deps { return d.Conditions }),
+		reconciler.Provide(pendingconfirm.Reconciler,
+			func() pendingconfirm.Deps { return d.Pending }),
+		reconciler.Provide(keycache.Reconciler, func() keycache.Deps { return d.KeyCache }),
+		reconciler.Provide(cluster.Reconciler, func() cluster.Deps { return d.Cluster }),
 	)
+	for def, step := range d.Steps {
+		err = errors.Join(err, reconciler.Provide(def, func() reconciler.Step { return step }))
+	}
+
+	return err
 }
 
 // startReconcilers makes the reconcile bucket, gives each reconciler its
@@ -113,7 +128,7 @@ func startReconcilers(
 	if after, err := time.ParseDuration(cfg.Controller.PKI.DeleteAfter); err == nil && after > 0 {
 		stale.Admission, stale.After = enrolled.watcher, after
 	}
-	key := controllerkey.Deps{Rotation: enrolled.rotation}
+	key := controllerkey.New(enrolled.rotation)
 	// The NATS server's self-signed certificate rotates with no new join of
 	// the agents, when it is on this host: the grace period is the overlap,
 	// in which the agents trust both certificates.
@@ -132,17 +147,22 @@ func startReconcilers(
 	if clusterStore != nil {
 		spec.Spec = clusterStore
 	}
-	if err := provideFn(
-		hostname.Deps{Jobs: conn.Jobs},
-		revoke,
-		stale,
-		key,
-		cert,
-		cond,
-		pending,
-		keys,
-		spec,
-	); err != nil {
+	steps := map[*reconciler.Definition]reconciler.Step{}
+	for d, sub := range enrolled.requests {
+		steps[d] = sub.Check
+	}
+	if err := provideFn(provided{
+		Hostname:      hostname.Deps{Jobs: conn.Jobs},
+		Revocation:    revoke,
+		StaleMachine:  stale,
+		ControllerKey: key,
+		NATSCert:      cert,
+		Conditions:    cond,
+		Pending:       pending,
+		KeyCache:      keys,
+		Cluster:       spec,
+		Steps:         steps,
+	}); err != nil {
 		return nil, err
 	}
 	host, err := hostnameFn()
@@ -155,14 +175,19 @@ func startReconcilers(
 		reconciler.BucketJobs:       conn.JobsBucket,
 		reconciler.BucketEnrollment: bus.EnrollmentKV(namespace, cfg.NATS.Enrollment).Bucket,
 	}
-	defs := reconciler.All()
+	// A reconciler that the config turns off does not run, and no command
+	// lists it.
+	off := map[*reconciler.Definition]bool{}
+	for _, d := range []*reconciler.Definition{renewrequests.Reconciler, authcallout.Reconciler} {
+		off[d] = enrolled.requests[d] == nil
+	}
 	if clusterStore == nil {
-		defs = slices.DeleteFunc(slices.Clone(defs), func(d *reconciler.Definition) bool {
-			return d == cluster.Reconciler
-		})
+		off[cluster.Reconciler] = true
 	} else {
 		buckets[reconciler.BucketCluster] = bus.ClusterKV(namespace, cfg.NATS.Cluster).Bucket
 	}
+	defs := slices.DeleteFunc(reconciler.All(),
+		func(d *reconciler.Definition) bool { return off[d] })
 	m, err := newManagerFn(reconciler.Config{
 		Definitions: defs,
 		KV:          conn.NATS,

@@ -156,13 +156,14 @@ func (s Service) logger() *slog.Logger {
 	return l.With(slog.String("subsystem", "controller.callout"))
 }
 
-// Serve answers each authorization request until ctx ends, at most
-// maxInFlight at once. conn must be a connection of one of the server's
-// auth_users, which the callout does not decide.
+// Serve subscribes to the authorization requests, and answers each one until
+// ctx ends or the subscription stops, at most maxInFlight at once. It does not
+// block. conn must be a connection of one of the server's auth_users, which
+// the callout does not decide.
 func (s Service) Serve(
 	ctx context.Context,
 	conn Conn,
-) error {
+) (*nats.Subscription, error) {
 	slots := make(chan struct{}, maxInFlight)
 	sub, err := conn.Subscribe(ctx, Subject, func(msgCtx context.Context, msg *nats.Msg) {
 		select {
@@ -176,13 +177,10 @@ func (s Service) Serve(
 		}()
 	})
 	if err != nil {
-		return fmt.Errorf("subscribe to %s: %w", Subject, err)
+		return nil, fmt.Errorf("subscribe to %s: %w", Subject, err)
 	}
-	<-ctx.Done()
-	//nolint:errcheck // the service stops, and the connection closes the subscription
-	_ = sub.Unsubscribe()
 
-	return nil
+	return sub, nil
 }
 
 // answer sends the reply to the authorization request msg.

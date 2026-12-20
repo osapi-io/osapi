@@ -144,36 +144,27 @@ func NewWatcher(
 	}
 }
 
-// Start subscribes to the enrollment request subject and blocks until
-// the context is cancelled. Returns nil on clean shutdown.
-func (w *Watcher) Start(
+// ServeEnroll stores each enrollment request of an agent until ctx ends, or
+// until the subscription that it returns stops. It does not block.
+func (w *Watcher) ServeEnroll(
 	ctx context.Context,
-) error {
+) (*nats.Subscription, error) {
 	subject := enrollSubject(w.namespace, pki.EnrollRequestSuffix)
 
 	sub, err := w.nc.Subscribe(ctx, subject, func(ctx context.Context, msg *nats.Msg) {
 		w.handleEnrollmentRequest(ctx, msg)
 	})
 	if err != nil {
-		return fmt.Errorf("subscribe to enrollment requests: %w", err)
+		return nil, fmt.Errorf("subscribe to enrollment requests: %w", err)
 	}
 
 	w.logger.Info(
-		"enrollment watcher started",
+		"enrollment over NATS started",
 		slog.String("subject", subject),
 		slog.Bool("auto_admit", w.autoAdmit),
 	)
 
-	<-ctx.Done()
-
-	if err := sub.Unsubscribe(); err != nil {
-		w.logger.Warn(
-			"failed to unsubscribe from enrollment requests",
-			slog.String("error", err.Error()),
-		)
-	}
-
-	return nil
+	return sub, nil
 }
 
 // newRequest is true when key holds no pending request with fingerprint:

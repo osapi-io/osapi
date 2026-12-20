@@ -44,16 +44,8 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/notify"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/natscallout"
 	"github.com/osapi-io/osapi/internal/reconciler"
-	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
-	"github.com/osapi-io/osapi/internal/reconcilers/conditions"
-	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
-	"github.com/osapi-io/osapi/internal/reconcilers/hostname"
-	"github.com/osapi-io/osapi/internal/reconcilers/keycache"
-	"github.com/osapi-io/osapi/internal/reconcilers/natscert"
-	"github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
-	"github.com/osapi-io/osapi/internal/reconcilers/revocation"
-	"github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/templates"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -199,16 +191,6 @@ func ExportNotifier(
 	return notifier(log, cfg)
 }
 
-// ExportBackground calls background.
-func ExportBackground(
-	ctx context.Context,
-	log *slog.Logger,
-	name string,
-	fn func(context.Context) error,
-) {
-	background(ctx, log, name, fn)
-}
-
 // SetHostnameFn replaces the function that returns the name of the host.
 func SetHostnameFn(
 	fn func() (string, error),
@@ -221,37 +203,30 @@ func ResetHostnameFn() {
 	hostnameFn = os.Hostname
 }
 
+// ExportProvided is the deps that the controller gives its reconcilers.
+type ExportProvided = provided
+
 // SetProvideFn replaces how the controller gives each reconciler its
 // deps.
 func SetProvideFn(
-	fn func(
-		hostname.Deps,
-		revocation.Deps,
-		stalemachine.Deps,
-		controllerkey.Deps,
-		natscert.Deps,
-		conditions.Deps,
-		pendingconfirm.Deps,
-		keycache.Deps,
-		cluster.Deps,
-	) error,
+	fn func(provided) error,
 ) {
 	provideFn = fn
 }
 
 // ExportProvide is provide.
 func ExportProvide(
-	host hostname.Deps,
-	revoke revocation.Deps,
-	stale stalemachine.Deps,
-	key controllerkey.Deps,
-	cert natscert.Deps,
-	cond conditions.Deps,
-	pending pendingconfirm.Deps,
-	keys keycache.Deps,
-	spec cluster.Deps,
+	d provided,
 ) error {
-	return provide(host, revoke, stale, key, cert, cond, pending, keys, spec)
+	return provide(d)
+}
+
+// ExportKeepCallout is keepCallout.
+func ExportKeepCallout(
+	ctx context.Context,
+	svc natscallout.Service,
+) *reconciler.Subscription {
+	return keepCallout(ctx, slog.New(slog.DiscardHandler), config.Config{}, svc)
 }
 
 // SetNewManagerFn replaces how the controller makes the reconciler

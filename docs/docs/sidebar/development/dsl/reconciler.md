@@ -192,6 +192,28 @@ run late.
 
 Use: In the handler of a reconciler with an Every or a Once source.
 
+### `RunStep(ctx, Step, Request)`
+
+Is the handler of a reconciler whose Deps is a Step, a func(ctx) error of its
+process. It runs the step one time.
+
+Use: For a loop with the key Tick whose work is in the package of its process,
+such as the write of a registration, or the Check of a Subscription.
+
+### `Keep(subscribe, refusal)`
+
+Is the Subscription of a request handler. Its Check is a Step: it subscribes
+when there is no subscription, when it stopped, and when NATS refused its
+subject, and it gives the reason as an error. NATS refuses a subject after the
+subscribe returned, so refusal is the Refusal of the nats-client that subscribe
+uses. A request does not go through the queue: NATS gives it to its handler at
+once, also while a reconcile runs.
+
+Use: For a process that answers requests over NATS: one reconciler for each
+subject, with Every(10s), Each(), a Deadline of 10 seconds and NoPause(). The
+subscribe uses the ctx of the process: the ctx of the handler ends at its
+deadline, and it would end the subscription.
+
 ## A fix on a host
 
 ### `Fix(ctx, request, behavior, method, target, input)`

@@ -50,6 +50,8 @@ var notDSL = map[string]bool{
 	"Wake:Manager":         true,
 	"Stop:Manager":         true,
 	"Loops:Manager":        true,
+	"Check:Subscription":   true,
+	"Stop:Subscription":    true,
 	"All":                  true,
 	"Lookup":               true,
 	"Buckets":              true,

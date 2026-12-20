@@ -30,6 +30,7 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/osfs"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
@@ -45,6 +46,12 @@ import (
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/natsrevoke"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
+	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -56,15 +63,78 @@ var hostFS avfs.VFS = osfs.NewWithNoIdm()
 // controller's key when controller.pki.rotation_grace_period is empty.
 const defaultControllerKeyGrace = 24 * time.Hour
 
-// enrollment is what startEnrollment started: the watcher, which the agent
-// and admission handlers list, accept and reject agents with, and the
-// rotation of the controller's key, which the pki handlers start and show.
+// enrollment is what startEnrollment made: the watcher, which the agent and
+// admission handlers list, accept and reject agents with, and the rotation of
+// the controller's key, which the pki handlers start and show.
 type enrollment struct {
 	watcher  *admission.Watcher
 	rotation *keyrotation.Rotation
 	certs    *certrotation.Rotation
 	// revoker is nil when the controller has no account JWT.
 	revoker *natsrevoke.Revoker
+	// requests has the subscription of each request handler, which its
+	// reconciler keeps, by reconciler. A handler that the config turns off,
+	// such as the renewals out of operator mode, is not there.
+	requests map[*reconciler.Definition]*reconciler.Subscription
+}
+
+// keepQueued keeps the subscription of serve, a Serve method of the watcher, which
+// subscribes one time through its listener. ctx is the ctx of the process: its
+// end ends the subscription.
+func keepQueued(
+	ctx context.Context,
+	nc *natsclient.Client,
+	serve func(ctx context.Context, listen admission.JoinListener) error,
+) *reconciler.Subscription {
+	return reconciler.Keep(func(context.Context) (*nats.Subscription, error) {
+		var sub *nats.Subscription
+		err := serve(ctx, func(
+			ctx context.Context,
+			subject string,
+			queue string,
+			handler natsclient.MsgHandler,
+		) (*nats.Subscription, error) {
+			var err error
+			sub, err = nc.QueueSubscribe(ctx, subject, queue, handler)
+
+			return sub, err
+		})
+
+		return sub, err
+	}, nc.Refusal)
+}
+
+// keepCallout keeps the connection and the subscription of svc, the auth callout
+// of cfg. The callout has a connection of its own, so each subscribe closes
+// the connection before it and connects again: NATS closes a connection whose
+// credential it refuses two times. The end of ctx, the ctx of the process,
+// closes it.
+func keepCallout(
+	ctx context.Context,
+	log *slog.Logger,
+	cfg config.Config,
+	svc natscallout.Service,
+) *reconciler.Subscription {
+	drop := func() {}
+	var conn *natsclient.Client
+
+	return reconciler.Keep(func(dial context.Context) (*nats.Subscription, error) {
+		drop()
+		drop = func() {}
+		c, err := calloutConnect(dial, log, cfg)
+		if err != nil {
+			return nil, err
+		}
+		stop := context.AfterFunc(ctx, func() { bus.Close(c) })
+		drop = func() {
+			if stop() {
+				bus.Close(c)
+			}
+		}
+		conn = c
+
+		return svc.Serve(ctx, c)
+	}, func(subject string) error { return conn.Refusal(subject) })
 }
 
 // servedNATSCert reads the certificate that the NATS server serves, with a
@@ -91,10 +161,11 @@ func natsCertSource(
 	return out
 }
 
-// startEnrollment loads or makes the controller keypair, and starts the
-// enrollment watcher and the rotation of the controller's key. If the enrollment bucket does not open,
-// the controller does not start: PKI is always on, and an agent that is not
-// admitted takes no job.
+// startEnrollment loads or makes the controller keypair, and makes the
+// enrollment watcher, its request handlers and the rotation of the
+// controller's key, which the reconcilers run. If the enrollment bucket does
+// not open, the controller does not start: PKI is always on, and an agent that
+// is not admitted takes no job.
 func startEnrollment(
 	ctx context.Context,
 	log *slog.Logger,
@@ -170,7 +241,12 @@ func startEnrollment(
 	// Each admission decision is an event of the machine's timeline.
 	watcher.SetTimeline(conn.Jobs)
 
-	background(ctx, log, "enrollment watcher", watcher.Start)
+	requests := map[*reconciler.Definition]*reconciler.Subscription{
+		enrollmentrequests.Reconciler: reconciler.Keep(
+			func(context.Context) (*nats.Subscription, error) { return watcher.ServeEnroll(ctx) },
+			conn.NATS.Refusal,
+		),
+	}
 
 	// A join over NATS: the agent sends the same signed request as over
 	// HTTPS, and gets the NATS user that it connects with after the join.
@@ -198,9 +274,10 @@ func startEnrollment(
 			return enrollment{}, fmt.Errorf("NATS user revocation: %w", err)
 		}
 	}
-	background(ctx, log, "join over NATS", func(ctx context.Context) error {
-		return watcher.ServeJoin(ctx, conn.NATS.QueueSubscribe, agentUser)
-	})
+	requests[joinrequests.Reconciler] = keepQueued(ctx, conn.NATS,
+		func(ctx context.Context, listen admission.JoinListener) error {
+			return watcher.ServeJoin(ctx, listen, agentUser)
+		})
 	// With a NATS server's auth callout, the controller decides each
 	// connection of a join or an agent.
 	if cfg.Controller.Join.Callout.IssuerKeyFile != "" {
@@ -208,31 +285,24 @@ func startEnrollment(
 		if err != nil {
 			return enrollment{}, fmt.Errorf("auth callout: %w", err)
 		}
-		background(ctx, log, "auth callout", func(ctx context.Context) error {
-			c, err := calloutConnect(ctx, log, cfg)
-			if err != nil {
-				return err
-			}
-			defer bus.Close(c.NC)
-
-			return svc.Serve(ctx, c)
-		})
+		requests[authcallout.Reconciler] = keepCallout(ctx, log, cfg, svc)
 	}
 	// In operator mode an agent renews the JWT of its NATS user; only an
 	// admitted machine gets a new one.
 	if mint != nil {
-		background(ctx, log, "renewal over NATS", func(ctx context.Context) error {
-			return watcher.ServeRenew(ctx, conn.NATS.QueueSubscribe, mint)
-		})
+		requests[renewrequests.Reconciler] = keepQueued(ctx, conn.NATS,
+			func(ctx context.Context, listen admission.JoinListener) error {
+				return watcher.ServeRenew(ctx, listen, mint)
+			})
 	}
 
 	// An admitted agent rotates its keys over NATS, in each auth mode.
-	background(ctx, log, "key rotation over NATS", func(ctx context.Context) error {
-		return watcher.ServeRotate(ctx, conn.NATS.QueueSubscribe)
-	})
+	requests[rotaterequests.Reconciler] = keepQueued(ctx, conn.NATS, watcher.ServeRotate)
 
 	// The controller's own key rotates with no new admission of the agents:
-	// the grace period is the overlap, in which both keys verify.
+	// the grace period is the overlap, in which both keys verify. The
+	// controller-key reconciler loads the record of a switch before this start,
+	// and switches the key when a rotation is ready.
 	// A retired key verifies the jobs that it signed for its lifetime only,
 	// so that a leaked old key cannot sign a stored job forever. An empty
 	// or bad lifetime is the default.
@@ -249,10 +319,6 @@ func startEnrollment(
 		Audit:              auditLog,
 		Logger:             log,
 	})
-	// The switch of a previous start keeps verifying the records that its
-	// old key signed. The controller-key reconciler switches the key when a
-	// rotation is ready.
-	background(ctx, log, "load of the controller key record", rotation.Load)
 
 	// The nats-cert reconciler steps the rotation of the NATS server's
 	// certificate.
@@ -269,7 +335,9 @@ func startEnrollment(
 		Logger:   log,
 	})
 
-	return enrollment{watcher: watcher, rotation: rotation, certs: certs, revoker: revoker}, nil
+	return enrollment{
+		watcher: watcher, rotation: rotation, certs: certs, revoker: revoker, requests: requests,
+	}, nil
 }
 
 // joinAgentUser is the NATS user that a join gives an agent: in operator

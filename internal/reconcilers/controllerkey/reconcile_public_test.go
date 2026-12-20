@@ -52,9 +52,11 @@ type ReconcilePublicTestSuite struct {
 
 func (s *ReconcilePublicTestSuite) TestReconcile() {
 	tests := []struct {
-		name         string
-		switched     bool
-		stepErr      error
+		name     string
+		switched bool
+		stepErr  error
+		// loadErrs are the errors of each load before the one that works.
+		loadErrs     []error
 		validateFunc func(reconciler.Result, error, []sdktrace.ReadOnlySpan, trace.SpanContext)
 	}{
 		{
@@ -112,6 +114,24 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.Equal(spans[0].SpanContext().SpanID(), stepped.SpanID())
 			},
 		},
+		{
+			name:     "when the load of the record fails, no step runs until a load works",
+			switched: true,
+			loadErrs: []error{errors.New("kv down")},
+			validateFunc: func(
+				_ reconciler.Result,
+				err error,
+				spans []sdktrace.ReadOnlySpan,
+				_ trace.SpanContext,
+			) {
+				s.NoError(err)
+				// The failed load, then the load and the step that worked.
+				s.Require().Len(spans, 2)
+				s.Equal(codes.Error, spans[0].Status().Code)
+				s.Equal("kv down", spans[0].Status().Description)
+				s.Equal(codes.Unset, spans[1].Status().Code)
+			},
+		},
 	}
 
 	for _, tc := range tests {
@@ -123,6 +143,19 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			ctrl := gomock.NewController(s.T())
 			rotation := mocks.NewMockStepper(ctrl)
 			var stepped trace.SpanContext
+			deps := controllerkey.New(rotation)
+			// The manager runs Reconcile in the span of the reconcile.
+			ctx := trace.ContextWithSpanContext(context.Background(), reconcileSpan)
+			for _, loadErr := range tc.loadErrs {
+				rotation.EXPECT().Load(gomock.Any()).Return(loadErr)
+				_, err := controllerkey.Reconcile(
+					ctx,
+					deps,
+					reconciler.Request{Key: reconciler.Tick},
+				)
+				s.Require().ErrorIs(err, loadErr)
+			}
+			rotation.EXPECT().Load(gomock.Any()).Return(nil)
 			rotation.EXPECT().
 				Step(gomock.Any()).
 				DoAndReturn(func(ctx context.Context) (bool, error) {
@@ -131,11 +164,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					return tc.switched, tc.stepErr
 				})
 
-			// The manager runs Reconcile in the span of the reconcile.
-			ctx := trace.ContextWithSpanContext(context.Background(), reconcileSpan)
 			res, err := controllerkey.Reconcile(
 				ctx,
-				controllerkey.Deps{Rotation: rotation},
+				deps,
 				reconciler.Request{Key: reconciler.Tick},
 			)
 

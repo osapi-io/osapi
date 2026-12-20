@@ -30,7 +30,8 @@ import (
 
 // Reconciler is the controller-key reconciler's definition. osapi dsl
 // reconciler spec get lists every option. It runs in each controller: the
-// keys are files on the host of a controller, and in its memory.
+// keys are files on the host of a controller, and in its memory. It does not
+// pause, because a controller that starts then would not load its record.
 var Reconciler = reconciler.Register(reconciler.Define(
 	"controller-key",
 	"Switches the controller to its next key when each agent that the rotation waits for has it, or the grace period ended.",
@@ -38,4 +39,13 @@ var Reconciler = reconciler.Register(reconciler.Define(
 	reconciler.Kind("ControllerKey"),
 	reconciler.Every(10*time.Second),
 	reconciler.Each(),
+	reconciler.Deadline(10*time.Second),
+	reconciler.NoPause(),
 ))
+
+// New is the Deps of rotation, whose record is not loaded yet.
+func New(
+	rotation Stepper,
+) Deps {
+	return Deps{Rotation: rotation, loaded: new(bool)}
+}

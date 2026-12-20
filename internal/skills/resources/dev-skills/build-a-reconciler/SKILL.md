@@ -68,6 +68,12 @@ first.
 - **A part of a process that is not a reconciler.** Each background loop is a
   reconciler, also a heartbeat. A part that keeps no state is not a loop, such
   as the consumer of the jobs, the timer of a job that runs, or an HTTP server.
+- **A handler of requests over NATS.** NATS gives each request to the handler at
+  once, so a request never goes through the queue. The reconciler keeps only the
+  subscription: the `Check` of a `reconciler.Keep` with `reconciler.RunStep`,
+  each 10 seconds. It subscribes again when the subscription stopped, or when
+  NATS refused the subject. Subscribe with the ctx of the process, not of the
+  handler. `internal/reconcilers/joinrequests` is an example.
 - **A loop that a person cannot stop.** A heartbeat and a loop that the process
   does not work without have `NoPause()`.
 - **A part that the DSL does not have.** Stop and say so. A change to the

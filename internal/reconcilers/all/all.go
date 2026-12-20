@@ -24,12 +24,18 @@ package all
 
 import (
 	// Each import registers its reconciler.
+	_ "github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/cluster"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/conditions"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/hostname"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/keycache"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/natscert"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/pendingconfirm"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/revocation"
+	_ "github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
 	_ "github.com/osapi-io/osapi/internal/reconcilers/stalemachine"
 )
