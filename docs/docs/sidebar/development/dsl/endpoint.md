@@ -534,6 +534,14 @@ server with the machine ID of its host. It is the job client.
 Use: In a group that checks what a write names against a component that runs,
 such as cluster.
 
+### `MachineID`
+
+The machine ID of the host of this controller, or an empty one when it does not
+read.
+
+Use: In a group that checks what a write names against the controller that
+answers, such as cluster.
+
 ### `Store`
 
 A store of the controller in its own KV bucket: the admission records of the

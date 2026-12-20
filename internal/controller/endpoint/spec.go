@@ -431,6 +431,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "MachineID",
+			Does: "The machine ID of the host of this controller, or an empty one when it does not read.",
+			When: "In a group that checks what a write names against the controller that answers, such as cluster.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Store",
 			Does: "A store of the controller in its own KV bucket: the admission records of the agents, or the entries of the audit log.",
 			When: "For the group that owns the records. A Store can be nil when the controller has no bucket for it; the group answers that the feature is off.",

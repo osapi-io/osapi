@@ -35,6 +35,9 @@ type Deps struct {
 	// Components reads the registry, which has the machine ID of the host of
 	// NATS: the job client.
 	Components Components
+	// MachineID is the machine ID of the host of this controller, or "" when
+	// it does not read.
+	MachineID string
 }
 
 // Components lists the components of the registry that are not agents.

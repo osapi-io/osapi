@@ -66,9 +66,10 @@ var Group = endpoint.Register(endpoint.Define(
 			"0 when the controller has none. The spec is a file of YAML or JSON. The Cluster "+
 			"reconciler makes it true on each host. A host with remove leaves the cluster: the "+
 			"reconciler removes osapi from it, and deletes the admission record of its agent. "+
-			"A host that the file no longer names keeps osapi. One host has the controller "+
-			"and NATS, it has the machine ID of the host on which NATS runs, and it cannot "+
-			"leave.").
+			"A host that the file no longer names keeps osapi. One host has nats and one host "+
+			"has controller, the same host or two hosts. Each one has the machine ID of the "+
+			"host on which that role runs now, because neither role moves, and neither host can "+
+			"leave. With two hosts, the host with nats also keeps its address.").
 		Returns("The new revision.").
 		Command("Write the Cluster spec",
 			"The file is the spec, as YAML or JSON. osapi cluster apply writes it after it\n"+
@@ -84,6 +85,7 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Conflict(clusterspec.ErrConflict, "The spec changed after it was read."),
 			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
 			endpoint.Unavailable(ErrNoNATS, "The registry has no NATS server yet."),
+			endpoint.Unavailable(ErrNoMachineID, "The controller cannot read its machine ID."),
 		).
 		Status(http.StatusOK),
 ))

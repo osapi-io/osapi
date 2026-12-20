@@ -1445,7 +1445,7 @@ paths:
           input: {}
       x-osapi-method: get
     put:
-      description: 'Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host. A host with remove leaves the cluster: the reconciler removes osapi from it, and deletes the admission record of its agent. A host that the file no longer names keeps osapi. One host has the controller and NATS, it has the machine ID of the host on which NATS runs, and it cannot leave.'
+      description: 'Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host. A host with remove leaves the cluster: the reconciler removes osapi from it, and deletes the admission record of its agent. A host that the file no longer names keeps osapi. One host has nats and one host has controller, the same host or two hosts. Each one has the machine ID of the host on which that role runs now, because neither role moves, and neither host can leave. With two hosts, the host with nats also keeps its address.'
       operationId: PutCluster
       requestBody:
         content:
@@ -1513,7 +1513,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The registry has no NATS server yet.
+          description: The controller cannot read its machine ID.
       security:
         - BearerAuth:
             - cluster:write
@@ -12470,14 +12470,14 @@ components:
         config:
           $ref: '#/components/schemas/ClusterConfig'
         hosts:
-          description: Each host of osapi.
+          description: Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address.
           items:
             $ref: '#/components/schemas/ClusterHost'
           maxItems: 1000
           minItems: 1
           type: array
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,max=1000,dive
+            validate: required,min=1,max=1000,cluster_servers,dive
         url:
           description: 'Where a person reaches the controller: its API and its UI.'
           example: https://ops.example.com

@@ -83,6 +83,23 @@ var spec = clusterspec.Spec{
 	},
 }
 
+// split is spec with NATS on the first host and the controller on the second.
+func split() clusterspec.Spec {
+	sp := spec
+	sp.Hosts = []clusterspec.Host{
+		{
+			Address: "192.0.2.10", MachineID: controllerID,
+			Roles: []clusterspec.HostRole{clusterspec.RoleNATS, clusterspec.RoleAgent},
+		},
+		{
+			Address: "192.0.2.11", MachineID: agentID,
+			Roles: []clusterspec.HostRole{clusterspec.RoleController, clusterspec.RoleAgent},
+		},
+	}
+
+	return sp
+}
+
 type ReconcilePublicTestSuite struct {
 	suite.Suite
 
@@ -137,6 +154,27 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				Object:     object,
 				SHA256:     sum,
 			}).Return(nil)
+		}
+	}
+	// alone expects install update with no binary on the host key of split, whose
+	// agent has version.
+	alone := func(key string, version string) func() {
+		return func() {
+			sp := split()
+			sp.Written = written
+			s.spec.EXPECT().Get(gomock.Any()).Return(sp, uint64(3), nil)
+			s.agents.EXPECT().GetAgent(gomock.Any(), key).Return(&job.AgentInfo{
+				Verified: true, AgentVersion: version, Architecture: "x86_64",
+			}, nil)
+			s.install.EXPECT().Update(gomock.Any(), gomock.Any(), key, gomock.Any()).
+				DoAndReturn(func(
+					_ context.Context, _ reconciler.Request, _ string, in install.UpdateInput,
+				) error {
+					s.Empty(in.Object)
+					s.Empty(in.SHA256)
+
+					return nil
+				})
 		}
 	}
 	tests := []struct {
@@ -210,6 +248,43 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
 				s.Zero(res)
+			},
+		},
+		{
+			name:  "when the host has only nats and the version of the spec, it is done",
+			key:   controllerID,
+			setup: alone(controllerID, "0.3.0"),
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Zero(res)
+			},
+		},
+		{
+			name:  "when the host has only nats and a different version, the error names apply",
+			key:   controllerID,
+			setup: alone(controllerID, "0.2.9"),
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "the host runs osapi 0.2.9, and the spec has 0.3.0: "+
+					"run osapi cluster apply")
+				s.NotErrorIs(err, reconciler.ErrEnded)
+			},
+		},
+		{
+			name:  "when the host has only the controller and a different version, the error names apply",
+			key:   agentID,
+			setup: alone(agentID, "0.2.9"),
+			validateFunc: func(_ reconciler.Result, err error) {
+				s.ErrorContains(err, "run osapi cluster apply")
+			},
+		},
+		{
+			name:  "when apply is at work on two hosts, a different version is no error",
+			key:   controllerID,
+			build: cluster.Build{SHA256: "c3", Installed: written.Add(time.Minute)},
+			setup: alone(controllerID, "0.4.0"),
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(cluster.NoteNewer, res.Note)
 			},
 		},
 		{

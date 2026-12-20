@@ -27,8 +27,11 @@ import (
 	"os"
 	"testing"
 
+	"github.com/avfs/avfs"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller"
 )
 
@@ -42,6 +45,53 @@ func TestClusterPublicTestSuite(t *testing.T) {
 
 func (s *ClusterPublicTestSuite) TearDownSubTest() {
 	controller.ResetExecutableFn()
+	controller.ResetIdentityFn()
+}
+
+func (s *ClusterPublicTestSuite) TestClusterDeps() {
+	store := clusterspec.New(nil, "cluster")
+	tests := []struct {
+		name     string
+		store    *clusterspec.Store
+		identity func(avfs.VFS, string) (*identity.Identity, error)
+		want     string
+		// wantLog is in the log; "" is no log.
+		wantLog string
+	}{
+		{
+			name:  "when the host has a machine ID, the group gets it",
+			store: store,
+			identity: func(avfs.VFS, string) (*identity.Identity, error) {
+				return &identity.Identity{MachineID: "m-1"}, nil
+			},
+			want: "m-1",
+		},
+		{
+			name:  "when the machine ID does not read, the group gets none, with a warning",
+			store: store,
+			identity: func(avfs.VFS, string) (*identity.Identity, error) {
+				return nil, errors.New("no machine ID")
+			},
+			wantLog: "no machine ID",
+		},
+		{
+			name: "when there is no bucket for the spec, the group gets no store",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var log bytes.Buffer
+			controller.SetIdentityFn(tc.identity)
+
+			got := controller.ExportClusterDeps(slog.New(slog.NewTextHandler(&log, nil)), tc.store)
+
+			s.Equal(tc.want, got.MachineID)
+			s.Equal(tc.store != nil, got.Store != nil)
+			s.Contains(log.String(), tc.wantLog)
+			s.Equal(tc.wantLog == "", log.Len() == 0)
+		})
+	}
 }
 
 func (s *ClusterPublicTestSuite) TestRunningBuild() {

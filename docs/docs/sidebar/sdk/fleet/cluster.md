@@ -109,13 +109,13 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ClusterSpec
 
-| Field      | Type              | Description                                                                                            |
-| ---------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `Binaries` | `[]ClusterBinary` | The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade. |
-| `Config`   | `ClusterConfig`   |                                                                                                        |
-| `Hosts`    | `[]ClusterHost`   | Each host of osapi.                                                                                    |
-| `URL`      | `string`          | Where a person reaches the controller: its API and its UI.                                             |
-| `Version`  | `string`          | The version of osapi on each host: the version of the binary of osapi cluster apply.                   |
+| Field      | Type              | Description                                                                                                                                                                                    |
+| ---------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Binaries` | `[]ClusterBinary` | The binary of each platform in the object store, for an upgrade. A platform with none gets no upgrade.                                                                                         |
+| `Config`   | `ClusterConfig`   |                                                                                                                                                                                                |
+| `Hosts`    | `[]ClusterHost`   | Each host of osapi. The host with nats is the machine of the NATS server, and the host with controller is the machine of the controller. With two hosts, the host with nats keeps its address. |
+| `URL`      | `string`          | Where a person reaches the controller: its API and its UI.                                                                                                                                     |
+| `Version`  | `string`          | The version of osapi on each host: the version of the binary of osapi cluster apply.                                                                                                           |
 
 ### ClusterUpdateResult
 

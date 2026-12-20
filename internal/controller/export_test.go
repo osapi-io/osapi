@@ -36,10 +36,12 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	endpointserver "github.com/osapi-io/osapi/internal/controller/endpoint/server"
+	clusterEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	fileEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/file"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	secretEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/secret"
@@ -272,6 +274,14 @@ func SetExecutableFn(
 // binary.
 func ResetExecutableFn() {
 	executableFn = os.Executable
+}
+
+// ExportClusterDeps calls clusterDeps with store.
+func ExportClusterDeps(
+	log *slog.Logger,
+	store *clusterspec.Store,
+) clusterEndpoint.Deps {
+	return clusterDeps(handlerDeps{log: log, cluster: store})
 }
 
 // ExportRunningBuild is runningBuild.

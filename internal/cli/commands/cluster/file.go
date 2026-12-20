@@ -36,6 +36,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/controllercmd"
+	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -161,11 +162,7 @@ func (f File) defaultURL() string {
 func hostOf(
 	address string,
 ) string {
-	if h, _, err := net.SplitHostPort(address); err == nil {
-		return h
-	}
-
-	return strings.TrimSuffix(strings.TrimPrefix(address, "["), "]")
+	return clusterspec.HostOf(address)
 }
 
 // platforms are the platforms of a host, which a release has a binary of.

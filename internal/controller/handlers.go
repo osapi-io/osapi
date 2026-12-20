@@ -287,9 +287,10 @@ func reconcilerDeps(
 	return reconcilers.Deps{Reconcilers: d.reconcilers}
 }
 
-// clusterDeps is what the cluster group uses: the store of the spec. A
-// controller with no bucket for the spec gives no Store, not an interface
-// that holds a nil pointer, so the group answers that it keeps no spec.
+// clusterDeps is what the cluster group uses: the store of the spec, and the
+// machine ID of this host. A controller with no bucket for the spec gives no
+// Store, not an interface that holds a nil pointer, so the group answers that it
+// keeps no spec.
 func clusterDeps(
 	d handlerDeps,
 ) cluster.Deps {
@@ -297,5 +298,13 @@ func clusterDeps(
 		return cluster.Deps{}
 	}
 
-	return cluster.Deps{Store: d.cluster, Components: d.jobs}
+	deps := cluster.Deps{Store: d.cluster, Components: d.jobs}
+	if id, err := identityFn(hostFS, ""); err == nil {
+		deps.MachineID = id.MachineID
+	} else {
+		d.log.Warn("the controller cannot compare a Cluster spec with its host",
+			slog.String("error", err.Error()))
+	}
+
+	return deps
 }
