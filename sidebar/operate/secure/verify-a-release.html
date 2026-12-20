@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Verify a release | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Verify a release | OSAPI"><meta data-rh="true" name="description" content="The release workflow of osapi signs a build provenance attestation for each"><meta data-rh="true" property="og:description" content="The release workflow of osapi signs a build provenance attestation for each"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Verify a Release","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -18,6 +18,29 @@ SHA-256 of the file, the workflow that built it, and the tag and the commit that
 it built from. GitHub keeps it with the repository. A file that somebody changed
 or built in a different location has no attestation from that workflow.</p>
 <p>v0.3.0 and the releases before it have no attestations.</p>
+<p>Each release also has the attestations in a file, <code>attestations.jsonl</code>, with one
+on each line. A check that reads this file needs no GitHub account.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-check-of-osapi-cluster-apply">The check of osapi cluster apply<a href="#the-check-of-osapi-cluster-apply" class="hash-link" aria-label="Direct link to The check of osapi cluster apply" title="Direct link to The check of osapi cluster apply" translate="no">​</a></h2>
+<p><a class="" href="/osapi/sidebar/usage/cli/cluster/apply"><code>osapi cluster apply</code></a> verifies a release for
+you. For a host of a different OS or CPU, it downloads <code>checksums.txt</code> and the
+binary of the release of its own version. Before it copies the binary to a host,
+it makes sure that:</p>
+<ul>
+<li class=""><code>checksums.txt</code> and the binary each have an attestation in
+<code>attestations.jsonl</code>, with the SHA-256 of the file.</li>
+<li class="">The release workflow of osapi made the attestation, for the tag of that
+version, and the transparency log of Sigstore has it.</li>
+<li class="">The binary has the SHA-256 that <code>checksums.txt</code> gives for its name.</li>
+</ul>
+<p>The check needs two hosts: GitHub, for the files of the release, and
+<code>tuf-repo-cdn.sigstore.dev</code>, for the public keys of Sigstore. When a file does
+not pass, or the keys do not download, the run stops and tells the file and the
+reason. No flag turns the check off. Without the network, verify the binary as
+below on a different computer, and give its path in <code>binaries</code> of the cluster
+file.</p>
+<p>The output has the source of the binary of each platform. A path of <code>binaries</code>
+and the binary that runs the command are <code>not a verified release</code>: the command
+does not verify them. Thus verify the osapi that you run the command with.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="verify-a-binary">Verify a binary<a href="#verify-a-binary" class="hash-link" aria-label="Direct link to Verify a binary" title="Direct link to Verify a binary" translate="no">​</a></h2>
 <p>Use the <a href="https://cli.github.com" target="_blank" rel="noopener noreferrer" class="">GitHub CLI</a>, with your account signed in.
 Download the binary of your platform and <code>checksums.txt</code>. This example has
@@ -41,6 +64,6 @@ older release passes too.</li>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">sha256sum </span><span class="token parameter variable" style="color:#6b5cff">--check</span><span class="token plain"> --ignore-missing checksums.txt</span><br></div></code></pre></div></div>
 <p><code>checksums.txt</code> alone finds only a damaged download. The person who can replace
 a binary of a release can also replace its <code>checksums.txt</code>. Thus verify its
-attestation before you use it.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Secrets</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/distributed-tracing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Distributed tracing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#verify-a-binary" class="table-of-contents__link toc-highlight">Verify a binary</a></li><li><a href="#verify-checksumstxt" class="table-of-contents__link toc-highlight">Verify checksums.txt</a></li></ul></div></div></div></div></main></div></div></div></div>
+attestation before you use it.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/secrets"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Secrets</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/observe/distributed-tracing"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Distributed tracing</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-check-of-osapi-cluster-apply" class="table-of-contents__link toc-highlight">The check of osapi cluster apply</a></li><li><a href="#verify-a-binary" class="table-of-contents__link toc-highlight">Verify a binary</a></li><li><a href="#verify-checksumstxt" class="table-of-contents__link toc-highlight">Verify checksums.txt</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

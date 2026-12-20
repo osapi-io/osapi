@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Catalog | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Catalog | OSAPI"><meta data-rh="true" name="description" content="c.Catalog calls the API&#x27;s Catalog group. The behaviors, the permissions and"><meta data-rh="true" property="og:description" content="c.Catalog calls the API&#x27;s Catalog group. The behaviors, the permissions and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Catalog","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/catalog"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -590,28 +590,29 @@ action.</p>
 <p>A <code>string</code>, one of <code>read</code>, <code>write</code>, <code>action</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="operationid">OperationID<a href="#operationid" class="hash-link" aria-label="Direct link to OperationID" title="Direct link to OperationID" translate="no">​</a></h3>
 <p>An operationId of an operation that needs a permission.</p>
-<p>A <code>string</code>, one of <code>AdmitMachine</code>, <code>DeleteFileByName</code>, <code>DeleteJobByID</code>,
-<code>DeleteMachine</code>, <code>DeleteNodeCertificate</code>, <code>DeleteNodeDirectory</code>,
-<code>DeleteNodeDns</code>, <code>DeleteNodeDocker</code>, <code>DeleteNodeFile</code>, <code>DeleteNodeGroup</code>,
-<code>DeleteNodeImage</code>, <code>DeleteNodeInstall</code>, <code>DeleteNodeInterface</code>,
-<code>DeleteNodeInterfaceRoute</code>, <code>DeleteNodeNtp</code>, <code>DeleteNodePackage</code>,
-<code>DeleteNodeSchedule</code>, <code>DeleteNodeService</code>, <code>DeleteNodeSysctl</code>, <code>DeleteNodeUser</code>,
-<code>DeleteNodeUserSshkey</code>, <code>DeleteSecret</code>, <code>DrainAgent</code>, <code>GetAdmission</code>,
-<code>GetAdmissions</code>, <code>GetAgentConfig</code>, <code>GetAgentDetails</code>, <code>GetAgentFacts</code>,
-<code>GetAgents</code>, <code>GetAuditExport</code>, <code>GetAuditLogByID</code>, <code>GetAuditLogs</code>, <code>GetCatalog</code>,
-<code>GetCluster</code>, <code>GetFileByName</code>, <code>GetFileStale</code>, <code>GetFiles</code>, <code>GetHealthStatus</code>,
-<code>GetJobByID</code>, <code>GetJobs</code>, <code>GetNodeCertificate</code>, <code>GetNodeCertificateByKey</code>,
-<code>GetNodeDirectory</code>, <code>GetNodeDisk</code>, <code>GetNodeDnsByKey</code>, <code>GetNodeDocker</code>,
-<code>GetNodeDockerByKey</code>, <code>GetNodeFile</code>, <code>GetNodeGroup</code>, <code>GetNodeGroupByKey</code>,
-<code>GetNodeHostname</code>, <code>GetNodeImage</code>, <code>GetNodeInstall</code>, <code>GetNodeInterface</code>,
-<code>GetNodeInterfaceByKey</code>, <code>GetNodeInterfaceRoute</code>, <code>GetNodeLoad</code>, <code>GetNodeLog</code>,
-<code>GetNodeLogSource</code>, <code>GetNodeMemory</code>, <code>GetNodeNtp</code>, <code>GetNodeOs</code>,
-<code>GetNodePackage</code>, <code>GetNodePackageByKey</code>, <code>GetNodePackageUpdates</code>,
-<code>GetNodePending</code>, <code>GetNodePendingByKey</code>, <code>GetNodeProcess</code>,
-<code>GetNodeProcessByKey</code>, <code>GetNodeSchedule</code>, <code>GetNodeScheduleByKey</code>,
-<code>GetNodeService</code>, <code>GetNodeServiceByKey</code>, <code>GetNodeStatus</code>, <code>GetNodeSysctl</code>,
-<code>GetNodeSysctlByKey</code>, <code>GetNodeTimezone</code>, <code>GetNodeUptime</code>, <code>GetNodeUser</code>,
-<code>GetNodeUserByKey</code>, <code>GetNodeUserSshkey</code>, <code>GetPKICert</code>, <code>GetPKIKeyRotation</code>,
+<p>A <code>string</code>, one of <code>AdmitMachine</code>, <code>DeleteCluster</code>, <code>DeleteFileByName</code>,
+<code>DeleteJobByID</code>, <code>DeleteMachine</code>, <code>DeleteNodeCertificate</code>,
+<code>DeleteNodeDirectory</code>, <code>DeleteNodeDns</code>, <code>DeleteNodeDocker</code>, <code>DeleteNodeFile</code>,
+<code>DeleteNodeGroup</code>, <code>DeleteNodeImage</code>, <code>DeleteNodeInstall</code>,
+<code>DeleteNodeInterface</code>, <code>DeleteNodeInterfaceRoute</code>, <code>DeleteNodeNtp</code>,
+<code>DeleteNodePackage</code>, <code>DeleteNodeSchedule</code>, <code>DeleteNodeService</code>,
+<code>DeleteNodeSysctl</code>, <code>DeleteNodeUser</code>, <code>DeleteNodeUserSshkey</code>, <code>DeleteSecret</code>,
+<code>DrainAgent</code>, <code>GetAdmission</code>, <code>GetAdmissions</code>, <code>GetAgentConfig</code>,
+<code>GetAgentDetails</code>, <code>GetAgentFacts</code>, <code>GetAgents</code>, <code>GetAuditExport</code>,
+<code>GetAuditLogByID</code>, <code>GetAuditLogs</code>, <code>GetCatalog</code>, <code>GetCluster</code>, <code>GetFileByName</code>,
+<code>GetFileStale</code>, <code>GetFiles</code>, <code>GetHealthStatus</code>, <code>GetJobByID</code>, <code>GetJobs</code>,
+<code>GetNodeCertificate</code>, <code>GetNodeCertificateByKey</code>, <code>GetNodeDirectory</code>,
+<code>GetNodeDisk</code>, <code>GetNodeDnsByKey</code>, <code>GetNodeDocker</code>, <code>GetNodeDockerByKey</code>,
+<code>GetNodeFile</code>, <code>GetNodeGroup</code>, <code>GetNodeGroupByKey</code>, <code>GetNodeHostname</code>,
+<code>GetNodeImage</code>, <code>GetNodeInstall</code>, <code>GetNodeInterface</code>, <code>GetNodeInterfaceByKey</code>,
+<code>GetNodeInterfaceRoute</code>, <code>GetNodeLoad</code>, <code>GetNodeLog</code>, <code>GetNodeLogSource</code>,
+<code>GetNodeMemory</code>, <code>GetNodeNtp</code>, <code>GetNodeOs</code>, <code>GetNodePackage</code>,
+<code>GetNodePackageByKey</code>, <code>GetNodePackageUpdates</code>, <code>GetNodePending</code>,
+<code>GetNodePendingByKey</code>, <code>GetNodeProcess</code>, <code>GetNodeProcessByKey</code>,
+<code>GetNodeSchedule</code>, <code>GetNodeScheduleByKey</code>, <code>GetNodeService</code>,
+<code>GetNodeServiceByKey</code>, <code>GetNodeStatus</code>, <code>GetNodeSysctl</code>, <code>GetNodeSysctlByKey</code>,
+<code>GetNodeTimezone</code>, <code>GetNodeUptime</code>, <code>GetNodeUser</code>, <code>GetNodeUserByKey</code>,
+<code>GetNodeUserSshkey</code>, <code>GetPKICert</code>, <code>GetPKIKeyRotation</code>,
 <code>GetPKINATSCertRotation</code>, <code>GetPKITLS</code>, <code>GetReconciler</code>, <code>GetReconcilers</code>,
 <code>GetSecret</code>, <code>GetSecretValue</code>, <code>GetSecretVaults</code>, <code>GetSecrets</code>, <code>GetTrace</code>,
 <code>ListDeadLetters</code>, <code>ListPKICerts</code>, <code>ListPKITLS</code>, <code>PauseReconciler</code>, <code>PostFile</code>,

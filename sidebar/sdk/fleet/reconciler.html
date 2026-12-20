@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Reconciler | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/reconciler"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Reconciler | OSAPI"><meta data-rh="true" name="description" content="c.Reconciler calls the API&#x27;s Reconciler group. Show the background loops of"><meta data-rh="true" property="og:description" content="c.Reconciler calls the API&#x27;s Reconciler group. Show the background loops of"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/reconciler"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/reconciler" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/reconciler" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Reconciler","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/reconciler"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
-<script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -280,7 +280,12 @@ wait for the resync. The controller that runs the reconciler reconciles them.</p
 
 
 
-<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Error</code></td><td><code>string</code></td><td>The error of the reconcile.</td></tr><tr><td><code>Host</code></td><td><code>string</code></td><td>The host of the process that ran it.</td></tr><tr><td><code>Key</code></td><td><code>string</code></td><td>The key.</td></tr><tr><td><code>Note</code></td><td><code>string</code></td><td>What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster.</td></tr><tr><td><code>Outcome</code></td><td><code>string</code></td><td>done, requeue, error (runs again after a backoff) or ended (runs again when the key changes).</td></tr><tr><td><code>Retries</code></td><td><code>int</code></td><td>The failures since the last success.</td></tr><tr><td><code>Time</code></td><td><code>time.Time</code></td><td>When it ran.</td></tr></tbody></table>
+
+
+
+
+
+<table><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code>Error</code></td><td><code>string</code></td><td>The error of the reconcile.</td></tr><tr><td><code>Host</code></td><td><code>string</code></td><td>The host of the process that ran it.</td></tr><tr><td><code>Key</code></td><td><code>string</code></td><td>The key.</td></tr><tr><td><code>Note</code></td><td><code>string</code></td><td>What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster.</td></tr><tr><td><code>Outcome</code></td><td><code>string</code></td><td>done, requeue, error (runs again after a backoff) or ended (runs again when the key changes).</td></tr><tr><td><code>Retries</code></td><td><code>int</code></td><td>The failures since the last success.</td></tr><tr><td><code>Revision</code></td><td><code>int</code></td><td>The revision of the desired state that the reconcile read, such as the revision of the Cluster spec. A reconciler whose desired state has no revision gives none.</td></tr><tr><td><code>Time</code></td><td><code>time.Time</code></td><td>When it ran.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="reconcilerlist">ReconcilerList<a href="#reconcilerlist" class="hash-link" aria-label="Direct link to ReconcilerList" title="Direct link to ReconcilerList" translate="no">​</a></h3>
 
 
