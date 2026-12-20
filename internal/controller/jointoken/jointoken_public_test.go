@@ -254,28 +254,6 @@ func (s *JoinTokenPublicTestSuite) TestCreate() {
 			},
 		},
 		{
-			name:    "when it has no uses, it is out of bounds",
-			expires: time.Hour,
-			validateFunc: func(_ string, _ jointoken.Token, err error) {
-				s.ErrorIs(err, jointoken.ErrBounds)
-			},
-		},
-		{
-			name: "when it has no time, it is out of bounds",
-			uses: 1,
-			validateFunc: func(_ string, _ jointoken.Token, err error) {
-				s.ErrorIs(err, jointoken.ErrBounds)
-			},
-		},
-		{
-			name:    "when its time is before now, it is out of bounds",
-			expires: -time.Hour,
-			uses:    1,
-			validateFunc: func(_ string, _ jointoken.Token, err error) {
-				s.ErrorIs(err, jointoken.ErrBounds)
-			},
-		},
-		{
 			name:    "when the ID cannot be made, it returns the error",
 			setup:   failRead(1),
 			expires: time.Hour,

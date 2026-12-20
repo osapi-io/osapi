@@ -62,7 +62,7 @@ With `--json`, the command prints:
 | Flag          | Description                                                                          | Default |
 | ------------- | ------------------------------------------------------------------------------------ | ------- |
 | `--expires`   | How long the token admits agents, as a Go duration such as 1h                        | `1h`    |
-| `--labels`    | Labels that each agent that joins with the token gets, as key=value                  |         |
+| `--labels`    | Labels that each agent that joins with the token gets, as key=value, at most 5       |         |
 | `--transport` | How the agent joins: nats, over the NATS server, or https, over the controller's API | `nats`  |
 | `--uses`      | How many agents the token admits                                                     | `1`     |
 
