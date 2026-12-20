@@ -30,9 +30,16 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.uber.org/mock/gomock"
 
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 type MetricsRefreshPublicTestSuite struct {
@@ -99,14 +106,29 @@ func (s *MetricsRefreshPublicTestSuite) TestRefreshMetrics() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			otel.SetTracerProvider(
+				sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+			)
+			defer otel.SetTracerProvider(previous)
+			// The mock fails on an entry: the list writes none.
+			reconcilers, err := reconciler.New(reconciler.Config{
+				Definitions: []*reconciler.Definition{},
+				Audit:       auditmocks.NewMockWriter(gomock.NewController(s.T())),
+			})
+			s.Require().NoError(err)
 			var callCount atomic.Int32
 			metrics := s.newMetricsProvider(&callCount)
 			metrics.ComponentRegistryFn = func(context.Context) ([]health.ComponentEntry, error) {
 				return nil, tc.registryErr
 			}
+			metrics.ReconcilersFn = reconcilers.List
 			handler := health.New(s.logger, &health.NATSChecker{}, time.Now(), "0.1.0", metrics)
 
-			err := handler.RefreshMetrics(s.ctx)
+			ctx, run := opspan.Root(s.ctx, "test", "reconciler.reconcile")
+			err = handler.RefreshMetrics(ctx)
+			run.End()
 
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
@@ -115,6 +137,12 @@ func (s *MetricsRefreshPublicTestSuite) TestRefreshMetrics() {
 			}
 			s.NotNil(handler.Status(s.ctx).NATS)
 			s.Equal(tc.wantReads, callCount.Load())
+			s.Equal("ok", checkOf(handler.Status(s.ctx), "reconcilers").Status)
+			// A status outside a trace opens no span: the refresh has the only one.
+			spans := recorder.Ended()
+			s.Require().Len(spans, 2)
+			s.Equal("reconciler.list", spans[0].Name())
+			s.Equal(run.SpanContext().SpanID(), spans[0].Parent().SpanID())
 		})
 	}
 }

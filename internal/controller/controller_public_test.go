@@ -42,6 +42,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	hostnamegen "github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
 	ifacegen "github.com/osapi-io/osapi/internal/behaviors/network/iface/gen"
 	"github.com/osapi-io/osapi/internal/bus"
@@ -66,6 +67,7 @@ import (
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -286,6 +288,43 @@ func (s *ControllerPublicTestSuite) TestNew() {
 		{
 			name: "when NATS runs serves the API and answers health checks",
 			cfg:  func() config.Config { return startServer(s.T()) },
+		},
+		{
+			name: "when a reconciler is paused, the health status names it and the controller is ready",
+			cfg: func() config.Config {
+				cfg := startServer(s.T())
+				nc := natsclient.New(slog.Default(), natsOptions(cfg))
+				s.Require().NoError(nc.Connect(context.Background()))
+				defer nc.Close()
+				kv := bus.ReconcileKV(cfg.Controller.NATS.Namespace, cfg.NATS.Reconcile)
+				s.Require().NoError(nc.KVCreateOrUpdate(context.Background(), kv))
+				_, err := nc.KVPut(context.Background(), kv.Bucket, "control.hostname.pause",
+					[]byte(`{"paused":true}`))
+				s.Require().NoError(err)
+				return cfg
+			},
+			validateFunc: func(cfg config.Config) {
+				key := cfg.Controller.API.Security.SigningKeys[0]
+				token, err := authtoken.New().Generate(authtoken.Key{ID: key.ID, Secret: key.Key},
+					[]types.Role{types.RoleObserver}, "test", nil, nil)
+				s.Require().NoError(err)
+				api := client.New(
+					fmt.Sprintf("http://127.0.0.1:%d", cfg.Controller.API.Port), token)
+				s.Eventually(func() bool {
+					ready, err := api.Health.Ready(context.Background())
+
+					return err == nil && ready.Data.Status == "ready"
+				}, 5*time.Second, 50*time.Millisecond)
+				got, err := api.Health.Status(context.Background(), client.HealthStatusParams{})
+				s.Require().NoError(err)
+				var text string
+				for _, c := range got.Data.Checks {
+					if c.Name == "reconcilers" {
+						text = c.Error
+					}
+				}
+				s.Contains(text, "1 paused: hostname")
+			},
 		},
 		{
 			name: "when the API serves TLS with no certificate, it makes api.crt and audits it",

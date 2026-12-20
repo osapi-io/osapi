@@ -143,6 +143,8 @@ type Status struct {
 	Queue   int       `json:"queue"`
 	Keys    int       `json:"keys"`
 	LastRun time.Time `json:"last_run,omitzero"`
+	// LastErr is the error of the first key, by name, whose last outcome is
+	// error or ended.
 	LastErr string    `json:"last_error,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
 	// Host is the host of the process whose status this is.

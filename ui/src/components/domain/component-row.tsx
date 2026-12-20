@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { HealthDot } from "@/components/ui/health-dot";
 import { Text } from "@/components/ui/text";
@@ -11,8 +12,11 @@ interface ComponentRowProps {
   // https url is a link; another scheme, such as nats://, is text. Both have
   // the link color, so each url on a card looks the same.
   url?: string;
-  // Why the status is error, such as the loop of the controller that failed.
+  // Why the status is not ok, such as the loop of the controller that failed.
+  // It has the color of the status.
   error?: string;
+  // The page that shows more, which the name links to.
+  to?: string;
   isLast?: boolean;
 }
 
@@ -26,6 +30,7 @@ export function ComponentRow({
   address,
   url,
   error,
+  to,
   isLast,
 }: ComponentRowProps) {
   const statusColor = useStatus();
@@ -40,7 +45,15 @@ export function ComponentRow({
     >
       <div className="flex items-center gap-2">
         <HealthDot status={statusColor.dot(status)} />
-        <Text className="font-medium">{name}</Text>
+        <Text className="font-medium">
+          {to ? (
+            <Link to={to} className="hover:underline">
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+        </Text>
         {address && <Text variant="muted">{address}</Text>}
         {/* The dot says ok. The word shows only when it is not ok, so a
             card of healthy rows has one mark per row, not two. */}
@@ -52,7 +65,7 @@ export function ComponentRow({
       </div>
       {error && (
         <Text
-          variant="error"
+          variant={statusColor.text(status)}
           truncate
           as="p"
           className="mt-0.5 pl-4"

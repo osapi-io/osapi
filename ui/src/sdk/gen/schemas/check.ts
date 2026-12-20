@@ -6,10 +6,10 @@
  */
 
 export interface Check {
-  /** Why the check failed. Absent when it is ok. */
+  /** Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. */
   error?: string;
   /** What was checked, such as nats. */
   name: string;
-  /** ok, or error. */
+  /** ok, or error. The check reconcilers is paused when a person paused one and none has an error. */
   status: string;
 }

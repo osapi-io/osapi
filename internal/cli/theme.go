@@ -117,6 +117,7 @@ var StatusTones = map[string]string{
 	"draining":        ToneWarn,
 	"drained":         ToneWarn,
 	"cordoned":        ToneWarn,
+	"paused":          ToneWarn,
 	"pending":         ToneWarn,
 	"submitted":       ToneWarn,
 	"partial":         ToneWarn,

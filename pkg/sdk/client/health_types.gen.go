@@ -30,13 +30,15 @@ type AgentStats struct {
 
 // Check is the Check of the spec.
 type Check struct {
-	// Why the check failed. Absent when it is ok.
+	// Why the check is not ok. Absent when it is ok. For reconcilers, the counts
+	// and the names, such as 1 has an error: cluster.
 	Error string `json:"error,omitempty"`
 
 	// What was checked, such as nats.
 	Name string `json:"name"`
 
-	// ok, or error.
+	// ok, or error. The check reconcilers is paused when a person paused one and
+	// none has an error.
 	Status string `json:"status"`
 }
 
@@ -162,7 +164,8 @@ type StatusResponse struct {
 	Agents AgentStats `json:"agents,omitzero"`
 
 	// What the controller that answered checked for this answer: its connection to
-	// NATS and to the KV store, and whether the job store is near its limit.
+	// NATS and to the KV store, whether the job store is near its limit, and the
+	// state of all the reconcilers, up to 15 seconds old.
 	Checks []Check `json:"checks"`
 
 	// Total number of JetStream consumers: the sum of the consumers of each

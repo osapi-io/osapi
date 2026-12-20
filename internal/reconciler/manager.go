@@ -270,7 +270,7 @@ func (m *Manager) Loops() []job.Loop {
 		r.mu.Lock()
 		out = append(out, job.Loop{
 			Name: r.def.Name, LastRun: r.lastRun,
-			LastErr: strings.ToValidUTF8(r.lastError(), "\uFFFD"), Retries: r.retries,
+			LastErr: strings.ToValidUTF8(r.lastError(), "\uFFFD"), Retries: r.failing().Retries,
 		})
 		r.mu.Unlock()
 	}
@@ -334,14 +334,13 @@ type runner struct {
 	known map[string]bool
 	// fresh is each key of known that a watch put since its last
 	// reconcile: it is in its bucket, so the reconcile does not read it.
-	fresh   map[string]bool
+	fresh map[string]bool
+	// failed is the last result of each key whose last outcome is error or
+	// ended.
+	failed  map[string]KeyResult
 	paused  bool
 	gate    chan struct{}
 	lastRun time.Time
-	lastErr string
-	// retries is the count of failures of the last key since its last
-	// success.
-	retries int
 	// started is the start of the run of each key that runs now.
 	started map[string]time.Time
 	// waiting closes each channel after the next run of Tick, for Wake.
@@ -396,8 +395,19 @@ func (r *runner) begin(
 	}
 }
 
+// failing is the result of the first key, by name, whose last outcome is error or
+// ended, or the zero result. A key that is done does not hide it. The caller holds
+// r.mu.
+func (r *runner) failing() KeyResult {
+	if len(r.failed) == 0 {
+		return KeyResult{}
+	}
+
+	return r.failed[slices.Min(slices.Collect(maps.Keys(r.failed)))]
+}
+
 // lastError is the error of the status: of the run that is past its deadline
-// now, or else of the last run. A handler that ignores its context does not
+// now, or else of the first key that fails. A handler that ignores its context does not
 // return at the deadline, and the status shows it. The caller holds r.mu.
 func (r *runner) lastError() string {
 	if r.def.Deadline > 0 {
@@ -409,7 +419,7 @@ func (r *runner) lastError() string {
 		}
 	}
 
-	return r.lastErr
+	return r.failing().Error
 }
 
 // run runs the reconciler until ctx ends: always in ModeEach, and while
@@ -473,7 +483,7 @@ func (r *runner) term(
 ) {
 	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
-	r.q, r.known, r.fresh = q, map[string]bool{}, map[string]bool{}
+	r.q, r.known, r.fresh, r.failed = q, map[string]bool{}, map[string]bool{}, map[string]KeyResult{}
 	r.mu.Unlock()
 	defer func() {
 		q.stop()
@@ -510,7 +520,9 @@ func (r *runner) term(
 
 // stored puts the key of each stored result in q: a key that went while no
 // controller ran the reconciler is in no watch, and its reconcile removes its
-// result. A read that fails keeps the results until the next start.
+// result. The status has the error of each one until its key runs again, also
+// while the reconciler is paused. A read that fails keeps the results until the
+// next start.
 func (r *runner) stored(
 	ctx context.Context,
 	q *queue,
@@ -524,8 +536,24 @@ func (r *runner) stored(
 			slog.String("name", r.def.Name), slog.String("error", err.Error()))
 	}
 	for _, res := range results {
+		r.record(res)
 		q.add(res.Key)
 	}
+}
+
+// record keeps res for the error of the status, until its key has a result that
+// is not a failure.
+func (r *runner) record(
+	res KeyResult,
+) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if res.Outcome == OutcomeError || res.Outcome == OutcomeEnded {
+		r.failed[res.Key] = res
+
+		return
+	}
+	delete(r.failed, res.Key)
 }
 
 // every runs fn at each interval until ctx ends.
@@ -734,8 +762,9 @@ func (r *runner) reconcile(
 			slog.String("key", key), slog.String("outcome", string(out.Outcome)),
 			slog.String("error", err.Error()))
 	}
+	r.record(out)
 	r.mu.Lock()
-	r.lastRun, r.lastErr, r.retries = out.Time, out.Error, out.Retries
+	r.lastRun = out.Time
 	r.mu.Unlock()
 	// The result of a key ends with the key: with a delete marker, with a TTL
 	// that ended, which leaves no marker, and with a Forget of the handler. A

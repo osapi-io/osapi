@@ -28,10 +28,12 @@ $ osapi client health status
   [38;2;10;143;176mVersion:[0m  v1.4.0
   [38;2;10;143;176mUptime:[0m   51h3m
 
-[1;38;2;255;0;255mChecks (2):[0m
-  [38;2;176;48;176mNAME  [0m[38;2;176;48;176mSTATUS[0m
-  [1mnats[0m  [38;2;103;234;147mok[0m
-  [1mkv[0m    [38;2;103;234;147mok[0m
+[1;38;2;255;0;255mChecks (4):[0m
+  [38;2;176;48;176mNAME         [0m[38;2;176;48;176mSTATUS[0m
+  [1mnats[0m         [38;2;103;234;147mok[0m
+  [1mkv[0m           [38;2;103;234;147mok[0m
+  [1mjob_store[0m    [38;2;103;234;147mok[0m
+  [1mreconcilers[0m  [38;2;103;234;147mok[0m
 
 [1;38;2;255;209;0mComponents (3):[0m
   [38;2;176;143;0mTYPE        [0m[38;2;176;143;0mHOSTNAME  [0m[38;2;176;143;0mSTATUS  [0m[38;2;176;143;0mCONDITIONS  [0m[38;2;176;143;0mAGE    [0m[38;2;176;143;0mCPU %  [0m[38;2;176;143;0mMEM      [0m[38;2;176;143;0mVERSION  [0m[38;2;176;143;0mFIPS  [0m[38;2;176;143;0mNATS                      [0m[38;2;176;143;0mADDRESS       [0m[38;2;176;143;0mURL[0m
@@ -86,6 +88,14 @@ With `--json`, the API's response:
     },
     {
       "name": "kv",
+      "status": "ok"
+    },
+    {
+      "name": "job_store",
+      "status": "ok"
+    },
+    {
+      "name": "reconcilers",
       "status": "ok"
     }
   ],
@@ -194,7 +204,10 @@ output also has the counts of the job queue, the streams, the KV buckets and the
 Object Stores. The command needs a token. --component shows one type of
 component: controller, nats or agent. Use `osapi client agent list` for the
 labels and the OS of each agent. When a check fails, the overall status is
-`degraded`, and the check shows the error.
+`degraded`, and the check shows the error. The check `reconcilers` names each
+reconciler that has an error or is paused.
+`osapi client reconciler get --name <name>` shows the error. A pause does not
+change the overall status.
 
 ## Flags
 

@@ -12707,14 +12707,14 @@ components:
     Check:
       properties:
         error:
-          description: Why the check failed. Absent when it is ok.
+          description: 'Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster.'
           type: string
         name:
           description: What was checked, such as nats.
           example: nats
           type: string
         status:
-          description: ok, or error.
+          description: ok, or error. The check reconcilers is paused when a person paused one and none has an error.
           example: ok
           type: string
       required:
@@ -12890,7 +12890,7 @@ components:
         agents:
           $ref: '#/components/schemas/AgentStats'
         checks:
-          description: 'What the controller that answered checked for this answer: its connection to NATS and to the KV store, and whether the job store is near its limit.'
+          description: 'What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old.'
           items:
             $ref: '#/components/schemas/Check'
           type: array
@@ -13536,7 +13536,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host.
+          description: The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -13595,7 +13595,7 @@ components:
           example: 3
           type: integer
         last_error:
-          description: The error of its last reconcile that failed.
+          description: The error of the first key, by name, whose last outcome is error or ended.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -13680,7 +13680,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host.
+          description: The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host.
           type: string
         last_run:
           description: When it last reconciled a key.

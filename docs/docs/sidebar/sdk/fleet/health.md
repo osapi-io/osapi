@@ -114,11 +114,11 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### Check
 
-| Field    | Type     | Description                                 |
-| -------- | -------- | ------------------------------------------- |
-| `Error`  | `string` | Why the check failed. Absent when it is ok. |
-| `Name`   | `string` | What was checked, such as nats.             |
-| `Status` | `string` | ok, or error.                               |
+| Field    | Type     | Description                                                                                                                |
+| -------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Error`  | `string` | Why the check is not ok. Absent when it is ok. For reconcilers, the counts and the names, such as 1 has an error: cluster. |
+| `Name`   | `string` | What was checked, such as nats.                                                                                            |
+| `Status` | `string` | ok, or error. The check reconcilers is paused when a person paused one and none has an error.                              |
 
 ### ComponentEntry
 
@@ -250,20 +250,20 @@ A `string`, one of `off`, `on`, `only`.
 
 ### StatusResponse
 
-| Field          | Type                | Description                                                                                                                                         |
-| -------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Agents`       | `AgentStats`        |                                                                                                                                                     |
-| `Checks`       | `[]Check`           | What the controller that answered checked for this answer: its connection to NATS and to the KV store, and whether the job store is near its limit. |
-| `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                       |
-| `Jobs`         | `JobStats`          |                                                                                                                                                     |
-| `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                               |
-| `NATS`         | `NATSConnection`    |                                                                                                                                                     |
-| `ObjectStores` | `[]ObjectStoreInfo` | Object Store statistics.                                                                                                                            |
-| `Registry`     | `[]ComponentEntry`  | All registered components with health details, each with its sub-components.                                                                        |
-| `Status`       | `string`            | Overall health status.                                                                                                                              |
-| `Streams`      | `[]StreamInfo`      | JetStream stream statistics.                                                                                                                        |
-| `Uptime`       | `string`            | Time since server started.                                                                                                                          |
-| `Version`      | `string`            | Application version.                                                                                                                                |
+| Field          | Type                | Description                                                                                                                                                                                                 |
+| -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Agents`       | `AgentStats`        |                                                                                                                                                                                                             |
+| `Checks`       | `[]Check`           | What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old. |
+| `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                                                                               |
+| `Jobs`         | `JobStats`          |                                                                                                                                                                                                             |
+| `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                                                                                       |
+| `NATS`         | `NATSConnection`    |                                                                                                                                                                                                             |
+| `ObjectStores` | `[]ObjectStoreInfo` | Object Store statistics.                                                                                                                                                                                    |
+| `Registry`     | `[]ComponentEntry`  | All registered components with health details, each with its sub-components.                                                                                                                                |
+| `Status`       | `string`            | Overall health status.                                                                                                                                                                                      |
+| `Streams`      | `[]StreamInfo`      | JetStream stream statistics.                                                                                                                                                                                |
+| `Uptime`       | `string`            | Time since server started.                                                                                                                                                                                  |
+| `Version`      | `string`            | Application version.                                                                                                                                                                                        |
 
 ### StreamInfo
 

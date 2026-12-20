@@ -9,6 +9,8 @@ export type SubRow = {
   address?: string;
   url?: string;
   error?: string;
+  // The page that shows more, such as the Reconcilers page.
+  to?: string;
 };
 
 // subRows are the sub-components of entry, as the API sorts them.

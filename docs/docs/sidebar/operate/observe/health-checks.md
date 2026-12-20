@@ -91,8 +91,24 @@ Sub-components report a status (`ok`, `disabled`, or `error`) and an optional
 network address and URL. One with the status `error` also reports why, such as
 the loop that failed. `osapi client health status` prints each one under its
 component, as a tree. The controller also checks its connection to NATS and to
-KV for each answer. These are in `checks`, each with its name (`nats` or `kv`),
-its status and, when it failed, its error.
+KV, and the space of the job store, for each answer. These are in `checks`, each
+with its name (`nats`, `kv` or `job_store`), its status and, when it failed, its
+error.
+
+The check `reconcilers` is one check for all the reconcilers, with the loops of
+the agents and of NATS. It is up to 15 seconds old:
+
+| Status   | Meaning                                               | Overall status |
+| -------- | ----------------------------------------------------- | -------------- |
+| `ok`     | No reconciler has an error, and none is paused        | No change      |
+| `paused` | A person paused a reconciler, and none has an error   | No change      |
+| `error`  | A reconciler has an error, or the list cannot be read | `degraded`     |
+
+Its `error` has the counts and the names, such as
+`2 have an error: cluster, hostname; 1 paused: nats-cert`. It does not have the
+error of a reconciler. `osapi client reconciler get --name cluster` shows that,
+with the result of each key. The readiness probe does not read this check, so a
+reconciler with an error does not stop the traffic to the controller.
 
 ## Metrics server health probes
 

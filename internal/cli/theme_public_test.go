@@ -389,6 +389,7 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 				suite.Equal(cli.ErrStyle.Render("error"), cli.RenderStatus("error"))
 				suite.Equal(cli.ErrStyle.Render("ended"), cli.RenderStatus("ended"))
 				suite.Equal(cli.ValueStyle.Render("requeue"), cli.RenderStatus("requeue"))
+				suite.Equal(cli.WarnStyle.Render("paused"), cli.RenderStatus("paused"))
 			},
 		},
 		{

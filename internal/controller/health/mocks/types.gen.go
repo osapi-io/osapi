@@ -15,6 +15,7 @@ import (
 
 	health "github.com/osapi-io/osapi/internal/controller/health"
 	natsconn "github.com/osapi-io/osapi/internal/natsconn"
+	reconciler "github.com/osapi-io/osapi/internal/reconciler"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -210,6 +211,21 @@ func (m *MockMetricsProvider) GetObjectStoreInfo(ctx context.Context) ([]health.
 func (mr *MockMetricsProviderMockRecorder) GetObjectStoreInfo(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetObjectStoreInfo", reflect.TypeOf((*MockMetricsProvider)(nil).GetObjectStoreInfo), ctx)
+}
+
+// GetReconcilers mocks base method.
+func (m *MockMetricsProvider) GetReconcilers(ctx context.Context) ([]reconciler.Status, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetReconcilers", ctx)
+	ret0, _ := ret[0].([]reconciler.Status)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetReconcilers indicates an expected call of GetReconcilers.
+func (mr *MockMetricsProviderMockRecorder) GetReconcilers(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetReconcilers", reflect.TypeOf((*MockMetricsProvider)(nil).GetReconcilers), ctx)
 }
 
 // GetStreamInfo mocks base method.

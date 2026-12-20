@@ -237,6 +237,9 @@ func newController(
 		return nil, err
 	}
 
+	// The health answer has one check for all the reconcilers.
+	metricsProvider.ReconcilersFn = reconcilers.List
+
 	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
 
 	// The audit writer of the server outlives ctx: it drains its queue at

@@ -83,7 +83,9 @@ An overview of the fleet health:
   use. The controller card and each agent card have a NATS line: the name and
   the address of the NATS server that the process is on. Its tooltip has the
   configured URLs, the ID of the server, the other servers that it announced and
-  the time of the last reconnect.
+  the time of the last reconnect. The controller card has one row for all the
+  reconcilers. When one has an error or is paused, the row names it, in red or
+  in amber, and links to the Reconcilers page.
 - the counts of JetStream streams and consumers
 - the use of the KV stores and the object store
 - agent cards with the status, conditions and labels, and drain and undrain

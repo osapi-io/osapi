@@ -24,6 +24,7 @@ import (
 	"context"
 
 	"github.com/osapi-io/osapi/internal/natsconn"
+	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
 // GetNATSInfo delegates to the NATSInfoFn closure.
@@ -77,4 +78,16 @@ func (p *ClosureMetricsProvider) GetComponentRegistry(
 		return nil, nil
 	}
 	return p.ComponentRegistryFn(ctx)
+}
+
+// GetReconcilers delegates to the ReconcilersFn closure.
+// Returns nil, nil when the closure is not configured.
+func (p *ClosureMetricsProvider) GetReconcilers(
+	ctx context.Context,
+) ([]reconciler.Status, error) {
+	if p.ReconcilersFn == nil {
+		return nil, nil
+	}
+
+	return p.ReconcilersFn(ctx)
 }
