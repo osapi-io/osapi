@@ -12,6 +12,33 @@ or built in a different location has no attestation from that workflow.
 
 v0.3.0 and the releases before it have no attestations.
 
+Each release also has the attestations in a file, `attestations.jsonl`, with one
+on each line. A check that reads this file needs no GitHub account.
+
+## The check of osapi cluster apply
+
+[`osapi cluster apply`](../../usage/cli/cluster/apply.md) verifies a release for
+you. For a host of a different OS or CPU, it downloads `checksums.txt` and the
+binary of the release of its own version. Before it copies the binary to a host,
+it makes sure that:
+
+- `checksums.txt` and the binary each have an attestation in
+  `attestations.jsonl`, with the SHA-256 of the file.
+- The release workflow of osapi made the attestation, for the tag of that
+  version, and the transparency log of Sigstore has it.
+- The binary has the SHA-256 that `checksums.txt` gives for its name.
+
+The check needs two hosts: GitHub, for the files of the release, and
+`tuf-repo-cdn.sigstore.dev`, for the public keys of Sigstore. When a file does
+not pass, or the keys do not download, the run stops and tells the file and the
+reason. No flag turns the check off. Without the network, verify the binary as
+below on a different computer, and give its path in `binaries` of the cluster
+file.
+
+The output has the source of the binary of each platform. A path of `binaries`
+and the binary that runs the command are `not a verified release`: the command
+does not verify them. Thus verify the osapi that you run the command with.
+
 ## Verify a binary
 
 Use the [GitHub CLI](https://cli.github.com), with your account signed in.

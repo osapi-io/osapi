@@ -30,7 +30,11 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/sigstore/sigstore-go/pkg/root"
+	"github.com/sigstore/sigstore-go/pkg/tuf"
+	"github.com/sigstore/sigstore/pkg/httpretry"
 	"github.com/spf13/viper"
+	"github.com/theupdateframework/go-tuf/v2/metadata/fetcher"
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/cli/commands/cluster"
@@ -66,6 +70,39 @@ func download(
 	return io.ReadAll(io.LimitReader(resp.Body, maxDownload))
 }
 
+// rootTimeout bounds the read of the trusted root of Sigstore, with its
+// retries.
+const rootTimeout = 2 * time.Minute
+
+// tufClient sends each request of a TUF client, whose API takes no ctx.
+type tufClient func(*http.Request) (*http.Response, error)
+
+// Do sends r.
+func (c tufClient) Do(
+	r *http.Request,
+) (*http.Response, error) {
+	return c(r)
+}
+
+// trustedRoot is the trusted root of Sigstore, which sigstore-go reads over
+// TUF from url. It starts from the TUF root in this binary, and takes each
+// later one that the root before it signed. It keeps no copy.
+func trustedRoot(
+	ctx context.Context,
+	url string,
+) (root.TrustedMaterial, error) {
+	ctx, cancel := context.WithTimeout(ctx, rootTimeout)
+	defer cancel()
+	retry := httpretry.NewClient()
+	f := fetcher.NewDefaultFetcher()
+	f.SetHTTPClient(tufClient(func(r *http.Request) (*http.Response, error) {
+		return retry.Do(r.WithContext(ctx))
+	}))
+
+	return root.FetchTrustedRootWithOptions(tuf.DefaultOptions().
+		WithRepositoryBaseURL(url).WithDisableLocalCache().WithFetcher(f))
+}
+
 // clusterDeps are the Deps of osapi cluster apply: SSH to the hosts of the
 // file, with the known_hosts of the user.
 func clusterDeps() cluster.Deps {
@@ -90,10 +127,11 @@ func clusterDeps() cluster.Deps {
 		Agent: func() (agent.Agent, func() error) {
 			return sshexec.Agent(os.Getenv("SSH_AUTH_SOCK"))
 		},
-		Binary:   os.Executable,
-		Get:      download,
-		Version:  appVersion(),
-		Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		Binary:      os.Executable,
+		Get:         download,
+		TrustedRoot: trustedRoot,
+		Version:     appVersion(),
+		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
 		Client: func(url string, token string, t http.RoundTripper) *client.Client {
 			return client.New(url, token, client.WithHTTPTransport(t))
 		},

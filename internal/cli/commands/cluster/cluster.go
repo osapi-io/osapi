@@ -44,10 +44,17 @@ var Group = command.Register(command.Define(
 			"no password. It copies osapi of this build to a host whose binary does\n"+
 			"not have its SHA-256: this binary, or for a host of another OS or CPU\n"+
 			"the path of binaries in the file, or else the binary of the release of\n"+
-			"this build. The checksums.txt of the same release finds a damaged\n"+
-			"download. It does not prove who made the release. A host whose binary\n"+
-			"has the SHA-256 of checksums.txt needs no download, and a run downloads\n"+
-			"the binary of each platform once. On the host of the controller, a new\n"+
+			"this build. It verifies the checksums.txt of the release, and each\n"+
+			"binary that it downloads, with attestations.jsonl of the release: the\n"+
+			"release workflow of osapi signed them for the tag of this build. When\n"+
+			"one does not pass, the run stops before it copies the binary, and the\n"+
+			"error has the file and the reason. A download needs GitHub, and\n"+
+			"tuf-repo-cdn.sigstore.dev for the public keys of Sigstore. The run does\n"+
+			"not verify this binary or a path of binaries. The output has the source\n"+
+			"of the binary of each platform, and whether the run verified it. A host\n"+
+			"whose binary has the SHA-256 of checksums.txt needs no download of it,\n"+
+			"and a run downloads the binary of each platform once. On the host of\n"+
+			"the controller, a new\n"+
 			"build first signs the permissions of the roles of NATS again, with\n"+
 			"osapi nats auth operator update, so a new subject or bucket of the\n"+
 			"build is not refused. Then it runs osapi install --url, and makes an\n"+

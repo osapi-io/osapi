@@ -188,10 +188,26 @@ them. The command copies osapi of this build to a host whose binary does not
 have its SHA-256, also a different build of the same version: this binary, or
 for a host of another OS or CPU the path that `binaries` of the file gives, such
 as `binaries: { linux/arm64: ./osapi_linux_arm64 }`. With no path, it downloads
-the binary of the release of this build. The `checksums.txt` of the same release
-finds a damaged download. It does not prove who made the release. A host whose
-binary has the SHA-256 of `checksums.txt` needs no download, and a run downloads
-the binary of each platform once.
+the binary of the release of this build. A host whose binary has the SHA-256 of
+`checksums.txt` needs no download of the binary, and a run downloads the binary
+of each platform once.
+
+Apply verifies a release before it copies a binary to a host. `checksums.txt`
+and each binary that it downloads need an attestation in `attestations.jsonl` of
+the release, which the release workflow of osapi signed for the tag of this
+build. The binary must also have the SHA-256 of its name in `checksums.txt`. No
+flag turns the check off. A run that downloads needs two hosts: GitHub, for the
+files of the release, and `tuf-repo-cdn.sigstore.dev`, for the public keys of
+Sigstore. When a file does not pass, or a host does not answer, the run stops.
+The error has the file and the reason. Then give the binary in `binaries` of the
+file. v0.3.0 and the releases before it have no attestations.
+
+`binaries` of the output has a row for each platform: `source`, and
+`verified: true` for a binary of a release. For a path of `binaries` and for the
+binary that runs apply there is no `verified`, and the text says
+`not a verified release`. Verify such a binary yourself:
+https://osapi-io.github.io/osapi/sidebar/operate/secure/verify-a-release has the
+steps.
 
 The controller keeps the Cluster spec: the desired cluster, with each host by
 its machine ID, its roles, the binary of each platform and the config of each

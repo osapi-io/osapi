@@ -44,6 +44,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/suite"
 	"go.opentelemetry.io/otel"
@@ -80,6 +81,9 @@ type MethodsPublicTestSuite struct {
 	// logger is the default logger, which a subtest restores.
 	logger *slog.Logger
 	api    *controllerAPI
+	// sigstore signs the release, and attestations is its attestations.jsonl.
+	sigstore     *virtualSigstore
+	attestations string
 }
 
 // controllerAPI is the API of the controller of a test, over TLS and over
@@ -354,6 +358,16 @@ func (s *MethodsPublicTestSuite) SetupTest() {
 	s.recorder = tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(s.recorder)))
 	s.api = newControllerAPI()
+	s.sigstore = newVirtualSigstore(s.T())
+	// As the release workflow does: one for the files that checksums.txt
+	// lists, and one for checksums.txt.
+	s.attestations = s.sigstore.attest(s.T(), attestation{
+		name: releaseWorkflow, issuer: actionsIssuer, files: []string{"amd binary", "arm binary"},
+	}) + s.sigstore.attest(s.T(), attestation{
+		name:   releaseWorkflow,
+		issuer: actionsIssuer,
+		files:  []string{release[releaseURL+"checksums.txt"]},
+	})
 	cluster.SetWait(3, time.Millisecond)
 	cluster.SetHostsWait(time.Millisecond, time.Now)
 	cluster.SetLookupHost(func(_ context.Context, host string) ([]string, error) {
@@ -457,15 +471,18 @@ func signAnswers(
 	return a
 }
 
+// releaseURL is the release v1.0.0.
+const releaseURL = "https://github.com/osapi-io/osapi/releases/download/v1.0.0/"
+
 // release are the files of the release v1.0.0, by URL: its checksums and
 // its binaries. The binary of a release has the version 1.0.0, with no v.
 var release = map[string]string{
-	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/checksums.txt": "" +
+	releaseURL + "checksums.txt": "" +
 		"0000000000000000000000000000000000000000000000000000000000000000  osapi_1.0.0_linux_amd64\n" +
 		sha256Hex("arm binary") + "  osapi_1.0.0_linux_arm64\n" +
 		sha256Hex("not this") + "  osapi_1.0.0_linux_s390x\n",
-	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/osapi_1.0.0_linux_arm64": "arm binary",
-	"https://github.com/osapi-io/osapi/releases/download/v1.0.0/osapi_1.0.0_linux_s390x": "changed",
+	releaseURL + "osapi_1.0.0_linux_arm64": "arm binary",
+	releaseURL + "osapi_1.0.0_linux_s390x": "changed",
 }
 
 // sha256Hex is the SHA-256 of s, as hex.
@@ -631,8 +648,16 @@ func (s *MethodsPublicTestSuite) deps(
 			if data, ok := release[url]; ok {
 				return []byte(data), nil
 			}
+			if url == releaseURL+"attestations.jsonl" {
+				return []byte(s.attestations), nil
+			}
 
 			return nil, errors.New("404 Not Found")
+		},
+		TrustedRoot: func(_ context.Context, url string) (root.TrustedMaterial, error) {
+			s.Equal("https://tuf-repo-cdn.sigstore.dev", url)
+
+			return s.sigstore, nil
 		},
 		Version:  "1.0.0",
 		Platform: "linux/amd64",
@@ -652,6 +677,22 @@ func (s *MethodsPublicTestSuite) deps(
 		Tracer: func(context.Context, string) (func(context.Context) error, error) {
 			return func(context.Context) error { return nil }, nil
 		},
+	}
+}
+
+// serve makes the file at url data for d.
+func serve(
+	d *cluster.Deps,
+	url string,
+	data string,
+) {
+	get := d.Get
+	d.Get = func(ctx context.Context, u string) ([]byte, error) {
+		if u == url {
+			return []byte(data), nil
+		}
+
+		return get(ctx, u)
 	}
 }
 
@@ -683,8 +724,34 @@ func (s *MethodsPublicTestSuite) TestApply() {
 			return get(ctx, url)
 		}
 	}
-	const releaseURL = "https://github.com/osapi-io/osapi/releases/download/v1.0.0/"
 	arm := sshexec.Result{Stdout: []byte("Linux aarch64\n")}
+	// armHost is a run whose second host needs the binary of the release.
+	armHost := func() map[string]*fakeHost {
+		return map[string]*fakeHost{
+			"192.0.2.11": {answers: map[string]sshexec.Result{"uname -sm": arm}},
+		}
+	}
+	// attested gives the release the attestations that lines makes.
+	attested := func(lines ...attestation) func(d *cluster.Deps) {
+		return func(d *cluster.Deps) {
+			out := ""
+			for _, a := range lines {
+				out += s.sigstore.attest(s.T(), a)
+			}
+			serve(d, releaseURL+"attestations.jsonl", out)
+		}
+	}
+	// refused checks that the run stopped with each part of want in its
+	// error, and that the second host got no binary.
+	refused := func(want ...string) func(cluster.ApplyOutput, map[string]*fakeHost, error) {
+		return func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+			for _, w := range append(want, "give the binary of linux/arm64 in binaries") {
+				s.ErrorContains(err, w)
+			}
+			s.Empty(hosts["192.0.2.11"].stdin[upload])
+		}
+	}
+	sums := release[releaseURL+"checksums.txt"]
 	tests := []struct {
 		name  string
 		hosts map[string]*fakeHost
@@ -2276,7 +2343,7 @@ telemetry:
 			},
 		},
 		{
-			name: "when a host and the object store have the SHA-256 of the release binary, the run downloads only checksums.txt",
+			name: "when a host and the object store have the SHA-256 of the release binary, the run does not download it",
 			hosts: map[string]*fakeHost{"192.0.2.11": {
 				answers: map[string]sshexec.Result{"uname -sm": arm},
 				sum:     sha256Hex("arm binary") + "  /usr/local/bin/osapi\n",
@@ -2285,7 +2352,9 @@ telemetry:
 			api:  func(a *controllerAPI) { a.files["osapi-1.0.0-linux-arm64"] = "arm binary" },
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
-				s.Equal([]string{releaseURL + "checksums.txt"}, gets)
+				s.Equal([]string{
+					releaseURL + "checksums.txt", releaseURL + "attestations.jsonl",
+				}, gets)
 				s.Empty(hosts["192.0.2.11"].stdin[upload])
 			},
 		},
@@ -2302,12 +2371,15 @@ telemetry:
 						downloads = append(downloads, sp.Attributes())
 					}
 				}
-				sums := releaseURL + "checksums.txt"
 				bin := releaseURL + "osapi_1.0.0_linux_arm64"
 				s.Equal([][]attribute.KeyValue{
 					{
-						attribute.String("osapi.url", sums),
-						attribute.Int("osapi.size", len(release[sums])),
+						attribute.String("osapi.url", releaseURL+"checksums.txt"),
+						attribute.Int("osapi.size", len(sums)),
+					},
+					{
+						attribute.String("osapi.url", releaseURL+"attestations.jsonl"),
+						attribute.Int("osapi.size", len(s.attestations)),
 					},
 					{
 						attribute.String("osapi.url", bin),
@@ -2327,6 +2399,7 @@ telemetry:
 				s.Require().NoError(err)
 				s.Equal([]string{
 					releaseURL + "checksums.txt",
+					releaseURL + "attestations.jsonl",
 					releaseURL + "osapi_1.0.0_linux_arm64",
 				}, gets)
 				s.Equal("arm binary", hosts["192.0.2.10"].stdin[upload])
@@ -2338,22 +2411,193 @@ telemetry:
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
 			}}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal("arm binary", hosts["192.0.2.11"].stdin[upload])
 				s.Equal("osapi binary", hosts["192.0.2.10"].stdin[upload])
+				s.Equal([]cluster.BinaryResult{
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
+					{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true},
+				}, out.Binaries)
 			},
 		},
 		{
-			name: "when the file has a binary of the platform, the host gets it",
+			name: "when the file has a binary of the platform, the host gets it, with no check of a release",
 			file: clusterFile + "binaries: {linux/arm64: ~/osapi-arm64}\n",
 			hosts: map[string]*fakeHost{"192.0.2.11": {answers: map[string]sshexec.Result{
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
 			}}},
-			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+			edit: record,
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
 				s.Require().NoError(err)
 				s.Equal("my arm build", hosts["192.0.2.11"].stdin[upload])
+				s.Empty(gets)
+				s.Equal([]cluster.BinaryResult{
+					{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
+					{Platform: "linux/arm64", Source: "/home/alice/osapi-arm64"},
+				}, out.Binaries)
 			},
+		},
+		{
+			name:  "when the run verifies a release, each check has a span, and the trusted root one",
+			hosts: armHost(),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				got := map[string][][]attribute.KeyValue{}
+				for _, sp := range s.recorder.Ended() {
+					got[sp.Name()] = append(got[sp.Name()], sp.Attributes())
+				}
+				tag := attribute.String("osapi.release", "v1.0.0")
+				s.Equal([][]attribute.KeyValue{
+					{attribute.String("osapi.file", "checksums.txt"), tag},
+					{attribute.String("osapi.file", "osapi_1.0.0_linux_arm64"), tag},
+				}, got["cluster.verify"])
+				s.Equal([][]attribute.KeyValue{
+					{attribute.String("osapi.url", "https://tuf-repo-cdn.sigstore.dev")},
+				}, got["cluster.trusted_root"])
+			},
+		},
+		{
+			name:  "when another workflow of osapi signed the release, it is refused, and its span has the error",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name:   "https://github.com/osapi-io/osapi/.github/workflows/go.yml@refs/tags/v1.0.0",
+				issuer: actionsIssuer,
+				files:  []string{sums},
+			}),
+			validateFunc: func(out cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				refused("checksums.txt of the release v1.0.0 has no attestation that passes",
+					"workflows/go.yml")(out, hosts, err)
+				var events []string
+				for _, sp := range s.recorder.Ended() {
+					if sp.Name() == "cluster.verify" {
+						events = append(events, sp.Status().Description)
+					}
+				}
+				s.Require().Len(events, 1)
+				s.Contains(events[0], "workflows/go.yml")
+			},
+		},
+		{
+			name:  "when the attestation is of another tag, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name:   strings.Replace(releaseWorkflow, "v1.0.0", "v0.9.0", 1),
+				issuer: actionsIssuer, files: []string{sums},
+			}),
+			validateFunc: refused("checksums.txt of the release v1.0.0", "refs/tags/v0.9.0"),
+		},
+		{
+			name:  "when the attestation is of another repository, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name:   strings.Replace(releaseWorkflow, "osapi-io/", "example/", 1),
+				issuer: actionsIssuer, files: []string{sums},
+			}),
+			validateFunc: refused(
+				"checksums.txt of the release v1.0.0",
+				"github.com/example/osapi",
+			),
+		},
+		{
+			name:  "when the attestation is of another issuer, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name: releaseWorkflow, issuer: "https://issuer.example.com", files: []string{sums},
+			}),
+			validateFunc: refused("checksums.txt of the release v1.0.0", "issuer.example.com"),
+		},
+		{
+			name:  "when the attestation is of another file, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name: releaseWorkflow, issuer: actionsIssuer, files: []string{"another file"},
+			}),
+			validateFunc: refused("checksums.txt of the release v1.0.0", "digest"),
+		},
+		{
+			name:  "when the transparency log does not have the attestation, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name: releaseWorkflow, issuer: actionsIssuer, files: []string{sums}, noLog: true,
+			}),
+			validateFunc: refused("checksums.txt of the release v1.0.0", "log entries"),
+		},
+		{
+			name:  "when the certificate log does not have the certificate, it is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name:      releaseWorkflow,
+				issuer:    actionsIssuer,
+				files:     []string{sums},
+				noCertLog: true,
+			}),
+			validateFunc: refused(
+				"checksums.txt of the release v1.0.0",
+				"signed certificate timestamp",
+			),
+		},
+		{
+			name:  "when only checksums.txt has an attestation, the binary is refused",
+			hosts: armHost(),
+			edit: attested(attestation{
+				name: releaseWorkflow, issuer: actionsIssuer, files: []string{sums},
+			}),
+			validateFunc: refused(
+				"osapi_1.0.0_linux_arm64 of the release v1.0.0 has no attestation that passes"),
+		},
+		{
+			// The attestation of the binary passes: it is of this release.
+			name:  "when the binary is the one of another CPU, it is refused",
+			hosts: armHost(),
+			edit: func(d *cluster.Deps) {
+				serve(d, releaseURL+"osapi_1.0.0_linux_arm64", "amd binary")
+			},
+			validateFunc: refused(
+				"osapi_1.0.0_linux_arm64 does not have the SHA-256 of checksums.txt",
+			),
+		},
+		{
+			name:  "when the release has an empty list of attestations, it is refused",
+			hosts: armHost(),
+			edit:  attested(),
+			validateFunc: refused(
+				"checksums.txt of the release v1.0.0",
+				"attestations.jsonl has no line",
+			),
+		},
+		{
+			name:  "when the release has no list of attestations, it is refused",
+			hosts: armHost(),
+			edit: func(d *cluster.Deps) {
+				get := d.Get
+				d.Get = func(ctx context.Context, url string) ([]byte, error) {
+					if strings.HasSuffix(url, ".jsonl") {
+						return nil, errBoom
+					}
+
+					return get(ctx, url)
+				}
+			},
+			validateFunc: refused("download attestations.jsonl of the release v1.0.0: boom"),
+		},
+		{
+			name:  "when a line is not an attestation, it is refused",
+			hosts: armHost(),
+			edit: func(d *cluster.Deps) {
+				serve(d, releaseURL+"attestations.jsonl", "not json\n")
+			},
+			validateFunc: refused("checksums.txt of the release v1.0.0", "syntax error"),
+		},
+		{
+			name:  "when the trusted root does not read, the release is refused",
+			hosts: armHost(),
+			edit: func(d *cluster.Deps) {
+				d.TrustedRoot = func(context.Context, string) (root.TrustedMaterial, error) {
+					return nil, errBoom
+				}
+			},
+			validateFunc: refused("read the trusted root of Sigstore: boom"),
 		},
 		{
 			name: "when the binary of the file cannot be read, it is the error",
@@ -2374,7 +2618,7 @@ telemetry:
 				"uname -sm": {Stdout: []byte("Linux riscv64\n")},
 			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "the release 1.0.0 has no osapi_1.0.0_linux_riscv64: "+
+				s.ErrorContains(err, "the release v1.0.0 has no osapi_1.0.0_linux_riscv64: "+
 					"give the binary of linux/riscv64 in binaries")
 			},
 		},
@@ -2397,7 +2641,11 @@ telemetry:
 				"uname -sm": {Stdout: []byte("Linux aarch64\n")},
 			}}},
 			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
-				s.ErrorContains(err, "download the checksums of the release 9.9.9: 404 Not Found")
+				s.ErrorContains(
+					err,
+					"download checksums.txt of the release v9.9.9: 404 Not Found: "+
+						"give the binary of linux/arm64 in binaries",
+				)
 			},
 		},
 		{

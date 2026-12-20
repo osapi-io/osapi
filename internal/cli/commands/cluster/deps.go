@@ -25,6 +25,7 @@ import (
 	"net/http"
 
 	"github.com/avfs/avfs"
+	"github.com/sigstore/sigstore-go/pkg/root"
 	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/osapi-io/osapi/internal/sshexec"
@@ -66,6 +67,10 @@ type Deps struct {
 	Platform string
 	// Get downloads the file at url, such as a binary of a release.
 	Get func(ctx context.Context, url string) ([]byte, error)
+	// TrustedRoot reads the trusted root of Sigstore, the public keys that
+	// the attestations of a release are checked with, over TUF from url. It
+	// keeps no copy.
+	TrustedRoot func(ctx context.Context, url string) (root.TrustedMaterial, error)
 	// Client is the SDK client of the controller at url, with token, over
 	// t, which trusts the certificate that the host of the controller
 	// reports.
