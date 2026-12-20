@@ -2658,6 +2658,69 @@ func (s *JobsPublicTestSuite) TestRetryJob() {
 				s.Equal(types.JobStatusSubmitted, result.Status)
 			},
 		},
+		{
+			// The agent runs the new job only when its signed ID and subject
+			// are the ones of the notification.
+			name:   "a retry to a host goes to its machine ID, signed for its own ID and subject",
+			jobID:  "job-123",
+			target: "web-01",
+			setupMocks: func() {
+				c, err := newTrusted(s.mockNATSClient, &client.Options{
+					JobsBucket: "jobs",
+					StreamName: "JOBS",
+					TargetResolver: func(_ context.Context, target string) string {
+						return map[string]string{"web-01": "m-web-01"}[target]
+					},
+				})
+				s.Require().NoError(err)
+				s.jobsClient = c
+
+				old := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				old.EXPECT().Value().Return([]byte(
+					`{"id":"job-123","operation":{"type":"node.hostname.get","data":{}},"subject":"jobs.query.host.m_db_01"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-123").
+					Return(old, nil)
+
+				var record struct {
+					ID      string `json:"id"`
+					Subject string `json:"subject"`
+					Target  string `json:"target"`
+				}
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+						return strings.HasPrefix(key, "jobs.")
+					}), gomock.Any()).
+					DoAndReturn(func(_ context.Context, _, key string, value []byte) (uint64, error) {
+						var envelope job.SignedEnvelope
+						s.Require().NoError(json.Unmarshal(value, &envelope))
+						s.Require().NoError(json.Unmarshal(envelope.Payload, &record))
+						s.Equal("jobs."+record.ID, key)
+						s.Equal("web-01", record.Target)
+
+						return uint64(1), nil
+					})
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Cond(func(key string) bool {
+						return strings.HasPrefix(key, "status.")
+					}), gomock.Any()).
+					Return(uint64(1), nil).
+					Times(2)
+				s.mockNATSClient.EXPECT().
+					Publish(gomock.Any(), "jobs.query.host.m_web_01", gomock.Any()).
+					DoAndReturn(func(_ context.Context, subject string, data []byte) error {
+						s.Equal(record.Subject, subject)
+						s.Equal(record.ID, string(data))
+
+						return nil
+					})
+			},
+			validateFunc: func(result *client.CreateJobResult, err error) {
+				s.Require().NoError(err)
+				s.NotEqual("job-123", result.JobID)
+			},
+		},
 	}
 
 	for _, tt := range tests {
