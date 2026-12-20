@@ -62,6 +62,10 @@ const (
 	// Staged is the binary of an upgrade, which the agent writes from the
 	// object store for the install to check and copy as root.
 	Staged = AgentDir + "/osapi.upgrade"
+	// SpecJob is when the controller made the newest job with Managed that
+	// the agent ran: an older install or delete, which NATS delivers late,
+	// does not run.
+	SpecJob = AgentDir + "/cluster-job"
 	// Binary is where osapi cluster apply puts osapi on a host: the binary
 	// that the units of a host of the Cluster spec run.
 	Binary = "/usr/local/bin/osapi"

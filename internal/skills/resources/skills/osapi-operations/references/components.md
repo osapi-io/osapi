@@ -192,11 +192,13 @@ osapi client reconciler get --name cluster --json                   # the result
 The Cluster reconciler runs `install update` on the agent of each host of the
 spec: its roles, its labels, its enabled list, and the binary of its platform.
 The agent downloads and installs that binary only when the SHA-256 of the binary
-on its host differs, also for a different build of the same version. A host runs
-it only after `sudo osapi agent privileged enable --name install`. A host whose
-agent is not admitted waits one minute and runs again. The reconciler writes the
-config of each component of such a host from the keys of `config` in the spec.
-The NATS settings that the join wrote stay. An edit of the file goes at the next
+on its host differs, also for a different build of the same version. An agent
+that ran a newer install of the spec refuses an older install or delete that
+comes late. A host runs the install only after
+`sudo osapi agent privileged enable --name install`. A host whose agent is not
+admitted waits one minute and runs again. The reconciler writes the config of
+each component of such a host from the keys of `config` in the spec. The NATS
+settings that the join wrote stay. An edit of the file goes at the next
 reconcile, so put the key in the spec.
 
 To take a host out of the cluster, give its line `remove: true`, and run

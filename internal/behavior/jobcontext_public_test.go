@@ -22,6 +22,7 @@ package behavior_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -37,19 +38,23 @@ func TestJobContextPublicTestSuite(t *testing.T) {
 }
 
 func (s *JobContextPublicTestSuite) TestWithJob() {
+	created := time.Date(2026, 12, 20, 8, 57, 42, 0, time.UTC)
 	tests := []struct {
 		name   string
 		ctx    func() context.Context
 		wantID string
 		wantBy string
+		// wantCreated is when the controller made the job.
+		wantCreated time.Time
 	}{
 		{
-			name: "when a job runs, it gives its ID and who made it",
+			name: "when a job runs, it gives its ID, who made it and when",
 			ctx: func() context.Context {
 				return behavior.WithJob(context.Background(),
-					"6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50", "ops@example.com")
+					"6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50", "ops@example.com", created)
 			},
 			wantID: "6f1c1f5a-1d7e-4b8e-9a43-2b1d2c3e4f50", wantBy: "ops@example.com",
+			wantCreated: created,
 		},
 		{
 			name: "when no job runs, it gives nothing",
@@ -61,6 +66,7 @@ func (s *JobContextPublicTestSuite) TestWithJob() {
 			id, by := behavior.JobOf(tc.ctx())
 			s.Equal(tc.wantID, id)
 			s.Equal(tc.wantBy, by)
+			s.Equal(tc.wantCreated, behavior.JobCreated(tc.ctx()))
 		})
 	}
 }

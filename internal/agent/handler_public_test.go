@@ -348,17 +348,19 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			},
 		},
 		{
-			name: "when the job names who made it, its method has the job and the person in its context",
+			name: "when the job names who made it, its method has the job, the person and the time in its context",
 			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
 				return newTestMsg(ctrl, "jobs.query.host.test-agent", []byte("test-job-by"))
 			},
 			setupMocks: func() {
 				var gotID, gotBy string
+				var gotCreated time.Time
 				agent.SetAgentProcessorFn(
 					s.testAgent,
 					"node",
 					func(ctx context.Context, _ job.Request) (json.RawMessage, error) {
 						gotID, gotBy = behavior.JobOf(ctx)
+						gotCreated = behavior.JobCreated(ctx)
 
 						return json.RawMessage(`{}`), nil
 					},
@@ -368,6 +370,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-by").
 					Return(signedJob(`{
 						"id": "test-job-by",
+						"created": "2026-12-20T08:57:42Z",
 						"subject": "jobs.query.host.test-agent",
 						"operation": {"type": "node.hostname.get", "data": {}, "requested_by": "ops@example.com"}
 					}`), nil)
@@ -380,6 +383,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					DoAndReturn(func(context.Context, string, string, []byte, types.AgentJobStatus, string, job.ErrorCode, *bool, []types.Step) error {
 						s.Equal("test-job-by", gotID)
 						s.Equal("ops@example.com", gotBy)
+						s.Equal(time.Date(2026, 12, 20, 8, 57, 42, 0, time.UTC), gotCreated)
 
 						return nil
 					})

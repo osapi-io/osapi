@@ -20,7 +20,10 @@
 
 package behavior
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // jobKey is the key of the job of a method in a context.
 type jobKey struct{}
@@ -29,18 +32,23 @@ type jobKey struct{}
 type jobOfContext struct {
 	id          string
 	requestedBy string
+	created     time.Time
 }
 
-// WithJob is ctx with the job whose method runs: its ID, and the subject of
-// the API token that made it, or "" for a job of the controller. The client
-// of the root broker sends both with each request, so the record of the
-// broker names the job and the person.
+// WithJob is ctx with the job whose method runs: its ID, the subject of the
+// API token that made it, or "" for a job of the controller, and when the
+// controller made it. The client of the root broker sends the ID and the
+// subject with each request, so the record of the broker names the job and the
+// person.
 func WithJob(
 	ctx context.Context,
 	id string,
 	requestedBy string,
+	created time.Time,
 ) context.Context {
-	return context.WithValue(ctx, jobKey{}, jobOfContext{id: id, requestedBy: requestedBy})
+	return context.WithValue(ctx, jobKey{}, jobOfContext{
+		id: id, requestedBy: requestedBy, created: created,
+	})
 }
 
 // JobOf is the ID and the requester of the job that WithJob put in ctx, or
@@ -51,4 +59,14 @@ func JobOf(
 	j, _ := ctx.Value(jobKey{}).(jobOfContext)
 
 	return j.id, j.requestedBy
+}
+
+// JobCreated is when the controller made the job that WithJob put in ctx, or
+// the zero time when no job runs.
+func JobCreated(
+	ctx context.Context,
+) time.Time {
+	j, _ := ctx.Value(jobKey{}).(jobOfContext)
+
+	return j.created
 }
