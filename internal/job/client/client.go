@@ -274,9 +274,6 @@ func (c *Client) Modify(
 	data any,
 ) (string, *job.Response, error) {
 	resolved := c.resolveTarget(ctx, target)
-	if err := c.checkRename(ctx, target, resolved, operation, data); err != nil {
-		return "", nil, err
-	}
 	req, err := c.request(ctx, types.JobTypeModify, target, resolved, category, operation, data)
 	if err != nil {
 		return "", nil, err
@@ -306,9 +303,6 @@ func (c *Client) ModifyBroadcast(
 	data any,
 ) (string, map[string]*job.Response, error) {
 	resolved := c.resolveTarget(ctx, target)
-	if err := c.checkRename(ctx, target, resolved, operation, data); err != nil {
-		return "", nil, err
-	}
 	req, err := c.request(ctx, types.JobTypeModify, target, resolved, category, operation, data)
 	if err != nil {
 		return "", nil, err

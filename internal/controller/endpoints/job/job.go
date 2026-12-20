@@ -27,8 +27,8 @@ import (
 	"net/http"
 
 	"github.com/osapi-io/osapi/internal/area"
+	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -44,9 +44,9 @@ var (
 	ErrOutOfScope = errors.New("target is outside the token's target scope")
 )
 
-// retryConflict is the description of the 409 of a retry.
-const retryConflict = "The job holds secrets sealed to its own ID: send the request again instead. " +
-	"Or it renames a host to a name that a different admitted machine has."
+// retryInvalid is the description of the 400 of a retry.
+const retryInvalid = "Invalid request parameters, a job with no operation data to run again, or a " +
+	"job whose input a rule refuses now, such as a hostname that a different admitted machine has."
 
 // Group is the job group's definition.
 var Group = endpoint.Register(endpoint.Define(
@@ -163,13 +163,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Errors(
 			endpoint.NotFound(ErrNotFound,
 				"Job not found, or its target is outside the token's target scope."),
-			endpoint.Invalid(
-				ErrNoOperation,
-				"Invalid request parameters, a job with no operation data to run again, or a rename of more than one host to one name.",
-			),
+			endpoint.Invalid(ErrNoOperation, retryInvalid),
+			endpoint.Invalid(behavior.ErrInvalid, retryInvalid),
 			endpoint.Forbidden(ErrOutOfScope,
 				"Insufficient permissions, or a target outside the token's target scope."),
-			endpoint.Conflict(ErrSealed, retryConflict),
-			endpoint.Conflict(job.ErrHostnameHeld, retryConflict),
+			endpoint.Conflict(ErrSealed,
+				"The job holds secrets sealed to its own ID. Send the request again instead."),
 		),
 ))

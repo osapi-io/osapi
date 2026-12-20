@@ -35,6 +35,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -133,7 +134,7 @@ func Delete(
 ) (struct{}, error) {
 	// A job outside the scope of the token does not exist for it.
 	if len(authtoken.TargetsFrom(ctx)) > 0 {
-		if err := visible(ctx, d, in.ID); err != nil {
+		if _, err := visible(ctx, d, in.ID); err != nil {
 			return struct{}{}, err
 		}
 	}
@@ -168,10 +169,12 @@ func Retry(
 	}
 
 	// A job outside the scope of the token does not exist for it.
-	if len(authtoken.TargetsFrom(ctx)) > 0 {
-		if err := visible(ctx, d, in.ID); err != nil {
-			return CreateJobResponse{}, err
-		}
+	old, err := visible(ctx, d, in.ID)
+	if err != nil {
+		return CreateJobResponse{}, err
+	}
+	if err := recheck(ctx, old, target); err != nil {
+		return CreateJobResponse{}, err
 	}
 
 	result, err := d.Jobs.RetryJob(ctx, in.ID, in.Body.TargetHostname)
@@ -186,12 +189,6 @@ func Retry(
 		return CreateJobResponse{}, endpoint.Errorf(ErrSealed,
 			"job %s holds secrets sealed to its own ID: send the request again", in.ID)
 	}
-	if errors.Is(err, job.ErrHostnameHeld) {
-		return CreateJobResponse{}, err
-	}
-	if errors.Is(err, job.ErrInvalid) {
-		return CreateJobResponse{}, endpoint.Errorf(ErrNoOperation, "%s", err)
-	}
 	if err != nil {
 		return CreateJobResponse{}, endpoint.Internal("failed to retry job", err)
 	}
@@ -204,19 +201,43 @@ func Retry(
 	}, nil
 }
 
-// visible is nil when job id exists and the token of ctx sees it, and the
+// visible is job id when it exists and the token of ctx sees it, and the
 // error that a job that does not exist gets otherwise.
 func visible(
 	ctx context.Context,
 	d Deps,
 	id string,
-) error {
+) (*job.QueuedJob, error) {
 	qj, err := d.Jobs.GetJobStatus(ctx, id)
 	if apierr.IsMissing(err) || (err == nil && !authtoken.Sees(ctx, qj.Target)) {
-		return endpoint.Errorf(ErrNotFound, "job %s not found", id)
+		return nil, endpoint.Errorf(ErrNotFound, "job %s not found", id)
 	}
 	if err != nil {
-		return endpoint.Internal("failed to get job", err)
+		return nil, endpoint.Internal("failed to get job", err)
+	}
+
+	return qj, nil
+}
+
+// recheck holds the input of old to the rules of its method again, now for
+// target: the body of a retry has no input, and a rule such as free_hostname
+// can refuse now what it passed then. A sealed job and a job that is not a
+// method of a behavior are for RetryJob to answer.
+func recheck(
+	ctx context.Context,
+	old *job.QueuedJob,
+	target string,
+) error {
+	kind, _ := old.Operation["type"].(string)
+	name, method, _ := strings.Cut(strings.TrimPrefix(kind, job.CategoryBehavior+"."), ".")
+	b := behavior.Lookup(name)
+	if _, sealed := old.Operation["sealed_keys"]; sealed || b == nil || b.Method(method) == nil {
+		return nil
+	}
+	//nolint:errcheck // the data is JSON that the job stored
+	data, _ := json.Marshal(old.Operation["data"])
+	if err := b.Method(method).Check(validation.WithTarget(ctx, target), data); err != nil {
+		return endpoint.Errorf(behavior.ErrInvalid, "job %s: %s", old.ID, err)
 	}
 
 	return nil

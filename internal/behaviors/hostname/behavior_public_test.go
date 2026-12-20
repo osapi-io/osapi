@@ -21,7 +21,7 @@
 package hostname_test
 
 import (
-	"errors"
+	"context"
 	"net/http"
 	"testing"
 
@@ -29,9 +29,10 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/behaviortest"
+	"github.com/osapi-io/osapi/internal/behavior/dispatch/servertest"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
-	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 type BehaviorPublicTestSuite struct {
@@ -50,24 +51,55 @@ func (s *BehaviorPublicTestSuite) TestBehavior() {
 				s.Empty(behavior.ValidateBehavior(hostname.Behavior))
 			},
 		},
-		{
-			// The job client checks the name before it makes the job.
-			name: "the API answers 409 to an update with a name of a different machine",
-			validateFunc: func() {
-				var codes []int
-				for _, e := range gen.Group.Method("update").Mapped() {
-					if errors.Is(&job.HostnameHeldError{}, e.Err) {
-						codes = append(codes, e.Code)
-					}
-				}
-				s.Equal([]int{http.StatusConflict}, codes)
-			},
-		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, tc.validateFunc)
 	}
+}
+
+// TestHeldName sends a request whose name a different machine has through the
+// route: the rule of the field refuses it, and there is no job.
+func (s *BehaviorPublicTestSuite) TestHeldName() {
+	validation.RegisterHostnameValidator(
+		func(_ context.Context, target string, name string) (string, error) {
+			if name == "web-02" && target == "server1" {
+				return "web-02 is a name of machine m-2", nil
+			}
+
+			return "", nil
+		},
+	)
+	defer validation.RegisterHostnameValidator(nil)
+	update := func(target string, name string) servertest.Request {
+		return servertest.Request{
+			Method: http.MethodPut,
+			Path:   "/api/node/" + target + "/hostname",
+			Body:   `{"name":"` + name + `"}`,
+		}
+	}
+
+	servertest.New(s.T(), "internal/behaviors/hostname/gen/api.yaml", gen.Routes).
+		Run(s.T(), []servertest.Case{
+			{
+				Name:     "when a different machine has the name, it is a 400 and no job",
+				Request:  update("server1", "web-02"),
+				Token:    servertest.Admin,
+				WantCode: http.StatusBadRequest,
+			},
+			{
+				Name:    "when the target has the name, the job is sent",
+				Request: update("server2", "web-02"),
+				Token:   servertest.Admin,
+				Job: servertest.Modify(
+					"server2",
+					"hostname.update",
+					hostname.UpdateInput{Name: "web-02"},
+					servertest.Completed("server2", `{"name":"web-02","changed":false}`),
+				),
+				WantCode: http.StatusOK,
+			},
+		})
 }
 
 // TestExamples runs every example and refusal on a fake host with each

@@ -87,6 +87,7 @@ event.
 | `response.encode`                                               | `osapi-controller` | The time to encode the answer as JSON                                                                              |
 | `response.write`                                                | `osapi-controller` | `http.response.body.size`. The time to write the answer; a slow network or client makes it long                    |
 | `validate.target`, `target.resolve`                             | `osapi-controller` | `osapi.target`. A refresh of the agent cache that checks or resolves a target                                      |
+| `validate.hostname`                                             | `osapi-controller` | `osapi.target`. A read of the names of the admitted machines, for a new hostname                                   |
 | `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it                          |
 | `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                                |
 | `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                                      |

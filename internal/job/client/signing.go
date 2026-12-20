@@ -256,65 +256,8 @@ func verifyAgentResponse(
 	return &response, nil
 }
 
-// checkRename refuses an update of the hostname, before its job is made, when
-// it gives a host a name of a different admitted machine, online or offline
-// (job.ErrHostnameHeld), or one name to more than one host (job.ErrInvalid).
-// The host that has the name already passes. A target of _any can be each host
-// that takes jobs, so the name must be free for each of them.
-func (c *Client) checkRename(
-	ctx context.Context,
-	target string,
-	resolved string,
-	operation job.OperationType,
-	data any,
-) error {
-	if operation != job.OperationHostnameUpdate || c.agentKeyStore == nil {
-		return nil
-	}
-	var in struct {
-		Name string `json:"name"`
-	}
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return fmt.Errorf("marshal data: %w", err)
-	}
-	if err := json.Unmarshal(raw, &in); err != nil {
-		return fmt.Errorf("read the new hostname: %w", err)
-	}
-
-	machines := []string{resolved}
-	if target == job.AnyHost || job.IsBroadcastTarget(target) {
-		agents, err := c.ListAgents(ctx)
-		if err != nil {
-			return fmt.Errorf("list the agents to rename: %w", err)
-		}
-		hosts := job.Recipients(agents, target, resolved)
-		if len(hosts) > 1 && target != job.AnyHost {
-			return fmt.Errorf(
-				"%w: target %s is %d hosts, and a hostname names one host: rename each host by its own name",
-				job.ErrInvalid,
-				target,
-				len(hosts),
-			)
-		}
-		machines = nil
-		for _, h := range hosts {
-			machines = append(machines, h.MachineID)
-		}
-		// With no host, the job waits for one that is not known now, so no
-		// machine may have the name.
-		if len(machines) == 0 {
-			machines = []string{""}
-		}
-	}
-	for _, id := range machines {
-		if err := c.agentKeyStore.RefuseHeldHostname(ctx, id, in.Name); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
+// hostnameUpdate is the operation of the hostname behavior's update.
+const hostnameUpdate = job.OperationType(job.CategoryBehavior + ".hostname.update")
 
 // followRename records the new name of a host that an operator renamed
 // through osapi, so the agent's later answers and registrations, which carry
@@ -331,7 +274,7 @@ func (c *Client) followRename(
 	req *job.Request,
 	r *job.Response,
 ) {
-	if req.Operation != job.OperationHostnameUpdate || r.Status != types.AgentJobStatusCompleted {
+	if req.Operation != hostnameUpdate || r.Status != types.AgentJobStatusCompleted {
 		return
 	}
 	var out struct {

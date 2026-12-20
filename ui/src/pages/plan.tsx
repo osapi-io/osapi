@@ -22,6 +22,7 @@ import { JobChain } from "@/components/domain/job-chain";
 import { RunBar } from "@/components/domain/run-bar";
 import { deleteFileByName } from "@/sdk/gen/file-management-api-file-operations/file-management-api-file-operations";
 import { runMethod } from "@/lib/run-method";
+import { splitRefusal } from "@/lib/refusal";
 import type { StepDef } from "@/lib/catalog-index";
 import { permitted, type Permission } from "@/lib/permissions";
 import {
@@ -189,6 +190,10 @@ export function Plan() {
   steps.forEach((step, i) => {
     const def = stepDef(step.run);
     if (!def) return;
+    const refusal = splitRefusal(
+      step.error,
+      def.method?.fields.map((f) => f.name) ?? [],
+    );
     items.push(
       <StepCard
         key={step.id}
@@ -200,7 +205,7 @@ export function Plan() {
         def={def}
         status={stepStatus(def, step)}
         focused={focusedId === step.id}
-        error={step.error}
+        error={refusal.rest}
         target={step.target}
         onTargetChange={(t) => setTarget(step.id, t)}
         onRemove={() => removeStep(step.id)}
@@ -212,6 +217,7 @@ export function Plan() {
         <StepInputs
           step={step}
           def={def}
+          errors={refusal.fields}
           onChange={(data) => setWith(step.id, data)}
         />
       </StepCard>,

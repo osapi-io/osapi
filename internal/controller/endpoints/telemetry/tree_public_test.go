@@ -300,6 +300,12 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "target=_all",
 		},
 		{
+			name:  "when validate.hostname has a target it shows it",
+			span:  "validate.hostname",
+			attrs: map[string]string{"osapi.target": "web-01"},
+			want:  "target=web-01",
+		},
+		{
 			name:  "when job.process has a job ID it does not show it",
 			span:  "job.process",
 			attrs: map[string]string{"job.id": "0162195c"},

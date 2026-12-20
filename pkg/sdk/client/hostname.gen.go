@@ -32,7 +32,9 @@ func (s *HostnameService) Get(
 // path goes in the path, and each other field in the body.
 type HostnameUpdateInput struct {
 	// The hostname to set, such as web-01. Each label, between the dots, has 1 to
-	// 63 letters, digits and dashes, and does not start or end with a dash.
+	// 63 letters, digits and dashes, and does not start or end with a dash. It is
+	// not the hostname or the machine ID of a different admitted machine, online
+	// or offline, and the target is one host.
 	Name string `json:"name"`
 }
 

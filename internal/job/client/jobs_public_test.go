@@ -62,6 +62,13 @@ func (s *JobsPublicTestSuite) SetupTest() {
 		Timeout:    30 * time.Second,
 		JobsBucket: "jobs",
 		StreamName: "JOBS",
+		TargetResolver: func(_ context.Context, target string) string {
+			if target == "app-01" {
+				return "m-1"
+			}
+
+			return target
+		},
 	}
 	var err error
 	s.jobsClient, err = newTrusted(s.mockNATSClient, opts)
@@ -2112,6 +2119,26 @@ func (s *JobsPublicTestSuite) TestCreateJob() {
 			setupMocks: func() {},
 			validateFunc: func(_ *client.CreateJobResult, _ string, err error) {
 				s.ErrorContains(err, `invalid job type "other"`)
+			},
+		},
+		{
+			name: "a hostname goes to the subject of its machine ID",
+			opData: map[string]interface{}{
+				"type": "behavior.hostname.update",
+				"data": map[string]interface{}{"name": "web-01"},
+			},
+			target: "app-01",
+			setupMocks: func() {
+				s.mockNATSClient.EXPECT().
+					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil).
+					Times(2)
+				s.mockNATSClient.EXPECT().
+					Publish(gomock.Any(), job.BuildSubjectFromTarget(job.JobsModifyPrefix, "m-1"), gomock.Any()).
+					Return(nil)
+			},
+			validateFunc: func(_ *client.CreateJobResult, _ string, err error) {
+				s.NoError(err)
 			},
 		},
 		{

@@ -30,7 +30,6 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/command"
 	"github.com/osapi-io/osapi/internal/cli/reference"
-	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/jsontag"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -41,7 +40,6 @@ const (
 	endpointPath   = module + "/internal/controller/endpoint"
 	behaviorPkg    = module + "/internal/behavior"
 	dispatchPath   = module + "/internal/behavior/dispatch"
-	jobPath        = module + "/internal/job"
 	typesPath      = module + "/pkg/sdk/types"
 )
 
@@ -172,24 +170,13 @@ func groupFile(
 		}
 		conflict := "osapi did not deploy the item, so it does not change it, " +
 			"or the host does not have a program that the method needs."
-		// The job client checks a rename before it makes the job.
-		renames := job.OperationType(
-			job.CategoryBehavior+"."+b.Operation(m),
-		) == job.OperationHostnameUpdate
-		if renames {
-			conflict = "A different admitted machine has the name, " +
-				"or the host does not have a program that the method needs."
-		}
 		invalid := "The request is not valid, or the host refuses the input, " +
 			"such as a path that is a directory."
 		if len(behavior.TemplateFields(m.In)) > 0 {
 			invalid = "The request is not valid, a template reads a var that the " +
 				"behavior does not have, or the host refuses the input."
 		}
-		if renames {
-			invalid = "The request is not valid, or the target is more than one host."
-		}
-		errs := []jen.Code{
+		def = def.Op(".").Line().Id("Errors").Call(
 			jen.Qual(endpointPath, "NotFound").
 				Call(jen.Qual(behaviorPkg, "ErrNotFound"), jen.Lit(missing)),
 			jen.Qual(endpointPath, "Conflict").
@@ -202,12 +189,7 @@ func groupFile(
 				Call(jen.Qual(typesPath, "ReasonNotInstalled")),
 			jen.Qual(endpointPath, "Invalid").
 				Call(jen.Qual(dispatchPath, "ErrInvalid"), jen.Lit(invalid)),
-		}
-		if renames {
-			errs = append(errs, jen.Qual(endpointPath, "Conflict").
-				Call(jen.Qual(jobPath, "ErrHostnameHeld"), jen.Lit(conflict)))
-		}
-		def = def.Op(".").Line().Id("Errors").Call(errs...)
+		)
 		methods = append(methods, def)
 	}
 

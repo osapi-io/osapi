@@ -358,12 +358,18 @@ each event that gives one:
 
 | Event                         | When a different machine holds the name                          |
 | ----------------------------- | ---------------------------------------------------------------- |
-| `client node hostname update` | 409, and no job is made. The error names the machine             |
-| A retry of such a job         | The same 409                                                     |
+| `client node hostname update` | 400 on `name`, and no job is made. The error names the machine   |
+| A retry of such a job         | The same 400                                                     |
 | A join with a token           | 409, and the token keeps its use                                 |
 | `client admission admit`      | 409, and the request stays pending                               |
 | `controller.pki.auto_admit`   | The request stays pending, and the log of the controller has why |
 | A rename by hand on the host  | The record keeps the old hostname                                |
+
+The check of an update is a rule of its `name` field, `free_hostname`, with the
+other rules of the field. The API, the CLI, the SDK, the UI and `/mcp` all send
+the request through it. A retry checks the stored input of its job with the same
+rules. A join and an admit have no form, so the store of the admitted machines
+checks them. Each of them reads the names in the same way.
 
 A machine that asks for its own name passes, as after a rebuild that keeps the
 machine ID. One name is also not for more than one host: an update with the

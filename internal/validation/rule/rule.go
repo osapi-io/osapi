@@ -77,6 +77,8 @@ type Target interface {
 var (
 	mu      sync.RWMutex
 	schemas = map[string]func(t Target){}
+	// lookups are the tags of RegisterLookup.
+	lookups = map[string]bool{}
 )
 
 // Register declares what a custom validate tag means in a spec. A custom
@@ -95,6 +97,31 @@ func Register(
 	defer mu.Unlock()
 
 	schemas[tag] = apply
+}
+
+// RegisterLookup is Register for a rule that the controller checks against
+// what it knows, such as the names of the admitted machines. No input breaks
+// it without that, so Needs asks for no bad input.
+func RegisterLookup(
+	tag string,
+	apply func(t Target),
+) {
+	Register(tag, apply)
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	lookups[tag] = true
+}
+
+// lookup reports whether RegisterLookup declared tag.
+func lookup(
+	tag string,
+) bool {
+	mu.RLock()
+	defer mu.RUnlock()
+
+	return lookups[tag]
 }
 
 // Pattern is a schema that sets a regular expression.
@@ -476,7 +503,8 @@ const (
 	RegisterName = `rule.Register("tag", rule.Pattern(re))`
 	RegisterDoes = "Declares what a custom validate rule means in the spec: rule.Pattern(re), " +
 		"rule.Format(f), or rule.None for a rule that the spec cannot show, such as a target the " +
-		"controller resolves."
+		"controller resolves. rule.RegisterLookup declares a rule that the controller checks against " +
+		"what it knows, such as free_hostname: no input breaks it alone, so it needs no .Fails."
 	RegisterWhen = "Beside the validator of a new custom rule, in internal/validation."
 )
 
@@ -554,7 +582,8 @@ func (n Need) Key() string {
 }
 
 // Needs is each rule of t's input fields that needs a bad input: each rule
-// but omitempty, dive, keys and endkeys. A rule between keys and endkeys is
+// but omitempty, dive, keys, endkeys and those of RegisterLookup. A rule
+// between keys and endkeys is
 // a need of the keys, apart from the same rule on the values, so that each
 // has its own bad input. A min of 1 or less on a string that
 // is optional, in the path or required is not one: its only bad value is
@@ -589,7 +618,7 @@ func Needs(
 				keyed = name == tagKeys
 				continue
 			case r == "", name == "omitempty", name == "omitnil", name == tagDive,
-				emptyOnly(f, tag, name, param):
+				lookup(name), emptyOnly(f, tag, name, param):
 				continue
 			case keyed:
 				out = append(out, Need{Field: f.Name, Rule: "keys:" + r})

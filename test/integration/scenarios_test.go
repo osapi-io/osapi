@@ -406,8 +406,8 @@ func revocationScenarios() []scenario {
 	}
 }
 
-// renameRefused is a step that renames target to name where on says: the
-// controller must refuse it, with want in its error.
+// renameRefused is a step that renames target to name where on says: the rule
+// of the name must refuse the request, with want in its error.
 func renameRefused(
 	what string,
 	on on,
@@ -420,7 +420,11 @@ func renameRefused(
 		cli: []string{
 			"client", "node", "hostname", "update", "--target", target, "--name", name, "--json",
 		},
-		checks: []check{{path: "!all", op: "contains", want: want}},
+		checks: []check{
+			{path: "!all", op: "contains", want: "Body.name: "},
+			{path: "!all", op: "contains", want: want},
+			{path: "!all", op: "contains", want: "(rule free_hostname)"},
+		},
 	}
 }
 

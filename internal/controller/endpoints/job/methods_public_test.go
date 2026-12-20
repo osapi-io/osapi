@@ -36,8 +36,10 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/behavior"
 	_ "github.com/osapi-io/osapi/internal/behaviors/command"
 	_ "github.com/osapi-io/osapi/internal/behaviors/container/docker"
+	_ "github.com/osapi-io/osapi/internal/behaviors/hostname"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/endpoint/server"
 	jobgroup "github.com/osapi-io/osapi/internal/controller/endpoints/job"
@@ -74,6 +76,32 @@ func queued() *job.QueuedJob {
 		Hostname:  "web-01",
 		UpdatedAt: "2026-11-17T08:00:01Z",
 	}
+}
+
+// renamed is a job that gave a host the hostname name.
+func renamed(
+	name string,
+) *job.QueuedJob {
+	qj := queued()
+	qj.Operation = map[string]any{
+		"type": "behavior.hostname.update",
+		"data": map[string]any{"name": name},
+	}
+
+	return qj
+}
+
+// refuseHeld is the lookup of free_hostname where held-01 is not free.
+func refuseHeld(
+	_ context.Context,
+	target string,
+	name string,
+) (string, error) {
+	if name == "held-01" {
+		return target + " cannot be " + name, nil
+	}
+
+	return "", nil
 }
 
 type MethodsPublicTestSuite struct {
@@ -589,6 +617,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			name:   "when the job is there, it answers the new job",
 			target: "web-01",
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "web-01").
 					Return(&client.CreateJobResult{
@@ -611,6 +640,16 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		{
 			name: "when the job is not there, it is ErrNotFound",
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(nil, job.ErrNotFound)
+			},
+			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
+				s.ErrorIs(err, jobgroup.ErrNotFound)
+			},
+		},
+		{
+			name: "when the job is deleted before its retry, it is ErrNotFound",
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "").Return(nil, job.ErrNotFound)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
@@ -620,6 +659,7 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		{
 			name: "when the job has no operation data, it is ErrNoOperation",
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, job.ErrNoOperationData)
@@ -632,6 +672,10 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 		{
 			name: "when the job holds sealed secrets, it is ErrSealed",
 			setup: func() {
+				// Its input has no secret, so the rules cannot check it.
+				sealed := renamed("")
+				sealed.Operation["sealed_keys"] = map[string]any{"m-1": "key"}
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(sealed, nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, fmt.Errorf("job %s: %w", jobID, job.ErrSealedJob))
@@ -642,32 +686,44 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			},
 		},
 		{
-			name: "when the job renames a host to a held name, the error names the machine",
+			name:   "when the job renames a host to a held name, the error is the rule's",
+			target: "web-01",
 			setup: func() {
-				s.jobs.EXPECT().
-					RetryJob(gomock.Any(), jobID, "").
-					Return(nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(renamed("held-01"), nil)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
-				s.ErrorIs(err, job.ErrHostnameHeld)
-				s.ErrorContains(err, "web-01 is a name of machine m-2")
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.EqualError(err, "job "+jobID+": method update: "+
+					"name: web-01 cannot be held-01 (rule free_hostname)")
 			},
 		},
 		{
-			name: "when the job renames more than one host to one name, it is ErrNoOperation",
+			name: "when a retry with no target renames to a held name, it is checked for _any",
 			setup: func() {
-				s.jobs.EXPECT().
-					RetryJob(gomock.Any(), jobID, "").
-					Return(nil, fmt.Errorf("%w: target _all is 2 hosts", job.ErrInvalid))
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(renamed("held-01"), nil)
 			},
 			validateFunc: func(_ jobgroup.CreateJobResponse, err error) {
-				s.ErrorIs(err, jobgroup.ErrNoOperation)
-				s.ErrorContains(err, "target _all is 2 hosts")
+				s.ErrorContains(err, "_any cannot be held-01")
+			},
+		},
+		{
+			name:   "when the job renames a host to a free name, the job is sent",
+			target: "web-01",
+			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(renamed("free-01"), nil)
+				s.jobs.EXPECT().
+					RetryJob(gomock.Any(), jobID, "web-01").
+					Return(&client.CreateJobResult{JobID: newJobID}, nil)
+			},
+			validateFunc: func(got jobgroup.CreateJobResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(newJobID, got.JobID)
 			},
 		},
 		{
 			name: "when the job client fails, the caller gets a message without its error",
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, errors.New("nats: timeout"))
@@ -677,6 +733,8 @@ func (s *MethodsPublicTestSuite) TestRetry() {
 			},
 		},
 	}
+	validation.RegisterHostnameValidator(refuseHeld)
+	defer validation.RegisterHostnameValidator(nil)
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()
@@ -957,6 +1015,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:   "/api/job/" + jobID + "/retry",
 			token:  token("job:write"),
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "").
 					Return(&client.CreateJobResult{JobID: newJobID, Status: "submitted"}, nil)
 			},
@@ -971,6 +1030,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			body:   `{"target_hostname":"_all"}`,
 			token:  token("job:write"),
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().RetryJob(gomock.Any(), jobID, "_all").
 					Return(&client.CreateJobResult{JobID: newJobID, Status: "submitted"}, nil)
 			},
@@ -1000,6 +1060,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:   "/api/job/" + jobID + "/retry",
 			token:  token("job:write"),
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, job.ErrNoOperationData)
@@ -1012,6 +1073,7 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			path:   "/api/job/" + jobID + "/retry",
 			token:  token("job:write"),
 			setup: func() {
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(queued(), nil)
 				s.jobs.EXPECT().
 					RetryJob(gomock.Any(), jobID, "").
 					Return(nil, job.ErrSealedJob)
@@ -1019,16 +1081,15 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantCode: http.StatusConflict,
 		},
 		{
-			name:   "when the old job renames a host to a held name, the retry is a 409",
+			name:   "when the old job renames a host to a held name, the retry is a 400",
 			method: http.MethodPost,
 			path:   "/api/job/" + jobID + "/retry",
+			body:   `{"target_hostname":"web-01"}`,
 			token:  token("job:write"),
 			setup: func() {
-				s.jobs.EXPECT().
-					RetryJob(gomock.Any(), jobID, "").
-					Return(nil, &job.HostnameHeldError{Hostname: "web-01", MachineID: "m-2"})
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(renamed("held-01"), nil)
 			},
-			wantCode: http.StatusConflict,
+			wantCode: http.StatusBadRequest,
 		},
 		{
 			name:   "when the job client fails, it is a 500 that does not name its error",
@@ -1042,6 +1103,8 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 			wantBody: `{"error":"failed to delete job","reason":"server_error"}`,
 		},
 	}
+	validation.RegisterHostnameValidator(refuseHeld)
+	defer validation.RegisterHostnameValidator(nil)
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			tc.setup()

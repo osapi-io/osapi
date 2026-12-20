@@ -252,6 +252,10 @@ func init() {
 	// it the agents.
 	register(instance.RegisterValidationCtx("valid_target", validTarget))
 
+	// free_hostname passes until RegisterHostnameValidator gives it the names
+	// of the admitted machines.
+	register(instance.RegisterValidationCtx(tagFreeHostname, freeHostname))
+
 	// alphanum_or_fact accepts alphanumeric values or @fact. prefixed references
 	// with a known fact key. Fact references are resolved agent-side.
 	register(instance.RegisterValidation("alphanum_or_fact", func(fl validator.FieldLevel) bool {
@@ -466,6 +470,9 @@ func init() {
 		rule.Describe("Each label, between the dots, has 1 to 63 letters, digits and dashes, "+
 			"and does not start or end with a dash."),
 	))
+	rule.RegisterLookup(tagFreeHostname, rule.Describe(
+		"It is not the hostname or the machine ID of a different admitted machine, online or "+
+			"offline, and the target is one host."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -652,6 +659,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 				"not starting or ending with a dash",
 			fe.Value())
 	},
+	tagFreeHostname: func(ctx context.Context, _ validator.FieldError) string {
+		return refusalOf(ctx)
+	},
 	"port_mapping": func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is not a port mapping host:container, each a port from 1 to 65535 (expected: %s)",
@@ -715,6 +725,8 @@ func Struct(
 	ctx context.Context,
 	v any,
 ) (string, bool) {
+	ctx = withRefusal(ctx)
+
 	return result(ctx, reflect.TypeOf(v), instance.StructCtx(ctx, v))
 }
 

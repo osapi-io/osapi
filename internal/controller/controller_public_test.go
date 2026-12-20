@@ -29,6 +29,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	hostnamegen "github.com/osapi-io/osapi/internal/behaviors/hostname/gen"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
@@ -679,6 +681,129 @@ func (s *ControllerPublicTestSuite) TestRegisterTargetValidator() {
 			controller.ExportRegisterTargetValidator(jobs)
 
 			s.Equal(tc.want, validation.ResolveTarget(context.Background(), "web-01"))
+		})
+	}
+}
+
+// TestRegisterHostnameValidator sends the request of a hostname update through
+// its validate tags, with m-1 as app-01, as the route does.
+func (s *ControllerPublicTestSuite) TestRegisterHostnameValidator() {
+	web := map[string]string{"group": "web"}
+	agent := func(id string, labels map[string]string) job.AgentInfo {
+		return job.AgentInfo{
+			MachineID: id,
+			Hostname:  "host-" + id,
+			Labels:    labels,
+			State:     "Ready",
+			Verified:  true,
+		}
+	}
+	const held = "Body.name: the name is held by a different admitted machine: " +
+		"web-01 is a name of machine m-2; use a different name, or delete that machine first: " +
+		"osapi client admission delete --machine-id m-2 (rule free_hostname)"
+
+	tests := []struct {
+		name   string
+		target string
+		// holder is the machine ID of the admitted machine that has web-01.
+		holder string
+		agents []job.AgentInfo
+		// listErr and keysErr are the errors of the registry and of the store.
+		listErr error
+		keysErr error
+		want    string
+	}{
+		{
+			name:   "when no machine has the name, the request is valid",
+			target: "m-1", agents: []job.AgentInfo{agent("m-1", nil)},
+		},
+		{
+			name:   "when the host has the name already, the request is valid",
+			target: "m-1", holder: "m-1", agents: []job.AgentInfo{agent("m-1", nil)},
+		},
+		{
+			name:   "when the target is a hostname, it is checked as its machine",
+			target: "host-m-1", holder: "m-1", agents: []job.AgentInfo{agent("m-1", nil)},
+		},
+		{
+			name:   "when a different machine has the name, the error names it",
+			target: "m-1", holder: "m-2", agents: []job.AgentInfo{agent("m-1", nil)},
+			want: held,
+		},
+		{
+			name:   "when _any is the one host that has the name, the request is valid",
+			target: "_any", holder: "m-2", agents: []job.AgentInfo{agent("m-2", nil)},
+		},
+		{
+			name:   "when _any can be a host that does not have the held name, it is refused",
+			target: "_any", holder: "m-2",
+			agents: []job.AgentInfo{agent("m-2", nil), agent("m-1", nil)},
+			want:   held,
+		},
+		{
+			name:   "when _any is no host now, a held name is refused",
+			target: "_any", holder: "m-2",
+			want: held,
+		},
+		{
+			name:   "when _all is two hosts, it is refused",
+			target: "_all", agents: []job.AgentInfo{agent("m-1", nil), agent("m-2", nil)},
+			want: "Body.name: the target _all is 2 hosts, and a hostname names one host: " +
+				"rename each host by its own name (rule free_hostname)",
+		},
+		{
+			name:   "when a label is two hosts, it is refused",
+			target: "group:web",
+			agents: []job.AgentInfo{agent("m-1", web), agent("m-2", web), agent("m-3", nil)},
+			want: "Body.name: the target group:web is 2 hosts, and a hostname names one host: " +
+				"rename each host by its own name (rule free_hostname)",
+		},
+		{
+			name:   "when a label is one host, the request is valid",
+			target: "group:web",
+			agents: []job.AgentInfo{agent("m-1", web), agent("m-3", nil)},
+		},
+		{
+			name:   "when the agents cannot be listed, the request is refused",
+			target: "_any", listErr: errBoom,
+			want: "Body.name: the controller could not read the names of the admitted machines: " +
+				"try again (rule free_hostname)",
+		},
+		{
+			name:   "when the store cannot be read, the request is refused",
+			target: "m-1", agents: []job.AgentInfo{agent("m-1", nil)}, keysErr: errBoom,
+			want: "Body.name: the controller could not read the names of the admitted machines: " +
+				"try again (rule free_hostname)",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			ctrl := gomock.NewController(s.T())
+			jobs := jobmocks.NewMockJobClient(ctrl)
+			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr).AnyTimes()
+			keys := jobmocks.NewMockAgentKeyStore(ctrl)
+			keys.EXPECT().RefuseHeldHostname(gomock.Any(), gomock.Any(), "web-01").
+				DoAndReturn(func(_ context.Context, id string, name string) error {
+					if tc.keysErr != nil || tc.holder == "" || tc.holder == id {
+						return tc.keysErr
+					}
+
+					return &job.HostnameHeldError{Hostname: name, MachineID: tc.holder}
+				}).AnyTimes()
+			controller.ExportRegisterTargetValidator(jobs)
+			controller.ExportRegisterHostnameValidator(slog.New(slog.DiscardHandler), jobs, keys)
+			defer validation.RegisterHostnameValidator(nil)
+
+			// The target has rules of its own, whose errors are not of the name.
+			got, _ := validation.Struct(context.Background(), hostnamegen.UpdateRequest{
+				Hostname: tc.target,
+				Body:     hostnamegen.HostnameUpdateRequest{Name: "web-01"},
+			})
+			if _, name, ok := strings.Cut(got, "; Body.name"); ok {
+				got = "Body.name" + name
+			}
+			s.Equal(tc.want, got)
 		})
 	}
 }

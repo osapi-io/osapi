@@ -108,9 +108,9 @@ None. The method takes no input; its command needs only --target.
 
 ### Input (1)
 
-| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                            | DESCRIPTION                                                                                                                                       |
-| ----- | ------ | -------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9.-]\*$, max length 253 | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. |
+| FIELD | TYPE   | REQUIRED | CONSTRAINTS                                            | DESCRIPTION                                                                                                                                                                                                                                                                |
+| ----- | ------ | -------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name  | string | yes      | pattern ^\[a-zA-Z0-9]\[a-zA-Z0-9.-]\*$, max length 253 | The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. It is not the hostname or the machine ID of a different admitted machine, online or offline, and the target is one host. |
 
 ### Output (2)
 

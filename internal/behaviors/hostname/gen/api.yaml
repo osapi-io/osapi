@@ -94,12 +94,12 @@ components:
     HostnameUpdateRequest:
       properties:
         name:
-          description: The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash.
+          description: The hostname to set, such as web-01. Each label, between the dots, has 1 to 63 letters, digits and dashes, and does not start or end with a dash. It is not the hostname or the machine ID of a different admitted machine, online or offline, and the target is one host.
           maxLength: 253
           pattern: ^[a-zA-Z0-9][a-zA-Z0-9.-]*$
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,max=253,dns_name
+            validate: required,max=253,dns_name,free_hostname
       required:
         - name
       type: object
@@ -224,7 +224,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request is not valid, or the target is more than one host.
+          description: The request is not valid, or the host refuses the input, such as a path that is a directory.
         "401":
           content:
             application/json:
@@ -248,7 +248,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A different admitted machine has the name, or the host does not have a program that the method needs.
+          description: osapi did not deploy the item, so it does not change it, or the host does not have a program that the method needs.
         "500":
           content:
             application/json:

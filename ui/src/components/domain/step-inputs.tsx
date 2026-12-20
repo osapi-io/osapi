@@ -7,6 +7,8 @@ import type { PlanStep } from "@/lib/plan";
 interface StepInputsProps {
   step: PlanStep;
   def: StepDef;
+  /** What the API refused in the last run, by field. */
+  errors?: Record<string, string>;
   onChange: (data: Record<string, unknown>) => void;
 }
 
@@ -14,13 +16,14 @@ interface StepInputsProps {
  * The fields of a step: the form of a behavior's method, made from its
  * input, or the form of an Object Store step.
  */
-export function StepInputs({ step, def, onChange }: StepInputsProps) {
+export function StepInputs({ step, def, errors, onChange }: StepInputsProps) {
   if (def.method) {
     return (
       <StepForm
         stepId={step.id}
         method={def.method}
         data={step.with}
+        errors={errors}
         onChange={onChange}
       />
     );

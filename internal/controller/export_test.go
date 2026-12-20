@@ -275,6 +275,15 @@ func ExportRegisterTargetValidator(
 	registerTargetValidator(jobs)
 }
 
+// ExportRegisterHostnameValidator calls registerHostnameValidator.
+func ExportRegisterHostnameValidator(
+	log *slog.Logger,
+	jobs jobclient.JobClient,
+	keys jobclient.AgentKeyStore,
+) {
+	registerHostnameValidator(log, jobs, keys)
+}
+
 // ExportTraceReader calls traceReader.
 func ExportTraceReader(
 	log *slog.Logger,

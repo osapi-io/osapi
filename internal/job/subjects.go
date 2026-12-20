@@ -95,10 +95,6 @@ const (
 	BroadcastHost = types.TargetAll
 )
 
-// OperationHostnameUpdate is the operation that renames a host. The
-// controller refuses one that gives a host the name of another.
-const OperationHostnameUpdate = OperationType(CategoryBehavior + ".hostname.update")
-
 // Subject categories for different operations
 const (
 	SubjectCategoryNode    = "node"
