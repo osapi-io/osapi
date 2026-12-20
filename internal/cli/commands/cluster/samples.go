@@ -39,6 +39,10 @@ var sampleApply = ApplyOutput{
 		},
 		{Address: sampleAgent, State: HostInstalled, Roles: []Role{RoleAgent}},
 	},
+	Binaries: []BinaryResult{
+		{Platform: "linux/amd64", Source: "/usr/local/bin/osapi"},
+		{Platform: "linux/arm64", Source: "release v1.0.0", Verified: true},
+	},
 }
 
 // sampleDrop is the output of a run whose file has a host with remove, and
@@ -52,6 +56,7 @@ var sampleDrop = ApplyOutput{
 		{Address: sampleController, State: HostUpdated, Roles: sampleApply.Hosts[0].Roles},
 		{Address: sampleAgent, State: HostLeaving, Roles: []Role{RoleAgent}},
 	},
+	Binaries: sampleApply.Binaries[:1],
 	Dropped: []DroppedHost{{
 		Address:   "192.0.2.12",
 		MachineID: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
@@ -73,6 +78,7 @@ var sampleLate = ApplyOutput{
 			Error: "the registry has no admitted agent for it",
 		},
 	},
+	Binaries: sampleApply.Binaries[:1],
 }
 
 // sampleReset is the output of the example of reset.

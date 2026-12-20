@@ -33,6 +33,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sigstore/sigstore-go/pkg/verify"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
@@ -143,6 +144,7 @@ func Apply(
 	if out.Revision, out.Dropped, err = writeSpec(ctx, d, c, f, st, hosts, m); err != nil {
 		return out, err
 	}
+	out.Binaries = st.results()
 	// This computer is a host of the file, and the run installed its agent: cli
 	// is the config of that agent now, and the output has the token.
 	if !agentIn(d.FS, filepath.Dir(cli)) {
@@ -595,17 +597,23 @@ func sign(
 // and its SHA-256: the path of binaries in the file, this binary on its own
 // platform, or else the binary of the release of this binary. It reads or
 // downloads each binary, and checksums.txt of the release, at most one
-// time in a run. A host whose binary has the SHA-256 of checksums.txt needs
-// no download of the binary.
+// time in a run, and verifies each file that it downloads. A host whose
+// binary has the SHA-256 of checksums.txt needs no download of the binary.
 type store struct {
 	d Deps
 	f File
+	// from are where the binary of each platform is from, by platform.
+	from map[string]BinaryResult
 	// sums are the SHA-256 of the binary of each platform, as hex.
 	sums map[string]string
 	// data are the binaries that the run read or downloaded, by platform.
 	data map[string][]byte
 	// checksums is checksums.txt of the release, when the run got it.
 	checksums []byte
+	// attestations is attestations.jsonl of the release, when the run got it,
+	// and verifier checks each one of them.
+	attestations []byte
+	verifier     *verify.Verifier
 }
 
 // newStore is the store of a run with the deps d and the file f.
@@ -613,7 +621,18 @@ func newStore(
 	d Deps,
 	f File,
 ) *store {
-	return &store{d: d, f: f, sums: map[string]string{}, data: map[string][]byte{}}
+	return &store{
+		d: d, f: f, from: map[string]BinaryResult{}, sums: map[string]string{},
+		data: map[string][]byte{},
+	}
+}
+
+// results are where the binary of each platform of the run is from, in the
+// order of the platforms.
+func (s *store) results() []BinaryResult {
+	return slices.SortedFunc(maps.Values(s.from), func(a, b BinaryResult) int {
+		return cmp.Compare(a.Platform, b.Platform)
+	})
 }
 
 // local is the path of the binary of platform on this computer, what it
@@ -635,7 +654,7 @@ func (s *store) local(
 }
 
 // sum is the SHA-256 of the binary of platform, as hex: of a binary on
-// this computer, or from checksums.txt of the release.
+// this computer, or from checksums.txt of the release, which it verifies.
 func (s *store) sum(
 	ctx context.Context,
 	platform string,
@@ -655,14 +674,17 @@ func (s *store) sum(
 		s.data[platform] = data
 		sum := sha256.Sum256(data)
 		s.sums[platform] = hex.EncodeToString(sum[:])
+		s.from[platform] = BinaryResult{Platform: platform, Source: path}
 
 		return s.sums[platform], nil
 	}
 	if s.checksums == nil {
-		sums, err := s.get(ctx, s.release()+"checksums.txt")
+		sums, err := s.get(ctx, checksumsFile)
+		if err == nil {
+			err = s.verify(ctx, checksumsFile, sums)
+		}
 		if err != nil {
-			return "", fmt.Errorf("download the checksums of the release %s: %w: "+
-				"give the binary of %s in binaries of the cluster file", s.d.Version, err, platform)
+			return "", giveBinary(err, platform)
 		}
 		s.checksums = sums
 	}
@@ -670,20 +692,29 @@ func (s *store) sum(
 	for line := range strings.SplitSeq(string(s.checksums), "\n") {
 		if sum, file, ok := strings.Cut(strings.TrimSpace(line), "  "); ok && file == name {
 			s.sums[platform] = sum
+			s.from[platform] = BinaryResult{
+				Platform: platform, Source: "release " + s.tag(), Verified: true,
+			}
 
 			return sum, nil
 		}
 	}
 
-	return "", fmt.Errorf("the release %s has no %s: give the binary of %s in binaries "+
-		"of the cluster file", s.d.Version, name, platform)
+	return "", giveBinary(fmt.Errorf("the release %s has no %s", s.tag(), name), platform)
+}
+
+// giveBinary is err, a release that the run cannot use, with what to do.
+func giveBinary(
+	err error,
+	platform string,
+) error {
+	return fmt.Errorf("%w: give the binary of %s in binaries of the cluster file", err, platform)
 }
 
 // binary is the binary of platform, after sum of it: read from this
-// computer, or downloaded from the release when its SHA-256 is the one of
-// checksums.txt. The check finds a damaged or a cut download. It does not
-// prove who made the release: checksums.txt comes from the same release,
-// with no signature.
+// computer, or downloaded from the release. A download must have the SHA-256
+// of its name in checksums.txt, as an attestation alone also passes for the
+// binary of another CPU, and an attestation of its own.
 func (s *store) binary(
 	ctx context.Context,
 	platform string,
@@ -691,26 +722,30 @@ func (s *store) binary(
 	if data, ok := s.data[platform]; ok {
 		return data, nil
 	}
-	want, name := s.sums[platform], s.name(platform)
-	data, err := s.get(ctx, s.release()+name)
+	name := s.name(platform)
+	data, err := s.get(ctx, name)
 	if err != nil {
-		return nil, fmt.Errorf("download %s: %w", name, err)
+		return nil, giveBinary(err, platform)
 	}
-	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != want {
-		return nil, fmt.Errorf("%s does not have the SHA-256 of checksums.txt of the release %s",
-			name, s.d.Version)
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != s.sums[platform] {
+		return nil, giveBinary(fmt.Errorf("%s does not have the SHA-256 of %s of the release %s",
+			name, checksumsFile, s.tag()), platform)
+	}
+	if err := s.verify(ctx, name, data); err != nil {
+		return nil, giveBinary(err, platform)
 	}
 	s.data[platform] = data
 
 	return data, nil
 }
 
-// get downloads the file at url. Its span has the URL and the size of the
-// file.
+// get downloads the file name of the release. Its span has the URL and the
+// size of the file.
 func (s *store) get(
 	ctx context.Context,
-	url string,
+	name string,
 ) (data []byte, err error) {
+	url := s.release() + name
 	ctx, span := opspan.Start(
 		ctx,
 		tracerName,
@@ -722,16 +757,25 @@ func (s *store) get(
 		err = opspan.End(span, err)
 	}()
 
-	return s.d.Get(ctx, url)
+	if data, err = s.d.Get(ctx, url); err != nil {
+		return nil, fmt.Errorf("download %s of the release %s: %w", name, s.tag(), err)
+	}
+
+	return data, nil
 }
 
 // releases is where the binaries of each release of osapi are.
 const releases = "https://github.com/osapi-io/osapi/releases/download/"
 
-// release is the URL of the release of this binary. The tag of a release
-// has a v, and the version of its binary has none.
+// release is the URL of the release of this binary.
 func (s *store) release() string {
-	return releases + "v" + strings.TrimPrefix(s.d.Version, "v") + "/"
+	return releases + s.tag() + "/"
+}
+
+// tag is the tag of the release of this binary. It has a v, and the version
+// of the binary has none.
+func (s *store) tag() string {
+	return "v" + strings.TrimPrefix(s.d.Version, "v")
 }
 
 // name is the name of the binary of platform in the release.

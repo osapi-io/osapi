@@ -14,34 +14,40 @@ OpenSSH does. The key of each host, and of the jump host, must be in
 ~/.ssh/known_hosts, and the user needs sudo with no password. It copies osapi of
 this build to a host whose binary does not have its SHA-256: this binary, or for
 a host of another OS or CPU the path of binaries in the file, or else the binary
-of the release of this build. The checksums.txt of the same release finds a
-damaged download. It does not prove who made the release. A host whose binary
-has the SHA-256 of checksums.txt needs no download, and a run downloads the
-binary of each platform once. On the host of the controller, a new build first
-signs the permissions of the roles of NATS again, with osapi nats auth operator
-update, so a new subject or bucket of the build is not refused. Then it runs
-osapi install --url, and makes an admin token. On each other host it runs osapi
-install --agent with a join token of one use, with the labels of the host, which
-goes on the standard input of the session, never in a file or an argument. Each
-install gets the labels and the privileged behaviors of its host, and the
-tracing of the file, with its TLS. On a host that has the config of an agent, it
-runs the install again with no join token. Thus a second run gives each host the
-build of this run and the labels of the file, and the install restarts each
-component whose binary or config changed. It then reads the config that the
-controller keeps for the agent of each such host, and sets the labels of the
-file there when they differ: the agent applies them at once, with no restart.
-Each host names its agent with hostname: two hosts with one name stop the run,
-and so does an agent that has neither the name nor an address of its host. For
-an https URL, it trusts only the certificate whose fingerprint the host of the
-controller reports, so a self-signed one works. Then it enables install on each
-host, with osapi agent privileged enable, and reads the machine ID of the agent
-with osapi pki key get. It uploads the binary of each platform to the object
-store as osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster
-spec to the controller with the admin token. The spec has the tracing and the
-config of the file in the config of each component. The install does not set the
-keys of config: the Cluster reconciler writes them at the first reconcile of
-each host. At the end it writes osapi.yaml in the directory of the cluster file,
-with mode 0600. The file has the URL, the fingerprint of the certificate and the
+of the release of this build. It verifies the checksums.txt of the release, and
+each binary that it downloads, with attestations.jsonl of the release: the
+release workflow of osapi signed them for the tag of this build. When one does
+not pass, the run stops before it copies the binary, and the error has the file
+and the reason. A download needs GitHub, and tuf-repo-cdn.sigstore.dev for the
+public keys of Sigstore. The run does not verify this binary or a path of
+binaries. The output has the source of the binary of each platform, and whether
+the run verified it. A host whose binary has the SHA-256 of checksums.txt needs
+no download of it, and a run downloads the binary of each platform once. On the
+host of the controller, a new build first signs the permissions of the roles of
+NATS again, with osapi nats auth operator update, so a new subject or bucket of
+the build is not refused. Then it runs osapi install --url, and makes an admin
+token. On each other host it runs osapi install --agent with a join token of one
+use, with the labels of the host, which goes on the standard input of the
+session, never in a file or an argument. Each install gets the labels and the
+privileged behaviors of its host, and the tracing of the file, with its TLS. On
+a host that has the config of an agent, it runs the install again with no join
+token. Thus a second run gives each host the build of this run and the labels of
+the file, and the install restarts each component whose binary or config
+changed. It then reads the config that the controller keeps for the agent of
+each such host, and sets the labels of the file there when they differ: the
+agent applies them at once, with no restart. Each host names its agent with
+hostname: two hosts with one name stop the run, and so does an agent that has
+neither the name nor an address of its host. For an https URL, it trusts only
+the certificate whose fingerprint the host of the controller reports, so a
+self-signed one works. Then it enables install on each host, with osapi agent
+privileged enable, and reads the machine ID of the agent with osapi pki key get.
+It uploads the binary of each platform to the object store as
+osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
+the controller with the admin token. The spec has the tracing and the config of
+the file in the config of each component. The install does not set the keys of
+config: the Cluster reconciler writes them at the first reconcile of each host.
+At the end it writes osapi.yaml in the directory of the cluster file, with
+mode 0600. The file has the URL, the fingerprint of the certificate and the
 admin token, and keeps each other key and comment that it had. Give it to osapi
 with -f. A run that cannot write the file stops before it connects to a host. So
 does a run whose file would be the config of an agent of this computer. When the
@@ -101,6 +107,11 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
   192.0.2.10  nats, controller, agent  installed
   192.0.2.11  agent                    installed
+
+[1;38;2;255;209;0mBinaries (2):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release
+  linux/arm64  release v1.0.0        yes
 ```
 
 With `--json`, the command prints:
@@ -122,6 +133,17 @@ With `--json`, the command prints:
       "roles": ["agent"],
       "state": "installed"
     }
+  ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
+    },
+    {
+      "platform": "linux/arm64",
+      "source": "release v1.0.0",
+      "verified": true
+    }
   ]
 }
 ```
@@ -142,7 +164,11 @@ $ osapi cluster apply --file osapi-cluster.yaml
   192.0.2.10  nats, controller, agent  updated
   192.0.2.11  agent                    leaving
 
-[1;38;2;255;209;0mDropped hosts, which keep osapi (1):[0m
+[1;38;2;255;209;0mBinaries (1):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release
+
+[1;38;2;69;174;23mDropped hosts, which keep osapi (1):[0m
   [1m192.0.2.12[0m
     [38;2;138;138;138mMachine ID: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46[0m
     [38;2;138;138;138mLine that removes it: - {address: 192.0.2.12, machine_id:[0m
@@ -169,6 +195,12 @@ With `--json`, the command prints:
       "state": "leaving"
     }
   ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
+    }
+  ],
   "dropped": [
     {
       "address": "192.0.2.12",
@@ -193,6 +225,10 @@ $ osapi cluster apply --file osapi-cluster.yaml
   [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE    [0m[38;2;176;48;176mERROR[0m
   192.0.2.10  nats, controller, agent  updated
   192.0.2.11  agent                    updated  the registry has no admitted agent for it
+
+[1;38;2;255;209;0mBinaries (1):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release
 ```
 
 With `--json`, the command prints:
@@ -214,6 +250,12 @@ With `--json`, the command prints:
       "roles": ["agent"],
       "state": "updated",
       "error": "the registry has no admitted agent for it"
+    }
+  ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
     }
   ]
 }

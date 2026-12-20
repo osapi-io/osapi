@@ -41,9 +41,19 @@ type ApplyOutput struct {
 	Revision int          `                json:"revision" label:"Revision"    doc:"The revision of the Cluster spec that the command wrote."`
 	Config   string       `                json:"config"   label:"Config"      doc:"The config of the CLI that the command wrote, with the URL, the fingerprint of the certificate and the token. Give it to osapi with -f. It is empty when the run installed an agent on this computer whose config has that path: the command leaves the config of the agent as it is." none:"none: the file is now the config of the agent of this computer, so keep the token"`
 	Hosts    []HostResult `                json:"hosts"`
+	// Binaries are the binaries that the run installed, by platform.
+	Binaries []BinaryResult `json:"binaries"`
 	// Dropped are the hosts that the spec had and that the file does not
 	// have.
 	Dropped []DroppedHost `json:"dropped,omitempty" doc:"The hosts that the Cluster spec had, that the file does not have, and that the controller still admits. Each one keeps osapi. Its line, in the hosts of the file, removes it." label:"Dropped hosts, which keep osapi" table:"blocks"`
+}
+
+// BinaryResult is the binary of osapi for one platform of the run, and
+// whether the run verified it.
+type BinaryResult struct {
+	Platform string `json:"platform"`
+	Source   string `json:"source"             doc:"The release that the binary is from, or its path on this computer."`
+	Verified bool   `json:"verified,omitempty" doc:"Whether the binary has the SHA-256 that the release gives, and the release workflow of osapi signed the release. A binary on this computer has no such check." none:"not a verified release"`
 }
 
 // DroppedHost is a host that keeps osapi after its line left the file, and
