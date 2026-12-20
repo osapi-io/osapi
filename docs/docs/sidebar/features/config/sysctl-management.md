@@ -67,6 +67,45 @@ sysctl is a [behavior](../../reference/behaviors/config/sysctl/sysctl.md). Each
 entry also says whether osapi manages it, and list takes a `--prefix`, such as
 `net.ipv4`, to return one part of the tree.
 
+## Network parameters
+
+A write of some keys under `net.` can cut the host off from osapi. For example,
+`net.ipv6.conf.all.forwarding = 1` makes the kernel ignore router
+advertisements. Then the IPv6 default route that the host learned from them
+expires. Thus `create` and `update` refuse such a key with a 400, and osapi
+queues no job. The rule `sysctl_network` of the `key` field makes the check.
+
+The rule refuses a key of a network interface that changes the addresses or the
+routes of the host, or the packets and the neighbors that it answers, such as
+`rp_filter`, `disable_ipv6` or `accept_ra`. It also refuses the hop limit of the
+packets of the host, `net.ipv6.conf.*.hop_limit` and `net.ipv4.ip_default_ttl`:
+a value of `1` stops each packet at the first router. The `key` field of
+`create` on the
+[reference page](../../reference/behaviors/config/sysctl/sysctl.md) has the
+list. A tuning key, such as `net.core.somaxconn` or
+`net.ipv4.tcp_keepalive_time`, is not in the list. `net.ipv4.ip_forward` is not
+in the list, because a host of containers sets it. `delete` refuses no key: it
+puts back the value that the host had before osapi set the key.
+
+To set a refused key, use root and a different way into the host, such as a
+console. Keep the old value, and start a timer that puts it back:
+
+```sh
+key=net.ipv6.conf.all.forwarding
+old=$(sysctl -n "$key")
+systemd-run --on-active=5m --unit=undo-sysctl sysctl -w "$key=$old"
+sysctl -w "$key=1"
+```
+
+When osapi still reaches the host, stop the timer. Then keep the value in a file
+of your own. osapi reads the key, and does not manage it. Until the file exists,
+a reboot also puts the old value back.
+
+```sh
+systemctl stop undo-sysctl.timer
+echo "$key = 1" > /etc/sysctl.d/90-local.conf
+```
+
 ## Permissions and platforms
 
 The generated page of each behavior gives the permission, the platforms and the
@@ -135,7 +174,8 @@ without a need.
 Sysctl keys use the standard dot notation of the Linux kernel, for example
 `net.ipv4.ip_forward`, `vm.swappiness` and `kernel.hostname`. osapi accepts keys
 with letters, digits, dots, underscores and hyphens. A key must start with a
-letter or a digit (`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`). This includes each key that
+letter or a digit, and each dot must be between two parts that are not empty
+(`^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$`). This includes each key that
 sysctl knows. The API and the provider of the agent both validate the shape of
 the key and the value before they apply a change.
 

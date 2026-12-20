@@ -53,7 +53,14 @@ type SysctlCreateInput struct {
 	// the host: kernel.core_pattern, kernel.modprobe, kernel.usermodehelper.*,
 	// kernel.poweroff_cmd, kernel.hotplug, fs.binfmt_misc.*,
 	// kernel.yama.ptrace_scope, kernel.randomize_va_space, vm.mmap_min_addr,
-	// fs.protected_*, fs.suid_dumpable.
+	// fs.protected_*, fs.suid_dumpable. osapi does not set a network parameter
+	// that can cut the host off from osapi: net.ipv[46].conf.*.forwarding,
+	// net.ipv[46].conf.*.accept_redirects, net.ipv4.conf.*.secure_redirects,
+	// net.ipv4.conf.*.send_redirects, net.ipv4.conf.*.rp_filter,
+	// net.ipv4.conf.*.arp_*, net.ipv6.conf.*.disable_ipv6,
+	// net.ipv6.conf.*.accept_ra*, net.ipv6.conf.*.autoconf,
+	// net.ipv6.conf.*.addr_gen_mode, net.ipv6.conf.*.hop_limit,
+	// net.ipv4.ip_default_ttl. Set one on the host by hand.
 	Key string `json:"key"`
 
 	// Value to set.
@@ -67,12 +74,14 @@ type SysctlCreateInput struct {
 // behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w.
 // Root does both, in the privileged steps of sysctl, which refuse the
 // parameters that make the kernel run a program as root, such as
-// kernel.core_pattern. To set a kernel parameter is root equivalent. The file
-// keeps the value that the kernel had before osapi first set the parameter, on
-// a # Before: line. A delete puts that value back. It fails when sysctl -w
-// fails, because the value is not set. A second run with the same value
-// changes nothing and reports changed: false. If the kernel has a different
-// value, for example after a failed apply, it applies the value again.
+// kernel.core_pattern. To set a kernel parameter is root equivalent. The API
+// refuses a network parameter that can cut the host off from osapi, such as
+// net.ipv6.conf.all.forwarding: set it on the host by hand. The file keeps the
+// value that the kernel had before osapi first set the parameter, on a #
+// Before: line. A delete puts that value back. It fails when sysctl -w fails,
+// because the value is not set. A second run with the same value changes
+// nothing and reports changed: false. If the kernel has a different value, for
+// example after a failed apply, it applies the value again.
 //
 // It sends POST /api/node/{hostname}/sysctl, and needs the permission
 // sysctl:write.
