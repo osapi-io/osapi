@@ -102,6 +102,22 @@ func (s *HandlerPublicTestSuite) expectNotAnswered(
 		Return(false, nil)
 }
 
+// refusedMsg is the notification of job jobKey on subject, which the agent
+// must terminate with reason.
+func refusedMsg(
+	ctrl *gomock.Controller,
+	subject string,
+	jobKey string,
+	reason string,
+) jetstream.Msg {
+	m := agentmocks.NewMockMsg(ctrl)
+	m.EXPECT().Subject().Return(subject).AnyTimes()
+	m.EXPECT().Data().Return([]byte(jobKey)).AnyTimes()
+	m.EXPECT().TermWithReason(reason).Return(nil)
+
+	return m
+}
+
 type HandlerPublicTestSuite struct {
 	suite.Suite
 
@@ -182,7 +198,8 @@ func (s *HandlerPublicTestSuite) sealedJobData(
 	key, err := sealer.KeyFor(k.agentPKI.EncryptionPublicKey())
 	s.Require().NoError(err)
 	payload, err := json.Marshal(map[string]any{
-		"id": jobID,
+		"id":      jobID,
+		"subject": "jobs.query.host.test-agent",
 		"operation": map[string]any{
 			"type":        "network.ping.do",
 			"data":        map[string]any{"address": "1.1.1.1"},
@@ -239,10 +256,27 @@ func (s *HandlerPublicTestSuite) enrolled(
 
 func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 	sealed := s.newSealedJobs()
-	// recorder has the spans of the row that traces, publish is the span
+	// expectCompleted expects the stored record of job id, which the agent
+	// runs to its end.
+	expectCompleted := func(id string, record string) {
+		s.expectNotAnswered(id)
+		s.mockJobClient.EXPECT().
+			GetJobData(gomock.Any(), "jobs."+id).
+			Return(signedJob(record), nil)
+		s.mockJobClient.EXPECT().
+			WriteStatusEvent(gomock.Any(), id, gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(nil).
+			Times(3)
+		s.mockJobClient.EXPECT().
+			WriteJobResponse(gomock.Any(), id, gomock.Any(), gomock.Any(), types.AgentJobStatusCompleted, "", gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(nil)
+	}
+	// recorder has the spans of the row that traces, refused has the spans of
+	// the row of a refused job, publish is the span
 	// that the controller opened when it published its job, and headers
 	// carry it to the agent.
 	recorder := tracetest.NewSpanRecorder()
+	refused := tracetest.NewSpanRecorder()
 	var publish trace.Span
 	headers := nats.Header{}
 	// notFound and failedWrite record the spans and the metrics of the rows
@@ -277,6 +311,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-123").
 					Return(signedJob(`{
 						"id": "test-job-123",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -333,6 +368,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-by").
 					Return(signedJob(`{
 						"id": "test-job-by",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {"type": "node.hostname.get", "data": {}, "requested_by": "ops@example.com"}
 					}`), nil)
 				s.mockJobClient.EXPECT().
@@ -373,6 +409,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-noby").
 					Return(signedJob(`{
 						"id": "test-job-noby",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {"type": "node.hostname.get", "data": {}}
 					}`), nil)
 				s.mockJobClient.EXPECT().
@@ -405,6 +442,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-456").
 					Return(signedJob(`{
 						"id": "test-job-456",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "node.unsupported.get",
 							"data": {}
@@ -465,6 +503,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-hung").
 					Return(signedJob(`{
 						"id": "test-job-hung",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {"type": "node.hostname.get", "data": {}}
 					}`), nil)
 				s.mockJobClient.EXPECT().
@@ -518,6 +557,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.test-job-panic").
 					Return(signedJob(`{
 						"id": "test-job-panic",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {"type": "node.hostname.get", "data": {}}
 					}`), nil)
 				s.mockJobClient.EXPECT().
@@ -633,7 +673,8 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.missing-op-job").
 					Return(signedJob(`{
-						"id": "missing-op-job"
+						"id": "missing-op-job",
+						"subject": "jobs.query.host.test-agent"
 					}`), nil)
 			},
 			validateFunc: func(err error) {
@@ -654,6 +695,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.missing-type-job").
 					Return(signedJob(`{
 						"id": "missing-type-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"data": {}
 						}
@@ -677,6 +719,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.invalid-type-job").
 					Return(signedJob(`{
 						"id": "invalid-type-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "invalid",
 							"data": {}
@@ -701,6 +744,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.ack-err-job").
 					Return(signedJob(`{
 						"id": "ack-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -738,6 +782,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.start-err-job").
 					Return(signedJob(`{
 						"id": "start-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -775,6 +820,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.comp-err-job").
 					Return(signedJob(`{
 						"id": "comp-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -812,6 +858,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.fail-err-job").
 					Return(signedJob(`{
 						"id": "fail-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "node.unsupported.get",
 							"data": {}
@@ -853,7 +900,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.expectNotAnswered("nf-read")
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.nf-read").
-					Return(signedJob(`{"id":"nf-read","operation":{"type":"behavior.probe.get","data":{}}}`), nil)
+					Return(signedJob(`{"id":"nf-read","subject":"jobs.query.host.test-agent","operation":{"type":"behavior.probe.get","data":{}}}`), nil)
 				s.mockJobClient.EXPECT().
 					WriteStatusEvent(gomock.Any(), "nf-read", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
 					Return(nil)
@@ -889,7 +936,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.expectNotAnswered("nf-write")
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.nf-write").
-					Return(signedJob(`{"id":"nf-write","operation":{"type":"behavior.probe.delete","data":{}}}`), nil)
+					Return(signedJob(`{"id":"nf-write","subject":"jobs.modify.host.test-agent","operation":{"type":"behavior.probe.delete","data":{}}}`), nil)
 				s.mockJobClient.EXPECT().
 					WriteStatusEvent(gomock.Any(), "nf-write", types.AgentJobStatusAcknowledged, gomock.Any(), gomock.Any()).
 					Return(nil)
@@ -927,6 +974,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.skip-job").
 					Return(signedJob(`{
 						"id": "skip-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "node.ntp.get",
 							"data": {}
@@ -967,6 +1015,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.skip-err-job").
 					Return(signedJob(`{
 						"id": "skip-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "node.ntp.get",
 							"data": {}
@@ -1008,6 +1057,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.fact-resolve-job").
 					Return(signedJob(`{
 						"id": "fact-resolve-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "@fact.interface.primary"}
@@ -1047,6 +1097,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.fact-nil-job").
 					Return(signedJob(`{
 						"id": "fact-nil-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "@fact.interface.primary"}
@@ -1089,6 +1140,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.fact-fail-job").
 					Return(signedJob(`{
 						"id": "fact-fail-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "@fact.nonexistent"}
@@ -1129,6 +1181,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.storage-fail-job").
 					Return(signedJob(`{
 						"id": "storage-fail-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -1181,6 +1234,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.storage-fail-double-job").
 					Return(signedJob(`{
 						"id": "storage-fail-double-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -1265,6 +1319,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.check-err-job").
 					Return(signedJob(`{
 						"id": "check-err-job",
+						"subject": "jobs.query.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -1314,6 +1369,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.trace-job").
 					Return(signedJob(`{
 					"id": "trace-job",
+					"subject": "jobs.query.host.web-01",
 					"operation": {"type": "network.ping.do", "data": {"address": "1.1.1.1"}}
 				}`), nil)
 				s.mockJobClient.EXPECT().
@@ -1362,6 +1418,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					GetJobData(gomock.Any(), "jobs.modify-job-123").
 					Return(signedJob(`{
 						"id": "modify-job-123",
+						"subject": "jobs.modify.host.test-agent",
 						"operation": {
 							"type": "network.ping.do",
 							"data": {"address": "1.1.1.1"}
@@ -1401,7 +1458,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 					s.expectNotAnswered(id)
 					s.mockJobClient.EXPECT().
 						GetJobData(gomock.Any(), "jobs."+id).
-						Return(signedJob(`{"id": "`+id+`", "operation": {"type": "node.unsupported.get", "data": {}}}`), nil)
+						Return(signedJob(`{"id": "`+id+`", "subject": "jobs.query.host.test-agent", "operation": {"type": "node.unsupported.get", "data": {}}}`), nil)
 					s.mockJobClient.EXPECT().
 						WriteStatusEvent(gomock.Any(), id, gomock.Any(), gomock.Any(), gomock.Any()).
 						Return(nil).
@@ -1475,7 +1532,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 			setupMocks: func() {
 				s.enrolled(sealed.controllerPub)
 				payload := []byte(
-					`{"id":"signed-job-ok","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+					`{"id":"signed-job-ok","subject":"jobs.query.host.test-agent","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 				)
 				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
@@ -1514,7 +1571,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.enrolled(sealed.controllerPub)
 				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload: []byte(
-						`{"id":"bad-sig-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+						`{"id":"bad-sig-job","subject":"jobs.query.host.test-agent","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 					),
 					Signature: []byte(
 						"bad-signature-data-that-is-at-least-64-bytes-long-for-ed25519!!!",
@@ -1544,7 +1601,7 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.Require().NoError(m.LoadOrGenerate(context.Background()))
 				agent.SetAgentPKIManager(s.testAgent, m)
 				payload := []byte(
-					`{"id":"not-enrolled-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
+					`{"id":"not-enrolled-job","subject":"jobs.query.host.test-agent","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`,
 				)
 				envelopeJSON, err := json.Marshal(job.SignedEnvelope{
 					Payload:     payload,
@@ -1578,10 +1635,115 @@ func (s *HandlerPublicTestSuite) TestHandleJobMessage() {
 				s.expectNotAnswered("unwrapped-job")
 				s.mockJobClient.EXPECT().
 					GetJobData(gomock.Any(), "jobs.unwrapped-job").
-					Return([]byte(`{"id":"unwrapped-job","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`), nil)
+					Return([]byte(`{"id":"unwrapped-job","subject":"jobs.query.host.test-agent","operation":{"type":"network.ping.do","data":{"address":"1.1.1.1"}}}`), nil)
 			},
 			validateFunc: func(err error) {
 				s.ErrorContains(err, "job data is not a signed envelope")
+			},
+		},
+		{
+			// No status event and no response: the operation does not run.
+			name: "when the signed ID is not the job of the notification, the job does not run",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return refusedMsg(ctrl, "jobs.query.host.test-agent", "new-job",
+					"job id does not match the notification")
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("new-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.new-job").
+					Return(signedJob(`{"id":"old-job","subject":"jobs.query.host.test-agent","operation":{"type":"network.ping.do","data":{"address":"192.0.2.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrJobNotBound)
+				s.ErrorContains(err, `signed id "old-job", job key "new-job"`)
+			},
+		},
+		{
+			name: "when the signed subject is of a different host, the job does not run, and its span has the reason",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return refusedMsg(ctrl, "jobs.modify.host.test-agent", "other-host-job",
+					"job subject does not match the notification")
+			},
+			setupMocks: func() {
+				previous := otel.GetTracerProvider()
+				otel.SetTracerProvider(
+					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(refused)),
+				)
+				s.T().Cleanup(func() { otel.SetTracerProvider(previous) })
+				agent.ExportIdentityAttrs(s.testAgent, "web-01", "abc123", nil)
+
+				s.expectNotAnswered("other-host-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.other-host-job").
+					Return(signedJob(`{"id":"other-host-job","subject":"jobs.modify.host.db_01","operation":{"type":"network.ping.do","data":{"address":"192.0.2.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrJobNotBound)
+				s.ErrorContains(err, `signed subject "jobs.modify.host.db_01"`)
+				spans := refused.Ended()
+				s.Require().Len(spans, 1)
+				s.Equal("job.process", spans[0].Name())
+				s.Equal(codes.Error, spans[0].Status().Code)
+				s.Equal(err.Error(), spans[0].Status().Description)
+				got := attrs(spans[0].Attributes())
+				s.Equal("other-host-job", got["job.id"])
+				s.Equal("web-01", got["osapi.agent.hostname"])
+				s.Equal("abc123", got["osapi.agent.machine_id"])
+				s.NotContains(got, "job.status")
+			},
+		},
+		{
+			name: "when the signed job has no subject, the job does not run",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return refusedMsg(ctrl, "jobs.query._any", "no-subject-job",
+					"job subject does not match the notification")
+			},
+			setupMocks: func() {
+				s.expectNotAnswered("no-subject-job")
+				s.mockJobClient.EXPECT().
+					GetJobData(gomock.Any(), "jobs.no-subject-job").
+					Return(signedJob(`{"id":"no-subject-job","operation":{"type":"network.ping.do","data":{"address":"192.0.2.1"}}}`), nil)
+			},
+			validateFunc: func(err error) {
+				s.ErrorIs(err, agent.ErrJobNotBound)
+			},
+		},
+		{
+			// A retry is a new job with its own ID and the subject of its
+			// own target, as CreateJob writes it.
+			name: "when the job is a retry of an old one, it runs",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "jobs.modify._any", []byte("retry-job"))
+			},
+			setupMocks: func() {
+				expectCompleted("retry-job", `{
+					"id": "retry-job",
+					"subject": "jobs.modify._any",
+					"target": "_any",
+					"status_history": [{"status": "submitted"}],
+					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
+				}`)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
+			},
+		},
+		{
+			name: "when the job is to a machine ID in a namespace, it runs",
+			setupMsg: func(ctrl *gomock.Controller) jetstream.Msg {
+				return newTestMsg(ctrl, "osapi.jobs.query.host.m_0001", []byte("machine-job"))
+			},
+			setupMocks: func() {
+				expectCompleted("machine-job", `{
+					"id": "machine-job",
+					"subject": "osapi.jobs.query.host.m_0001",
+					"target": "web-01",
+					"operation": {"type": "network.ping.do", "data": {"address": "192.0.2.1"}}
+				}`)
+			},
+			validateFunc: func(err error) {
+				s.NoError(err)
 			},
 		},
 	}
