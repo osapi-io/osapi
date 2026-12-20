@@ -62,7 +62,7 @@ const adminSubject = "osapi-cluster-apply"
 // install --url on the host of the controller, and osapi install --agent
 // with a join token of one use on each other host. A host that has the
 // config of an agent gets the install again, with no join token: the build
-// of this run, and the values of the file. It gives the URL and a new admin
+// of this run, and the values of the file. It gives the URL and an admin
 // token, and writes them to the config of the CLI beside the cluster file,
 // unless that is the config of an agent that the run installed here. A host
 // with remove gets no connection: the Cluster reconciler removes it. At the end
@@ -120,7 +120,7 @@ func Apply(
 		}
 		if controller == nil {
 			controller = &host{address: h.Address, sh: sh}
-			token, err := adminToken(ctx, controller)
+			token, err := adminToken(ctx, d, f.URL, cli, controller)
 			if err != nil {
 				return out, err
 			}
@@ -809,12 +809,26 @@ func controllerWords(
 	return append([]string{sudoProgram, "-n", binary, "-f", install.ControllerConfig}, words...)
 }
 
-// adminToken makes an admin token with the keys of the controller, on its
-// host.
+// adminToken is the admin token of the config of the CLI at path, when the
+// controller at url accepts it. Else it makes one with the keys of the
+// controller, on its host.
 func adminToken(
 	ctx context.Context,
+	d Deps,
+	url string,
+	path string,
 	c *host,
 ) (string, error) {
+	if token := savedToken(d.FS, path, url); token != "" {
+		saved, err := controllerClient(ctx, d, url, token, c)
+		if err != nil {
+			return "", err
+		}
+		_, _, err = readSpec(ctx, saved)
+		if refused := new(client.AuthError); !errors.As(err, &refused) {
+			return token, err
+		}
+	}
 	res, err := run(ctx, c.sh, c.address, controllerWords(
 		"controller", "token", "generate", "--roles", "admin", "--subject", adminSubject,
 		"--json"), nil)

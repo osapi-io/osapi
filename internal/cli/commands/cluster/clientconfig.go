@@ -27,15 +27,21 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/avfs/avfs"
+	"github.com/golang-jwt/jwt/v4"
+	"github.com/spf13/viper"
 	"go.opentelemetry.io/otel/attribute"
 	"gopkg.in/yaml.v3"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
+	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // clientFile is the name of the config of the CLI that apply writes, in the
@@ -124,6 +130,39 @@ func writeClient(
 	}
 
 	return nil
+}
+
+// tokenLife is how long the token of the config of the CLI must still live,
+// for apply to keep it: an admin token lives for 3 months.
+const tokenLife = 30 * 24 * time.Hour
+
+// savedToken is the admin token of the config of the CLI at path, or "" when
+// the config is not for url, or when its token is not an admin token for each
+// permission and each host that lives for tokenLife more. It does not check
+// the signature: only the controller has the key.
+func savedToken(
+	vfs avfs.VFS,
+	path string,
+	url string,
+) string {
+	// A config that does not read has no token, and checkClient read it.
+	//nolint:errcheck // see above
+	data, _ := vfs.ReadFile(path)
+	v := viper.New()
+	v.SetConfigType("yaml")
+	//nolint:errcheck // see above
+	_ = v.ReadConfig(bytes.NewReader(data))
+	token := v.GetString("controller.client.security.bearer_token")
+	var claims authtoken.CustomClaims
+	_, _, err := jwt.NewParser().ParseUnverified(token, &claims)
+	if err != nil || v.GetString("controller.client.url") != url ||
+		!slices.Contains(claims.Roles, types.RoleAdmin) ||
+		len(claims.Permissions) > 0 || len(claims.Targets) > 0 ||
+		claims.ExpiresAt != nil && time.Until(claims.ExpiresAt.Time) < tokenLife {
+		return ""
+	}
+
+	return token
 }
 
 // clientConfig is the config file at path with url, pin, when there is one,

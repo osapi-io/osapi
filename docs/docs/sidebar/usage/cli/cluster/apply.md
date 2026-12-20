@@ -26,22 +26,24 @@ no download of it, and a run downloads the binary of each platform once. On the
 host of the controller, a new build first signs the permissions of the roles of
 NATS again, with osapi nats auth operator update, so a new subject or bucket of
 the build is not refused. Then it runs osapi install --url, and makes an admin
-token. On each other host it runs osapi install --agent with a join token of one
-use, with the labels of the host, which goes on the standard input of the
-session, never in a file or an argument. Each install gets the labels and the
-privileged behaviors of its host, and the tracing of the file, with its TLS. On
-a host that has the config of an agent, it runs the install again with no join
-token. Thus a second run gives each host the build of this run and the labels of
-the file, and the install restarts each component whose binary or config
-changed. It then reads the config that the controller keeps for the agent of
-each such host, and sets the labels of the file there when they differ: the
-agent applies them at once, with no restart. Each host names its agent with
-hostname: two hosts with one name stop the run, and so does an agent that has
-neither the name nor an address of its host. For an https URL, it trusts only
-the certificate whose fingerprint the host of the controller reports, so a
-self-signed one works. Then it enables install on each host, with osapi agent
-privileged enable, and reads the machine ID of the agent with osapi pki key get.
-It uploads the binary of each platform to the object store as
+token. A second run keeps the token of osapi.yaml in the directory of the
+cluster file, when it is an admin token for the URL that lives for 30 days more,
+and the controller accepts it. On each other host it runs osapi install --agent
+with a join token of one use, with the labels of the host, which goes on the
+standard input of the session, never in a file or an argument. Each install gets
+the labels and the privileged behaviors of its host, and the tracing of the
+file, with its TLS. On a host that has the config of an agent, it runs the
+install again with no join token. Thus a second run gives each host the build of
+this run and the labels of the file, and the install restarts each component
+whose binary or config changed. It then reads the config that the controller
+keeps for the agent of each such host, and sets the labels of the file there
+when they differ: the agent applies them at once, with no restart. Each host
+names its agent with hostname: two hosts with one name stop the run, and so does
+an agent that has neither the name nor an address of its host. For an https URL,
+it trusts only the certificate whose fingerprint the host of the controller
+reports, so a self-signed one works. Then it enables install on each host, with
+osapi agent privileged enable, and reads the machine ID of the agent with osapi
+pki key get. It uploads the binary of each platform to the object store as
 osapi-&lt;version&gt;-&lt;os&gt;-&lt;arch&gt;, and writes the Cluster spec to
 the controller with the admin token. The spec has the tracing and the config of
 the file in the config of each component. The install does not set the keys of
