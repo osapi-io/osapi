@@ -490,10 +490,15 @@ agents. The state bucket holds a record of the rotation at the key
    `controller.pki.rotation_grace_period` (`24h`) has the next key, or when that
    period ends. Its `controller-key` [reconciler](../development/reconcilers.md)
    examines the rotation each 10 seconds, in each controller, because the key
-   files are on the host of the controller. The controller moves the next key in
-   place of its key and signs with it. It then writes a record with the new key
-   as the current key and the old key as the previous key, and an audit entry,
-   `key.rotate`, with the fingerprints of the two keys. The record also keeps
+   files are on the host of the controller. The controller keeps its public key
+   as `controller.replaced.pub`, moves the next key in place of its key and
+   signs with it. It then writes a record with the new key as the current key
+   and the old key as the previous key, removes `controller.replaced.pub`, and
+   writes an audit entry, `key.rotate`, with the fingerprints of the two keys. A
+   controller that stopped before it wrote the record writes it at its next
+   start or step, but only when the current key of the record of the rotation is
+   the key in `controller.replaced.pub`. A controller that stopped before it
+   removed the file removes it at its next start or step. The record also keeps
    each key that an earlier switch replaced, as a retired key, with the time of
    the switch that made it the previous key. The new key signs this record. The
    controller verifies a job that it stored with its current key, its previous

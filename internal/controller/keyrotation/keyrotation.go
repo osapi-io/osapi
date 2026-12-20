@@ -142,18 +142,43 @@ func (r *Rotation) Load(
 	if err := r.resume(ctx, rec); err != nil {
 		return err
 	}
-	pub := r.cfg.Keys.PublicKey()
-	switch {
-	case bytes.Equal(rec.Current, pub) && rec.SignedBy(pub):
-		if len(rec.Previous) > 0 {
-			r.cfg.Keys.SetPreviousControllerPublicKey(rec.Previous)
-		}
-		r.cfg.Keys.SetRetiredControllerKeys(rec.Retired, r.cfg.RetiredKeyLifetime)
-	case r.unwritten(rec):
+	unwritten, err := r.unwritten(rec)
+	if err != nil {
+		return err
+	}
+	if unwritten {
 		return r.finish(ctx, rec, revision)
 	}
+	r.take(r.trusted(rec))
 
 	return nil
+}
+
+// take gives the keys the previous key and the retired keys of rec, from
+// trusted. The current key signed rec, so no switch waits for its record, and
+// take removes the key that an earlier switch moved out when it is still on
+// the host, as after a stop before its removal. The zero record changes
+// nothing.
+func (r *Rotation) take(
+	rec pki.ControllerKeyRecord,
+) {
+	if len(rec.Current) == 0 {
+		return
+	}
+	r.forgetReplaced()
+	if len(rec.Previous) > 0 {
+		r.cfg.Keys.SetPreviousControllerPublicKey(rec.Previous)
+	}
+	r.cfg.Keys.SetRetiredControllerKeys(rec.Retired, r.cfg.RetiredKeyLifetime)
+}
+
+// forgetReplaced removes the key that the controller moved out. A key that
+// is not removed is logged, and the next take removes it.
+func (r *Rotation) forgetReplaced() {
+	if err := r.cfg.Keys.ForgetReplaced(); err != nil {
+		r.cfg.Logger.Warn("failed to forget the key that the controller moved out",
+			slog.String("error", err.Error()))
+	}
 }
 
 // resume finishes the renames of a switch to rec's next key that stopped
@@ -179,13 +204,24 @@ func (r *Rotation) resume(
 
 // unwritten is whether rec is a rotation whose keys moved and whose record
 // of the switch was not written: the controller's key is rec's next key,
-// and rec's current key signed rec.
+// and rec's current key signed rec and is the key that the controller moved
+// out. An agent can write the state bucket, and can sign a record with a
+// key of its own, so a record with a different current key is not the
+// controller's.
 func (r *Rotation) unwritten(
 	rec pki.ControllerKeyRecord,
-) bool {
-	return rec.Rotating() &&
-		bytes.Equal(rec.Next, r.cfg.Keys.PublicKey()) &&
-		rec.SignedBy(rec.Current)
+) (bool, error) {
+	if !rec.Rotating() ||
+		!bytes.Equal(rec.Next, r.cfg.Keys.PublicKey()) ||
+		!rec.SignedBy(rec.Current) {
+		return false, nil
+	}
+	replaced, err := r.cfg.Keys.Replaced()
+	if err != nil {
+		return false, fmt.Errorf("read the key that the controller moved out: %w", err)
+	}
+
+	return bytes.Equal(rec.Current, replaced), nil
 }
 
 // finish writes the record of a switch whose keys moved, and gives the keys
@@ -216,7 +252,11 @@ func (r *Rotation) Start(
 	if err := r.resume(ctx, rec); err != nil {
 		return Status{}, err
 	}
-	if r.unwritten(rec) {
+	unwritten, err := r.unwritten(rec)
+	if err != nil {
+		return Status{}, err
+	}
+	if unwritten {
 		// A switch whose record did not write: write it first, so the new
 		// rotation starts from the switch and keeps its previous key.
 		if err := r.finish(ctx, rec, revision); err != nil {
@@ -346,7 +386,11 @@ func (r *Rotation) Step(
 	if err := r.resume(ctx, rec); err != nil {
 		return false, err
 	}
-	if r.unwritten(rec) {
+	unwritten, err := r.unwritten(rec)
+	if err != nil {
+		return false, err
+	}
+	if unwritten {
 		// The keys moved at an earlier step, and its record did not write.
 		// The current key does not verify the record now, so each step
 		// writes it until it is written.
@@ -357,6 +401,7 @@ func (r *Rotation) Step(
 		return true, nil
 	}
 	rec = r.trusted(rec)
+	r.take(rec)
 	if !rec.Rotating() {
 		return false, nil
 	}
@@ -384,6 +429,9 @@ func (r *Rotation) Step(
 		)
 	}
 	old := r.cfg.Keys.PublicKey()
+	if err := r.cfg.Keys.KeepReplaced(ctx); err != nil {
+		return false, err
+	}
 	if err := r.cfg.Keys.Promote(ctx, next); err != nil {
 		return false, fmt.Errorf("switch to the next controller key: %w", err)
 	}
@@ -414,6 +462,9 @@ func (r *Rotation) writeSwitch(
 	if err := r.write(ctx, done, r.cfg.Keys.PrivateKey(), revision); err != nil {
 		return err
 	}
+	// The switch has its record, so no record of a rotation from the old key
+	// is an unwritten switch now, also one that the old key signs later.
+	r.forgetReplaced()
 	r.cfg.Logger.Info("switched to the next controller key",
 		slog.String("controller_key", pki.FingerprintOf(done.Current)),
 		slog.String("previous", pki.FingerprintOf(done.Previous)))
