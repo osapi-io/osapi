@@ -49,6 +49,24 @@ var _ = behavior.Define("motd", "Message of the day",
 		"is not a valid message: it has an escape sequence"),
 )
 
+// motdRaw names in the param of its rule the bool field that lets each
+// value through, as sysctl_network=AllowDisruptive does.
+type motdRaw struct {
+	Text string `json:"text" validate:"motd_text=Raw"`
+	Raw  bool   `json:"raw"`
+}
+
+// motdRawBody has the field of the rule in the path and the bool field in
+// the body, as the generated request of an update has.
+type motdRawBody struct {
+	Text string     `json:"text" validate:"motd_text=Raw"`
+	Body motdRawSet `json:"body"`
+}
+
+type motdRawSet struct {
+	Raw bool `json:"raw"`
+}
+
 type ValidationPublicTestSuite struct {
 	suite.Suite
 }
@@ -233,6 +251,28 @@ func (s *ValidationPublicTestSuite) TestStruct() {
 			validateFunc: func(errMsg string, ok bool) {
 				s.False(ok)
 				s.Contains(errMsg, "is not a valid message: it has an escape sequence")
+			},
+		},
+		{
+			name:  "when the bool field that the param of a rule names is true, the rule lets each value through",
+			input: motdRaw{Text: "\x1b[31mred", Raw: true},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
+			},
+		},
+		{
+			name:  "when that bool field is false, the rule refuses the value",
+			input: motdRaw{Text: "\x1b[31mred"},
+			validateFunc: func(errMsg string, ok bool) {
+				s.False(ok)
+				s.Contains(errMsg, "is not a valid message: it has an escape sequence")
+			},
+		},
+		{
+			name:  "when the field is in the path, the body of its request has the bool field",
+			input: motdRawBody{Text: "\x1b[31mred", Body: motdRawSet{Raw: true}},
+			validateFunc: func(_ string, ok bool) {
+				s.True(ok)
 			},
 		},
 		{

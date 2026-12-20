@@ -318,7 +318,9 @@ Use: For standing config of the agent. A value for one call is an input.
 ### `Validator("tag", check, schema, message)`
 
 Declares a validate tag of the behavior, with the check that the server runs and
-its schema in the spec, such as rule.Pattern(re).
+its schema in the spec, such as rule.Pattern(re). A param of the tag names a
+bool input field that lets each value through when it is true, such as
+sysctl_network=AllowDisruptive. A field in the path finds it in the body.
 
 Use: When no standard validate tag checks a value.
 

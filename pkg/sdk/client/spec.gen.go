@@ -1263,7 +1263,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[SysctlEntry]",
 		}, {
 			Doc:        "Manage a kernel parameter and apply it",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "POST /api/node/{hostname}/sysctl",
 			Input:      "SysctlCreateInput",
 			Name:       "Create",
@@ -1278,7 +1278,7 @@ func Services() []ServiceSpec {
 			Result:     "Collection[SysctlEntry]",
 		}, {
 			Doc:        "Set a kernel parameter, manage it, and apply it",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "PUT /api/node/{hostname}/sysctl/{key}",
 			Input:      "SysctlUpdateInput",
 			Name:       "Update",

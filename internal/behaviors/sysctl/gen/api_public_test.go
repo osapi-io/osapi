@@ -697,6 +697,50 @@ func (s *APIPublicTestSuite) TestCreate() {
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"net.ipv4.ip_forward","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
+			Name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/sysctl",
+				Body:   `{"key":"net.ipv6.conf.all.forwarding","value":"1","allow_disruptive":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"sysctl.create",
+				sysctl.CreateInput{
+					AllowDisruptive: true,
+					Key:             "net.ipv6.conf.all.forwarding",
+					Value:           "1",
+				},
+				servertest.Completed("server1", `{"key":"net.ipv6.conf.all.forwarding","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"net.ipv6.conf.all.forwarding","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/_all/sysctl",
+				Body:   `{"key":"net.ipv6.conf.all.forwarding","value":"1","allow_disruptive":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"sysctl.create",
+				sysctl.CreateInput{
+					AllowDisruptive: true,
+					Key:             "net.ipv6.conf.all.forwarding",
+					Value:           "1",
+				},
+				servertest.Completed("server1", `{"key":"net.ipv6.conf.all.forwarding","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"net.ipv6.conf.all.forwarding","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
 			Name: "when the host skips it, its row says skipped",
 			Request: servertest.Request{
 				Method: http.MethodPost,
@@ -1115,6 +1159,50 @@ func (s *APIPublicTestSuite) TestUpdate() {
 			),
 			WantCode: http.StatusOK,
 			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"vm.swappiness","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
+		},
+		{
+			Name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is sent, the host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/sysctl/net.ipv4.conf.all.rp_filter",
+				Body:   `{"key":"net.ipv4.conf.all.rp_filter","value":"2","allow_disruptive":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"server1",
+				"sysctl.update",
+				sysctl.UpdateInput{
+					AllowDisruptive: true,
+					Key:             "net.ipv4.conf.all.rp_filter",
+					Value:           "2",
+				},
+				servertest.Completed("server1", `{"key":"net.ipv4.conf.all.rp_filter","changed":true}`),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"net.ipv4.conf.all.rp_filter","status":"ok"}]}`,
+		},
+		{
+			Name: "when the example \"A network parameter that can cut the host off, with allow_disruptive\" is broadcast, every host's result is returned",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/_all/sysctl/net.ipv4.conf.all.rp_filter",
+				Body:   `{"key":"net.ipv4.conf.all.rp_filter","value":"2","allow_disruptive":true}`,
+			},
+			Token: servertest.Admin,
+			Job: servertest.Modify(
+				"_all",
+				"sysctl.update",
+				sysctl.UpdateInput{
+					AllowDisruptive: true,
+					Key:             "net.ipv4.conf.all.rp_filter",
+					Value:           "2",
+				},
+				servertest.Completed("server1", `{"key":"net.ipv4.conf.all.rp_filter","changed":true}`),
+				servertest.Skipped("server2"),
+				servertest.Failed("server3", "boom"),
+			),
+			WantCode: http.StatusOK,
+			WantBody: `{"job_id":"job-1","results":[{"changed":true,"hostname":"server1","key":"net.ipv4.conf.all.rp_filter","status":"ok"},{"error":"unsupported","hostname":"server2","status":"skipped"},{"error":"boom","hostname":"server3","status":"failed"}]}`,
 		},
 		{
 			Name: "when the host skips it, its row says skipped",
