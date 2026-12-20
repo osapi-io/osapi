@@ -1195,7 +1195,7 @@ telemetry:
 			},
 		},
 		{
-			name: "when a host comes back, the stored spec has no remove for it before its install",
+			name: "when a host comes back, the stored spec has no remove for it and no binary before its install",
 			api: func(a *controllerAPI) {
 				a.rev, a.spec = 4, clusterspec.Spec{Version: "0.9.0", Hosts: []clusterspec.Host{
 					{Address: "192.0.2.10", MachineID: machineID("192.0.2.10")},
@@ -1203,7 +1203,10 @@ telemetry:
 						Address: "192.0.2.11", MachineID: machineID("192.0.2.11"), Remove: true,
 						Labels: map[string]string{"group": "web"},
 					},
-				}}
+				}, Binaries: []clusterspec.Binary{{
+					Platform: clusterspec.PlatformLinuxAMD64,
+					Object:   "osapi-0.9.0-linux-amd64", SHA256: "earlier",
+				}}}
 			},
 			edit: func(d *cluster.Deps) {
 				dial := d.Dial

@@ -46,7 +46,8 @@ type members struct {
 // each host of f with remove, with no connection to the host. When the spec
 // removes a host that f does not remove, it first writes the spec with no
 // remove for it: else the reconciler removes osapi from a host that the run
-// installs again.
+// installs again. That spec has no binary: it is newer than the install of the
+// controller, so its binaries would put the earlier build back on each host.
 func readMembers(
 	ctx context.Context,
 	c *client.Client,
@@ -77,6 +78,7 @@ func readMembers(
 		for i, h := range old.Hosts {
 			old.Hosts[i].Remove = h.Remove && !stays(h)
 		}
+		old.Binaries = nil
 
 		return old
 	})
