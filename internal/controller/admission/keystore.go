@@ -85,6 +85,9 @@ func (w *Watcher) recordAgentKey(
 	pending PendingAgent,
 	joinToken string,
 ) error {
+	w.recordMu.Lock()
+	defer w.recordMu.Unlock()
+
 	// A target can name the machine by its hostname and by its machine ID, so
 	// neither may be a name of a different machine.
 	if err := w.refuseHeldName(
@@ -191,6 +194,9 @@ func (w *Watcher) RenameAgentKey(
 	machineID string,
 	hostname string,
 ) error {
+	w.recordMu.Lock()
+	defer w.recordMu.Unlock()
+
 	record, err := w.LookupAgentKey(ctx, machineID)
 	if err != nil {
 		return err
@@ -227,9 +233,11 @@ func (w *Watcher) RenameAgentKey(
 // cannot be read is an error, so that no machine takes a name that was not
 // checked.
 //
-// shortcut: the check and the write after it are two steps. When two machines
-// must be able to ask for one free name at the same time, make a record of
-// each name with a KV create.
+// A caller that then writes the name holds recordMu.
+//
+// shortcut: the lock is of one controller, so two controllers can admit two
+// machines with one free name at the same time. When more than one controller
+// admits machines, make a record of each name with a KV create.
 func (w *Watcher) refuseHeldName(
 	ctx context.Context,
 	machineID string,
@@ -274,6 +282,8 @@ func (w *Watcher) RemoveAgentKey(
 	if err := w.revokeNATSUser(ctx, machineID); err != nil {
 		return err
 	}
+	w.recordMu.Lock()
+	defer w.recordMu.Unlock()
 	if err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, acceptedKey(machineID)); err != nil {
 		return fmt.Errorf("remove accepted agent %s: %w", machineID, err)
 	}

@@ -79,6 +79,12 @@ type Watcher struct {
 	// revocation removed while the lookup read it is never cached again.
 	keyCacheGen uint64
 
+	// recordMu is held by each change of an admitted record, from its first
+	// read to its write. Thus two machines do not take one free name at the
+	// same time, and no change writes back a record that a different one
+	// changed or removed.
+	recordMu sync.Mutex
+
 	// rotationGrace is how long the key an acceptance replaces stays
 	// acceptable. Zero means a replacement takes effect at once, which is
 	// also the behaviour when nothing configures it.

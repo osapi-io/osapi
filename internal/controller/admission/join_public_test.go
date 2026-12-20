@@ -105,12 +105,22 @@ func joinRequestWith(
 	token string,
 	ekey string,
 ) pki.JoinRequest {
+	return joinRequestOf("m-1", "web-01", token, ekey)
+}
+
+// joinRequestOf is joinRequestWith for the machine id with hostname.
+func joinRequestOf(
+	id string,
+	hostname string,
+	token string,
+	ekey string,
+) pki.JoinRequest {
 	//nolint:errcheck // a key from crypto/rand does not fail
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	r := pki.JoinRequest{
 		Token:         token,
-		MachineID:     "m-1",
-		Hostname:      "web-01",
+		MachineID:     id,
+		Hostname:      hostname,
 		PublicKey:     pub,
 		EncryptionKey: ekey,
 		NATSUserKey:   "UA1",
