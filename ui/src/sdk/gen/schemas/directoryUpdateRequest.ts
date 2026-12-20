@@ -22,7 +22,7 @@ export interface DirectoryUpdateRequest {
      */
   owner?: string;
   /**
-     * Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end.
+     * Absolute path of the directory; the parents that are not there are made with 0755. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid.
      * @pattern ^/
      */
   path: string;

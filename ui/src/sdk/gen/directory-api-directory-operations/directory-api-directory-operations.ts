@@ -239,7 +239,7 @@ export const getPutNodeDirectoryUrl = (hostname: string,) => {
 }
 
 /**
- * Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused.
+ * Makes the directory, with the parents that are not there, or keeps the one that is there. Then it gives it the owner, the group and the mode of the input. The mode can have the setgid bit, such as 2770: each new file in the directory then gets its group. A setuid or sticky bit is refused. A directory that has the mode and the owner already does not change and reports changed: false. A path that is there and is not a directory, and a link, are refused. A path of osapi, such as /etc/osapi, a directory of the system, such as /run, and a directory above a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there can stop osapi or the host. A directory below one, such as /etc/app, is valid.
  * @summary Make a directory, or give it its mode, owner and group
  */
 export const putNodeDirectory = async (hostname: string,

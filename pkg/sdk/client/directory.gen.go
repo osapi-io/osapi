@@ -50,6 +50,12 @@ type DirectoryUpdateInput struct {
 
 	// Absolute path of the directory; the parents that are not there are made with
 	// 0755. It is absolute and clean: no . or .. part, no // and no / at its end.
+	// It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi,
+	// /var/lib/osapi, /run/osapi, the AppArmor profile
+	// /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with
+	// osapi-. It is not a directory of the system, such as /etc or /run, or one
+	// above a path of osapi, such as /usr/local/bin. A directory below one, such
+	// as /etc/app, is valid.
 	Path string `json:"path"`
 }
 
@@ -62,7 +68,10 @@ type DirectoryUpdateInput struct {
 // directory then gets its group. A setuid or sticky bit is refused. A
 // directory that has the mode and the owner already does not change and
 // reports changed: false. A path that is there and is not a directory, and a
-// link, are refused.
+// link, are refused. A path of osapi, such as /etc/osapi, a directory of the
+// system, such as /run, and a directory above a path of osapi, such as
+// /usr/local/bin, are refused too: a new mode or owner there can stop osapi or
+// the host. A directory below one, such as /etc/app, is valid.
 //
 // It sends PUT /api/node/{hostname}/directory, and needs the permission
 // directory:write.
@@ -81,11 +90,12 @@ type DirectoryDeleteInput struct {
 	// no // and no / at its end. It is not a path of osapi, or below one:
 	// /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor
 	// profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts
-	// with osapi-. It is not a directory of the system, such as /etc or /run. A
-	// directory below one, such as /etc/app, is valid. It is not one of these
-	// trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64,
-	// /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd,
-	// /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.
+	// with osapi-. It is not a directory of the system, such as /etc or /run, or
+	// one above a path of osapi, such as /usr/local/bin. A directory below one,
+	// such as /etc/app, is valid. It is not one of these trees of the system, or
+	// below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys,
+	// /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt,
+	// /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.
 	Path string `json:"path"`
 
 	// Also remove what the directory holds; without it, only an empty directory is

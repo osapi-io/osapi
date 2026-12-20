@@ -97,6 +97,29 @@ func (s *OwnpathPublicTestSuite) TestOsapiPath() {
 	}
 }
 
+func (s *OwnpathPublicTestSuite) TestAboveOsapiPath() {
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "when it is the root", path: "/", want: true},
+		{name: "when it is the directory of the binary", path: "/usr/local/bin", want: true},
+		{name: "when it is above the state", path: "/var/lib", want: true},
+		{name: "when it is the directory of the units", path: "/etc/systemd/system", want: true},
+		{name: "when it is not clean", path: "/usr/local/bin/", want: true},
+		{name: "when it is a path of osapi", path: "/etc/osapi"},
+		{name: "when only the start of its name is the same", path: "/usr/local/b"},
+		{name: "when it holds drop-ins", path: "/etc/systemd/system/app.service.d"},
+		{name: "when it is of an application", path: "/usr/local/share/app"},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.Equal(tc.want, validation.AboveOsapiPath(tc.path))
+		})
+	}
+}
+
 func (s *OwnpathPublicTestSuite) TestInProcess() {
 	tests := []struct {
 		name string

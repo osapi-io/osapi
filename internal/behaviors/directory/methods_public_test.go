@@ -186,6 +186,42 @@ func (s *MethodsPublicTestSuite) TestPaths() {
 		want   string
 	}{
 		{
+			name: "when update names a path of osapi", method: "update",
+			path: "/etc/osapi/privileged", want: "rule not_osapi_path",
+		},
+		{
+			name: "when update names the root", method: "update",
+			path: "/", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names a directory of the system", method: "update",
+			path: "/run", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names the programs of the system", method: "update",
+			path: "/usr/bin", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names the programs of root", method: "update",
+			path: "/usr/sbin", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names the 64-bit libraries", method: "update",
+			path: "/usr/lib64", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names the directory of the binary of osapi", method: "update",
+			path: "/usr/local/bin", want: "rule not_system_dir",
+		},
+		{
+			name: "when update names a directory below one of the system", method: "update",
+			path: "/etc/app",
+		},
+		{
+			name: "when update names a directory beside the binary of osapi", method: "update",
+			path: "/usr/local/share/app",
+		},
+		{
 			name: "when delete names the state of osapi", method: "delete",
 			path: "/var/lib/osapi/agent", want: "rule not_osapi_path",
 		},

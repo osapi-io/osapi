@@ -7,7 +7,7 @@
 
 export interface DirectoryDeleteRequest {
   /**
-     * Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run. A directory below one, such as /etc/app, is valid. It is not one of these trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.
+     * Absolute path of the directory. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-. It is not a directory of the system, such as /etc or /run, or one above a path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is valid. It is not one of these trees of the system, or below one: /bin, /boot, /dev, /lib, /lib32, /lib64, /proc, /sbin, /sys, /usr, /etc/NetworkManager, /etc/netplan, /etc/systemd, /var/lib/apt, /var/lib/dpkg, /var/lib/rpm, /var/lib/systemd.
      * @pattern ^/
      */
   path: string;

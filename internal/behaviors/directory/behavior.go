@@ -69,9 +69,10 @@ var Behavior = behavior.Register(behavior.Define(
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.Validator("not_system_dir", notSystemDir,
-		rule.Describe("It is not a directory of the system, such as /etc or /run. A directory "+
-			"below one, such as /etc/app, is valid."),
-		"is a directory of the system"),
+		rule.Describe("It is not a directory of the system, such as /etc or /run, or one above a "+
+			"path of osapi, such as /usr/local/bin. A directory below one, such as /etc/app, is "+
+			"valid."),
+		"is a directory of the system, or is above a path of osapi"),
 	behavior.Validator("not_system_tree", notSystemTree,
 		rule.Describe("It is not one of these trees of the system, or below one: "+
 			strings.Join(SystemTrees, ", ")+"."),
@@ -94,7 +95,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"The mode can have the setgid bit, such as 2770: each new file in the directory "+
 			"then gets its group. A setuid or sticky bit is refused. A directory that has the "+
 			"mode and the owner already does not change and reports changed: false. A path "+
-			"that is there and is not a directory, and a link, are refused.").
+			"that is there and is not a directory, and a link, are refused. A path of osapi, "+
+			"such as /etc/osapi, a directory of the system, such as /run, and a directory above "+
+			"a path of osapi, such as /usr/local/bin, are refused too: a new mode or owner there "+
+			"can stop osapi or the host. A directory below one, such as /etc/app, is valid.").
 		Example("Make a directory with the setgid bit", made,
 			Result{Path: dir, Changed: true},
 			passwd, group,
@@ -115,6 +119,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Reads(GetInput{Path: dir}, Entry{Path: dir, Exists: true, Mode: "0700"}),
 		).
 		Fails("A relative path", UpdateInput{Path: "var/lib/x", Mode: "0755"}, "clean_path").
+		Fails("A path of osapi", UpdateInput{Path: "/var/lib/osapi", Mode: "0755"}, "not_osapi_path").
+		Fails("A directory of the system", UpdateInput{Path: "/run", Mode: "0700"}, "not_system_dir").
 		Fails("A mode that is not octal", UpdateInput{Path: dir, Mode: "rwx"}, "file_mode").
 		Fails("A setuid bit", UpdateInput{Path: dir, Mode: "4755"}, "dir_mode").
 		Fails("A sticky bit", UpdateInput{Path: dir, Mode: "1777"}, "dir_mode").
