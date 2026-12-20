@@ -189,8 +189,8 @@ At its first start, an agent with a join string for NATS does these steps:
 1. The controller replies with its key and the agent's own NATS user. The agent
    saves the key as `enrolled-controller.pub`, and the user and the server's
    certificate in `nats-join.json` (mode 0600), connects with its own user, and
-   starts to take jobs. Each later start reads `nats-join.json`, and does not
-   join again.
+   starts to take jobs. Each later start with the same join string reads
+   `nats-join.json`, and does not join again. A different string is a new join.
 
 A join does not replace the keys of an admitted machine. When the controller
 admitted the machine ID with different keys, it refuses the join with a 409 and

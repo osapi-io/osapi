@@ -198,7 +198,7 @@ func (f Follower) takeNext(
 		// file that is gone is not sent.
 		if err := f.change(ctx, "controller_key.next.drop", f.CurrentFile, "",
 			func(context.Context) error {
-				for _, file := range []string{f.NextFile, f.takenFile(), f.endorsedFile()} {
+				for _, file := range f.NextFiles() {
 					if err := f.FS.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 						return err
 					}
@@ -350,6 +350,11 @@ func (f Follower) Take(
 	f.Keys.SetNextControllerPublicKey(key)
 
 	return nil
+}
+
+// NextFiles are the files of the next key: NextFile, and the two beside it.
+func (f Follower) NextFiles() []string {
+	return []string{f.NextFile, f.takenFile(), f.endorsedFile()}
 }
 
 // takenFile is the file of the time when Take kept the next key, beside

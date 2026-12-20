@@ -23,9 +23,11 @@ package agent
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -48,6 +50,7 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
+	"github.com/osapi-io/osapi/internal/controllerkey"
 	"github.com/osapi-io/osapi/internal/natsjwt"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/seal"
@@ -100,6 +103,8 @@ type natsJoinString struct {
 	hasNamespace bool
 	// creds is, in operator mode, the bootstrap user's credentials.
 	creds []byte
+	// sha256 is the SHA-256 of the string, as hex.
+	sha256 string
 }
 
 // savedJoin is what NATSJoinFile holds.
@@ -122,6 +127,9 @@ type savedJoin struct {
 	// renewal of the certificate changes nothing, also when the agent dials
 	// an address that the certificate does not name.
 	ServerName string `json:"server_name,omitempty"`
+	// JoinSHA256 is the SHA-256 of the join string of the join, as hex, never
+	// the string. A different agent.join is a new join.
+	JoinSHA256 string `json:"join_sha256,omitempty"`
 }
 
 // joinRoots are the roots that joinTrust checks the server's chain against:
@@ -170,7 +178,7 @@ func parseNATSJoin(
 		scheme: scheme,
 		token:  q.Get("token"), user: q.Get("user"), password: q.Get("pass"),
 		fingerprint: q.Get("fp"), namespace: q.Get("ns"), hasNamespace: q.Has("ns"),
-		serverName: q.Get("sn"),
+		serverName: q.Get("sn"), sha256: joinSHA256(s),
 	}
 	valid := true
 	for _, hostPort := range servers {
@@ -234,10 +242,10 @@ var natsRequest = func(
 }
 
 // joinNATS gives cfg the NATS settings of a join over NATS, when
-// agent.join is a join string for NATS: the ones that an earlier join saved
-// in key_dir, or else the ones that a join now gives. The agent then
-// connects with its own user, and agent.join is spent. A config whose
-// agent.join is not for NATS is cfg.
+// agent.join is a join string for NATS: the ones that an earlier join with
+// that string saved in key_dir, or else the ones that a join now gives, with
+// the keys that the agent has. The agent then connects with its own user, and
+// agent.join is spent. A config whose agent.join is not for NATS is cfg.
 func joinNATS(
 	ctx context.Context,
 	log *slog.Logger,
@@ -248,8 +256,21 @@ func joinNATS(
 		return cfg, nil
 	}
 	keyDir := cfg.Agent.PKI.KeyDir
+	sum := joinSHA256(cfg.Agent.Join)
 	saved, err := readJoin(fs, keyDir)
-	if err != nil {
+	switch {
+	case err == nil && saved.JoinSHA256 == "":
+		// An older build saved the join with no hash, and spent the token of
+		// the string. A write that fails is tried again at the next start.
+		saved.JoinSHA256 = sum
+		if err := writeJoin(ctx, fs, keyDir, saved); err != nil {
+			log.Warn("the hash of agent.join is not saved",
+				slog.String("error", err.Error()))
+		}
+	case err == nil && saved.JoinSHA256 != sum:
+		log.Info("agent.join changed: joining again with the keys of the agent")
+	}
+	if err != nil || saved.JoinSHA256 != sum {
 		// The span names the server, never the token or the users.
 		spanCtx, span := opspan.Root(ctx, "osapi-agent", "agent.join",
 			attribute.String("osapi.join.transport", "nats"),
@@ -261,6 +282,28 @@ func joinNATS(
 	}
 
 	return applyJoin(ctx, fs, cfg, saved)
+}
+
+// joinSHA256 is the SHA-256 of the join string join, as hex.
+func joinSHA256(
+	join string,
+) string {
+	sum := sha256.Sum256([]byte(join))
+
+	return hex.EncodeToString(sum[:])
+}
+
+// writeJoin writes s as the join that keyDir keeps.
+func writeJoin(
+	ctx context.Context,
+	fs avfs.VFS,
+	keyDir string,
+	s savedJoin,
+) error {
+	//nolint:errcheck // a saved join of strings always marshals
+	out, _ := json.Marshal(s)
+
+	return atomicfile.Write(ctx, fs, filepath.Join(keyDir, NATSJoinFile), out, 0o600)
 }
 
 // readJoin is the join that key_dir keeps.
@@ -426,8 +469,9 @@ func joinNow(
 
 // keepJoin writes what the reply of a join gives the agent: the controller's
 // key, the NATS user seed or creds, and last the saved join, which the next
-// start reads. When a write fails, it removes the files that it wrote, so no
-// file stays from a join that the agent did not keep.
+// start reads. When a write fails, it puts back each file as it was, so no
+// file stays from a join that the agent did not keep, and the join string of
+// an earlier join still works.
 func keepJoin(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -446,26 +490,46 @@ func keepJoin(
 			return savedJoin{}, fmt.Errorf("the JWT of the join: %w", err)
 		}
 	}
-	var written []string
-	discard := func() {
-		for _, w := range written {
-			//nolint:errcheck // best effort: the error of the caller is returned
-			_ = fs.Remove(w)
+	// undo puts back each file that the join changed.
+	var undo []func() error
+	// change runs fn, which changes the file at path, of mode mode. When fn
+	// fails, it puts back each file.
+	change := func(
+		path string,
+		mode os.FileMode,
+		fn func() error,
+	) error {
+		old, err := avfs.ReadFile(fs, path)
+		missing := errors.Is(err, iofs.ErrNotExist)
+		if err == nil || missing {
+			err = fn()
 		}
+		if err != nil {
+			for _, u := range undo {
+				//nolint:errcheck // best effort: the error of fn is returned
+				_ = u()
+			}
+
+			return err
+		}
+		undo = append(undo, func() error {
+			if missing {
+				return fs.Remove(path)
+			}
+
+			return atomicfile.Write(ctx, fs, path, old, mode)
+		})
+
+		return nil
 	}
 	write := func(
 		path string,
 		data []byte,
 		mode os.FileMode,
 	) error {
-		if err := atomicfile.Write(ctx, fs, path, data, mode); err != nil {
-			discard()
-
-			return err
-		}
-		written = append(written, path)
-
-		return nil
+		return change(path, mode, func() error {
+			return atomicfile.Write(ctx, fs, path, data, mode)
+		})
 	}
 
 	keyPEM := pem.EncodeToMemory(
@@ -477,7 +541,7 @@ func keepJoin(
 	s := savedJoin{
 		URLs: j.urls, Namespace: j.namespace,
 		Username: reply.NATS.Username, Password: reply.NATS.Password,
-		Labels: reply.Labels,
+		Labels: reply.Labels, JoinSHA256: j.sha256,
 	}
 	// With auth callout, the agent connects with its own user key, which
 	// the callout admits as this machine.
@@ -500,17 +564,19 @@ func keepJoin(
 			s.CA += string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}))
 		}
 	}
-	// applyJoin keeps the file that is there, and this one is of an earlier
-	// join.
-	if err := fs.Remove(filepath.Join(keyDir, natsJoinCA)); err != nil &&
-		!errors.Is(err, iofs.ErrNotExist) {
-		discard()
-
-		return savedJoin{}, err
+	// These are of an earlier join, whose controller can be a different one:
+	// the certificate, which applyJoin keeps when it is there, the next
+	// controller key, and the serial, which starts again at each controller.
+	next := controllerkey.Follower{NextFile: filepath.Join(keyDir, EnrolledControllerNextKey)}
+	for _, file := range append(next.NextFiles(),
+		filepath.Join(keyDir, natsJoinCA), filepath.Join(keyDir, natsCertSerial)) {
+		if err := change(file, 0o640, func() error { return fs.RemoveAll(file) }); err != nil {
+			return savedJoin{}, err
+		}
 	}
-	//nolint:errcheck // a saved join of strings always marshals
-	out, _ := json.Marshal(s)
-	if err := write(filepath.Join(keyDir, NATSJoinFile), out, 0o600); err != nil {
+	if err := change(filepath.Join(keyDir, NATSJoinFile), 0o600, func() error {
+		return writeJoin(ctx, fs, keyDir, s)
+	}); err != nil {
 		return savedJoin{}, err
 	}
 

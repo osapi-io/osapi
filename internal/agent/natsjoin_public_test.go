@@ -21,6 +21,7 @@
 package agent_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -124,6 +125,15 @@ func sealedReply(
 	}
 
 	return json.Marshal(r)
+}
+
+// joinHash is the SHA-256 of the join string join, as hex.
+func joinHash(
+	join string,
+) string {
+	sum := sha256.Sum256([]byte(join))
+
+	return hex.EncodeToString(sum[:])
 }
 
 var admitted = pki.JoinReply{
@@ -261,6 +271,68 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 	)
 	// base is the file system below the one of the row that fails a read.
 	var base avfs.VFS
+	// logs is what a row with an earlier join logged.
+	var logs bytes.Buffer
+	// earlier gives the agent the join of old:4222, whose file has hash, with
+	// a rotated certificate. A join fails the row, until use replaces it.
+	earlier := func(
+		hash string,
+	) {
+		saved, err := json.Marshal(map[string]any{
+			"urls": []string{"tls://old:4222"}, "ca": "joined", "join_sha256": hash,
+		})
+		s.Require().NoError(err)
+		for name, data := range map[string]string{
+			agent.NATSJoinFile: string(saved), agent.EnrolledControllerKey: "old key",
+			"nats-join-ca.pem": "rotated", "nats-cert-serial": "7",
+			agent.EnrolledControllerNextKey:               "old next key",
+			agent.EnrolledControllerNextKey + ".endorsed": "old endorsed",
+			agent.EnrolledControllerNextKey + ".taken":    "old taken",
+		} {
+			s.Require().NoError(avfs.WriteFile(s.fs, "/pki/"+name, []byte(data), 0o600))
+		}
+		logs.Reset()
+		previous := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+		s.T().Cleanup(func() { slog.SetDefault(previous) })
+		use(
+			id,
+			func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				s.Fail("the agent does not join again")
+
+				return nil, nil
+			},
+		)
+	}
+	// old checks that a start with join uses the join of earlier, with no
+	// new one.
+	old := func(
+		join string,
+	) {
+		use(
+			id,
+			func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
+				s.Fail("the agent does not join again")
+
+				return nil, nil
+			},
+		)
+		s.cfg.Agent.Join = join
+		got, err := agent.ExportJoinNATS(context.Background(), slog.Default(), s.fs, s.cfg)
+		s.Require().NoError(err)
+		s.Equal([]string{"tls://old:4222"}, got.Agent.NATS.URLs)
+		for name, want := range map[string]string{
+			agent.EnrolledControllerKey: "old key", "nats-join-ca.pem": "rotated",
+			"nats-cert-serial":                            "7",
+			agent.EnrolledControllerNextKey:               "old next key",
+			agent.EnrolledControllerNextKey + ".endorsed": "old endorsed",
+			agent.EnrolledControllerNextKey + ".taken":    "old taken",
+		} {
+			data, err := avfs.ReadFile(s.fs, "/pki/"+name)
+			s.Require().NoError(err)
+			s.Equal(want, string(data))
+		}
+	}
 	connects := func(
 		auth natsclient.AuthOptions,
 		inbox string,
@@ -339,6 +411,102 @@ func (s *NATSJoinPublicTestSuite) TestJoinNATS() {
 				)
 				s.Require().NoError(err)
 				s.Equal(got.Agent.NATS, again.Agent.NATS)
+				// The file has the hash of the string, and never the string.
+				data, err := avfs.ReadFile(s.fs, "/pki/"+agent.NATSJoinFile)
+				s.Require().NoError(err)
+				s.Contains(string(data), joinHash(s.cfg.Agent.Join))
+				s.NotContains(string(data), "osapi_jt_t1")
+			},
+		},
+		{
+			name: "when agent.join changed it joins again with the keys of the agent, and logs it",
+			setup: func() {
+				earlier(joinHash("nats://old:4222?token=t"))
+				keys := pki.New(s.fs, "/pki", "agent", pki.WithEncryptionKey())
+				s.Require().NoError(keys.LoadOrGenerate(context.Background()))
+				use(
+					id,
+					func(_ context.Context, _ *slog.Logger, _ *natsclient.Options, _ string, data []byte) ([]byte, error) {
+						var req pki.JoinRequest
+						s.Require().NoError(json.Unmarshal(data, &req))
+						s.Equal([]byte(keys.PublicKey()), []byte(req.PublicKey))
+
+						return sealedReply(admitted, data)
+					},
+				)
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"nats://hub:4222"}, got.Agent.NATS.URLs)
+				s.Contains(logs.String(), "agent.join changed")
+				s.NotContains(logs.String(), "osapi_jt_t1")
+				data, err := avfs.ReadFile(s.fs, "/pki/"+agent.NATSJoinFile)
+				s.Require().NoError(err)
+				s.Contains(string(data), joinHash(s.cfg.Agent.Join))
+				// No file of the earlier controller stays.
+				for _, name := range []string{
+					"nats-join-ca.pem", "nats-cert-serial",
+					agent.EnrolledControllerNextKey,
+					agent.EnrolledControllerNextKey + ".endorsed",
+					agent.EnrolledControllerNextKey + ".taken",
+				} {
+					_, err = s.fs.Stat("/pki/" + name)
+					s.ErrorIs(err, fs.ErrNotExist)
+				}
+			},
+		},
+		{
+			name: "when the join with a new string is refused, the old string still works",
+			setup: func() {
+				earlier(joinHash("tls://old:4222?token=t"))
+				use(
+					id,
+					s.reply(
+						pki.JoinReply{Error: "the token has no use left"},
+						"osapi.join.request",
+					),
+				)
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "the token has no use left")
+				old("tls://old:4222?token=t")
+			},
+		},
+		{
+			name: "when the new join cannot be kept, the old string still works",
+			setup: func() {
+				earlier(joinHash("tls://old:4222?token=t"))
+				base = s.fs
+				s.fs = failOn(s.fs, avfs.FnRename, "/"+agent.NATSJoinFile, true)
+				use(id, s.reply(admitted, "osapi.join.request"))
+			},
+			validateFunc: func(_ config.Config, err error) {
+				s.ErrorContains(err, "keep the join: ")
+				s.fs = base
+				old("tls://old:4222?token=t")
+			},
+		},
+		{
+			name:  "when an older build saved the join with no hash, it uses the join and adds the hash",
+			setup: func() { earlier("") },
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"tls://old:4222"}, got.Agent.NATS.URLs)
+				data, err := avfs.ReadFile(s.fs, "/pki/"+agent.NATSJoinFile)
+				s.Require().NoError(err)
+				s.Contains(string(data), joinHash(s.cfg.Agent.Join))
+			},
+		},
+		{
+			name: "when the hash of an older join cannot be saved, it uses the join and logs it",
+			setup: func() {
+				earlier("")
+				s.fs = failOn(s.fs, avfs.FnRename, "/"+agent.NATSJoinFile, true)
+			},
+			validateFunc: func(got config.Config, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"tls://old:4222"}, got.Agent.NATS.URLs)
+				s.Contains(logs.String(), "the hash of agent.join is not saved")
 			},
 		},
 		{

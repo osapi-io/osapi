@@ -88,7 +88,7 @@ in `agent.pki.key_dir`:
 | `agent.ekey`              | The encryption key. Secrets sealed for this host open with it.                                         |
 | `enrolled-controller.pub` | The controller's key. The agent checks each job with it.                                               |
 | `nats.creds`              | Its NATS user, in operator mode. It renews it before it expires.                                       |
-| `nats-join.json`          | Its NATS server and user, for static users.                                                            |
+| `nats-join.json`          | Its NATS server, its user for static users, and the SHA-256 of the join string.                        |
 | `nats-join-ca.pem`        | The certificate of the server, when no public CA issued it: of the join, or of the last rotation.      |
 | `nats-cert-serial`        | The serial of the last record of the NATS certificate that the agent took. It refuses an older record. |
 
@@ -109,9 +109,10 @@ A `server_name`, a `ca_file` or a `fingerprint` in the agent's own config wins
 over both.
 
 Each file with a secret has mode 0600. At each later start, the agent reads
-these files and connects. It does not join again, and it uses no token. Thus a
-reboot needs nothing from you, when the agent runs as a service. Do not delete
-this directory: without it, the host has no key that the controller admitted.
+these files and connects. With the same `agent.join`, it does not join again,
+and it uses no token. Thus a reboot needs nothing from you, when the agent runs
+as a service. Do not delete this directory: without it, the host has no key that
+the controller admitted.
 
 ## Run the agent as a service
 
@@ -366,14 +367,20 @@ join of each host. The controller does not push NATS settings to an agent:
    osapi controller join token create --uses 10 --labels group=web
    ```
 
-2. On each host, stop the agent.
-3. Remove `nats-join.json` from `agent.pki.key_dir`. Do not remove the other
-   files: with its keys, the host stays the same machine to osapi.
-4. Set `agent.join` to the new join string, and start the agent.
+2. On each host, set `agent.join` to the new join string, and restart the agent.
+   Do not remove a file of `agent.pki.key_dir`: with its keys, the host stays
+   the same machine to osapi.
 
-The agent finds no `nats-join.json`, so it joins with the new string and the
-keys that it has. The controller admits it again, and the token gives its
-labels.
+The agent keeps the SHA-256 of the join string that it used, in
+`nats-join.json`. The new string is different, so the agent joins with it and
+the keys that it has, and its log says so. The controller admits it again, and
+the token gives its labels. The agent replaces its earlier join only after the
+new join worked. If the new join fails, put the old string back, and the agent
+connects as before.
+
+A join that an older osapi made has no SHA-256. The first start of the new osapi
+uses that join and adds the SHA-256 of the string that the config has then. Thus
+start the new osapi one time before you change `agent.join`.
 
 A new certificate on the same address does not need a join.
 `osapi client pki nats rotate` gives it to each agent.
