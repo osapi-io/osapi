@@ -273,6 +273,8 @@ func (c *Client) Close() error {
 
 // probeKey is a key that no host has: known_hosts refuses it with the keys
 // that it has for the host.
+//
+//nolint:errcheck // an ED25519 key of the right size always converts
 var probeKey, _ = ssh.NewPublicKey(ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize)).Public())
 
 // hostKeyAlgorithms are the algorithms of the keys that known_hosts has for

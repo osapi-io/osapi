@@ -199,13 +199,15 @@ func (suite *BusPublicTestSuite) TestBuildNATSAuthOptions() {
 func (suite *BusPublicTestSuite) resolverFile() (string, string) {
 	op, err := nkeys.CreateOperator()
 	suite.Require().NoError(err)
-	opPub, _ := op.PublicKey()
+	opPub, err := op.PublicKey()
+	suite.Require().NoError(err)
 	opJWT, err := jwt.NewOperatorClaims(opPub).Encode(op)
 	suite.Require().NoError(err)
 
 	acct, err := nkeys.CreateAccount()
 	suite.Require().NoError(err)
-	acctPub, _ := acct.PublicKey()
+	acctPub, err := acct.PublicKey()
+	suite.Require().NoError(err)
 	acctJWT, err := jwt.NewAccountClaims(acctPub).Encode(op)
 	suite.Require().NoError(err)
 
@@ -1167,7 +1169,10 @@ func writeCert(
 	t *testing.T,
 ) (string, string) {
 	t.Helper()
-	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tmpl := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject:      pkix.Name{CommonName: "localhost"},
@@ -1183,8 +1188,14 @@ func writeCert(
 		DNSNames:              []string{"localhost"},
 		IPAddresses:           []net.IP{net.IPv4(127, 0, 0, 1)},
 	}
-	der, _ := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
-	keyDER, _ := x509.MarshalPKCS8PrivateKey(key)
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, &tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	cert, keyFile := filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
 	if err := os.WriteFile(

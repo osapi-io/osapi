@@ -196,6 +196,7 @@ func (s *SSHExecPublicTestSuite) TestAgent() {
 						if err != nil {
 							return
 						}
+						//nolint:errcheck // its error is the end of the connection of the client
 						go func() { _ = agent.ServeAgent(ring, conn) }()
 					}
 				}()
@@ -230,7 +231,8 @@ func (s *SSHExecPublicTestSuite) TestAgent() {
 // localhost is the address of the server by a name that known_hosts does
 // not have.
 func (s *SSHExecPublicTestSuite) localhost() string {
-	_, port, _ := net.SplitHostPort(s.addr)
+	_, port, err := net.SplitHostPort(s.addr)
+	s.Require().NoError(err)
 
 	return net.JoinHostPort("localhost", port)
 }
@@ -259,6 +261,7 @@ func serve(
 				return
 			}
 			go func() {
+				//nolint:errcheck // each end of the connection counts, with an error or not
 				_ = sc.Wait()
 				ended <- struct{}{}
 			}()
@@ -277,21 +280,26 @@ func serve(
 					for req := range requests {
 						cmd := string(req.Payload[4:])
 						if req.Type != "exec" || cmd == "refuse" {
+							//nolint:errcheck // a client that gets no reply has the error
 							_ = req.Reply(false, nil)
 
 							continue
 						}
+						//nolint:errcheck // see above
 						_ = req.Reply(true, nil)
 						var code uint32
 						switch cmd {
 						case "cat":
+							//nolint:errcheck // the row checks the output that it gets
 							_, _ = io.Copy(c, c)
 						case "fail":
+							//nolint:errcheck // see above
 							_, _ = c.Stderr().Write([]byte("no such file"))
 							code = 3
 						case "hang":
 							time.Sleep(time.Second)
 						}
+						//nolint:errcheck // a client that gets no exit status has the error
 						_, _ = c.SendRequest("exit-status", false,
 							ssh.Marshal(struct{ Status uint32 }{code}))
 						_ = c.Close()
@@ -313,9 +321,11 @@ func forward(
 		FromHost string
 		FromPort uint32
 	}
+	//nolint:errcheck // an address that does not parse is empty, and the dial of it fails
 	_ = ssh.Unmarshal(ch.ExtraData(), &to)
 	conn, err := net.Dial("tcp", net.JoinHostPort(to.Host, strconv.Itoa(int(to.Port))))
 	if err != nil {
+		//nolint:errcheck // a client that gets no refusal has the error
 		_ = ch.Reject(ssh.ConnectionFailed, err.Error())
 
 		return
@@ -327,7 +337,9 @@ func forward(
 		return
 	}
 	go ssh.DiscardRequests(reqs)
+	//nolint:errcheck // the copy ends when an end closes
 	go func() { _, _ = io.Copy(c, conn); _ = c.Close() }()
+	//nolint:errcheck // see above
 	_, _ = io.Copy(conn, c)
 	_ = conn.Close()
 }
