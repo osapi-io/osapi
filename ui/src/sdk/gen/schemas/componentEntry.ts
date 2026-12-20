@@ -20,6 +20,8 @@ export interface ComponentEntry {
   /** Process CPU usage percentage. */
   cpu_percent?: number;
   crypto?: CryptoReport;
+  /** Why a sub-component has the status error, such as the loop of the controller that failed. */
+  error?: string;
   /** The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason. */
   fips?: string;
   /** Component hostname. */

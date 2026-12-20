@@ -138,45 +138,44 @@ func (f Follower) read(
 //     as the previous one, which verifies what it signed before
 //
 // A record that no key of the process signed changes nothing: a process
-// that missed the whole rotation needs its key again, and the log says so.
+// that missed the whole rotation needs its key again, which is ErrKeyUnknown.
+// An error is for the status of the loop that follows, which tries again.
 func (f Follower) Follow(
 	ctx context.Context,
-) {
+) error {
 	current := f.Keys.ControllerPublicKey()
 	if len(current) == 0 {
-		return
+		return nil
 	}
 	rec, ok, err := f.Record.ControllerKey(ctx)
 	if err != nil {
-		f.Log.Warn(
-			"failed to read the controller key record",
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("read the controller key record: %w", err)
 	}
 	if !ok {
-		return
+		return nil
 	}
 	next := f.Keys.NextControllerPublicKey()
 	switch {
 	case bytes.Equal(rec.Current, current) && rec.SignedBy(current):
-		f.takeNext(ctx, rec, next)
+		return f.takeNext(ctx, rec, next)
 	// A next key becomes current only after a rotation record that the
 	// current key signs names it: a key that Take kept and no such record
 	// named stays the next key.
 	case len(next) > 0 && bytes.Equal(rec.Current, next) && rec.SignedBy(next) &&
 		f.endorsed(next):
-		f.switchTo(ctx, next)
+		return f.switchTo(ctx, next)
 	case !bytes.Equal(rec.Current, current):
-		f.Log.Warn(
-			"the controller signs with a key that this process does not have: it "+
-				"rotated its key while the process was away; give it the key again",
-			slog.String("controller_key", pki.FingerprintOf(rec.Current)),
-			slog.String("has", pki.FingerprintOf(current)),
-		)
+		return fmt.Errorf("%w: the controller has %s, the process has %s",
+			ErrKeyUnknown, pki.FingerprintOf(rec.Current), pki.FingerprintOf(current))
 	}
+
+	return nil
 }
+
+// ErrKeyUnknown is a record of a controller key that the process does not
+// have.
+var ErrKeyUnknown = errors.New("the controller signs with a key that this process does not " +
+	"have: it rotated its key while the process was away; give it the key again")
 
 // takeNext keeps the next key of rec, or drops a next key that the record
 // no longer has: a rotation that a later record replaced.
@@ -184,16 +183,16 @@ func (f Follower) takeNext(
 	ctx context.Context,
 	rec pki.ControllerKeyRecord,
 	next ed25519.PublicKey,
-) {
+) error {
 	if !rec.Rotating() {
 		if len(next) == 0 {
-			return
+			return nil
 		}
 		// A key that a controller on another host sent can come before the
 		// record of the rotation to it: it waits for the record, as long as
 		// TakeGrace.
 		if f.waits() {
-			return
+			return nil
 		}
 		// The entry names the current key file, which stays: an entry of a
 		// file that is gone is not sent.
@@ -208,16 +207,11 @@ func (f Follower) takeNext(
 				return nil
 			},
 		); err != nil {
-			f.Log.Warn(
-				"failed to remove the next controller key",
-				slog.String("error", err.Error()),
-			)
-
-			return
+			return fmt.Errorf("remove the next controller key: %w", err)
 		}
 		f.Keys.SetNextControllerPublicKey(nil)
 
-		return
+		return nil
 	}
 	// A record that names a rotation ends the wait of a key that Take
 	// kept: it names that key, or a different one, which replaces it. Each
@@ -226,7 +220,7 @@ func (f Follower) takeNext(
 	_ = f.FS.Remove(f.takenFile())
 	if bytes.Equal(rec.Next, next) {
 		if f.endorsed(next) {
-			return
+			return nil
 		}
 		// A key that Take kept, which the record names now: its
 		// endorsement is a change of its own, with its entry.
@@ -236,11 +230,10 @@ func (f Follower) takeNext(
 				return f.endorse(ctx, next)
 			},
 		); err != nil {
-			f.Log.Warn("failed to keep the endorsement of the next controller key",
-				slog.String("error", err.Error()))
+			return fmt.Errorf("keep the endorsement of the next controller key: %w", err)
 		}
 
-		return
+		return nil
 	}
 	if err := f.change(ctx, "controller_key.next.keep", f.NextFile,
 		audit.Fingerprint(PEM(rec.Next)),
@@ -252,52 +245,44 @@ func (f Follower) takeNext(
 			return f.endorse(ctx, rec.Next)
 		},
 	); err != nil {
-		f.Log.Warn(
-			"failed to keep the next controller key",
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("keep the next controller key: %w", err)
 	}
 	f.Keys.SetNextControllerPublicKey(rec.Next)
 	f.Log.Info(
 		"the controller rotates its key: keeping its next key",
 		slog.String("next", pki.FingerprintOf(rec.Next)),
 	)
+
+	return nil
 }
 
 // switchTo makes next the controller key, after the controller switched to
-// it.
+// it. A file of the next key that does not remove is an error after the switch.
 func (f Follower) switchTo(
 	ctx context.Context,
 	next ed25519.PublicKey,
-) {
+) error {
 	if err := f.change(ctx, "controller_key.switch", f.CurrentFile,
 		audit.Fingerprint(PEM(next)),
 		func(ctx context.Context) error {
 			return Write(ctx, f.FS, f.CurrentFile, next, f.Mode)
 		},
 	); err != nil {
-		f.Log.Warn(
-			"failed to keep the controller's new key",
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("keep the controller's new key: %w", err)
 	}
 	f.Keys.RotateControllerKey(next)
-	for _, file := range []string{f.NextFile, f.endorsedFile()} {
-		if err := f.FS.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			f.Log.Warn(
-				"failed to remove the next controller key",
-				slog.String("error", err.Error()),
-			)
-		}
-	}
 	f.Log.Info(
 		"the controller switched to its new key",
 		slog.String("controller_key", pki.FingerprintOf(next)),
 	)
+	var errs []error
+	for _, file := range []string{f.NextFile, f.endorsedFile()} {
+		if err := f.FS.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, fmt.Errorf("remove the next controller key: %w", err))
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 // change runs write in a span of action, with its audit entry of the system

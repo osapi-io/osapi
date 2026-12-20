@@ -7,22 +7,24 @@ import { WithCatalog } from "@/test/with-catalog";
 const leader: Detail = {
   name: "hostname",
   kind: "AgentHostname",
+  process: "controller",
   mode: "leader",
   leader: "controller-01",
   paused: false,
+  no_pause: false,
   queue: 0,
   keys: 2,
   results: [
     {
       key: "agents.web-01",
-      controller: "controller-01",
+      host: "controller-01",
       outcome: "done",
       retries: 0,
       time: "2026-01-15T09:59:30Z",
     },
     {
       key: "agents.web-02",
-      controller: "controller-01",
+      host: "controller-01",
       outcome: "ended",
       error: "the hostname is held",
       retries: 0,
@@ -36,7 +38,7 @@ const each: Detail = {
   name: "revocation",
   mode: "each",
   leader: "each",
-  controllers: [
+  hosts: [
     { host: "controller-01", queue: 0, keys: 1 },
     {
       host: "controller-02",
@@ -48,7 +50,7 @@ const each: Detail = {
 };
 
 describe("ReconcilerDetail", () => {
-  test("shows the result of each key with the controller that ran it", () => {
+  test("shows the result of each key with the host that ran it", () => {
     render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
     expect(screen.getByText("agents.web-01")).toBeTruthy();
     expect(screen.getAllByText("controller-01")).toHaveLength(2);
@@ -57,14 +59,14 @@ describe("ReconcilerDetail", () => {
     expect(screen.getByText("none")).toBeTruthy();
   });
 
-  test("shows the controllers only when the answer has them", () => {
+  test("shows the hosts only when the answer has them", () => {
     render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
-    expect(screen.queryByText(/^Controllers/)).toBeNull();
+    expect(screen.queryByText(/^Hosts/)).toBeNull();
   });
 
-  test("shows the table of the controllers of a reconciler in mode each", () => {
+  test("shows the table of the hosts of a reconciler in mode each", () => {
     render(<ReconcilerDetail detail={each} />, { wrapper: WithCatalog });
-    expect(screen.getByText("Controllers (2)")).toBeTruthy();
+    expect(screen.getByText("Hosts (2)")).toBeTruthy();
     expect(
       screen.getByTitle("read the account: file does not exist"),
     ).toBeTruthy();

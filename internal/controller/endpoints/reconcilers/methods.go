@@ -64,20 +64,29 @@ func Get(
 	}
 	r := reconcilerOf(got.Status)
 	out := Detail{
-		Name: r.Name, Kind: r.Kind, Mode: r.Mode, Leader: r.Leader, Paused: r.Paused,
-		Queue: r.Queue, Keys: r.Keys, LastRun: r.LastRun, LastError: r.LastError,
-		Results: make([]KeyResult, 0, len(got.Results)),
+		Name:      r.Name,
+		Kind:      r.Kind,
+		Process:   r.Process,
+		Mode:      r.Mode,
+		Leader:    r.Leader,
+		Paused:    r.Paused,
+		NoPause:   r.NoPause,
+		Queue:     r.Queue,
+		Keys:      r.Keys,
+		LastRun:   r.LastRun,
+		LastError: r.LastError,
+		Results:   make([]KeyResult, 0, len(got.Results)),
 	}
-	for _, c := range got.Status.Controllers {
-		cr := reconcilerOf(c)
-		out.Controllers = append(out.Controllers, Controller{
-			Host: c.Controller, Queue: cr.Queue, Keys: cr.Keys, LastRun: cr.LastRun,
-			LastError: cr.LastError,
+	for _, h := range got.Status.Hosts {
+		hr := reconcilerOf(h)
+		out.Hosts = append(out.Hosts, Host{
+			Host: h.Host, Queue: hr.Queue, Keys: hr.Keys, LastRun: hr.LastRun,
+			LastError: hr.LastError,
 		})
 	}
 	for _, res := range got.Results {
 		out.Results = append(out.Results, KeyResult{
-			Key: res.Key, Controller: res.Controller, Outcome: string(res.Outcome),
+			Key: res.Key, Host: res.Host, Outcome: string(res.Outcome),
 			Error: res.Error, Retries: res.Retries, Time: res.Time,
 		})
 	}
@@ -138,7 +147,8 @@ func Run(
 var errNoManager = errors.New("the controller has no reconciler manager")
 
 // mapped is err as the answer of the route: a 404 for a name that no
-// reconciler has, and a 500 with msg for any other error.
+// reconciler has, a 400 for a control that the reconciler does not have, and a
+// 500 with msg for any other error.
 func mapped(
 	err error,
 	name string,
@@ -146,6 +156,9 @@ func mapped(
 ) error {
 	if errors.Is(err, reconciler.ErrNoReconciler) {
 		return endpoint.Errorf(ErrNotFound, "no reconciler %s", name)
+	}
+	if errors.Is(err, reconciler.ErrOtherProcess) || errors.Is(err, reconciler.ErrNoPause) {
+		return endpoint.Errorf(ErrNoControl, "%s", err)
 	}
 
 	return endpoint.Internal(msg, err)
@@ -156,8 +169,16 @@ func reconcilerOf(
 	st reconciler.Status,
 ) Reconciler {
 	out := Reconciler{
-		Name: st.Name, Kind: st.Kind, Mode: string(st.Mode), Leader: st.Leader,
-		Paused: st.Paused, Queue: st.Queue, Keys: st.Keys, LastError: st.LastErr,
+		Name:      st.Name,
+		Kind:      st.Kind,
+		Process:   string(st.Process),
+		Mode:      string(st.Mode),
+		Leader:    st.Leader,
+		NoPause:   st.NoPause,
+		Paused:    st.Paused,
+		Queue:     st.Queue,
+		Keys:      st.Keys,
+		LastError: st.LastErr,
 	}
 	if st.Mode == reconciler.ModeEach {
 		out.Leader = string(reconciler.ModeEach)

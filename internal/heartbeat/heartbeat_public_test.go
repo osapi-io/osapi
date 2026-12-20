@@ -21,12 +21,12 @@
 package heartbeat_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"testing"
-	"time"
 
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -67,9 +67,8 @@ func (s *HeartbeatPublicTestSuite) SetupTest() {
 		Version:        "0.1.0",
 		Component:      "api",
 		Process:        s.mockProcess,
-		Interval:       10 * time.Second,
 		Thresholds:     process.ConditionThresholds{},
-		SubComponents:  nil,
+		SubComponents:  none,
 	})
 }
 
@@ -78,10 +77,12 @@ func (s *HeartbeatPublicTestSuite) TearDownTest() {
 	heartbeat.ResetHeartbeatMarshalFn()
 }
 
-// TestWriteRegistrationCrypto: the registration carries the crypto of the
-// process.
-func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
+// none is a component with no sub-component.
+func none() map[string]job.SubComponentInfo { return nil }
+
+func (s *HeartbeatPublicTestSuite) TestWrite() {
 	report := &cryptoreport.Report{Go: "go1.27.3", Mode: types.FIPSOff}
+	loops := []job.Loop{{Name: "nats-follow", LastErr: "no bucket", Retries: 2}}
 
 	// written is the registration that the row's write put, if any.
 	var written []byte
@@ -95,15 +96,17 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 		name string
 		// heartbeat, when set, is the heartbeat of the row in place of
 		// the suite's.
-		heartbeat    *heartbeat.Heartbeat
-		setupMock    func()
+		heartbeat *heartbeat.Heartbeat
+		setupMock func()
+		// wantErr is the error of the write, which the status of the loop has.
+		wantErr      string
 		validateFunc func(reg *job.ComponentRegistration)
 	}{
 		{
 			name: "when the heartbeat has a crypto report, the registration has it",
 			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
 				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
-				Component: "nats", Process: s.mockProcess, Interval: time.Second, Crypto: report,
+				Component: "nats", Process: s.mockProcess, SubComponents: none, Crypto: report,
 			}),
 			setupMock: func() {
 				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
@@ -118,6 +121,25 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 					&natsconn.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"},
 					reg.NATS,
 				)
+			},
+		},
+		{
+			name: "when the process has loops and a machine ID, the registration has them",
+			heartbeat: heartbeat.New(slog.Default(), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				MachineID: "m-1", Component: "nats", Process: s.mockProcess, SubComponents: none,
+				Loops: func() []job.Loop { return loops },
+			}),
+			setupMock: func() {
+				s.mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics"))
+				s.mockKV.EXPECT().
+					KVPut(gomock.Any(), "registry", "nats.web_server_01", gomock.Any()).
+					DoAndReturn(capture)
+			},
+			validateFunc: func(reg *job.ComponentRegistration) {
+				s.Require().NotNil(reg)
+				s.Equal("m-1", reg.MachineID)
+				s.Equal(loops, reg.Loops)
 			},
 		},
 		{
@@ -256,7 +278,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 			},
 		},
 		{
-			name: "when Put fails logs warning",
+			name: "when the put fails, it is the error",
 			setupMock: func() {
 				s.mockProcess.EXPECT().
 					GetMetrics().
@@ -266,13 +288,14 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
 					Return(uint64(0), errors.New("put failed"))
 			},
+			wantErr: "write the registration api.web_server_01: put failed",
 			validateFunc: func(reg *job.ComponentRegistration) {
 				// No registration is written.
 				s.Nil(reg)
 			},
 		},
 		{
-			name: "when marshal fails logs warning",
+			name: "when the marshal fails, it is the error",
 			setupMock: func() {
 				heartbeat.SetHeartbeatMarshalFn(func(_ any) ([]byte, error) {
 					return nil, errors.New("marshal failed")
@@ -283,6 +306,7 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 					Return(nil, errors.New("no metrics"))
 				// Put should not be called when marshal fails.
 			},
+			wantErr: "marshal the registration of api: marshal failed",
 			validateFunc: func(reg *job.ComponentRegistration) {
 				// No registration is written.
 				s.Nil(reg)
@@ -298,8 +322,13 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 				hb = tt.heartbeat
 			}
 			written = nil
-			heartbeat.ExportWriteRegistration(context.Background(), hb)
+			err := hb.Write(context.Background())
 
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			var reg *job.ComponentRegistration
 			if written != nil {
 				reg = &job.ComponentRegistration{}
@@ -312,157 +341,41 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 
 func (s *HeartbeatPublicTestSuite) TestDeregister() {
 	tests := []struct {
-		name      string
-		setupMock func()
+		name    string
+		err     error
+		wantLog string
 	}{
 		{
-			name: "when Delete succeeds logs deregistration",
-			setupMock: func() {
-				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					Return(nil)
-			},
+			name:    "when the delete succeeds, it logs it",
+			wantLog: "component deregistered",
 		},
 		{
-			name: "when Delete fails logs warning",
-			setupMock: func() {
-				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					Return(errors.New("delete failed"))
-			},
+			name:    "when the delete fails, it logs the error",
+			err:     errors.New("delete failed"),
+			wantLog: "failed to deregister component",
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			tt.setupMock()
-			heartbeat.ExportDeregister(context.Background(), s.heartbeat)
-		})
-	}
-}
+			s.mockKV.EXPECT().
+				KVDelete(gomock.Any(), "registry", "api.web_server_01").
+				DoAndReturn(func(ctx context.Context, _, _ string) error {
+					// A NATS that is gone does not hold the shutdown.
+					_, ok := ctx.Deadline()
+					s.True(ok)
 
-func (s *HeartbeatPublicTestSuite) TestStart() {
-	tests := []struct {
-		name      string
-		sleep     time.Duration
-		interval  time.Duration
-		setupMock func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider)
-	}{
-		{
-			name:     "when the context ends, the delete of the key has a deadline of its own",
-			sleep:    5 * time.Millisecond,
-			interval: 10 * time.Millisecond,
-			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
-				mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics")).AnyTimes()
-				mockKV.EXPECT().
-					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					Return(uint64(1), nil).
-					AnyTimes()
-				mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					DoAndReturn(func(ctx context.Context, _, _ string) error {
-						_, ok := ctx.Deadline()
-						s.True(ok)
-						s.NoError(ctx.Err())
-
-						return nil
-					})
-			},
-		},
-		{
-			name:  "when the interval is zero, it writes on the default interval, not a panic",
-			sleep: 5 * time.Millisecond,
-			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
-				mockProcess.EXPECT().GetMetrics().Return(nil, errors.New("no metrics")).AnyTimes()
-				mockKV.EXPECT().
-					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					Return(uint64(1), nil).
-					Times(1)
-				mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					Return(nil)
-			},
-		},
-		{
-			name:     "deletes key on context cancel",
-			sleep:    5 * time.Millisecond,
-			interval: 10 * time.Millisecond,
-			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
-				mockProcess.EXPECT().
-					GetMetrics().
-					Return(nil, errors.New("no metrics")).
-					AnyTimes()
-
-				mockKV.EXPECT().
-					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					Return(uint64(1), nil).
-					AnyTimes()
-
-				mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					Return(nil).
-					Times(1)
-			},
-		},
-		{
-			name:     "ticker fires and refreshes registration",
-			sleep:    50 * time.Millisecond,
-			interval: 10 * time.Millisecond,
-			setupMock: func(mockKV *heartbeatmocks.MockRegistryStore, mockProcess *processMocks.MockProvider) {
-				mockProcess.EXPECT().
-					GetMetrics().
-					Return(nil, errors.New("no metrics")).
-					AnyTimes()
-
-				// Initial write + at least 1 ticker refresh.
-				mockKV.EXPECT().
-					KVPut(gomock.Any(), "registry", "api.web_server_01", gomock.Any()).
-					Return(uint64(1), nil).
-					MinTimes(2)
-
-				mockKV.EXPECT().
-					KVDelete(gomock.Any(), "registry", "api.web_server_01").
-					Return(nil).
-					Times(1)
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			ctrl := gomock.NewController(s.T())
-			defer ctrl.Finish()
-
-			mockKV := heartbeatmocks.NewMockRegistryStore(ctrl)
-			mockKV.EXPECT().
-				Connection().
-				Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).
-				AnyTimes()
-			mockProcess := processMocks.NewMockProvider(ctrl)
-			tt.setupMock(mockKV, mockProcess)
-
-			hb := heartbeat.New(slog.Default(), heartbeat.Options{
-				KV:             mockKV,
-				RegistryBucket: "registry",
-				Hostname:       "web-server-01",
-				Version:        "0.1.0",
-				Component:      "api",
-				Process:        mockProcess,
-				Interval:       tt.interval,
-				Thresholds:     process.ConditionThresholds{},
-				SubComponents:  nil,
+					return tt.err
+				})
+			var logs bytes.Buffer
+			hb := heartbeat.New(slog.New(slog.NewTextHandler(&logs, nil)), heartbeat.Options{
+				KV: s.mockKV, RegistryBucket: "registry", Hostname: "web-server-01",
+				Component: "api", Process: s.mockProcess, SubComponents: none,
 			})
 
-			ctx, cancel := context.WithCancel(context.Background())
-			done := make(chan struct{})
-			go func() {
-				hb.Start(ctx)
-				close(done)
-			}()
+			hb.Deregister(context.Background())
 
-			time.Sleep(tt.sleep)
-			cancel()
-			<-done
+			s.Contains(logs.String(), tt.wantLog)
 		})
 	}
 }

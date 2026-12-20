@@ -41,7 +41,8 @@ var Group = command.Register(command.Define(
 		"that makes the observed state of osapi equal to a desired state, such as\n"+
 		"the record of each agent's hostname. These commands read the definitions in\n"+
 		"the binary. Thus they need no config file and no controller. `osapi client\n"+
-		"reconciler` shows and changes the reconcilers that a controller runs."),
+		"reconciler` shows the reconcilers that run, and changes those of a\n"+
+		"controller."),
 	command.Uses[Deps](),
 	command.SubDoc(
 		"spec",

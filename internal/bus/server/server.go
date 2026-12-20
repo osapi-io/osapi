@@ -47,8 +47,10 @@ import (
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controllerkey"
+	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/natsauth"
+	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
 // hostFS is the filesystem of the host, which the package reads and
@@ -68,17 +70,16 @@ type Server struct {
 	// registryBucket is the KV bucket of the registry, or "" when the config
 	// names none.
 	registryBucket string
-	// hbCancel stops the heartbeat, and hbDone closes when it has
-	// deregistered. Both are nil while no heartbeat runs.
-	hbCancel context.CancelFunc
-	hbDone   chan struct{}
+	// loops runs the loops of the server, or is nil before StartLoops, and
+	// heartbeat writes its registration, or is nil for none.
+	loops     *reconciler.Manager
+	heartbeat *heartbeat.Heartbeat
 	// follower follows the rotation of the controller's key, and certs the
-	// rotation of the server's certificate, while the heartbeat runs, when
-	// followKey is true.
+	// rotation of the server's certificate, when followKey is true.
 	follower  controllerkey.Follower
 	followKey bool
-	// taker takes the key that a controller on a different host sends,
-	// while the heartbeat runs, when followKey is true. keyMu keeps one
+	// taker takes the key that a controller on a different host sends, when
+	// followKey is true. keyMu keeps one
 	// pass of the followers or one take at a time.
 	taker controllerkey.Taker
 	keyMu sync.Mutex
@@ -230,15 +231,18 @@ func New(
 // run first.
 func (s *Server) Start() error { return nil }
 
-// Stop stops the heartbeat and waits for its deregister, then closes the
-// connection of the server and stops the server. It returns when ctx ends,
+// Stop stops the loops and deletes the registration of the server, then closes
+// the connection of the server and stops the server. It returns when ctx ends,
 // also when a step has not finished: the process exits then.
 func (s *Server) Stop(
 	ctx context.Context,
 ) {
-	if s.hbCancel != nil {
-		s.hbCancel()
-		s.wait(ctx, s.hbDone, "the NATS heartbeat")
+	if s.loops != nil {
+		s.loops.Stop(ctx)
+	}
+	// No loop writes the registration again after its delete.
+	if s.heartbeat != nil {
+		s.heartbeat.Deregister(ctx)
 	}
 	bus.Close(s.nc)
 

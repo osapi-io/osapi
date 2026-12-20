@@ -3,7 +3,8 @@
 Pause a reconciler.
 
 Use it to fix a host by hand while the reconciler does not change it back.
-Resume it after.
+Resume it after. A loop that the process does not work without, such as a
+heartbeat, and a loop of an agent or of NATS do not pause.
 
 ```bash
 osapi client reconciler pause [flags]

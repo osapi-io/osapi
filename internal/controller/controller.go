@@ -36,9 +36,12 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller/api"
 	"github.com/osapi-io/osapi/internal/controller/health"
+	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
 	jobclient "github.com/osapi-io/osapi/internal/job/client"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
+	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
@@ -50,11 +53,10 @@ type Controller struct {
 	api           *api.Server
 	conn          *jobclient.Connection
 	checker       *health.NATSChecker
-	subComponents map[string]job.SubComponentInfo
+	subComponents func() map[string]job.SubComponentInfo
 	vaults        *vault.Set
 	reconcilers   *reconciler.Manager
-	// stopMetrics ends the health metrics refresh, which reads NATS.
-	stopMetrics func()
+	heartbeat     *heartbeat.Heartbeat
 }
 
 // Option changes how New makes the controller.
@@ -87,8 +89,8 @@ func WithMeterProvider(
 }
 
 // New connects to NATS as cfg.Controller.NATS tells, and makes the REST API
-// with each handler. It starts the heartbeat and the reconcilers. They run
-// until ctx ends. Start serves the API.
+// with each handler. It starts the reconcilers, which run until ctx ends: each
+// loop of the controller, such as its heartbeat, is one. Start serves the API.
 func New(
 	ctx context.Context,
 	log *slog.Logger,
@@ -178,24 +180,6 @@ func newController(
 		return nil, err
 	}
 
-	// The reconcilers, such as hostname: the record of a machine follows
-	// its hostname, which the machine's signed registration reports after a
-	// rename of the host. The revocation reconciler sends the revoked NATS
-	// users to the NATS server each minute, and pending-confirm confirms
-	// each change that an agent reports as pending, such as a netplan
-	// change.
-	// The Cluster reconciler reads the spec that the cluster group writes.
-	clusterStore, err := openCluster(ctx, conn, namespace, cfg.NATS.Cluster)
-	if err != nil {
-		return nil, err
-	}
-	reconcilers, err := startReconcilers(
-		ctx, log, conn, namespace, cfg, auditLog, enrolled, clusterStore,
-	)
-	if err != nil {
-		return nil, err
-	}
-
 	vaults, err := openVaults(ctx, log, conn, cfg)
 	if err != nil {
 		return nil, err
@@ -211,7 +195,17 @@ func newController(
 		return nil, err
 	}
 
-	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
+	// The reconcilers, such as hostname: the record of a machine follows
+	// its hostname, which the machine's signed registration reports after a
+	// rename of the host. The revocation reconciler sends the revoked NATS
+	// users to the NATS server each minute, and pending-confirm confirms
+	// each change that an agent reports as pending, such as a netplan
+	// change.
+	// The Cluster reconciler reads the spec that the cluster group writes.
+	clusterStore, err := openCluster(ctx, conn, namespace, cfg.NATS.Cluster)
+	if err != nil {
+		return nil, err
+	}
 	checker := newHealthChecker(conn.NATS, conn.JobsBucket)
 	host := heartbeatHost(log)
 	metricsProvider := newMetricsProvider(
@@ -225,9 +219,25 @@ func newController(
 	)
 
 	// The controller's sub-components come to the health answer with its
-	// registry entry, from its heartbeat.
+	// registry entry, from its heartbeat, which reads the state of the loops.
 	reporter := health.New(log, checker, time.Now(), o.version, metricsProvider)
-	stopMetrics := reporter.StartMetricsRefresh(ctx)
+	var reconcilers *reconciler.Manager
+	subs := func() map[string]job.SubComponentInfo {
+		return withLoops(subComponents(cfg), reconcilers.Loops())
+	}
+	hb := newHeartbeat(log, host, conn.NATS, conn.RegistryBucket, o.version, subs, cfg)
+	reconcilers, err = newReconcilers(
+		ctx, log, host, conn, namespace, cfg, auditLog, enrolled, clusterStore,
+		map[*reconciler.Definition]reconciler.Step{
+			healthmetrics.Reconciler:       reporter.RefreshMetrics,
+			controllerheartbeat.Reconciler: hb.Write,
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
 
 	// The audit writer of the server outlives ctx: it drains its queue at
 	// shutdown. Each handler runs with the ctx of its request.
@@ -254,23 +264,11 @@ func newController(
 	// A route whose deps the controller did not give is reported when the
 	// routes are made. The controller stops before it serves.
 	if err := wiring.Take(); err != nil {
-		stopMetrics()
-
 		return nil, fmt.Errorf("the controller's routes are wired wrong: %w", err)
 	}
 
-	subs := subComponents(cfg)
-	startHeartbeat(
-		ctx,
-		log,
-		host,
-		conn.NATS,
-		conn.RegistryBucket,
-		o.version,
-		subs,
-		cfg.Agent.ProcessConditions,
-		controllerCrypto(cfg),
-	)
+	// Last, so that a controller that cannot start registers nothing.
+	reconcilers.Start(ctx)
 
 	return &Controller{
 		api:           srv,
@@ -279,7 +277,7 @@ func newController(
 		subComponents: subs,
 		vaults:        vaults,
 		reconcilers:   reconcilers,
-		stopMetrics:   stopMetrics,
+		heartbeat:     hb,
 	}, nil
 }
 
@@ -289,15 +287,15 @@ func (c *Controller) Start() error {
 	return c.api.Start()
 }
 
-// Stop stops the reconcilers, asks the REST API to stop, ends the health
-// metrics refresh, then closes the NATS connection: nothing reads NATS after
-// it closes.
+// Stop stops the reconcilers and deletes the registration of the controller, so
+// that no late heartbeat writes it again. Then it asks the REST API to stop,
+// and closes the NATS connection: nothing reads NATS after it closes.
 func (c *Controller) Stop(
 	ctx context.Context,
 ) {
 	c.reconcilers.Stop(ctx)
+	c.heartbeat.Deregister(ctx)
 	c.api.Stop(ctx)
-	c.stopMetrics()
 	bus.Close(c.conn.NATS)
 }
 
@@ -309,9 +307,9 @@ func (c *Controller) CheckHealth(
 }
 
 // SubComponents returns the parts of the controller that its heartbeat and
-// its metrics server report.
+// its metrics server report, with their state now.
 func (c *Controller) SubComponents() map[string]job.SubComponentInfo {
-	return c.subComponents
+	return c.subComponents()
 }
 
 // Vaults are the vaults of controller.secrets.vaults, by name.

@@ -41,15 +41,6 @@ var StartLogs = []command.LogLine{
 	},
 	{
 		Level: slog.LevelInfo,
-		Msg:   "metrics cache refresh started",
-		Attrs: []slog.Attr{
-			slog.String("component", "controller"),
-			slog.String("subsystem", "controller.health"),
-			slog.String("interval", "15s"),
-		},
-	},
-	{
-		Level: slog.LevelInfo,
 		Msg:   "embedded UI enabled",
 		Attrs: []slog.Attr{
 			slog.String("component", "controller"),
@@ -98,15 +89,6 @@ var StartLogs = []command.LogLine{
 			slog.String("component", "controller"),
 			slog.String("subsystem", "controller.api"),
 			slog.String("address", "[::]:8080"),
-		},
-	},
-	{
-		Level: slog.LevelInfo,
-		Msg:   "metrics cache initialized",
-		Attrs: []slog.Attr{
-			slog.String("component", "controller"),
-			slog.String("subsystem", "controller.health"),
-			slog.String("next_in", "15s"),
 		},
 	},
 	{

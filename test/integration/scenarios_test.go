@@ -791,6 +791,39 @@ func keyRotationScenarios() []scenario {
 					wait: 30 * time.Second,
 				},
 				{
+					// The loops of NATS come from its registration, and NATS
+					// follows the key of the controller.
+					name: "the nats-follow loop of NATS followed the rotation",
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"nats-follow",
+						"--json",
+					},
+					checks: []check{
+						{path: "process", op: "==", want: "nats"},
+						{path: "results[key=tick].outcome", op: "==", want: "done"},
+					},
+					wait: 60 * time.Second,
+				},
+				{
+					name: "a loop of NATS does not pause", fails: true,
+					cli: []string{"client", "reconciler", "pause", "--name", "nats-follow"},
+				},
+				{
+					name:  "the heartbeat of the controller does not pause",
+					fails: true,
+					cli: []string{
+						"client",
+						"reconciler",
+						"pause",
+						"--name",
+						"controller-heartbeat",
+					},
+				},
+				{
 					name:   "each agent trusts the new key",
 					wait:   30 * time.Second,
 					pause:  time.Second,

@@ -22,80 +22,29 @@ package health
 
 import (
 	"context"
-	"log/slog"
+	"errors"
 	"time"
 
 	api "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 )
 
-// StartMetricsRefresh starts a background goroutine that refreshes the
-// metrics cache on a fixed interval. This ensures the health endpoint
-// always serves from cache and never blocks on NATS queries. It returns
-// stop, which ends the refresh and waits until the goroutine returned: call
-// it before the NATS connection that the metrics read closes.
-func (h *Health) StartMetricsRefresh(
+// errIncomplete is a refresh whose read of the registry failed, or left out a
+// component.
+var errIncomplete = errors.New("the registry did not read in full: the cache keeps its last " +
+	"metrics; the log has each entry")
+
+// RefreshMetrics reads the metrics one time and puts them in the cache, so the
+// health endpoint answers from the cache and never waits for NATS. The
+// health-metrics reconciler runs it. A read of the registry that is not
+// complete is an error, and it is not cached: the cache keeps the last full
+// read until the next one.
+func (h *Health) RefreshMetrics(
 	ctx context.Context,
-) (stop func()) {
-	if h.Metrics == nil {
-		return func() {}
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-
-	interval := h.MetricsRefreshInterval
-	if interval == 0 {
-		interval = metricsCacheTTL
-	}
-
-	h.logger.Info(
-		"metrics cache refresh started",
-		slog.String("interval", interval.String()),
-	)
-
-	go func() {
-		defer close(done)
-		h.refreshMetricsCache(ctx)
-		h.logger.Info(
-			"metrics cache initialized",
-			slog.String("next_in", interval.String()),
-		)
-
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-ctx.Done():
-				h.logger.Info("metrics cache refresh stopped")
-
-				return
-			case <-ticker.C:
-				h.refreshMetricsCache(ctx)
-				h.logger.Debug(
-					"metrics cache refreshed",
-					slog.String("next_in", interval.String()),
-				)
-			}
-		}
-	}()
-
-	return func() {
-		cancel()
-		<-done
-	}
-}
-
-// refreshMetricsCache fetches fresh metrics and updates the cache.
-func (h *Health) refreshMetricsCache(
-	ctx context.Context,
-) {
+) error {
 	resp := api.StatusResponse{}
 
-	// A registry read that failed is not cached: the request that comes
-	// next reads the bucket again, and the cache keeps the last full read
-	// until then.
 	if !h.populateMetrics(ctx, &resp) {
-		return
+		return errIncomplete
 	}
 
 	h.metricsCacheMu.Lock()
@@ -104,4 +53,6 @@ func (h *Health) refreshMetricsCache(
 		fetchedAt: time.Now(),
 	}
 	h.metricsCacheMu.Unlock()
+
+	return nil
 }

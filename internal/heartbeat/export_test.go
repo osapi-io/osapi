@@ -21,29 +21,13 @@
 package heartbeat
 
 import (
-	"context"
 	"encoding/json"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
 
-// ExportWriteRegistration exposes the private writeRegistration method for testing.
-func ExportWriteRegistration(
-	ctx context.Context,
-	h *Heartbeat,
-) {
-	h.writeRegistration(ctx)
-}
-
-// ExportDeregister exposes the private deregister method for testing.
-func ExportDeregister(
-	ctx context.Context,
-	h *Heartbeat,
-) {
-	h.deregister(ctx)
-}
-
+// SetHeartbeatThresholds sets the thresholds of the process conditions.
 func SetHeartbeatThresholds(
 	h *Heartbeat,
 	thresholds process.ConditionThresholds,
@@ -56,7 +40,7 @@ func SetHeartbeatSubComponents(
 	h *Heartbeat,
 	subComponents map[string]job.SubComponentInfo,
 ) {
-	h.subComponents = subComponents
+	h.subComponents = func() map[string]job.SubComponentInfo { return subComponents }
 }
 
 // SetHeartbeatMarshalFn overrides the heartbeatMarshalFn variable for testing.

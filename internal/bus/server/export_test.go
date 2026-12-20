@@ -28,12 +28,14 @@ import (
 
 	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/natsauth"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/natsfollow"
 )
 
 // SetRespondFn replaces how the server sends the reply of a request of a
@@ -52,22 +54,6 @@ func ResetRespondFn() {
 // origRespondFn is the reply of the package, which ResetRespondFn puts
 // back.
 var origRespondFn = respondFn
-
-// SetWatchFn replaces how the server watches the record of the controller's
-// key.
-func SetWatchFn(
-	fn func(context.Context, *natsclient.Client, string, string) (<-chan jetstream.KeyValueEntry, error),
-) {
-	watchFn = fn
-}
-
-// ResetWatchFn puts back how the server watches that record.
-func ResetWatchFn() {
-	watchFn = origWatchFn
-}
-
-// origWatchFn is the watch of the package, which ResetWatchFn puts back.
-var origWatchFn = watchFn
 
 // SetHostnameFn replaces the function that returns the name of the host.
 func SetHostnameFn(
@@ -164,18 +150,47 @@ func ExportCerts(
 	return s.certs
 }
 
-// SetFollowInterval replaces the time between two reads of the record of
-// the controller's key.
+// SetFollowInterval replaces the interval of nats-follow.
 func SetFollowInterval(
 	d time.Duration,
 ) {
-	followInterval = d
+	for i, src := range natsfollow.Reconciler.Sources {
+		if src.Every > 0 {
+			natsfollow.Reconciler.Sources[i].Every = d
+		}
+	}
 }
 
-// ResetFollowInterval puts back the time between two reads of the record of
-// the controller's key.
+// ResetFollowInterval puts back the interval of nats-follow.
 func ResetFollowInterval() {
-	followInterval = 10 * time.Second
+	SetFollowInterval(10 * time.Second)
+}
+
+// SetNewManagerFn replaces how the server makes the manager of its loops.
+func SetNewManagerFn(
+	fn func(
+		reconciler.Config,
+		map[*reconciler.Definition]reconciler.Step,
+	) (*reconciler.Manager, error),
+) {
+	newManagerFn = fn
+}
+
+// ResetNewManagerFn puts back how the server makes that manager.
+func ResetNewManagerFn() {
+	newManagerFn = reconciler.NewSteps
+}
+
+// SetIdentityFn replaces how the server reads the machine ID of its host.
+func SetIdentityFn(
+	fn func(avfs.VFS, string) (*identity.Identity, error),
+) {
+	identityFn = fn
+}
+
+// ResetIdentityFn puts back how the server reads that machine ID.
+func ResetIdentityFn() {
+	identityFn = identity.GetIdentity
 }
 
 // SetNewSelfSigned replaces how the server makes a next certificate.

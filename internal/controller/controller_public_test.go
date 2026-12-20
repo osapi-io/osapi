@@ -54,8 +54,10 @@ import (
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
 	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
 	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/healthmetrics"
 	"github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
 	"github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
@@ -636,7 +638,10 @@ func (s *ControllerPublicTestSuite) TestNew() {
 			handlers := append([]*reconciler.Definition{
 				enrollmentrequests.Reconciler, joinrequests.Reconciler, rotaterequests.Reconciler,
 			}, tc.wantHandlers...)
-			s.Len(got.Steps, len(handlers))
+			// The health metrics and the heartbeat are steps of each controller.
+			s.Len(got.Steps, len(handlers)+2)
+			s.Contains(got.Steps, healthmetrics.Reconciler)
+			s.Contains(got.Steps, controllerheartbeat.Reconciler)
 			for _, d := range handlers {
 				s.Require().Contains(got.Steps, d)
 				s.NoError(got.Steps[d](ctx))

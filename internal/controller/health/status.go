@@ -414,6 +414,7 @@ func (h *Health) populateMetrics(
 					Status:  sc.Status,
 					Address: sc.Address,
 					URL:     sc.URL,
+					Error:   sc.Error,
 				})
 			}
 			resp.Registry = append(resp.Registry, entry)

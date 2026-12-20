@@ -207,21 +207,22 @@ add a vault.
 
 ### Reconcilers (`/admin/reconcilers`)
 
-The reconcilers of the controller, with the columns of
-[`osapi client reconciler list`](../usage/cli/client/reconciler/list.md) and the
-last error of each reconciler. The page reads the list again every 10 seconds.
-It has no list of names, so a reconciler that a release adds shows with no
-change to the UI.
+The background loops of osapi: of the controller, of the agents and of NATS. The
+page has the columns of
+[`osapi client reconciler list`](../usage/cli/client/reconciler/list.md), and
+reads the list again every 10 seconds. It has no list of names, so a reconciler
+that a release adds shows with no change to the UI.
 
 - A click on a row opens its detail under the row, as
   [`osapi client reconciler get`](../usage/cli/client/reconciler/get.md) prints
-  it: the result of each key, with the controller that ran it, the outcome, the
-  error, the retries and the time. A reconciler in mode `each` also has a table
-  of its controllers.
+  it: the result of each key, with the host that ran it, the outcome, the error,
+  the retries and the time. A reconciler in mode `each` also has a table of its
+  hosts.
 - Pause or Resume, and Run, are on each row. Run on a row puts each key in the
   queue. Run on a result puts that key in the queue. A run shows `queued` until
   the next read. A paused reconciler keeps the keys in its queue until you
-  resume it.
+  resume it. A loop of an agent or of NATS has no button, and a loop that the
+  process does not work without, such as a heartbeat, has no Pause.
 
 The page needs `reconciler:read`. Pause, Resume and Run need `reconciler:write`,
 which only the admin role has. A role without it sees the page with no button.

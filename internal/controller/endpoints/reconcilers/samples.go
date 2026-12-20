@@ -20,7 +20,11 @@
 
 package reconcilers
 
-import "time"
+import (
+	"time"
+
+	"github.com/osapi-io/osapi/internal/reconciler"
+)
 
 // The names of the samples: a reconciler, and the controller that leads.
 const (
@@ -39,7 +43,8 @@ var (
 		Items: []Reconciler{{
 			Name:    sampleReconciler,
 			Kind:    "AgentHostname",
-			Mode:    "leader",
+			Process: string(reconciler.ProcessController),
+			Mode:    string(reconciler.ModeLeader),
 			Leader:  sampleController,
 			Queue:   0,
 			Keys:    3,
@@ -50,19 +55,25 @@ var (
 	sampleDetail = Detail{
 		Name:    sampleReconciler,
 		Kind:    "AgentHostname",
-		Mode:    "leader",
+		Process: string(reconciler.ProcessController),
+		Mode:    string(reconciler.ModeLeader),
 		Leader:  sampleController,
 		Queue:   0,
 		Keys:    2,
 		LastRun: &sampleTime,
 		Results: []KeyResult{
-			{Key: "agents.web-01", Controller: sampleController, Outcome: "done", Time: sampleTime},
 			{
-				Key:        "agents.web-02",
-				Controller: sampleController,
-				Outcome:    "ended",
-				Error:      "the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held",
-				Time:       sampleTime,
+				Key:     "agents.web-01",
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeDone),
+				Time:    sampleTime,
+			},
+			{
+				Key:     "agents.web-02",
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeEnded),
+				Error:   "the reconcile cannot succeed: follow the hostname of 8f14e45f: the hostname is held",
+				Time:    sampleTime,
 			},
 		},
 	}
@@ -72,12 +83,13 @@ var (
 	sampleEach = Detail{
 		Name:      "revocation",
 		Kind:      "NATSRevocation",
-		Mode:      "each",
-		Leader:    "each",
+		Process:   string(reconciler.ProcessController),
+		Mode:      string(reconciler.ModeEach),
+		Leader:    string(reconciler.ModeEach),
 		Keys:      1,
 		LastRun:   &sampleTime,
 		LastError: "controller-02: read the account: file does not exist",
-		Controllers: []Controller{
+		Hosts: []Host{
 			{Host: sampleController, Keys: 1, LastRun: &sampleTime},
 			{
 				Host:      "controller-02",
@@ -87,14 +99,39 @@ var (
 			},
 		},
 		Results: []KeyResult{
-			{Key: "tick", Controller: sampleController, Outcome: "done", Time: sampleTime},
 			{
-				Key:        "tick",
-				Controller: "controller-02",
-				Outcome:    "error",
-				Error:      "read the account: file does not exist",
-				Retries:    3,
-				Time:       sampleTime,
+				Key:     reconciler.Tick,
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeDone),
+				Time:    sampleTime,
+			},
+			{
+				Key:     reconciler.Tick,
+				Host:    "controller-02",
+				Outcome: string(reconciler.OutcomeError),
+				Error:   "read the account: file does not exist",
+				Retries: 3,
+				Time:    sampleTime,
+			},
+		},
+	}
+
+	// sampleLoop is a loop of the NATS server, which its registration reports.
+	sampleLoop = Detail{
+		Name:    "nats-heartbeat",
+		Kind:    "NATSRegistration",
+		Process: string(reconciler.ProcessNATS),
+		Mode:    string(reconciler.ModeEach),
+		Leader:  string(reconciler.ModeEach),
+		NoPause: true,
+		LastRun: &sampleTime,
+		Hosts:   []Host{{Host: sampleController, LastRun: &sampleTime}},
+		Results: []KeyResult{
+			{
+				Key:     reconciler.Tick,
+				Host:    sampleController,
+				Outcome: string(reconciler.OutcomeDone),
+				Time:    sampleTime,
 			},
 		},
 	}

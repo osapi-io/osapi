@@ -76,22 +76,30 @@ func (s *MethodsPublicTestSuite) TestList() {
 			setup: func() {
 				s.recs.EXPECT().List(gomock.Any()).Return([]reconciler.Status{
 					{
-						Name: "hostname", Kind: "AgentHostname", Mode: reconciler.ModeLeader,
+						Name: "hostname", Kind: "AgentHostname",
+						Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
 						Leader: "controller-01", Keys: 3, LastRun: runAt,
 					},
-					{Name: "cache", Mode: reconciler.ModeEach, Paused: true, LastErr: "boom"},
+					{
+						Name: "cache", Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach,
+						Paused: true, NoPause: true, LastErr: "boom",
+					},
 				}, nil)
 			},
 			want: reconcilers.ListResponse{TotalItems: 2, Items: []reconcilers.Reconciler{
 				{
 					Name:    "hostname",
 					Kind:    "AgentHostname",
+					Process: "controller",
 					Mode:    "leader",
 					Leader:  "controller-01",
 					Keys:    3,
 					LastRun: &runAt,
 				},
-				{Name: "cache", Mode: "each", Leader: "each", Paused: true, LastError: "boom"},
+				{
+					Name: "cache", Process: "agent", Mode: "each", Leader: "each", Paused: true,
+					NoPause: true, LastError: "boom",
+				},
 			}},
 		},
 		{
@@ -171,25 +179,25 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
-			name: "when the mode is each, it has each controller, and each result names its controller",
+			name: "when the mode is each, it has each host, and each result names its host",
 			setup: func() {
 				s.recs.EXPECT().Get(gomock.Any(), "hostname").Return(reconciler.Details{
 					Status: reconciler.Status{
 						Name: "hostname", Mode: reconciler.ModeEach, Queue: 1,
 						LastErr: "controller-02: boom",
-						Controllers: []reconciler.Status{
-							{Controller: "controller-01", Mode: reconciler.ModeEach, Keys: 2},
+						Hosts: []reconciler.Status{
+							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2},
 							{
-								Controller: "controller-02", Mode: reconciler.ModeEach, Queue: 1,
+								Host: "controller-02", Mode: reconciler.ModeEach, Queue: 1,
 								LastRun: runAt, LastErr: "boom",
 							},
 						},
 					},
 					Results: []reconciler.KeyResult{
 						{
-							Key:        "agents.web-01",
-							Controller: "controller-02",
-							Outcome:    reconciler.OutcomeError,
+							Key:     "agents.web-01",
+							Host:    "controller-02",
+							Outcome: reconciler.OutcomeError,
 						},
 					},
 				}, nil)
@@ -197,12 +205,12 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			want: reconcilers.Detail{
 				Name: "hostname", Mode: "each", Leader: "each", Queue: 1,
 				LastError: "controller-02: boom",
-				Controllers: []reconcilers.Controller{
+				Hosts: []reconcilers.Host{
 					{Host: "controller-01", Keys: 2},
 					{Host: "controller-02", Queue: 1, LastRun: &runAt, LastError: "boom"},
 				},
 				Results: []reconcilers.KeyResult{
-					{Key: "agents.web-01", Controller: "controller-02", Outcome: "error"},
+					{Key: "agents.web-01", Host: "controller-02", Outcome: "error"},
 				},
 			},
 		},
@@ -261,9 +269,23 @@ func (s *MethodsPublicTestSuite) TestPause() {
 		none    bool
 		err     error
 		wantErr bool
+		// wantIs is the error of the group that the answer maps.
+		wantIs error
 	}{
 		{name: "when the manager pauses it, it is nil"},
 		{name: "when the manager fails, it is an error", err: errors.New("boom"), wantErr: true},
+		{
+			name: "when no reconciler has the name, it is ErrNotFound",
+			err:  reconciler.ErrNoReconciler, wantErr: true, wantIs: reconcilers.ErrNotFound,
+		},
+		{
+			name: "when an agent or NATS runs it, it is ErrNoControl",
+			err:  reconciler.ErrOtherProcess, wantErr: true, wantIs: reconcilers.ErrNoControl,
+		},
+		{
+			name: "when it does not pause, it is ErrNoControl",
+			err:  reconciler.ErrNoPause, wantErr: true, wantIs: reconcilers.ErrNoControl,
+		},
 		{name: "when the controller has no manager, it is an error", none: true, wantErr: true},
 	}
 
@@ -280,6 +302,9 @@ func (s *MethodsPublicTestSuite) TestPause() {
 			)
 
 			s.Equal(tc.wantErr, err != nil)
+			if tc.wantIs != nil {
+				s.ErrorIs(err, tc.wantIs)
+			}
 		})
 	}
 }
@@ -290,9 +315,19 @@ func (s *MethodsPublicTestSuite) TestResume() {
 		none    bool
 		err     error
 		wantErr bool
+		// wantIs is the error of the group that the answer maps.
+		wantIs error
 	}{
 		{name: "when the manager resumes it, it is nil"},
 		{name: "when the manager fails, it is an error", err: errors.New("boom"), wantErr: true},
+		{
+			name: "when no reconciler has the name, it is ErrNotFound",
+			err:  reconciler.ErrNoReconciler, wantErr: true, wantIs: reconcilers.ErrNotFound,
+		},
+		{
+			name: "when an agent or NATS runs it, it is ErrNoControl",
+			err:  reconciler.ErrOtherProcess, wantErr: true, wantIs: reconcilers.ErrNoControl,
+		},
 		{name: "when the controller has no manager, it is an error", none: true, wantErr: true},
 	}
 
@@ -309,6 +344,9 @@ func (s *MethodsPublicTestSuite) TestResume() {
 			)
 
 			s.Equal(tc.wantErr, err != nil)
+			if tc.wantIs != nil {
+				s.ErrorIs(err, tc.wantIs)
+			}
 		})
 	}
 }
@@ -319,9 +357,19 @@ func (s *MethodsPublicTestSuite) TestRun() {
 		none    bool
 		err     error
 		wantErr bool
+		// wantIs is the error of the group that the answer maps.
+		wantIs error
 	}{
 		{name: "when the manager puts the key in the queue, it is nil"},
 		{name: "when the manager fails, it is an error", err: errors.New("boom"), wantErr: true},
+		{
+			name: "when no reconciler has the name, it is ErrNotFound",
+			err:  reconciler.ErrNoReconciler, wantErr: true, wantIs: reconcilers.ErrNotFound,
+		},
+		{
+			name: "when an agent or NATS runs it, it is ErrNoControl",
+			err:  reconciler.ErrOtherProcess, wantErr: true, wantIs: reconcilers.ErrNoControl,
+		},
 		{name: "when the controller has no manager, it is an error", none: true, wantErr: true},
 	}
 
@@ -336,6 +384,9 @@ func (s *MethodsPublicTestSuite) TestRun() {
 			})
 
 			s.Equal(tc.wantErr, err != nil)
+			if tc.wantIs != nil {
+				s.ErrorIs(err, tc.wantIs)
+			}
 		})
 	}
 }

@@ -8,17 +8,18 @@ import (
 	"net/url"
 )
 
-// ReconcilerService calls the API's Reconciler group: show, pause, resume and
-// run the reconcilers of the controller.
+// ReconcilerService calls the API's Reconciler group: show the background
+// loops of osapi, and pause, resume and run those of the controller.
 type ReconcilerService struct {
 	client *Client
 }
 
 // List is the operation GetReconcilers: list the reconcilers.
 //
-// Returns each reconciler of the controller: what it owns, where it runs, the
+// Returns each reconciler: what it owns, the process that runs it, the
 // controller that holds its lease, whether it is paused, its queue and its
-// last error.
+// last error. The loops of an agent come from its registration, when the key
+// of the agent signed it.
 //
 // It sends GET /api/reconciler, and needs the permission reconciler:read.
 func (s *ReconcilerService) List(

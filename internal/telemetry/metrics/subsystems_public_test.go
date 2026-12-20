@@ -41,7 +41,9 @@ func (s *SubsystemsPublicTestSuite) TestSubsystems() {
 	tests := []struct {
 		name string
 		scs  map[string]job.SubComponentInfo
-		want map[string]string
+		// later is what the process reports after the start, or nil for scs.
+		later map[string]job.SubComponentInfo
+		want  map[string]string
 	}{
 		{
 			name: "when there are sub-components reports the status of each",
@@ -55,6 +57,12 @@ func (s *SubsystemsPublicTestSuite) TestSubsystems() {
 			},
 		},
 		{
+			name:  "when a status changes after the start reports the new one",
+			scs:   map[string]job.SubComponentInfo{"agent.heartbeat": {Status: "ok"}},
+			later: map[string]job.SubComponentInfo{"agent.heartbeat": {Status: "error"}},
+			want:  map[string]string{"agent.heartbeat": "error"},
+		},
+		{
 			name: "when there are none returns none",
 			want: map[string]string{},
 		},
@@ -62,7 +70,11 @@ func (s *SubsystemsPublicTestSuite) TestSubsystems() {
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			statuses := metrics.Subsystems(tc.scs)
+			now := tc.scs
+			statuses := metrics.Subsystems(func() map[string]job.SubComponentInfo { return now })
+			if tc.later != nil {
+				now = tc.later
+			}
 			got := map[string]string{}
 			for _, st := range statuses {
 				got[st.Name] = st.StatusFn()

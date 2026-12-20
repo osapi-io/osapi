@@ -71,7 +71,7 @@ export const getGetReconcilersUrl = () => {
 }
 
 /**
- * Returns each reconciler of the controller: what it owns, where it runs, the controller that holds its lease, whether it is paused, its queue and its last error.
+ * Returns each reconciler: what it owns, the process that runs it, the controller that holds its lease, whether it is paused, its queue and its last error. The loops of an agent come from its registration, when the key of the agent signed it.
  * @summary List the reconcilers
  */
 export const getReconcilers = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getReconcilersResponse> => {

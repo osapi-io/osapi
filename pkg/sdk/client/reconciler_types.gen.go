@@ -4,9 +4,55 @@ package client
 
 import "time"
 
-// ReconcilerController is the ReconcilerController of the spec.
-type ReconcilerController struct {
-	// The host of the controller.
+// ReconcilerDetail is the ReconcilerDetail of the spec.
+type ReconcilerDetail struct {
+	// In mode each, the status on each host that runs it: of each controller, each
+	// agent or each NATS server.
+	Hosts []ReconcilerHost `json:"hosts,omitempty"`
+
+	// The keys that its sources saw.
+	Keys int `json:"keys"`
+
+	// The thing that it owns.
+	Kind string `json:"kind"`
+
+	// The error of its last reconcile that failed. In mode each, it starts with
+	// the host.
+	LastError string `json:"last_error,omitempty"`
+
+	// When it last reconciled a key.
+	LastRun time.Time `json:"last_run,omitzero"`
+
+	// The host of the controller that holds the lease, or each.
+	Leader string `json:"leader,omitempty"`
+
+	// leader or each.
+	Mode string `json:"mode"`
+
+	// The reconciler.
+	Name string `json:"name"`
+
+	// Whether it refuses a pause: the process does not work without it, or an
+	// agent or NATS runs it.
+	NoPause bool `json:"no_pause"`
+
+	// Whether a person paused it.
+	Paused bool `json:"paused"`
+
+	// Where it runs: controller, agent or nats.
+	Process string `json:"process"`
+
+	// The keys that wait in its queue.
+	Queue int `json:"queue"`
+
+	// The result of the last reconcile of each key, by key. In mode each, the
+	// result of each key on each host.
+	Results []ReconcilerKeyResult `json:"results"`
+}
+
+// ReconcilerHost is the ReconcilerHost of the spec.
+type ReconcilerHost struct {
+	// The host of the process.
 	Host string `json:"host"`
 
 	// The keys that its sources saw.
@@ -22,51 +68,13 @@ type ReconcilerController struct {
 	Queue int `json:"queue"`
 }
 
-// ReconcilerDetail is the ReconcilerDetail of the spec.
-type ReconcilerDetail struct {
-	// In mode each, the status of each controller that runs it, by host.
-	Controllers []ReconcilerController `json:"controllers,omitempty"`
-
-	// The keys that its sources saw.
-	Keys int `json:"keys"`
-
-	// The thing that it owns.
-	Kind string `json:"kind"`
-
-	// The error of its last reconcile that failed. In mode each, it starts with
-	// the host of the controller.
-	LastError string `json:"last_error,omitempty"`
-
-	// When it last reconciled a key.
-	LastRun time.Time `json:"last_run,omitzero"`
-
-	// The host of the controller that holds the lease, or each.
-	Leader string `json:"leader,omitempty"`
-
-	// leader or each.
-	Mode string `json:"mode"`
-
-	// The reconciler.
-	Name string `json:"name"`
-
-	// Whether a person paused it.
-	Paused bool `json:"paused"`
-
-	// The keys that wait in its queue.
-	Queue int `json:"queue"`
-
-	// The result of the last reconcile of each key, by key. In mode each, the
-	// result of each key in each controller.
-	Results []ReconcilerKeyResult `json:"results"`
-}
-
 // ReconcilerKeyResult is the ReconcilerKeyResult of the spec.
 type ReconcilerKeyResult struct {
-	// The host of the controller that ran it.
-	Controller string `json:"controller,omitempty"`
-
 	// The error of the reconcile.
 	Error string `json:"error,omitempty"`
+
+	// The host of the process that ran it.
+	Host string `json:"host,omitempty"`
 
 	// The key.
 	Key string `json:"key"`
@@ -100,7 +108,7 @@ type ReconcilerStatus struct {
 	Kind string `json:"kind"`
 
 	// The error of its last reconcile that failed. In mode each, it starts with
-	// the host of the controller.
+	// the host.
 	LastError string `json:"last_error,omitempty"`
 
 	// When it last reconciled a key.
@@ -110,14 +118,21 @@ type ReconcilerStatus struct {
 	Leader string `json:"leader,omitempty"`
 
 	// leader: only the controller that holds its lease runs it. each: each
-	// controller runs it.
+	// controller, each agent or each NATS server runs it.
 	Mode string `json:"mode"`
 
 	// The reconciler.
 	Name string `json:"name"`
 
+	// Whether it refuses a pause: the process does not work without it, or an
+	// agent or NATS runs it.
+	NoPause bool `json:"no_pause"`
+
 	// Whether a person paused it.
 	Paused bool `json:"paused"`
+
+	// Where it runs: controller, agent or nats.
+	Process string `json:"process"`
 
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`

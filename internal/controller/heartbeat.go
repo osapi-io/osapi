@@ -21,10 +21,10 @@
 package controller
 
 import (
-	"context"
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +36,13 @@ import (
 	"github.com/osapi-io/osapi/internal/heartbeat"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconcilers/authcallout"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerheartbeat"
+	"github.com/osapi-io/osapi/internal/reconcilers/controllerkey"
+	"github.com/osapi-io/osapi/internal/reconcilers/enrollmentrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/joinrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/renewrequests"
+	"github.com/osapi-io/osapi/internal/reconcilers/rotaterequests"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
 
@@ -66,39 +73,82 @@ func heartbeatHost(
 	return hostname
 }
 
-// startHeartbeat writes the registration of the controller on hostname to
-// registryKV until ctx ends. Then the heartbeat removes it.
-func startHeartbeat(
-	ctx context.Context,
+// newHeartbeat is the writer of the registration of the controller on hostname
+// to registryBucket, with the state of its parts that subs gives. The
+// controller-heartbeat reconciler calls its Write.
+func newHeartbeat(
 	log *slog.Logger,
 	hostname string,
 	registry heartbeat.RegistryStore,
 	registryBucket string,
 	version string,
-	subs map[string]job.SubComponentInfo,
-	conditions config.ProcessConditions,
-	crypto *cryptoreport.Report,
-) {
-	hb := heartbeat.New(log, heartbeat.Options{
+	subs func() map[string]job.SubComponentInfo,
+	cfg config.Config,
+) *heartbeat.Heartbeat {
+	return heartbeat.New(log, heartbeat.Options{
 		KV:             registry,
 		RegistryBucket: registryBucket,
 		Hostname:       hostname,
 		Version:        version,
 		Component:      componentController,
 		Process:        process.New(),
-		Interval:       10 * time.Second,
 		Thresholds: process.ConditionThresholds{
-			MemoryPressureBytes: conditions.MemoryPressureBytes,
-			HighCPUPercent:      conditions.HighCPUPercent,
+			MemoryPressureBytes: cfg.Agent.ProcessConditions.MemoryPressureBytes,
+			HighCPUPercent:      cfg.Agent.ProcessConditions.HighCPUPercent,
 		},
 		SubComponents: subs,
-		Crypto:        crypto,
+		Crypto:        controllerCrypto(cfg),
 	})
-	go hb.Start(ctx)
 }
 
-// subComponents returns the parts of the controller that its heartbeat and
-// its metrics server report.
+// pkiLoops are the loops that controller.pki is the state of: the request
+// handlers of the agents, and the controller's key.
+var pkiLoops = []string{
+	authcallout.Reconciler.Name,
+	controllerkey.Reconciler.Name,
+	enrollmentrequests.Reconciler.Name,
+	joinrequests.Reconciler.Name,
+	renewrequests.Reconciler.Name,
+	rotaterequests.Reconciler.Name,
+}
+
+// withLoops is parts with the state of controller.pki and of
+// controller.heartbeat, from loops, the loops of this controller. Thus the
+// health shows a handler that does not answer.
+func withLoops(
+	parts map[string]job.SubComponentInfo,
+	loops []job.Loop,
+) map[string]job.SubComponentInfo {
+	parts["controller.pki"] = stateOf(loops, pkiLoops...)
+	parts["controller.heartbeat"] = stateOf(loops, controllerheartbeat.Reconciler.Name)
+
+	return parts
+}
+
+// stateOf is the state of the loops names of loops: ok, or error with the
+// first one that has an error.
+func stateOf(
+	loops []job.Loop,
+	names ...string,
+) job.SubComponentInfo {
+	for _, l := range loops {
+		if l.LastErr != "" && slices.Contains(names, l.Name) {
+			return job.SubComponentInfo{Status: statusError, Error: l.Name + ": " + l.LastErr}
+		}
+	}
+
+	return job.SubComponentInfo{Status: statusOK}
+}
+
+// The states of a part of the controller.
+const (
+	statusOK       = "ok"
+	statusError    = "error"
+	statusDisabled = "disabled"
+)
+
+// subComponents returns the parts of the controller that its config gives.
+// withLoops adds the parts whose state the loops give.
 func subComponents(
 	cfg config.Config,
 ) map[string]job.SubComponentInfo {
@@ -114,17 +164,15 @@ func subComponents(
 
 	return map[string]job.SubComponentInfo{
 		"controller.api": {
-			Status:  "ok",
+			Status:  statusOK,
 			Address: api,
 			URL:     cfg.Controller.API.URL,
 		},
-		"controller.heartbeat": {Status: "ok"},
 		"controller.metrics": {
 			Status:  enabledOrDisabled(cfg.Controller.Metrics.Enabled),
 			Address: cfg.Controller.Metrics.Address(),
 			URL:     cfg.Controller.Metrics.URL,
 		},
-		"controller.pki":      {Status: "ok"},
 		"controller.notifier": {Status: enabledOrDisabled(cfg.Controller.Notifications.Enabled)},
 		"controller.tracing": {
 			Status:  enabledOrDisabled(cfg.Telemetry.Tracing.Enabled),
@@ -168,10 +216,10 @@ func enabledOrDisabled(
 	enabled bool,
 ) string {
 	if enabled {
-		return "ok"
+		return statusOK
 	}
 
-	return "disabled"
+	return statusDisabled
 }
 
 // controllerCrypto is the crypto report of the controller that cfg

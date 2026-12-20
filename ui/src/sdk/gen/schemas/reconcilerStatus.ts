@@ -10,18 +10,22 @@ export interface ReconcilerStatus {
   keys: number;
   /** The thing that it owns. */
   kind: string;
-  /** The error of its last reconcile that failed. In mode each, it starts with the host of the controller. */
+  /** The error of its last reconcile that failed. In mode each, it starts with the host. */
   last_error?: string;
   /** When it last reconciled a key. */
   last_run?: string;
   /** The host of the controller that holds the lease, or each. */
   leader?: string;
-  /** leader: only the controller that holds its lease runs it. each: each controller runs it. */
+  /** leader: only the controller that holds its lease runs it. each: each controller, each agent or each NATS server runs it. */
   mode: string;
   /** The reconciler. */
   name: string;
+  /** Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it. */
+  no_pause: boolean;
   /** Whether a person paused it. */
   paused: boolean;
+  /** Where it runs: controller, agent or nats. */
+  process: string;
   /** The keys that wait in its queue. */
   queue: number;
 }

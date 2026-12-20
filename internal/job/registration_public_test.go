@@ -23,7 +23,9 @@ package job_test
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -146,6 +148,39 @@ func (s *RegistrationPublicTestSuite) TestVerifyRegistration() {
 			build: func() (job.AgentRegistration, ed25519.PublicKey) {
 				reg := s.signed(s.base())
 				reg.NATSCertNext = "SHA256:nats-next"
+
+				return reg, s.pub
+			},
+			validateFunc: func(ok bool) { s.False(ok) },
+		},
+		{
+			name: "accepts a registration with loops, after the JSON of the registry",
+			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+				reg := s.base()
+				reg.Loops = []job.Loop{
+					{
+						Name:    "agent-facts",
+						LastRun: time.Now().UTC(),
+						LastErr: "no\nbucket",
+						Retries: 2,
+					},
+				}
+				data, err := json.Marshal(s.signed(reg))
+				s.Require().NoError(err)
+				var read job.AgentRegistration
+				s.Require().NoError(json.Unmarshal(data, &read))
+
+				return read, s.pub
+			},
+			validateFunc: func(ok bool) { s.True(ok) },
+		},
+		{
+			name: "rejects a loop whose error the agent did not sign",
+			build: func() (job.AgentRegistration, ed25519.PublicKey) {
+				reg := s.base()
+				reg.Loops = []job.Loop{{Name: "agent-facts", LastErr: "no bucket", Retries: 2}}
+				reg = s.signed(reg)
+				reg.Loops[0].LastErr = ""
 
 				return reg, s.pub
 			},

@@ -80,7 +80,7 @@ func Start(
 
 // Components makes the NATS server, and its metrics server when the config
 // turns it on. ctx is the command's
-// context: the heartbeat runs until it ends.
+// context: the loops of the server run until it ends.
 func Components(
 	ctx context.Context,
 	d Deps,
@@ -103,12 +103,18 @@ func Components(
 
 	certs := pki.ReadCerts(osfs.NewWithNoIdm(), config.CertSourcesOf(d.Config, "nats"), time.Now())
 	report := cryptoreport.NATS(n.Server, certs)
-	s.StartHeartbeat(ctx, d.Version, d.Config.Agent.ProcessConditions, &report)
+	if err := s.StartLoops(ctx, d.Version, d.Config.Agent.ProcessConditions, &report); err != nil {
+		s.Stop(ctx)
+
+		return command.Running{}, fmt.Errorf("start the NATS server: %w", err)
+	}
 
 	components := []command.Component{s}
 	if ms != nil {
 		ms.SetReadinessFunc(ready)
-		ms.RegisterSubsystems(metrics.Subsystems(server.SubComponents(n.Server)))
+		ms.RegisterSubsystems(metrics.Subsystems(func() map[string]job.SubComponentInfo {
+			return server.SubComponents(n.Server)
+		}))
 		components = append(components, ms)
 	}
 

@@ -46,7 +46,7 @@ type MethodsPublicTestSuite struct {
 }
 
 // startResult is what a row of TestStart checks: the components and the
-// error of Start, the version of the heartbeat, the service of the tracer,
+// error of Start, the version of the loops, the service of the tracer,
 // the spans that reached it, and whether it stopped.
 type startResult struct {
 	// cfg is the config of the row.
@@ -66,8 +66,10 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		metrics        bool
 		badMetricsCert bool
 		// metricsTLS turns on TLS of the metrics server, with no certificate.
-		metricsTLS   bool
-		newErr       error
+		metricsTLS bool
+		newErr     error
+		// loopsErr is the error of the start of the loops of the server.
+		loopsErr     error
 		tracerErr    error
 		validateFunc func(r startResult)
 	}{
@@ -116,6 +118,14 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name:     "when the loops of the server cannot start, it is the error, and the server stops",
+			loopsErr: errors.New("no handler"),
+			validateFunc: func(r startResult) {
+				s.EqualError(r.err, "start the NATS server: no handler")
+				s.True(*r.stopped)
+			},
+		},
+		{
 			name: "when it starts, a span of the server reaches the tracer of osapi-nats, which stops last",
 			validateFunc: func(r startResult) {
 				s.Require().NoError(r.err)
@@ -141,11 +151,18 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			var version string
 			var report *cryptoreport.Report
 			srv := mocks.NewMockServer(gomock.NewController(s.T()))
-			srv.EXPECT().StartHeartbeat(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-				Do(func(_ context.Context, v string, _ config.ProcessConditions, r *cryptoreport.Report) {
+			srv.EXPECT().StartLoops(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(
+					_ context.Context, v string, _ config.ProcessConditions, r *cryptoreport.Report,
+				) error {
 					version, report = v, r
+
+					return tc.loopsErr
 				}).
 				AnyTimes()
+			if tc.loopsErr != nil {
+				srv.EXPECT().Stop(gomock.Any())
+			}
 			cfg := config.Config{}
 			cfg.NATS.Server.Metrics = config.MetricsServer{Enabled: tc.metrics, Host: "127.0.0.1"}
 			if tc.metricsTLS {

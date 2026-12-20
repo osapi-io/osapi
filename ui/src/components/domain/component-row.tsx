@@ -11,6 +11,8 @@ interface ComponentRowProps {
   // https url is a link; another scheme, such as nats://, is text. Both have
   // the link color, so each url on a card looks the same.
   url?: string;
+  // Why the status is error, such as the loop of the controller that failed.
+  error?: string;
   isLast?: boolean;
 }
 
@@ -23,6 +25,7 @@ export function ComponentRow({
   status,
   address,
   url,
+  error,
   isLast,
 }: ComponentRowProps) {
   const statusColor = useStatus();
@@ -47,6 +50,17 @@ export function ComponentRow({
           </Text>
         )}
       </div>
+      {error && (
+        <Text
+          variant="error"
+          truncate
+          as="p"
+          className="mt-0.5 pl-4"
+          title={error}
+        >
+          {error}
+        </Text>
+      )}
       {url && (
         <div className="mt-0.5 flex min-w-0 items-center gap-1 pl-4">
           <Text variant="muted">↳</Text>

@@ -1018,7 +1018,7 @@ func Services() []ServiceSpec {
 		Node: true,
 	}, {
 		Area: "fleet",
-		Doc:  "Show, pause, resume and run the reconcilers of the controller.",
+		Doc:  "Show the background loops of osapi, and pause, resume and run those of the controller.",
 		Methods: []MethodSpec{{
 			Doc:        "List the reconcilers",
 			Examples:   1,
@@ -1028,7 +1028,7 @@ func Services() []ServiceSpec {
 			Result:     "ReconcilerList",
 		}, {
 			Doc:        "Get a reconciler",
-			Examples:   2,
+			Examples:   3,
 			HTTP:       "GET /api/reconciler/{name}",
 			Name:       "Get",
 			Permission: "reconciler:read",

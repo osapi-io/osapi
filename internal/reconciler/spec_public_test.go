@@ -42,6 +42,7 @@ type SpecPublicTestSuite struct {
 // learning commands and the scaffold.
 var notDSL = map[string]bool{
 	"New":                  true,
+	"NewSteps":             true,
 	"Start:Manager":        true,
 	"List:Manager":         true,
 	"Get:Manager":          true,

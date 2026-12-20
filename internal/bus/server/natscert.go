@@ -80,51 +80,56 @@ type CertFollower struct {
 	Audit   audit.Writer
 }
 
+// errCertNotSigned is a record that no controller key that NATS trusts
+// signed.
+var errCertNotSigned = errors.New("the record of the rotation of the NATS certificate is not " +
+	"signed by a controller key that NATS trusts: NATS changes nothing")
+
 // Follow takes the record one time. A record that is not a request or a
-// switch, or that no trusted controller key signed, changes nothing.
+// switch, or that no trusted controller key signed, changes nothing. An error
+// is for the status of nats-follow, which tries again.
 func (f CertFollower) Follow(
 	ctx context.Context,
-) {
-	rec, ok := f.record(ctx)
+) error {
+	rec, ok, err := f.record(ctx)
+	if err != nil {
+		return err
+	}
 	if !ok || (!rec.Requested() && rec.Switch == "") {
-		return
+		return nil
 	}
 	if !rec.SignedWith(f.Verify) {
-		f.Log.Warn("the record of the rotation of the NATS certificate is not signed by a " +
-			"controller key that NATS trusts: NATS changes nothing")
-
-		return
+		return errCertNotSigned
 	}
 	take := f.serve
 	if rec.Requested() {
 		take = f.offer
 	}
 	if err := take(ctx, rec); err != nil {
-		f.Log.Warn("failed to follow the rotation of the NATS certificate",
-			slog.String("error", err.Error()))
+		return fmt.Errorf("follow the rotation of the NATS certificate: %w", err)
 	}
+
+	return nil
 }
 
-// record is the record in the state bucket, and whether it read.
+// record is the record in the state bucket, and false when it has none.
 func (f CertFollower) record(
 	ctx context.Context,
-) (pki.CertRecord, bool) {
+) (pki.CertRecord, bool, error) {
 	var rec pki.CertRecord
 	entry, err := f.KV.KVGet(ctx, f.Bucket, pki.NATSCertStateKey)
 	if errors.Is(err, jetstream.ErrKeyNotFound) {
-		return rec, false
+		return rec, false, nil
 	}
 	if err == nil {
 		err = json.Unmarshal(entry.Value(), &rec)
 	}
 	if err != nil {
-		f.Log.Warn("failed to read the record of the rotation of the NATS certificate",
-			slog.String("error", err.Error()))
-
-		return rec, false
+		return rec, false,
+			fmt.Errorf("read the record of the rotation of the NATS certificate: %w", err)
 	}
 
-	return rec, true
+	return rec, true, nil
 }
 
 // offer answers the request rec. NATS makes a next certificate only when

@@ -18,9 +18,10 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-// Package reconcilers is the endpoint group of the reconcilers of the
-// controller: the status of each one, and its pause, resume and run. The
-// reconcilers themselves are in internal/reconcilers.
+// Package reconcilers is the endpoint group of the reconcilers: the status of
+// each one, of the controller, of the agents and of NATS, and the pause, the
+// resume and the run of those of the controller. The reconcilers themselves are
+// in internal/reconcilers.
 package reconcilers
 
 import (
@@ -35,26 +36,34 @@ import (
 // ErrNotFound is a name that no reconciler has.
 var ErrNotFound = errors.New("reconciler not found")
 
+// ErrNoControl is a control that the reconciler does not have: a pause of one
+// that the process does not work without, or any control of one that an agent or
+// NATS runs.
+var ErrNoControl = errors.New("the reconciler does not have the control")
+
 // Group is the reconciler group's definition.
 var Group = endpoint.Register(endpoint.Define(
-	"reconciler", "The reconcilers of the controller",
+	"reconciler", "The reconcilers of osapi",
 	endpoint.Area(area.Fleet),
 	endpoint.Title("Reconciler API"),
 	endpoint.Tag("reconciler", "Reconciler",
-		"Show, pause, resume and run the reconcilers of the controller."),
+		"Show the background loops of osapi, and pause, resume and run those of the controller."),
 	endpoint.Uses[Deps](),
 	endpoint.Get[ListInput, ListResponse]("list").
 		Handle(List).
 		ID("GetReconcilers").
 		Describe("List the reconcilers").
-		Explain("Returns each reconciler of the controller: what it owns, where it runs, "+
-			"the controller that holds its lease, whether it is paused, its queue and its last error.").
+		Explain("Returns each reconciler: what it owns, the process that runs it, the controller "+
+			"that holds its lease, whether it is paused, its queue and its last error. The loops of "+
+			"an agent come from its registration, when the key of the agent signed it.").
 		Returns("The reconcilers.").
 		Command("List the reconcilers",
-			"A reconciler is a loop of the controller that makes the observed state of\n"+
-				"osapi equal to a desired state. Mode leader runs it only in the controller\n"+
-				"that holds its lease, which Leader names. Mode each runs it in each\n"+
-				"controller.").
+			"A reconciler is a background loop of osapi, such as the heartbeat of each\n"+
+				"agent. Process names where it runs: the controller, an agent or NATS. Mode\n"+
+				"leader runs it only in the controller that holds its lease, which Leader\n"+
+				"names. Mode each runs it in each controller, in each agent or in each NATS\n"+
+				"server. It is the first command for a loop that has an error: Last Error\n"+
+				"starts with the host of the first one that failed.").
 		Example("").
 		Prints(sampleList).
 		Example("--json").
@@ -70,12 +79,14 @@ var Group = endpoint.Register(endpoint.Define(
 			"The results have each key that the reconciler reconciled: done, requeue,\n"+
 				"error, which runs again after a backoff, or ended, which runs again only\n"+
 				"when the key changes. A reconciler in mode each has the status and the\n"+
-				"results of each controller.").
+				"results of each host that runs it.").
 		Example("--name hostname").
 		Prints(sampleDetail).
 		Example("--name hostname --json").
 		Example("--name revocation").
 		Prints(sampleEach).
+		Example("--name nats-heartbeat").
+		Prints(sampleLoop).
 		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
 	endpoint.Post[NameInput, struct{}]("pause").
 		AdminOnly().
@@ -90,10 +101,14 @@ var Group = endpoint.Register(endpoint.Define(
 		Returns("The reconciler is paused.").
 		Command("Pause a reconciler",
 			"Use it to fix a host by hand while the reconciler does not change it back.\n"+
-				"Resume it after.").
+				"Resume it after. A loop that the process does not work without, such as a\n"+
+				"heartbeat, and a loop of an agent or of NATS do not pause.").
 		Example("--name hostname").
 		Check("client reconciler get", "--name hostname", "paused", true).
-		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
+		Errors(
+			endpoint.Invalid(ErrNoControl, "The reconciler does not pause, or an agent or NATS runs it."),
+			endpoint.NotFound(ErrNotFound, "No reconciler with the name."),
+		),
 	endpoint.Post[NameInput, struct{}]("resume").
 		AdminOnly().
 		Fails("a name over 64 characters", NameInput{Name: long}).
@@ -107,7 +122,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("Resume a reconciler", "").
 		Example("--name hostname").
 		Check("client reconciler get", "--name hostname", "paused", false).
-		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
+		Errors(
+			endpoint.Invalid(ErrNoControl, "An agent or NATS runs the reconciler."),
+			endpoint.NotFound(ErrNotFound, "No reconciler with the name."),
+		),
 	endpoint.Post[RunInput, struct{}]("run").
 		AdminOnly().
 		Fails("a name over 64 characters", RunInput{Name: long}).
@@ -127,7 +145,10 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("--name hostname").
 		Example("--name hostname --key agents.web-01").
 		NoCheck("the run puts keys in a queue, and changes nothing that a read shows at once").
-		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
+		Errors(
+			endpoint.Invalid(ErrNoControl, "An agent or NATS runs the reconciler."),
+			endpoint.NotFound(ErrNotFound, "No reconciler with the name."),
+		),
 ))
 
 // long is a name over the 64 characters that a name may have, for the

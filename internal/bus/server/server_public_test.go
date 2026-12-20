@@ -28,7 +28,6 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -63,6 +62,8 @@ import (
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsauth"
+	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/reconcilers/natsfollow"
 )
 
 type ServerPublicTestSuite struct {
@@ -236,6 +237,7 @@ func (s *ServerPublicTestSuite) TearDownSubTest() {
 	server.ResetNatsauthUpdateOperator()
 	server.ResetNatsauthSignUpdate()
 	server.ResetResigned()
+	server.ResetNewManagerFn()
 }
 
 func (s *ServerPublicTestSuite) TestNew() {
@@ -1001,19 +1003,22 @@ func fileText(
 func (s *ServerPublicTestSuite) TestStop() {
 	tests := []struct {
 		name         string
-		heartbeat    bool
+		loops        bool
 		validateFunc func(logs string)
 	}{
 		{
-			name:      "when a heartbeat runs it deregisters before the connection closes",
-			heartbeat: true,
+			name:  "when the loops run it stops them, then deregisters before the connection closes",
+			loops: true,
 			validateFunc: func(logs string) {
-				s.Contains(logs, "component deregistered")
+				before, after, stopped := strings.Cut(logs, "loop stopped")
+				s.True(stopped)
+				s.NotContains(before, "component deregistered")
+				s.Contains(after, "component deregistered")
 				s.NotContains(logs, "failed to deregister component")
 			},
 		},
 		{
-			name: "when no heartbeat runs it stops the server",
+			name: "when no loop runs it stops the server",
 			validateFunc: func(logs string) {
 				s.NotContains(logs, "deregister")
 				s.NotContains(logs, "did not stop before the deadline")
@@ -1028,15 +1033,30 @@ func (s *ServerPublicTestSuite) TestStop() {
 			cfg := serverNATS(s.T())
 			srv, err := server.New(context.Background(), log, cfg, sdkmetric.NewMeterProvider())
 			s.Require().NoError(err)
-			if tt.heartbeat {
-				srv.StartHeartbeat(
+			if tt.loops {
+				// nats-follow logs when the stop ends its ctx.
+				server.SetNewManagerFn(func(
+					cfg reconciler.Config, steps map[*reconciler.Definition]reconciler.Step,
+				) (*reconciler.Manager, error) {
+					steps[natsfollow.Reconciler] = func(ctx context.Context) error {
+						log.Info("loop runs")
+						<-ctx.Done()
+						log.Info("loop stopped")
+
+						return nil
+					}
+
+					return reconciler.NewSteps(cfg, steps)
+				})
+				s.Require().NoError(srv.StartLoops(
 					context.Background(),
 					"v1.2.3-test",
 					config.ProcessConditions{},
 					&cryptoreport.Report{Go: "go1.27.3"},
-				)
+				))
 				s.Eventually(func() bool {
-					return strings.Contains(buf.String(), "registered in component registry")
+					return strings.Contains(buf.String(), "registered in component registry") &&
+						strings.Contains(buf.String(), "loop runs")
 				}, 5*time.Second, 20*time.Millisecond)
 			}
 
@@ -1191,33 +1211,6 @@ func registryKeys(
 		keys, _ := nc.KVKeys(context.Background(), bucket)
 		return keys
 	}
-}
-
-// registryVersion is the version in the registration under key.
-func registryVersion(
-	t *testing.T,
-	cfg config.NATS,
-	key string,
-) string {
-	nc, err := bus.Dial(context.Background(), slog.Default(), &natsclient.Options{
-		URLs: []string{fmt.Sprintf("nats://%s:%d", cfg.Server.Host, cfg.Server.Port)},
-		Auth: natsclient.AuthOptions{AuthType: natsclient.NoAuth},
-		Name: "test",
-	})
-	require.NoError(t, err)
-	defer nc.Close()
-	entry, err := nc.KVGet(
-		context.Background(),
-		bus.RegistryKV(cfg.Server.Namespace, cfg.Registry).Bucket,
-		key,
-	)
-	require.NoError(t, err)
-	var reg struct {
-		Version string `json:"version"`
-	}
-	require.NoError(t, json.Unmarshal(entry.Value(), &reg))
-
-	return reg.Version
 }
 
 // fileNATS is serverNATS with each stream and bucket in file storage, in

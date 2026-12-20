@@ -128,33 +128,36 @@ type Source struct {
 // Status is the status of a reconciler, which the manager keeps in the
 // reconcile bucket.
 type Status struct {
-	Name    string    `json:"name"`
-	Kind    string    `json:"kind"`
-	Process Process   `json:"process"`
-	Mode    Mode      `json:"mode"`
-	Leader  string    `json:"leader"`
-	Paused  bool      `json:"paused"`
+	Name    string  `json:"name"`
+	Kind    string  `json:"kind"`
+	Process Process `json:"process"`
+	Mode    Mode    `json:"mode"`
+	Leader  string  `json:"leader"`
+	Paused  bool    `json:"paused"`
+	// NoPause is a reconciler that refuses a pause.
+	NoPause bool      `json:"no_pause,omitempty"`
 	Queue   int       `json:"queue"`
 	Keys    int       `json:"keys"`
 	LastRun time.Time `json:"last_run,omitzero"`
 	LastErr string    `json:"last_error,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
-	// Controller is the host of the controller that wrote the status.
-	Controller string `json:"controller,omitempty"`
-	// Controllers is the status of each controller that runs a reconciler
-	// in ModeEach, by host. The manager fills it when it reads.
-	Controllers []Status `json:"controllers,omitempty"`
+	// Host is the host of the process whose status this is.
+	Host string `json:"host,omitempty"`
+	// Hosts is the status on each host that runs a reconciler in ModeEach, by
+	// host: of each controller, each agent or each NATS server. The manager
+	// fills it when it reads.
+	Hosts []Status `json:"hosts,omitempty"`
 }
 
 // KeyResult is the result of the last reconcile of one key.
 type KeyResult struct {
 	Key string `json:"key"`
-	// Controller is the host of the controller that ran the reconcile.
-	Controller string    `json:"controller,omitempty"`
-	Outcome    Outcome   `json:"outcome"`
-	Error      string    `json:"error,omitempty"`
-	Retries    int       `json:"retries"`
-	Time       time.Time `json:"time"`
+	// Host is the host of the process that ran the reconcile.
+	Host    string    `json:"host,omitempty"`
+	Outcome Outcome   `json:"outcome"`
+	Error   string    `json:"error,omitempty"`
+	Retries int       `json:"retries"`
+	Time    time.Time `json:"time"`
 }
 
 // KV is the access to NATS that the manager uses. A *natsclient.Client is

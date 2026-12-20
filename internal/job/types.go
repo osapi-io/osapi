@@ -323,6 +323,8 @@ type SubComponentInfo struct {
 	// URL is where a person opens the sub-component, from its url config key.
 	// An agent of an older version sends none.
 	URL string `json:"url,omitempty"`
+	// Error is why the status is error, such as the loop that failed.
+	Error string `json:"error,omitempty"`
 }
 
 // Loop is the state of one background loop of a process, which a reconciler
@@ -339,6 +341,17 @@ type Loop struct {
 	Retries int `json:"retries,omitempty"`
 }
 
+// ProcessLoops are the loops of one agent or of one NATS server, as its
+// registration reports them.
+type ProcessLoops struct {
+	// Process is agent or nats.
+	Process string
+	// Hostname is the host of the process.
+	Hostname string
+	// Loops are its loops, by name.
+	Loops []Loop
+}
+
 // ComponentRegistration represents a non-agent component's heartbeat
 // entry in the KV registry. Used by API server and NATS server.
 type ComponentRegistration struct {
@@ -346,6 +359,10 @@ type ComponentRegistration struct {
 	Type string `json:"type"`
 	// Hostname is the hostname of the component.
 	Hostname string `json:"hostname"`
+	// MachineID is the machine ID of that host, which the cluster group
+	// compares with the host of NATS in the Cluster spec. It is empty for a
+	// controller, and for a host whose machine ID does not read.
+	MachineID string `json:"machine_id,omitempty"`
 	// StartedAt is the timestamp when the component process started.
 	StartedAt time.Time `json:"started_at"`
 	// RegisteredAt is the timestamp of the last heartbeat.
@@ -364,6 +381,9 @@ type ComponentRegistration struct {
 	// NATS is the NATS server that the process is on, a report that the
 	// heartbeat reads again at each write. It is not signed.
 	NATS *natsconn.Connection `json:"nats,omitempty"`
+	// Loops are the state of the loops of the NATS server. It is a report that
+	// nothing signs. The loops of a controller are in the reconcile bucket.
+	Loops []Loop `json:"loops,omitempty"`
 }
 
 // AgentRegistration represents an agent's registration entry in the KV registry.
@@ -425,8 +445,10 @@ type AgentRegistration struct {
 	// NATS is the NATS server that the process is on, a report that the
 	// heartbeat reads again at each write. It is not signed.
 	NATS *natsconn.Connection `json:"nats,omitempty"`
-	// Signature is the agent's Ed25519 signature over the routing fields of
-	// this registration, as RegistrationSigningBytes encodes them. Empty before
+	// Loops are the state of the loops of the agent.
+	Loops []Loop `json:"loops,omitempty"`
+	// Signature is the agent's Ed25519 signature over the routing fields and
+	// the loops of this registration, as RegistrationSigningBytes encodes them. Empty before
 	// the agent loads its keys, and then unverifiable rather than trusted.
 	Signature []byte `json:"signature,omitempty"`
 }

@@ -97,20 +97,22 @@ func provide(
 	return err
 }
 
-// startReconcilers makes the reconcile bucket, gives each reconciler its
-// deps, and starts the manager, which runs the reconcilers until ctx ends.
+// newReconcilers makes the reconcile bucket, gives each reconciler its deps, or
+// its step of steps, and makes the manager, which Start runs.
 // The controller does not start when the bucket does not open: the API's
 // reconciler group reads it. With no store of the Cluster spec, the Cluster
 // reconciler does not run.
-func startReconcilers(
+func newReconcilers(
 	ctx context.Context,
 	log *slog.Logger,
+	host string,
 	conn *jobclient.Connection,
 	namespace string,
 	cfg config.Config,
 	auditLog audit.Writer,
 	enrolled enrollment,
 	clusterStore *clusterspec.Store,
+	steps map[*reconciler.Definition]reconciler.Step,
 ) (*reconciler.Manager, error) {
 	kv := bus.ReconcileKV(namespace, cfg.NATS.Reconcile)
 	if err := conn.NATS.KVCreateOrUpdate(ctx, kv); err != nil {
@@ -147,7 +149,6 @@ func startReconcilers(
 	if clusterStore != nil {
 		spec.Spec = clusterStore
 	}
-	steps := map[*reconciler.Definition]reconciler.Step{}
 	for d, sub := range enrolled.requests {
 		steps[d] = sub.Check
 	}
@@ -164,10 +165,6 @@ func startReconcilers(
 		Steps:         steps,
 	}); err != nil {
 		return nil, err
-	}
-	host, err := hostnameFn()
-	if err != nil {
-		host = "unknown"
 	}
 	buckets := map[reconciler.Bucket]string{
 		reconciler.BucketRegistry:   conn.RegistryBucket,
@@ -188,7 +185,8 @@ func startReconcilers(
 	}
 	defs := slices.DeleteFunc(reconciler.All(),
 		func(d *reconciler.Definition) bool { return off[d] })
-	m, err := newManagerFn(reconciler.Config{
+
+	return newManagerFn(reconciler.Config{
 		Definitions: defs,
 		KV:          conn.NATS,
 		Bucket:      kv.Bucket,
@@ -197,11 +195,6 @@ func startReconcilers(
 		Audit:       auditLog,
 		Log:         log,
 		Host:        host,
+		Loops:       conn.Jobs.ListLoops,
 	})
-	if err != nil {
-		return nil, err
-	}
-	m.Start(ctx)
-
-	return m, nil
 }

@@ -102,7 +102,7 @@ func Components(
 	components := []command.Component{c}
 	if ms != nil {
 		ms.SetReadinessFunc(readiness(c))
-		ms.RegisterSubsystems(metrics.Subsystems(c.SubComponents()))
+		ms.RegisterSubsystems(metrics.Subsystems(c.SubComponents))
 		components = append(components, ms)
 	}
 

@@ -8,6 +8,7 @@ export type SubRow = {
   status: string;
   address?: string;
   url?: string;
+  error?: string;
 };
 
 // subRows are the sub-components of entry, as the API sorts them.
@@ -17,5 +18,6 @@ export function subRows(entry?: ComponentEntry): SubRow[] {
     status: c.status ?? "",
     address: c.address,
     url: c.url,
+    error: c.error,
   }));
 }

@@ -22,10 +22,12 @@ package reconciler_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -624,6 +626,24 @@ func (s *ManagerPublicTestSuite) TestLoops() {
 			},
 		},
 		{
+			name: "when an error is not UTF-8, its loop has an error that JSON does not change",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(context.Context) (reconciler.Result, error) {
+						return reconciler.Result{}, errors.New("lscpu: caf\xe9\xe8")
+					}, reconciler.Every(time.Hour)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				data, err := json.Marshal(got)
+				s.Require().NoError(err)
+				var read []job.Loop
+				s.Require().NoError(json.Unmarshal(data, &read))
+
+				return got[0].LastErr == "lscpu: caf\uFFFD" && read[0].LastErr == got[0].LastErr
+			},
+		},
+		{
 			name: "when a run ends at its deadline, its loop has the deadline",
 			defs: func(chan struct{}) []*reconciler.Definition {
 				return []*reconciler.Definition{
@@ -679,6 +699,70 @@ func (s *ManagerPublicTestSuite) TestLoops() {
 			m := s.local(reconciler.ProcessAgent, tc.defs(release)...)
 
 			s.Eventually(func() bool { return tc.want(m.Loops()) }, wait, 5*time.Millisecond)
+		})
+	}
+}
+
+func (s *ManagerPublicTestSuite) TestNewSteps() {
+	errRan := errors.New("ran")
+	tests := []struct {
+		name  string
+		defs  []*reconciler.Definition
+		steps map[*reconciler.Definition]reconciler.Step
+		// want are the loops of the manager, by name.
+		want    []string
+		wantErr error
+	}{
+		{
+			name: "when the process has steps, each one is a loop, beside the definitions, by name",
+			defs: []*reconciler.Definition{
+				handler(func(context.Context) (reconciler.Result, error) {
+					return reconciler.Result{}, errRan
+				}, reconciler.Once()),
+			},
+			steps: map[*reconciler.Definition]reconciler.Step{
+				reconciler.Define("a", "Does a thing.", reconciler.RunStep, reconciler.InAgent(),
+					reconciler.Each(), reconciler.Once()): func(context.Context) error { return errRan },
+				reconciler.Define("z", "Does a thing.", reconciler.RunStep, reconciler.InAgent(),
+					reconciler.Each(), reconciler.Once()): func(context.Context) error { return errRan },
+			},
+			want: []string{"a", "web", "z"},
+		},
+		{name: "when the process has none, the manager runs none", want: []string{}},
+		{
+			name: "when a reconciler takes no Step, it is ErrDeps",
+			steps: map[*reconciler.Definition]reconciler.Step{
+				define(&s.Suite, "web", &calls{}, reconciler.InAgent()): nil,
+			},
+			wantErr: reconciler.ErrDeps,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m, err := reconciler.NewSteps(reconciler.Config{
+				Process: reconciler.ProcessAgent, Definitions: tc.defs,
+			}, tc.steps)
+
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			m.Start(ctx)
+			s.Eventually(func() bool {
+				names := []string{}
+				for _, l := range m.Loops() {
+					if l.LastErr == errRan.Error() {
+						names = append(names, l.Name)
+					}
+				}
+
+				return slices.Equal(tc.want, names)
+			}, wait, time.Millisecond)
 		})
 	}
 }
@@ -1094,16 +1178,16 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				s.Eventually(func() bool {
 					got, err = m.Get(context.Background(), "web")
 
-					return err == nil && len(got.Status.Controllers) == 2 &&
+					return err == nil && len(got.Status.Hosts) == 2 &&
 						len(got.Results) == 2 &&
 						got.Status.LastErr != ""
 				}, wait, 10*time.Millisecond)
-				s.Equal("controller-01", got.Status.Controllers[0].Controller)
-				s.Equal("controller-02.example.com", got.Status.Controllers[1].Controller)
+				s.Equal("controller-01", got.Status.Hosts[0].Host)
+				s.Equal("controller-02.example.com", got.Status.Hosts[1].Host)
 				s.Equal("controller-02.example.com: no account", got.Status.LastErr)
-				s.Equal("controller-01", got.Results[0].Controller)
+				s.Equal("controller-01", got.Results[0].Host)
 				s.Equal(reconciler.OutcomeDone, got.Results[0].Outcome)
-				s.Equal("controller-02.example.com", got.Results[1].Controller)
+				s.Equal("controller-02.example.com", got.Results[1].Host)
 				s.Equal(reconciler.OutcomeError, got.Results[1].Outcome)
 				keys, err := nc.KVKeys(context.Background(), reconcileBucket, "result.web.>")
 				s.Require().NoError(err)
@@ -1135,12 +1219,12 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				s.Eventually(func() bool {
 					got, err = ahead.Get(context.Background(), "web")
 
-					return err == nil && len(got.Status.Controllers) == 2 &&
+					return err == nil && len(got.Status.Hosts) == 2 &&
 						len(got.Results) == 2 &&
-						got.Status.Controllers[0].LastErr != ""
+						got.Status.Hosts[0].LastErr != ""
 				}, wait, 10*time.Millisecond)
 				s.Equal("ctl-a: boom", got.Status.LastErr)
-				s.Equal("ctl-a", got.Results[0].Controller)
+				s.Equal("ctl-a", got.Results[0].Host)
 				s.Equal(reconciler.OutcomeError, got.Results[0].Outcome)
 			},
 		},

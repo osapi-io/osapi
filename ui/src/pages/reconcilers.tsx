@@ -37,11 +37,15 @@ interface Queued {
   read: unknown;
 }
 
+/** Whether the controller runs it: only such a loop has a Run. */
+const controlled = (r: ReconcilerStatus) => r.process === "controller";
+
 /**
- * Reconcilers lists the reconcilers of the controller with the columns of
- * osapi client reconciler list and the last error, and shows the detail of
- * one under its row. Pause, Resume and Run show only to a role that may
- * call them.
+ * Reconcilers lists the background loops of osapi, of the controller, of the
+ * agents and of NATS, with the columns of osapi client reconciler list, and
+ * shows the detail of one under its row. Pause, Resume and Run show only to a
+ * role that may call them, and only on a loop that has them: an agent and NATS
+ * run theirs with no control, and some loops do not pause.
  */
 export function Reconcilers() {
   const { canCall } = useAuth();
@@ -149,7 +153,7 @@ export function Reconcilers() {
     <ContentArea>
       <PageHeader
         title="Reconcilers"
-        subtitle="The loops of the controller that make the observed state equal the desired state"
+        subtitle="The background loops of the controller, the agents and NATS"
       />
 
       {list.loading && <Spinner />}
@@ -159,7 +163,7 @@ export function Reconcilers() {
       {!list.loading && !list.error && rows.length === 0 && (
         <EmptyState
           icon={<Repeat className="h-8 w-8 text-text-muted" />}
-          message="The controller runs no reconciler."
+          message="No process runs a reconciler."
         />
       )}
 
@@ -176,7 +180,7 @@ export function Reconcilers() {
               ) : detail.data ? (
                 <ReconcilerDetail
                   detail={detail.data}
-                  onRun={canRun ? runKey : undefined}
+                  onRun={canRun && controlled(r) ? runKey : undefined}
                   queued={queuedKeys}
                   busy={busy}
                 />
@@ -192,6 +196,7 @@ export function Reconcilers() {
                 cell: (r) => <Text className="font-semibold">{r.name}</Text>,
               },
               { header: "Kind", cell: (r) => r.kind },
+              { header: "Process", cell: (r) => r.process },
               { header: "Mode", cell: (r) => r.mode },
               { header: "Leader", cell: (r) => r.leader || "none" },
               { header: "Paused", cell: (r) => (r.paused ? "yes" : "no") },
@@ -223,7 +228,7 @@ export function Reconcilers() {
                               }}
                             />
                           )}
-                          {!r.paused && canPause && (
+                          {!r.paused && !r.no_pause && canPause && (
                             <IconButton
                               icon={Pause}
                               title="Pause"
@@ -235,6 +240,7 @@ export function Reconcilers() {
                             />
                           )}
                           {canRun &&
+                            controlled(r) &&
                             (queuedRows.has(r.name) ? (
                               <Text variant="muted">queued</Text>
                             ) : (

@@ -166,6 +166,7 @@ type SubComponentInfo struct {
 	Status  string
 	Address string // Empty means no network endpoint.
 	URL     string // Where a person opens it; empty when not configured.
+	Error   string // Why the status is error, such as the loop that failed.
 }
 
 // Health implementation of the Health APIs operations.
@@ -187,10 +188,6 @@ type Health struct {
 	// lastRegistry is each component of the last read of the registry, by
 	// type.hostname. metricsCacheMu guards it.
 	lastRegistry map[string]bool
-
-	// MetricsRefreshInterval overrides the default metrics cache TTL
-	// for the background refresh goroutine. Zero uses metricsCacheTTL.
-	MetricsRefreshInterval time.Duration
 }
 
 // cachedMetrics holds a snapshot of metrics with a timestamp for TTL.

@@ -72,6 +72,7 @@ export function Dashboard() {
               ...(health.checks ?? []).map((c): SubRow => ({
                 name: `${c.name} (connectivity)`,
                 status: c.status,
+                error: c.error,
               })),
             ],
             nats: subRows(natsEntry),
@@ -197,6 +198,7 @@ export function Dashboard() {
                         status={row.status}
                         address={row.address}
                         url={row.url}
+                        error={row.error}
                         isLast={i === grouped.controller.length - 1}
                       />
                     ))}
@@ -227,6 +229,7 @@ export function Dashboard() {
                           status={row.status}
                           address={row.address}
                           url={row.url}
+                          error={row.error}
                           isLast={i === grouped.nats.length - 1}
                         />
                       ))}

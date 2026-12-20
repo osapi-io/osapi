@@ -56,16 +56,18 @@ func (mr *MockServerMockRecorder) Start() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockServer)(nil).Start))
 }
 
-// StartHeartbeat mocks base method.
-func (m *MockServer) StartHeartbeat(ctx context.Context, version string, conditions config.ProcessConditions, crypto *cryptoreport.Report) {
+// StartLoops mocks base method.
+func (m *MockServer) StartLoops(ctx context.Context, version string, conditions config.ProcessConditions, crypto *cryptoreport.Report) error {
 	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "StartHeartbeat", ctx, version, conditions, crypto)
+	ret := m.ctrl.Call(m, "StartLoops", ctx, version, conditions, crypto)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// StartHeartbeat indicates an expected call of StartHeartbeat.
-func (mr *MockServerMockRecorder) StartHeartbeat(ctx, version, conditions, crypto any) *gomock.Call {
+// StartLoops indicates an expected call of StartLoops.
+func (mr *MockServerMockRecorder) StartLoops(ctx, version, conditions, crypto any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartHeartbeat", reflect.TypeOf((*MockServer)(nil).StartHeartbeat), ctx, version, conditions, crypto)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartLoops", reflect.TypeOf((*MockServer)(nil).StartLoops), ctx, version, conditions, crypto)
 }
 
 // Stop mocks base method.

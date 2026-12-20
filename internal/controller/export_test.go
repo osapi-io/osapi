@@ -176,11 +176,12 @@ func ExportConvertSubComponents(
 	return convertSubComponents(src)
 }
 
-// ExportSubComponents calls subComponents.
+// ExportSubComponents is subComponents with the state of loops.
 func ExportSubComponents(
 	cfg config.Config,
+	loops ...job.Loop,
 ) map[string]job.SubComponentInfo {
-	return subComponents(cfg)
+	return withLoops(subComponents(cfg), loops)
 }
 
 // ExportNotifier calls notifier.

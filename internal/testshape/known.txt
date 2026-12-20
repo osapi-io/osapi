@@ -19,7 +19,6 @@ message internal/audit/actor_public_test.go 3
 message internal/audit/summary_public_test.go 6
 message internal/authtoken/operations_public_test.go 4
 message internal/authtoken/permissions_public_test.go 46
-message internal/bus/server/heartbeat_public_test.go 1
 message internal/config/checks_public_test.go 3
 message internal/config/defaultyaml_public_test.go 2
 message internal/config/doctables_public_test.go 6
@@ -64,7 +63,6 @@ message internal/controller/endpoints/telemetry/methods_public_test.go 2
 message internal/controller/endpoints/telemetry/tree_public_test.go 11
 message internal/controller/enrollment_public_test.go 4
 message internal/controller/handlers_public_test.go 5
-message internal/controller/health/metrics_refresh_public_test.go 1
 message internal/controller/health/status_public_test.go 1
 message internal/controller/heartbeat_public_test.go 4
 message internal/controller/jointoken/jointoken_public_test.go 4
