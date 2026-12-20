@@ -93,17 +93,24 @@ func admission(
 	}
 }
 
-// job is a step that runs a job on host, in the fixture. A job that may
-// not reach host fails, and waits for that when wait is set.
+// job is a step that runs a job on host, in the fixture, and waits up to wait
+// for status. It is the status of host's row, because a host that does not
+// answer is a timeout row and not an error, or "" when the controller must
+// refuse the job.
 func job(
 	name string,
-	fails bool,
+	status string,
 	wait time.Duration,
 ) step {
-	return step{
-		name: name, on: onFixture, fails: fails, wait: wait, pause: time.Second,
+	st := step{
+		name: name, on: onFixture, fails: status == "", wait: wait, pause: time.Second,
 		cli: []string{"client", "node", "hostname", "get", "--target", "{host}", "--json"},
 	}
+	if status != "" {
+		st.checks = []check{{path: "results[0].status", op: "==", want: status}}
+	}
+
+	return st
 }
 
 // joinToken is a step that makes a join token in the fixture, and keeps its
@@ -154,7 +161,7 @@ func joinScenarios() []scenario {
 				},
 			},
 			admission("admitted"),
-			job("a job reaches the joined agent", false, 0),
+			job("a job reaches the joined agent", "ok", 0),
 			{
 				name: "the join is in the audit log", on: onFixture,
 				cli:    []string{"client", "audit", "list", "--limit", "100", "--json"},
@@ -188,7 +195,7 @@ func joinScenarios() []scenario {
 				cli:  []string{"client", "admission", "revoke", "--machine-id", "{mid}"},
 			},
 			admission("revoked"),
-			job("a job does not reach the revoked agent", true, 60*time.Second),
+			job("a job does not reach the revoked agent", "", 60*time.Second),
 			{name: "stop the revoked agent", stop: "agent"},
 			{
 				name: "delete the admission",
@@ -205,7 +212,7 @@ func joinScenarios() []scenario {
 			},
 			{name: "start an agent with no token", start: "pending", keyDir: "{dir:pending}"},
 			admission("pending"),
-			job("a job does not reach a pending agent", true, 0),
+			job("a job does not reach a pending agent", "", 0),
 			{
 				name:    "read the pending agent's fingerprint",
 				on:      onFixture,
@@ -231,7 +238,7 @@ func joinScenarios() []scenario {
 			},
 			admission("admitted"),
 			ready("the admitted agent is Ready"),
-			job("a job reaches the admitted agent", false, 0),
+			job("a job reaches the admitted agent", "ok", 0),
 			{name: "stop the admitted agent", stop: "pending"},
 			{
 				name: "delete the admission again",
@@ -254,7 +261,15 @@ func joinScenarios() []scenario {
 				},
 			},
 			admission("rejected"),
-			job("a job does not reach a rejected agent", true, 0),
+			func() step {
+				// The controller refuses the job, or sends it and gives a
+				// timeout row while its cached list has the admitted agent.
+				st := job("a job does not reach a rejected agent", "", 0)
+				st.fails, st.anyExit = false, true
+				st.checks = []check{{path: "results[0].status", op: "absent", want: "ok"}}
+
+				return st
+			}(),
 			{name: "stop the rejected agent", stop: "rejected"},
 			{
 				name: "the admission changes are in the audit log", on: onFixture,
@@ -302,7 +317,7 @@ func revocationScenarios() []scenario {
 					join:   "{first}",
 				},
 				ready("the agent joins with a NATS user of its own"),
-				job("a job reaches the joined agent", false, 0),
+				job("a job reaches the joined agent", "ok", 0),
 				{
 					// The stale-machine reconciler runs in the leader, and sees
 					// each admitted machine. The fixture has no delete_after, so
@@ -397,7 +412,7 @@ func revocationScenarios() []scenario {
 				ready("the machine joins again with a new NATS user"),
 				// The registry has the old agent's registration until the new
 				// agent's first heartbeat replaces it.
-				job("a job reaches the agent that joined again", false, 60*time.Second),
+				job("a job reaches the agent that joined again", "ok", 60*time.Second),
 				{
 					name: "delete the admission of the joined agent", on: onFixture,
 					cli: []string{"client", "admission", "delete", "--machine-id", "{mid}"},
@@ -1584,14 +1599,14 @@ func jobScenarios() []scenario {
 					cli:  []string{"client", "agent", "drain", "--hostname", "{host}"},
 				},
 				agentState("Cordoned"),
-				job("a job does not reach a drained agent", true, 0),
+				job("a job does not reach a drained agent", "timeout", 0),
 				{
 					name: "undrain the agent",
 					on:   onFixture,
 					cli:  []string{"client", "agent", "undrain", "--hostname", "{host}"},
 				},
 				agentState("Ready"),
-				job("a job reaches the undrained agent", false, 0),
+				job("a job reaches the undrained agent", "ok", 0),
 			},
 		},
 	}
