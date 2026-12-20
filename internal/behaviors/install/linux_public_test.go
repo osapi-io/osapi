@@ -23,12 +23,16 @@ package install_test
 import (
 	"context"
 	"crypto/sha256"
+	"debug/buildinfo"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -142,6 +146,9 @@ type host struct {
 	apparmor string
 	// later is true when the agent of the host runs the method.
 	later bool
+	// buildInfo, when set, replaces the build info of the staged binary, which
+	// is osapi for this host.
+	buildInfo func(io.ReaderAt) (*debug.BuildInfo, error)
 	// guard runs the install through the guard of a step, as the step
 	// install does.
 	guard bool
@@ -454,9 +461,13 @@ func (s *LinuxPublicTestSuite) provider(
 		fs = privileged.Guard(fs, []string{"*"})
 	}
 
+	if h.buildInfo == nil {
+		h.buildInfo = build("github.com/osapi-io/osapi", "linux", runtime.GOARCH)
+	}
+
 	return install.NewLinux(install.Providers{
 		Groups: groups, Users: users, Dirs: dirs, Files: files, Units: units, Sysctls: sysctls,
-		Exec: exec, Later: h.later,
+		Exec: exec, Later: h.later, BuildInfo: h.buildInfo,
 	}, fs, time.Now), got
 }
 
@@ -530,6 +541,20 @@ func (s *LinuxPublicTestSuite) SetupTest() {
 	install.SetExecutable(func() (string, error) { return bin, nil })
 }
 
+// build is a reader of the build info of a binary whose main package is main,
+// for the system os and the CPU arch.
+func build(
+	main string,
+	os string,
+	arch string,
+) func(io.ReaderAt) (*debug.BuildInfo, error) {
+	return func(io.ReaderAt) (*debug.BuildInfo, error) {
+		return &debug.BuildInfo{Path: main, Settings: []debug.BuildSetting{
+			{Key: "GOOS", Value: os}, {Key: "GOARCH", Value: arch},
+		}}, nil
+	}
+}
+
 // SetupSubTest gives each row the read and the binary of SetupTest, which
 // the reset of the row before put back to the real ones.
 func (s *LinuxPublicTestSuite) SetupSubTest() {
@@ -544,7 +569,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	traced := map[string]string{}
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
-	upgraded, kept := memfs.New(), memfs.New()
+	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
 	// big is a binary over the 1 MiB that the guard of a step reads.
 	big := strings.Repeat("a", 1<<20+1)
 	tests := []updateRow{
@@ -960,6 +985,41 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				s.EqualError(err, "the binary of the upgrade has the SHA-256 "+sumOf("other")+
 					", not "+sumOf("osapi 1.1.0"))
 				data, rerr := kept.ReadFile(bin)
+				s.Require().NoError(rerr)
+				s.Equal("osapi", string(data))
+			},
+		},
+		{
+			name: "when the staged file is not a Go binary, it is refused and the binary stays",
+			host: host{
+				files: map[string]string{install.Staged: "text", install.AgentConfig: agentYAML},
+				ping:  "0 10000", fs: text, buildInfo: buildinfo.Read,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("text")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(err, "the binary of the upgrade is not an osapi binary")
+				data, rerr := text.ReadFile(bin)
+				s.Require().NoError(rerr)
+				s.Equal("osapi", string(data))
+			},
+		},
+		{
+			name: "when the staged osapi is for another CPU, it is refused and the binary stays",
+			host: host{
+				files: map[string]string{install.Staged: "other", install.AgentConfig: agentYAML},
+				ping:  "0 10000", fs: other,
+				buildInfo: build("github.com/osapi-io/osapi", "linux", "riscv64"),
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin, SHA256: sumOf("other")},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorContains(
+					err,
+					"the binary of the upgrade is osapi for linux/riscv64, not for linux/"+
+						runtime.GOARCH,
+				)
+				data, rerr := other.ReadFile(bin)
 				s.Require().NoError(rerr)
 				s.Equal("osapi", string(data))
 			},

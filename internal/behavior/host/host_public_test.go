@@ -23,7 +23,10 @@ package host_test
 import (
 	"context"
 	"errors"
+	"io"
 	"runtime"
+	"runtime/debug"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -143,6 +146,41 @@ func (s *HostPublicTestSuite) TestTime() {
 				return
 			}
 			s.Equal(tc.want, tc.h.Time())
+		})
+	}
+}
+
+func (s *HostPublicTestSuite) TestReadBuildInfo() {
+	info := &debug.BuildInfo{Path: "github.com/osapi-io/osapi"}
+	tests := []struct {
+		name    string
+		h       host.Host
+		want    *debug.BuildInfo
+		wantErr string
+	}{
+		{
+			name: "a host with a reader gives its build info",
+			h: host.Host{
+				BuildInfo: func(io.ReaderAt) (*debug.BuildInfo, error) { return info, nil },
+			},
+			want: info,
+		},
+		{
+			name:    "a host with no reader reads the file, which is no Go binary here",
+			wantErr: "unrecognized file format",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			got, err := tc.h.ReadBuildInfo(strings.NewReader("a text of more than 16 bytes"))
+
+			s.Equal(tc.want, got)
+			if tc.wantErr == "" {
+				s.NoError(err)
+			} else {
+				s.ErrorContains(err, tc.wantErr)
+			}
 		})
 	}
 }

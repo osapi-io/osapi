@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,6 +73,13 @@ func (p probe) run(
 		return p.h.Name(), nil
 	case "commands":
 		return fmt.Sprint(p.h.RunsCommands()), nil
+	case "build":
+		info, err := p.h.ReadBuildInfo(strings.NewReader("osapi 1.1.0"))
+		if err != nil {
+			return "", err
+		}
+
+		return info.Path, nil
 	case "shadow":
 		//nolint:errcheck // the read is what the row checks, not its result
 		_, _ = p.h.FS.ReadFile("/etc/shadow")
@@ -131,6 +139,11 @@ func (s *FakeHostPublicTestSuite) TestFakeHost() {
 		declared []string
 		wantErr  string
 	}{
+		{
+			name: "a file of the host has the build info of osapi",
+			in:   probeIn{Op: "build"},
+			want: "github.com/osapi-io/osapi",
+		},
 		{
 			name: "when a method asks, the fake host runs a caller's command",
 			in:   probeIn{Op: "commands"},

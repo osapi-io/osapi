@@ -62,7 +62,7 @@ export interface InstallUpdateRequest {
      */
   nats_url?: string;
   /**
-     * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first
+     * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first. It is an osapi binary for Linux and for the CPU of each host of the target.
      * @minLength 1
      * @maxLength 255
      */

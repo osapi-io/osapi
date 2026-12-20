@@ -255,6 +255,8 @@ func init() {
 	// free_hostname passes until RegisterHostnameValidator gives it the names
 	// of the admitted machines.
 	register(instance.RegisterValidationCtx(tagFreeHostname, freeHostname))
+	// The rules of lookup.go pass until the controller gives them a lookup.
+	register(instance.RegisterValidationCtx(RuleInstallObject, lookedUp))
 
 	// one_host passes until RegisterOneHostValidator gives it the agents.
 	register(instance.RegisterValidationCtx(tagOneHost, oneHost))
@@ -492,6 +494,8 @@ func init() {
 			"and each unit of systemd that starts with osapi-."))
 	rule.Register(tagHasInstall, rule.Describe(
 		"A list that is not empty has install, so that the host takes the next update."))
+	rule.RegisterLookup(RuleInstallObject, rule.Describe(
+		"It is an osapi binary for Linux and for the CPU of each host of the target."))
 	rule.Register("port_mapping", rule.All(
 		rule.Pattern(portMappingPattern.String()),
 		rule.Describe("Each port is from 1 to 65535."),
@@ -678,12 +682,9 @@ var customHints = map[string]func(ctx context.Context, fe validator.FieldError) 
 				"not starting or ending with a dash",
 			fe.Value())
 	},
-	tagFreeHostname: func(ctx context.Context, _ validator.FieldError) string {
-		return refusalOf(ctx)
-	},
-	tagOneHost: func(ctx context.Context, _ validator.FieldError) string {
-		return refusalOf(ctx)
-	},
+	tagFreeHostname:   refusalHint,
+	tagOneHost:        refusalHint,
+	RuleInstallObject: refusalHint,
 	tagNotOsapiPath: func(_ context.Context, fe validator.FieldError) string {
 		return fmt.Sprintf(
 			"%q is a path of osapi, which osapi install and the service behavior change",
@@ -756,9 +757,27 @@ func Struct(
 	ctx context.Context,
 	v any,
 ) (string, bool) {
-	ctx = withRefusal(ctx)
+	ctx, _ = withRefusals(ctx)
 
 	return result(ctx, reflect.TypeOf(v), instance.StructCtx(ctx, v))
+}
+
+// Check is Struct for a caller that can try again: its error is ErrUnread when
+// the controller could not read what a rule of v needs.
+func Check(
+	ctx context.Context,
+	v any,
+) error {
+	ctx, refused := withRefusals(ctx)
+	msg, ok := result(ctx, reflect.TypeOf(v), instance.StructCtx(ctx, v))
+	switch {
+	case ok:
+		return nil
+	case refused.unread:
+		return fmt.Errorf("%w: %s", ErrUnread, msg)
+	}
+
+	return errors.New(msg)
 }
 
 // Var validates a single variable against a tag string and returns the error

@@ -312,6 +312,12 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "target=_all",
 		},
 		{
+			name:  "when validate.install_object has a target it shows it",
+			span:  "validate.install_object",
+			attrs: map[string]string{"osapi.target": "_all"},
+			want:  "target=_all",
+		},
+		{
 			name:  "when job.process has a job ID it does not show it",
 			span:  "job.process",
 			attrs: map[string]string{"job.id": "0162195c"},

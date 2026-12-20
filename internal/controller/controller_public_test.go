@@ -79,6 +79,7 @@ func (s *ControllerPublicTestSuite) TearDownSubTest() {
 	controller.ResetReconcilerFns()
 	validation.RegisterHostnameValidator(nil)
 	validation.RegisterOneHostValidator(nil)
+	validation.RegisterLookup(validation.RuleInstallObject, nil)
 }
 
 func TestControllerPublicTestSuite(t *testing.T) {

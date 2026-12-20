@@ -369,6 +369,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHost,
+			Name: "h.BuildInfo func(io.ReaderAt) (*debug.BuildInfo, error), h.ReadBuildInfo(io.ReaderAt) (*debug.BuildInfo, error)",
+			Does: "The build info of a Go binary: its main package, its system and its CPU. ReadBuildInfo reads it. The tests give the build info of osapi for Linux and for the CPU of the test, for each file.",
+			When: "Before a provider installs a binary of osapi.",
+		},
+		{
+			Kind: KindHost,
 			Name: "h.Resolver source.Resolver, h.Logger *slog.Logger",
 			Does: "The name resolver that gohai uses, such as for the canonical FQDN, and the logger of the agent. The tests give a resolver that answers without the network, and a logger that discards.",
 			When: "The resolver goes to gohai through h.Sources(). Log with h.Logger only what a span does not carry.",

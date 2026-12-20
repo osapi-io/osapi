@@ -118,7 +118,8 @@ type InstallUpdateInput struct {
 	NATSURL string `json:"nats_url,omitempty"`
 
 	// The object of the new osapi binary, from osapi client file upload, which the
-	// install copies to binary first.
+	// install copies to binary first. It is an osapi binary for Linux and for the
+	// CPU of each host of the target.
 	Object string `json:"object,omitempty"`
 
 	// The behaviors of the enabled list of the root broker, with install; the list
@@ -193,9 +194,11 @@ type InstallUpdateInput struct {
 // empty has install: without it, the host takes no later update. With object
 // and sha256, it first copies a new binary from the object store to binary:
 // the agent writes the object in its state directory, and the step checks its
-// SHA-256 as root and copies the bytes that it checked. When the agent of the
-// host runs the update, the step restarts the agent five seconds later, so the
-// agent writes the result of its job first.
+// SHA-256 as root, and that it is osapi for the CPU of the host, and copies
+// the bytes that it checked. The controller refuses an object that is not
+// osapi for each host of the target before it sends the job. When the agent of
+// the host runs the update, the step restarts the agent five seconds later, so
+// the agent writes the result of its job first.
 //
 // It sends PUT /api/node/{hostname}/install, and needs the permission
 // install:write.

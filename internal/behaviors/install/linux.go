@@ -33,6 +33,8 @@ import (
 	"maps"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -129,6 +131,8 @@ type linux struct {
 	exec    host.Exec
 	fs      avfs.VFS
 	now     func() time.Time
+	// buildInfo reads the build info of the binary of an upgrade.
+	buildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 	// later is true when the agent of the host runs the install or the
 	// uninstall: the agent restarts, or goes away, after agentDelay, not at
 	// once.
@@ -150,6 +154,8 @@ func chainOf(
 		exec:    h.Exec,
 		fs:      h.FS,
 		now:     h.Time,
+
+		buildInfo: h.ReadBuildInfo,
 	}
 }
 
@@ -458,8 +464,9 @@ func sumOf(
 }
 
 // upgrade copies the binary at Staged to in.Binary when its SHA-256 is
-// in.SHA256. It reads the file one time and checks and copies the same
-// bytes, so the agent that wrote it cannot change it after the check.
+// in.SHA256 and it is osapi for the CPU of this host. It reads the file one
+// time and checks and copies the same bytes, so the agent that wrote it cannot
+// change it after the check.
 func (r *run) upgrade(
 	ctx context.Context,
 	in UpdateInput,
@@ -470,6 +477,9 @@ func (r *run) upgrade(
 	}
 	if got := sumOf(data); got != in.SHA256 {
 		return fmt.Errorf("the binary of the upgrade has the SHA-256 %s, not %s", got, in.SHA256)
+	}
+	if why := BuildOf(r.l.buildInfo, data).Refusal(runtime.GOARCH); why != "" {
+		return fmt.Errorf("%w: the binary of the upgrade %s", behavior.ErrInvalid, why)
 	}
 	cur, err := r.l.binarySum(in.Binary)
 	changed := err != nil || cur != in.SHA256
