@@ -316,11 +316,11 @@ func Value(
 	}
 
 	switch k.Type {
-	case "int":
+	case kindInt:
 		return cast.ToInt64(raw)
-	case "float":
+	case kindFloat:
 		return cast.ToFloat64(raw)
-	case "bool":
+	case kindBool:
 		return cast.ToBool(raw)
 	default:
 		return raw

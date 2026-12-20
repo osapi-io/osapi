@@ -71,11 +71,11 @@ func (k Key) FromText(
 	text string,
 ) (any, error) {
 	switch k.Type {
-	case "bool":
+	case kindBool:
 		return cast.ToBoolE(text)
-	case "int":
+	case kindInt:
 		return cast.ToIntE(text)
-	case "float":
+	case kindFloat:
 		return cast.ToFloat64E(text)
 	}
 
@@ -261,9 +261,9 @@ func typeName(
 	case reflect.Map:
 		return "map"
 	case reflect.Int, reflect.Int64:
-		return "int"
+		return kindInt
 	case reflect.Float64:
-		return "float"
+		return kindFloat
 	default:
 		return t.Kind().String()
 	}

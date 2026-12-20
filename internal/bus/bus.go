@@ -38,6 +38,12 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 )
 
+// The types of the auth of a NATS connection, as the config names them.
+const (
+	authUserPass = "user_pass"
+	authNKey     = "nkey"
+)
+
 // hostFS is the filesystem of the host, which the package reads and
 // writes.
 var hostFS avfs.VFS = osfs.NewWithNoIdm()
@@ -92,13 +98,13 @@ func AuthOptions(
 	auth config.NATSAuth,
 ) natsclient.AuthOptions {
 	switch auth.Type {
-	case "user_pass":
+	case authUserPass:
 		return natsclient.AuthOptions{
 			AuthType: natsclient.UserPassAuth,
 			Username: auth.Username,
 			Password: auth.Password,
 		}
-	case "nkey":
+	case authNKey:
 		return natsclient.AuthOptions{
 			AuthType: natsclient.NKeyAuth,
 			NKeyFile: auth.NKeyFile,
@@ -185,7 +191,7 @@ func ServerOptions(
 	opts.TLSConfig = tlsConfig
 
 	switch serverAuth.Type {
-	case "user_pass":
+	case authUserPass:
 		users := make([]*natsserver.User, 0, len(serverAuth.Users))
 		for _, u := range serverAuth.Users {
 			users = append(users, &natsserver.User{
@@ -194,7 +200,7 @@ func ServerOptions(
 			})
 		}
 		opts.Users = users
-	case "nkey":
+	case authNKey:
 		nkeys := make([]*natsserver.NkeyUser, 0, len(serverAuth.NKeys))
 		for _, nk := range serverAuth.NKeys {
 			nkeys = append(nkeys, &natsserver.NkeyUser{Nkey: nk})
@@ -263,7 +269,7 @@ func ServerClientAuth(
 	serverAuth config.NATSServerAuth,
 ) natsclient.AuthOptions {
 	switch serverAuth.Type {
-	case "user_pass":
+	case authUserPass:
 		if len(serverAuth.Users) > 0 {
 			return natsclient.AuthOptions{
 				AuthType: natsclient.UserPassAuth,
@@ -271,7 +277,7 @@ func ServerClientAuth(
 				Password: serverAuth.Users[0].Password,
 			}
 		}
-	case "nkey":
+	case authNKey:
 		return natsclient.AuthOptions{
 			AuthType: natsclient.NKeyAuth,
 			NKeyFile: serverAuth.NKeyFile,
