@@ -140,6 +140,8 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					Privileged: []string{"package", "install"},
 					Managed:    true,
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
+					Object:     "osapi-0.3.0-linux-amd64",
+					SHA256:     "a1",
 				}).Return(nil)
 			},
 			validateFunc: func(res reconciler.Result, err error) {
@@ -361,7 +363,9 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 		want  install.UpdateInput
 	}{
 		{
-			name:  "when the host has the controller, the input has each component and the URL",
+			// The agent reports the version of the spec, but an earlier job can
+			// still put an older binary on the host.
+			name:  "when the host has the controller, the input has each component, the URL and the binary",
 			host:  spec.Hosts[0],
 			agent: job.AgentInfo{AgentVersion: "0.3.0", Architecture: "aarch64"},
 			want: install.UpdateInput{
@@ -373,10 +377,12 @@ func (s *ReconcilePublicTestSuite) TestInput() {
 				NATSKeys:       map[string]string{"nats.server.port": "4222"},
 				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
 				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
+				Object:         "osapi-0.3.0-linux-arm64",
+				SHA256:         "b2",
 			},
 		},
 		{
-			name:  "when the agent reports another version, the input has the binary of its platform",
+			name:  "when the agent is arm64 as uname names it, the binary is linux/arm64",
 			host:  spec.Hosts[1],
 			agent: job.AgentInfo{AgentVersion: "0.2.9", Architecture: "aarch64"},
 			want: install.UpdateInput{

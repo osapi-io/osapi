@@ -425,6 +425,67 @@ func (s *StepsTestSuite) TestServedInstall() {
 			},
 		},
 		{
+			name: "when the host has the binary already, the agent gets no object",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				return mocks.NewMockObjects(ctrl)
+			},
+			fs: func() avfs.VFS {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+				s.Require().NoError(avfs.WriteFile(fs, in.Binary, []byte("osapi 1.1.0"), 0o755))
+
+				return fs
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Empty(got.SHA256)
+			},
+		},
+		{
+			name: "when the host has another binary, the step gets the SHA-256 of the object",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				o := mocks.NewMockObjects(ctrl)
+				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
+					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
+
+				return o
+			},
+			fs: func() avfs.VFS {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+				s.Require().NoError(avfs.WriteFile(fs, in.Binary, []byte("osapi 1.0.0"), 0o755))
+
+				return fs
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Equal(in.SHA256, got.SHA256)
+			},
+		},
+		{
+			name: "when the binary of the host cannot be read, the step gets the SHA-256 of the object",
+			objects: func(ctrl *gomock.Controller) host.Objects {
+				o := mocks.NewMockObjects(ctrl)
+				o.EXPECT().Object(gomock.Any(), "osapi-1.1.0").
+					Return([]byte("osapi 1.1.0"), types.ContentRaw, nil)
+
+				return o
+			},
+			fs: func() avfs.VFS {
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(in.Binary, 0o755))
+
+				return fs
+			},
+			in: in,
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.Require().NoError(err)
+				s.Equal(in.SHA256, got.SHA256)
+			},
+		},
+		{
 			name: "when the host has no object store, it is the error",
 			in:   in,
 			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
