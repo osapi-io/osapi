@@ -139,6 +139,10 @@ type ServerPublicTestSuite struct {
 	suite.Suite
 }
 
+func (s *ServerPublicTestSuite) TearDownSubTest() {
+	server.ResetMaxFormBody()
+}
+
 // serve mounts the group's routes on a new echo with d, and runs one
 // request.
 func (s *ServerPublicTestSuite) serve(

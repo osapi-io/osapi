@@ -77,15 +77,18 @@ func Query[T any](
 	return "", true
 }
 
+// maxBody is the most bytes of a JSON body that a route reads.
+const maxBody = 4 << 20
+
 // Body decodes the JSON body into in. An empty body leaves in as it is, for
 // Valid to report what is missing.
 func Body(
 	c *echo.Context,
 	in any,
 ) (string, bool) {
-	body, err := io.ReadAll(c.Request().Body)
+	body, err := io.ReadAll(http.MaxBytesReader(c.Response(), c.Request().Body, maxBody))
 	if err != nil {
-		return "read body: " + err.Error(), false
+		return unread("read body", err), false
 	}
 	if len(body) == 0 {
 		return "", true
@@ -95,6 +98,20 @@ func Body(
 	}
 
 	return "", true
+}
+
+// unread is why a body was not read: the limit when the body is larger, and
+// what with the error otherwise.
+func unread(
+	what string,
+	err error,
+) string {
+	var large *http.MaxBytesError
+	if errors.As(err, &large) {
+		return fmt.Sprintf("the body is larger than %d bytes", large.Limit)
+	}
+
+	return what + ": " + err.Error()
 }
 
 // text sets *field from value, as set does.
@@ -209,6 +226,10 @@ func patternsOf(
 // the rest goes to temporary files.
 const maxForm = 32 << 20
 
+// maxFormBody is the most bytes of a multipart form that a route reads. A
+// test sets a smaller one.
+var maxFormBody int64 = 1 << 30
+
 // Form reads the fields of in that are tagged in:"form" from a
 // multipart/form-data body: a []byte from the file of that name, and each
 // other field from its value, as set reads it.
@@ -217,8 +238,9 @@ func Form(
 	in any,
 ) (string, bool) {
 	req := c.Request()
+	req.Body = http.MaxBytesReader(c.Response(), req.Body, maxFormBody)
 	if err := req.ParseMultipartForm(maxForm); err != nil {
-		return fmt.Sprintf("the body is not a multipart form: %s", err), false
+		return unread("the body is not a multipart form", err), false
 	}
 
 	v := reflect.ValueOf(in).Elem()
