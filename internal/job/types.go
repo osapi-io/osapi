@@ -359,9 +359,10 @@ type ComponentRegistration struct {
 	Type string `json:"type"`
 	// Hostname is the hostname of the component.
 	Hostname string `json:"hostname"`
-	// MachineID is the machine ID of that host, which the cluster group
-	// compares with the host of NATS in the Cluster spec. It is empty for a
-	// controller, and for a host whose machine ID does not read.
+	// MachineID is the machine ID of that host, which stays the same when the
+	// host gets a new name. The cluster group compares it with the host of
+	// NATS in the Cluster spec. It is empty for a host whose machine ID does
+	// not read.
 	MachineID string `json:"machine_id,omitempty"`
 	// StartedAt is the timestamp when the component process started.
 	StartedAt time.Time `json:"started_at"`

@@ -8,7 +8,7 @@ import type { Part } from './part';
 
 export interface InstallDeleteRequest {
   /**
-     * The components to remove: nats, controller and agent
+     * The components to remove: nats, controller and agent. It has no nats and no controller that runs now on a host of the target.
      * @minItems 1
      */
   components: Part[];

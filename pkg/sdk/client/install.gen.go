@@ -213,7 +213,8 @@ func (s *InstallService) Update(
 // InstallDeleteInput is the input of InstallService.Delete. A field of the
 // path goes in the path, and each other field in the body.
 type InstallDeleteInput struct {
-	// The components to remove: nats, controller and agent.
+	// The components to remove: nats, controller and agent. It has no nats and no
+	// controller that runs now on a host of the target.
 	Components []Part `json:"components"`
 
 	// Also remove the config files and the state directories.
@@ -232,7 +233,9 @@ type InstallDeleteInput struct {
 // run it. Thus the step starts a timer of systemd, and its result has one
 // step, the delete of the service agent. Five seconds later the timer removes
 // each component that the request names. The log of the unit osapi-uninstall
-// has each step: journalctl -u osapi-uninstall.
+// has each step: journalctl -u osapi-uninstall. The controller refuses to
+// remove nats or a controller that runs on a host of the target, because the
+// request needs them: run sudo osapi uninstall on that host.
 //
 // It sends DELETE /api/node/{hostname}/install, and needs the permission
 // install:write.

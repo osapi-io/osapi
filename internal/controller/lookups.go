@@ -44,7 +44,8 @@ import (
 var readBuildInfo = buildinfo.Read
 
 // lookups checks the input of a request against what the controller knows: the
-// objects of the Object Store, and the agents of the registry.
+// objects of the Object Store, and the components and the agents of the
+// registry.
 type lookups struct {
 	jobs   jobclient.JobClient
 	nc     fileBuckets
@@ -68,6 +69,7 @@ func registerLookups(
 	bucket string,
 ) {
 	l := &lookups{jobs: jobs, nc: nc, bucket: bucket, builds: map[string]install.Build{}}
+	registerLookup(log, validation.RuleIdleComponents, l.idleComponents)
 	if bucket != "" {
 		registerLookup(log, validation.RuleInstallObject, l.installObject)
 	}
@@ -120,6 +122,42 @@ func (l *lookups) installObject(
 	for _, h := range hosts {
 		if why := build.Refusal(h.Architecture); why != "" {
 			return fmt.Sprintf("the object %s %s, the platform of %s", name, why, h.Hostname), nil
+		}
+	}
+
+	return "", nil
+}
+
+// idleComponents says which component of fl runs on a host that target names:
+// NATS or a controller, which the request and its job need. The registry keeps
+// the registration of a component only while the component runs.
+func (l *lookups) idleComponents(
+	ctx context.Context,
+	target string,
+	fl validator.FieldLevel,
+) (string, error) {
+	parts, _ := fl.Field().Interface().([]install.Part)
+	if !slices.Contains(parts, install.NATS) && !slices.Contains(parts, install.Controller) {
+		return "", nil
+	}
+	running, err := l.jobs.ListComponents(ctx)
+	if err != nil {
+		return "", err
+	}
+	hosts, err := l.installHosts(ctx, target)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range running {
+		if !slices.Contains(parts, install.Part(c.Type)) {
+			continue
+		}
+		for _, h := range hosts {
+			// A component whose machine ID does not read registers with none.
+			if c.MachineID == h.MachineID || c.MachineID == "" && c.Hostname == h.Hostname {
+				return fmt.Sprintf("%s runs on %s, and this request needs it: run "+
+					"sudo osapi uninstall on that host", c.Type, h.Hostname), nil
+			}
 		}
 	}
 

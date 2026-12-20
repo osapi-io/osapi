@@ -31,6 +31,7 @@ import (
 
 	"github.com/avfs/avfs/vfs/osfs"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/heartbeat"
@@ -55,6 +56,9 @@ const unknownHost = "unknown"
 // hostnameFn returns the name of the host (injectable for testing).
 var hostnameFn = os.Hostname
 
+// identityFn reads the machine ID of the host (injectable for testing).
+var identityFn = identity.GetIdentity
+
 // heartbeatHost is the name of the host that the controller registers
 // under: unknown when the host has no name.
 func heartbeatHost(
@@ -75,7 +79,8 @@ func heartbeatHost(
 
 // newHeartbeat is the writer of the registration of the controller on hostname
 // to registryBucket, with the state of its parts that subs gives. The
-// controller-heartbeat reconciler calls its Write.
+// controller-heartbeat reconciler calls its Write. A host whose machine ID does
+// not read registers with none.
 func newHeartbeat(
 	log *slog.Logger,
 	hostname string,
@@ -85,10 +90,19 @@ func newHeartbeat(
 	subs func() map[string]job.SubComponentInfo,
 	cfg config.Config,
 ) *heartbeat.Heartbeat {
+	machineID := ""
+	if id, err := identityFn(osfs.NewWithNoIdm(), ""); err == nil {
+		machineID = id.MachineID
+	} else {
+		log.Warn("the registration of the controller has no machine ID",
+			slog.String("error", err.Error()))
+	}
+
 	return heartbeat.New(log, heartbeat.Options{
 		KV:             registry,
 		RegistryBucket: registryBucket,
 		Hostname:       hostname,
+		MachineID:      machineID,
 		Version:        version,
 		Component:      componentController,
 		Process:        process.New(),

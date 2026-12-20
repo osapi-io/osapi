@@ -11,7 +11,9 @@ the host runs the delete and the components name agent, the delete stops the
 agent and the root broker that run it. Thus the step starts a timer of systemd,
 and its result has one step, the delete of the service agent. Five seconds later
 the timer removes each component that the request names. The log of the unit
-osapi-uninstall has each step: journalctl -u osapi-uninstall.
+osapi-uninstall has each step: journalctl -u osapi-uninstall. The controller
+refuses to remove nats or a controller that runs on a host of the target,
+because the request needs them: run sudo osapi uninstall on that host.
 
 ```bash
 osapi client node install delete [flags]

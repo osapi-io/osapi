@@ -32,9 +32,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
@@ -75,6 +77,7 @@ func TestHeartbeatPublicTestSuite(t *testing.T) {
 
 func (s *HeartbeatPublicTestSuite) TearDownSubTest() {
 	controller.ResetHostnameFn()
+	controller.ResetIdentityFn()
 	controller.ResetReconcilerFns()
 }
 
@@ -82,25 +85,42 @@ func (s *HeartbeatPublicTestSuite) TearDownSubTest() {
 // writes the registration.
 func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 	tests := []struct {
-		name     string
-		hostname func() (string, error)
-		wantKey  string
+		name        string
+		hostname    func() (string, error)
+		identityErr error
+		wantKey     string
+		wantMachine string
 	}{
 		{
-			name:     "when the host has a name, the controller registers under it",
-			hostname: func() (string, error) { return "hub-01", nil },
-			wantKey:  "controller.hub_01",
+			name:        "when the host has a name, the controller registers under it",
+			hostname:    func() (string, error) { return "hub-01", nil },
+			wantKey:     "controller.hub_01",
+			wantMachine: "d530664edc1c431eb5ef1e9dfd6617a5",
 		},
 		{
-			name:     "when the hostname fails, the controller registers as unknown",
-			hostname: func() (string, error) { return "", errors.New("no hostname") },
-			wantKey:  "controller.unknown",
+			name:        "when the hostname fails, the controller registers as unknown",
+			hostname:    func() (string, error) { return "", errors.New("no hostname") },
+			wantKey:     "controller.unknown",
+			wantMachine: "d530664edc1c431eb5ef1e9dfd6617a5",
+		},
+		{
+			name:        "when the machine ID does not read, the controller registers with none",
+			hostname:    func() (string, error) { return "hub-01", nil },
+			identityErr: errors.New("no machine ID"),
+			wantKey:     "controller.hub_01",
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			controller.SetHostnameFn(tc.hostname)
+			controller.SetIdentityFn(func(avfs.VFS, string) (*identity.Identity, error) {
+				if tc.identityErr != nil {
+					return nil, tc.identityErr
+				}
+
+				return &identity.Identity{MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"}, nil
+			})
 			cfg := startServer(s.T())
 			nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
 			s.Require().NoError(err)
@@ -146,6 +166,7 @@ func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
 			// The registration has the build version that WithVersion gave, the
 			// crypto of the process and the state of the loops.
 			s.Equal("v1.2.3-test", reg.Version)
+			s.Equal(tc.wantMachine, reg.MachineID)
 			s.Require().NotNil(reg.Crypto)
 			s.NotEmpty(reg.Crypto.Go)
 			s.Equal("API tokens", reg.Crypto.Algorithms[0].Name)
