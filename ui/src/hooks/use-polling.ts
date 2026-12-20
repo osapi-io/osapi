@@ -85,7 +85,7 @@ export function usePolling<T>(
       if (id) clearInterval(id);
     };
     // deps is the caller's list, as for useEffect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, intervalMs, run, ...deps]);
 
   // Loading until the first answer, as a page shows a spinner only before it

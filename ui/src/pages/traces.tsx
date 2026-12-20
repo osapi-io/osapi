@@ -135,7 +135,7 @@ export function Traces() {
               onSubmit={(e) => {
                 e.preventDefault();
                 const next = input.trim().toLowerCase();
-                if (next) navigate(`/admin/traces/${next}`);
+                if (next) void navigate(`/admin/traces/${next}`);
               }}
             >
               <div className="w-96">

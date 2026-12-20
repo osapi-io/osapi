@@ -44,7 +44,7 @@ describe("a method's request", () => {
     });
     expect(url).toBe("/api/node/web-01/dns/@fact.interface.primary");
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(JSON.parse(init.body as string)).toEqual({
       servers: ["1.1.1.1", "8.8.8.8"],
     });
   });

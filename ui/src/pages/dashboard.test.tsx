@@ -26,11 +26,11 @@ let health: StatusResponse = {
   ],
 };
 
-mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
-mock.module("@/hooks/use-health", () => ({
+void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
+void mock.module("@/hooks/use-health", () => ({
   useHealth: () => ({ data: health, error: null, loading: false }),
 }));
-mock.module("@/hooks/use-agents", () => ({
+void mock.module("@/hooks/use-agents", () => ({
   useAgents: () => ({
     agents: [],
     error: null,
@@ -38,13 +38,13 @@ mock.module("@/hooks/use-agents", () => ({
     refresh: () => {},
   }),
 }));
-mock.module("@/hooks/use-certs", () => ({
+void mock.module("@/hooks/use-certs", () => ({
   useCerts: () => ({ certs: [], error: null }),
 }));
-mock.module("@/hooks/use-tls", () => ({
+void mock.module("@/hooks/use-tls", () => ({
   useTLS: () => ({ sections: [], find: () => undefined, error: null }),
 }));
-mock.module("@/hooks/use-pending", () => ({
+void mock.module("@/hooks/use-pending", () => ({
   usePending: () => ({ rows: [], find: () => [], error: null }),
 }));
 
