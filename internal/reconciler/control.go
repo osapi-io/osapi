@@ -244,33 +244,49 @@ func (m *Manager) Get(
 	if err != nil {
 		return Details{}, err
 	}
-	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, keyResult+d.Name+".>")
-	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
-		return Details{}, fmt.Errorf("list the results of %s: %w", name, err)
+	results, err := m.results(ctx, keyResult+d.Name+".>")
+	if err != nil {
+		return Details{}, err
 	}
 	live := map[string]bool{}
 	for _, c := range st.Hosts {
 		live[c.Host] = true
 	}
 	out := Details{Status: st, Results: []KeyResult{}}
-	for _, k := range keys {
-		entry, err := m.cfg.KV.KVGet(ctx, m.cfg.Bucket, k)
-		if errors.Is(err, jetstream.ErrKeyNotFound) {
-			continue
+	for _, res := range results {
+		if d.Mode != ModeEach || live[res.Host] {
+			out.Results = append(out.Results, res)
 		}
-		if err != nil {
-			return Details{}, fmt.Errorf("read the result %s: %w", k, err)
-		}
-		var res KeyResult
-		if json.Unmarshal(entry.Value(), &res) != nil ||
-			d.Mode == ModeEach && !live[res.Host] {
-			continue
-		}
-		out.Results = append(out.Results, res)
 	}
 	slices.SortFunc(out.Results, func(a, b KeyResult) int {
 		return cmp.Or(strings.Compare(a.Key, b.Key), strings.Compare(a.Host, b.Host))
 	})
+
+	return out, nil
+}
+
+// results are the stored results whose keys match filter. A result that does
+// not parse is left out.
+func (m *Manager) results(
+	ctx context.Context,
+	filter string,
+) ([]KeyResult, error) {
+	keys, err := m.cfg.KV.KVKeys(ctx, m.cfg.Bucket, filter)
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		return nil, fmt.Errorf("list the results %s: %w", filter, err)
+	}
+	var out []KeyResult
+	for _, k := range keys {
+		entry, err := m.read(ctx, k)
+		if err != nil {
+			return nil, err
+		}
+		var res KeyResult
+		if entry == nil || json.Unmarshal(entry.Value(), &res) != nil {
+			continue
+		}
+		out = append(out, res)
+	}
 
 	return out, nil
 }

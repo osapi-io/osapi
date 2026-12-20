@@ -303,32 +303,6 @@ func revocationScenarios() []scenario {
 				ready("the agent joins with a NATS user of its own"),
 				job("a job reaches the joined agent", false, 0),
 				{
-					name: "the agent's NATS user is not revoked", logs: "agent",
-					checks: []check{{path: "", op: "absent", want: natsRevoked}},
-				},
-				{
-					name: "revoke the admission", on: onFixture,
-					cli: []string{"client", "admission", "revoke", "--machine-id", "{mid}"},
-				},
-				cut("revoked", "agent"),
-				{
-					// The revocation reconciler runs in each controller. The
-					// tests of the controller show that it gets the revoker.
-					name: "the revocation reconciler runs in each controller", on: onFixture,
-					cli: []string{"client", "reconciler", "get", "--name", "revocation", "--json"},
-					checks: []check{
-						{path: "kind", op: "==", want: "NATSRevocation"},
-						{path: "mode", op: "==", want: "each"},
-						{path: "results[key=tick].outcome", op: "==", want: "done"},
-					},
-					wait: 90 * time.Second,
-				},
-				{name: "stop the revoked agent", stop: "agent"},
-				{
-					name: "delete the admission", on: onFixture,
-					cli: []string{"client", "admission", "delete", "--machine-id", "{mid}"},
-				},
-				{
 					// The stale-machine reconciler runs in the leader, and sees
 					// each admitted machine. The fixture has no delete_after, so
 					// it deletes none.
@@ -367,6 +341,48 @@ func revocationScenarios() []scenario {
 						{path: "kind", op: "==", want: "ComponentConditions"},
 						{path: "mode", op: "==", want: "leader"},
 						{path: "results[key=agents.{mid}].outcome", op: "==", want: "done"},
+					},
+					wait: 30 * time.Second,
+				},
+				{
+					name: "the agent's NATS user is not revoked", logs: "agent",
+					checks: []check{{path: "", op: "absent", want: natsRevoked}},
+				},
+				{
+					name: "revoke the admission", on: onFixture,
+					cli: []string{"client", "admission", "revoke", "--machine-id", "{mid}"},
+				},
+				cut("revoked", "agent"),
+				{
+					// The revocation reconciler runs in each controller. The
+					// tests of the controller show that it gets the revoker.
+					name: "the revocation reconciler runs in each controller", on: onFixture,
+					cli: []string{"client", "reconciler", "get", "--name", "revocation", "--json"},
+					checks: []check{
+						{path: "kind", op: "==", want: "NATSRevocation"},
+						{path: "mode", op: "==", want: "each"},
+						{path: "results[key=tick].outcome", op: "==", want: "done"},
+					},
+					wait: 90 * time.Second,
+				},
+				{name: "stop the revoked agent", stop: "agent"},
+				{
+					name: "delete the admission", on: onFixture,
+					cli: []string{"client", "admission", "delete", "--machine-id", "{mid}"},
+				},
+				{
+					name: "the result of the admission ended with it",
+					on:   onFixture,
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"stale-machine",
+						"--json",
+					},
+					checks: []check{
+						{path: "results[*].key", op: "absent", want: "accepted.{mid}"},
 					},
 					wait: 30 * time.Second,
 				},
