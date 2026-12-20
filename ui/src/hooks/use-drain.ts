@@ -19,8 +19,8 @@ export interface DrainNote {
  */
 export function useDrain(agent: AgentInfo, onRefresh?: () => void) {
   // A drain or undrain the controller accepted, until the agent's state
-  // shows it. The agent acts on it at its next heartbeat, which can be 20s
-  // away, so the card shows the request at once and polls faster till then.
+  // shows it. The agent reads it each 10 seconds, so the card shows the
+  // request at once and polls faster till then.
   const [pending, setPending] = useState<DrainRequest | null>(null);
   const [acting, setActing] = useState(false);
   const [note, setNote] = useState<DrainNote | null>(null);
@@ -42,7 +42,7 @@ export function useDrain(agent: AgentInfo, onRefresh?: () => void) {
         text:
           pending === "drain" && agent.state === AgentState.Draining
             ? `${agent.hostname} is still draining: its jobs have not stopped.`
-            : `${agent.hostname} has not picked up the ${pending} yet; it applies at the agent's next heartbeat.`,
+            : `${agent.hostname} has not picked up the ${pending} yet; the agent reads it each 10 seconds.`,
         error: true,
       });
       setPending(null);
@@ -75,8 +75,8 @@ export function useDrain(agent: AgentInfo, onRefresh?: () => void) {
       setNote({
         text:
           kind === "drain"
-            ? `Drain accepted. ${agent.hostname} takes no new jobs from its next heartbeat.`
-            : `Undrain accepted. ${agent.hostname} takes jobs again from its next heartbeat.`,
+            ? `Drain accepted. ${agent.hostname} stops taking jobs in 10 seconds.`
+            : `Undrain accepted. ${agent.hostname} takes jobs again in 10 seconds.`,
       });
       onRefresh?.();
     } catch (e) {

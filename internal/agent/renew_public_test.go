@@ -321,7 +321,7 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			// The agent's clock is 50 seconds ahead: a JWT of 60 seconds has
 			// a sixth left, and one of an hour most of it. TearDownSubTest
 			// puts back each function that the row swaps.
-			agent.SetRenewFns(func() time.Time { return time.Now().Add(50 * time.Second) }, 0, nil)
+			agent.SetRenewFns(func() time.Time { return time.Now().Add(50 * time.Second) }, nil)
 			a, acct, userKey, m := s.renewSetup(tt.scheme, tt.join, tt.expiresIn)
 			if tt.caDir {
 				s.Require().NoError(s.appFs.RemoveAll("/pki/nats-join-ca.pem"))
@@ -362,7 +362,6 @@ func (s *AgentPublicTestSuite) TestRenewIfDue() {
 			if tt.write != nil {
 				agent.SetRenewFns(
 					nil,
-					0,
 					func(context.Context, avfs.VFS, string, []byte, os.FileMode) error {
 						return tt.write
 					},
@@ -396,59 +395,5 @@ func wantRenewErr(
 		err error,
 	) {
 		s.ErrorContains(err, text)
-	}
-}
-
-func (s *AgentPublicTestSuite) TestStartRenewal() {
-	tests := []struct {
-		name  string
-		setup func() (*agent.Agent, context.Context)
-	}{
-		{
-			name: "an agent with no join renews nothing",
-			setup: func() (*agent.Agent, context.Context) {
-				s.appConfig.Agent.PKI.KeyDir = "/none"
-				ctx, cancel := context.WithCancel(context.Background())
-				cancel()
-
-				return s.buildAgent(), ctx
-			},
-		},
-		{
-			name: "an agent with creds checks them until it stops, and logs a failure",
-			setup: func() (*agent.Agent, context.Context) {
-				a, _, _, _ := s.renewSetup("nats", nil, 60)
-				calls := make(chan struct{}, 10)
-				agent.SetJoinNATSFns(
-					nil,
-					func(context.Context, *slog.Logger, *natsclient.Options, string, []byte) ([]byte, error) {
-						calls <- struct{}{}
-
-						return nil, nats.ErrTimeout
-					},
-				)
-				ctx, cancel := context.WithCancel(context.Background())
-				go func() {
-					<-calls
-					cancel()
-				}()
-
-				return a, ctx
-			},
-		},
-	}
-	for _, tt := range tests {
-		s.Run(tt.name, func() {
-			// Check each 5 ms, with the agent's clock ahead so that
-			// a JWT of 60 seconds is due. TearDownSubTest puts both back.
-			agent.SetRenewFns(
-				func() time.Time { return time.Now().Add(50 * time.Second) },
-				5*time.Millisecond,
-				nil,
-			)
-			a, ctx := tt.setup()
-
-			agent.ExportStartRenewal(ctx, a)
-		})
 	}
 }

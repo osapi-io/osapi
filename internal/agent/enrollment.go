@@ -32,6 +32,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	"github.com/osapi-io/osapi/internal/pki"
+	"github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -53,9 +54,9 @@ func (a *Agent) enrolledKey(
 var marshalJSONEnrollment = json.Marshal
 
 // handlePKIEnrollment manages the PKI enrollment lifecycle.
-// It loads or generates the signing and encryption keys, checks for existing controller key,
-// and if not enrolled, publishes an enrollment request, starts a
-// background listener for acceptance, and sets state to Pending.
+// It loads or generates the signing and encryption keys, and checks for an
+// existing controller key. An agent that is not enrolled is Pending: the
+// agent-enroll reconciler asks the controller to admit it.
 func (a *Agent) handlePKIEnrollment(
 	ctx context.Context,
 ) error {
@@ -122,17 +123,6 @@ func (a *Agent) handlePKIEnrollment(
 		)
 	}
 
-	// Not enrolled: publish the enrollment request and go to the pending state.
-	if err := a.publishEnrollmentRequest(ctx); err != nil {
-		a.pkiLogger.Warn(
-			"failed to publish enrollment request",
-			slog.String("error", err.Error()),
-		)
-	}
-
-	// Start background listener for acceptance response.
-	a.startEnrollmentListener(ctx)
-
 	a.setState(types.AgentPending)
 	a.pkiLogger.Info(
 		"agent not enrolled, entering pending state",
@@ -142,53 +132,11 @@ func (a *Agent) handlePKIEnrollment(
 	return nil
 }
 
-// retryEnrollmentIfPending asks again for an agent still waiting to be accepted.
-//
-// The first request is published once, over core NATS, with no delivery guarantee
-// and nothing to retry it: a controller that was down, a broker that dropped it,
-// or a publish that simply failed left the agent Pending with the controller
-// having never heard of it. Since Start only consumes jobs when the agent is not
-// Pending, that state was permanent until somebody restarted the process.
-//
-// Republishing is safe because acceptance is keyed by machine ID: the controller
-// overwrites the pending entry rather than accumulating them, and an operator who
-// has already accepted this agent sees nothing new. It also recovers the case
-// where the controller lost its pending entries and the agent is the only thing
-// that still knows it wants in.
-//
-// Called from the heartbeat, which runs while Pending precisely so the agent stays
-// visible.
-func (a *Agent) retryEnrollmentIfPending(
-	ctx context.Context,
-) {
-	if a.State() != types.AgentPending {
-		return
-	}
-
-	if err := a.publishEnrollmentRequest(ctx); err != nil {
-		a.pkiLogger.Warn(
-			"failed to republish enrollment request",
-			slog.String("error", err.Error()),
-		)
-
-		return
-	}
-
-	a.pkiLogger.Info(
-		"enrollment request republished, still waiting for admission",
-		slog.String("machine_id", a.machineID),
-	)
-}
-
 // publishEnrollmentRequest sends the agent's enrollment request to the
 // controller via core NATS (not JetStream).
 func (a *Agent) publishEnrollmentRequest(
 	ctx context.Context,
 ) error {
-	if a.natsClient == nil {
-		return fmt.Errorf("NATS client not available")
-	}
-
 	req := pki.EnrollmentRequest{
 		MachineID:     a.machineID,
 		Hostname:      a.currentHostname(),
@@ -222,49 +170,24 @@ func (a *Agent) publishEnrollmentRequest(
 	return nil
 }
 
-// startEnrollmentListener subscribes to the enrollment response subject
-// for this agent's machine ID. When the controller accepts the agent,
-// the listener saves the controller's public key, transitions to Ready,
-// and starts job consumers.
-func (a *Agent) startEnrollmentListener(
+// serveEnrollment subscribes to the answer to the enrollment of this agent's
+// machine ID, until ctx ends. When the controller admits the agent, the handler
+// saves the controller's public key, moves the agent to Ready, and starts the
+// job consumers.
+func (a *Agent) serveEnrollment(
 	ctx context.Context,
-) {
-	if a.natsClient == nil {
-		return
-	}
-
-	namespace := a.appConfig.Agent.NATS.Namespace
+) (*nats.Subscription, error) {
 	subject := pki.EnrollResponsePrefix + "." + a.machineID
-	if namespace != "" {
+	if namespace := a.appConfig.Agent.NATS.Namespace; namespace != "" {
 		subject = namespace + "." + subject
 	}
-
-	sub, err := a.natsClient.Subscribe(ctx, subject, func(msgCtx context.Context, msg *nats.Msg) {
-		a.handleEnrollmentResponse(msgCtx, msg)
-	})
+	sub, err := a.natsClient.Subscribe(ctx, subject, a.handleEnrollmentResponse)
 	if err != nil {
-		a.pkiLogger.Warn(
-			"failed to subscribe to enrollment response",
-			slog.String("subject", subject),
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return nil, fmt.Errorf("subscribe to the answer of the enrollment: %w", err)
 	}
+	a.pkiLogger.Info("listening for enrollment acceptance", slog.String("subject", subject))
 
-	a.pkiLogger.Info(
-		"listening for enrollment acceptance",
-		slog.String("subject", subject),
-	)
-
-	// Unsubscribe when context is cancelled.
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-		<-ctx.Done()
-		//nolint:errcheck // the closed connection ends the subscription too
-		_ = sub.Unsubscribe()
-	}()
+	return sub, nil
 }
 
 // handleEnrollmentResponse processes the controller's enrollment response.
@@ -327,6 +250,7 @@ func (a *Agent) handleEnrollmentResponse(
 	a.state = types.AgentReady
 	a.startConsumersLocked()
 	a.lifecycleMu.Unlock()
+	a.wake(ctx, agentheartbeat.Reconciler)
 
 	a.pkiLogger.Info(
 		"admitted, agent is now ready",

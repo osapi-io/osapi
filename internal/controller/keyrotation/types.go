@@ -20,8 +20,8 @@
 
 // Package keyrotation rotates the controller's key with no new admission of
 // the agents. The controller makes the next key, and writes a record to the
-// state bucket that its current key signs. Each agent keeps the next key at
-// its next heartbeat, and its registration reports it. When each admitted
+// state bucket that its current key signs. Each agent keeps the next key in
+// 10 seconds, and its registration reports it. When each admitted
 // agent that reported within the grace period has it, or the grace period
 // ends, the controller switches to the next key, and writes a record that
 // the new key signs. The agents then take the new key, and keep the old one

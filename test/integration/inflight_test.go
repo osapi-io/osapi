@@ -112,8 +112,8 @@ func (s *InFlightSuite) TestJobOutlivesNewLabels() {
 					s.applied(host)
 				}()
 
-				// The job runs for 14 seconds; the agent applies the new labels at its
-				// next heartbeat, within 10, while the job runs.
+				// The job runs for 14 seconds; the agent applies the new labels in 10,
+				// while the job runs.
 				type result struct {
 					out, stderr string
 					code        int

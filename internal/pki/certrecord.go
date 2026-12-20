@@ -36,7 +36,7 @@ import (
 )
 
 // NATSCertStateKey is the key of the CertRecord of the NATS server's
-// certificate in the state bucket, which each agent reads at its heartbeat.
+// certificate in the state bucket, which each agent follows.
 const NATSCertStateKey = "pki.cert.nats"
 
 // NATSCertOfferKey is the key of the CertOffer of the NATS server in the

@@ -36,10 +36,6 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// pendingReportInterval is how often the agent reports the pending changes
-// that the controller does not have yet, and the rescues that ran.
-var pendingReportInterval = 5 * time.Second
-
 // ConfirmInput is the data of a confirm job: the job whose change to confirm.
 type ConfirmInput struct {
 	JobID string `json:"job_id"`
@@ -213,62 +209,29 @@ func (a *Agent) finishConfirm(
 	return nil
 }
 
-// startPendingReporter reports, until ctx ends, each pending change that the
-// controller does not have yet, and each rescue that ran.
-func (a *Agent) startPendingReporter(
-	ctx context.Context,
-) {
-	if a.pending == nil {
-		return
-	}
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-		ticker := time.NewTicker(pendingReportInterval)
-		defer ticker.Stop()
-		for {
-			a.reportPending(ctx)
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
-}
-
-// reportPending finishes each confirm that did not finish, writes the
-// pending result of each change whose first write of it failed, such as a
+// reportPending is one run of agent-pending: it finishes each confirm that did
+// not finish, writes the pending result of each change whose first write of it failed, such as a
 // change that cut NATS for a time, and the final result of each change that
-// the rescue rolled back. A step that fails is a warning, and it marks the
-// span of the pass as failed.
+// the rescue rolled back. A step that fails does not hold the other ones, and it
+// marks the span of the pass as failed.
 func (a *Agent) reportPending(
 	ctx context.Context,
-) {
-	ctx, span := opspan.Root(ctx, "osapi-agent", "pending.report")
+) (err error) {
+	ctx, span := opspan.Start(ctx, "osapi-agent", "pending.report")
 	var errs []error
-	//nolint:errcheck // End gives back the error that it records
-	defer func() { _ = opspan.End(span, errors.Join(errs...)) }()
+	defer func() { err = opspan.End(span, errors.Join(errs...)) }()
 	confirming, err := a.pending.Confirming()
 	if err != nil {
-		a.logger.WarnContext(ctx, "the confirms were not read", slog.String("error", err.Error()))
-		errs = append(errs, err)
+		errs = append(errs, fmt.Errorf("read the confirms: %w", err))
 	}
 	for _, id := range confirming {
 		if err := a.finishConfirm(ctx, id); err != nil {
-			a.logger.WarnContext(ctx, "a confirm was not finished",
-				slog.String("job_id", id), slog.String("error", err.Error()))
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("finish the confirm of %s: %w", id, err))
 		}
 	}
 	changes, err := a.pending.List()
 	if err != nil {
-		a.logger.WarnContext(
-			ctx,
-			"the pending changes were not read",
-			slog.String("error", err.Error()),
-		)
-		errs = append(errs, err)
+		errs = append(errs, fmt.Errorf("read the pending changes: %w", err))
 	}
 	for _, c := range changes {
 		// A change whose job runs still writes its own pending result.
@@ -279,7 +242,7 @@ func (a *Agent) reportPending(
 		result, _ := a.pending.Result(c.JobID)
 		if err := a.jobClient.WriteJobResponse(ctx, c.JobID, a.currentHostname(), result,
 			types.AgentJobStatusPending, pendingMessage(c.RescueAt), "", nil, nil); err != nil {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("report the pending change of %s: %w", c.JobID, err))
 
 			continue
 		}
@@ -293,14 +256,15 @@ func (a *Agent) reportPending(
 	defer a.finishing.Unlock()
 	rolled, err := a.pending.RolledBack()
 	if err != nil {
-		a.logger.WarnContext(ctx, "the rescues were not read", slog.String("error", err.Error()))
-		errs = append(errs, err)
+		errs = append(errs, fmt.Errorf("read the rescues: %w", err))
 	}
 	for _, r := range rolled {
 		if err := a.reportRolledBack(ctx, r); err != nil {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("report the rollback of %s: %w", r.Change.JobID, err))
 		}
 	}
+
+	return nil
 }
 
 // reportRolledBack writes the final result of a change that the rescue rolled

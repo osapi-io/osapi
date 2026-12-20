@@ -6,7 +6,7 @@
 # method <file> <name>: osapi-io/osapi#2022 removes these.
 message cmd/root_test.go 13
 message internal/agent/consumer_public_test.go 4
-message internal/agent/enrollment_public_test.go 4
+message internal/agent/enrollment_public_test.go 3
 message internal/agent/facts_public_test.go 2
 message internal/agent/join_public_test.go 3
 message internal/agent/pending_public_test.go 6

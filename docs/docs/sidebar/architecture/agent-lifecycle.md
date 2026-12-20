@@ -117,7 +117,7 @@ flowchart LR
 
 1. The operator runs `osapi client agent drain --hostname web-01`.
 1. The API writes a `drain.<machine ID>` key to the state KV bucket.
-1. The agent finds the drain flag at its next heartbeat (10s).
+1. The agent finds the drain flag in 10 seconds.
 1. The agent changes to `Draining` and **stops its NATS JetStream
    subscriptions**. Thus it gets no new jobs.
 1. The running jobs continue until they are complete.
@@ -135,12 +135,12 @@ sequenceDiagram
 
     O->>C: osapi client agent drain --hostname web-01
     C->>N: write drain.<machine ID> in agent-state, and a drain event
-    A->>N: read the drain flag at its heartbeat
+    A->>N: read the drain flag, each 10 seconds
     A->>A: stop taking jobs, finish the running ones
     A->>N: timeline event cordoned
     O->>C: osapi client agent undrain --hostname web-01
     C->>N: delete drain.<machine ID>, and an undrain event
-    A->>N: read no flag at its heartbeat, take jobs again
+    A->>N: read no flag, take jobs again
 ```
 
 ### Timeline

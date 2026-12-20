@@ -30,7 +30,7 @@ import (
 )
 
 // ControllerKeyStateKey is the key of the ControllerKeyRecord in the state
-// bucket, which each agent reads at its heartbeat.
+// bucket, which each agent follows.
 const ControllerKeyStateKey = "pki.controller"
 
 // controllerKeyDomain separates the signed bytes of a ControllerKeyRecord

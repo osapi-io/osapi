@@ -128,6 +128,9 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 		initialState types.AgentState
 		setupMock    func()
 		validateFunc func(types.AgentState)
+		// wantErr is the error of the run, which the status of agent-config
+		// has.
+		wantErr string
 	}{
 		{
 			name:         "when drain flag set and agent is Ready moves to Draining, then Cordoned",
@@ -160,8 +163,8 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 					})
 			},
 			validateFunc: func(got types.AgentState) {
-				// The heartbeat does not wait for the consumers: one still
-				// runs, and the agent is Draining until it stops.
+				// The run does not wait for the consumers: one still runs,
+				// and the agent is Draining until it stops.
 				s.Equal(types.AgentDraining, got)
 				s.release()
 				select {
@@ -238,6 +241,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			validateFunc: func(got types.AgentState) {
 				s.Equal(types.AgentCordoned, got)
 			},
+			wantErr: "read the drain flag, the state stays: nats: timeout",
 		},
 		{
 			name:         "when no drain flag and agent is Ready stays Ready",
@@ -253,7 +257,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 		},
 		{
 			// The hang of #876: an agent starts with its drain flag set,
-			// and the heartbeat finds it before startup starts the
+			// and agent-config finds it before startup starts the
 			// consumers. Startup must then start none, so that the undrain
 			// starts the only set and the next drain stops it. Before the
 			// fix, startup started a set while cordoned, the undrain
@@ -272,11 +276,12 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				})
 				ctx := context.Background()
 
-				// The heartbeat finds the drain flag first.
+				// agent-config finds the drain flag first.
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
 					Return(true, nil)
-				agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
+				s.Require().NoError(agent.ExportHandleDrainDetection(
+					ctx, s.testAgent, "test-machine-id", "test-agent"))
 				s.Require().
 					Eventually(func() bool { return s.testAgent.State() == types.AgentCordoned },
 						time.Second, 10*time.Millisecond)
@@ -291,7 +296,8 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				s.mockJobClient.EXPECT().
 					CheckDrainFlag(gomock.Any(), "test-machine-id").
 					Return(false, nil)
-				agent.ExportHandleDrainDetection(ctx, s.testAgent, "test-machine-id", "test-agent")
+				s.Require().NoError(agent.ExportHandleDrainDetection(
+					ctx, s.testAgent, "test-machine-id", "test-agent"))
 				s.Require().Equal(types.AgentReady, s.testAgent.State())
 				// A second start while the set runs adds no second set.
 				s.wholeSet(&started)
@@ -310,7 +316,7 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			},
 		},
 		{
-			// A consumer that does not stop never holds the heartbeat: the
+			// A consumer that does not stop never holds agent-config: the
 			// drain returns at once in Draining, the agent reports
 			// DrainStuck once the limit passes, and it reaches Cordoned and
 			// clears the condition when the consumer stops at last.
@@ -352,8 +358,8 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 			},
 		},
 		{
-			// The heartbeat goroutine and an enrollment acceptance write the
-			// state while the drain check reads it.
+			// agent-config and an enrollment acceptance write the state
+			// while the drain check reads it.
 			name:         "when the state changes under the drain check, it keeps the state",
 			initialState: types.AgentReady,
 			setupMock: func() {
@@ -366,12 +372,12 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 				var wg sync.WaitGroup
 				wg.Go(func() {
 					for range iterations {
-						agent.ExportHandleDrainDetection(
+						s.NoError(agent.ExportHandleDrainDetection(
 							context.Background(),
 							s.testAgent,
 							"test-machine-id",
 							"test-agent",
-						)
+						))
 					}
 				})
 				wg.Go(func() {
@@ -396,20 +402,23 @@ func (s *DrainPublicTestSuite) TestHandleDrainDetection() {
 		s.Run(tt.name, func() {
 			agent.SetAgentState(s.testAgent, tt.initialState)
 			tt.setupMock()
-			// The heartbeat calls it: a call that does not return holds
-			// the heartbeat.
-			done := make(chan struct{})
+			// A call that does not return holds agent-config.
+			done := make(chan error, 1)
 			go func() {
-				agent.ExportHandleDrainDetection(
+				done <- agent.ExportHandleDrainDetection(
 					context.Background(),
 					s.testAgent,
 					"test-machine-id",
 					"test-agent",
 				)
-				close(done)
 			}()
 			select {
-			case <-done:
+			case err := <-done:
+				if tt.wantErr != "" {
+					s.EqualError(err, tt.wantErr)
+				} else {
+					s.NoError(err)
+				}
 			case <-time.After(3 * time.Second):
 				s.FailNow("the drain did not return")
 			}

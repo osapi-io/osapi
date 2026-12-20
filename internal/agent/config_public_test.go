@@ -62,7 +62,10 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 		taken     string
 		wantTaken string
 		// setup expects the config of the row, and may apply one before it.
-		setup        func(a *agent.Agent)
+		setup func(a *agent.Agent)
+		// wantErr is the error of the run, which the status of agent-config
+		// has.
+		wantErr      string
 		validateFunc func(a *agent.Agent, labels map[string]string, version int)
 	}{
 		{
@@ -73,6 +76,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				expect(job.AgentConfig{Version: 3, Labels: web}, "")
 			},
 			wantTaken: "5",
+			wantErr:   "refused the config version 3, older than 5",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -116,6 +120,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			setup: func(*agent.Agent) {
 				expect(job.AgentConfig{Version: 4, Labels: web}, "")
 			},
+			wantErr: "the version of the agent's config: parse ",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -128,6 +133,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnOpenFile))
 				expect(job.AgentConfig{Version: 4, Labels: web}, "")
 			},
+			wantErr: "the version of the agent's config: read ",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -140,6 +146,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				agent.SetAppFs(a, failingOn(s.appFs, avfs.FnRename))
 				expect(job.AgentConfig{Version: 4, Labels: web}, "")
 			},
+			wantErr: "keep the version of the agent's config: ",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -153,6 +160,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 					GetAgentConfig(gomock.Any(), "m-1").
 					Return(job.AgentConfig{}, errors.New("nats down"))
 			},
+			wantErr: "read the agent's config: nats down",
 			validateFunc: func(_ *agent.Agent, labels map[string]string, version int) {
 				s.Equal(map[string]string{"group": "db"}, labels)
 				s.Zero(version)
@@ -206,7 +214,8 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 					job.AgentConfig{Version: 1, Labels: web, MaxJobs: 2},
 					"config version 1, labels group=web, max jobs 2, log level info, facts interval 1m0s",
 				)
-				agent.ExportApplyConfig(a, "m-1")
+				_, _, err := agent.ExportApplyConfig(a, "m-1")
+				s.Require().NoError(err)
 				expect(
 					job.AgentConfig{Version: 2, Labels: web},
 					"config version 2, labels group=web, max jobs 10, log level info, facts interval 1m0s",
@@ -243,7 +252,8 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 					job.AgentConfig{Version: 1, Labels: web, LogLevel: types.LogDebug},
 					"config version 1, labels group=web, max jobs 10, log level debug, facts interval 1m0s",
 				)
-				agent.ExportApplyConfig(a, "m-1")
+				_, _, err := agent.ExportApplyConfig(a, "m-1")
+				s.Require().NoError(err)
 				expect(
 					job.AgentConfig{Version: 2, Labels: web},
 					"config version 2, labels group=web, max jobs 10, log level info, facts interval 1m0s",
@@ -254,7 +264,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			},
 		},
 		{
-			name:    "when two facts intervals come before the loop reads one, the loop gets the newest",
+			name:    "when a second facts interval comes, the loop gets the newest",
 			labels:  web,
 			maxJobs: 10,
 			setup: func(a *agent.Agent) {
@@ -262,16 +272,15 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 					job.AgentConfig{Version: 1, Labels: web, FactsInterval: "5m"},
 					"config version 1, labels group=web, max jobs 10, log level info, facts interval 5m0s",
 				)
-				agent.ExportApplyConfig(a, "m-1")
+				_, _, err := agent.ExportApplyConfig(a, "m-1")
+				s.Require().NoError(err)
 				expect(
 					job.AgentConfig{Version: 2, Labels: web, FactsInterval: "10m"},
 					"config version 2, labels group=web, max jobs 10, log level info, facts interval 10m0s",
 				)
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				got, ok := agent.TakeFactsReset(a)
-				s.True(ok)
-				s.Equal(10*time.Minute, got)
+				s.Equal(10*time.Minute, agent.ExportFactsInterval(a))
 			},
 		},
 		{
@@ -283,17 +292,15 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 					job.AgentConfig{Version: 1, Labels: web, FactsInterval: "5m"},
 					"config version 1, labels group=web, max jobs 10, log level info, facts interval 5m0s",
 				)
-				agent.ExportApplyConfig(a, "m-1")
-				agent.TakeFactsReset(a)
+				_, _, err := agent.ExportApplyConfig(a, "m-1")
+				s.Require().NoError(err)
 				expect(
 					job.AgentConfig{Version: 2, Labels: web},
 					"config version 2, labels group=web, max jobs 10, log level info, facts interval 1m0s",
 				)
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				got, ok := agent.TakeFactsReset(a)
-				s.True(ok)
-				s.Equal(time.Minute, got)
+				s.Equal(time.Minute, agent.ExportFactsInterval(a))
 			},
 		},
 		{
@@ -303,8 +310,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				expect(job.AgentConfig{Version: 1, Labels: web, FactsInterval: "0s"}, "")
 			},
 			validateFunc: func(a *agent.Agent, _ map[string]string, _ int) {
-				_, ok := agent.TakeFactsReset(a)
-				s.False(ok)
+				s.Equal(time.Minute, agent.ExportFactsInterval(a))
 			},
 		},
 		{
@@ -379,7 +385,12 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 			a := s.buildAgent()
 			tt.setup(a)
 
-			labels, version := agent.ExportApplyConfig(a, "m-1")
+			labels, version, err := agent.ExportApplyConfig(a, "m-1")
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			tt.validateFunc(a, labels, version)
 			if tt.wantTaken != "" {
 				data, err := avfs.ReadFile(s.appFs, versionFile)

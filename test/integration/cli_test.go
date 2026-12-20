@@ -690,7 +690,7 @@ func (f *fixtures) after(
 
 // readBack runs rb, a read that shows the result of an example of c, and
 // asserts its fields, again for up to 30 seconds while they do not match: an
-// agent applies its config at its next heartbeat. out is the example's own
+// agent reads its config each 10 seconds. out is the example's own
 // decoded --json output, for the {out.<path>} of rb.
 func (f *fixtures) readBack(
 	c cliCase,

@@ -144,7 +144,7 @@ var Spec = guide.Spec{
 		{
 			Kind: KindHandler,
 			Name: "Result{RequeueAfter: d}",
-			Does: "Puts the key in the queue again after d. Result{} is done.",
+			Does: "Puts the key in the queue again after d. Result{} is done. With an error, the key runs again after the backoff, or after d when d is shorter.",
 			When: "For a state that changes at a known time, such as a deadline.",
 		},
 		{

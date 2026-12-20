@@ -25,7 +25,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -37,50 +36,14 @@ import (
 	"github.com/osapi-io/osapi/internal/pki"
 )
 
-// renewCheck is how often the agent looks at the expiry of its JWT. Tests
-// swap it.
-var renewCheck = time.Minute
-
 // renewNow is the time. Tests swap it.
 var renewNow = time.Now
 
 // writeCreds writes the agent's renewed credentials. Tests swap it.
 var writeCreds = atomicfile.Write
 
-// startRenewal renews the JWT of the agent's NATS user, in operator mode,
-// until the agent stops: when a third of its life is left, the agent asks
-// the controller for a new one. An agent that joined with static users, or
-// whose JWT never expires, renews nothing.
-func (a *Agent) startRenewal(
-	ctx context.Context,
-) {
-	s, err := readJoin(a.appFs, a.appConfig.Agent.PKI.KeyDir)
-	if err != nil || s.CredsFile == "" {
-		return
-	}
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-		ticker := time.NewTicker(renewCheck)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := a.renewIfDue(ctx, s); err != nil {
-					a.logger.Warn(
-						"failed to renew the NATS user",
-						slog.String("error", err.Error()),
-					)
-				}
-			}
-		}
-	}()
-}
-
-// renewIfDue renews the JWT of s.CredsFile when a third of its life is
-// left.
+// renewIfDue is one run of agent-renew: it renews the JWT of s.CredsFile when a
+// third of its life is left. A JWT that never expires needs no renewal.
 func (a *Agent) renewIfDue(
 	ctx context.Context,
 	s savedJoin,
@@ -115,7 +78,8 @@ func (a *Agent) renewIfDue(
 	req.Sign(a.pkiManager.PrivateKey())
 	//nolint:errcheck // a request of strings and keys always marshals
 	data, _ := json.Marshal(req)
-	cfg, err := applyJoin(ctx, a.appFs, a.appConfig, s)
+	settings, _ := a.settings()
+	cfg, err := applyJoin(ctx, a.appFs, settings, s)
 	if err != nil {
 		return fmt.Errorf("the NATS settings of the join: %w", err)
 	}

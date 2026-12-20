@@ -113,7 +113,6 @@ func (s *PendingPublicTestSuite) SetupSubTest() {
 
 func (s *PendingPublicTestSuite) TearDownSubTest() {
 	agent.ResetAgentProcessorFn(s.agent)
-	agent.ResetPendingReportInterval()
 	s.ctrl.Finish()
 }
 
@@ -800,6 +799,8 @@ func (s *PendingPublicTestSuite) TestReport() {
 		name  string
 		times int
 		setup func()
+		// wantErr is the error of each run, which the status of agent-pending has.
+		wantErr string
 	}{
 		{
 			name: "when a pending result was not written, it is written and marked",
@@ -825,6 +826,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 						types.AgentJobStatusPending, gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(errors.New("down"))
 			},
+			wantErr: "report the pending change of ",
 		},
 		{
 			name: "when a change is announced, or its job runs still, nothing is written",
@@ -891,6 +893,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					s.Len(rolled, 1, "a rollback that was not reported stays")
 				})
 			},
+			wantErr: "report the rollback of ",
 		},
 		{
 			name: "when the store cannot be read, the reporter goes on",
@@ -909,6 +912,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				store := rescue.NewAt(failing, s.run, rescue.Dir, time.Now).OnPlatform("debian")
 				s.agent.SetPending(store, 0, nil, "")
 			},
+			wantErr: "read the confirms: ",
 		},
 		{
 			name: "when a confirm did not finish, as after a restart, the reporter finishes it",
@@ -945,6 +949,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
+			wantErr: "finish the confirm of ",
 		},
 		{
 			name: "when a confirm has no readable change, the reporter goes on and the snapshot stays",
@@ -956,6 +961,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					s.Equal([]string{pendingJobID}, confirming)
 				})
 			},
+			wantErr: "finish the confirm of ",
 		},
 		{
 			name:  "when the report cannot be marked, the result is still written",
@@ -1030,6 +1036,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					types.AgentJobStatusFailed, gomock.Any(), gomock.Any()).Return(nil).Times(1)
 				s.T().Cleanup(func() { s.True(store.Reported(pendingJobID)) })
 			},
+			wantErr: "remove the rescue of ",
 		},
 		{
 			name: "when a repeat waits for a change that the rescue rolled back, it fails too",
@@ -1103,6 +1110,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 					Return(errors.New("down"))
 				s.T().Cleanup(func() { s.False(s.store.Reported(pendingJobID)) })
 			},
+			wantErr: "report the rollback of ",
 		},
 		{
 			name: "when the records cannot be settled, the rollback is reported later",
@@ -1112,6 +1120,7 @@ func (s *PendingPublicTestSuite) TestReport() {
 				s.Require().NoError(err)
 				s.settled(errors.New("timeout"))
 			},
+			wantErr: "report the rollback of ",
 		},
 	}
 
@@ -1123,7 +1132,15 @@ func (s *PendingPublicTestSuite) TestReport() {
 			defer otel.SetTracerProvider(previous)
 			tc.setup()
 			for range max(tc.times, 1) {
-				agent.ExportReportPending(context.Background(), s.agent)
+				// The reconcile that runs it has a span.
+				ctx, reconcile := otel.Tracer("test").Start(context.Background(), "reconcile")
+				err := agent.ExportReportPending(ctx, s.agent)
+				reconcile.End()
+				if tc.wantErr != "" {
+					s.ErrorContains(err, tc.wantErr)
+				} else {
+					s.NoError(err)
+				}
 			}
 			names := make([]string, 0, len(recorder.Ended()))
 			for _, span := range recorder.Ended() {
@@ -1152,35 +1169,10 @@ func (s *PendingPublicTestSuite) TestFinishConfirm() {
 	}
 }
 
-func (s *PendingPublicTestSuite) TestReporter() {
-	tests := []struct {
-		name         string
-		validateFunc func()
-	}{
-		{
-			name: "when the agent runs, the reporter runs until the agent stops",
-			validateFunc: func() {
-				agent.SetPendingReportInterval(time.Millisecond)
-				ctx, cancel := context.WithCancel(context.Background())
-				wait := agent.ExportStartPendingReporter(ctx, s.agent)
-				time.Sleep(5 * time.Millisecond)
-				cancel()
-				wait()
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, tc.validateFunc)
-	}
-}
-
 func (s *PendingPublicTestSuite) TestNoStore() {
 	s.Run("when the agent has no store, no change can be pending", func() {
 		a := newTestAgent(newTestAgentParams{jobClient: s.jobs, streamName: "test-stream"})
 		s.Nil(agent.ExportPendingJob(a, pendingJobID))
-		wait := agent.ExportStartPendingReporter(context.Background(), a)
-		wait()
 		s.NoError(
 			agent.ExportSettle(
 				context.Background(),

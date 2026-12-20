@@ -43,6 +43,7 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -61,6 +62,8 @@ type NATSClient interface {
 	KVPut(ctx context.Context, bucket string, key string, value []byte) (uint64, error)
 	KVDelete(ctx context.Context, bucket string, key string) error
 	KVGet(ctx context.Context, bucket string, key string) (jetstream.KeyValueEntry, error)
+	// Refusal is why NATS refused the last subscribe to subject, or nil.
+	Refusal(subject string) error
 	// Connection is the state of the connection, which the registration
 	// reports.
 	Connection() natsclient.Connection
@@ -68,10 +71,11 @@ type NATSClient interface {
 
 // Agent implements job processing with clean lifecycle management.
 type Agent struct {
-	// renamed tells the heartbeat that a hostname update completed, so it
-	// reads the new hostname and registers with it at once, not at its next
-	// tick: until then the controller, which took the new name from the
-	// update's answer, finds no verified registration of this agent.
+	// renamed tells that a hostname update completed, so the agent reads the
+	// new hostname and registers with it at once, not at its next heartbeat:
+	// until then the controller, which took the new name from the update's
+	// answer, finds no verified registration of this agent. wakeForRenames
+	// reads it.
 	renamed     chan chan struct{}
 	logger      *slog.Logger
 	appConfig   config.Config
@@ -137,17 +141,17 @@ type Agent struct {
 	// fileFactsInterval is the facts interval of the agent's config file,
 	// which the controller's config replaces when it sets one, and
 	// factsInterval the one that the controller's config set, or 0 for the
-	// file's. factsReset gives the facts loop a new one.
+	// file's. lifecycleMu guards factsInterval.
 	fileFactsInterval string
 	factsInterval     time.Duration
-	factsReset        chan time.Duration
 	// configVersion is the version of the controller's config that the
-	// agent applied, 0 for none.
+	// agent applied, 0 for none. lifecycleMu guards it, and the labels and the
+	// max jobs of appConfig, which the config changes: see settings.
 	configVersion int
 	// natsCertNext is the fingerprint of the NATS server's next certificate,
 	// which the agent trusts during a rotation of it, as its registration
-	// reports it.
-	natsCertNext string
+	// reports it. It is nil before the first run of agent-follow.
+	natsCertNext atomic.Pointer[string]
 
 	// prevConditions tracks condition state between heartbeats.
 	prevConditions []job.Condition
@@ -158,8 +162,8 @@ type Agent struct {
 	// time; it writes it at most once each seenInterval.
 	seenWrittenAt time.Time
 
-	// cpuCount cached from facts for HighLoad evaluation. The facts
-	// goroutine writes it and the heartbeat reads it.
+	// cpuCount cached from facts for HighLoad evaluation. agent-facts
+	// writes it and the heartbeat reads it.
 	cpuCount atomic.Int64
 
 	// cachedFacts holds the latest collected facts for @fact.X resolution.
@@ -198,6 +202,9 @@ type Agent struct {
 	// currentHostname.
 	hostname atomic.Pointer[string]
 
+	// loops runs the loops of the agent, or is nil before Start made it.
+	loops *reconciler.Manager
+
 	// Lifecycle management.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -232,7 +239,7 @@ type Agent struct {
 
 	// missingPrograms are the behaviors' programs that this host lacks,
 	// found at start and again on each heartbeat, which reports them. Only
-	// the heartbeat goroutine writes it after the start.
+	// agent-heartbeat writes it after the start.
 	missingPrograms []string
 
 	// subComponents reports the status of internal services in heartbeat.

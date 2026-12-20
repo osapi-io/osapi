@@ -23,7 +23,6 @@ package agent
 import (
 	"context"
 	"crypto/ed25519"
-	"log/slog"
 	"path/filepath"
 
 	"github.com/avfs/avfs"
@@ -69,15 +68,12 @@ func (a *Agent) loadNextControllerKey(
 }
 
 // followControllerKey follows the rotation of the controller's key, from
-// the record in the state bucket, at each heartbeat
-// (controllerkey.Follower.Follow). The registration reports the next key,
-// which the controller waits for.
+// the record in the state bucket, one time (controllerkey.Follower.Follow).
+// The registration reports the next key, which the controller waits for.
 func (a *Agent) followControllerKey(
 	ctx context.Context,
-) {
-	if err := a.keyFollower(a.appConfig.Agent.PKI.KeyDir).Follow(ctx); err != nil {
-		a.pkiLogger.Warn("failed to follow the controller's key", slog.String("error", err.Error()))
-	}
+) error {
+	return a.keyFollower(a.appConfig.Agent.PKI.KeyDir).Follow(ctx)
 }
 
 // controllerKeys are the fingerprints of the controller keys that the agent

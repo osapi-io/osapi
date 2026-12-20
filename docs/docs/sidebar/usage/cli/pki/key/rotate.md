@@ -7,9 +7,9 @@ controller over NATS, as the agent connects, signed with the old signing key and
 the new one. The controller takes them in place of the admitted keys, with no
 new admission, and keeps the old signing key valid for
 controller.pki.rotation_grace_period. Then it moves the new keys in place, and a
-running agent reads them at its next heartbeat. A refusal removes the new keys.
-When the controller does not answer, the new keys stay, and a second rotation
-sends them again.
+running agent reads them in 10 seconds. A refusal removes the new keys. When the
+controller does not answer, the new keys stay, and a second rotation sends them
+again.
 
 For a vault of type nats, it adds a new key to its key_file, encrypts each value
 of the vault again with it, then drops the old key. It connects to NATS as the
@@ -19,10 +19,10 @@ completes it.
 
 For the controller, on the controller's host, it makes the next key beside the
 current one, and writes a record that the current key signs to the state bucket.
-Each agent takes the next key at its next heartbeat. The controller switches to
-it when each admitted agent has it, or when controller.pki.rotation_grace_period
-ends, with no new admission. osapi client pki key rotate does the same from any
-host, through the API.
+Each agent takes the next key in 10 seconds. The controller switches to it when
+each admitted agent has it, or when controller.pki.rotation_grace_period ends,
+with no new admission. osapi client pki key rotate does the same from any host,
+through the API.
 
 It refuses the JetStream key, with what to do instead: a new JetStream key makes
 the store unreadable.

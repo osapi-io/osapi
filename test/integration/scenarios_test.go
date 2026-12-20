@@ -692,7 +692,7 @@ func keyRotationScenarios() []scenario {
 					check{path: "items[*].fingerprint", op: "has", want: "{after}"},
 					check{path: "items[*].fingerprint", op: "lacks", want: "{before}"}),
 				{
-					name:    "the running agent takes the new keys at its heartbeat",
+					name:    "the running agent takes the new keys in 10 seconds",
 					wait:    30 * time.Second,
 					pause:   time.Second,
 					cli:     []string{"client", "agent", "list", "--json"},
@@ -789,6 +789,23 @@ func keyRotationScenarios() []scenario {
 						{path: "results[key=tick].outcome", op: "==", want: "done"},
 					},
 					wait: 30 * time.Second,
+				},
+				{
+					// The loops of an agent come from its signed registration.
+					name: "the agent-follow loop of the agent followed the rotation",
+					cli: []string{
+						"client",
+						"reconciler",
+						"get",
+						"--name",
+						"agent-follow",
+						"--json",
+					},
+					checks: []check{
+						{path: "process", op: "==", want: "agent"},
+						{path: "results[*].outcome", op: "==", want: "done"},
+					},
+					wait: 60 * time.Second,
 				},
 				{
 					// The loops of NATS come from its registration, and NATS
@@ -1403,7 +1420,7 @@ func jobScenarios() []scenario {
 					},
 				},
 				{
-					name:  "the agent applies it at its heartbeat",
+					name:  "the agent applies it in 10 seconds",
 					on:    onFixture,
 					wait:  30 * time.Second,
 					pause: time.Second,

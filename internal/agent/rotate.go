@@ -48,7 +48,7 @@ var ErrRotateRefused = errors.New("the controller refused the rotation")
 // new public keys to the controller over NATS, as the agent connects,
 // signed with the old signing key and with the new one. When the controller
 // takes them, it moves the new keys in place of the old ones; a running
-// agent reads them at its next heartbeat. When the controller refuses, it
+// agent reads them in 10 seconds. When the controller refuses, it
 // removes the new keys. When the controller does not answer, it keeps them:
 // the controller may have taken them, and a second rotation sends the same
 // keys again.

@@ -22,11 +22,13 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/reconcilers/agentheartbeat"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -44,29 +46,24 @@ func (a *Agent) checkDrainFlag(
 // so a healthy drain takes well under this.
 var drainStuckAfter = time.Minute
 
-// handleDrainDetection checks the drain flag on each heartbeat tick. On a
-// drain of a Ready agent it cancels the consumers and moves to Draining at
+// handleDrainDetection checks the drain flag on each run of agent-config. On
+// a drain of a Ready agent it cancels the consumers and moves to Draining at
 // once; finishDrain waits for them in its own goroutine and moves to
-// Cordoned. The heartbeat never waits for a consumer, so a slow or stuck
-// consumer cannot stop the agent from heartbeating (#876). On an undrain of
-// a Cordoned agent it starts the consumers and moves to Ready. An undrain
-// that comes while the agent is still Draining waits for the drain to
-// finish, and applies at the next tick.
+// Cordoned. No loop waits for a consumer, so a slow or stuck consumer cannot
+// stop the agent from heartbeating (#876). On an undrain of a Cordoned agent
+// it starts the consumers and moves to Ready. An undrain that comes while the
+// agent is still Draining waits for the drain to finish, and applies at the
+// next run.
 func (a *Agent) handleDrainDetection(
 	ctx context.Context,
 	machineID string,
 	hostname string,
-) {
+) error {
 	drainRequested, err := a.checkDrainFlag(ctx, machineID)
 	if err != nil {
 		// The flag is unknown, not absent: keep the state until a read
 		// answers, so an outage does not undrain a cordoned agent.
-		a.logger.Warn(
-			"drain flag not read, the state stays",
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return fmt.Errorf("read the drain flag, the state stays: %w", err)
 	}
 
 	// The transition is taken under the lock: reading the state, moving the
@@ -96,12 +93,16 @@ func (a *Agent) handleDrainDetection(
 	a.lifecycleMu.Unlock()
 
 	if event == "" {
-		return
+		return nil
 	}
 	a.timelineEvent(ctx, hostname, event, message)
 	if event == "drain" {
-		go a.finishDrain(ctx, drained, hostname)
+		// The ctx of the agent, not of the run: a job can take longer than the
+		// deadline of the run.
+		go a.finishDrain(a.ctx, drained, hostname) //nolint:contextcheck // see above
 	}
+
+	return nil
 }
 
 // finishDrain waits for the consumers of a drained set to stop, then moves
@@ -147,6 +148,7 @@ func (a *Agent) finishDrain(
 	if cordoned {
 		a.logger.Info("all consumers stopped, agent cordoned")
 		a.timelineEvent(ctx, hostname, "cordoned", "All jobs completed")
+		a.wake(ctx, agentheartbeat.Reconciler)
 	}
 }
 

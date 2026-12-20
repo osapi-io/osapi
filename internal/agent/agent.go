@@ -69,7 +69,6 @@ func New(
 		fileLabels:        maps.Clone(appConfig.Agent.Labels),
 		fileMaxJobs:       appConfig.Agent.MaxJobs,
 		fileFactsInterval: appConfig.Agent.Facts.Interval,
-		factsReset:        make(chan time.Duration, 1),
 		appFs:             appFs,
 		jobClient:         jobClient,
 		streamName:        streamName,

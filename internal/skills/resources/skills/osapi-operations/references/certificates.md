@@ -79,8 +79,8 @@ Each joined agent pins the NATS server's certificate, so `rotate --name nats`
 rotates it with an overlap. The controller writes a request to the state bucket
 that the controller's key signs. NATS makes `nats.next.crt` itself, and offers
 it with a signature of the key that it serves; the controller writes it to the
-record. Each agent adds the next certificate to the ones it trusts at its next
-heartbeat; `osapi client agent get` shows it as `nats_cert_next`. When each
+record. Each agent adds the next certificate to the ones it trusts in 10
+seconds; `osapi client agent get` shows it as `nats_cert_next`. When each
 admitted agent trusts it, or `controller.pki.rotation_grace_period` ends, the
 controller writes the switch, and NATS renames the next files into place. Run it
 on the controller's host: the controller's key signs the record. `requested_at`

@@ -90,7 +90,8 @@ const (
 // Result is what a reconcile asks the framework to do with its key.
 type Result struct {
 	// RequeueAfter puts the key in the queue again after this time. Zero
-	// is done.
+	// is done. With an error, the key runs again after the backoff, or after
+	// this time when it is shorter.
 	RequeueAfter time.Duration
 	// Forget drops the key: the desired state no longer names it. The
 	// framework forgets it and removes its result, so the resync does not

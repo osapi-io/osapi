@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -36,9 +37,6 @@ import (
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 )
-
-// heartbeatInterval is the interval between heartbeat refreshes.
-var heartbeatInterval = 10 * time.Second
 
 // seenInterval is how often the heartbeat records when the agent last
 // reported, for admission: often enough to say when an offline agent was
@@ -54,61 +52,30 @@ var marshalJSON = json.Marshal
 // unmarshalJSON is a package-level variable for testing the unmarshal error path.
 var unmarshalJSON = json.Unmarshal
 
-// startHeartbeat writes the initial registration, spawns a goroutine that
-// refreshes the entry on a ticker, and deregisters on ctx.Done().
-func (a *Agent) startHeartbeat(
+// heartbeat is one run of agent-heartbeat: it writes the registration of the
+// agent, then the time that the agent last reported. It does no other work, so
+// a slow read of NATS in a different loop does not hold the registration.
+func (a *Agent) heartbeat(
 	ctx context.Context,
-	machineID string,
-	hostname string,
-) {
-	if a.registryBucket == "" {
-		return
+) error {
+	a.refreshHostname()
+	a.refreshPrograms()
+	first := a.lastHeartbeatTime.Load() == nil
+	if err := a.writeRegistration(ctx); err != nil {
+		return err
 	}
-
-	ttl := a.appConfig.NATS.Registry.TTL
-	key := registryKey(machineID)
-
-	a.writeRegistration(ctx, machineID, hostname)
-
+	msg := "heartbeat refreshed"
+	if first {
+		msg = "registered in agent registry"
+	}
 	a.heartbeatLogger.Info(
-		"registered in agent registry",
-		slog.String("machine_id", machineID),
-		slog.String("hostname", hostname),
-		slog.String("key", key),
-		slog.String("ttl", ttl),
+		msg,
+		slog.String("machine_id", a.machineID),
+		slog.String("hostname", a.currentHostname()),
+		slog.String("key", registryKey(a.machineID)),
 	)
 
-	a.wg.Add(1)
-	go func() {
-		defer a.wg.Done()
-
-		ticker := time.NewTicker(heartbeatInterval)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-ctx.Done():
-				a.deregister(ctx, machineID)
-				return
-			case done := <-a.renamed:
-				hostname = a.refreshHostname(hostname)
-				a.writeRegistration(ctx, machineID, hostname)
-				close(done)
-			case <-ticker.C:
-				hostname = a.refreshHostname(hostname)
-				a.writeRegistration(ctx, machineID, hostname)
-				a.retryEnrollmentIfPending(ctx)
-
-				a.heartbeatLogger.Info(
-					"heartbeat refreshed",
-					slog.String("machine_id", machineID),
-					slog.String("hostname", hostname),
-					slog.String("key", key),
-					slog.String("next_in", heartbeatInterval.String()),
-				)
-			}
-		}
-	}()
+	return a.writeSeen(ctx)
 }
 
 // currentHostname is the host's name as the agent last read it, or "" before
@@ -128,14 +95,13 @@ func (a *Agent) setHostname(
 	a.hostname.Store(&hostname)
 }
 
-// refreshHostname is the host's hostname now, and logs and keeps it when it
-// is not hostname. Consumers use the machine ID, which does not change, so
-// nothing resubscribes: only the registry and the logs take the new name. A
-// failed read keeps hostname, so a host does not answer as "unknown" for a
+// refreshHostname reads the host's hostname, and logs and keeps it when it
+// changed. Consumers use the machine ID, which does not change, so nothing
+// resubscribes: only the registry and the logs take the new name. A failed
+// read keeps the last one, so a host does not answer as "unknown" for a
 // moment.
-func (a *Agent) refreshHostname(
-	hostname string,
-) string {
+func (a *Agent) refreshHostname() {
+	hostname := a.currentHostname()
 	newHostname, err := getAgentHostnameFn(a.appConfig.Agent.Hostname)
 	if err != nil {
 		a.heartbeatLogger.Warn(
@@ -144,7 +110,7 @@ func (a *Agent) refreshHostname(
 			slog.String("error", err.Error()),
 		)
 
-		return hostname
+		return
 	}
 	if newHostname != hostname {
 		a.heartbeatLogger.Info(
@@ -154,47 +120,40 @@ func (a *Agent) refreshHostname(
 		)
 		a.setHostname(newHostname)
 	}
-
-	return newHostname
 }
 
-// writeRegistration marshals an agent registration and puts it to the registry KV.
-// Provider errors are non-fatal; the heartbeat still writes with whatever data it gathered.
+// writeRegistration writes the registration of the agent to the registry. A
+// read of the host that fails leaves its part out: the registration still
+// shows that the agent runs.
 func (a *Agent) writeRegistration(
 	ctx context.Context,
-	machineID string,
-	hostname string,
-) {
-	a.handleDrainDetection(ctx, machineID, hostname)
-	a.reloadKeys()
-	a.applyConfig(ctx)
-	if a.pkiManager != nil {
-		a.followControllerKey(ctx)
-		a.followNATSCert(ctx)
-	}
-	a.writeSeen(ctx, machineID)
-	a.refreshPrograms()
-
-	certs := a.certificates()
-	report := cryptoreport.Agent(a.appConfig, certs)
+) error {
+	cfg, version := a.settings()
+	certs := a.certificates(cfg)
+	report := cryptoreport.Agent(cfg, certs)
 	reg := job.AgentRegistration{
-		MachineID:       machineID,
-		Hostname:        hostname,
-		Labels:          a.appConfig.Agent.Labels,
+		MachineID:       a.machineID,
+		Hostname:        a.currentHostname(),
+		Labels:          cfg.Agent.Labels,
 		RegisteredAt:    time.Now(),
 		StartedAt:       a.startedAt,
 		State:           a.State(),
 		SubComponents:   a.subComponents,
 		Fingerprint:     a.pkiFingerprint(),
 		AgentVersion:    a.version,
-		ConfigVersion:   a.configVersion,
+		ConfigVersion:   version,
 		MissingPrograms: a.missingPrograms,
 		Certificates:    certs,
 		Crypto:          &report,
 		NATS:            natsconn.From(a.natsClient.Connection()),
 	}
 	reg.ControllerKey, reg.ControllerKeyNext = a.controllerKeys()
-	reg.NATSCertNext = a.natsCertNext
+	if next := a.natsCertNext.Load(); next != nil {
+		reg.NATSCertNext = *next
+	}
+	if a.loops != nil {
+		reg.Loops = a.loops.Loops()
+	}
 
 	if info, err := a.hostProvider.GetOSInfo(ctx); err == nil {
 		info.Family = detectFn()
@@ -225,18 +184,18 @@ func (a *Agent) writeRegistration(
 	conditions := []job.Condition{
 		evaluateMemoryPressure(
 			memStats,
-			a.appConfig.Agent.Conditions.MemoryPressureThreshold,
+			cfg.Agent.Conditions.MemoryPressureThreshold,
 			a.prevConditions,
 		),
 		evaluateHighLoad(
 			loadAvg,
 			int(a.cpuCount.Load()),
-			a.appConfig.Agent.Conditions.HighLoadMultiplier,
+			cfg.Agent.Conditions.HighLoadMultiplier,
 			a.prevConditions,
 		),
 		evaluateDiskPressure(
 			diskStats,
-			a.appConfig.Agent.Conditions.DiskPressureThreshold,
+			cfg.Agent.Conditions.DiskPressureThreshold,
 			a.prevConditions,
 		),
 		a.drainCondition(),
@@ -255,8 +214,8 @@ func (a *Agent) writeRegistration(
 			processConditions := process.EvaluateProcessConditions(
 				pm,
 				process.ConditionThresholds{
-					MemoryPressureBytes: a.appConfig.Agent.ProcessConditions.MemoryPressureBytes,
-					HighCPUPercent:      a.appConfig.Agent.ProcessConditions.HighCPUPercent,
+					MemoryPressureBytes: cfg.Agent.ProcessConditions.MemoryPressureBytes,
+					HighCPUPercent:      cfg.Agent.ProcessConditions.HighCPUPercent,
 				},
 				a.prevProcessConditions,
 			)
@@ -270,7 +229,7 @@ func (a *Agent) writeRegistration(
 	// agent's timeline.
 	a.noteRegistration(ctx, reg)
 
-	// Sign the routing fields. Without this the controller cannot tell this
+	// Sign the routing fields and the loops. Without this the controller cannot tell this
 	// registration from one written by anything else that can reach the
 	// bucket, which is what lets a hostname be claimed by a machine that
 	// never enrolled under it. Unsigned when PKI is disabled, which leaves
@@ -281,49 +240,37 @@ func (a *Agent) writeRegistration(
 
 	data, err := marshalJSON(reg)
 	if err != nil {
-		a.heartbeatLogger.Warn(
-			"failed to marshal agent registration",
-			slog.String("machine_id", machineID),
-			slog.String("hostname", hostname),
-			slog.String("error", err.Error()),
-		)
-		return
+		return fmt.Errorf("marshal the registration of the agent: %w", err)
 	}
 
-	key := registryKey(machineID)
+	key := registryKey(a.machineID)
 	if _, err := a.natsClient.KVPut(ctx, a.registryBucket, key, data); err != nil {
-		a.heartbeatLogger.Warn(
-			"failed to write agent registration",
-			slog.String("machine_id", machineID),
-			slog.String("hostname", hostname),
-			slog.String("key", key),
-			slog.String("error", err.Error()),
-		)
-	} else {
-		now := time.Now()
-		a.lastHeartbeatTime.Store(&now)
+		return fmt.Errorf("write the registration %s: %w", key, err)
 	}
+	now := time.Now()
+	a.lastHeartbeatTime.Store(&now)
+
+	return nil
 }
 
 // deregisterTimeout is the longest that the delete of the agent's
 // registration takes when the agent stops.
 const deregisterTimeout = 5 * time.Second
 
-// deregister deletes the agent's registration key on clean shutdown.
+// deregister deletes the agent's registration key on clean shutdown, after its
+// loops stopped, so that no late heartbeat writes it again. The deadline of the
+// delete keeps a NATS that is gone from holding Stop to the whole shutdown
+// timeout.
 func (a *Agent) deregister(
 	ctx context.Context,
-	machineID string,
 ) {
-	// The agent's context has ended, so the delete gets a context of its
-	// own that keeps its values. Its deadline keeps a NATS that is gone
-	// from holding Stop to the whole shutdown timeout.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deregisterTimeout)
+	ctx, cancel := context.WithTimeout(ctx, deregisterTimeout)
 	defer cancel()
-	key := registryKey(machineID)
+	key := registryKey(a.machineID)
 	if err := a.natsClient.KVDelete(ctx, a.registryBucket, key); err != nil {
 		a.heartbeatLogger.Warn(
 			"failed to deregister agent",
-			slog.String("machine_id", machineID),
+			slog.String("machine_id", a.machineID),
 			slog.String("key", key),
 			slog.String("error", err.Error()),
 		)
@@ -332,7 +279,7 @@ func (a *Agent) deregister(
 
 	a.heartbeatLogger.Info(
 		"agent deregistered",
-		slog.String("machine_id", machineID),
+		slog.String("machine_id", a.machineID),
 		slog.String("key", key),
 	)
 }
@@ -356,32 +303,30 @@ func registryKey(
 }
 
 // writeSeen records when the agent last reported, at most once each
-// seenInterval. A failed write is logged and tried again at the next
-// heartbeat: the registration is what keeps the agent in the fleet.
+// seenInterval. A write that fails is tried again at the next heartbeat. It
+// comes after the registration, which keeps the agent in the fleet.
 func (a *Agent) writeSeen(
 	ctx context.Context,
-	machineID string,
-) {
+) error {
 	if time.Since(a.seenWrittenAt) < seenInterval {
-		return
+		return nil
 	}
-	if err := a.jobClient.WriteAgentSeen(ctx, machineID); err != nil {
-		a.heartbeatLogger.Debug(
-			"failed to record last seen",
-			slog.String("error", err.Error()),
-		)
-
-		return
+	if err := a.jobClient.WriteAgentSeen(ctx, a.machineID); err != nil {
+		return fmt.Errorf("write when the agent last reported: %w", err)
 	}
 	a.seenWrittenAt = time.Now()
+
+	return nil
 }
 
-// certificates are the certificates that the agent serves, as its
+// certificates are the certificates that the agent of cfg serves, as its
 // registration reports them, or none for an agent with no file system.
-func (a *Agent) certificates() []pki.Cert {
+func (a *Agent) certificates(
+	cfg config.Config,
+) []pki.Cert {
 	if a.appFs == nil {
 		return nil
 	}
 
-	return pki.ReadCerts(a.appFs, config.CertSourcesOf(a.appConfig, "agent"), time.Now())
+	return pki.ReadCerts(a.appFs, config.CertSourcesOf(cfg, "agent"), time.Now())
 }

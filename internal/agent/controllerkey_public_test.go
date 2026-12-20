@@ -77,6 +77,8 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		name         string
 		setup        func(a *agent.Agent, m *pki.Manager, current ed25519.PublicKey, currentPriv ed25519.PrivateKey)
 		validateFunc func(m *pki.Manager, current ed25519.PublicKey)
+		// wantErr is the error of the run, which the status of agent-follow has.
+		wantErr string
 	}{
 		{
 			name: "a rotation that started: the agent keeps the next key",
@@ -125,6 +127,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
 				s.Nil(m.NextControllerPublicKey())
 			},
+			wantErr: "keep the next controller key",
 		},
 		{
 			name: "a record with no rotation drops a next key that it replaced",
@@ -156,6 +159,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, _ ed25519.PublicKey) {
 				s.NotNil(m.NextControllerPublicKey())
 			},
+			wantErr: "remove the next controller key",
 		},
 		{
 			name: "a record with no rotation and no next key changes nothing",
@@ -206,6 +210,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
+			wantErr: "the controller signs with a key that this process does not have",
 		},
 		{
 			name: "a switch whose next file does not remove still switches",
@@ -222,6 +227,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
 				s.NotEqual(current, m.ControllerPublicKey())
 			},
+			wantErr: "remove the next controller key",
 		},
 		{
 			name: "a key that the agent does not have changes nothing",
@@ -234,6 +240,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
+			wantErr: "the controller signs with a key that this process does not have",
 		},
 		{
 			name: "a record that the agent's key did not sign changes nothing",
@@ -267,6 +274,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			validateFunc: func(m *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, m.ControllerPublicKey())
 			},
+			wantErr: "read the controller key record: timeout",
 		},
 	}
 
@@ -279,7 +287,12 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 			m.SetControllerPublicKey(current)
 			agent.SetAgentPKIManager(a, m)
 			tc.setup(a, m, current, priv)
-			agent.ExportFollowControllerKey(context.Background(), a)
+			err := agent.ExportFollowControllerKey(context.Background(), a)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			tc.validateFunc(m, current)
 		})
 	}
@@ -288,7 +301,7 @@ func (s *AgentPublicTestSuite) TestFollowControllerKey() {
 		s.SetupTest()
 		a := s.buildAgent()
 		agent.SetAgentPKIManager(a, pki.New(s.appFs, keyDir, "agent"))
-		agent.ExportFollowControllerKey(context.Background(), a)
+		s.NoError(agent.ExportFollowControllerKey(context.Background(), a))
 	})
 }
 

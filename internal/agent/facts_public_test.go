@@ -26,10 +26,10 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/osapi-io/gohai/pkg/gohai"
 	"github.com/osapi-io/gohai/pkg/gohai/collectors/kernel"
@@ -113,6 +113,8 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 		name         string
 		setupMock    func()
 		teardownMock func()
+		// wantErr is the error of the run, which the status of agent-facts has.
+		wantErr      string
 		validateFunc func()
 	}{
 		{
@@ -164,15 +166,16 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			},
 		},
 		{
-			name: "when Put fails logs warning",
+			name: "when Put fails it is the error",
 			setupMock: func() {
 				s.mockFactsKV.EXPECT().
 					KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
 					Return(uint64(0), errors.New("put failed"))
 			},
+			wantErr: "write the facts facts.test_machine_id: put failed",
 		},
 		{
-			name: "when marshal fails logs warning",
+			name: "when marshal fails it is the error",
 			setupMock: func() {
 				agent.SetMarshalJSON(func(_ interface{}) ([]byte, error) {
 					return nil, fmt.Errorf("marshal failure")
@@ -181,6 +184,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			teardownMock: func() {
 				agent.ResetMarshalJSON()
 			},
+			wantErr: "marshal the facts: marshal failure",
 		},
 		{
 			name: "when gohai fails the last facts stay, in the cache and in the bucket",
@@ -198,6 +202,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.Equal("arm64", got.Architecture)
 				s.Equal(8, got.CPUCount)
 			},
+			wantErr: "collect the facts, the last ones stay: collect failed",
 		},
 		{
 			name: "when there is no facts bucket the facts are cached and put nowhere",
@@ -238,6 +243,7 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 				s.Equal("arm64", got.Architecture)
 				s.Equal(8, got.CPUCount)
 			},
+			wantErr: "the fact collector cpu failed, the last facts stay: read /proc/cpuinfo: denied",
 		},
 		{
 			name: "when a collector is partial or has nothing to read its fact is what it has",
@@ -289,11 +295,16 @@ func (s *FactsPublicTestSuite) TestWriteFacts() {
 			if tt.teardownMock != nil {
 				defer tt.teardownMock()
 			}
-			agent.ExportWriteFacts(
+			err := agent.ExportWriteFacts(
 				context.Background(),
 				s.testAgent,
 				"test-machine-id",
 			)
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			if tt.validateFunc != nil {
 				tt.validateFunc()
 			}
@@ -321,69 +332,66 @@ func (s *FactsPublicTestSuite) TestCollectFacts() {
 	}
 }
 
-func (s *FactsPublicTestSuite) TestStartFacts() {
-	// puts counts the writes of the facts. Each row waits for the first
-	// write and one refresh: a row whose interval is not the one that its
-	// name says ticks once an hour, and fails.
-	var puts atomic.Int64
-	refreshed := func() {
-		s.Eventually(func() bool { return puts.Load() >= 2 }, 5*time.Second, 5*time.Millisecond)
-	}
-	s.mockFactsKV.EXPECT().
-		KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
-		DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
-			puts.Add(1)
-			return 1, nil
-		}).
-		AnyTimes()
-
+// TestFactsRun: each run of agent-facts gives the interval that the config has
+// then, also when the collection fails.
+func (s *FactsPublicTestSuite) TestFactsRun() {
 	tests := []struct {
-		name            string
-		interval        string
-		defaultInterval time.Duration
-		reset           time.Duration
-		validateFunc    func()
+		name     string
+		interval string
+		// config is the interval of the controller's config, or "" for none.
+		config  string
+		putErr  error
+		want    time.Duration
+		wantErr string
 	}{
 		{
-			name:            "when the facts interval is configured, it uses the configured value",
-			interval:        "10ms",
-			defaultInterval: time.Hour,
-			validateFunc:    refreshed,
+			name:     "when the facts interval is configured, it is the next run",
+			interval: "10m",
+			want:     10 * time.Minute,
+		},
+		{name: "when the facts interval is empty, it uses the default", want: time.Hour},
+		{
+			name:     "when the facts interval is not valid, it uses the default",
+			interval: "7d",
+			want:     time.Hour,
 		},
 		{
-			name:            "when the facts interval is empty, it uses the default",
-			defaultInterval: 10 * time.Millisecond,
-			validateFunc:    refreshed,
+			name:     "when the controller's config gives a new interval, it replaces the file's",
+			interval: "10m", config: "5m", want: 5 * time.Minute,
 		},
 		{
-			name:            "when the facts interval is not valid, it uses the default",
-			interval:        "7d",
-			defaultInterval: 10 * time.Millisecond,
-			validateFunc:    refreshed,
-		},
-		{
-			name:            "when the controller's config gives a new interval, it resets the ticker",
-			defaultInterval: time.Hour,
-			reset:           10 * time.Millisecond,
-			validateFunc:    refreshed,
+			name:     "when the write fails, it is the error, with the interval",
+			interval: "10m", putErr: errors.New("put failed"), want: 10 * time.Minute,
+			wantErr: "write the facts facts.test_machine_id: put failed",
 		},
 	}
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
-			puts.Store(0)
-			agent.SetDefaultFactsInterval(tt.defaultInterval)
+			agent.SetDefaultFactsInterval(time.Hour)
 			a := s.newAgent(tt.interval)
-
-			ctx, cancel := context.WithCancel(context.Background())
-			agent.ExportStartFacts(ctx, a, "test-machine-id")
-			if tt.reset > 0 {
-				agent.SendFactsReset(a, tt.reset)
+			agent.SetAgentMachineID(a, "test-machine-id")
+			s.mockFactsKV.EXPECT().
+				KVPut(gomock.Any(), "facts", "facts.test_machine_id", gomock.Any()).
+				Return(uint64(1), tt.putErr)
+			if tt.config != "" {
+				agent.SetAppFs(a, memfs.New())
+				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "test-machine-id").
+					Return(job.AgentConfig{Version: 1, FactsInterval: tt.config}, nil)
+				s.mockJobClient.EXPECT().WriteAgentTimelineEvent(gomock.Any(), gomock.Any(),
+					gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				_, _, err := agent.ExportApplyConfig(a, "test-machine-id")
+				s.Require().NoError(err)
 			}
 
-			tt.validateFunc()
-			cancel()
-			agent.WaitAgentWG(a)
+			got, err := agent.ExportFactsRun(context.Background(), a)
+
+			if tt.wantErr != "" {
+				s.EqualError(err, tt.wantErr)
+			} else {
+				s.NoError(err)
+			}
+			s.Equal(tt.want, got)
 		})
 	}
 }

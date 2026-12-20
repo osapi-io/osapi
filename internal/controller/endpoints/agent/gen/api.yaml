@@ -69,7 +69,7 @@ components:
             $ref: '#/components/schemas/NodeCondition'
           type: array
         config_behind:
-          description: 'The agent has not applied the newest config that the controller holds for it yet: it applies it at its next heartbeat, or it cannot reach the controller''s config.'
+          description: 'The agent has not applied the newest config that the controller holds for it yet: it applies it in 10 seconds, or it cannot reach the controller''s config.'
           type: boolean
         config_version:
           description: The version of the controller's config of the agent that the agent applied. Absent when it applied none.

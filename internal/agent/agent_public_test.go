@@ -41,6 +41,7 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/failfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -65,6 +66,7 @@ import (
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	"github.com/osapi-io/osapi/internal/provider/node/memory"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 	"github.com/osapi-io/osapi/internal/telemetry/process"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
@@ -92,6 +94,14 @@ func (s *AgentPublicTestSuite) record(call string) {
 	s.callsMu.Lock()
 	defer s.callsMu.Unlock()
 	s.calls = append(s.calls, call)
+}
+
+// recorded is the order of the writes so far.
+func (s *AgentPublicTestSuite) recorded() []string {
+	s.callsMu.Lock()
+	defer s.callsMu.Unlock()
+
+	return slices.Clone(s.calls)
 }
 
 // consumersBefore checks the count of consumers that Start created before
@@ -127,18 +137,7 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 	enroll(s.appFs, m.jobClient)
 	m.kv.EXPECT().Connection().
 		Return(natsclient.Connection{ServerName: "nats-1", Addr: "192.0.2.10:4222"}).AnyTimes()
-	m.jobClient.EXPECT().
-		CheckDrainFlag(gomock.Any(), gomock.Any()).
-		Return(false, nil).
-		AnyTimes()
-	m.jobClient.EXPECT().
-		GetAgentConfig(gomock.Any(), gomock.Any()).
-		Return(job.AgentConfig{}, nil).
-		AnyTimes()
-	m.jobClient.EXPECT().
-		ControllerKey(gomock.Any()).
-		Return(pki.ControllerKeyRecord{}, false, nil).
-		AnyTimes()
+	loopReads(m.jobClient)
 	m.jobClient.EXPECT().WriteAgentSeen(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	// Start and Stop write started and stopped to the timeline.
 	m.jobClient.EXPECT().
@@ -151,6 +150,27 @@ func (s *AgentPublicTestSuite) newRegistryMocks() registryMocks {
 		Return(nil, jetstream.ErrKeyNotFound).AnyTimes()
 
 	return m
+}
+
+// loopReads allows the reads of the loops of an agent that Start runs: its
+// drain flag, its config and the key of the controller, which are not there.
+func loopReads(
+	jobs *mocks.MockJobClient,
+) {
+	jobs.EXPECT().CheckDrainFlag(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+	jobs.EXPECT().GetAgentConfig(gomock.Any(), gomock.Any()).
+		Return(job.AgentConfig{}, nil).AnyTimes()
+	jobs.EXPECT().ControllerKey(gomock.Any()).
+		Return(pki.ControllerKeyRecord{}, false, nil).AnyTimes()
+}
+
+// registered waits until a wrote its registration: Start does not wait for the
+// first run of a loop.
+func (s *AgentPublicTestSuite) registered(
+	a *agent.Agent,
+) {
+	s.Require().Eventually(func() bool { return !a.LastHeartbeatTime().IsZero() },
+		5*time.Second, time.Millisecond)
 }
 
 // registryAgent builds an agent that registers in the registry bucket.
@@ -266,6 +286,9 @@ func (s *AgentPublicTestSuite) TearDownSubTest() {
 		}, nil
 	})
 	agent.ResetConsumerFirstWait()
+	agent.ResetGetAgentHostnameFn()
+	agent.ResetCollectFactsFn()
+	agent.ResetNewManagerFn()
 }
 
 func (s *AgentPublicTestSuite) buildAgent() *agent.Agent {
@@ -308,6 +331,8 @@ func (s *AgentPublicTestSuite) TestNew() {
 }
 
 func (s *AgentPublicTestSuite) TestStart() {
+	// blockCh holds the consumers of the row whose stop times out.
+	blockCh := make(chan struct{})
 	tests := []struct {
 		name      string
 		setupFunc func() *agent.Agent
@@ -318,6 +343,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 			name: "when the registry is not set, starts with no heartbeat and stops",
 			setupFunc: func() *agent.Agent {
 				// Start and Stop write started and stopped to the timeline.
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -365,10 +391,58 @@ func (s *AgentPublicTestSuite) TestStart() {
 				return s.registryAgent(m)
 			},
 			stopFunc: func(a *agent.Agent) {
+				s.registered(a)
 				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 
 				a.Stop(stopCtx)
+			},
+		},
+		{
+			name: "when a heartbeat runs at the stop, the delete of the registration waits for it",
+			setupFunc: func() *agent.Agent {
+				s.calls = nil
+				m := s.newRegistryMocks()
+				m.kv.EXPECT().
+					KVPut(gomock.Any(), "registry", gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, _, _ string, _ []byte) (uint64, error) {
+						s.record("heartbeat")
+						<-ctx.Done()
+						time.Sleep(20 * time.Millisecond)
+						s.record("heartbeat ends")
+
+						return 1, nil
+					}).
+					MinTimes(1)
+				m.kv.EXPECT().
+					KVDelete(gomock.Any(), "registry", gomock.Any()).
+					DoAndReturn(func(context.Context, string, string) error {
+						s.record("delete")
+
+						return nil
+					})
+				m.jobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(6)
+				m.jobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+
+				return s.registryAgent(m)
+			},
+			stopFunc: func(a *agent.Agent) {
+				s.Require().Eventually(func() bool { return len(s.recorded()) > 0 },
+					5*time.Second, time.Millisecond)
+				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+
+				a.Stop(stopCtx)
+
+				calls := s.recorded()
+				s.Contains(calls, "heartbeat ends")
+				s.Equal("delete", calls[len(calls)-1])
 			},
 		},
 		{
@@ -407,6 +481,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				return s.registryAgent(m)
 			},
 			stopFunc: func(a *agent.Agent) {
+				s.registered(a)
 				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 
@@ -450,6 +525,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				return s.registryAgent(m)
 			},
 			stopFunc: func(a *agent.Agent) {
+				s.registered(a)
 				stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 
@@ -468,6 +544,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 					return "", errors.New("not found")
 				})
 				// Start and Stop write started and stopped to the timeline.
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -572,6 +649,22 @@ func (s *AgentPublicTestSuite) TestStart() {
 				// wires it and the machine ID into the job client, as
 				// enroll in SetupTest expects.
 
+				// The loops run while it is pending: agent-enroll asks the
+				// controller to admit it.
+				loopReads(s.mockJobClient)
+				s.mockJobClient.EXPECT().
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+				s.mockKV.EXPECT().
+					Subscribe(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&nats.Subscription{}, nil).
+					AnyTimes()
+				s.mockKV.EXPECT().
+					PublishCore(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(nil).
+					AnyTimes()
+
 				return newTestAgent(newTestAgentParams{
 					appFs:           fs,
 					appConfig:       cfg,
@@ -583,6 +676,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 					memoryProvider:  memoryMocks.NewDefaultMockProvider(s.mockCtrl),
 					loadProvider:    loadMocks.NewDefaultMockProvider(s.mockCtrl),
 					processProvider: processMocks.NewDefaultMockProvider(s.mockCtrl),
+					natsClient:      s.mockKV,
 				})
 			},
 			stopFunc: func(a *agent.Agent) {
@@ -659,6 +753,7 @@ func (s *AgentPublicTestSuite) TestStart() {
 				cfg := s.appConfig
 
 				// Start and Stop write started and stopped to the timeline.
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -695,11 +790,35 @@ func (s *AgentPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the loops cannot start, it is the error, and the agent is not ready",
+			setupFunc: func() *agent.Agent {
+				s.mockJobClient.EXPECT().
+					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).
+					Return(nil).
+					Times(6)
+				s.mockJobClient.EXPECT().
+					ConsumeJobs(gomock.Any(), "test-stream", gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(context.Canceled).
+					Times(6)
+				agent.SetNewManagerFn(func(
+					reconciler.Config, map[*reconciler.Definition]reconciler.Step,
+				) (*reconciler.Manager, error) {
+					return nil, errors.New("no handler")
+				})
+
+				return s.buildAgent()
+			},
+			wantErr: "make the loops of the agent: no handler",
+			stopFunc: func(a *agent.Agent) {
+				s.Error(a.IsReady(context.Background()))
+				a.Stop(context.Background())
+			},
+		},
+		{
 			name: "stop times out when agents are slow to finish",
 			setupFunc: func() *agent.Agent {
-				blockCh := make(chan struct{})
-
 				// Start and Stop write started and stopped to the timeline.
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -723,21 +842,18 @@ func (s *AgentPublicTestSuite) TestStart() {
 					}).
 					Times(6)
 
-				a := s.buildAgent()
-
-				// Schedule cleanup after Stop returns
-				s.T().Cleanup(func() {
-					close(blockCh)
-					time.Sleep(10 * time.Millisecond)
-				})
-
-				return a
+				return s.buildAgent()
 			},
 			stopFunc: func(a *agent.Agent) {
 				stopCtx, cancel := context.WithCancel(context.Background())
 				cancel()
 
 				a.Stop(stopCtx)
+
+				// The agent ends before TearDownSubTest puts back what its loops
+				// read.
+				close(blockCh)
+				a.Stop(context.Background())
 			},
 		},
 	}
@@ -758,8 +874,10 @@ func (s *AgentPublicTestSuite) TestStart() {
 
 func (s *AgentPublicTestSuite) TestIsReady() {
 	tests := []struct {
-		name         string
-		setupFunc    func() *agent.Agent
+		name      string
+		setupFunc func() *agent.Agent
+		// started is an agent that setupFunc started.
+		started      bool
 		validateFunc func(error)
 	}{
 		{
@@ -776,6 +894,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 			name: "returns nil when agent is started",
 			setupFunc: func() *agent.Agent {
 				// Start and Stop write started and stopped to the timeline.
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -792,15 +911,10 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 
 				a := s.buildAgent()
 				s.Require().NoError(a.Start())
-				s.T().Cleanup(func() {
-					stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-					defer cancel()
-
-					a.Stop(stopCtx)
-				})
 
 				return a
 			},
+			started: true,
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -811,6 +925,7 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 			// fails the row.
 			name: "returns nil when read while the agent starts",
 			setupFunc: func() *agent.Agent {
+				loopReads(s.mockJobClient)
 				s.mockJobClient.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil).
@@ -833,15 +948,10 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 				}()
 				s.Require().NoError(a.Start())
 				<-read
-				s.T().Cleanup(func() {
-					stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-					defer cancel()
-
-					a.Stop(stopCtx)
-				})
 
 				return a
 			},
+			started: true,
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
@@ -851,6 +961,12 @@ func (s *AgentPublicTestSuite) TestIsReady() {
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
 			a := tt.setupFunc()
+			if tt.started {
+				// The agent stops before TearDownSubTest puts back what its
+				// loops read.
+				defer a.Stop(context.Background())
+			}
+
 			tt.validateFunc(a.IsReady(context.Background()))
 		})
 	}

@@ -25,6 +25,7 @@ import (
 	"context"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"path/filepath"
@@ -43,7 +44,8 @@ import (
 const natsCertSerial = "nats-cert-serial"
 
 // followNATSCert follows the rotation of the NATS server's certificate, from
-// the record in the state bucket, at each heartbeat. The agent pins that
+// the record in the state bucket, one time. It gives the fingerprint of the next
+// certificate that the agent trusts, or "". The agent pins that
 // certificate in its join's CA file, so the file holds what a record that
 // a controller key signed names: during a rotation the current certificate
 // and the next one, and after the switch the new one alone. The agent's
@@ -59,8 +61,7 @@ const natsCertSerial = "nats-cert-serial"
 // holds now.
 func (a *Agent) followNATSCert(
 	ctx context.Context,
-) {
-	a.natsCertNext = ""
+) (string, error) {
 	file := filepath.Join(a.appConfig.Agent.PKI.KeyDir, natsJoinCA)
 	serverCert, _ := config.SelfSignedFiles(
 		config.NATSTLSDir(a.appConfig.NATS.Server.KeyDir),
@@ -68,74 +69,52 @@ func (a *Agent) followNATSCert(
 	)
 	ca := a.appConfig.Agent.NATS.TLS.CAFile
 	if a.appConfig.Agent.NATS.TLS.Fingerprint != "" || ca != file && ca != serverCert {
-		return
+		return "", nil
 	}
 	rec, ok, err := a.jobClient.NATSCert(ctx)
 	if err != nil {
-		a.pkiLogger.Warn(
-			"failed to read the NATS certificate record",
-			slog.String("error", err.Error()),
-		)
-
-		return
+		return "", fmt.Errorf("read the NATS certificate record: %w", err)
 	}
 	if !ok {
-		return
+		return "", nil
 	}
 	if !rec.SignedWith(a.pkiManager.VerifyWithGrace) {
-		a.pkiLogger.Warn("the NATS certificate record is not signed by a controller key " +
-			"that this agent has: the agent keeps the certificate that it trusts")
-
-		return
+		return "", errCertNotSigned
 	}
 	serialFile := filepath.Join(a.appConfig.Agent.PKI.KeyDir, natsCertSerial)
 	last, err := readSerial(a.appFs, serialFile)
 	if err != nil {
-		a.pkiLogger.Warn("the serial of the last NATS certificate record does not read: "+
-			"the agent keeps the certificate that it trusts",
-			slog.String("error", err.Error()))
-
-		return
+		return "", fmt.Errorf("the serial of the last NATS certificate record does not read: "+
+			"the agent keeps the certificate that it trusts: %w", err)
 	}
 	if rec.Serial < last {
-		a.pkiLogger.Warn("the NATS certificate record is older than the last one that "+
-			"this agent took: the agent keeps the certificate that it trusts",
-			slog.Uint64("serial", rec.Serial), slog.Uint64("last", last))
-
-		return
+		return "", fmt.Errorf("the NATS certificate record has the serial %d, older than %d, "+
+			"the last one that this agent took: the agent keeps the certificate that it trusts",
+			rec.Serial, last)
+	}
+	next := ""
+	if rec.Rotating() {
+		next = pki.CertFingerprint(rec.Next)
 	}
 	if ca == serverCert {
-		a.keepSerial(ctx, serialFile, last, rec.Serial)
-		if rec.Rotating() {
-			a.natsCertNext = pki.CertFingerprint(rec.Next)
-		}
-
-		return
+		return next, a.keepSerial(ctx, serialFile, last, rec.Serial)
 	}
 	want := append([]byte{}, rec.Current...)
 	if rec.Rotating() {
 		want = append(want, rec.Next...)
 	}
 	// A file that does not read holds no certificate that the agent trusts:
-	// the agent warns below, and keeps what it has.
+	// that is the error below, and the agent keeps what it has.
 	//nolint:errcheck // see above
 	have, _ := avfs.ReadFile(a.appFs, file)
 	if !holds(have, rec.Current) && !holds(have, rec.Next) {
-		a.pkiLogger.Warn("the NATS certificate record names no certificate that this "+
-			"agent trusts: the agent keeps the certificate that it trusts",
-			slog.String("current", pki.CertFingerprint(rec.Current)),
-			slog.String("next", pki.CertFingerprint(rec.Next)))
-
-		return
+		return "", fmt.Errorf("the NATS certificate record names %s and %q, and the agent "+
+			"trusts neither: the agent keeps the certificate that it trusts",
+			pki.CertFingerprint(rec.Current), next)
 	}
 	if !samePEM(have, want) {
 		if err := atomicfile.Write(ctx, a.appFs, file, want, 0o640); err != nil {
-			a.pkiLogger.Warn(
-				"failed to keep the NATS server's certificates",
-				slog.String("error", err.Error()),
-			)
-
-			return
+			return "", fmt.Errorf("keep the NATS server's certificates: %w", err)
 		}
 		a.pkiLogger.Info(
 			"the NATS server rotates its certificate: trusting its certificates",
@@ -143,11 +122,13 @@ func (a *Agent) followNATSCert(
 			slog.String("next", pki.CertFingerprint(rec.Next)),
 		)
 	}
-	a.keepSerial(ctx, serialFile, last, rec.Serial)
-	if rec.Rotating() {
-		a.natsCertNext = pki.CertFingerprint(rec.Next)
-	}
+
+	return next, a.keepSerial(ctx, serialFile, last, rec.Serial)
 }
+
+// errCertNotSigned is a record that no controller key of the agent signed.
+var errCertNotSigned = errors.New("the NATS certificate record is not signed by a controller " +
+	"key that this agent has: the agent keeps the certificate that it trusts")
 
 // readSerial is the serial in file, or 0 when there is no file. A file that
 // does not read or parse is an error: a serial of 0 would let an earlier
@@ -167,22 +148,23 @@ func readSerial(
 	return strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
 }
 
-// keepSerial writes serial in file when it is above last. A write that fails
-// is a warning: the next record writes it again.
+// keepSerial writes serial in file when it is above last. After a write that
+// fails, the next run writes it again.
 func (a *Agent) keepSerial(
 	ctx context.Context,
 	file string,
 	last uint64,
 	serial uint64,
-) {
+) error {
 	if serial <= last {
-		return
+		return nil
 	}
 	if err := atomicfile.Write(ctx, a.appFs, file,
 		[]byte(strconv.FormatUint(serial, 10)), 0o600); err != nil {
-		a.pkiLogger.Warn("failed to keep the serial of the NATS certificate record",
-			slog.String("error", err.Error()))
+		return fmt.Errorf("keep the serial of the NATS certificate record: %w", err)
 	}
+
+	return nil
 }
 
 // holds reports whether the PEM data has the first certificate of cert.

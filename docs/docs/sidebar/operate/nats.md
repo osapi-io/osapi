@@ -80,8 +80,8 @@ Do these steps on the host of NATS and the controller.
      key of the current certificate signed it, NATS serves that certificate, and
      the serial is the one of the request. It writes the next certificate to the
      record.
-   - At its next heartbeat, each agent adds the next certificate to the ones
-     that it trusts, and `osapi client agent get` shows it as `nats_cert_next`.
+   - In 10 seconds, each agent adds the next certificate to the ones that it
+     trusts, and `osapi client agent get` shows it as `nats_cert_next`.
    - When each admitted agent trusts it, or
      `controller.pki.rotation_grace_period` ends, the controller writes the
      switch, with the reason `trusted` or `grace`. NATS renames the next files
@@ -96,8 +96,8 @@ Do these steps on the host of NATS and the controller.
      `osapi client pki nats get` shows the reason, and `requested_at` while NATS
      has not answered.
    - An agent that was away for the whole overlap trusts the new certificate
-     from the record at its next heartbeat, if it still has a connection.
-     Otherwise, it joins again.
+     from the record in 10 seconds, if it still has a connection. Otherwise, it
+     joins again.
 
    A certificate of your own, in `cert_file`, is served the same way when you
    replace its files. At each handshake, NATS reads them again and compares

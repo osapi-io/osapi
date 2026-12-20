@@ -67,6 +67,8 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 		wantMode string
 		// wantSerial is the serial that the agent keeps, when it is set.
 		wantSerial string
+		// wantErr is the error of the run, which the status of agent-follow has.
+		wantErr string
 	}{
 		{
 			name:   "a rotation that started: the agent trusts both certificates, and reports next",
@@ -109,6 +111,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					), true, nil)
 			},
 			wantFile: certPEM("old"),
+			wantErr:  "and the agent trusts neither: the agent keeps the certificate that it trusts",
 		},
 		{
 			name:   "a rotation that started again: the new next certificate replaces the old one",
@@ -141,6 +144,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			},
 			wantFile:   append(append([]byte{}, current...), next...),
 			wantSerial: "4",
+			wantErr:    "the NATS certificate record has the serial 2, older than 4",
 		},
 		{
 			name:   "a serial file that does not parse takes no record",
@@ -157,6 +161,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			},
 			wantFile:   current,
 			wantSerial: "x",
+			wantErr:    "the serial of the last NATS certificate record does not read",
 		},
 		{
 			name:   "a serial file that does not read takes no record",
@@ -172,6 +177,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					true, nil)
 			},
 			wantFile: current,
+			wantErr:  "the serial of the last NATS certificate record does not read",
 		},
 		{
 			name:   "an agent that trusts the server's own certificate does not report an earlier record",
@@ -186,6 +192,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					true, nil)
 			},
 			wantSerial: "4",
+			wantErr:    "the NATS certificate record has the serial 3, older than 4",
 		},
 		{
 			name:   "certificates that it trusts already change nothing",
@@ -200,6 +207,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					), true, nil)
 			},
 			wantFile: current,
+			wantErr:  "keep the serial of the NATS certificate record",
 		},
 		{
 			name:   "a file that does not write keeps what it trusts, and reports nothing",
@@ -215,6 +223,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					true, nil)
 			},
 			wantFile: current,
+			wantErr:  "keep the NATS server's certificates",
 		},
 		{
 			name:   "a record that no controller key signed changes nothing",
@@ -230,6 +239,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					true, nil)
 			},
 			wantFile: current,
+			wantErr:  "is not signed by a controller key",
 		},
 		{
 			name:   "no record changes nothing",
@@ -249,6 +259,7 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 					Return(pki.CertRecord{}, false, errors.New("timeout"))
 			},
 			wantFile: current,
+			wantErr:  "read the NATS certificate record: timeout",
 		},
 		{
 			name:   "an agent that trusts the server's own certificate reports next, and writes nothing",
@@ -310,7 +321,13 @@ func (s *AgentPublicTestSuite) TestFollowNATSCert() {
 			m.SetControllerPublicKey(pub)
 			agent.SetAgentPKIManager(a, m)
 			tc.setup(a, priv)
-			s.Equal(tc.want, agent.ExportFollowNATSCert(context.Background(), a))
+			got, err := agent.ExportFollowNATSCert(context.Background(), a)
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
+			s.Equal(tc.want, got)
 			if tc.wantFile != nil {
 				data, err := avfs.ReadFile(s.appFs, natsCAFile)
 				s.Require().NoError(err)

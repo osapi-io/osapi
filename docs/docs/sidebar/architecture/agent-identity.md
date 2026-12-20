@@ -72,7 +72,7 @@ sequenceDiagram
     N->>C: deliver the request
     C->>N: record the machine as pending in the enrollment bucket
     Note over A: Pending: the agent takes no job
-    A->>N: ask again at each heartbeat while pending
+    A->>N: ask again each 10 seconds while pending
     O->>C: osapi client admission admit --machine-id ...
     C->>N: record the admitted key, publish osapi.enroll.response.<machine ID>
     N->>A: deliver the controller's public key
@@ -122,7 +122,7 @@ with no administrator. A join token also admits at once
 
 1. **The agent waits.** The controller stores the request in a JetStream KV
    bucket. The agent goes into the pending state and waits. **It publishes its
-   request again at each heartbeat** until the controller accepts it.
+   request again each 10 seconds** until the controller accepts it.
 
    The first request goes over core NATS, which does not guarantee delivery. If
    the controller was down or a publish failed, the controller did not know the
@@ -476,9 +476,8 @@ admitted. It checks the old signature against the admission. Then it writes the
 new keys and their fingerprint into the admission. The old signing key stays
 valid until `superseded_until`, `controller.pki.rotation_grace_period` from
 then. The command then moves the new keys in place of the old keys. The running
-agent reads them at its next heartbeat, and before it opens a sealed job. It
-keeps the old encryption key to open a job that the controller sealed before the
-rotation.
+agent reads them in 10 seconds, and before it opens a sealed job. It keeps the
+old encryption key to open a job that the controller sealed before the rotation.
 
 A request that the controller already took gets the same answer again: the
 admission then holds the new keys, and the new key's signature is the proof.
@@ -491,15 +490,16 @@ longer matches the admission.
 The controller's Ed25519 key signs each job, and each admitted agent verifies
 the job with it. The controller rotates this key with no new admission of the
 agents. The state bucket holds a record of the rotation at the key
-`pki.controller`. Each agent reads the record at each heartbeat.
+`pki.controller`. The `agent-follow` loop of each agent reads the record each 10
+seconds.
 
 1. `osapi client pki key rotate` (`POST /api/pki/key`), or
    `osapi pki key rotate --name controller` on the controller's host, starts the
    rotation. The controller makes the next key, `controller.next.key` and
    `controller.next.pub` in `controller.pki.key_dir`. It then writes a record
    with the current key and the next key. The current key signs the record.
-1. At its next heartbeat, each agent reads the record. When the controller key
-   that the agent has signed it, the agent keeps the next key in
+1. In 10 seconds, each agent reads the record. When the controller key that the
+   agent has signed it, the agent keeps the next key in
    `enrolled-controller.next.pub`. From then on, it also accepts a job that the
    next key signs. Its signed registration reports the fingerprint of the next
    key, as `controller_key_next`.
@@ -527,8 +527,8 @@ agents. The state bucket holds a record of the rotation at the key
    cannot sign a job in the queue that the controller accepts. Set the lifetime
    to the `ttl` of the jobs bucket, or longer, to keep each job readable until
    NATS deletes it.
-1. At its next heartbeat, each agent reads the record. The key that signed it is
-   the next key that the agent has, which a rotation record that the current key
+1. In 10 seconds, each agent reads the record. The key that signed it is the
+   next key that the agent has, which a rotation record that the current key
    signed named. Thus the agent makes the next key its controller key, in
    `enrolled-controller.pub`, and keeps the old key as the previous key. The
    previous key still verifies the jobs that the old key signed before the

@@ -186,7 +186,7 @@ operation that needs it.
 ## Admit each host by hand
 
 An agent with no join string, and with its NATS settings in its config, asks to
-join at its first start. It asks again at each heartbeat until an admin decides.
+join at its first start. It asks again each 10 seconds until an admin decides.
 
 ```bash
 osapi pki key get --name agent                      # on the host: its machine ID, its fingerprint, and the admit command

@@ -61,6 +61,7 @@ import (
 	nodeHost "github.com/osapi-io/osapi/internal/provider/node/host"
 	"github.com/osapi-io/osapi/internal/provider/node/load"
 	memProv "github.com/osapi-io/osapi/internal/provider/node/memory"
+	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/rescue"
 	"github.com/osapi-io/osapi/internal/secret/seal"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -185,8 +186,10 @@ func ExportWriteSeen(
 	ctx context.Context,
 	a *Agent,
 	machineID string,
-) {
-	a.writeSeen(ctx, machineID)
+) error {
+	a.machineID = machineID
+
+	return a.writeSeen(ctx)
 }
 
 // ExportStartConsumers exposes startConsumers, the start of the job
@@ -203,8 +206,13 @@ func ExportHandleDrainDetection(
 	a *Agent,
 	machineID string,
 	hostname string,
-) {
-	a.handleDrainDetection(ctx, machineID, hostname)
+) error {
+	// finishDrain runs with the ctx of the agent.
+	if a.ctx == nil {
+		a.ctx = ctx
+	}
+
+	return a.handleDrainDetection(ctx, machineID, hostname)
 }
 
 // ExportWriteFacts exposes the private writeFacts method for testing.
@@ -212,27 +220,40 @@ func ExportWriteFacts(
 	ctx context.Context,
 	a *Agent,
 	machineID string,
-) {
-	a.writeFacts(ctx, machineID)
+) error {
+	a.machineID = machineID
+
+	return a.writeFacts(ctx)
 }
 
-// ExportStartFacts exposes the private startFacts method for testing.
-func ExportStartFacts(
+// ExportFactsInterval is the interval of the facts that the config gives now.
+func ExportFactsInterval(
+	a *Agent,
+) time.Duration {
+	return a.currentFactsInterval()
+}
+
+// ExportFactsRun is one run of agent-facts, with the interval until the next.
+func ExportFactsRun(
 	ctx context.Context,
 	a *Agent,
-	machineID string,
-) {
-	a.startFacts(ctx, machineID)
+) (time.Duration, error) {
+	return a.collectFacts(ctx)
 }
 
-// ExportWriteRegistration exposes the private writeRegistration method for testing.
+// ExportWriteRegistration exposes the private writeRegistration method for
+// testing, after the read of the programs of the host, as a heartbeat does.
 func ExportWriteRegistration(
 	ctx context.Context,
 	a *Agent,
 	machineID string,
 	hostname string,
-) {
-	a.writeRegistration(ctx, machineID, hostname)
+) error {
+	a.machineID = machineID
+	a.setHostname(hostname)
+	a.refreshPrograms()
+
+	return a.writeRegistration(ctx)
 }
 
 // ExportDeregister exposes the private deregister method for testing.
@@ -240,17 +261,78 @@ func ExportDeregister(
 	a *Agent,
 	machineID string,
 ) {
-	a.deregister(context.Background(), machineID)
+	a.machineID = machineID
+	a.deregister(context.Background())
 }
 
-// ExportStartHeartbeat exposes the private startHeartbeat method for testing.
-func ExportStartHeartbeat(
+// ExportHeartbeat is one run of agent-heartbeat.
+func ExportHeartbeat(
 	ctx context.Context,
 	a *Agent,
-	machineID string,
-	hostname string,
+) error {
+	return a.heartbeat(ctx)
+}
+
+// ExportStartLoops starts the loops of a with ctx as the ctx of the agent.
+func ExportStartLoops(
+	ctx context.Context,
+	a *Agent,
+) error {
+	a.ctx = ctx
+
+	return a.startLoops(ctx)
+}
+
+// ExportStopLoops stops the loops of a, and waits for what its wait group
+// counts. The ctx of the agent must have ended.
+func ExportStopLoops(
+	a *Agent,
 ) {
-	a.startHeartbeat(ctx, machineID, hostname)
+	a.loops.Stop(context.Background())
+	a.wg.Wait()
+}
+
+// ExportLoops are the loops that a runs.
+func ExportLoops(
+	a *Agent,
+) []job.Loop {
+	return a.loops.Loops()
+}
+
+// ExportFollowConfig is one run of agent-config.
+func ExportFollowConfig(
+	ctx context.Context,
+	a *Agent,
+) error {
+	a.ctx = ctx
+
+	return a.followConfig(ctx)
+}
+
+// ExportFollow is one run of agent-follow, and the next NATS certificate that
+// the registration reports after it.
+func ExportFollow(
+	ctx context.Context,
+	a *Agent,
+) (string, error) {
+	err := a.follow(ctx)
+
+	return *a.natsCertNext.Load(), err
+}
+
+// SetNewManagerFn replaces how the agent makes the manager of its loops.
+func SetNewManagerFn(
+	fn func(
+		reconciler.Config,
+		map[*reconciler.Definition]reconciler.Step,
+	) (*reconciler.Manager, error),
+) {
+	newManagerFn = fn
+}
+
+// ResetNewManagerFn puts back how the agent makes that manager.
+func ResetNewManagerFn() {
+	newManagerFn = reconciler.NewSteps
 }
 
 // SetAgentMachineID sets the agent's machineID field for testing.
@@ -362,18 +444,6 @@ func ExportKeepAlive(
 	stop <-chan struct{},
 ) {
 	a.keepAlive(ctx, msg, interval, stop)
-}
-
-// SetHeartbeatInterval overrides the heartbeatInterval for testing.
-func SetHeartbeatInterval(
-	d time.Duration,
-) {
-	heartbeatInterval = d
-}
-
-// ResetHeartbeatInterval restores the default heartbeatInterval.
-func ResetHeartbeatInterval() {
-	heartbeatInterval = 10 * time.Second
 }
 
 // SetGetAgentHostnameFn overrides the getAgentHostnameFn for testing.
@@ -656,13 +726,13 @@ func ExportPublishEnrollmentRequest(
 	return a.publishEnrollmentRequest(ctx)
 }
 
-// ExportRetryEnrollmentIfPending exposes the republish a pending agent performs
-// on each heartbeat.
-func ExportRetryEnrollmentIfPending(
+// ExportEnroll is one run of agent-enroll, which keeps answer.
+func ExportEnroll(
 	ctx context.Context,
 	a *Agent,
-) {
-	a.retryEnrollmentIfPending(ctx)
+	answer *reconciler.Subscription,
+) error {
+	return a.enroll(ctx, answer)
 }
 
 // SetMarshalJSONEnrollment overrides the marshalJSONEnrollment function for testing.
@@ -685,12 +755,12 @@ func ExportUnwrapJobEnvelope(
 	return a.unwrapJobEnvelope(data)
 }
 
-// ExportStartEnrollmentListener exposes the private startEnrollmentListener method for testing.
-func ExportStartEnrollmentListener(
+// ExportServeEnrollment exposes the private serveEnrollment method for testing.
+func ExportServeEnrollment(
 	ctx context.Context,
 	a *Agent,
-) {
-	a.startEnrollmentListener(ctx)
+) (*nats.Subscription, error) {
+	return a.serveEnrollment(ctx)
 }
 
 // ExportHandleEnrollmentResponse exposes the private handleEnrollmentResponse method for testing.
@@ -926,13 +996,6 @@ func ExportStoreObjects(
 	return storeObjects{store: store, bucket: bucket}
 }
 
-// SignalRenamed tells the heartbeat of a that a hostname update completed.
-func SignalRenamed(
-	a *Agent,
-) {
-	a.renamed <- make(chan struct{})
-}
-
 // SetRenameWait sets how long a hostname update waits for the agent to
 // register.
 func SetRenameWait(
@@ -1011,7 +1074,6 @@ var (
 	origGetIdentity = getIdentity
 	origNATSRequest = natsRequest
 	origRenewNow    = renewNow
-	origRenewCheck  = renewCheck
 	origWriteCreds  = writeCreds
 )
 
@@ -1021,10 +1083,9 @@ func ResetJoinNATSFns() {
 	getIdentity, natsRequest = origGetIdentity, origNATSRequest
 }
 
-// ResetRenewFns puts back the time, the check interval and the write of a
-// renewal.
+// ResetRenewFns puts back the time and the write of a renewal.
 func ResetRenewFns() {
-	renewNow, renewCheck, writeCreds = origRenewNow, origRenewCheck, origWriteCreds
+	renewNow, writeCreds = origRenewNow, origWriteCreds
 }
 
 // SetNewNATSUser swaps how the agent makes its NATS user nkey.
@@ -1059,18 +1120,13 @@ func ExportVersionOrUnknown(
 	return a.versionOrUnknown()
 }
 
-// SetRenewFns swaps the time, the check interval and the write of a
-// renewal.
+// SetRenewFns swaps the time and the write of a renewal.
 func SetRenewFns(
 	now func() time.Time,
-	check time.Duration,
 	write func(context.Context, avfs.VFS, string, []byte, os.FileMode) error,
 ) {
 	if now != nil {
 		renewNow = now
-	}
-	if check > 0 {
-		renewCheck = check
 	}
 	if write != nil {
 		writeCreds = write
@@ -1092,17 +1148,6 @@ func ExportRenewIfDue(
 	return a.renewIfDue(context.Background(), s)
 }
 
-// ExportStartRenewal calls startRenewal, and waits for it to stop after
-// ctx ends.
-func ExportStartRenewal(
-	ctx context.Context,
-	a *Agent,
-) {
-	a.startRenewal(ctx)
-	<-ctx.Done()
-	a.wg.Wait()
-}
-
 // ExportMaxJobs is the max jobs that the agent runs with now.
 func ExportMaxJobs(
 	a *Agent,
@@ -1111,15 +1156,15 @@ func ExportMaxJobs(
 }
 
 // ExportApplyConfig calls applyConfig as the agent with machineID, and
-// returns its labels and the config version that it applied.
+// returns its labels, the config version that it applied and its error.
 func ExportApplyConfig(
 	a *Agent,
 	machineID string,
-) (map[string]string, int) {
+) (map[string]string, int, error) {
 	a.machineID = machineID
-	a.applyConfig(context.Background())
+	err := a.applyConfig(context.Background())
 
-	return a.appConfig.Agent.Labels, a.configVersion
+	return a.appConfig.Agent.Labels, a.configVersion, err
 }
 
 // ExportNoteRegistration calls noteRegistration on a with nc and the
@@ -1134,7 +1179,7 @@ func ExportNoteRegistration(
 	a.machineID = reg.MachineID
 	a.natsClient = nc
 	a.registryBucket = bucket
-	a.configVersion = version
+	reg.ConfigVersion = version
 	a.noteRegistration(context.Background(), reg)
 }
 
@@ -1197,27 +1242,6 @@ func SetAppFs(
 	a.appFs = fs
 }
 
-// TakeFactsReset is the interval that the facts loop has not read yet, and
-// whether there is one.
-func TakeFactsReset(
-	a *Agent,
-) (time.Duration, bool) {
-	select {
-	case d := <-a.factsReset:
-		return d, true
-	default:
-		return 0, false
-	}
-}
-
-// SendFactsReset gives the facts loop the interval d, as applyConfig does.
-func SendFactsReset(
-	a *Agent,
-	d time.Duration,
-) {
-	a.factsReset <- d
-}
-
 // ExportNATSDialOptions calls natsDialOptions with the name of a rotation.
 func ExportNATSDialOptions(
 	fs avfs.VFS,
@@ -1245,8 +1269,8 @@ func ExportKeepAliveInterval(
 func ExportFollowControllerKey(
 	ctx context.Context,
 	a *Agent,
-) {
-	a.followControllerKey(ctx)
+) error {
+	return a.followControllerKey(ctx)
 }
 
 // ExportLoadNextControllerKey exposes loadNextControllerKey for testing.
@@ -1269,10 +1293,8 @@ func ExportControllerKeys(
 func ExportFollowNATSCert(
 	ctx context.Context,
 	a *Agent,
-) string {
-	a.followNATSCert(ctx)
-
-	return a.natsCertNext
+) (string, error) {
+	return a.followNATSCert(ctx)
 }
 
 // SetFactsBucket sets the facts bucket of a for testing. An empty bucket is
@@ -1354,8 +1376,8 @@ func ResetAgentProcessorFn(
 func ExportReportPending(
 	ctx context.Context,
 	a *Agent,
-) {
-	a.reportPending(ctx)
+) error {
+	return a.reportPending(ctx)
 }
 
 // ExportFinishConfirm exposes finishConfirm for testing.
@@ -1365,17 +1387,6 @@ func ExportFinishConfirm(
 	jobID string,
 ) error {
 	return a.finishConfirm(ctx, jobID)
-}
-
-// ExportStartPendingReporter exposes startPendingReporter for testing, and
-// gives what waits for it to stop.
-func ExportStartPendingReporter(
-	ctx context.Context,
-	a *Agent,
-) func() {
-	a.startPendingReporter(ctx)
-
-	return a.wg.Wait
 }
 
 // ExportPendingJob exposes pendingJob for testing.
@@ -1394,18 +1405,6 @@ func ExportSettle(
 	job string,
 ) error {
 	return a.settle(ctx, files, job, false)
-}
-
-// SetPendingReportInterval sets how often the reporter runs, for testing.
-func SetPendingReportInterval(
-	d time.Duration,
-) {
-	pendingReportInterval = d
-}
-
-// ResetPendingReportInterval puts back the interval of the reporter.
-func ResetPendingReportInterval() {
-	pendingReportInterval = 5 * time.Second
 }
 
 // SetConsumerFirstWait sets how long Start waits for the first create of

@@ -163,7 +163,8 @@ Use: The third argument of Define.
 
 ### `Result{RequeueAfter: d}`
 
-Puts the key in the queue again after d. Result&#123;&#125; is done.
+Puts the key in the queue again after d. Result&#123;&#125; is done. With an
+error, the key runs again after the backoff, or after d when d is shorter.
 
 Use: For a state that changes at a known time, such as a deadline.
 

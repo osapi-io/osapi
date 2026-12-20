@@ -40,8 +40,8 @@ type AgentInfo struct {
 	Conditions []NodeCondition `json:"conditions,omitempty"`
 
 	// The agent has not applied the newest config that the controller holds for it
-	// yet: it applies it at its next heartbeat, or it cannot reach the
-	// controller's config.
+	// yet: it applies it in 10 seconds, or it cannot reach the controller's
+	// config.
 	ConfigBehind bool `json:"config_behind,omitempty"`
 
 	// The version of the controller's config of the agent that the agent applied.
