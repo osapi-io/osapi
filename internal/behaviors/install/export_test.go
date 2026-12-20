@@ -177,3 +177,6 @@ func NATSUnit(
 ) string {
 	return string(natsUnits(bin)[0].body)
 }
+
+// ValidRemoteFiles is the rule nats_files, for a test.
+var ValidRemoteFiles = validRemoteFiles

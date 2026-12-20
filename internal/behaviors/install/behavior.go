@@ -103,6 +103,13 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
 		func(t rule.Target) { t.Pattern(sumPattern) },
 		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
+	// nats_files is the rule of --nats-auth of osapi install, which has no
+	// field of a request.
+	behavior.Validator("nats_files", validRemoteFiles,
+		rule.Describe("A JSON object of each file and its content: controller.creds, the "+
+			"other files of nats-auth that the controller uses, and nats.crt."),
+		"is not a JSON object of controller.creds and the other files of NATS that the "+
+			"controller takes"),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
