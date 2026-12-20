@@ -66,6 +66,12 @@ func (s *StorePublicTestSuite) TestDelete() {
 		s.NoError(err, "another machine stays")
 	})
 
+	s.Run("when the machine renews its NATS user during it gives no JWT", func() {
+		s.NoError(s.renewDuring(nil, func() error {
+			return s.watcher.Delete(context.Background(), "m-1")
+		}))
+	})
+
 	s.Run("when the machine has no record returns ErrNotFound", func() {
 		s.ErrorIs(s.watcher.Delete(context.Background(), "m-x"), admission.ErrNotFound)
 	})

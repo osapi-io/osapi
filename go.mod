@@ -27,7 +27,7 @@ require (
 	github.com/nats-io/nats.go v1.56.0
 	github.com/nats-io/nkeys v0.4.18
 	github.com/osapi-io/gohai v1.27.0
-	github.com/osapi-io/nats-client v1.12.0
+	github.com/osapi-io/nats-client v1.12.1-0.20261220043143-ec0d0e714d85
 	github.com/osapi-io/nats-server v1.3.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/spf13/cast v1.10.0

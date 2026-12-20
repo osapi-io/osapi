@@ -23,6 +23,7 @@ package admission
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -113,12 +114,9 @@ func (w *Watcher) renewChecked(
 	if d := nowFn().Sub(time.Unix(req.At, 0)); d > renewSkew || d < -renewSkew {
 		return pki.JoinReply{Error: "the time of the renewal is not now"}, http.StatusBadRequest
 	}
-	record, err := w.LookupAgentKey(ctx, req.MachineID)
+	record, err := w.readAdmitted(ctx, req.MachineID)
 	if err != nil {
-		w.logger.Warn("refused a renewal of a machine that is not admitted",
-			slog.String("machine_id", req.MachineID))
-
-		return pki.JoinReply{Error: "the machine is not admitted"}, http.StatusForbidden
+		return w.renewError(req.MachineID, err)
 	}
 	if !req.Verify(record.PublicKey) {
 		return pki.JoinReply{
@@ -130,10 +128,31 @@ func (w *Watcher) renewChecked(
 	}
 	token, err := mint(req.NATSUserKey, req.MachineID)
 	if err != nil {
-		return pki.JoinReply{
-			Error: "the controller could not renew: " + err.Error(),
-		}, http.StatusInternalServerError
+		return w.renewError(req.MachineID, err)
+	}
+	// A removal revokes each JWT from before it. The machine is still admitted
+	// after the mint, so a removal that comes now revokes this JWT too.
+	if _, err := w.readAdmitted(ctx, req.MachineID); err != nil {
+		return w.renewError(req.MachineID, err)
 	}
 
 	return pki.JoinReply{NATS: pki.JoinNATS{JWT: token}}, http.StatusOK
+}
+
+// renewError is the reply to a renewal of machineID that err stopped, and its
+// outcome as an HTTP status.
+func (w *Watcher) renewError(
+	machineID string,
+	err error,
+) (pki.JoinReply, int) {
+	if errors.Is(err, ErrAgentKeyNotFound) || errors.Is(err, ErrMachineRevoked) {
+		w.logger.Warn("refused a renewal of a machine that is not admitted",
+			slog.String("machine_id", machineID), slog.String("error", err.Error()))
+
+		return pki.JoinReply{Error: "the machine is not admitted"}, http.StatusForbidden
+	}
+
+	return pki.JoinReply{
+		Error: "the controller could not renew: " + err.Error(),
+	}, http.StatusInternalServerError
 }

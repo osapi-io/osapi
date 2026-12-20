@@ -66,6 +66,10 @@ type fakeKV struct {
 	failDelete string
 	// beforeGet runs at the start of each read, with the key.
 	beforeGet func(key string)
+	// afterDelete runs at the end of each delete, with the key.
+	afterDelete func(key string)
+	// beforeDelete runs at the start of each delete at a revision.
+	beforeDelete func()
 }
 
 // revisionOf is the revision of a value: a hash of it, so that a value that a
@@ -120,6 +124,29 @@ func (f *fakeKV) put(
 	return revisionOf(value), nil
 }
 
+// remove deletes key when check, which gets the stored value, passes.
+func (f *fakeKV) remove(
+	key string,
+	check func(stored []byte, ok bool) error,
+) error {
+	if f.failDelete != "" && strings.HasPrefix(key, f.failDelete) {
+		return errors.New("kv: down")
+	}
+	time.Sleep(f.wait)
+	f.mu.Lock()
+	stored, ok := f.data[key]
+	err := check(stored, ok)
+	if err == nil {
+		delete(f.data, key)
+	}
+	f.mu.Unlock()
+	if err == nil && f.afterDelete != nil {
+		f.afterDelete(key)
+	}
+
+	return err
+}
+
 // always is the check of a write that does not look at the stored value.
 func always([]byte, bool) error { return nil }
 
@@ -166,15 +193,20 @@ func (f *fakeKV) KVUpdate(
 }
 
 func (f *fakeKV) KVDelete(_ context.Context, _ string, key string) error {
-	if f.failDelete != "" && strings.HasPrefix(key, f.failDelete) {
-		return errors.New("kv: down")
-	}
-	time.Sleep(f.wait)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.data, key)
+	return f.remove(key, always)
+}
 
-	return nil
+func (f *fakeKV) KVDeleteRevision(
+	_ context.Context,
+	_ string,
+	key string,
+	revision uint64,
+) error {
+	if f.beforeDelete != nil {
+		f.beforeDelete()
+	}
+
+	return f.remove(key, atRevision(revision))
 }
 
 func (f *fakeKV) KVKeys(_ context.Context, _ string, _ ...string) ([]string, error) {
@@ -497,6 +529,39 @@ func (s *StorePublicTestSuite) TestAdmit() {
 			},
 		},
 		{
+			name: "when a revoked record cannot be cleared, admits nothing and keeps the request",
+			validateFunc: func() {
+				s.pending("m-1", "web-01")
+				s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+				s.kv.failDelete = "revoked."
+
+				err := s.watcher.Admit(context.Background(), "m-1", s.fp)
+
+				s.ErrorContains(err, "clear the revoked record of m-1: kv: down")
+				s.Contains(s.kv.data, admission.KVPrefix()+"m-1")
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			},
+		},
+		{
+			name: "when the machine is revoked during an admission leaves no revoked record",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				s.pending("m-1", "web-01")
+				s.duringRead(admission.RevokedKVPrefix()+"m-1", 1, func() {
+					s.Require().NoError(s.other().Revoke(context.Background(), "m-1"))
+				})
+
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+				// The revocation ran.
+				s.Nil(s.kv.beforeGet)
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionAdmitted, got.State)
+				s.NotContains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
+			},
+		},
+		{
 			name: "when the fingerprint differs admits nothing",
 			validateFunc: func() {
 				s.pending("m-1", "web-01")
@@ -695,6 +760,16 @@ func (s *StorePublicTestSuite) TestReject() {
 			},
 		},
 		{
+			name: "when the machine renews its NATS user during it gives no JWT",
+			validateFunc: func() {
+				s.NoError(s.renewDuring(nil, func() error {
+					s.pending("m-1", "web-01")
+
+					return s.watcher.Reject(context.Background(), "m-1", "unknown host")
+				}))
+			},
+		},
+		{
 			name: "when the record does not marshal returns the error",
 			validateFunc: func() {
 				s.pending("m-1", "web-01")
@@ -739,8 +814,111 @@ func (s *StorePublicTestSuite) TestRevoke() {
 				s.Equal(types.AdmissionRevoked, got.State)
 				s.Equal(s.fp, got.Fingerprint)
 				s.Equal(s.at, got.AdmittedAt)
+				s.Equal(s.at, got.DecidedAt)
 				_, err = s.watcher.LookupAgentKey(context.Background(), "m-1")
 				s.ErrorIs(err, admission.ErrAgentKeyNotFound, "nothing it signs verifies")
+			},
+		},
+		{
+			// An admitted machine with a revoked record cannot renew, rotate
+			// or rename.
+			name: "when another controller admits the machine again during it leaves no revoked record",
+			validateFunc: func() {
+				s.admitted("m-1", s.at)
+				s.pending("m-1", "web-01")
+				s.kv.afterDelete = func(key string) {
+					if key != admission.AcceptedKVPrefix+"m-1" {
+						return
+					}
+					s.kv.afterDelete = nil
+					s.Require().NoError(s.other().Admit(context.Background(), "m-1", s.fp))
+				}
+
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+				got, err := s.watcher.Get(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(types.AdmissionAdmitted, got.State)
+				s.NotContains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
+			},
+		},
+		{
+			name: "when the machine renews its NATS user during it gives no JWT",
+			validateFunc: func() {
+				s.NoError(s.renewDuring(nil, func() error {
+					return s.watcher.Revoke(context.Background(), "m-1")
+				}))
+			},
+		},
+		{
+			name: "when the NATS user cannot be revoked still gives no JWT to a renewal",
+			validateFunc: func() {
+				err := s.renewDuring(errors.New("kv: down"), func() error {
+					return s.watcher.Revoke(context.Background(), "m-1")
+				})
+
+				s.ErrorContains(err, "revoke the NATS user of m-1: kv: down")
+			},
+		},
+		{
+			name: "when the machine joins again before its revoked record is there revokes both NATS users",
+			validateFunc: func() {
+				revoker, cut := s.revoker()
+				join := s.rejoin("t0", revoker)
+				s.watcher.SetRevoker(revoker)
+				s.duringRead(admission.AcceptedKVPrefix+"m-1", 3, func() {
+					s.Require().NoError(join())
+				})
+
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+				// The join ran.
+				s.Nil(s.kv.beforeGet)
+				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
+			},
+		},
+		{
+			name: "when the machine joins again while its NATS user is revoked revokes both NATS users",
+			validateFunc: func() {
+				revoker, cut := s.revoker()
+				join := s.rejoin("t0", revoker)
+				during := admissionMocks.NewMockRevoker(s.ctrl)
+				during.EXPECT().Revoke(gomock.Any(), "UA1").
+					DoAndReturn(func(ctx context.Context, key string) error {
+						s.Require().NoError(join())
+
+						return revoker.Revoke(ctx, key)
+					})
+				during.EXPECT().Revoke(gomock.Any(), "UA2").DoAndReturn(revoker.Revoke)
+				s.watcher.SetRevoker(during)
+
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
+			},
+		},
+		{
+			name: "when the machine joins again just before its record is deleted revokes both NATS users",
+			validateFunc: func() {
+				revoker, cut := s.revoker()
+				join := s.rejoin("t0", revoker)
+				s.watcher.SetRevoker(revoker)
+				s.kv.beforeDelete = func() {
+					s.kv.beforeDelete = nil
+					s.Require().NoError(join())
+				}
+
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+				// The join ran.
+				s.Nil(s.kv.beforeDelete)
+				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
 			},
 		},
 		{

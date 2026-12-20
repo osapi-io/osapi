@@ -79,7 +79,8 @@ func (w *Watcher) deleteMachine(
 	if err := w.RemoveAgentKey(ctx, machineID); err != nil {
 		return err
 	}
-	// RemoveAgentKey deleted the admitted record; these are the others.
+	// RemoveAgentKey deleted the admitted record; these are the others. The
+	// revoked record is the last, so that each renewal is refused until then.
 	for _, prefix := range []string{kvPrefix, rejectedKVPrefix, revokedKVPrefix} {
 		if err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, prefix+machineID); err != nil {
 			return fmt.Errorf("delete record of %s: %w", machineID, err)

@@ -113,6 +113,8 @@ func (s *KeycachePublicTestSuite) admit(
 		MachineID: machineID, Hostname: hostname, PublicKey: []byte("key of " + machineID),
 	})
 	s.Require().NoError(err)
+	// An admission clears the revoked record of an earlier row.
+	s.Require().NoError(s.nc.KVDelete(context.Background(), enrollmentBucket, "revoked."+machineID))
 	_, err = s.nc.KVPut(context.Background(), enrollmentBucket,
 		admission.AcceptedKVPrefix+machineID, data)
 	s.Require().NoError(err)

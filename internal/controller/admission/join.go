@@ -170,9 +170,9 @@ func (w *Watcher) join(
 		return nil, nil, fmt.Errorf("admit %s: %w", req.MachineID, err)
 	}
 	w.indexNATSUserKey(ctx, req.NATSUserKey, req.MachineID)
-	// A join decides as admit does: an earlier request, rejection or
-	// revocation of the machine is cleared.
-	w.clearDecisions(ctx, req.MachineID, kvPrefix, rejectedKVPrefix, revokedKVPrefix)
+	// A join decides as admit does: an earlier request or rejection of the
+	// machine is cleared. recordAgentKey cleared a revocation.
+	w.clearDecisions(ctx, req.MachineID, kvPrefix, rejectedKVPrefix)
 	w.event(ctx, req.MachineID, req.Hostname, "admitted", "admitted by join token "+t.ID)
 	w.logger.Info(
 		"admitted agent by join token",
@@ -196,6 +196,14 @@ func (w *Watcher) joinedBefore(
 	id, ok := jointoken.ID(req.Token)
 	if !ok {
 		return nil, false, nil
+	}
+	// With a revoked record, a removal of the admission runs now or failed, so
+	// the old admission answers nothing: the token must admit the machine.
+	switch err := w.refuseRevoked(ctx, req.MachineID); {
+	case errors.Is(err, ErrMachineRevoked):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
 	}
 	r, err := w.Get(ctx, req.MachineID)
 	if errors.Is(err, ErrNotFound) {

@@ -21,6 +21,7 @@
 package admission_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -234,13 +235,20 @@ func (s *KeyStorePublicTestSuite) TestLookupAgentKey() {
 // TestRenameAgentKey records a new hostname on an accepted record, and
 // keeps its machine ID and keys.
 func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
-	stored := func() {
+	admitted := func() {
 		entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 		entry.EXPECT().Value().Return(s.makeAcceptedJSON("machine-001", "web-01"))
 		entry.EXPECT().Revision().Return(uint64(7)).AnyTimes()
 		s.mockKV.EXPECT().
 			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 			Return(entry, nil)
+	}
+	// stored is the bucket with machine-001 admitted, and not revoked.
+	stored := func() {
+		admitted()
+		s.mockKV.EXPECT().
+			KVGet(gomock.Any(), "enrollment", "revoked.machine-001").
+			Return(nil, jetstream.ErrKeyNotFound)
 	}
 	// gone is the bucket after another controller removed the record.
 	gone := func() {
@@ -264,6 +272,8 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 		name      string
 		setupMock func()
 		wantErr   string
+		// wantLog is in the log of the controller.
+		wantLog string
 	}{
 		{
 			name: "when the record exists, it holds the new hostname",
@@ -291,7 +301,7 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 		{
 			name: "when another controller removed a record that the cache has, it is an error",
 			setupMock: func() {
-				stored()
+				admitted()
 				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
 				s.Require().NoError(err)
 				gone()
@@ -312,6 +322,26 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 					})
 			},
 			wantErr: "no stored key for agent: machine-001",
+		},
+		{
+			name: "when the machine has a revoked record, it is refused",
+			setupMock: func() {
+				admitted()
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(jobMocks.NewMockKeyValueEntry(s.mockCtrl), nil)
+			},
+			wantErr: "the machine is revoked: machine-001",
+		},
+		{
+			name: "when the revoked record cannot be read, it is an error",
+			setupMock: func() {
+				admitted()
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil, errors.New("kv down"))
+			},
+			wantErr: "read the revoked record of machine-001: kv down",
 		},
 		{
 			// GHSA-m92w-c649-c8jf: an agent cannot take the name, and with it
@@ -336,21 +366,6 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 			wantErr: "db-01 is a name of machine db-01",
 		},
 		{
-			name: "when a different machine was deleted after the list, it holds no name",
-			setupMock: func() {
-				stored()
-				s.mockKV.EXPECT().
-					KVKeys(gomock.Any(), "enrollment").
-					Return([]string{"accepted.machine-002"}, nil)
-				s.mockKV.EXPECT().
-					KVGet(gomock.Any(), "enrollment", "accepted.machine-002").
-					Return(nil, jetstream.ErrKeyNotFound)
-				s.mockKV.EXPECT().
-					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
-					Return(uint64(1), nil)
-			},
-		},
-		{
 			name: "when the admitted machines cannot be listed, it is an error",
 			setupMock: func() {
 				stored()
@@ -372,6 +387,27 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 					Return(nil, errors.New("kv down"))
 			},
 			wantErr: "kv down",
+		},
+		{
+			name: "when other admitted records are gone or do not decode, they are left out",
+			setupMock: func() {
+				stored()
+				s.mockKV.EXPECT().
+					KVKeys(gomock.Any(), "enrollment").
+					Return([]string{"accepted.machine-002", "accepted.machine-003"}, nil)
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-002").
+					Return(nil, jetstream.ErrKeyNotFound)
+				entry := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte("{"))
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-003").
+					Return(entry, nil)
+				s.mockKV.EXPECT().
+					KVUpdate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any(), uint64(7)).
+					Return(uint64(8), nil)
+			},
+			wantLog: "machine_id=machine-003",
 		},
 		{
 			name: "when the record does not encode, it is an error",
@@ -400,9 +436,15 @@ func (s *KeyStorePublicTestSuite) TestRenameAgentKey() {
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
 			defer admission.ResetMarshalFn()
+			var log bytes.Buffer
+			s.watcher = admission.NewWatcher(
+				slog.New(slog.NewTextHandler(&log, nil)),
+				s.mockNC, s.mockKV, "enrollment", s.mockPKI, false, "osapi",
+			)
 			tc.setupMock()
 
 			err := s.watcher.RenameAgentKey(s.ctx, "machine-001", "db-01")
+			s.Contains(log.String(), tc.wantLog)
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 
@@ -431,16 +473,31 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 		if value != nil {
 			m := jobMocks.NewMockKeyValueEntry(s.mockCtrl)
 			m.EXPECT().Value().Return(value)
+			m.EXPECT().Revision().Return(uint64(7)).AnyTimes()
 			e = m
 		}
 		s.mockKV.EXPECT().
 			KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 			Return(e, err)
 	}
-	deleted := func() {
-		s.mockKV.EXPECT().
-			KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-			Return(nil)
+	// marked is the revoked record of the machine, which comes before the rest
+	// of the removal.
+	marked := func() *gomock.Call {
+		return s.mockKV.EXPECT().
+			KVPut(gomock.Any(), "enrollment", "revoked.machine-001", gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+				var r admission.Record
+				s.Require().NoError(json.Unmarshal(data, &r))
+				s.Equal("web-01", r.Hostname)
+
+				return 1, nil
+			})
+	}
+	// deleted is the delete at the revision that the removal read.
+	deleted := func(err error) *gomock.Call {
+		return s.mockKV.EXPECT().
+			KVDeleteRevision(gomock.Any(), "enrollment", "accepted.machine-001", uint64(7)).
+			Return(err)
 	}
 	// revoker gives the watcher a revoker, and returns it.
 	revoker := func() *admissionMocks.MockRevoker {
@@ -457,24 +514,37 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 		validateFunc func(error)
 	}{
 		{
-			name:      "removes the stored record",
+			name:      "keeps a revoked record, then removes the stored record",
 			machineID: "machine-001",
 			setupMock: func() {
-				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(nil)
+				lookup(withUser(""), nil)
+				gomock.InOrder(marked(), deleted(nil))
 			},
 			validateFunc: func(err error) {
 				s.Require().NoError(err)
 			},
 		},
 		{
+			name:      "when the record changes at each try it returns the error, and deletes nothing",
+			machineID: "machine-001",
+			setupMock: func() {
+				for range 5 {
+					lookup(withUser(""), nil)
+					marked()
+					deleted(jetstream.ErrKeyRevisionMismatch)
+				}
+			},
+			validateFunc: func(err error) {
+				s.ErrorContains(err, "machine-001: it changed 5 times")
+			},
+		},
+		{
 			name:      "returns error when the delete fails",
 			machineID: "machine-001",
 			setupMock: func() {
-				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(errors.New("delete error"))
+				lookup(withUser(""), nil)
+				marked()
+				deleted(errors.New("delete error"))
 			},
 			validateFunc: func(err error) {
 				s.Require().Error(err)
@@ -483,14 +553,18 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 		},
 		{
 			// With a revoker, a removal cuts the NATS user that the
-			// machine joined with before it deletes the record.
+			// machine joined with before it deletes the record, and after
+			// the revoked record refuses each renewal.
 			name:      "when it has a revoker it revokes the machine's NATS user, then removes the record",
 			machineID: "machine-001",
 			setupMock: func() {
 				r := revoker()
 				lookup(withUser(userKey), nil)
-				r.EXPECT().Revoke(gomock.Any(), userKey).Return(nil)
-				deleted()
+				gomock.InOrder(
+					marked(),
+					r.EXPECT().Revoke(gomock.Any(), userKey).Return(nil),
+					deleted(nil),
+				)
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
@@ -502,19 +576,19 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 			setupMock: func() {
 				revoker()
 				lookup(withUser(""), nil)
-				deleted()
+				marked()
+				deleted(nil)
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
 			},
 		},
 		{
-			name:      "when the machine is not admitted it revokes nothing",
+			name:      "when the machine is not admitted it revokes nothing and keeps no record",
 			machineID: "machine-001",
 			setupMock: func() {
 				revoker()
 				lookup(nil, jetstream.ErrKeyNotFound)
-				deleted()
 			},
 			validateFunc: func(err error) {
 				s.NoError(err)
@@ -539,6 +613,7 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 			setupMock: func() {
 				r := revoker()
 				lookup(withUser(userKey), nil)
+				marked()
 				r.EXPECT().Revoke(gomock.Any(), userKey).Return(errors.New("no record"))
 			},
 			validateFunc: func(err error) {
@@ -554,7 +629,9 @@ func (s *KeyStorePublicTestSuite) TestRemoveAgentKey() {
 				lookup(s.makeAcceptedJSON("machine-001", "web-01"), nil)
 				_, err := s.watcher.LookupAgentKey(s.ctx, "machine-001")
 				s.Require().NoError(err)
-				deleted()
+				lookup(s.makeAcceptedJSON("machine-001", "web-01"), nil)
+				marked()
+				deleted(nil)
 			},
 			validateFunc: func(err error) {
 				s.Require().NoError(err)
@@ -782,6 +859,15 @@ func (s *KeyStorePublicTestSuite) TestRecordAgentKey() {
 			)
 			s.watcher.SetRotationGracePeriod(tt.grace)
 			tt.setupMock()
+			if tt.first {
+				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+			} else {
+				s.mockKV.EXPECT().
+					KVGet(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
+			}
 			s.mockKV.EXPECT().
 				KVKeys(gomock.Any(), "enrollment").
 				Return([]string{"accepted.machine-001"}, nil)

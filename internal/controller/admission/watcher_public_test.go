@@ -317,6 +317,9 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
@@ -418,6 +421,9 @@ func (s *WatcherPublicTestSuite) TestHandleEnrollmentRequest() {
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(request, nil)
+				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
 				s.mockKV.EXPECT().
 					KVCreate(gomock.Any(), "enrollment", "accepted.machine-001", gomock.Any()).
 					DoAndReturn(func(context.Context, string, string, []byte) (uint64, error) {
@@ -583,6 +589,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
@@ -652,6 +661,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
@@ -689,6 +701,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
@@ -717,6 +732,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(mockEntry, nil)
 
+				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
@@ -751,6 +769,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 					Return(mockEntry, nil)
 
 				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
+				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
 				s.mockKV.EXPECT().
@@ -773,6 +794,9 @@ func (s *WatcherPublicTestSuite) TestAcceptAgent() {
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "enrollment.machine-001").
 					Return(mockEntry, nil)
+				s.mockKV.EXPECT().
+					KVDelete(gomock.Any(), "enrollment", "revoked.machine-001").
+					Return(nil)
 				s.mockKV.EXPECT().
 					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
 					Return(nil, jetstream.ErrKeyNotFound)
@@ -833,8 +857,8 @@ func (s *WatcherPublicTestSuite) TestRejectAgent() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(nil)
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, jetstream.ErrKeyNotFound)
 			},
 			validateFunc: func(err error) {
 				s.Require().NoError(err)
@@ -962,12 +986,12 @@ func (s *WatcherPublicTestSuite) TestRejectAgent() {
 					Return(nil)
 
 				s.mockKV.EXPECT().
-					KVDelete(gomock.Any(), "enrollment", "accepted.machine-001").
-					Return(errors.New("delete error"))
+					KVGet(gomock.Any(), "enrollment", "accepted.machine-001").
+					Return(nil, errors.New("kv down"))
 			},
 			validateFunc: func(err error) {
 				s.Require().Error(err)
-				s.Contains(err.Error(), "remove accepted agent machine-001")
+				s.Contains(err.Error(), "get accepted agent machine-001: kv down")
 			},
 		},
 	}
