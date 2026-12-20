@@ -28,7 +28,7 @@ import (
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -154,9 +154,11 @@ type Jump struct {
 
 // Tracing is the OTLP endpoint, host:port, that NATS, the controller and
 // each agent of a new install send their traces to, and the TLS of that
-// connection.
+// connection. URL is where a person views the traces, and where the
+// controller reads them.
 type Tracing struct {
 	OTLPEndpoint string     `yaml:"otlp_endpoint" validate:"required,hostname_port"`
+	URL          string     `yaml:"url"           validate:"omitempty,http_url"`
 	TLS          TracingTLS `yaml:"tls"`
 }
 

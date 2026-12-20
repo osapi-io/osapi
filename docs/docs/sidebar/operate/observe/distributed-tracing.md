@@ -197,12 +197,13 @@ timing bar for each span, and a check box that shows the NATS calls.
 `/admin/traces/<id>` opens one trace.
 
 The controller reads the trace from the query API of Jaeger at
-`telemetry.tracing.url`, the address where a person opens Jaeger. Without that
-setting, the command answers that no tracing backend is configured. The backend
-gets the spans a few seconds after the request, so a trace that ran a moment ago
-can be not found. Run the command again after a few seconds. The command needs
-`trace:read`, which each built-in role has. A token with a target scope gets a
-trace only when each target that the trace records is in its scope. Refer to
+`telemetry.tracing.url`, the address where a person opens Jaeger. For a cluster
+file, it is `url` of `tracing`. Without that setting, the command answers that
+no tracing backend is configured. The backend gets the spans a few seconds after
+the request, so a trace that ran a moment ago can be not found. Run the command
+again after a few seconds. The command needs `trace:read`, which each built-in
+role has. A token with a target scope gets a trace only when each target that
+the trace records is in its scope. Refer to
 [Target scope](../secure/authentication.md#target-scope).
 
 ## Read a trace in Jaeger

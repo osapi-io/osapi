@@ -103,9 +103,15 @@ func specConfig(
 		return keys
 	}
 
+	controller := with(f.Config.Controller)
+	// Only the controller reads the traces.
+	if f.Tracing != nil && f.Tracing.URL != "" {
+		controller[tracingSection+"url"] = f.Tracing.URL
+	}
+
 	return clusterspec.Config{
 		NATS:       with(f.Config.NATS),
-		Controller: with(f.Config.Controller),
+		Controller: controller,
 		Agent:      with(f.Config.Agent),
 	}
 }

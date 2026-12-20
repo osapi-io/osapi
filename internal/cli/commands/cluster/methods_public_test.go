@@ -1729,6 +1729,19 @@ telemetry:
 			},
 		},
 		{
+			name: "when the tracing has the URL of the traces, only the config of the controller has it",
+			file: clusterFile + "tracing: {otlp_endpoint: hub.example.com:4317, " +
+				"url: https://traces.example.com}\n",
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				s.Require().NoError(clusterspec.Check(s.api.spec))
+				const key = "telemetry.tracing.url"
+				s.Equal("https://traces.example.com", s.api.spec.Config.Controller[key])
+				s.NotContains(s.api.spec.Config.NATS, key)
+				s.NotContains(s.api.spec.Config.Agent, key)
+			},
+		},
+		{
 			name: "when the config of the file breaks a rule of the spec, it fails before it connects",
 			file: clusterFile + "config: {agent: {agent.no_such_key: 8}}\n",
 			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
