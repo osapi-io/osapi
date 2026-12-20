@@ -62,8 +62,9 @@ type Fixed struct {
 //
 // An input that the behavior refuses, a thing that is not found or not
 // managed, and a host that skips the method end the key (ErrEnded). A job
-// that cannot be sent, and a host that fails or does not answer, are an
-// error that runs the key again after a backoff. A host whose change is
+// that cannot be sent, an input that could not be checked, and a host that
+// fails or does not answer, are an error that runs the key again after a
+// backoff. A host whose change is
 // pending is ErrPending.
 func Fix(
 	ctx context.Context,
@@ -100,8 +101,13 @@ func fix(
 		return Fixed{}, Ended(fmt.Errorf("%w: %s needs %s", ErrNotAllowed, r.def.Principal(), perm))
 	}
 	if input != nil {
-		if msg, ok := validation.Struct(ctx, input); !ok {
-			return Fixed{}, Ended(fmt.Errorf("%w: %s", behavior.ErrInvalid, msg))
+		// The input has no target, and a rule such as free_hostname needs it.
+		err := validation.Check(validation.WithTarget(ctx, target), input)
+		if errors.Is(err, validation.ErrUnread) {
+			return Fixed{}, err
+		}
+		if err != nil {
+			return Fixed{}, Ended(fmt.Errorf("%w: %w", behavior.ErrInvalid, err))
 		}
 	}
 	out, err := dispatch.Run[Fixed](

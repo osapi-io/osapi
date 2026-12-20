@@ -89,6 +89,7 @@ event.
 | `validate.target`, `target.resolve`                             | `osapi-controller` | `osapi.target`. A refresh of the agent cache that checks or resolves a target                                      |
 | `validate.hostname`                                             | `osapi-controller` | `osapi.target`. A read of the names of the admitted machines, for a new hostname                                   |
 | `validate.one_host`                                             | `osapi-controller` | `osapi.target`. A count of the hosts of a target, for an address that one host can have                            |
+| `validate.install_object`                                       | `osapi-controller` | `osapi.target`. A check of the binary of an install, and of the CPU of each host of the target                     |
 | `job.list`, `job.get`, `job.summary`, `job.retry`, `job.delete` | `osapi-controller` | `job.count` or `job.id`. A read or change of the job bucket, with its NATS calls under it                          |
 | `agent.list`, `agent.get`, `agent.timeline`                     | `osapi-controller` | `osapi.agent.count` or `osapi.target`. A read of the agent registry                                                |
 | `enrollment.list`, `.accept`, `.reject`, `.remove`              | `osapi-controller` | `osapi.agent.count` or `osapi.agent.hostname`                                                                      |

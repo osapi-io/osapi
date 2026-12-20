@@ -52,6 +52,7 @@ func scenarios() []scenario {
 	out = append(out, hostnameScenarios()...)
 
 	out = append(out, oneHostScenarios()...)
+	out = append(out, lookupScenarios()...)
 
 	out = append(out, liveWriteScenarios()...)
 

@@ -26,9 +26,6 @@ import (
 	"sync/atomic"
 
 	"github.com/go-playground/validator/v10"
-	"go.opentelemetry.io/otel/attribute"
-
-	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
 // tagFreeHostname is the rule of a hostname that a request gives to a host.
@@ -62,10 +59,7 @@ func RegisterHostnameValidator(
 	hostnameLookup.Store(&lookup)
 }
 
-type (
-	targetKey  struct{}
-	refusalKey struct{}
-)
+type targetKey struct{}
 
 // WithTarget is ctx with the target of an input that has no target of its own,
 // such as the stored input of a job that a retry sends again.
@@ -74,25 +68,6 @@ func WithTarget(
 	target string,
 ) context.Context {
 	return context.WithValue(ctx, targetKey{}, target)
-}
-
-// withRefusal is ctx with a place for the reason of a refusal. The hint of a
-// rule gets only the field, and the reason depends on the target too.
-func withRefusal(
-	ctx context.Context,
-) context.Context {
-	return context.WithValue(ctx, refusalKey{}, new(string))
-}
-
-// refusalOf is the reason that passes put in ctx, or nothing.
-func refusalOf(
-	ctx context.Context,
-) string {
-	if r, ok := ctx.Value(refusalKey{}).(*string); ok {
-		return *r
-	}
-
-	return ""
 }
 
 // targetOf is the target of the request top, or the one of WithTarget, or
@@ -124,35 +99,8 @@ func freeHostname(
 		return true
 	}
 
-	return passes(ctx, fl, spanHostname,
-		"the controller could not read the names of the admitted machines: try again",
-		func(ctx context.Context, target string) (string, error) {
+	return lookUp(ctx, fl, spanHostname,
+		func(ctx context.Context, target string, fl validator.FieldLevel) (string, error) {
 			return (*lookup)(ctx, target, fl.Field().String())
 		})
-}
-
-// passes asks lookup why the target of the request refuses the field, and
-// keeps the reason for the hint of the rule. An error of lookup is a refusal
-// with the reason unread, and the span has its cause.
-func passes(
-	ctx context.Context,
-	fl validator.FieldLevel,
-	spanName string,
-	unread string,
-	lookup func(ctx context.Context, target string) (string, error),
-) bool {
-	target := targetOf(ctx, fl.Top())
-
-	ctx, span := opspan.Start(ctx, tracerName, spanName,
-		attribute.String("osapi.target", target),
-	)
-	refusal, err := lookup(ctx, target)
-	if err := opspan.End(span, err); err != nil {
-		refusal = unread
-	}
-	if r, ok := ctx.Value(refusalKey{}).(*string); ok {
-		*r = refusal
-	}
-
-	return refusal == ""
 }

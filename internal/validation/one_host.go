@@ -66,6 +66,8 @@ func oneHost(
 		return true
 	}
 
-	return passes(ctx, fl, spanOneHost,
-		"the controller could not count the hosts of the target: try again", *lookup)
+	return lookUp(ctx, fl, spanOneHost,
+		func(ctx context.Context, target string, _ validator.FieldLevel) (string, error) {
+			return (*lookup)(ctx, target)
+		})
 }

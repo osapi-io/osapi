@@ -26,11 +26,14 @@ package host
 
 import (
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -118,6 +121,10 @@ type Host struct {
 	// as the user of the agent, such as ListenICMP. A test gives one that
 	// answers without the network. Nil is a host with no ICMP socket.
 	ListenICMP func(network string) (net.PacketConn, error)
+	// BuildInfo reads the build info of a Go binary. A test gives one, because
+	// the binaries of its host are text. Nil is debug/buildinfo.Read, as on an
+	// agent. ReadBuildInfo reads it.
+	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 }
 
 // ListenICMP opens an ICMP datagram socket for network, udp4 or udp6, with
@@ -240,6 +247,18 @@ func (h Host) Time() time.Time {
 	}
 
 	return h.Now()
+}
+
+// ReadBuildInfo is the build info of the Go binary r: from h.BuildInfo, or from
+// debug/buildinfo when the host gives none.
+func (h Host) ReadBuildInfo(
+	r io.ReaderAt,
+) (*debug.BuildInfo, error) {
+	if h.BuildInfo == nil {
+		return buildinfo.Read(r)
+	}
+
+	return h.BuildInfo(r)
 }
 
 // Name is the host's name now: h.Hostname, or "" when the host gives none.

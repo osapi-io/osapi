@@ -206,8 +206,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"privileged that is not empty has install: without it, the host takes no later "+
 			"update. With object "+
 			"and sha256, it first copies a new binary from the object store to binary: the agent "+
-			"writes the object in its state directory, and the step checks its SHA-256 as root "+
-			"and copies the bytes that it checked. When the agent of the host runs the update, "+
+			"writes the object in its state directory, and the step checks its SHA-256 as root, "+
+			"and that it is osapi for the CPU of the host, and copies the bytes that it "+
+			"checked. The controller refuses an object that is not osapi for each host of the "+
+			"target before it sends the job. When the agent of the host runs the update, "+
 			"the step restarts the agent five seconds later, so the agent writes the result of "+
 			"its job first.").
 		Example("Upgrade the agent to a binary from the object store, on a host that has its "+

@@ -839,6 +839,14 @@ The clock of the host. Time reads it. The tests give behaviortest.Now,
 Use: For each time that a provider computes, such as an uptime from a boot time.
 Never time.Now.
 
+### `h.BuildInfo func(io.ReaderAt) (*debug.BuildInfo, error), h.ReadBuildInfo(io.ReaderAt) (*debug.BuildInfo, error)`
+
+The build info of a Go binary: its main package, its system and its CPU.
+ReadBuildInfo reads it. The tests give the build info of osapi for Linux and for
+the CPU of the test, for each file.
+
+Use: Before a provider installs a binary of osapi.
+
 ### `h.Resolver source.Resolver, h.Logger *slog.Logger`
 
 The name resolver that gohai uses, such as for the canonical FQDN, and the

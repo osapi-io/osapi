@@ -22,6 +22,8 @@ package install
 
 import (
 	"context"
+	"io"
+	"runtime/debug"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -47,6 +49,8 @@ type Providers struct {
 	Exec    host.Exec
 	// Later is true when the agent of the host runs the install.
 	Later bool
+	// BuildInfo reads the build info of the binary of an upgrade.
+	BuildInfo func(r io.ReaderAt) (*debug.BuildInfo, error)
 }
 
 // NewLinux is the provider with p, fs and the clock now.
@@ -58,6 +62,7 @@ func NewLinux(
 	return &linux{
 		groups: p.Groups, users: p.Users, dirs: p.Dirs, files: p.Files, units: p.Units,
 		sysctls: p.Sysctls, exec: p.Exec, fs: fs, now: now, later: p.Later,
+		buildInfo: p.BuildInfo,
 	}
 }
 

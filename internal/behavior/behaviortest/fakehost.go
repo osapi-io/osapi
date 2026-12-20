@@ -36,6 +36,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -199,6 +200,7 @@ func newHost(
 		Resolver:       noNames(ctrl),
 		Escalator:      h,
 		ListenICMP:     listenEcho,
+		BuildInfo:      osapiBuild,
 	}
 
 	return h
@@ -672,6 +674,19 @@ func (h *fakeHost) entry(
 	e.EXPECT().Created().Return(time.Time{}).AnyTimes()
 
 	return e
+}
+
+// osapiBuild is the build info of each file of the fake host: osapi for Linux
+// and for the CPU of the test. The binaries of an example are text.
+func osapiBuild(
+	io.ReaderAt,
+) (*debug.BuildInfo, error) {
+	return &debug.BuildInfo{
+		Path: "github.com/osapi-io/osapi",
+		Settings: []debug.BuildSetting{
+			{Key: "GOOS", Value: "linux"}, {Key: "GOARCH", Value: runtime.GOARCH},
+		},
+	}, nil
 }
 
 // noNames is a generated resolver of gohai's source.Resolver, answering that no name resolves,

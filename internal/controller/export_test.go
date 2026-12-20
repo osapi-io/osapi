@@ -22,8 +22,11 @@ package controller
 
 import (
 	"context"
+	"debug/buildinfo"
+	"io"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -270,6 +273,28 @@ func ExportRegisterTargetValidator(
 	jobs jobclient.JobClient,
 ) {
 	registerTargetValidator(jobs)
+}
+
+// ExportRegisterLookups calls registerLookups.
+func ExportRegisterLookups(
+	log *slog.Logger,
+	jobs jobclient.JobClient,
+	nc fileBuckets,
+	bucket string,
+) {
+	registerLookups(log, jobs, nc, bucket)
+}
+
+// SetReadBuildInfo sets the reader of the build info of a binary.
+func SetReadBuildInfo(
+	fn func(r io.ReaderAt) (*debug.BuildInfo, error),
+) {
+	readBuildInfo = fn
+}
+
+// ResetReadBuildInfo puts back what SetReadBuildInfo replaced.
+func ResetReadBuildInfo() {
+	readBuildInfo = buildinfo.Read
 }
 
 // ExportRegisterHostnameValidator calls registerHostnameValidator.

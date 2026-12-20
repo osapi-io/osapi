@@ -28,6 +28,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 	"github.com/osapi-io/osapi/internal/reconciler"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -44,6 +46,12 @@ type fixProvider struct{}
 
 type nameIn struct {
 	Name string `json:"name" validate:"required,max=8"`
+}
+
+// objectIn is an input with a rule that the controller checks with a lookup.
+type objectIn struct {
+	Name   string `json:"name"   validate:"required,max=8"`
+	Object string `json:"object" validate:"required,install_object"`
 }
 
 type nameOut struct {
@@ -72,6 +80,7 @@ func (s *FixPublicTestSuite) SetupSubTest() {
 }
 
 func (s *FixPublicTestSuite) TearDownSubTest() {
+	validation.RegisterLookup(validation.RuleInstallObject, nil)
 	s.ctrl.Finish()
 }
 
@@ -93,15 +102,17 @@ func (s *FixPublicTestSuite) TestFix() {
 		reconciler.Allows(types.Permission("fixname:write")))
 	refused := reconciler.Define("fixer", "Fixes names.", handle)
 	tests := []struct {
-		name         string
-		request      func() reconciler.Request
-		method       string
-		target       string
-		input        any
-		cancel       bool
-		setup        func()
-		wantErr      []error
-		wantNotErr   error
+		name       string
+		request    func() reconciler.Request
+		method     string
+		target     string
+		input      any
+		cancel     bool
+		setup      func()
+		wantErr    []error
+		wantNotErr error
+		// wantText is a part of the error.
+		wantText     string
 		validateFunc func(got reconciler.Fixed)
 	}{
 		{
@@ -131,6 +142,40 @@ func (s *FixPublicTestSuite) TestFix() {
 					Return("job-1", response("web-01", types.AgentJobStatusCompleted, ""), nil)
 				s.expectAudit(http.StatusOK, nil)
 			},
+		},
+		{
+			name:    "when a rule reads what it needs for the target, it gets the target of the fix",
+			method:  "set",
+			target:  "m-1",
+			input:   objectIn{Name: "web-01", Object: "osapi-1.1.0"},
+			request: func() reconciler.Request { return s.request(allowed, nil) },
+			setup: func() {
+				validation.RegisterLookup(validation.RuleInstallObject,
+					func(_ context.Context, target string, _ validator.FieldLevel) (string, error) {
+						return "the object is not for " + target, nil
+					})
+				s.expectAudit(http.StatusConflict, nil)
+			},
+			wantErr: []error{
+				reconciler.ErrEnded, behavior.ErrInvalid,
+			},
+			wantText: "object: the object is not for m-1 (rule install_object)",
+		},
+		{
+			name:    "when a rule cannot read what it needs, the key runs again",
+			method:  "set",
+			target:  "m-1",
+			input:   objectIn{Name: "web-01", Object: "osapi-1.1.0"},
+			request: func() reconciler.Request { return s.request(allowed, nil) },
+			setup: func() {
+				validation.RegisterLookup(validation.RuleInstallObject,
+					func(context.Context, string, validator.FieldLevel) (string, error) {
+						return "", errBoom
+					})
+				s.expectAudit(http.StatusInternalServerError, nil)
+			},
+			wantErr:    []error{validation.ErrUnread},
+			wantNotErr: reconciler.ErrEnded,
 		},
 		{
 			name:    "when the behavior has no such method, the key ends",
@@ -292,6 +337,9 @@ func (s *FixPublicTestSuite) TestFix() {
 			if tc.wantNotErr != nil {
 				s.Error(err)
 				s.NotErrorIs(err, tc.wantNotErr)
+			}
+			if tc.wantText != "" {
+				s.ErrorContains(err, tc.wantText)
 			}
 			if len(tc.wantErr) == 0 && tc.wantNotErr == nil {
 				s.NoError(err)

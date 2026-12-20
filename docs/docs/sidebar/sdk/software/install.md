@@ -87,8 +87,10 @@ equivalent: a host runs it only when its admin ran sudo osapi agent privileged
 enable --name install. Thus a list of privileged that is not empty has install:
 without it, the host takes no later update. With object and sha256, it first
 copies a new binary from the object store to binary: the agent writes the object
-in its state directory, and the step checks its SHA-256 as root and copies the
-bytes that it checked. When the agent of the host runs the update, the step
+in its state directory, and the step checks its SHA-256 as root, and that it is
+osapi for the CPU of the host, and copies the bytes that it checked. The
+controller refuses an object that is not osapi for each host of the target
+before it sends the job. When the agent of the host runs the update, the step
 restarts the agent five seconds later, so the agent writes the result of its job
 first.
 
@@ -194,7 +196,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `NATSCa`            | `string`            | For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts.                                                                                                                                      |
 | `NATSKeys`          | `map[string]string` | With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text.                                                                                                                              |
 | `NATSURL`           | `string`            | For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222.                                                                                                                      |
-| `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first.                                                                                                                            |
+| `Object`            | `string`            | The object of the new osapi binary, from osapi client file upload, which the install copies to binary first. It is an osapi binary for Linux and for the CPU of each host of the target.                                                |
 | `Privileged`        | `[]string`          | The behaviors of the enabled list of the root broker, with install; the list stays as it is when empty. A list that is not empty has install, so that the host takes the next update.                                                   |
 | `Restart`           | `bool`              | Restart each component, also when nothing of it changed.                                                                                                                                                                                |
 | `SHA256`            | `string`            | The SHA-256 of the object, which the install checks as root before the copy; give it with object.                                                                                                                                       |

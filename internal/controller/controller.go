@@ -241,6 +241,7 @@ func newController(
 	metricsProvider.ReconcilersFn = reconcilers.List
 
 	objBucket, fileStateBucket := openFileBuckets(ctx, log, conn.NATS, namespace, cfg.NATS)
+	registerLookups(log, conn.Jobs, conn.NATS, objBucket)
 
 	// The audit writer of the server outlives ctx: it drains its queue at
 	// shutdown. Each handler runs with the ctx of its request.
@@ -389,7 +390,7 @@ func hostsOf(
 		}
 	}
 
-	return job.Recipients(agents, target, target), nil
+	return job.Recipients(agents, target, validation.ResolveTarget(ctx, target)), nil
 }
 
 // registerHostnameValidator lets the validation of a new hostname look up the
