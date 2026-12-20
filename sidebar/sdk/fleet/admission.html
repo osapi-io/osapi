@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Admission | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/admission"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Admission | OSAPI"><meta data-rh="true" name="description" content="c.Admission calls the API&#x27;s Admission group. Admit, reject and revoke the"><meta data-rh="true" property="og:description" content="c.Admission calls the API&#x27;s Admission group. Admit, reject and revoke the"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/admission"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/admission" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/sdk/fleet/admission" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"SDK","item":"https://osapi-io.github.io/osapi/sidebar/sdk/"},{"@type":"ListItem","position":2,"name":"Admission","item":"https://osapi-io.github.io/osapi/sidebar/sdk/fleet/admission"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.4abc413b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
 </head>
 <body>
@@ -99,7 +99,9 @@ that is rebuilt; revoke a machine that is not trusted.</p>
 <p>Admit a pending machine.</p>
 <p>Admits a pending machine. The fingerprint must be the one that
 <code>osapi pki key get --name agent</code> prints on the machine: it proves that the
-request came from the machine the operator is looking at.</p>
+request came from the machine the operator is looking at. A name is for one
+machine: a request whose hostname a different admitted machine has, online or
+offline, is refused, and stays pending.</p>
 <p>It sends <code>POST /api/admission/{machine_id}/admit</code>, and needs the permission
 <code>admission:write</code>.</p>
 <p>The examples of the method&#x27;s definition:</p>

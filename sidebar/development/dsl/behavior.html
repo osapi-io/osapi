@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Behavior DSL | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Behavior DSL | OSAPI"><meta data-rh="true" name="description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><meta data-rh="true" property="og:description" content="Each part of a behavior definition: what it makes osapi do, and when to use it."><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://osapi-io.github.io/osapi/sidebar/development/"},{"@type":"ListItem","position":2,"name":"DSLs","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/"},{"@type":"ListItem","position":3,"name":"Behavior DSL","item":"https://osapi-io.github.io/osapi/sidebar/development/dsl/behavior"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.4abc413b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
 </head>
 <body>
@@ -631,7 +631,9 @@ the API already.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="ruleregistertag-rulepatternre"><code>rule.Register(&quot;tag&quot;, rule.Pattern(re))</code><a href="#ruleregistertag-rulepatternre" class="hash-link" aria-label="Direct link to ruleregistertag-rulepatternre" title="Direct link to ruleregistertag-rulepatternre" translate="no">​</a></h3>
 <p>Declares what a custom validate rule means in the spec: rule.Pattern(re),
 rule.Format(f), or rule.None for a rule that the spec cannot show, such as a
-target the controller resolves.</p>
+target the controller resolves. rule.RegisterLookup declares a rule that the
+controller checks against what it knows, such as free_hostname: no input breaks
+it alone, so it needs no .Fails.</p>
 <p>Use: Beside the validator of a new custom rule, in internal/validation.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="errors-a-provider-returns">Errors a provider returns<a href="#errors-a-provider-returns" class="hash-link" aria-label="Direct link to Errors a provider returns" title="Direct link to Errors a provider returns" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="behaviorerrnotfound"><code>behavior.ErrNotFound</code><a href="#behaviorerrnotfound" class="hash-link" aria-label="Direct link to behaviorerrnotfound" title="Direct link to behaviorerrnotfound" translate="no">​</a></h3>

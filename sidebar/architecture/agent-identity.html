@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.4abc413b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
 </head>
 <body>
@@ -32,7 +32,8 @@ Thus the consumers do not subscribe again when the hostname changes. The agent
 reads the hostname again at each heartbeat (10s) and updates it in the registry.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cli-targeting">CLI targeting<a href="#cli-targeting" class="hash-link" aria-label="Direct link to CLI targeting" title="Direct link to CLI targeting" translate="no">​</a></h3>
 <p>A hostname and a machine ID both work as targets. The controller changes a
-hostname to the machine ID for the NATS subject automatically:</p>
+hostname to the machine ID for the NATS subject automatically. A target that is
+the machine ID of an agent is that agent, before any agent with that hostname:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token comment" style="color:#8a8a8a;font-style:italic"># Target by hostname</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> web-01</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Target by machine ID</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> a1b2c3d4e5f6</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Broadcast to all agents</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> _all</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain" style="display:inline-block"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token comment" style="color:#8a8a8a;font-style:italic"># Target by label</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> group:web.dev</span><br></div></code></pre></div></div>
 <p>The output of <code>node list</code> and <code>node get</code> has the machine ID. Thus an operator
 can identify an agent when its hostname changes. The management dashboard shows
@@ -176,10 +177,12 @@ join again.</li>
 <p>A join does not replace the keys of an admitted machine. When the controller
 admitted the machine ID with different keys, it refuses the join with a 409 and
 takes no use of the token. Delete the admission with
-<code>osapi client admission delete</code>, then join again. A join of a machine that is
-revoked or rejected is permitted, because the token is the decision of the
-operator. An enrollment request with different keys for an admitted machine is
-pending, and <code>auto_admit</code> does not admit it: a request has no proof that it
+<code>osapi client admission delete</code>, then join again. A join with the name of a
+different machine is also a 409 that takes no use
+(<a href="#a-name-is-for-one-machine" class="">A name is for one machine</a>). A join of a machine
+that is revoked or rejected is permitted, because the token is the decision of
+the operator. An enrollment request with different keys for an admitted machine
+is pending, and <code>auto_admit</code> does not admit it: a request has no proof that it
 comes from the machine. Compare its fingerprint with the host, then admit it.</p>
 <!-- -->
 <p>The bootstrap user can send the join request, and nothing else. A join that
@@ -287,10 +290,69 @@ record moves, the registration is not verified.</p>
 registration already has the new name. An agent whose config sets
 <code>agent.hostname</code> registers that name after a rename of the host. Thus its record
 keeps that name, and a target of that name still finds the host.</p>
-<p>The controller refuses the new hostname when another admitted machine holds it,
-also when that machine is offline. Then the registration is not verified, and
-the host gets no work by that name. To give the name to a different machine,
-delete the admission of the machine that holds it first.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-name-is-for-one-machine">A name is for one machine<a href="#a-name-is-for-one-machine" class="hash-link" aria-label="Direct link to A name is for one machine" title="Direct link to A name is for one machine" translate="no">​</a></h3>
+<p>A job and its sealed secrets go to a name. Thus the hostname of an admitted
+machine, and its machine ID, are not the name of a different machine. The
+machine holds its name online and offline. The controller checks the name at
+each event that gives one:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Event</th><th>When a different machine holds the name</th></tr></thead><tbody><tr><td><code>client node hostname update</code></td><td>400 on <code>name</code>, and no job is made. The error names the machine</td></tr><tr><td>A retry of such a job</td><td>The same 400</td></tr><tr><td>A join with a token</td><td>409, and the token keeps its use</td></tr><tr><td><code>client admission admit</code></td><td>409, and the request stays pending</td></tr><tr><td><code>controller.pki.auto_admit</code></td><td>The request stays pending, and the log of the controller has why</td></tr><tr><td>A rename by hand on the host</td><td>The record keeps the old hostname</td></tr></tbody></table>
+<p>The check of an update is a rule of its <code>name</code> field, <code>free_hostname</code>, with the
+other rules of the field. The API, the CLI, the SDK, the UI and <code>/mcp</code> all send
+the request through it. A retry checks the stored input of its job with the same
+rules. A join and an admit have no form, so the store of the admitted machines
+checks them. Each of them reads the names in the same way.</p>
+<p>A machine that asks for its own name passes, as after a rebuild that keeps the
+machine ID. One name is also not for more than one host: an update with the
+target <code>_all</code>, or a label, that is two or more hosts is a 400. A drained host is
+one of these hosts, because it gets the job after its undrain. With <code>_any</code>, the
+name must be free for each host that can take the job.</p>
+<p>After a rename by hand to a held name, the host is still admitted, and its key
+still signs its registration. The target of its machine ID works, so osapi can
+rename it again:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">osapi client </span><span class="token function" style="color:#00d5ff">node</span><span class="token plain"> </span><span class="token function" style="color:#00d5ff">hostname</span><span class="token plain"> update </span><span class="token parameter variable" style="color:#6b5cff">--target</span><span class="token plain"> a1b2c3d4e5f6 </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> web-03</span><br></div></code></pre></div></div>
+<p>A target of the held hostname goes only to the machine that holds it. When that
+machine is offline, the error says which machine holds the name, and which
+machine reports it too. The same rule selects the agent of
+<code>osapi client agent get</code>, <code>drain</code>, <code>undrain</code> and <code>config</code>: a drain of the held
+hostname never drains the renamed host. Use its machine ID there too.</p>
+<p>A controller keeps its list of agents for 5 seconds. Thus for up to 5 seconds
+after a name moves to a different machine, a job to that name can go to the
+machine that had it before. A target of the machine ID does not have this limit.</p>
+<p>To give the name to a different machine, rename the machine that holds it, or
+delete its admission.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-controller-checks">What the controller checks<a href="#what-the-controller-checks" class="hash-link" aria-label="Direct link to What the controller checks" title="Direct link to What the controller checks" translate="no">​</a></h3>
 <p>When the controller has a key for the agent, it verifies each registration
 before it uses the registration for a decision:</p>
@@ -300,19 +362,23 @@ registration that names a different agent with the key of <strong>that</strong> 
 fails unless that agent signed it.</li>
 <li class="">The signature must verify with the key that the controller recorded when it
 accepted the enrollment of the agent.</li>
-<li class="">The hostname must be the hostname that the controller recorded at acceptance.
-An accepted agent cannot answer for a host that it did not enroll as.</li>
+<li class="">The hostname must be the hostname of the stored record. An accepted agent
+cannot answer for a host that it did not enroll as.</li>
 </ol>
 <p>When a registration fails a check, the controller does not return an error to
 the agent. The agent continues its heartbeats and stays in the list, but its
 registration does not decide anything. Target resolution, label matching and
 machine-ID targets do not see it. Work for that hostname continues to go to the
-agent that enrolled with it.</p>
-<p>When more than one agent claims a hostname, the result is always the same. A
-verified registration wins, then an agent that is not pending, then the lowest
-machine ID. The order of the registry list does not decide. Each check of a
-target uses this rule, so a check that accepts a target and the resolution that
-sends the work agree on the agent.</p>
+agent that enrolled with it. A registration that fails only the last check has
+the signature of its machine, so the target of its machine ID reaches it. A job
+to <code>_all</code>, <code>_any</code> or a label can still reach the agent of a registration that
+fails a check, because each agent reads the jobs of those targets itself.</p>
+<p>When more than one agent claims a target, the result is always the same. A
+verified registration wins, then a machine ID before a hostname, then an agent
+that is not pending, then the lowest machine ID. The order of the registry list
+does not decide. Each check of a target uses this rule, so a check that accepts
+a target and the resolution that sends the work agree on the agent. The
+<code>osapi client agent</code> commands select the agent of a hostname in the same order.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="check-the-state-of-a-fleet">Check the state of a fleet<a href="#check-the-state-of-a-fleet" class="hash-link" aria-label="Direct link to Check the state of a fleet" title="Direct link to Check the state of a fleet" translate="no">​</a></h3>
 <p><code>osapi client agent list</code> and <code>GET /agent</code> report two separate fields for each
 agent:</p>
@@ -556,6 +622,6 @@ agents. It does not replace JWT.</li>
 <li class=""><strong>NATS transport.</strong> NATS connections still use their own authentication
 (<code>none</code>, <code>user_pass</code>, <code>nkey</code> or <code>creds</code>). PKI operates on the job payloads,
 not on the transport.</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/ui"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">UI architecture</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/agent-lifecycle"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Agent lifecycle</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#machine-identity" class="table-of-contents__link toc-highlight">Machine identity</a><ul><li><a href="#cli-targeting" class="table-of-contents__link toc-highlight">CLI targeting</a></li></ul></li><li><a href="#pki-enrollment" class="table-of-contents__link toc-highlight">PKI enrollment</a><ul><li><a href="#enrollment-flow" class="table-of-contents__link toc-highlight">Enrollment flow</a></li><li><a href="#an-agent-admitted-with-an-x25519-key" class="table-of-contents__link toc-highlight">An agent admitted with an X25519 key</a></li><li><a href="#join-with-a-token" class="table-of-contents__link toc-highlight">Join with a token</a></li><li><a href="#auto-admit-mode" class="table-of-contents__link toc-highlight">Auto-admit mode</a></li><li><a href="#commands" class="table-of-contents__link toc-highlight">Commands</a></li></ul></li><li><a href="#job-signing" class="table-of-contents__link toc-highlight">Job signing</a><ul><li><a href="#verification-and-failures" class="table-of-contents__link toc-highlight">Verification and failures</a></li></ul></li><li><a href="#registration-signing" class="table-of-contents__link toc-highlight">Registration signing</a><ul><li><a href="#a-hostname-that-changes" class="table-of-contents__link toc-highlight">A hostname that changes</a></li><li><a href="#what-the-controller-checks" class="table-of-contents__link toc-highlight">What the controller checks</a></li><li><a href="#check-the-state-of-a-fleet" class="table-of-contents__link toc-highlight">Check the state of a fleet</a></li></ul></li><li><a href="#key-rotation" class="table-of-contents__link toc-highlight">Key rotation</a><ul><li><a href="#the-agents-keys" class="table-of-contents__link toc-highlight">The agent&#39;s keys</a></li><li><a href="#the-controllers-key" class="table-of-contents__link toc-highlight">The controller&#39;s key</a></li></ul></li><li><a href="#upgrade-a-fleet" class="table-of-contents__link toc-highlight">Upgrade a fleet</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a><ul><li><a href="#agent-pki" class="table-of-contents__link toc-highlight">Agent PKI</a></li><li><a href="#controller-pki" class="table-of-contents__link toc-highlight">Controller PKI</a></li></ul></li><li><a href="#what-does-not-change" class="table-of-contents__link toc-highlight">What does not change</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/architecture/ui"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">UI architecture</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/architecture/agent-lifecycle"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Agent lifecycle</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#machine-identity" class="table-of-contents__link toc-highlight">Machine identity</a><ul><li><a href="#cli-targeting" class="table-of-contents__link toc-highlight">CLI targeting</a></li></ul></li><li><a href="#pki-enrollment" class="table-of-contents__link toc-highlight">PKI enrollment</a><ul><li><a href="#enrollment-flow" class="table-of-contents__link toc-highlight">Enrollment flow</a></li><li><a href="#an-agent-admitted-with-an-x25519-key" class="table-of-contents__link toc-highlight">An agent admitted with an X25519 key</a></li><li><a href="#join-with-a-token" class="table-of-contents__link toc-highlight">Join with a token</a></li><li><a href="#auto-admit-mode" class="table-of-contents__link toc-highlight">Auto-admit mode</a></li><li><a href="#commands" class="table-of-contents__link toc-highlight">Commands</a></li></ul></li><li><a href="#job-signing" class="table-of-contents__link toc-highlight">Job signing</a><ul><li><a href="#verification-and-failures" class="table-of-contents__link toc-highlight">Verification and failures</a></li></ul></li><li><a href="#registration-signing" class="table-of-contents__link toc-highlight">Registration signing</a><ul><li><a href="#a-hostname-that-changes" class="table-of-contents__link toc-highlight">A hostname that changes</a></li><li><a href="#a-name-is-for-one-machine" class="table-of-contents__link toc-highlight">A name is for one machine</a></li><li><a href="#what-the-controller-checks" class="table-of-contents__link toc-highlight">What the controller checks</a></li><li><a href="#check-the-state-of-a-fleet" class="table-of-contents__link toc-highlight">Check the state of a fleet</a></li></ul></li><li><a href="#key-rotation" class="table-of-contents__link toc-highlight">Key rotation</a><ul><li><a href="#the-agents-keys" class="table-of-contents__link toc-highlight">The agent&#39;s keys</a></li><li><a href="#the-controllers-key" class="table-of-contents__link toc-highlight">The controller&#39;s key</a></li></ul></li><li><a href="#upgrade-a-fleet" class="table-of-contents__link toc-highlight">Upgrade a fleet</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a><ul><li><a href="#agent-pki" class="table-of-contents__link toc-highlight">Agent PKI</a></li><li><a href="#controller-pki" class="table-of-contents__link toc-highlight">Controller PKI</a></li></ul></li><li><a href="#what-does-not-change" class="table-of-contents__link toc-highlight">What does not change</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

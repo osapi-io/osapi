@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">4. Join hosts | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/join"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="4. Join hosts | OSAPI"><meta data-rh="true" name="description" content="Each managed host runs an agent. An agent gets no job until the controller"><meta data-rh="true" property="og:description" content="Each managed host runs an agent. An agent gets no job until the controller"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/join"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/join" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"4. Join hosts","item":"https://osapi-io.github.io/osapi/sidebar/operate/join"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.4abc413b.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.f39a560e.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.ca1b45fe.js" defer="defer"></script>
 </head>
 <body>
@@ -56,6 +56,11 @@ against the fingerprint of the string;</li>
 </ol>
 <p>Then it takes jobs. A join that fails, such as with an expired token, stops the
 agent with the reason.</p>
+<p>A name is for one host. The controller refuses a join with a hostname that a
+different admitted host has, online or offline, and the token keeps its use. The
+error names the host that holds the name. Give the new host a different
+hostname, or delete the admission of the old host. A host that joins again with
+its own machine ID keeps its name.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-host-keeps">What the host keeps<a href="#what-the-host-keeps" class="hash-link" aria-label="Direct link to What the host keeps" title="Direct link to What the host keeps" translate="no">​</a></h3>
 <p>The join string is used one time. After the join, the agent keeps what it needs
 in <code>agent.pki.key_dir</code>:</p>
