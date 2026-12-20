@@ -23,9 +23,9 @@
 package heartbeat
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -40,22 +40,25 @@ import (
 // heartbeatMarshalFn is the JSON marshal function (injectable for testing).
 var heartbeatMarshalFn = json.Marshal
 
-// Heartbeat writes ComponentRegistration to the registry KV
-// on a configurable interval.
+// Heartbeat writes the registration of one component. The heartbeat reconciler
+// of its process calls Write at each interval.
 type Heartbeat struct {
 	logger          *slog.Logger
 	kv              RegistryStore
 	registryBucket  string
 	hostname        string
+	machineID       string
 	version         string
 	componentType   string
 	processProvider process.Provider
-	interval        time.Duration
 	startedAt       time.Time
 	thresholds      process.ConditionThresholds
 	prevConditions  []job.Condition
-	subComponents   map[string]job.SubComponentInfo
+	subComponents   func() map[string]job.SubComponentInfo
+	loops           func() []job.Loop
 	crypto          *cryptoreport.Report
+	// registered is true after the first registration that NATS took.
+	registered bool
 }
 
 // RegistryStore writes and removes a registration in a KV bucket, and gives
@@ -75,26 +78,25 @@ type Options struct {
 	RegistryBucket string
 	// Hostname is the host that the component runs on.
 	Hostname string
+	// MachineID is the machine ID of that host, or "" when it does not read.
+	MachineID string
 	// Version is the version of the component.
 	Version string
 	// Component is the kind of component, for example controller or nats.
 	Component string
 	// Process reads the CPU and the memory of the process.
 	Process process.Provider
-	// Interval is the time between two registrations, or DefaultInterval
-	// when it is not more than zero.
-	Interval time.Duration
 	// Thresholds tell when the process reports a condition.
 	Thresholds process.ConditionThresholds
-	// SubComponents are the parts of the component that the registration names.
-	SubComponents map[string]job.SubComponentInfo
+	// SubComponents are the parts of the component that the registration
+	// names, with their state at each write.
+	SubComponents func() map[string]job.SubComponentInfo
+	// Loops are the loops of the process, or nil for the controller, whose
+	// loops have their status in the reconcile bucket.
+	Loops func() []job.Loop
 	// Crypto is the crypto of the component's process.
 	Crypto *cryptoreport.Report
 }
-
-// DefaultInterval is the time between two registrations when Options gives
-// none.
-const DefaultInterval = 10 * time.Second
 
 // deregisterTimeout is the longest wait for the delete of the registration
 // at shutdown, when NATS may be gone.
@@ -110,71 +112,36 @@ func New(
 		kv:              opts.KV,
 		registryBucket:  opts.RegistryBucket,
 		hostname:        opts.Hostname,
+		machineID:       opts.MachineID,
 		version:         opts.Version,
 		componentType:   opts.Component,
 		processProvider: opts.Process,
-		interval:        cmp.Or(max(opts.Interval, 0), DefaultInterval),
 		startedAt:       time.Now(),
 		thresholds:      opts.Thresholds,
 		subComponents:   opts.SubComponents,
+		loops:           opts.Loops,
 		crypto:          opts.Crypto,
 	}
 }
 
-// Start begins writing heartbeats. It writes an initial registration
-// immediately, then refreshes on each tick. On context cancellation it
-// deregisters and returns.
-func (h *Heartbeat) Start(
+// Write writes one registration. A read of the process that fails leaves its
+// part out: the registration still shows that the component runs.
+func (h *Heartbeat) Write(
 	ctx context.Context,
-) {
-	key := h.registryKey()
-
-	h.writeRegistration(ctx)
-
-	h.logger.Info(
-		"registered in component registry",
-		slog.String("hostname", h.hostname),
-		slog.String("type", h.componentType),
-		slog.String("key", key),
-	)
-
-	ticker := time.NewTicker(h.interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			h.deregister(ctx)
-			return
-		case <-ticker.C:
-			h.writeRegistration(ctx)
-
-			h.logger.Info(
-				"component heartbeat refreshed",
-				slog.String("hostname", h.hostname),
-				slog.String("type", h.componentType),
-				slog.String("key", key),
-				slog.String("next_in", h.interval.String()),
-			)
-		}
-	}
-}
-
-// writeRegistration marshals a ComponentRegistration and puts it to the
-// registry KV. Provider errors are non-fatal; the heartbeat still writes
-// with whatever data it gathered.
-func (h *Heartbeat) writeRegistration(
-	ctx context.Context,
-) {
+) error {
 	reg := job.ComponentRegistration{
 		Type:          h.componentType,
 		Hostname:      h.hostname,
+		MachineID:     h.machineID,
 		RegisteredAt:  time.Now(),
 		StartedAt:     h.startedAt,
 		Version:       h.version,
-		SubComponents: h.subComponents,
+		SubComponents: h.subComponents(),
 		Crypto:        h.crypto,
 		NATS:          natsconn.From(h.kv.Connection()),
+	}
+	if h.loops != nil {
+		reg.Loops = h.loops()
 	}
 
 	if pm, err := h.processProvider.GetMetrics(); err == nil {
@@ -191,34 +158,35 @@ func (h *Heartbeat) writeRegistration(
 
 	data, err := heartbeatMarshalFn(reg)
 	if err != nil {
-		h.logger.Warn(
-			"failed to marshal component registration",
-			slog.String("hostname", h.hostname),
-			slog.String("type", h.componentType),
-			slog.String("error", err.Error()),
-		)
-		return
+		return fmt.Errorf("marshal the registration of %s: %w", h.componentType, err)
 	}
 
 	key := h.registryKey()
 	if _, err := h.kv.KVPut(ctx, h.registryBucket, key, data); err != nil {
-		h.logger.Warn(
-			"failed to write component registration",
-			slog.String("hostname", h.hostname),
-			slog.String("type", h.componentType),
-			slog.String("key", key),
-			slog.String("error", err.Error()),
-		)
+		return fmt.Errorf("write the registration %s: %w", key, err)
 	}
+	msg := "component heartbeat refreshed"
+	if !h.registered {
+		h.registered = true
+		msg = "registered in component registry"
+	}
+	h.logger.Info(
+		msg,
+		slog.String("hostname", h.hostname),
+		slog.String("type", h.componentType),
+		slog.String("key", key),
+	)
+
+	return nil
 }
 
-// deregister deletes the component's registration key on clean shutdown.
-// ctx has ended, so the delete gets its values without its cancel, and a
-// deadline of its own: a NATS that is gone does not hold the shutdown.
-func (h *Heartbeat) deregister(
+// Deregister deletes the registration when the process stops, after its
+// heartbeat reconciler stopped. The delete has a deadline of its own: a NATS
+// that is gone does not hold the shutdown.
+func (h *Heartbeat) Deregister(
 	ctx context.Context,
 ) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deregisterTimeout)
+	ctx, cancel := context.WithTimeout(ctx, deregisterTimeout)
 	defer cancel()
 
 	key := h.registryKey()

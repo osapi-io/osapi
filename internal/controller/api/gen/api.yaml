@@ -238,7 +238,7 @@ tags:
     x-displayName: PKI
     x-osapi-area: fleet
     x-osapi-group: pki
-  - description: Show, pause, resume and run the reconcilers of the controller.
+  - description: Show the background loops of osapi, and pause, resume and run those of the controller.
     name: Reconciler_API_reconciler
     x-displayName: Reconciler
     x-osapi-area: fleet
@@ -2842,7 +2842,7 @@ paths:
       x-osapi-method: tlsget
   /api/reconciler:
     get:
-      description: 'Returns each reconciler of the controller: what it owns, where it runs, the controller that holds its lease, whether it is paused, its queue and its last error.'
+      description: 'Returns each reconciler: what it owns, the process that runs it, the controller that holds its lease, whether it is paused, its queue and its last error. The loops of an agent come from its registration, when the key of the agent signed it.'
       operationId: GetReconcilers
       responses:
         "200":
@@ -2946,6 +2946,9 @@ paths:
         - doc: Get a reconciler, with --name revocation
           input:
             name: revocation
+        - doc: Get a reconciler, with --name nats-heartbeat
+          input:
+            name: nats-heartbeat
       x-osapi-method: get
   /api/reconciler/{name}/pause:
     post:
@@ -2970,7 +2973,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request is not valid.
+          description: The reconciler does not pause, or an agent or NATS runs it.
         "401":
           content:
             application/json:
@@ -3030,7 +3033,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request is not valid.
+          description: An agent or NATS runs the reconciler.
         "401":
           content:
             application/json:
@@ -3096,7 +3099,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The request is not valid.
+          description: An agent or NATS runs the reconciler.
         "401":
           content:
             application/json:
@@ -12737,6 +12740,9 @@ components:
           type: number
         crypto:
           $ref: '#/components/schemas/CryptoReport'
+        error:
+          description: Why a sub-component has the status error, such as the loop of the controller that failed.
+          type: string
         fips:
           description: The FIPS 140-3 mode of the component's process, then what is not approved, by kind, such as off · 1 TLS listener not approved, or approved. pki tls has the section, with each reason.
           example: "off"
@@ -13508,10 +13514,74 @@ components:
         - fips
         - expiry
       type: object
-    ReconcilerController:
+    ReconcilerDetail:
+      properties:
+        hosts:
+          description: 'In mode each, the status on each host that runs it: of each controller, each agent or each NATS server.'
+          items:
+            $ref: '#/components/schemas/ReconcilerHost'
+          type: array
+        keys:
+          description: The keys that its sources saw.
+          example: 3
+          type: integer
+        kind:
+          description: The thing that it owns.
+          example: AgentHostname
+          type: string
+        last_error:
+          description: The error of its last reconcile that failed. In mode each, it starts with the host.
+          type: string
+        last_run:
+          description: When it last reconciled a key.
+          format: date-time
+          type: string
+        leader:
+          description: The host of the controller that holds the lease, or each.
+          example: controller-01
+          type: string
+        mode:
+          description: leader or each.
+          example: leader
+          type: string
+        name:
+          description: The reconciler.
+          example: hostname
+          type: string
+        no_pause:
+          description: 'Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.'
+          type: boolean
+        paused:
+          description: Whether a person paused it.
+          type: boolean
+        process:
+          description: 'Where it runs: controller, agent or nats.'
+          example: controller
+          type: string
+        queue:
+          description: The keys that wait in its queue.
+          example: 0
+          type: integer
+        results:
+          description: The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.
+          items:
+            $ref: '#/components/schemas/ReconcilerKeyResult'
+          type: array
+      required:
+        - name
+        - kind
+        - process
+        - mode
+        - paused
+        - no_pause
+        - queue
+        - keys
+        - results
+      type: object
+    ReconcilerHost:
       properties:
         host:
-          description: The host of the controller.
+          description: The host of the process.
           example: controller-01
           type: string
         keys:
@@ -13534,69 +13604,14 @@ components:
         - queue
         - keys
       type: object
-    ReconcilerDetail:
-      properties:
-        controllers:
-          description: In mode each, the status of each controller that runs it, by host.
-          items:
-            $ref: '#/components/schemas/ReconcilerController'
-          type: array
-        keys:
-          description: The keys that its sources saw.
-          example: 3
-          type: integer
-        kind:
-          description: The thing that it owns.
-          example: AgentHostname
-          type: string
-        last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
-          type: string
-        last_run:
-          description: When it last reconciled a key.
-          format: date-time
-          type: string
-        leader:
-          description: The host of the controller that holds the lease, or each.
-          example: controller-01
-          type: string
-        mode:
-          description: leader or each.
-          example: leader
-          type: string
-        name:
-          description: The reconciler.
-          example: hostname
-          type: string
-        paused:
-          description: Whether a person paused it.
-          type: boolean
-        queue:
-          description: The keys that wait in its queue.
-          example: 0
-          type: integer
-        results:
-          description: The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller.
-          items:
-            $ref: '#/components/schemas/ReconcilerKeyResult'
-          type: array
-      required:
-        - name
-        - kind
-        - mode
-        - paused
-        - queue
-        - keys
-        - results
-      type: object
     ReconcilerKeyResult:
       properties:
-        controller:
-          description: The host of the controller that ran it.
-          example: controller-01
-          type: string
         error:
           description: The error of the reconcile.
+          type: string
+        host:
+          description: The host of the process that ran it.
+          example: controller-01
           type: string
         key:
           description: The key.
@@ -13656,7 +13671,7 @@ components:
           example: AgentHostname
           type: string
         last_error:
-          description: The error of its last reconcile that failed. In mode each, it starts with the host of the controller.
+          description: The error of its last reconcile that failed. In mode each, it starts with the host.
           type: string
         last_run:
           description: When it last reconciled a key.
@@ -13667,16 +13682,23 @@ components:
           example: controller-01
           type: string
         mode:
-          description: 'leader: only the controller that holds its lease runs it. each: each controller runs it.'
+          description: 'leader: only the controller that holds its lease runs it. each: each controller, each agent or each NATS server runs it.'
           example: leader
           type: string
         name:
           description: The reconciler.
           example: hostname
           type: string
+        no_pause:
+          description: 'Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.'
+          type: boolean
         paused:
           description: Whether a person paused it.
           type: boolean
+        process:
+          description: 'Where it runs: controller, agent or nats.'
+          example: controller
+          type: string
         queue:
           description: The keys that wait in its queue.
           example: 0
@@ -13684,8 +13706,10 @@ components:
       required:
         - name
         - kind
+        - process
         - mode
         - paused
+        - no_pause
         - queue
         - keys
       type: object

@@ -105,7 +105,7 @@ func Components(
 	if ms != nil {
 		ms.SetReadinessFunc(a.IsReady)
 		a.SetMeterProvider(ms.MeterProvider())
-		ms.RegisterSubsystems(metrics.Subsystems(a.SubComponents()))
+		ms.RegisterSubsystems(metrics.Subsystems(a.SubComponents))
 		ms.RegisterHeartbeatAge(a.LastHeartbeatTime)
 		components = append(components, ms)
 	}

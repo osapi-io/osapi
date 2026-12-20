@@ -83,6 +83,7 @@ func (t Taker) Reply(
 ) (pki.ControllerKeyReply, bool) {
 	ctx, span := opspan.Root(ctx, tracerName, "controller_key.request")
 	var err error
+	//nolint:errcheck // End returns err, which the reply has
 	defer func() { _ = opspan.End(span, err) }()
 	var req pki.ControllerKeyRequest
 	if json.Unmarshal(data, &req) != nil {
@@ -245,7 +246,7 @@ func (t Taker) keep(
 	ctx context.Context,
 	used map[string]int64,
 ) error {
-	// A map of strings to numbers always marshals.
+	//nolint:errcheck // a map of strings to numbers always marshals
 	data, _ := json.Marshal(used)
 
 	return atomicfile.Write(ctx, t.Follower.FS, t.UsedFile, data, 0o600)

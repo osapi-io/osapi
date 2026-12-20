@@ -126,8 +126,8 @@ type services struct {
 	// Process calls the API's Process group: the processes of the host.
 	Process *ProcessService
 
-	// Reconciler calls the API's Reconciler group: show, pause, resume and run the
-	// reconcilers of the controller.
+	// Reconciler calls the API's Reconciler group: show the background loops of
+	// osapi, and pause, resume and run those of the controller.
 	Reconciler *ReconcilerService
 
 	// Schedule calls the API's Schedule group: the commands that osapi runs at the

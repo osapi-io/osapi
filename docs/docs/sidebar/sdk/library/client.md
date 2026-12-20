@@ -172,7 +172,7 @@ the spec.
 | [Health](../fleet/health.md)         | Health check endpoints for liveness, readiness, and detailed status.                                          |
 | [Job](../fleet/job.md)               | Operations related to the job queue.                                                                          |
 | [Pki](../fleet/pki.md)               | The certificates of the fleet, and the rotation of the controller's key and of the NATS server's certificate. |
-| [Reconciler](../fleet/reconciler.md) | Show, pause, resume and run the reconcilers of the controller.                                                |
+| [Reconciler](../fleet/reconciler.md) | Show the background loops of osapi, and pause, resume and run those of the controller.                        |
 | [Telemetry](../fleet/telemetry.md)   | Telemetry through the controller, such as the spans of a trace.                                               |
 
 <!-- /osapi:sdk-services -->

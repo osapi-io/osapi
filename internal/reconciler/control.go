@@ -34,6 +34,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
@@ -187,15 +188,26 @@ type Details struct {
 	Results []KeyResult
 }
 
-// List is the status of each reconciler, from the reconcile bucket. A
-// reconciler that no controller ran yet has only its definition.
+// List is the status of each reconciler: of the controller, from the reconcile
+// bucket, and of the agents and NATS, from what they report. A reconciler that
+// no process ran yet has only its definition.
 func (m *Manager) List(
 	ctx context.Context,
 ) (_ []Status, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "reconciler.list")
 	defer func() { err = opspan.End(span, err) }()
+	reported, err := m.reported(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Status, 0, len(m.cfg.Definitions))
 	for _, d := range m.cfg.Definitions {
+		if d.Process != ProcessController {
+			st, _ := remote(d, reported)
+			out = append(out, st)
+
+			continue
+		}
 		st, err := m.status(ctx, d)
 		if err != nil {
 			return nil, err
@@ -207,8 +219,7 @@ func (m *Manager) List(
 }
 
 // Get is the status of the reconciler name, and the result of each key.
-// In ModeEach, it has the result of each key in each controller that runs
-// it now.
+// In ModeEach, it has the result of each key on each host that runs it now.
 func (m *Manager) Get(
 	ctx context.Context,
 	name string,
@@ -220,6 +231,15 @@ func (m *Manager) Get(
 	if err != nil {
 		return Details{}, err
 	}
+	if d.Process != ProcessController {
+		reported, err := m.reported(ctx)
+		if err != nil {
+			return Details{}, err
+		}
+		st, results := remote(d, reported)
+
+		return Details{Status: st, Results: results}, nil
+	}
 	st, err := m.status(ctx, d)
 	if err != nil {
 		return Details{}, err
@@ -229,8 +249,8 @@ func (m *Manager) Get(
 		return Details{}, fmt.Errorf("list the results of %s: %w", name, err)
 	}
 	live := map[string]bool{}
-	for _, c := range st.Controllers {
-		live[c.Controller] = true
+	for _, c := range st.Hosts {
+		live[c.Host] = true
 	}
 	out := Details{Status: st, Results: []KeyResult{}}
 	for _, k := range keys {
@@ -243,16 +263,66 @@ func (m *Manager) Get(
 		}
 		var res KeyResult
 		if json.Unmarshal(entry.Value(), &res) != nil ||
-			d.Mode == ModeEach && !live[res.Controller] {
+			d.Mode == ModeEach && !live[res.Host] {
 			continue
 		}
 		out.Results = append(out.Results, res)
 	}
 	slices.SortFunc(out.Results, func(a, b KeyResult) int {
-		return cmp.Or(strings.Compare(a.Key, b.Key), strings.Compare(a.Controller, b.Controller))
+		return cmp.Or(strings.Compare(a.Key, b.Key), strings.Compare(a.Host, b.Host))
 	})
 
 	return out, nil
+}
+
+// reported are the loops that the agents and the NATS servers report.
+func (m *Manager) reported(
+	ctx context.Context,
+) ([]job.ProcessLoops, error) {
+	if m.cfg.Loops == nil {
+		return nil, nil
+	}
+	loops, err := m.cfg.Loops(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the loops of the agents and of NATS: %w", err)
+	}
+
+	return loops, nil
+}
+
+// remote is the status of d, a reconciler of an agent or of NATS, from what
+// each process reports, and the last result on each host.
+func remote(
+	d *Definition,
+	reported []job.ProcessLoops,
+) (Status, []KeyResult) {
+	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode, NoPause: true}
+	each, results := []Status{}, []KeyResult{}
+	for _, p := range reported {
+		for _, l := range p.Loops {
+			if p.Process != string(d.Process) || l.Name != d.Name {
+				continue
+			}
+			host := st
+			host.Host, host.LastRun, host.LastErr = p.Hostname, l.LastRun, l.LastErr
+			each = append(each, host)
+			if l.LastRun.IsZero() {
+				continue
+			}
+			res := KeyResult{
+				Key: Tick, Host: p.Hostname, Outcome: OutcomeDone, Error: l.LastErr,
+				Retries: l.Retries, Time: l.LastRun,
+			}
+			if l.LastErr != "" {
+				res.Outcome = OutcomeError
+			}
+			results = append(results, res)
+		}
+	}
+	slices.SortFunc(each, func(a, b Status) int { return strings.Compare(a.Host, b.Host) })
+	slices.SortFunc(results, func(a, b KeyResult) int { return strings.Compare(a.Host, b.Host) })
+
+	return merged(st, each), results
 }
 
 // Pause pauses the reconciler name in each controller, or resumes it. A
@@ -365,7 +435,7 @@ func (m *Manager) status(
 	if err != nil {
 		return Status{}, err
 	}
-	st.Paused = false
+	st.Paused, st.NoPause = false, d.NoPause
 	if entry != nil && !d.NoPause {
 		var c control
 		//nolint:errcheck // a value that does not parse is not paused
@@ -424,21 +494,20 @@ func (m *Manager) controllers(
 	}
 	slices.SortFunc(
 		out,
-		func(a, b Status) int { return strings.Compare(a.Controller, b.Controller) },
+		func(a, b Status) int { return strings.Compare(a.Host, b.Host) },
 	)
 
 	return out, nil
 }
 
-// merged is st with the status of each controller of a ModeEach
-// reconciler: the keys that wait in each queue, the most keys that one
-// saw, the last run, and the error of the first controller whose last
-// reconcile failed.
+// merged is st with the status on each host of a ModeEach reconciler: the
+// keys that wait in each queue, the most keys that one saw, the last run,
+// and the error of the first host whose last reconcile failed.
 func merged(
 	st Status,
 	each []Status,
 ) Status {
-	st.Leader, st.Controllers = string(ModeEach), each
+	st.Leader, st.Hosts = string(ModeEach), each
 	for _, c := range each {
 		st.Queue += c.Queue
 		st.Keys = max(st.Keys, c.Keys)
@@ -446,7 +515,7 @@ func merged(
 			st.LastRun = c.LastRun
 		}
 		if st.LastErr == "" && c.LastErr != "" {
-			st.LastErr = c.Controller + ": " + c.LastErr
+			st.LastErr = c.Host + ": " + c.LastErr
 		}
 	}
 

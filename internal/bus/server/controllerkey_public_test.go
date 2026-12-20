@@ -31,13 +31,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/nats-io/jwt/v2"
 	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 	"github.com/nats-io/nkeys"
 	natsclient "github.com/osapi-io/nats-client/pkg/client"
 	"github.com/stretchr/testify/suite"
@@ -70,7 +68,6 @@ func (s *ControllerKeyPublicTestSuite) SetupSubTest() {
 func (s *ControllerKeyPublicTestSuite) TearDownSubTest() {
 	server.ResetFollowInterval()
 	server.ResetRespondFn()
-	server.ResetWatchFn()
 }
 
 // keyPEM is the PEM file of key.
@@ -119,9 +116,6 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 		// interval of an hour, so that only a change of the record wakes a
 		// pass.
 		late bool
-		// noWatch makes the first watch fail, and each later watch stop at
-		// once.
-		noWatch bool
 		// wantNext is whether the server keeps the next key.
 		wantNext bool
 	}{
@@ -140,15 +134,6 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
 			},
 			late:     true,
-			wantNext: true,
-		},
-		{
-			name: "when the watch fails or stops, the pass at each tick follows the record",
-			before: func(keyDir string) {
-				s.Require().NoError(os.WriteFile(
-					config.NATSControllerKey(keyDir), keyPEM(current), 0o644))
-			},
-			noWatch:  true,
 			wantNext: true,
 		},
 		{
@@ -193,30 +178,18 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 			if tc.late {
 				server.SetFollowInterval(time.Hour)
 			}
-			// calls counts the watches that the follower starts.
-			var calls atomic.Int32
-			if tc.noWatch {
-				server.SetWatchFn(func(
-					context.Context, *natsclient.Client, string, string,
-				) (<-chan jetstream.KeyValueEntry, error) {
-					if calls.Add(1) == 1 {
-						return nil, errors.New("watch failed")
-					}
-					stopped := make(chan jetstream.KeyValueEntry)
-					close(stopped)
-
-					return stopped, nil
-				})
-			}
 			srv := startServer(s.T(), cfg)
+			// The server stops before TearDownSubTest puts back the interval
+			// that its loops read.
+			defer srv.Stop(context.Background())
 			if !tc.noState && !tc.late {
 				s.putRecord(cfg, rec)
 			}
 
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			srv.StartHeartbeat(ctx, "v1.2.3-test", config.ProcessConditions{},
-				&cryptoreport.Report{Go: "go1.27.3"})
+			s.Require().NoError(srv.StartLoops(ctx, "v1.2.3-test", config.ProcessConditions{},
+				&cryptoreport.Report{Go: "go1.27.3"}))
 			if tc.after != nil {
 				tc.after(keyDir)
 			}
@@ -239,12 +212,6 @@ func (s *ControllerKeyPublicTestSuite) TestKeyFollower() {
 				data, err := os.ReadFile(nextFile)
 				return err == nil && string(data) == string(keyPEM(next))
 			}, 5*time.Second, 20*time.Millisecond)
-			if tc.noWatch {
-				// A tick starts the watch again after it failed, and after
-				// it stopped.
-				s.Eventually(func() bool { return calls.Load() >= 3 },
-					5*time.Second, 20*time.Millisecond)
-			}
 		})
 	}
 }
@@ -332,7 +299,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 		name string
 		// operator is whether the server runs in operator mode.
 		operator bool
-		// ended starts the heartbeat with a context that ended.
+		// ended starts the loops with a context that ended.
 		ended bool
 		// respond, when set, is the error of the reply of the server.
 		respond      error
@@ -416,7 +383,7 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 			},
 		},
 		{
-			name:  "when the heartbeat starts with a context that ended, NATS takes no key",
+			name:  "when the loops start with a context that ended, NATS takes no key",
 			ended: true,
 			validateFunc: func(cfg config.NATS, _ string) {
 				nc, err := nats.Connect(
@@ -481,15 +448,15 @@ func (s *ControllerKeyPublicTestSuite) TestServeControllerKey() {
 				slog.New(slog.NewTextHandler(s.log, nil)), cfg, sdkmetric.NewMeterProvider())
 			s.Require().NoError(err)
 			// The server stops before TearDownSubTest puts back the
-			// interval that its heartbeat reads.
+			// interval that its loops read.
 			defer srv.Stop(context.Background())
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			if tc.ended {
 				cancel()
 			}
-			srv.StartHeartbeat(ctx, "v1.2.3-test", config.ProcessConditions{},
-				&cryptoreport.Report{Go: "go1.27.3"})
+			s.Require().NoError(srv.StartLoops(ctx, "v1.2.3-test", config.ProcessConditions{},
+				&cryptoreport.Report{Go: "go1.27.3"}))
 			tc.validateFunc(cfg, keyDir)
 		})
 	}

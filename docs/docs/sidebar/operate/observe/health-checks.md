@@ -88,7 +88,8 @@ each one with its type, as the heartbeat does:
 | nats       | `nats.server`, `nats.heartbeat`, `nats.metrics`                                                             |
 
 Sub-components report a status (`ok`, `disabled`, or `error`) and an optional
-network address and URL. `osapi client health status` prints each one under its
+network address and URL. One with the status `error` also reports why, such as
+the loop that failed. `osapi client health status` prints each one under its
 component, as a tree. The controller also checks its connection to NATS and to
 KV for each answer. These are in `checks`, each with its name (`nats` or `kv`),
 its status and, when it failed, its error.

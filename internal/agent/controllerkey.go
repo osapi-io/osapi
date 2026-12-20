@@ -23,6 +23,7 @@ package agent
 import (
 	"context"
 	"crypto/ed25519"
+	"log/slog"
 	"path/filepath"
 
 	"github.com/avfs/avfs"
@@ -74,7 +75,9 @@ func (a *Agent) loadNextControllerKey(
 func (a *Agent) followControllerKey(
 	ctx context.Context,
 ) {
-	a.keyFollower(a.appConfig.Agent.PKI.KeyDir).Follow(ctx)
+	if err := a.keyFollower(a.appConfig.Agent.PKI.KeyDir).Follow(ctx); err != nil {
+		a.pkiLogger.Warn("failed to follow the controller's key", slog.String("error", err.Error()))
+	}
 }
 
 // controllerKeys are the fingerprints of the controller keys that the agent

@@ -6,8 +6,8 @@ import { Text } from "@/components/ui/text";
 import { useStatus } from "@/hooks/use-status";
 import { formatAgeSince } from "@/lib/format";
 import type {
-  ReconcilerController,
   ReconcilerDetail as Detail,
+  ReconcilerHost,
   ReconcilerKeyResult,
 } from "@/sdk/gen/schemas";
 
@@ -22,9 +22,8 @@ interface ReconcilerDetailProps {
 
 /**
  * ReconcilerDetail is what osapi client reconciler get prints under the
- * status: the controllers of a reconciler in mode each, and the result of
- * each key. It shows the controllers only when the answer has them, so it
- * compares no mode.
+ * status: the hosts of a reconciler in mode each, and the result of each key.
+ * It shows the hosts only when the answer has them, so it compares no mode.
  */
 export function ReconcilerDetail({
   detail,
@@ -33,27 +32,27 @@ export function ReconcilerDetail({
   busy = false,
 }: ReconcilerDetailProps) {
   const statusColor = useStatus();
-  const controllers = detail.controllers ?? [];
+  const hosts = detail.hosts ?? [];
 
   return (
     <div className="space-y-4">
-      {controllers.length > 0 && (
+      {hosts.length > 0 && (
         <div>
-          <SectionLabel>Controllers ({controllers.length})</SectionLabel>
+          <SectionLabel>Hosts ({hosts.length})</SectionLabel>
           <DataTable
-            rows={controllers}
-            getRowKey={(c: ReconcilerController) => c.host}
+            rows={hosts}
+            getRowKey={(h: ReconcilerHost) => h.host}
             columns={[
-              { header: "Host", cell: (c) => c.host },
-              { header: "Queue", cell: (c) => c.queue },
-              { header: "Keys", cell: (c) => c.keys },
+              { header: "Host", cell: (h) => h.host },
+              { header: "Queue", cell: (h) => h.queue },
+              { header: "Keys", cell: (h) => h.keys },
               {
                 header: "Last run",
-                cell: (c) => formatAgeSince(c.last_run) || "never",
+                cell: (h) => formatAgeSince(h.last_run) || "never",
               },
               {
                 header: "Last error",
-                cell: (c) => <LastError error={c.last_error} />,
+                cell: (h) => <LastError error={h.last_error} />,
               },
             ]}
           />
@@ -63,16 +62,14 @@ export function ReconcilerDetail({
         <SectionLabel>Results ({detail.results.length})</SectionLabel>
         <DataTable
           rows={detail.results}
-          getRowKey={(r: ReconcilerKeyResult) =>
-            `${r.key} ${r.controller ?? ""}`
-          }
+          getRowKey={(r: ReconcilerKeyResult) => `${r.key} ${r.host ?? ""}`}
           empty="No key was reconciled yet."
           columns={[
             {
               header: "Key",
               cell: (r) => <Text variant="mono">{r.key}</Text>,
             },
-            { header: "Controller", cell: (r) => r.controller || "-" },
+            { header: "Host", cell: (r) => r.host || "-" },
             {
               header: "Outcome",
               cell: (r) => (

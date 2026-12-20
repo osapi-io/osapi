@@ -97,6 +97,9 @@ type Config struct {
 	// Host is the hostname of the controller, which the status shows as
 	// the leader.
 	Host string
+	// Loops reads the loops of the agents and of the NATS servers, for List
+	// and Get. With nil, no process but the controller reports one.
+	Loops func(ctx context.Context) ([]job.ProcessLoops, error)
 	// Definitions are the reconcilers. Nil is each registered one. List and
 	// Get also know the ones of the other processes.
 	Definitions []*Definition
@@ -182,6 +185,29 @@ func New(
 	return m, nil
 }
 
+// NewSteps is New for an agent or the NATS server, whose reconcilers each run
+// one function of the process: it gives each reconciler of steps its Step, and
+// runs them beside the Definitions of cfg. A loop that the config of the
+// process turns off is not in steps.
+func NewSteps(
+	cfg Config,
+	steps map[*Definition]Step,
+) (*Manager, error) {
+	defs := append(make([]*Definition, 0, len(cfg.Definitions)+len(steps)), cfg.Definitions...)
+	var err error
+	for d, step := range steps {
+		defs = append(defs, d)
+		err = errors.Join(err, Provide(d, func() Step { return step }))
+	}
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(defs, func(a, b *Definition) int { return strings.Compare(a.Name, b.Name) })
+	cfg.Definitions = defs
+
+	return New(cfg)
+}
+
 // Start runs each reconciler until ctx ends, or until Stop. It does not
 // block.
 func (m *Manager) Start(
@@ -235,13 +261,16 @@ func (m *Manager) Wake(
 }
 
 // Loops are the state of each reconciler that this manager runs, by name, for
-// the registration of its process.
+// the registration of its process. An error can have the output of a command,
+// in any encoding. JSON replaces each byte that is not UTF-8, and the signature
+// of an agent is over the bytes from before that, so Loops replaces them first.
 func (m *Manager) Loops() []job.Loop {
 	out := make([]job.Loop, 0, len(m.runners))
 	for _, r := range m.runners {
 		r.mu.Lock()
 		out = append(out, job.Loop{
-			Name: r.def.Name, LastRun: r.lastRun, LastErr: r.lastError(), Retries: r.retries,
+			Name: r.def.Name, LastRun: r.lastRun,
+			LastErr: strings.ToValidUTF8(r.lastError(), "\uFFFD"), Retries: r.retries,
 		})
 		r.mu.Unlock()
 	}
@@ -648,7 +677,7 @@ func (r *runner) reconcile(
 		// the key again.
 		return
 	}
-	out := KeyResult{Key: key, Controller: r.m.cfg.Host, Time: r.m.now().UTC()}
+	out := KeyResult{Key: key, Host: r.m.cfg.Host, Time: r.m.now().UTC()}
 	switch {
 	case errors.Is(err, ErrEnded):
 		q.forget(key)
@@ -793,7 +822,7 @@ func (r *runner) writeStatus(
 		Name: r.def.Name, Kind: r.def.Kind, Process: r.def.Process, Mode: r.def.Mode,
 		Leader: leader, Paused: r.paused, Keys: len(r.known), LastRun: r.lastRun,
 		LastErr: r.lastError(),
-		Updated: r.m.now().UTC(), Controller: r.m.cfg.Host,
+		Updated: r.m.now().UTC(), Host: r.m.cfg.Host,
 	}
 	if r.q != nil {
 		st.Queue = r.q.length()

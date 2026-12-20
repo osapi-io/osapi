@@ -138,6 +138,7 @@ func failing(
 	fn avfs.FnVFS,
 ) avfs.VFS {
 	vfs := failfs.New(fsys)
+	//nolint:errcheck // SetFailFunc always returns nil
 	_ = vfs.SetFailFunc(func(_ avfs.VFSBase, got avfs.FnVFS, _ *failfs.FailParam) error {
 		if got == fn {
 			return errors.New("injected")
@@ -252,7 +253,9 @@ func (s *FollowPublicTestSuite) TestFollow() {
 		name string
 		// setup gives the follower its keys, its files and its record, with
 		// current the key that the process has and priv its private key.
-		setup        func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey)
+		setup func(f *controllerkey.Follower, keys *pki.Manager, current ed25519.PublicKey, priv ed25519.PrivateKey)
+		// wantErr is the error of the pass, which the status of the loop has.
+		wantErr      string
 		validateFunc func(keys *pki.Manager, current ed25519.PublicKey)
 	}{
 		{
@@ -270,6 +273,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				s.record.EXPECT().ControllerKey(gomock.Any()).
 					Return(pki.ControllerKeyRecord{}, false, errors.New("no bucket"))
 			},
+			wantErr: "read the controller key record: no bucket",
 			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 			},
@@ -355,6 +359,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
+			wantErr: "keep the next controller key: ",
 			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
 				s.Nil(keys.NextControllerPublicKey())
 			},
@@ -401,6 +406,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(priv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
+			wantErr: "remove the next controller key: ",
 			validateFunc: func(keys *pki.Manager, _ ed25519.PublicKey) {
 				s.NotNil(keys.NextControllerPublicKey())
 			},
@@ -453,6 +459,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(nextPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
+			wantErr: "keep the controller's new key: ",
 			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NotNil(keys.NextControllerPublicKey())
@@ -469,8 +476,22 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(nextPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
+			wantErr: "remove the next controller key: ",
 			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
 				s.NotEqual(current, keys.ControllerPublicKey())
+				s.Nil(keys.NextControllerPublicKey())
+			},
+		},
+		{
+			name: "when a record of the current key is signed by a different key, nothing changes",
+			setup: func(_ *controllerkey.Follower, _ *pki.Manager, current ed25519.PublicKey, _ ed25519.PrivateKey) {
+				next, otherPriv := s.key()
+				rec := pki.ControllerKeyRecord{Serial: 9, Current: current, Next: next}
+				rec.Sign(otherPriv)
+				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
+			},
+			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
+				s.Equal(current, keys.ControllerPublicKey())
 				s.Nil(keys.NextControllerPublicKey())
 			},
 		},
@@ -482,6 +503,7 @@ func (s *FollowPublicTestSuite) TestFollow() {
 				rec.Sign(otherPriv)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
 			},
+			wantErr: controllerkey.ErrKeyUnknown.Error(),
 			validateFunc: func(keys *pki.Manager, current ed25519.PublicKey) {
 				s.Equal(current, keys.ControllerPublicKey())
 				s.NoFileExists(currentFile)
@@ -498,8 +520,13 @@ func (s *FollowPublicTestSuite) TestFollow() {
 			f := s.follower(keys)
 			tc.setup(&f, keys, current, priv)
 
-			f.Follow(context.Background())
+			err := f.Follow(context.Background())
 
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			tc.validateFunc(keys, current)
 		})
 	}
@@ -512,6 +539,8 @@ func (s *FollowPublicTestSuite) TestFollow() {
 type takePass struct {
 	after  time.Duration
 	record string
+	// wantErr is the error of the pass, or nothing.
+	wantErr string
 }
 
 func (s *FollowPublicTestSuite) TestTake() {
@@ -648,7 +677,10 @@ func (s *FollowPublicTestSuite) TestTake() {
 		{
 			name:    "when the endorsement names another key, the switch of the taken key does not happen",
 			endorse: "other",
-			passes:  []takePass{{after: 10 * time.Second, record: "switch"}},
+			passes: []takePass{{
+				after: 10 * time.Second, record: "switch",
+				wantErr: controllerkey.ErrKeyUnknown.Error(),
+			}},
 			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
@@ -680,8 +712,11 @@ func (s *FollowPublicTestSuite) TestTake() {
 			},
 		},
 		{
-			name:   "when a taken key signs a switch to itself, the current key stays",
-			passes: []takePass{{after: 10 * time.Second, record: "switch"}},
+			name: "when a taken key signs a switch to itself, the current key stays",
+			passes: []takePass{{
+				after: 10 * time.Second, record: "switch",
+				wantErr: controllerkey.ErrKeyUnknown.Error(),
+			}},
 			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
 				s.Equal(s.current, f.Keys.ControllerPublicKey())
@@ -696,10 +731,14 @@ func (s *FollowPublicTestSuite) TestTake() {
 			fail: func(v avfs.VFS) avfs.VFS { return failingTo(v, ".endorsed") },
 			passes: []takePass{
 				{
-					after:  10 * time.Second,
-					record: "taken",
+					after:   10 * time.Second,
+					record:  "taken",
+					wantErr: "keep the endorsement of the next controller key: ",
 				},
-				{after: 20 * time.Second, record: "switch"},
+				{
+					after: 20 * time.Second, record: "switch",
+					wantErr: controllerkey.ErrKeyUnknown.Error(),
+				},
 			},
 			validateFunc: func(err error, f controllerkey.Follower, key ed25519.PublicKey, _ []audit.Entry) {
 				s.Require().NoError(err)
@@ -844,7 +883,12 @@ func (s *FollowPublicTestSuite) TestTake() {
 				}
 				rec.Sign(signer)
 				s.record.EXPECT().ControllerKey(gomock.Any()).Return(rec, true, nil)
-				f.Follow(context.Background())
+				passErr := f.Follow(context.Background())
+				if p.wantErr != "" {
+					s.Require().ErrorContains(passErr, p.wantErr)
+				} else {
+					s.Require().NoError(passErr)
+				}
 			}
 			tc.validateFunc(err, f, key, entries)
 		})

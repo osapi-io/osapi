@@ -6,8 +6,8 @@ title: Reconciler
 
 # Reconciler
 
-`c.Reconciler` calls the API's Reconciler group. Show, pause, resume and run the
-reconcilers of the controller.
+`c.Reconciler` calls the API's Reconciler group. Show the background loops of
+osapi, and pause, resume and run those of the controller.
 
 ## Methods
 
@@ -29,9 +29,10 @@ func (s *ReconcilerService) List(
 
 List the reconcilers.
 
-Returns each reconciler of the controller: what it owns, where it runs, the
-controller that holds its lease, whether it is paused, its queue and its last
-error.
+Returns each reconciler: what it owns, the process that runs it, the controller
+that holds its lease, whether it is paused, its queue and its last error. The
+loops of an agent come from its registration, when the key of the agent signed
+it.
 
 It sends `GET /api/reconciler`, and needs the permission `reconciler:read`.
 
@@ -72,6 +73,12 @@ Get a reconciler, with --name revocation, `go run reconciler.go get-2`:
 
 ```go
 resp, err := c.Reconciler.Get(ctx, "revocation")
+```
+
+Get a reconciler, with --name nats-heartbeat, `go run reconciler.go get-3`:
+
+```go
+resp, err := c.Reconciler.Get(ctx, "nats-heartbeat")
 ```
 
 ### Pause
@@ -164,42 +171,44 @@ err := c.Reconciler.Run(ctx, client.ReconcilerRunInput{
 
 The fields of each type are the properties of its schema in the API's spec.
 
-### ReconcilerController
+### ReconcilerDetail
+
+| Field       | Type                    | Description                                                                                              |
+| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Hosts`     | `[]ReconcilerHost`      | In mode each, the status on each host that runs it: of each controller, each agent or each NATS server.  |
+| `Keys`      | `int`                   | The keys that its sources saw.                                                                           |
+| `Kind`      | `string`                | The thing that it owns.                                                                                  |
+| `LastError` | `string`                | The error of its last reconcile that failed. In mode each, it starts with the host.                      |
+| `LastRun`   | `time.Time`             | When it last reconciled a key.                                                                           |
+| `Leader`    | `string`                | The host of the controller that holds the lease, or each.                                                |
+| `Mode`      | `string`                | leader or each.                                                                                          |
+| `Name`      | `string`                | The reconciler.                                                                                          |
+| `NoPause`   | `bool`                  | Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.           |
+| `Paused`    | `bool`                  | Whether a person paused it.                                                                              |
+| `Process`   | `string`                | Where it runs: controller, agent or nats.                                                                |
+| `Queue`     | `int`                   | The keys that wait in its queue.                                                                         |
+| `Results`   | `[]ReconcilerKeyResult` | The result of the last reconcile of each key, by key. In mode each, the result of each key on each host. |
+
+### ReconcilerHost
 
 | Field       | Type        | Description                                  |
 | ----------- | ----------- | -------------------------------------------- |
-| `Host`      | `string`    | The host of the controller.                  |
+| `Host`      | `string`    | The host of the process.                     |
 | `Keys`      | `int`       | The keys that its sources saw.               |
 | `LastError` | `string`    | The error of its last reconcile that failed. |
 | `LastRun`   | `time.Time` | When it last reconciled a key.               |
 | `Queue`     | `int`       | The keys that wait in its queue.             |
 
-### ReconcilerDetail
-
-| Field         | Type                     | Description                                                                                                    |
-| ------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `Controllers` | `[]ReconcilerController` | In mode each, the status of each controller that runs it, by host.                                             |
-| `Keys`        | `int`                    | The keys that its sources saw.                                                                                 |
-| `Kind`        | `string`                 | The thing that it owns.                                                                                        |
-| `LastError`   | `string`                 | The error of its last reconcile that failed. In mode each, it starts with the host of the controller.          |
-| `LastRun`     | `time.Time`              | When it last reconciled a key.                                                                                 |
-| `Leader`      | `string`                 | The host of the controller that holds the lease, or each.                                                      |
-| `Mode`        | `string`                 | leader or each.                                                                                                |
-| `Name`        | `string`                 | The reconciler.                                                                                                |
-| `Paused`      | `bool`                   | Whether a person paused it.                                                                                    |
-| `Queue`       | `int`                    | The keys that wait in its queue.                                                                               |
-| `Results`     | `[]ReconcilerKeyResult`  | The result of the last reconcile of each key, by key. In mode each, the result of each key in each controller. |
-
 ### ReconcilerKeyResult
 
-| Field        | Type        | Description                                                                                   |
-| ------------ | ----------- | --------------------------------------------------------------------------------------------- |
-| `Controller` | `string`    | The host of the controller that ran it.                                                       |
-| `Error`      | `string`    | The error of the reconcile.                                                                   |
-| `Key`        | `string`    | The key.                                                                                      |
-| `Outcome`    | `string`    | done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). |
-| `Retries`    | `int`       | The failures since the last success.                                                          |
-| `Time`       | `time.Time` | When it ran.                                                                                  |
+| Field     | Type        | Description                                                                                   |
+| --------- | ----------- | --------------------------------------------------------------------------------------------- |
+| `Error`   | `string`    | The error of the reconcile.                                                                   |
+| `Host`    | `string`    | The host of the process that ran it.                                                          |
+| `Key`     | `string`    | The key.                                                                                      |
+| `Outcome` | `string`    | done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). |
+| `Retries` | `int`       | The failures since the last success.                                                          |
+| `Time`    | `time.Time` | When it ran.                                                                                  |
 
 ### ReconcilerList
 
@@ -217,17 +226,19 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ReconcilerStatus
 
-| Field       | Type        | Description                                                                                           |
-| ----------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `Keys`      | `int`       | The keys that its sources saw.                                                                        |
-| `Kind`      | `string`    | The thing that it owns.                                                                               |
-| `LastError` | `string`    | The error of its last reconcile that failed. In mode each, it starts with the host of the controller. |
-| `LastRun`   | `time.Time` | When it last reconciled a key.                                                                        |
-| `Leader`    | `string`    | The host of the controller that holds the lease, or each.                                             |
-| `Mode`      | `string`    | leader: only the controller that holds its lease runs it. each: each controller runs it.              |
-| `Name`      | `string`    | The reconciler.                                                                                       |
-| `Paused`    | `bool`      | Whether a person paused it.                                                                           |
-| `Queue`     | `int`       | The keys that wait in its queue.                                                                      |
+| Field       | Type        | Description                                                                                                              |
+| ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Keys`      | `int`       | The keys that its sources saw.                                                                                           |
+| `Kind`      | `string`    | The thing that it owns.                                                                                                  |
+| `LastError` | `string`    | The error of its last reconcile that failed. In mode each, it starts with the host.                                      |
+| `LastRun`   | `time.Time` | When it last reconciled a key.                                                                                           |
+| `Leader`    | `string`    | The host of the controller that holds the lease, or each.                                                                |
+| `Mode`      | `string`    | leader: only the controller that holds its lease runs it. each: each controller, each agent or each NATS server runs it. |
+| `Name`      | `string`    | The reconciler.                                                                                                          |
+| `NoPause`   | `bool`      | Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it.                           |
+| `Paused`    | `bool`      | Whether a person paused it.                                                                                              |
+| `Process`   | `string`    | Where it runs: controller, agent or nats.                                                                                |
+| `Queue`     | `int`       | The keys that wait in its queue.                                                                                         |
 
 ## Example
 

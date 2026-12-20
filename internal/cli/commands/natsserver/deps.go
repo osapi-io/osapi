@@ -34,12 +34,12 @@ import (
 type Server interface {
 	Start() error
 	Stop(ctx context.Context)
-	StartHeartbeat(
+	StartLoops(
 		ctx context.Context,
 		version string,
 		conditions config.ProcessConditions,
 		crypto *cryptoreport.Report,
-	)
+	) error
 }
 
 // Deps is what start uses: the config, the log, the version of the binary,

@@ -22,17 +22,17 @@ package metrics
 
 import "github.com/osapi-io/osapi/internal/job"
 
-// Subsystems returns a SubsystemStatus for each sub-component in scs, for
-// RegisterSubsystems. The status of each one is the status in scs.
+// Subsystems returns a SubsystemStatus for each sub-component that read gives,
+// for RegisterSubsystems. The status of each one is its status at each scrape.
 func Subsystems(
-	scs map[string]job.SubComponentInfo,
+	read func() map[string]job.SubComponentInfo,
 ) []SubsystemStatus {
+	scs := read()
 	result := make([]SubsystemStatus, 0, len(scs))
-	for name, info := range scs {
-		status := info.Status
+	for name := range scs {
 		result = append(result, SubsystemStatus{
 			Name:     name,
-			StatusFn: func() string { return status },
+			StatusFn: func() string { return read()[name].Status },
 		})
 	}
 

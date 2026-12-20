@@ -5,8 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface ReconcilerController {
-  /** The host of the controller. */
+export interface ReconcilerHost {
+  /** The host of the process. */
   host: string;
   /** The keys that its sources saw. */
   keys: number;

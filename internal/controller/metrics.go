@@ -411,6 +411,7 @@ func convertSubComponents(
 			Status:  v.Status,
 			Address: v.Address,
 			URL:     v.URL,
+			Error:   v.Error,
 		}
 	}
 

@@ -21,85 +21,24 @@
 package server_test
 
 import (
-	"context"
-	"errors"
-	"slices"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/bus/server"
 	"github.com/osapi-io/osapi/internal/config"
-	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
 )
 
-type HeartbeatPublicTestSuite struct {
+type SubComponentsPublicTestSuite struct {
 	suite.Suite
 }
 
-func TestHeartbeatPublicTestSuite(t *testing.T) {
-	suite.Run(t, new(HeartbeatPublicTestSuite))
+func TestSubComponentsPublicTestSuite(t *testing.T) {
+	suite.Run(t, new(SubComponentsPublicTestSuite))
 }
 
-func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
-	tests := []struct {
-		name     string
-		registry string
-		hostname func() (string, error)
-		wantKey  string
-	}{
-		{
-			name:     "when the server runs writes the registration",
-			registry: "agent-registry",
-			hostname: func() (string, error) { return "nats-host", nil },
-			wantKey:  "nats.nats_host",
-		},
-		{
-			name:     "when the hostname fails writes the registration as unknown",
-			registry: "agent-registry",
-			hostname: func() (string, error) { return "", errors.New("no hostname") },
-			wantKey:  "nats.unknown",
-		},
-		{
-			name: "when the config names no registry bucket writes nothing",
-		},
-	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			if tc.hostname != nil {
-				server.SetHostnameFn(tc.hostname)
-				defer server.ResetHostnameFn()
-			}
-			cfg := serverNATS(s.T())
-			cfg.Registry.Bucket = tc.registry
-			srv := startServer(s.T(), cfg)
-
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			srv.StartHeartbeat(
-				ctx,
-				"v1.2.3-test",
-				config.ProcessConditions{},
-				&cryptoreport.Report{Go: "go1.27.3"},
-			)
-
-			if tc.wantKey == "" {
-				return
-			}
-			keys := registryKeys(s.T(), cfg)
-			s.Eventually(func() bool {
-				return slices.Contains(keys(), tc.wantKey)
-			}, 5*time.Second, 50*time.Millisecond)
-			s.Equal("v1.2.3-test", registryVersion(s.T(), cfg, tc.wantKey),
-				"the registration has the build version it was given")
-		})
-	}
-}
-
-func (s *HeartbeatPublicTestSuite) TestSubComponents() {
+func (s *SubComponentsPublicTestSuite) TestSubComponents() {
 	tests := []struct {
 		name string
 		sc   config.NATSServer

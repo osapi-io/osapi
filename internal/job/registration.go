@@ -22,16 +22,18 @@ package job
 
 import (
 	"crypto/ed25519"
+	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // RegistrationSigningBytes returns the canonical bytes an agent signs when it
 // registers, and the controller verifies before letting a registration decide
 // where work goes.
 //
-// Only the fields that decide routing are covered, and every one of them is
-// covered:
+// The fields that decide routing are covered, every one of them, and the state
+// of the agent's loops:
 //
 //   - machine ID, because it selects the stored key the signature is checked
 //     against
@@ -44,6 +46,8 @@ import (
 //   - the controller keys, because the controller switches its key when each
 //     agent reports the next one. Each is in the bytes only when it is set,
 //     so a registration without them has the bytes that it had before.
+//   - the loops, because a person reads in them whether the agent works: the
+//     controller shows the loops of a verified registration only
 //
 // The signature itself is excluded: it is carried beside these bytes, never
 // inside them. Everything else in a registration, such as uptime, load,
@@ -94,6 +98,10 @@ func RegistrationSigningBytes(
 		b.WriteString("=")
 		b.WriteString(reg.Labels[k])
 		b.WriteString("\n")
+	}
+	for _, l := range reg.Loops {
+		fmt.Fprintf(&b, "loop:%q=%s %d %q\n",
+			l.Name, l.LastRun.UTC().Format(time.RFC3339Nano), l.Retries, l.LastErr)
 	}
 
 	return []byte(b.String())

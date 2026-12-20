@@ -35,6 +35,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconciler/mocks"
 )
@@ -131,7 +132,7 @@ func (s *ControlPublicTestSuite) status(
 ) jetstream.KeyValueEntry {
 	e := mocks.NewMockKeyValueEntry(s.ctrl)
 	e.EXPECT().Value().Return([]byte(
-		`{"name":"web","mode":"each","leader":"each","controller":"` + host + `"` + rest + `}`,
+		`{"name":"web","mode":"each","leader":"each","host":"` + host + `"` + rest + `}`,
 	)).AnyTimes()
 	e.EXPECT().Created().Return(stored).AnyTimes()
 
@@ -195,10 +196,10 @@ func (s *ControlPublicTestSuite) TestList() {
 				s.Equal(3, got[0].Keys)
 				s.Equal(ran, got[0].LastRun)
 				s.Equal("controller-02: no account", got[0].LastErr)
-				s.Require().Len(got[0].Controllers, 2)
-				s.Equal("controller-01", got[0].Controllers[0].Controller)
-				s.Equal("controller-02", got[0].Controllers[1].Controller)
-				s.Equal("no account", got[0].Controllers[1].LastErr)
+				s.Require().Len(got[0].Hosts, 2)
+				s.Equal("controller-01", got[0].Hosts[0].Host)
+				s.Equal("controller-02", got[0].Hosts[1].Host)
+				s.Equal("no account", got[0].Hosts[1].LastErr)
 			},
 		},
 		{
@@ -345,10 +346,10 @@ func (s *ControlPublicTestSuite) TestGet() {
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "control.web.pause").
 					Return(nil, jetstream.ErrKeyNotFound)
 				results := map[string]string{
-					"result.web.controller-02.a": `{"key":"a","controller":"controller-02","outcome":"error"}`,
-					"result.web.controller-01.b": `{"key":"b","controller":"controller-01","outcome":"done"}`,
-					"result.web.controller-01.a": `{"key":"a","controller":"controller-01","outcome":"done"}`,
-					"result.web.controller-03.a": `{"key":"a","controller":"controller-03","outcome":"error"}`,
+					"result.web.controller-02.a": `{"key":"a","host":"controller-02","outcome":"error"}`,
+					"result.web.controller-01.b": `{"key":"b","host":"controller-01","outcome":"done"}`,
+					"result.web.controller-01.a": `{"key":"a","host":"controller-01","outcome":"done"}`,
+					"result.web.controller-03.a": `{"key":"a","host":"controller-03","outcome":"error"}`,
 				}
 				keys := make([]string, 0, len(results))
 				for k, v := range results {
@@ -360,11 +361,11 @@ func (s *ControlPublicTestSuite) TestGet() {
 					Return(keys, nil)
 			},
 			validateFunc: func(got reconciler.Details) {
-				s.Len(got.Status.Controllers, 2)
+				s.Len(got.Status.Hosts, 2)
 				s.Equal([]reconciler.KeyResult{
-					{Key: "a", Controller: "controller-01", Outcome: reconciler.OutcomeDone},
-					{Key: "a", Controller: "controller-02", Outcome: reconciler.OutcomeError},
-					{Key: "b", Controller: "controller-01", Outcome: reconciler.OutcomeDone},
+					{Key: "a", Host: "controller-01", Outcome: reconciler.OutcomeDone},
+					{Key: "a", Host: "controller-02", Outcome: reconciler.OutcomeError},
+					{Key: "b", Host: "controller-01", Outcome: reconciler.OutcomeDone},
 				}, got.Results)
 			},
 		},
@@ -476,6 +477,135 @@ func (s *ControlPublicTestSuite) TestGet() {
 			}
 			s.Require().NoError(err)
 			tc.validateFunc(got)
+		})
+	}
+}
+
+// reporting is a manager of the reconciler agent-facts, which the agents run,
+// and of nats-follow, which NATS runs, whose processes report loops.
+func (s *ControlPublicTestSuite) reporting(
+	loops func(context.Context) ([]job.ProcessLoops, error),
+) *reconciler.Manager {
+	m, err := reconciler.New(reconciler.Config{
+		Loops: loops,
+		Definitions: []*reconciler.Definition{
+			define(&s.Suite, "agent-facts", &calls{}, reconciler.Kind("Facts"),
+				reconciler.InAgent(), reconciler.Each(), reconciler.Once()),
+			define(&s.Suite, "nats-follow", &calls{}, reconciler.Kind("NATSTrust"),
+				reconciler.InNATS(), reconciler.Each(), reconciler.Once()),
+		},
+	})
+	s.Require().NoError(err)
+
+	return m
+}
+
+// TestReported: the status of a loop of an agent or of NATS comes from what
+// each process reports, and never from the reconcile bucket: the manager of the
+// test has no KV.
+func (s *ControlPublicTestSuite) TestReported() {
+	ran := time.Now().UTC().Truncate(time.Second)
+	loops := []job.ProcessLoops{
+		{Process: "agent", Hostname: "web-02", Loops: []job.Loop{
+			{Name: "agent-facts", LastRun: ran, LastErr: "no bucket", Retries: 3},
+		}},
+		{Process: "agent", Hostname: "web-01", Loops: []job.Loop{
+			{Name: "agent-facts", LastRun: ran.Add(-time.Minute)},
+			{Name: "agent-follow", LastErr: "not asked for"},
+		}},
+		// An agent whose loop did not run yet has no result.
+		{Process: "agent", Hostname: "web-03", Loops: []job.Loop{{Name: "agent-facts"}}},
+		{Process: "nats", Hostname: "hub", Loops: []job.Loop{
+			{Name: "nats-follow", LastRun: ran},
+			// A process reports only its own loops.
+			{Name: "agent-facts", LastErr: "not of an agent"},
+		}},
+	}
+	facts := reconciler.Status{
+		Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
+		Mode: reconciler.ModeEach, NoPause: true,
+	}
+	host := func(name string, at time.Time, lastErr string) reconciler.Status {
+		st := facts
+		st.Host, st.LastRun, st.LastErr = name, at, lastErr
+
+		return st
+	}
+	wantFacts := facts
+	wantFacts.Leader, wantFacts.LastRun, wantFacts.LastErr = "each", ran, "web-02: no bucket"
+	wantFacts.Hosts = []reconciler.Status{
+		host("web-01", ran.Add(-time.Minute), ""), host("web-02", ran, "no bucket"),
+		host("web-03", time.Time{}, ""),
+	}
+
+	tests := []struct {
+		name  string
+		loops func(context.Context) ([]job.ProcessLoops, error)
+		// wantErr is the error of List and of Get.
+		wantErr     string
+		wantFacts   reconciler.Status
+		wantResults []reconciler.KeyResult
+	}{
+		{
+			name:      "when the processes report their loops, each loop has its hosts, its last run and its first error",
+			loops:     func(context.Context) ([]job.ProcessLoops, error) { return loops, nil },
+			wantFacts: wantFacts,
+			wantResults: []reconciler.KeyResult{
+				{
+					Key:     "tick",
+					Host:    "web-01",
+					Outcome: reconciler.OutcomeDone,
+					Time:    ran.Add(-time.Minute),
+				},
+				{
+					Key:     "tick",
+					Host:    "web-02",
+					Outcome: reconciler.OutcomeError,
+					Error:   "no bucket",
+					Retries: 3,
+					Time:    ran,
+				},
+			},
+		},
+		{
+			name: "when no process reports, each loop has its definition",
+			wantFacts: reconciler.Status{
+				Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
+				Mode: reconciler.ModeEach, NoPause: true, Leader: "each",
+				Hosts: []reconciler.Status{},
+			},
+			wantResults: []reconciler.KeyResult{},
+		},
+		{
+			name: "when the registry does not read, it is the error",
+			loops: func(context.Context) ([]job.ProcessLoops, error) {
+				return nil, errors.New("kv down")
+			},
+			wantErr: "read the loops of the agents and of NATS: kv down",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			m := s.reporting(tc.loops)
+
+			list, listErr := m.List(context.Background())
+			got, getErr := m.Get(context.Background(), "agent-facts")
+
+			if tc.wantErr != "" {
+				s.EqualError(listErr, tc.wantErr)
+				s.EqualError(getErr, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(listErr)
+			s.Require().NoError(getErr)
+			s.Require().Len(list, 2)
+			s.Equal(tc.wantFacts, list[0])
+			s.Equal("nats-follow", list[1].Name)
+			s.Empty(list[1].LastErr)
+			s.Equal(tc.wantFacts, got.Status)
+			s.Equal(tc.wantResults, got.Results)
 		})
 	}
 }

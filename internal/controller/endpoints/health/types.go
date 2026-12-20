@@ -139,5 +139,6 @@ type ComponentEntry struct {
 	NATS       *natsconn.Connection  `json:"nats,omitempty"        doc:"The NATS server that the component's process is on, from its heartbeat."                                                                                                                                                                                        label:"NATS"`
 	Address    string                `json:"address,omitempty"     doc:"Listen address of a sub-component, such as :8080."`
 	URL        string                `json:"url,omitempty"         doc:"Where a person opens a sub-component, from its url config key."`
+	Error      string                `json:"error,omitempty"       doc:"Why a sub-component has the status error, such as the loop of the controller that failed."`
 	Components []ComponentEntry      `json:"components,omitempty"  doc:"The sub-components of the component, such as its api and its metrics server, sorted by name."`
 }

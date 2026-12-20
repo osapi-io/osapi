@@ -224,7 +224,10 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 	tests := []struct {
 		name string
 		// setup prepares the bucket, the files and the follower.
-		setup        func(f *server.CertFollower)
+		setup func(f *server.CertFollower)
+		// wantErr is the error of the pass, which the status of nats-follow
+		// has.
+		wantErr      string
 		validateFunc func()
 	}{
 		{
@@ -308,6 +311,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.Require().NoError(err)
 				s.store[pki.NATSCertStateKey] = data
 			},
+			wantErr: "is not signed by a controller key that NATS trusts",
 			validateFunc: func() {
 				s.Empty(s.read("nats.next.crt"))
 				s.NotContains(s.store, pki.NATSCertOfferKey)
@@ -406,6 +410,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 			setup: func(*server.CertFollower) {
 				s.store[pki.NATSCertStateKey] = []byte("{")
 			},
+			wantErr:      "read the record of the rotation of the NATS certificate: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -419,6 +424,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 					Return(nil, errors.New("nats: timeout"))
 				f.KV = kv
 			},
+			wantErr:      "nats: timeout",
 			validateFunc: func() { s.Empty(s.read("nats.next.crt")) },
 		},
 		{
@@ -427,6 +433,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.Require().NoError(os.Remove(filepath.Join(s.dir, "nats.crt")))
 				s.record(request())
 			},
+			wantErr:      "read the certificate that NATS serves: ",
 			validateFunc: func() { s.Empty(s.read("nats.next.crt")) },
 		},
 		{
@@ -435,6 +442,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.Require().NoError(os.Mkdir(filepath.Join(s.dir, "nats.next.crt"), 0o700))
 				s.record(request())
 			},
+			wantErr:      "read the next certificate: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -445,6 +453,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				})
 				s.record(request())
 			},
+			wantErr:      "make the next certificate: no entropy",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -454,6 +463,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 					filepath.Join(s.dir, "nats.next.key", "x"), 0o700))
 				s.record(request())
 			},
+			wantErr:      "write ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -462,6 +472,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				s.putErr = errors.New("nats: no responders")
 				s.record(request())
 			},
+			wantErr: "write the offer: nats: no responders",
 			validateFunc: func() {
 				s.NotEmpty(s.read("nats.next.crt"))
 				s.NotContains(s.store, pki.NATSCertOfferKey)
@@ -474,6 +485,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				f.TLS.KeyFile = filepath.Join(s.dir, "no.key")
 				s.record(request())
 			},
+			wantErr:      "read the key of the certificate that NATS serves: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -482,6 +494,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				f.TLS.CertFile = filepath.Join(s.dir, "no.crt")
 				s.record(request())
 			},
+			wantErr:      "read the certificate that NATS serves: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -492,6 +505,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				f.TLS.KeyFile = filepath.Join(s.dir, "other.key")
 				s.record(request())
 			},
+			wantErr:      "load the certificate that NATS serves: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -504,6 +518,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				f.TLS.KeyFile = filepath.Join(s.dir, "ed.key")
 				s.record(request())
 			},
+			wantErr:      "sign the offer: ",
 			validateFunc: func() { s.NotContains(s.store, pki.NATSCertOfferKey) },
 		},
 		{
@@ -514,6 +529,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				rec.Next = s.next
 				s.record(rec)
 			},
+			wantErr:      "read the certificate that NATS serves: ",
 			validateFunc: func() { s.Empty(s.read("nats.crt")) },
 		},
 		{
@@ -524,6 +540,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				rec.Next = s.next
 				s.record(rec)
 			},
+			wantErr:      "read the next certificate: ",
 			validateFunc: func() { s.Equal(s.current, s.read("nats.crt")) },
 		},
 		{
@@ -534,6 +551,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				rec.Next = s.next
 				s.record(rec)
 			},
+			wantErr:      "switch to the next certificate: ",
 			validateFunc: func() { s.Equal(s.current, s.read("nats.crt")) },
 		},
 		{
@@ -545,6 +563,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				rec.Next = s.next
 				s.record(rec)
 			},
+			wantErr:      "switch to the next certificate: ",
 			validateFunc: func() { s.Equal(s.current, s.read("nats.crt")) },
 		},
 		{
@@ -558,6 +577,7 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 				rec.Next = s.next
 				s.record(rec)
 			},
+			wantErr:      "follow the rotation of the NATS certificate: ",
 			validateFunc: func() { s.Equal(s.current, s.read("nats.crt")) },
 		},
 	}
@@ -567,8 +587,13 @@ func (s *CertFollowerPublicTestSuite) TestFollow() {
 			f := s.follower()
 			tc.setup(&f)
 
-			f.Follow(context.Background())
+			err := f.Follow(context.Background())
 
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+			} else {
+				s.NoError(err)
+			}
 			tc.validateFunc()
 			s.nothingHolds()
 		})

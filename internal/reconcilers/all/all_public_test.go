@@ -57,7 +57,21 @@ func (s *AllPublicTestSuite) TestLoops() {
 		noPause  bool
 	}{
 		{"auth-callout", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"controller-heartbeat", reconciler.ProcessController,
+			10 * time.Second, 10 * time.Second, true,
+		},
 		{"controller-key", reconciler.ProcessController, 10 * time.Second, 10 * time.Second, true},
+		{
+			"controller-key-requests",
+			reconciler.ProcessNATS,
+			10 * time.Second,
+			10 * time.Second,
+			true,
+		},
+		{"health-metrics", reconciler.ProcessController, 15 * time.Second, time.Minute, false},
+		{"nats-follow", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, false},
+		{"nats-heartbeat", reconciler.ProcessNATS, 10 * time.Second, 10 * time.Second, true},
 		{
 			"enrollment-requests", reconciler.ProcessController,
 			10 * time.Second, 10 * time.Second, true,

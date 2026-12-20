@@ -2,9 +2,12 @@
 
 List the reconcilers.
 
-A reconciler is a loop of the controller that makes the observed state of osapi
-equal to a desired state. Mode leader runs it only in the controller that holds
-its lease, which Leader names. Mode each runs it in each controller.
+A reconciler is a background loop of osapi, such as the heartbeat of each agent.
+Process names where it runs: the controller, an agent or NATS. Mode leader runs
+it only in the controller that holds its lease, which Leader names. Mode each
+runs it in each controller, in each agent or in each NATS server. It is the
+first command for a loop that has an error: Last Error starts with the host of
+the first one that failed.
 
 ```bash
 osapi client reconciler list
@@ -24,8 +27,8 @@ The command prints:
 ```ansi
 $ osapi client reconciler list
 [1;38;2;0;213;255mReconcilers (1):[0m
-  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mLEADER         [0m[38;2;10;143;176mPAUSED  [0m[38;2;10;143;176mQUEUE  [0m[38;2;10;143;176mKEYS  [0m[38;2;10;143;176mLAST RUN[0m
-  [1mhostname[0m  AgentHostname  leader  controller-01  no      0      3     30s
+  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mPROCESS     [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mLEADER         [0m[38;2;10;143;176mPAUSED  [0m[38;2;10;143;176mQUEUE  [0m[38;2;10;143;176mKEYS  [0m[38;2;10;143;176mLAST RUN  [0m[38;2;10;143;176mLAST ERROR[0m
+  [1mhostname[0m  AgentHostname  controller  leader  controller-01  no      0      3     30s       none
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -39,9 +42,11 @@ With `--json`, the API's response:
     {
       "name": "hostname",
       "kind": "AgentHostname",
+      "process": "controller",
       "mode": "leader",
       "leader": "controller-01",
       "paused": false,
+      "no_pause": false,
       "queue": 0,
       "keys": 3,
       "last_run": "2026-01-15T09:59:30Z"

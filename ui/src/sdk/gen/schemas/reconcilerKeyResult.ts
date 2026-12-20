@@ -6,10 +6,10 @@
  */
 
 export interface ReconcilerKeyResult {
-  /** The host of the controller that ran it. */
-  controller?: string;
   /** The error of the reconcile. */
   error?: string;
+  /** The host of the process that ran it. */
+  host?: string;
   /** The key. */
   key: string;
   /** done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). */

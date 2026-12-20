@@ -61,6 +61,10 @@ type ComponentEntry struct {
 	// Crypto is the property crypto.
 	Crypto CryptoReport `json:"crypto,omitzero"`
 
+	// Why a sub-component has the status error, such as the loop of the controller
+	// that failed.
+	Error string `json:"error,omitempty"`
+
 	// The FIPS 140-3 mode of the component's process, then what is not approved,
 	// by kind, such as off · 1 TLS listener not approved, or approved. pki tls
 	// has the section, with each reason.

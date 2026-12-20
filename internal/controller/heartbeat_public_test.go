@@ -26,19 +26,20 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
-	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
+	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
 type HeartbeatPublicTestSuite struct {
@@ -72,202 +73,299 @@ func TestHeartbeatPublicTestSuite(t *testing.T) {
 	suite.Run(t, new(HeartbeatPublicTestSuite))
 }
 
-func (s *HeartbeatPublicTestSuite) TestStartHeartbeat() {
-	s.Run("when the hostname fails registers the controller as unknown", func() {
-		controller.SetHostnameFn(func() (string, error) { return "", errors.New("no hostname") })
-		defer controller.ResetHostnameFn()
-		cfg := startServer(s.T())
+func (s *HeartbeatPublicTestSuite) TearDownSubTest() {
+	controller.ResetHostnameFn()
+	controller.ResetReconcilerFns()
+}
 
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		c, err := controller.New(ctx, slog.Default(), cfg, controller.WithVersion("v1.2.3-test"))
-		s.Require().NoError(err)
-		defer c.Stop(context.Background())
+// TestNewHeartbeat runs a controller, whose controller-heartbeat reconciler
+// writes the registration.
+func (s *HeartbeatPublicTestSuite) TestNewHeartbeat() {
+	tests := []struct {
+		name     string
+		hostname func() (string, error)
+		wantKey  string
+	}{
+		{
+			name:     "when the host has a name, the controller registers under it",
+			hostname: func() (string, error) { return "hub-01", nil },
+			wantKey:  "controller.hub_01",
+		},
+		{
+			name:     "when the hostname fails, the controller registers as unknown",
+			hostname: func() (string, error) { return "", errors.New("no hostname") },
+			wantKey:  "controller.unknown",
+		},
+	}
 
-		nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
-		s.Require().NoError(err)
-		defer nc.Close()
-		bucket := bus.RegistryKV("test", cfg.NATS.Registry).Bucket
-		s.Eventually(func() bool {
-			keys, err := nc.KVKeys(context.Background(), bucket)
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			controller.SetHostnameFn(tc.hostname)
+			cfg := startServer(s.T())
+			nc, err := bus.Dial(context.Background(), slog.Default(), natsOptions(cfg))
 			s.Require().NoError(err)
-			return slices.Contains(keys, "controller.unknown")
-		}, 5*time.Second, 50*time.Millisecond)
+			defer nc.Close()
+			bucket := bus.RegistryKV("test", cfg.NATS.Registry).Bucket
+			// held is a loop that runs until the stop ends its ctx, and then
+			// tells whether the registration is still there.
+			running := make(chan struct{})
+			var stillRegistered atomic.Bool
+			held := reconciler.Define(
+				"held",
+				"Runs until the stop.",
+				func(ctx context.Context, _ struct{}, _ reconciler.Request) (reconciler.Result, error) {
+					close(running)
+					<-ctx.Done()
+					_, err := nc.KVGet(context.WithoutCancel(ctx), bucket, tc.wantKey)
+					stillRegistered.Store(err == nil)
 
-		// The registration has the build version that WithVersion gave.
-		entry, err := nc.KVGet(context.Background(), bucket, "controller.unknown")
-		s.Require().NoError(err)
-		var reg struct {
-			Version string               `json:"version"`
-			Crypto  *cryptoreport.Report `json:"crypto"`
-		}
-		s.Require().NoError(json.Unmarshal(entry.Value(), &reg))
-		s.Equal("v1.2.3-test", reg.Version)
-		// The registration has the crypto of the controller's process.
-		s.Require().NotNil(reg.Crypto)
-		s.NotEmpty(reg.Crypto.Go)
-		s.Equal("API tokens", reg.Crypto.Algorithms[0].Name)
-	})
+					return reconciler.Result{}, nil
+				},
+				reconciler.Each(),
+				reconciler.Every(time.Hour),
+			)
+			controller.SetNewManagerFn(func(c reconciler.Config) (*reconciler.Manager, error) {
+				c.Definitions = append(c.Definitions, held)
 
-	s.Run("the registry read of the status reads the key that the heartbeat writes", func() {
-		controller.SetHostnameFn(func() (string, error) { return "hub-01", nil })
-		defer controller.ResetHostnameFn()
-		cfg := startServer(s.T())
-		var log lockedLog
+				return reconciler.New(c)
+			})
+			var log lockedLog
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			c, err := controller.New(ctx, slog.New(slog.NewTextHandler(&log, nil)), cfg,
+				controller.WithVersion("v1.2.3-test"))
+			s.Require().NoError(err)
+			s.Require().NoError(c.Start())
 
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		c, err := controller.New(ctx, slog.New(slog.NewTextHandler(&log, nil)), cfg)
-		s.Require().NoError(err)
-		defer c.Stop(context.Background())
+			var reg job.ComponentRegistration
+			s.Require().Eventually(func() bool {
+				entry, err := nc.KVGet(context.Background(), bucket, tc.wantKey)
 
-		// The first read of the metrics runs before the heartbeat writes,
-		// so it can leave out the key of the controller: only that key.
-		s.Eventually(func() bool {
-			return strings.Contains(log.String(), "metrics cache initialized")
-		}, 5*time.Second, 20*time.Millisecond)
-		for _, line := range strings.Split(log.String(), "\n") {
-			if strings.Contains(line, "left a registry entry out of status") {
-				s.Contains(line, "key=controller.hub_01")
+				return err == nil && json.Unmarshal(entry.Value(), &reg) == nil
+			}, 5*time.Second, 20*time.Millisecond)
+			// The registration has the build version that WithVersion gave, the
+			// crypto of the process and the state of the loops.
+			s.Equal("v1.2.3-test", reg.Version)
+			s.Require().NotNil(reg.Crypto)
+			s.NotEmpty(reg.Crypto.Go)
+			s.Equal("API tokens", reg.Crypto.Algorithms[0].Name)
+			s.Equal("ok", reg.SubComponents["controller.pki"].Status)
+			s.Equal("ok", reg.SubComponents["controller.heartbeat"].Status)
+			// The first read of the metrics can run before the heartbeat
+			// writes, and leave out the key of the controller: only that key.
+			for _, line := range strings.Split(log.String(), "\n") {
+				if strings.Contains(line, "left a registry entry out of status") {
+					s.Contains(line, "key="+tc.wantKey)
+				}
 			}
-		}
-	})
+
+			<-running
+
+			c.Stop(context.Background())
+
+			// The loops stop before the registration goes.
+			s.True(stillRegistered.Load())
+			// No late heartbeat writes the registration again.
+			_, err = nc.KVGet(context.Background(), bucket, tc.wantKey)
+			s.ErrorIs(err, jetstream.ErrKeyNotFound)
+		})
+	}
 }
 
 func (s *HeartbeatPublicTestSuite) TestSubComponents() {
-	s.Run("when each part is on reports each one as ok", func() {
-		var cfg config.Config
-		cfg.Controller.API.Port = 8080
-		cfg.Controller.Metrics = config.MetricsServer{Enabled: true, Host: "127.0.0.1", Port: 9090}
-		cfg.Controller.UI.Enabled = true
-		cfg.Controller.Notifications.Enabled = true
-		cfg.Telemetry.Tracing.Enabled = true
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when each part is on reports each one as ok",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API.Port = 8080
+				cfg.Controller.Metrics = config.MetricsServer{
+					Enabled: true,
+					Host:    "127.0.0.1",
+					Port:    9090,
+				}
+				cfg.Controller.UI.Enabled = true
+				cfg.Controller.Notifications.Enabled = true
+				cfg.Telemetry.Tracing.Enabled = true
 
-		got := controller.ExportSubComponents(cfg)
+				got := controller.ExportSubComponents(cfg)
 
-		s.Equal("http://0.0.0.0:8080", got["controller.api"].Address)
-		s.Equal("http://127.0.0.1:9090", got["controller.metrics"].Address)
-		for _, name := range []string{"controller.metrics", "controller.pki", "controller.notifier", "controller.tracing", "controller.ui"} {
-			s.Equal("ok", got[name].Status, name)
-		}
-	})
-
-	s.Run("when the API serves HTTPS reports an https address", func() {
-		var cfg config.Config
-		cfg.Controller.API.Port = 8443
-		cfg.Controller.API.TLS.Enabled = true
-
-		s.Equal(
-			"https://0.0.0.0:8443",
-			controller.ExportSubComponents(cfg)["controller.api"].Address,
-		)
-	})
-
-	s.Run("when url keys and an api host are set reports them", func() {
-		var cfg config.Config
-		cfg.Controller.API = config.APIServer{
-			Host: "127.0.0.1",
-			Port: 8080,
-			URL:  "https://hub.example.ts.net/",
-		}
-		cfg.Controller.UI.URL = "https://hub.example.ts.net/ui"
-		cfg.Controller.Metrics = config.MetricsServer{
-			Enabled: true,
-			Host:    "127.0.0.1",
-			Port:    9090,
-			URL:     "http://hub.example.ts.net:9090/metrics",
-		}
-		cfg.Telemetry.Tracing = config.TracingConfig{
-			Enabled: true,
-			URL:     "http://hub.example.ts.net:16686/",
-		}
-
-		got := controller.ExportSubComponents(cfg)
-
-		s.Equal("http://127.0.0.1:8080", got["controller.api"].Address)
-		s.Equal("http://127.0.0.1:8080", got["controller.ui"].Address)
-		s.Equal("https://hub.example.ts.net/", got["controller.api"].URL)
-		s.Equal("https://hub.example.ts.net/ui", got["controller.ui"].URL)
-		s.Equal("http://hub.example.ts.net:9090/metrics", got["controller.metrics"].URL)
-		s.Equal("http://hub.example.ts.net:16686/", got["controller.tracing"].URL)
-		s.Empty(got["controller.tracing"].Address)
-		s.Empty(got["controller.pki"].URL)
-	})
-
-	s.Run("when converted for the health handler keeps the url", func() {
-		got := controller.ExportConvertSubComponents(map[string]job.SubComponentInfo{
-			"agent.metrics": {
-				Status:  "ok",
-				Address: "http://0.0.0.0:9091",
-				URL:     "http://vm.example:9091/metrics",
+				s.Equal("http://0.0.0.0:8080", got["controller.api"].Address)
+				s.Equal("http://127.0.0.1:9090", got["controller.metrics"].Address)
+				for _, name := range []string{"controller.metrics", "controller.pki", "controller.notifier", "controller.tracing", "controller.ui"} {
+					s.Equal("ok", got[name].Status, name)
+				}
 			},
-		})
+		},
+		{
+			name: "when the API serves HTTPS reports an https address",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API.Port = 8443
+				cfg.Controller.API.TLS.Enabled = true
 
-		s.Equal("ok", got["agent.metrics"].Status)
-		s.Equal("http://0.0.0.0:9091", got["agent.metrics"].Address)
-		s.Equal("http://vm.example:9091/metrics", got["agent.metrics"].URL)
-		s.Nil(controller.ExportConvertSubComponents(nil))
-	})
+				s.Equal(
+					"https://0.0.0.0:8443",
+					controller.ExportSubComponents(cfg)["controller.api"].Address,
+				)
+			},
+		},
+		{
+			name: "when url keys and an api host are set reports them",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API = config.APIServer{
+					Host: "127.0.0.1",
+					Port: 8080,
+					URL:  "https://hub.example.ts.net/",
+				}
+				cfg.Controller.UI.URL = "https://hub.example.ts.net/ui"
+				cfg.Controller.Metrics = config.MetricsServer{
+					Enabled: true,
+					Host:    "127.0.0.1",
+					Port:    9090,
+					URL:     "http://hub.example.ts.net:9090/metrics",
+				}
+				cfg.Telemetry.Tracing = config.TracingConfig{
+					Enabled: true,
+					URL:     "http://hub.example.ts.net:16686/",
+				}
 
-	s.Run("when tracing exports over otlp reports the endpoint as its address", func() {
-		var cfg config.Config
-		cfg.Telemetry.Tracing = config.TracingConfig{
-			Enabled:      true,
-			Exporter:     "otlp",
-			OTLPEndpoint: "127.0.0.1:4317",
-		}
+				got := controller.ExportSubComponents(cfg)
 
-		got := controller.ExportSubComponents(cfg)
+				s.Equal("http://127.0.0.1:8080", got["controller.api"].Address)
+				s.Equal("http://127.0.0.1:8080", got["controller.ui"].Address)
+				s.Equal("https://hub.example.ts.net/", got["controller.api"].URL)
+				s.Equal("https://hub.example.ts.net/ui", got["controller.ui"].URL)
+				s.Equal("http://hub.example.ts.net:9090/metrics", got["controller.metrics"].URL)
+				s.Equal("http://hub.example.ts.net:16686/", got["controller.tracing"].URL)
+				s.Empty(got["controller.tracing"].Address)
+				s.Empty(got["controller.pki"].URL)
+			},
+		},
+		{
+			name: "when converted for the health handler keeps the url",
+			validateFunc: func() {
+				got := controller.ExportConvertSubComponents(map[string]job.SubComponentInfo{
+					"agent.metrics": {
+						Status:  "ok",
+						Address: "http://0.0.0.0:9091",
+						URL:     "http://vm.example:9091/metrics",
+						Error:   "agent-heartbeat: no bucket",
+					},
+				})
 
-		s.Equal("grpc://127.0.0.1:4317", got["controller.tracing"].Address)
-	})
+				s.Equal("ok", got["agent.metrics"].Status)
+				s.Equal("http://0.0.0.0:9091", got["agent.metrics"].Address)
+				s.Equal("http://vm.example:9091/metrics", got["agent.metrics"].URL)
+				s.Equal("agent-heartbeat: no bucket", got["agent.metrics"].Error)
+				s.Nil(controller.ExportConvertSubComponents(nil))
+			},
+		},
+		{
+			name: "when tracing exports over otlp reports the endpoint as its address",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Telemetry.Tracing = config.TracingConfig{
+					Enabled:      true,
+					Exporter:     "otlp",
+					OTLPEndpoint: "127.0.0.1:4317",
+				}
 
-	s.Run("when tracing exports over otlp with TLS reports grpcs://", func() {
-		var cfg config.Config
-		cfg.Telemetry.Tracing = config.TracingConfig{
-			Enabled:      true,
-			Exporter:     "otlp",
-			OTLPEndpoint: "127.0.0.1:4317",
-			TLS:          config.ClientTLS{Enabled: true},
-		}
+				got := controller.ExportSubComponents(cfg)
 
-		got := controller.ExportSubComponents(cfg)
+				s.Equal("grpc://127.0.0.1:4317", got["controller.tracing"].Address)
+			},
+		},
+		{
+			name: "when tracing exports over otlp with TLS reports grpcs://",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Telemetry.Tracing = config.TracingConfig{
+					Enabled:      true,
+					Exporter:     "otlp",
+					OTLPEndpoint: "127.0.0.1:4317",
+					TLS:          config.ClientTLS{Enabled: true},
+				}
 
-		s.Equal("grpcs://127.0.0.1:4317", got["controller.tracing"].Address)
-	})
+				got := controller.ExportSubComponents(cfg)
 
-	s.Run("when tracing exports to stdout or is off reports no address", func() {
-		for _, tc := range []config.TracingConfig{
-			{Enabled: true, Exporter: "stdout"},
-			{Enabled: false, Exporter: "otlp", OTLPEndpoint: "127.0.0.1:4317"},
-			{Enabled: true, Exporter: "otlp"},
-		} {
-			var cfg config.Config
-			cfg.Telemetry.Tracing = tc
+				s.Equal("grpcs://127.0.0.1:4317", got["controller.tracing"].Address)
+			},
+		},
+		{
+			name: "when tracing exports to stdout or is off reports no address",
+			validateFunc: func() {
+				for _, tc := range []config.TracingConfig{
+					{Enabled: true, Exporter: "stdout"},
+					{Enabled: false, Exporter: "otlp", OTLPEndpoint: "127.0.0.1:4317"},
+					{Enabled: true, Exporter: "otlp"},
+				} {
+					var cfg config.Config
+					cfg.Telemetry.Tracing = tc
 
-			s.Empty(controller.ExportSubComponents(cfg)["controller.tracing"].Address, tc)
-		}
-	})
+					s.Empty(controller.ExportSubComponents(cfg)["controller.tracing"].Address, tc)
+				}
+			},
+		},
+		{
+			name: "when the api host is IPv6 brackets it in the address",
+			validateFunc: func() {
+				var cfg config.Config
+				cfg.Controller.API = config.APIServer{Host: "::1", Port: 8080}
 
-	s.Run("when the api host is IPv6 brackets it in the address", func() {
-		var cfg config.Config
-		cfg.Controller.API = config.APIServer{Host: "::1", Port: 8080}
+				got := controller.ExportSubComponents(cfg)
 
-		got := controller.ExportSubComponents(cfg)
+				s.Equal("http://[::1]:8080", got["controller.api"].Address)
+			},
+		},
+		{
+			name: "when the parts are off reports them as disabled",
+			validateFunc: func() {
+				var cfg config.Config
 
-		s.Equal("http://[::1]:8080", got["controller.api"].Address)
-	})
+				got := controller.ExportSubComponents(cfg)
 
-	s.Run("when the parts are off reports them as disabled", func() {
-		var cfg config.Config
+				for _, name := range []string{"controller.metrics", "controller.notifier", "controller.tracing", "controller.ui"} {
+					s.Equal("disabled", got[name].Status, name)
+				}
+				s.Equal("ok", got["controller.pki"].Status, "PKI is always on")
+			},
+		},
+		{
+			name: "when a loop of the PKI fails, controller.pki is error with its name, and the heartbeat is ok",
+			validateFunc: func() {
+				got := controller.ExportSubComponents(config.Config{},
+					job.Loop{Name: "health-metrics", LastErr: "not of the PKI"},
+					job.Loop{Name: "join-requests", LastErr: "the subscription stopped"},
+					job.Loop{Name: "rotate-requests", LastErr: "a later one"})
 
-		got := controller.ExportSubComponents(cfg)
+				s.Equal(job.SubComponentInfo{
+					Status: "error", Error: "join-requests: the subscription stopped",
+				}, got["controller.pki"])
+				s.Equal(job.SubComponentInfo{Status: "ok"}, got["controller.heartbeat"])
+			},
+		},
+		{
+			name: "when the heartbeat fails, controller.heartbeat is error",
+			validateFunc: func() {
+				got := controller.ExportSubComponents(config.Config{},
+					job.Loop{Name: "controller-heartbeat", LastErr: "no bucket"})
 
-		for _, name := range []string{"controller.metrics", "controller.notifier", "controller.tracing", "controller.ui"} {
-			s.Equal("disabled", got[name].Status, name)
-		}
-		s.Equal("ok", got["controller.pki"].Status, "PKI is always on")
-	})
+				s.Equal(job.SubComponentInfo{
+					Status: "error", Error: "controller-heartbeat: no bucket",
+				}, got["controller.heartbeat"])
+				s.Equal(job.SubComponentInfo{Status: "ok"}, got["controller.pki"])
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
 }
 
 func (s *HeartbeatPublicTestSuite) TestTLSOptions() {

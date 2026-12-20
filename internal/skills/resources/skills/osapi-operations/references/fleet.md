@@ -27,20 +27,29 @@ osapi client audit export --json                # each entry, with no pages
 
 ## The reconcilers
 
-A reconciler is a loop of the controller that makes the observed state equal to
-a desired state, such as the record of each agent's hostname. A key whose
-outcome is `ended` runs again only when the key changes. A pause stops each fix
-until a resume, in each controller.
+A reconciler is a background loop of osapi that makes the observed state equal
+to a desired state, such as the record of each agent's hostname, or the
+heartbeat of each agent. Its `process` is `controller`, `agent` or `nats`. When
+a part of osapi does not do its work, such as a join that has no answer or an
+agent that keeps an old config, `osapi client reconciler list` is the first
+command: each loop has one row, and its `last_error` starts with the host that
+failed.
 
-A reconciler in mode `each` runs in each controller. `reconciler get` shows the
-status of each controller in `controllers`, and each result names its
-`controller`. In `list`, its `last_error` starts with the host of the
-controller.
+A key whose outcome is `ended` runs again only when the key changes. A
+reconciler in mode `each` runs in each controller, in each agent or in each NATS
+server. `reconciler get` shows the status of each one in `hosts`, and each
+result names its `host`. A host whose agent does not answer reports no loop.
+
+A pause stops each fix until a resume, in each controller. `pause`, `resume` and
+`run` operate only on a reconciler of the controller. The API answers 400 for a
+loop of an agent or of NATS, and for a pause of a reconciler with `no_pause`,
+such as a heartbeat.
 
 ```sh
-osapi client reconciler list --json               # each one: mode, leader, paused, queue, last_error
+osapi client reconciler list --json               # each loop: process, mode, leader, paused, queue, last_error
 osapi client reconciler get --name hostname --json # the result of each key
-osapi client reconciler get --name revocation --json # mode each: controllers, and the controller of each result
+osapi client reconciler get --name revocation --json # mode each: hosts, and the host of each result
+osapi client reconciler get --name nats-follow --json # a loop of NATS, from its registration
 osapi client reconciler pause --name hostname     # admin only; resume to continue
 osapi client reconciler run --name hostname --key agents.web-01
 osapi dsl reconciler list --json                  # the reconcilers this binary defines
