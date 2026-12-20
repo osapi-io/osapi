@@ -21,9 +21,11 @@
 package agentcmd_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -40,6 +42,8 @@ import (
 
 // result is what Start made, and what its cleanup did.
 type result struct {
+	// log is what the start logged.
+	log string
 	// keyDir is the key directory of the agent of the row.
 	keyDir  string
 	leveled bool
@@ -69,6 +73,16 @@ func (s *MethodsPublicTestSuite) TestStart() {
 		agentErr     error
 		validateFunc func(got result)
 	}{
+		{
+			name: "when the file has a key that osapi does not have, it warns of the key and starts",
+			validateFunc: func(got result) {
+				s.Require().NoError(got.err)
+				s.Equal(1, got.n)
+				s.Contains(got.log, "level=WARN")
+				s.Contains(got.log, "key=agent.nosuchkey")
+				s.Contains(got.log, "fix=\"Correct the name of the key, or remove it.")
+			},
+		},
 		{
 			name:       "when the metrics server makes its certificate, the agent keeps no audit entry",
 			metrics:    true,
@@ -168,11 +182,15 @@ func (s *MethodsPublicTestSuite) TestStart() {
 					KeyFile:  "/no/such.key",
 				}
 			}
+			var log bytes.Buffer
+			file := filepath.Join(s.T().TempDir(), "osapi.yaml")
+			s.Require().NoError(os.WriteFile(file, []byte("agent:\n  nosuchkey: 1\n"), 0o600))
 			d := agentcmd.Deps{
-				Config:    cfg,
-				Logger:    slog.New(slog.DiscardHandler),
-				Version:   "v1.2.3",
-				CheckHost: func() error { return tc.hostErr },
+				Config:     cfg,
+				ConfigFile: file,
+				Logger:     slog.New(slog.NewTextHandler(&log, nil)),
+				Version:    "v1.2.3",
+				CheckHost:  func() error { return tc.hostErr },
 				Tracer: func(context.Context, string) (func(context.Context) error, error) {
 					return func(context.Context) error { stopped = true; return nil }, tc.tracerErr
 				},
@@ -192,6 +210,7 @@ func (s *MethodsPublicTestSuite) TestStart() {
 			}
 			r, err := agentcmd.Start(context.Background(), d)
 			tc.validateFunc(result{
+				log:     log.String(),
 				keyDir:  cfg.Agent.PKI.KeyDir,
 				n:       len(r.Components),
 				version: version,

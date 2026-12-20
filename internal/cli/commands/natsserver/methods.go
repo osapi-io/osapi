@@ -37,10 +37,10 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/metrics"
 )
 
-// Start starts the tracer, sets the namespace of the job subjects, then
-// makes the components. The tracer stops after them, or when they cannot
-// start, so that the spans of a start that failed, such as of a key that
-// it made, are sent.
+// Start warns of each key of the file that osapi does not have. Then it
+// starts the tracer, sets the namespace of the job subjects and makes the
+// components. The tracer stops after them, or when they cannot start, so that
+// the spans of a start that failed, such as of a key that it made, are sent.
 func Start(
 	ctx context.Context,
 	d Deps,
@@ -59,6 +59,7 @@ func Start(
 		slog.String("nats.stream.subjects", n.Stream.Subjects),
 		slog.String("nats.kv.bucket", n.KV.Bucket),
 	)
+	config.WarnUnknown(d.Logger, d.ConfigFile)
 
 	stop, err := d.Tracer(ctx, "osapi-nats")
 	if err != nil {

@@ -24,6 +24,7 @@ package config
 
 import (
 	"github.com/osapi-io/osapi/internal/cli/command"
+	osapiconfig "github.com/osapi-io/osapi/internal/config"
 )
 
 // Group is the config group's definition.
@@ -85,7 +86,7 @@ var Group = command.Register(command.Define(
 			"lists each problem with its rule, the key and the message, then the fix of\n"+
 			"each rule. Each problem in `--json` has `rule`, `key` (when the problem is\n"+
 			"about one key), `message` and `fix`. `osapi config list` shows each key,\n"+
-			"with its type, rule and default.\n\nThe rules:\n\n"+checks.Help()).
+			"with its type, rule and default.\n\nThe rules:\n\n"+osapiconfig.Checks.Help()).
 		Example("").
 		Prints(sampleValidate).
 		Example("-f ./osapi.yaml --json").

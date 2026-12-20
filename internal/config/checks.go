@@ -33,7 +33,8 @@ import (
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
-// The rules that Load checks, by the name that config validate reports.
+// The rules of the config, by the name that config validate reports. Load
+// checks each one but RuleKey.
 const (
 	RuleFile    = "file"
 	RuleParse   = "parse"
@@ -45,10 +46,13 @@ const (
 	// RuleReference is the rule of a reference, secret://<vault>/<key>, in
 	// a secret field of the config.
 	RuleReference = "reference"
+	// RuleKey is the rule of a key of the file that osapi does not have,
+	// which Unknown checks, not Load.
+	RuleKey = "key"
 )
 
 // Checks are the rules that Load applies to a config file, in the order that
-// it applies them. config validate --help prints each one, and the problem
+// it applies them, and RuleKey, which a start only logs. config validate --help prints each one, and the problem
 // that config validate reports carries the fix of its rule. Each Rule
 // constant has one entry; a test fails on a rule without one.
 var Checks = guide.Checks{
@@ -91,6 +95,12 @@ var Checks = guide.Checks{
 		Rule:     RuleReference,
 		Requires: "Each reference, secret://<vault>/<key>, is in a secret field that can take one, and names a vault of controller.secrets.vaults and a key of 1 to 128 letters, digits, - or _. A NATS password cannot be a reference, because osapi needs it to connect to NATS before it can read a vault.",
 		Fix:      "Add the vault that the reference names to controller.secrets.vaults, or correct the reference. For a NATS password, put the value in the file or in its environment variable.",
+	},
+	{
+		Rule: RuleKey,
+		Requires: "Each key of the file is a key of osapi, as osapi config list shows them. " +
+			"A misspelled key, or a key that a release removed, does nothing.",
+		Fix: "Correct the name of the key, or remove it. osapi config list shows each key.",
 	},
 }
 
