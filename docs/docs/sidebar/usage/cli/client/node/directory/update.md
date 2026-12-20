@@ -7,7 +7,11 @@ is there. Then it gives it the owner, the group and the mode of the input. The
 mode can have the setgid bit, such as 2770: each new file in the directory then
 gets its group. A setuid or sticky bit is refused. A directory that has the mode
 and the owner already does not change and reports changed: false. A path that is
-there and is not a directory, and a link, are refused.
+there and is not a directory, and a link, are refused. A path of osapi, such as
+/etc/osapi, a directory of the system, such as /run, and a directory above a
+path of osapi, such as /usr/local/bin, are refused too: a new mode or owner
+there can stop osapi or the host. A directory below one, such as /etc/app, is
+valid.
 
 ```bash
 osapi client node directory update [flags]
@@ -163,15 +167,17 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                             | Flags                                                            | Fails with   |
-| -------------------------------- | ---------------------------------------------------------------- | ------------ |
-| A relative path                  | `--path var/lib/x --mode 0755`                                   | clean_path   |
-| A mode that is not octal         | `--path /var/lib/osapi-directory-example --mode rwx`             | file_mode    |
-| A setuid bit                     | `--path /var/lib/osapi-directory-example --mode 4755`            | dir_mode     |
-| A sticky bit                     | `--path /var/lib/osapi-directory-example --mode 1777`            | dir_mode     |
-| A path that is not clean         | `--path /var/lib/../x --mode 0755`                               | clean_path   |
-| An owner that is not a user name | `--path /var/lib/osapi-directory-example --mode 0755 --owner -x` | account_name |
-| A group that is not a group name | `--path /var/lib/osapi-directory-example --mode 0755 --group -x` | account_name |
+| Call                             | Flags                                                            | Fails with     |
+| -------------------------------- | ---------------------------------------------------------------- | -------------- |
+| A relative path                  | `--path var/lib/x --mode 0755`                                   | clean_path     |
+| A path of osapi                  | `--path /var/lib/osapi --mode 0755`                              | not_osapi_path |
+| A directory of the system        | `--path /run --mode 0700`                                        | not_system_dir |
+| A mode that is not octal         | `--path /var/lib/osapi-directory-example --mode rwx`             | file_mode      |
+| A setuid bit                     | `--path /var/lib/osapi-directory-example --mode 4755`            | dir_mode       |
+| A sticky bit                     | `--path /var/lib/osapi-directory-example --mode 1777`            | dir_mode       |
+| A path that is not clean         | `--path /var/lib/../x --mode 0755`                               | clean_path     |
+| An owner that is not a user name | `--path /var/lib/osapi-directory-example --mode 0755 --owner -x` | account_name   |
+| A group that is not a group name | `--path /var/lib/osapi-directory-example --mode 0755 --group -x` | account_name   |
 
 ## Permission
 

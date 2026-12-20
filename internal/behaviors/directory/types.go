@@ -27,10 +27,10 @@ type GetInput struct {
 
 // UpdateInput is a directory, with its mode, owner and group.
 type UpdateInput struct {
-	Path  string `json:"path"            validate:"required,clean_path"         doc:"Absolute path of the directory; the parents that are not there are made with 0755"                                telemetry:"attr"`
-	Mode  string `json:"mode"            validate:"required,file_mode,dir_mode" doc:"Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes"`
-	Owner string `json:"owner,omitempty" validate:"omitempty,account_name"      doc:"User that owns the directory; root for a new one, and left as it is when empty"`
-	Group string `json:"group,omitempty" validate:"omitempty,account_name"      doc:"Group that owns the directory; root for a new one, and left as it is when empty"`
+	Path  string `json:"path"            validate:"required,clean_path,not_osapi_path,not_system_dir" doc:"Absolute path of the directory; the parents that are not there are made with 0755"                                telemetry:"attr"`
+	Mode  string `json:"mode"            validate:"required,file_mode,dir_mode"                       doc:"Permissions in octal, such as 0755 or 2770; the setgid bit (2000) is the only special bit that a directory takes"`
+	Owner string `json:"owner,omitempty" validate:"omitempty,account_name"                            doc:"User that owns the directory; root for a new one, and left as it is when empty"`
+	Group string `json:"group,omitempty" validate:"omitempty,account_name"                            doc:"Group that owns the directory; root for a new one, and left as it is when empty"`
 }
 
 // DeleteInput names the directory to remove.

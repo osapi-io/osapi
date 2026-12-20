@@ -37,6 +37,7 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/validation"
 )
 
 // MakeInput is the input of the make step: the directory as root makes it.
@@ -83,11 +84,12 @@ var writes = []string{"*"}
 // the system, which no removal of osapi's own state is. A directory below
 // one of them, such as /etc/app or /var/lib/app, is the state of an
 // application, which the remove step removes, unless it is under one of
-// SystemTrees.
+// SystemTrees. /bin, /lib and /sbin are links to the directories of /usr on a
+// host with a merged /usr, so the list has those too.
 var System = []string{
 	"/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib32", "/lib64", "/opt",
-	"/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/tmp", "/usr", "/var",
-	"/var/lib", "/var/log",
+	"/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/tmp", "/usr", "/usr/bin",
+	"/usr/lib", "/usr/lib32", "/usr/lib64", "/usr/sbin", "/var", "/var/lib", "/var/log",
 }
 
 // SystemTrees are the directories that the remove step refuses, with each
@@ -183,11 +185,12 @@ func checkRemove(
 	return nil
 }
 
-// notSystemDir reports whether p is no directory of System.
+// notSystemDir reports whether p is no directory of System, and no directory
+// above a path of osapi.
 func notSystemDir(
 	p string,
 ) bool {
-	return !slices.Contains(System, p)
+	return !slices.Contains(System, p) && !validation.AboveOsapiPath(p)
 }
 
 // notSystemTree reports whether p is none of SystemTrees and in none of them.

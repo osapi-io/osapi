@@ -23,6 +23,7 @@ package validation
 import (
 	"context"
 	"path"
+	"strings"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -60,6 +61,22 @@ func OsapiPath(
 			if ok, _ := path.Match(own, p); ok {
 				return true
 			}
+		}
+	}
+
+	return false
+}
+
+// AboveOsapiPath reports whether the absolute path p is a directory above a
+// path of osapi, such as / or /usr/local/bin.
+func AboveOsapiPath(
+	p string,
+) bool {
+	dir := strings.TrimSuffix(path.Clean(p), "/") + "/"
+	for _, own := range osapiPaths {
+		literal, _, _ := strings.Cut(own, "*")
+		if strings.HasPrefix(literal, dir) {
+			return true
 		}
 	}
 
