@@ -5,8 +5,13 @@
 #   boot     start the VM, and wait until cloud-init installed its packages
 #   install  install NATS, the controller and the agent with osapi install, and
 #            write the client config of the suite
-#   selinux  print the SELinux denials, and fail when SELinux does not enforce
+#   security print the denials of SELinux or AppArmor, and fail when it is off
 #   journal  print the journal of osapi
+#
+# On Fedora and openSUSE, NATS, the controller and the agent run on the VM. On
+# Ubuntu and Debian only the agent does, and the runner is the hub, as in the
+# lab: those have netplan, and a netplan change can cut an agent off only from
+# a NATS on a different host.
 #
 # The job sets VM_DIR, the directory of the files of the VM; VM_NAME, the
 # hostname and the target of the suite; and for boot VM_IMAGE, VM_SHA256 and
@@ -15,10 +20,24 @@ set -euo pipefail
 
 image="$VM_DIR/image/disk.qcow2"
 
+# hub is the address of the runner that the agent of Ubuntu and Debian joins.
+# The suite gives the example addresses to interfaces of the VM, so it is not
+# one of them.
+hub=10.99.0.1
+
 vm() { ssh -F "$VM_DIR/ssh_config" "$VM_NAME" "$@"; }
+
+debian() { [ "$VM_NAME" = ubuntu ] || [ "$VM_NAME" = debian ]; }
+
+# server runs a command on the host of NATS and the controller.
+server() { if debian; then "$@"; else vm "$@"; fi; }
 
 enforces() {
     local mode
+    if debian; then
+        vm sudo aa-enabled
+        return
+    fi
     mode=$(vm sudo getenforce)
     echo "getenforce: $mode"
     [ "$mode" = Enforcing ]
@@ -38,7 +57,7 @@ boot() {
 Host $VM_NAME
   HostName 127.0.0.1
   Port 2222
-  User admin
+  User ci
   IdentityFile $VM_DIR/key
   IdentitiesOnly yes
   BatchMode yes
@@ -47,21 +66,36 @@ Host $VM_NAME
   UserKnownHostsFile /dev/null
   LogLevel ERROR
 EOF
-    # Fedora and openSUSE have no OS family of their own in osapi, so the agent
-    # starts with IGNORE_LINUX, as in the lab. The image of openSUSE has
-    # /var/tmp/zypp.tmp with no SELinux label, and each package index that
-    # zypper downloads there keeps that, so the agent cannot read it.
     cat > "$VM_DIR/user-data" <<EOF
 #cloud-config
 fqdn: $VM_NAME
 users:
-  - name: admin
+  - name: ci
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     shell: /bin/bash
     ssh_authorized_keys: ["$(cat "$VM_DIR/key.pub")"]
+packages: [$VM_PACKAGES]
+EOF
+    # The ports of the VM are on the loopback of the runner, so the URL of a
+    # controller on the VM is the same on the two.
+    local forward=hostfwd=tcp:127.0.0.1:2222-:22
+    if debian; then
+        # The timers of apt hold the lock of dpkg some time after the boot, and
+        # a package write of the suite then fails.
+        cat >> "$VM_DIR/user-data" <<EOF
+package_update: true
+bootcmd:
+  - systemctl mask apt-daily.timer apt-daily-upgrade.timer
+EOF
+    else
+        forward+=,hostfwd=tcp:127.0.0.1:8080-:8080
+        # Fedora and openSUSE have no OS family of their own in osapi, so the
+        # agent starts with IGNORE_LINUX, as in the lab. The image of openSUSE
+        # has /var/tmp/zypp.tmp with no SELinux label, and each package index
+        # that zypper downloads there keeps that, so the agent cannot read it.
+        cat >> "$VM_DIR/user-data" <<EOF
 bootcmd:
   - rm -rf /var/tmp/zypp.tmp
-packages: [$VM_PACKAGES]
 write_files:
   - path: /etc/systemd/system/osapi-agent.service.d/ci.conf
     content: |
@@ -70,14 +104,13 @@ write_files:
 runcmd:
   - systemctl enable --now docker chronyd
 EOF
+    fi
     cloud-localds "$VM_DIR/seed.img" "$VM_DIR/user-data"
     qemu-img create -q -f qcow2 -F qcow2 -b "$image" "$VM_DIR/vm.qcow2" 20G
-    # The ports of the VM are on the loopback of the runner, so the URL of the
-    # controller is the same on the two.
     qemu-system-x86_64 -machine q35,accel=kvm -cpu host -smp 4 -m 4096 \
         -drive "file=$VM_DIR/vm.qcow2,if=virtio" \
         -drive "file=$VM_DIR/seed.img,if=virtio,format=raw,readonly=on" \
-        -nic user,model=virtio-net-pci,ipv6=off,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8080-:8080 \
+        -nic user,model=virtio-net-pci,ipv6=off,$forward \
         -display none -serial "file:$VM_DIR/console.log" -daemonize
 
     local deadline=$((SECONDS + 300))
@@ -99,16 +132,26 @@ EOF
 
 install() {
     local url=https://127.0.0.1:8080 bin="$VM_DIR/osapi" names token
+    if debian; then url=https://$hub:8080; fi
     CGO_ENABLED=0 go build -o "$bin" .
     names=$("$bin" dsl behavior list --json | jq -r '[.items[].name] | join(",")')
     vm "cat > osapi && sudo install -m 0755 osapi /usr/local/bin/osapi && rm osapi" < "$bin"
-    vm sudo /usr/local/bin/osapi install --url "$url" --privileged "$names"
+    if debian; then
+        sudo ip address add "$hub/32" dev lo
+        sudo install -m 0755 "$bin" /usr/local/bin/osapi
+        sudo /usr/local/bin/osapi install --url "$url"
+        sudo /usr/local/bin/osapi -f /etc/osapi/controller.yaml controller join token create --json |
+            jq -er .join |
+            vm sudo /usr/local/bin/osapi install --agent --join - --privileged "$names"
+    else
+        vm sudo /usr/local/bin/osapi install --url "$url" --privileged "$names"
+    fi
 
     # The suite checks the certificate of the API with the roots of the
     # system, and Go reads those of SSL_CERT_DIR too.
     mkdir -p "$VM_DIR/certs"
-    vm sudo cat /var/lib/osapi/controller/pki/api.crt > "$VM_DIR/certs/api.crt"
-    token=$(vm sudo /usr/local/bin/osapi -f /etc/osapi/controller.yaml controller token generate \
+    server sudo cat /var/lib/osapi/controller/pki/api.crt > "$VM_DIR/certs/api.crt"
+    token=$(server sudo /usr/local/bin/osapi -f /etc/osapi/controller.yaml controller token generate \
         --roles admin --subject integration@test --json | jq -er .token)
     echo "::add-mask::$token"
     (
@@ -123,17 +166,20 @@ EOF
     )
 }
 
-selinux() {
+security() {
     # With no --input-logs, ausearch reads its standard input here, not the
     # log. It exits with 1 when it finds nothing. An equal denial shows one
     # time, with its count.
-    { vm "sudo ausearch --input-logs -m AVC,USER_AVC,SELINUX_ERR -i" || true; } |
-        sed -nE '/^type=(AVC|USER_AVC|SELINUX_ERR) /{s/msg=audit\([^)]*\) ?: ?//;s/ (pid|ino)=[0-9]+//g;p;}' |
+    local log="sudo ausearch --input-logs -m AVC,USER_AVC,SELINUX_ERR -i"
+    if debian; then log="sudo journalctl _TRANSPORT=kernel -o cat --no-pager"; fi
+    { vm "$log" || true; } |
+        sed -nE '/^type=(AVC|USER_AVC|SELINUX_ERR) |apparmor="DENIED"/{s/(msg=)?audit\([^)]*\) ?: ?//;s/ (pid|ino)=[0-9]+//g;p;}' |
         sort | uniq -c | sort -rn
     enforces
 }
 
 journal() {
+    if debian; then sudo journalctl --no-pager -u osapi-nats -u osapi-controller; fi
     vm "sudo journalctl --no-pager -u osapi-nats -u osapi-controller -u osapi-agent -u 'osapi-privileged@*'"
 }
 
