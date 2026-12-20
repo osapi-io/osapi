@@ -48,11 +48,11 @@ const (
 )
 
 // Reconcile runs install update on the host of the spec whose machine ID is
-// r.Key, with its roles, its labels, its enabled list and, when its agent
-// reports another version, the binary of its platform. The install changes
-// only what differs, so a run that changes nothing is a job with changed
-// false. A machine ID that the spec does not name goes from the resync, and
-// its host keeps osapi: only remove takes a host out.
+// r.Key, with its roles, its labels, its enabled list and the binary of its
+// platform. The install changes only what differs, so a run that changes
+// nothing is a job with changed false. A machine ID that the spec does not
+// name goes from the resync, and its host keeps osapi: only remove takes a
+// host out.
 func Reconcile(
 	ctx context.Context,
 	d Deps,
@@ -157,13 +157,13 @@ func Input(
 	if !slices.Contains(in.Privileged, install.Behavior.Name) {
 		in.Privileged = append(in.Privileged, install.Behavior.Name)
 	}
-	// The version is text, in the one form that the spec and the agent
-	// report it. A platform with no binary gets no upgrade.
-	if a.AgentVersion != s.Version {
-		for _, b := range s.Binaries {
-			if b.Platform == platform(a.Architecture) {
-				in.Object, in.SHA256 = b.Object, b.SHA256
-			}
+	// The input has the binary also when the agent reports the version of the
+	// spec: a job of an earlier spec, which the host did not run yet, can still
+	// put an older one there. The agent gets the object only when its host has
+	// another binary. A platform with no binary gets no upgrade.
+	for _, b := range s.Binaries {
+		if b.Platform == platform(a.Architecture) {
+			in.Object, in.SHA256 = b.Object, b.SHA256
 		}
 	}
 

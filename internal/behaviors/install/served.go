@@ -22,7 +22,11 @@ package install
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -43,25 +47,46 @@ func newLinux(
 	return served{h: h}, nil
 }
 
-// Install runs the chain of in in the step install. With an object, it
-// first writes the object at Staged, for the step to check and copy as
-// root, and removes it after the step. On a host with a root broker, the
-// agent runs the install, so the step restarts the agent later.
+// Install runs the chain of in in the step install. With an object that the
+// host does not have as its binary, it first writes the object at Staged, for
+// the step to check and copy as root, and removes it after the step. On a host
+// with a root broker, the agent runs the install, so the step restarts the
+// agent later.
 func (p served) Install(
 	ctx context.Context,
 	in UpdateInput,
 ) (Result, error) {
-	if in.Object != "" {
+	si := stepInputOf(in)
+	switch {
+	case in.Object == "":
+	case p.installed(in):
+		// With no SHA-256, the step copies no binary.
+		si.SHA256 = ""
+	default:
 		if err := p.stage(ctx, in.Object); err != nil {
 			return Result{}, err
 		}
 		//nolint:errcheck // the next stage writes over a binary that stays
 		defer func() { _ = atomicfile.Remove(ctx, p.h.FS, Staged) }()
 	}
-	si := stepInputOf(in)
 	si.Later = p.h.Root != nil
 
 	return host.Escalate[Result](ctx, p.h, name, stepInstall, si)
+}
+
+// installed is whether the host has the binary of in already. A binary that
+// cannot be read is not the one of in: the step checks the object.
+func (p served) installed(
+	in UpdateInput,
+) bool {
+	f, err := p.h.FS.Open(in.Binary)
+	if err != nil {
+		return false
+	}
+	sum := sha256.New()
+	_, err = io.Copy(sum, f)
+
+	return errors.Join(err, f.Close()) == nil && hex.EncodeToString(sum.Sum(nil)) == in.SHA256
 }
 
 // stage writes the object at Staged, as the agent. The binary does not go
