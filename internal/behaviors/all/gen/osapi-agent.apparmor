@@ -35,6 +35,7 @@ profile osapi-agent flags=(attach_disconnected) {
   /etc/enterprise-release{,/**} r,
   /etc/exherbo-release{,/**} r,
   /etc/f5-release{,/**} r,
+  /etc/gai.conf{,/**} r,
   /etc/gentoo-release{,/**} r,
   /etc/group{,/**} r,
   /etc/host.conf{,/**} r,
