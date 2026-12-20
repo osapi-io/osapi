@@ -50,15 +50,9 @@ type joined struct {
 // the config of each agent, and writes it only when its labels differ.
 func setLabels(
 	ctx context.Context,
-	d Deps,
-	f File,
-	token string,
-	controller *host,
+	c *client.Client,
 	hosts []joined,
 ) error {
-	if len(hosts) == 0 {
-		return nil
-	}
 	names := make([]string, 0, len(hosts))
 	by := map[string]string{}
 	for _, h := range hosts {
@@ -73,10 +67,6 @@ func setLabels(
 		}
 		by[name] = h.Address
 		names = append(names, name)
-	}
-	c, err := controllerClient(ctx, d, f.URL, token, controller)
-	if err != nil {
-		return err
 	}
 	for i, h := range hosts {
 		if err := setLabel(ctx, c, h, names[i]); err != nil {
@@ -154,28 +144,57 @@ func ownedBy(
 	address string,
 ) error {
 	host := hostOf(address)
-	if strings.EqualFold(host, info.Hostname) || strings.EqualFold(host, info.FQDN) {
+	if hasName(info, host) {
 		return nil
 	}
-	ips := []string{host}
-	if net.ParseIP(host) == nil {
-		resolved, err := lookupHost(ctx, host)
-		if err != nil {
-			return fmt.Errorf("resolve the host %s, to check that the agent %s is its own: %w",
-				host, info.Hostname, err)
-		}
-		ips = resolved
+	ips, err := addressesOf(ctx, host)
+	if err != nil {
+		return fmt.Errorf("resolve the host %s, to check that the agent %s is its own: %w",
+			host, info.Hostname, err)
 	}
+	if hasAddress(info, ips) {
+		return nil
+	}
+
+	return fmt.Errorf("the agent %s does not have the address of the host %s, which names it: "+
+		"give the host its own name", info.Hostname, address)
+}
+
+// hasName is whether host is the name or the FQDN of the agent of info.
+func hasName(
+	info client.AgentInfo,
+	host string,
+) bool {
+	return strings.EqualFold(host, info.Hostname) || strings.EqualFold(host, info.FQDN)
+}
+
+// addressesOf are the addresses of host, a name or an address.
+func addressesOf(
+	ctx context.Context,
+	host string,
+) ([]string, error) {
+	if net.ParseIP(host) != nil {
+		return []string{host}, nil
+	}
+
+	return lookupHost(ctx, host)
+}
+
+// hasAddress is whether one of ips is an address of an interface of the
+// agent of info.
+func hasAddress(
+	info client.AgentInfo,
+	ips []string,
+) bool {
 	for _, i := range info.Interfaces {
 		for _, a := range []string{i.IPv4, i.IPv6} {
 			if ip := net.ParseIP(a); ip != nil && slices.ContainsFunc(ips, func(s string) bool {
 				return ip.Equal(net.ParseIP(s))
 			}) {
-				return nil
+				return true
 			}
 		}
 	}
 
-	return fmt.Errorf("the agent %s does not have the address of the host %s, which names it: "+
-		"give the host its own name", info.Hostname, address)
+	return false
 }

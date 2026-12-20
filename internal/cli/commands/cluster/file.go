@@ -46,8 +46,9 @@ const defaultFile = "osapi-cluster.yaml"
 // Load reads the cluster file at path, and checks it before the command
 // connects to a host: one host has the controller, and NATS with it until
 // osapi-io/osapi#1991 is built, no other host has NATS, each host has an
-// agent, no address is in the file two times, and the config obeys the rules
-// of the Cluster spec. A file with no url gets the one of defaultURL.
+// agent, no address is in the file two times, the host of the controller has
+// no remove, only a host with remove has a machine ID, and the config obeys
+// the rules of the Cluster spec. A file with no url gets the one of defaultURL.
 func Load(
 	ctx context.Context,
 	fs avfs.VFS,
@@ -89,6 +90,12 @@ func Load(
 		switch {
 		case controller && !nats, nats && !controller:
 			return File{}, fmt.Errorf("%s: the host %s: %w", path, h.Address, errSplit)
+		case h.Remove && controller:
+			return File{}, fmt.Errorf("%s: the host %s has remove and the controller: the "+
+				"controller and NATS do the removal, so their host cannot leave", path, h.Address)
+		case h.MachineID != "" && !h.Remove:
+			return File{}, fmt.Errorf("%s: the host %s has machine_id and no remove: apply reads "+
+				"the machine ID of a host that stays from its agent", path, h.Address)
 		case !slices.Contains(h.Roles, RoleAgent):
 			return File{}, fmt.Errorf("%s: the host %s has no agent: each host that the "+
 				"command installs runs one", path, h.Address)

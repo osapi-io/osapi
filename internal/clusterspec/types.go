@@ -52,15 +52,17 @@ type Binary struct {
 }
 
 // Host is one host of osapi: how a person reaches it, the agent that it
-// runs, its components, its labels and its enabled list.
+// runs, its components, its labels, its enabled list, and whether it leaves
+// the cluster.
 type Host struct {
 	_ struct{} `schema:"ClusterHost"`
 
-	Address   string            `json:"address"           validate:"required,min=1,max=255"             doc:"The address of the host, a host or host:port."                           example:"192.0.2.11"`
-	MachineID string            `json:"machine_id"        validate:"required,len=32"                    doc:"The machine ID of the agent of the host."                                example:"d530664edc1c431eb5ef1e9dfd6617a5" pattern:"^[0-9a-f]{32}$"`
+	Address   string            `json:"address"           validate:"required,min=1,max=255"             doc:"The address of the host, a host or host:port."                                                                                                                                                                              example:"192.0.2.11"`
+	MachineID string            `json:"machine_id"        validate:"required,len=32"                    doc:"The machine ID of the agent of the host."                                                                                                                                                                                   example:"d530664edc1c431eb5ef1e9dfd6617a5" pattern:"^[0-9a-f]{32}$"`
 	Roles     []HostRole        `json:"roles"             validate:"required,min=1,max=3,dive,enum"     doc:"The components that the host runs."`
 	Labels    map[string]string `json:"labels,omitempty"  validate:"omitempty,max=5"                    doc:"The labels of the agent of the host."`
 	Enabled   []string          `json:"enabled,omitempty" validate:"omitempty,max=64,dive,min=1,max=64" doc:"The behaviors that the host enables with osapi agent privileged enable."`
+	Remove    bool              `json:"remove,omitempty"                                                doc:"Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave."`
 }
 
 // Config is the config keys of each component that apply at its start, by

@@ -252,6 +252,40 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when a host leaves, its line has remove, and can have its machine ID",
+			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
+				"  - {address: b, roles: [agent], remove: true}\n" +
+				"  - {address: c, machine_id: " + leavingID + ", roles: [agent], remove: true}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.True(f.Hosts[1].Remove)
+				s.Equal(leavingID, f.Hosts[2].MachineID)
+			},
+		},
+		{
+			name: "when the host of the controller leaves, it is refused",
+			file: head + "  - {address: a, roles: [nats, controller, agent], remove: true}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "the host a has remove and the controller")
+			},
+		},
+		{
+			name: "when a host that stays has a machine ID, it is refused",
+			file: head + "  - {address: a, machine_id: " + leavingID +
+				", roles: [nats, controller, agent]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "the host a has machine_id and no remove")
+			},
+		},
+		{
+			name: "when the machine ID of a host that leaves is not 32 hex digits, it is refused",
+			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
+				"  - {address: b, machine_id: web-02, roles: [agent], remove: true}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "MachineID")
+			},
+		},
+		{
 			name: "when a host is in the file two times, it is refused",
 			file: head + "  - {address: a, roles: [nats, controller, agent]}\n" +
 				"  - {address: a, roles: [agent]}\n",

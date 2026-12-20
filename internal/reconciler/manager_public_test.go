@@ -1360,6 +1360,27 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			},
 		},
 		{
+			name: "when the handler gives a note and an error, the result of the key has both",
+			validateFunc: func(nc *natsclient.Client) {
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							return reconciler.Result{Note: "pending removal"}, errors.New("boom")
+						},
+						reconciler.Once(),
+					))
+
+				s.Eventually(func() bool {
+					got, err := m.Get(context.Background(), "web")
+
+					return err == nil && len(got.Results) == 1 &&
+						got.Results[0].Note == "pending removal" && got.Results[0].Error == "boom"
+				}, wait, 5*time.Millisecond)
+			},
+		},
+		{
 			name: "when the source is Once, it runs one time, and again as its handler asks",
 			validateFunc: func(nc *natsclient.Client) {
 				var runs atomic.Int32

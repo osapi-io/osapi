@@ -77,7 +77,8 @@ func (s *StorePublicTestSuite) span(
 }
 
 func (s *StorePublicTestSuite) TestGet() {
-	stored, _ := json.Marshal(valid())
+	stored, err := json.Marshal(valid())
+	s.Require().NoError(err)
 	tests := []struct {
 		name         string
 		setup        func()

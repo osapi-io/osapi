@@ -132,6 +132,9 @@ func (s *CommandSmokeSuite) TestExamples() {
 				case natsCluster && strings.HasPrefix(c.path, "client pki nats"):
 					s.T().
 						Skip("reads the certificate of osapi's NATS server: the cluster mode has none")
+				case natsCluster && c.path == "client cluster update":
+					s.T().
+						Skip("names the host of osapi's NATS server: the cluster mode has none")
 				}
 				// A command that reads the files of a component on its host
 				// runs against a fixture server of the suite's own when the
@@ -548,14 +551,13 @@ func (f *fixtures) value(
 	return v
 }
 
-// clusterSpec is a Cluster spec of one host with the machine ID of no
-// agent, which the Cluster reconciler runs again later: a write of it
-// changes no host.
+// clusterSpec is a Cluster spec of one host, with the machine ID of the host
+// of NATS, which the route compares.
 const clusterSpec = `url: https://ops.example.com
 version: 0.3.0
 hosts:
   - address: 192.0.2.1
-    machine_id: "00000000000000000000000000000000"
+    machine_id: %q
     roles: [nats, controller, agent]
 `
 
@@ -564,7 +566,8 @@ hosts:
 // clusterSpec when it has none. It makes the revision that it read as
 // "cluster revision", which the example names. A deployment with no spec
 // skips the example: the route has no delete, so the suite cannot remove
-// the spec that it writes. The suite's own server goes at the end.
+// the spec that it writes. The suite's own server goes at the end, and its
+// Cluster reconciler is paused, so clusterSpec changes no host.
 func (f *fixtures) clusterFile() string {
 	var resp struct {
 		Revision int             `json:"revision"`
@@ -575,9 +578,13 @@ func (f *fixtures) clusterFile() string {
 		f.s.T().
 			Skip("the deployment has no Cluster spec, and the suite cannot remove one that it writes")
 	}
-	data := []byte(clusterSpec)
-	if resp.Revision > 0 {
-		data = resp.Spec
+	data := []byte(resp.Spec)
+	if resp.Revision == 0 {
+		_, stderr, code := runCLI("client", "reconciler", "pause", "--name", "cluster")
+		f.s.T().Log(stderr)
+		f.s.Require().Zero(code)
+		_, machine := f.agent()
+		data = fmt.Appendf(nil, clusterSpec, machine)
 	}
 	path := filepath.Join(f.dir, "cluster.yaml")
 	f.s.Require().NoError(os.WriteFile(path, data, 0o600))

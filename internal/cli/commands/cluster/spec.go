@@ -47,38 +47,48 @@ const enabled = "install"
 // after the install of each host of hosts: it enables install on each host
 // and reads the machine ID of its agent over SSH, uploads
 // the binary of each platform of those hosts, which the install summed in
-// st, to the object store, and writes the spec. It gives the revision of
-// the spec.
+// st, to the object store, and writes the spec, with each host of f that
+// leaves. It gives the revision of the spec, and the hosts of the old spec
+// that the new one does not have.
 func writeSpec(
 	ctx context.Context,
 	d Deps,
+	c *client.Client,
 	f File,
 	st *store,
 	hosts []joined,
-	controller *host,
-	token string,
-) (int, error) {
+	m members,
+) (int, []DroppedHost, error) {
 	spec := clusterspec.Spec{URL: f.URL, Version: d.Version, Config: specConfig(f)}
 	for _, h := range hosts {
 		sh, err := specHost(ctx, h)
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		spec.Hosts = append(spec.Hosts, sh)
 	}
-	c, err := controllerClient(ctx, d, f.URL, token, controller)
-	if err != nil {
-		return 0, err
+	for _, h := range f.Hosts {
+		if h.Remove {
+			spec.Hosts = append(spec.Hosts, clusterspec.Host{
+				Address: h.Address, MachineID: m.leaving[h.Address], Roles: specRoles(h.Roles),
+				Labels: h.Labels, Remove: true,
+			})
+		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(st.sums)) {
 		b, err := upload(ctx, c, st, d.Version, p, st.sums[p])
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		spec.Binaries = append(spec.Binaries, b)
 	}
+	gone, err := dropped(ctx, c, m.old, spec)
+	if err != nil {
+		return 0, nil, err
+	}
+	rev, err := putSpec(ctx, c, func(client.ClusterSpec) any { return spec })
 
-	return putSpec(ctx, c, spec)
+	return rev, gone, err
 }
 
 // specConfig is the config of f, with its tracing in each component. Load
@@ -220,36 +230,51 @@ func upload(
 	return clusterspec.Binary{Platform: clusterspec.Platform(p), Object: name, SHA256: sum}, nil
 }
 
-// putSpec writes spec on the revision of the controller, 0 when it has
-// none, in a cluster.spec.write span, and gives the new revision. The read
-// and the write wait for the controller as the uploads do. When the spec
-// changed after the read, it reads it again and writes one more time.
+// readSpec is the Cluster spec of the controller, and its revision, 0 when
+// it has none. It waits for the controller as the uploads do.
+func readSpec(
+	ctx context.Context,
+	c *client.Client,
+) (client.ClusterSpec, int, error) {
+	var got client.ClusterDetail
+	err := wait(ctx, func() error {
+		r, err := c.Cluster.Get(ctx)
+		if err == nil {
+			got = r.Data
+		}
+
+		return answered(err)
+	})
+	if err != nil {
+		return client.ClusterSpec{}, 0, fmt.Errorf("read the Cluster spec: %w", err)
+	}
+
+	return got.Spec, got.Revision, nil
+}
+
+// putSpec writes what change makes of the spec of the controller, on the
+// revision that it read, in a cluster.spec.write span, and gives the new
+// revision. The read and the write wait for the controller as the uploads
+// do. When the spec changed after the read, it reads it again and writes one
+// more time.
 func putSpec(
 	ctx context.Context,
 	c *client.Client,
-	spec clusterspec.Spec,
+	change func(old client.ClusterSpec) any,
 ) (rev int, err error) {
 	ctx, span := opspan.Start(ctx, tracerName, "cluster.spec.write")
 	defer func() {
 		span.SetAttributes(attribute.Int("osapi.cluster.revision", rev))
 		err = opspan.End(span, err)
 	}()
-	// A spec holds only strings, numbers, lists and maps, so it always
-	// encodes.
-	data, _ := json.Marshal(spec) //nolint:errcheck // it always encodes
 	for range 2 {
-		read := 0
-		err := wait(ctx, func() error {
-			got, err := c.Cluster.Get(ctx)
-			if err == nil {
-				read = got.Data.Revision
-			}
-
-			return answered(err)
-		})
+		old, read, err := readSpec(ctx, c)
 		if err != nil {
-			return 0, fmt.Errorf("read the Cluster spec: %w", err)
+			return 0, err
 		}
+		// A spec holds only strings, booleans, lists and maps, so it always
+		// encodes.
+		data, _ := json.Marshal(change(old)) //nolint:errcheck // it always encodes
 		err = wait(ctx, func() error {
 			res, err := c.Cluster.Update(ctx, read, bytes.NewReader(data))
 			if err == nil {

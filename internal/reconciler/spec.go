@@ -155,6 +155,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindHandler,
+			Name: "Result{Note: text}",
+			Does: "Shows text with the result of the key, in the note of the route, the command and the UI. A key with an error has it too.",
+			When: "When the outcome does not tell a person what to do next, such as pending removal for a host that does not answer, and removed for a host whose line can go.",
+		},
+		{
+			Kind: KindHandler,
 			Name: "Ended(err)",
 			Does: "Ends the key: it does not run again with a backoff, and its result shows the error. It runs again when its source changes, or at the resync. Any other error runs the key again after a backoff, from one second to five minutes.",
 			When: "For an error that a second run cannot fix, such as a desired state that is wrong.",

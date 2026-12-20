@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -85,6 +86,71 @@ func (s *StorePublicTestSuite) TestDelete() {
 			w := admission.NewWatcher(slog.Default(), s.nc, kv, "enrollment", nil, false, "osapi")
 
 			s.ErrorContains(w.Delete(context.Background(), "m-1"), "kv: down")
+		})
+	}
+}
+
+func (s *StorePublicTestSuite) TestDeleteBy() {
+	tests := []struct {
+		name      string
+		machineID string
+		// failDelete is the prefix of a record that cannot be deleted.
+		failDelete   string
+		validateFunc func(err error, log *joinLog)
+	}{
+		{
+			name:      "when a reconciler deletes a machine, the audit entry has its principal",
+			machineID: "m-1",
+			validateFunc: func(err error, log *joinLog) {
+				s.Require().NoError(err)
+				_, err = s.watcher.Get(context.Background(), "m-1")
+				s.ErrorIs(err, admission.ErrNotFound)
+				s.Require().Len(log.entries, 1)
+				s.Equal(audit.ActorReconciler, log.entries[0].Actor)
+				s.Equal("reconciler:cluster", log.entries[0].User)
+				s.Equal("agent.delete", log.entries[0].Action)
+				s.Equal("m-1", log.entries[0].Target)
+				s.Equal(http.StatusOK, log.entries[0].ResponseCode)
+				s.Equal("hostname=web-m-1", log.entries[0].RequestSummary)
+			},
+		},
+		{
+			name:       "when a record after the key cannot be deleted, the audit entry has the error",
+			machineID:  "m-1",
+			failDelete: admission.RevokedKVPrefix(),
+			validateFunc: func(err error, log *joinLog) {
+				s.ErrorContains(err, "kv: down")
+				// The key went before the error.
+				_, err = s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.ErrorIs(err, admission.ErrAgentKeyNotFound)
+				s.Require().Len(log.entries, 1)
+				s.Equal("reconciler:cluster", log.entries[0].User)
+				s.Equal("agent.delete", log.entries[0].Action)
+				s.Equal("m-1", log.entries[0].Target)
+				s.Equal(http.StatusInternalServerError, log.entries[0].ResponseCode)
+				s.Contains(log.entries[0].RequestSummary, "hostname=web-m-1 error=")
+				s.Contains(log.entries[0].RequestSummary, "kv: down")
+			},
+		},
+		{
+			name:      "when the machine has no record, it is ErrNotFound, with no audit entry",
+			machineID: "m-x",
+			validateFunc: func(err error, log *joinLog) {
+				s.ErrorIs(err, admission.ErrNotFound)
+				s.Empty(log.entries)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			s.admitted("m-1", s.at)
+			s.kv.failDelete = tc.failDelete
+			log := &joinLog{}
+			s.watcher.SetAudit(log.writer(s.ctrl))
+
+			tc.validateFunc(
+				s.watcher.DeleteBy(context.Background(), "reconciler:cluster", tc.machineID), log)
 		})
 	}
 }

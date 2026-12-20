@@ -41,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/sshexec"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
+	"github.com/osapi-io/osapi/pkg/sdk/client"
 )
 
 // sudoProgram is the program that runs each command of a host as root,
@@ -62,7 +63,8 @@ const adminSubject = "osapi-cluster-apply"
 // config of an agent gets the install again, with no join token: the build
 // of this run, and the values of the file. It gives the URL and a new admin
 // token, and writes them to the config of the CLI beside the cluster file,
-// unless that is the config of an agent that the run installed here.
+// unless that is the config of an agent that the run installed here. A host
+// with remove gets no connection: the Cluster reconciler removes it.
 func Apply(
 	ctx context.Context,
 	d Deps,
@@ -96,7 +98,15 @@ func Apply(
 	// The host of the controller is first: each other host joins it.
 	var controller *host
 	var updated, hosts []joined
+	var c *client.Client
+	var m members
 	for _, h := range f.ordered() {
+		if h.Remove {
+			out.Hosts = append(out.Hosts,
+				HostResult{Address: h.Address, Roles: h.Roles, State: HostLeaving})
+
+			continue
+		}
 		sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 		if err != nil {
 			return out, err
@@ -113,6 +123,12 @@ func Apply(
 				return out, err
 			}
 			out.Token = token
+			if c, err = controllerClient(ctx, d, f.URL, token, controller); err != nil {
+				return out, err
+			}
+			if m, err = readMembers(ctx, c, f); err != nil {
+				return out, err
+			}
 		}
 		if state == HostUpdated {
 			updated = append(updated, joined{Host: h, sh: sh})
@@ -120,10 +136,10 @@ func Apply(
 		hosts = append(hosts, joined{Host: h, sh: sh})
 		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
 	}
-	if err := setLabels(ctx, d, f, out.Token, controller, updated); err != nil {
+	if err := setLabels(ctx, c, updated); err != nil {
 		return out, err
 	}
-	if out.Revision, err = writeSpec(ctx, d, f, st, hosts, controller, out.Token); err != nil {
+	if out.Revision, out.Dropped, err = writeSpec(ctx, d, c, f, st, hosts, m); err != nil {
 		return out, err
 	}
 	// This computer is a host of the file, and the run installed its agent: cli
@@ -141,7 +157,8 @@ func Apply(
 
 // Reset removes osapi from each host of the cluster file over SSH, with
 // osapi uninstall --purge: the agents first, and the host of the
-// controller last. It needs no controller. A host with no osapi is skipped.
+// controller last. It needs no controller. A host with no osapi is skipped,
+// and a host with remove that it cannot connect to is unreachable.
 func Reset(
 	ctx context.Context,
 	d Deps,
@@ -170,16 +187,22 @@ func Reset(
 	slices.Reverse(hosts)
 	for _, h := range hosts {
 		state, err := reset(ctx, d, f, h, key, via)
+		res := HostResult{Address: h.Address, Roles: h.Roles, State: state}
+		if h.Remove && state == HostUnreachable {
+			// A host that leaves can be gone.
+			res.Error, err = err.Error(), nil
+		}
 		if err != nil {
 			return out, err
 		}
-		out.Hosts = append(out.Hosts, HostResult{Address: h.Address, Roles: h.Roles, State: state})
+		out.Hosts = append(out.Hosts, res)
 	}
 
 	return out, nil
 }
 
-// reset removes osapi from h, with its configs and its state.
+// reset removes osapi from h, with its configs and its state. With an error,
+// the state is HostUnreachable when it cannot connect to h.
 func reset(
 	ctx context.Context,
 	d Deps,
@@ -190,11 +213,11 @@ func reset(
 ) (HostState, error) {
 	sh, err := dial(ctx, d, h.Address, f.SSH.User, key, via)
 	if err != nil {
-		return "", err
+		return HostUnreachable, err
 	}
 	defer func() { _ = sh.Close() }()
-	if _, err := run(ctx, sh, h.Address, []string{sudoProgram, "-n", "true"}, nil); err != nil {
-		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
+	if err := checkSudo(ctx, sh, h.Address); err != nil {
+		return "", err
 	}
 	res, err := try(ctx, sh, h.Address, []string{sudoProgram, "-n", "test", "-x", binary}, nil)
 	if err != nil {
@@ -209,6 +232,20 @@ func reset(
 	}
 
 	return HostRemoved, nil
+}
+
+// checkSudo fails when the user of the file needs a password for sudo on
+// the host at address.
+func checkSudo(
+	ctx context.Context,
+	sh Shell,
+	address string,
+) error {
+	if _, err := run(ctx, sh, address, []string{sudoProgram, "-n", "true"}, nil); err != nil {
+		return fmt.Errorf("%w: the user of the file needs sudo with no password", err)
+	}
+
+	return nil
 }
 
 // dial connects to the host at address, through each jump host of via, with
@@ -287,8 +324,8 @@ func apply(
 	sh Shell,
 	controller *host,
 ) (HostState, error) {
-	if _, err := run(ctx, sh, h.Address, []string{sudoProgram, "-n", "true"}, nil); err != nil {
-		return "", fmt.Errorf("%w: the user of the file needs sudo with no password", err)
+	if err := checkSudo(ctx, sh, h.Address); err != nil {
+		return "", err
 	}
 	res, err := try(
 		ctx,

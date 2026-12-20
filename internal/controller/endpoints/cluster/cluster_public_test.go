@@ -38,6 +38,7 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/gen"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -49,18 +50,28 @@ var signingKey = authtoken.Key{ID: "test", Secret: "test-signing-key-for-the-clu
 type ClusterPublicTestSuite struct {
 	suite.Suite
 
-	ctrl  *gomock.Controller
-	store *mocks.MockStore
+	ctrl       *gomock.Controller
+	store      *mocks.MockStore
+	components *mocks.MockComponents
 }
 
 func (s *ClusterPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.store = mocks.NewMockStore(s.ctrl)
+	s.components = mocks.NewMockComponents(s.ctrl)
+}
+
+// nats makes the registry answer with the NATS servers rs.
+func (s *ClusterPublicTestSuite) nats(
+	rs ...job.ComponentRegistration,
+) {
+	s.components.EXPECT().ListComponents(gomock.Any()).Return(rs, nil)
 }
 
 func token(
 	role types.Role,
 ) string {
+	//nolint:errcheck // a token with no role is a 401, which fails its row
 	t, _ := authtoken.New().Generate(signingKey, []types.Role{role}, "test", nil, nil)
 
 	return t
@@ -68,18 +79,20 @@ func token(
 
 // form is a multipart form with the spec as the file, and the revision
 // that the writer read when it is not "".
-func form(
+func (s *ClusterPublicTestSuite) form(
 	spec string,
 	revision string,
 ) (*bytes.Buffer, string) {
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
 	if revision != "" {
-		_ = w.WriteField("revision", revision)
+		s.Require().NoError(w.WriteField("revision", revision))
 	}
-	part, _ := w.CreateFormFile("file", "cluster.yaml")
-	_, _ = part.Write([]byte(spec))
-	_ = w.Close()
+	part, err := w.CreateFormFile("file", "cluster.yaml")
+	s.Require().NoError(err)
+	_, err = part.Write([]byte(spec))
+	s.Require().NoError(err)
+	s.Require().NoError(w.Close())
 
 	return &body, w.FormDataContentType()
 }
@@ -92,10 +105,10 @@ func (s *ClusterPublicTestSuite) serve(
 	tok string,
 ) *httptest.ResponseRecorder {
 	srv := server.New(slog.New(slog.DiscardHandler), authtoken.Keys{signingKey}, nil,
-		cluster.Deps{Store: s.store})
+		cluster.Deps{Store: s.store, Components: s.components})
 	e := echo.New()
 	srv.Mount(e, gen.Routes(srv))
-	body, contentType := form(spec, revision)
+	body, contentType := s.form(spec, revision)
 	req := httptest.NewRequest(method, path, body)
 	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -155,6 +168,7 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
 			token: token(types.RoleAdmin),
 			setup: func() {
+				s.nats(natsHost)
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).Return(uint64(4), nil)
 			},
 			wantCode: http.StatusOK,
@@ -170,10 +184,17 @@ func (s *ClusterPublicTestSuite) TestRoutes() {
 			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
 			token: token(types.RoleAdmin),
 			setup: func() {
+				s.nats(natsHost)
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					Return(uint64(0), clusterspec.ErrConflict)
 			},
 			wantCode: http.StatusConflict,
+		},
+		{
+			name:   "when the registry has no NATS server, it is a 503",
+			method: http.MethodPut, path: "/api/cluster", spec: specYAML, revision: "3",
+			token: token(types.RoleAdmin), setup: func() { s.nats() },
+			wantCode: http.StatusServiceUnavailable,
 		},
 	}
 
@@ -215,7 +236,7 @@ func (s *ClusterPublicTestSuite) TestOff() {
 				cluster.Deps{})
 			e := echo.New()
 			srv.Mount(e, gen.Routes(srv))
-			body, contentType := form(specYAML, "")
+			body, contentType := s.form(specYAML, "")
 			req := httptest.NewRequest(tc.method, "/api/cluster", body)
 			req.Header.Set("Content-Type", contentType)
 			req.Header.Set("Authorization", "Bearer "+token(types.RoleAdmin))

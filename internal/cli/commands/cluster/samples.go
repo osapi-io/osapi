@@ -20,6 +20,12 @@
 
 package cluster
 
+// The addresses of the hosts of the samples.
+const (
+	sampleController = "192.0.2.10"
+	sampleAgent      = "192.0.2.11"
+)
+
 // The sample outputs of the examples, which the docs pages show.
 var sampleApply = ApplyOutput{
 	URL:      "https://ops.example.com",
@@ -28,19 +34,38 @@ var sampleApply = ApplyOutput{
 	Config:   "osapi.yaml",
 	Hosts: []HostResult{
 		{
-			Address: "192.0.2.10", State: HostInstalled,
+			Address: sampleController, State: HostInstalled,
 			Roles: []Role{RoleNATS, RoleController, RoleAgent},
 		},
-		{Address: "192.0.2.11", State: HostInstalled, Roles: []Role{RoleAgent}},
+		{Address: sampleAgent, State: HostInstalled, Roles: []Role{RoleAgent}},
 	},
+}
+
+// sampleDrop is the output of a run whose file has a host with remove, and
+// no longer has a host that the controller admits.
+var sampleDrop = ApplyOutput{
+	URL:      sampleApply.URL,
+	Token:    sampleApply.Token,
+	Revision: 2,
+	Config:   sampleApply.Config,
+	Hosts: []HostResult{
+		{Address: sampleController, State: HostUpdated, Roles: sampleApply.Hosts[0].Roles},
+		{Address: sampleAgent, State: HostLeaving, Roles: []Role{RoleAgent}},
+	},
+	Dropped: []DroppedHost{{
+		Address:   "192.0.2.12",
+		MachineID: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+		Line: "- {address: 192.0.2.12, machine_id: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, " +
+			"roles: [agent], remove: true}",
+	}},
 }
 
 // sampleReset is the output of the example of reset.
 var sampleReset = ResetOutput{
 	Hosts: []HostResult{
-		{Address: "192.0.2.11", State: HostRemoved, Roles: []Role{RoleAgent}},
+		{Address: sampleAgent, State: HostRemoved, Roles: []Role{RoleAgent}},
 		{
-			Address: "192.0.2.10", State: HostRemoved,
+			Address: sampleController, State: HostRemoved,
 			Roles: []Role{RoleNATS, RoleController, RoleAgent},
 		},
 	},

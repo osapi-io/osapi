@@ -28,10 +28,11 @@ $ osapi client cluster get
   [38;2;176;48;176mURL:[0m      https://ops.example.com
   [38;2;176;48;176mVersion:[0m  0.3.0
 
-[1;38;2;255;209;0mHosts (2):[0m
-  [38;2;176;143;0mADDRESS     [0m[38;2;176;143;0mMACHINE ID                        [0m[38;2;176;143;0mROLES                    [0m[38;2;176;143;0mLABELS[0m
+[1;38;2;255;209;0mHosts (3):[0m
+  [38;2;176;143;0mADDRESS     [0m[38;2;176;143;0mMACHINE ID                        [0m[38;2;176;143;0mROLES                    [0m[38;2;176;143;0mLABELS     [0m[38;2;176;143;0mREMOVE[0m
   192.0.2.10  [38;2;138;138;138meccbc87e4b5ce2fe28308fd9f2a7baf3[0m  nats, controller, agent
   192.0.2.11  [38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5[0m  agent                    group:web
+  192.0.2.12  [38;2;138;138;138m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46[0m  agent                               yes
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -57,6 +58,12 @@ With `--json`, the API's response:
         "labels": {
           "group": "web"
         }
+      },
+      {
+        "address": "192.0.2.12",
+        "machine_id": "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+        "roles": ["agent"],
+        "remove": true
       }
     ]
   }

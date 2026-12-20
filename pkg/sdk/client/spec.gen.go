@@ -1028,7 +1028,7 @@ func Services() []ServiceSpec {
 			Result:     "ReconcilerList",
 		}, {
 			Doc:        "Get a reconciler",
-			Examples:   3,
+			Examples:   4,
 			HTTP:       "GET /api/reconciler/{name}",
 			Name:       "Get",
 			Permission: "reconciler:read",

@@ -47,7 +47,16 @@ with -f. A run that cannot write the file stops before it connects to a host. So
 does a run whose file would be the config of an agent of this computer. When the
 run itself installs that agent, the config of the agent stays, and only the
 output has the token. It prints the URL, the admin token, the revision of the
-spec and the path of that file.
+spec and the path of that file. A host with remove: true leaves the cluster. The
+run opens no connection to it: the Cluster reconciler removes osapi from it,
+with its configs and its state, and deletes its admission record. A host that is
+off waits until it answers. The machine ID of the host comes from machine_id of
+its line, from the Cluster spec, or from the agent with its name or address.
+With none, the run stops. Delete the line when osapi client reconciler get
+--name cluster shows the note removed. To add the host again, delete remove and
+machine_id from its line. A line that goes with no remove changes nothing on the
+host: the run names each such host that the controller still admits, with the
+line that removes it.
 
 ```bash
 osapi cluster apply [flags]
@@ -57,6 +66,9 @@ osapi cluster apply [flags]
 
 ```bash
 # With no --file, it reads osapi-cluster.yaml in the directory of the osapi config file
+osapi cluster apply --file osapi-cluster.yaml
+
+# A host with remove: true is leaving. A host whose line is gone keeps osapi, and the run names it
 osapi cluster apply --file osapi-cluster.yaml
 ```
 
@@ -102,11 +114,64 @@ With `--json`, the command prints:
 }
 ```
 
+A host with remove: true is leaving. A host whose line is gone keeps osapi, and
+the run names it:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m          https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+  [38;2;10;143;176mRevision:[0m     2
+  [38;2;10;143;176mConfig:[0m       osapi.yaml
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE[0m
+  192.0.2.10  nats, controller, agent  updated
+  192.0.2.11  agent                    leaving
+
+[1;38;2;255;209;0mDropped hosts, which keep osapi (1):[0m
+  [1m192.0.2.12[0m
+    [38;2;138;138;138mMachine ID: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46[0m
+    [38;2;138;138;138mLine that removes it: - {address: 192.0.2.12, machine_id:[0m
+    [38;2;138;138;138m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, roles: [agent], remove: true}[0m
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "revision": 2,
+  "config": "osapi.yaml",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "updated"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "leaving"
+    }
+  ],
+  "dropped": [
+    {
+      "address": "192.0.2.12",
+      "machine_id": "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+      "line": "- {address: 192.0.2.12, machine_id: 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, roles: [agent], remove: true}"
+    }
+  ]
+}
+```
+
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Default |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for; and binaries, a path for each platform of another OS or CPU |         |
+| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Default |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component and its tls (enabled, server_name and ca_file); config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU |         |
 
 ## Global flags
 

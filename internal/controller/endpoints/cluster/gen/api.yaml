@@ -102,6 +102,9 @@ components:
           type: string
           x-oapi-codegen-extra-tags:
             validate: required,len=32
+        remove:
+          description: Whether the host leaves the cluster. The Cluster reconciler then removes osapi from the host, with its configs and its state, and deletes the admission record of its agent. Only a host with no role but agent can leave.
+          type: boolean
         roles:
           description: The components that the host runs.
           items:
@@ -260,7 +263,7 @@ paths:
           input: {}
       x-osapi-method: get
     put:
-      description: Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host.
+      description: 'Writes the Cluster spec in place of the revision that the writer read, 0 when the controller has none. The spec is a file of YAML or JSON. The Cluster reconciler makes it true on each host. A host with remove leaves the cluster: the reconciler removes osapi from it, and deletes the admission record of its agent. A host that the file no longer names keeps osapi. One host has the controller and NATS, it has the machine ID of the host on which NATS runs, and it cannot leave.'
       operationId: PutCluster
       requestBody:
         content:
@@ -328,7 +331,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The config names no bucket for the spec.
+          description: The registry has no NATS server yet.
       security:
         - BearerAuth:
             - cluster:write

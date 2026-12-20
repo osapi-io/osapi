@@ -4,7 +4,9 @@ Write the Cluster spec.
 
 The file is the spec, as YAML or JSON. osapi cluster apply writes it after it
 installs each host. A different revision is a conflict: read the spec again, and
-write it on the new revision.
+write it on the new revision. To take a host out of the cluster, give its line
+remove: true, and delete the line when osapi client reconciler get --name
+cluster shows the note removed.
 
 ```bash
 osapi client cluster update [flags]

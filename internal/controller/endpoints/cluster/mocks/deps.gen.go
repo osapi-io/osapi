@@ -14,8 +14,48 @@ import (
 	reflect "reflect"
 
 	clusterspec "github.com/osapi-io/osapi/internal/clusterspec"
+	job "github.com/osapi-io/osapi/internal/job"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockComponents is a mock of Components interface.
+type MockComponents struct {
+	ctrl     *gomock.Controller
+	recorder *MockComponentsMockRecorder
+	isgomock struct{}
+}
+
+// MockComponentsMockRecorder is the mock recorder for MockComponents.
+type MockComponentsMockRecorder struct {
+	mock *MockComponents
+}
+
+// NewMockComponents creates a new mock instance.
+func NewMockComponents(ctrl *gomock.Controller) *MockComponents {
+	mock := &MockComponents{ctrl: ctrl}
+	mock.recorder = &MockComponentsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockComponents) EXPECT() *MockComponentsMockRecorder {
+	return m.recorder
+}
+
+// ListComponents mocks base method.
+func (m *MockComponents) ListComponents(ctx context.Context) ([]job.ComponentRegistration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListComponents", ctx)
+	ret0, _ := ret[0].([]job.ComponentRegistration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListComponents indicates an expected call of ListComponents.
+func (mr *MockComponentsMockRecorder) ListComponents(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListComponents", reflect.TypeOf((*MockComponents)(nil).ListComponents), ctx)
+}
 
 // MockStore is a mock of Store interface.
 type MockStore struct {

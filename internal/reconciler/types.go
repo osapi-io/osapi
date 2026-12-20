@@ -98,6 +98,9 @@ type Result struct {
 	// run it again. A source that puts it in the queue again brings it
 	// back.
 	Forget bool
+	// Note is what the handler tells a person about the key, such as
+	// "pending removal". The result of the key has it, also with an error.
+	Note string
 }
 
 // Request is one reconcile: the key, and the reconciler that runs it.
@@ -154,8 +157,10 @@ type Status struct {
 type KeyResult struct {
 	Key string `json:"key"`
 	// Host is the host of the process that ran the reconcile.
-	Host    string    `json:"host,omitempty"`
-	Outcome Outcome   `json:"outcome"`
+	Host    string  `json:"host,omitempty"`
+	Outcome Outcome `json:"outcome"`
+	// Note is the Note of the Result.
+	Note    string    `json:"note,omitempty"`
 	Error   string    `json:"error,omitempty"`
 	Retries int       `json:"retries"`
 	Time    time.Time `json:"time"`

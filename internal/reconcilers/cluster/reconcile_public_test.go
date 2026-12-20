@@ -32,20 +32,23 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster"
 	"github.com/osapi-io/osapi/internal/reconcilers/cluster/mocks"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The machine IDs of the hosts of the spec of the tests.
 const (
 	controllerID = "eccbc87e4b5ce2fe28308fd9f2a7baf3"
 	agentID      = "d530664edc1c431eb5ef1e9dfd6617a5"
+	leavingID    = "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"
 )
 
-// spec has a host of the controller and a host of an agent, with a binary
-// of each platform.
+// spec has a host of the controller, a host of an agent and a host that
+// leaves, with a binary of each platform.
 var spec = clusterspec.Spec{
 	URL:     "https://ops.example.com",
 	Version: "0.3.0",
@@ -71,16 +74,22 @@ var spec = clusterspec.Spec{
 			Labels:  map[string]string{"group": "web"},
 			Enabled: []string{"package", "install"},
 		},
+		{
+			Address: "192.0.2.12", MachineID: leavingID,
+			Roles:  []clusterspec.HostRole{clusterspec.RoleAgent},
+			Remove: true,
+		},
 	},
 }
 
 type ReconcilePublicTestSuite struct {
 	suite.Suite
 
-	ctrl    *gomock.Controller
-	spec    *mocks.MockSpec
-	agents  *mocks.MockAgents
-	install *mocks.MockInstaller
+	ctrl      *gomock.Controller
+	spec      *mocks.MockSpec
+	agents    *mocks.MockAgents
+	install   *mocks.MockInstaller
+	admission *mocks.MockAdmission
 }
 
 func (s *ReconcilePublicTestSuite) SetupSubTest() {
@@ -88,6 +97,22 @@ func (s *ReconcilePublicTestSuite) SetupSubTest() {
 	s.spec = mocks.NewMockSpec(s.ctrl)
 	s.agents = mocks.NewMockAgents(s.ctrl)
 	s.install = mocks.NewMockInstaller(s.ctrl)
+	s.admission = mocks.NewMockAdmission(s.ctrl)
+}
+
+// leaving makes the spec name the host that leaves, and the admission give
+// its record in state, or err.
+func (s *ReconcilePublicTestSuite) leaving(
+	state types.AdmissionState,
+	err error,
+) {
+	s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+	s.admission.EXPECT().Get(gomock.Any(), leavingID).Return(admission.Record{State: state}, err)
+}
+
+// online makes the registry give the agent of the host that leaves.
+func (s *ReconcilePublicTestSuite) online() {
+	s.agents.EXPECT().GetAgent(gomock.Any(), leavingID).Return(&job.AgentInfo{Verified: true}, nil)
 }
 
 func (s *ReconcilePublicTestSuite) TestReconcile() {
@@ -173,9 +198,8 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
-			name: "when the spec does not name the machine, the key goes: the first build removes " +
-				"nothing from the host",
-			key: "c4ca4238a0b923820dcc509a6f75849b",
+			name: "when the spec does not name the machine, the key goes, and the host keeps osapi",
+			key:  "c4ca4238a0b923820dcc509a6f75849b",
 			setup: func() {
 				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
 			},
@@ -196,6 +220,114 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			},
 		},
 		{
+			name: "when a host leaves and its agent answers, it removes osapi, and then the record",
+			key:  leavingID,
+			setup: func() {
+				s.leaving(types.AdmissionAdmitted, nil)
+				s.online()
+				gomock.InOrder(
+					s.install.EXPECT().Delete(gomock.Any(), gomock.Any(), leavingID,
+						install.DeleteInput{
+							Components: []install.Part{
+								install.NATS, install.Controller, install.Agent,
+							},
+							Purge: true,
+						}).Return(nil),
+					s.admission.EXPECT().
+						DeleteBy(gomock.Any(), cluster.Reconciler.Principal(), leavingID).
+						Return(nil),
+				)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Note: "removed"}, res)
+			},
+		},
+		{
+			name:  "when a host that leaves has no admission record, it is removed",
+			key:   leavingID,
+			setup: func() { s.leaving("", admission.ErrNotFound) },
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Note: "removed"}, res)
+			},
+		},
+		{
+			name:  "when the agent of a host that leaves is revoked, it is removed",
+			key:   leavingID,
+			setup: func() { s.leaving(types.AdmissionRevoked, nil) },
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Note: "removed"}, res)
+			},
+		},
+		{
+			name: "when a host that leaves does not answer, its removal is pending, each minute",
+			key:  leavingID,
+			setup: func() {
+				s.leaving(types.AdmissionAdmitted, nil)
+				s.agents.EXPECT().GetAgent(gomock.Any(), leavingID).Return(nil, job.ErrNotFound)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{RequeueAfter: time.Minute, Note: "pending removal"}, res)
+			},
+		},
+		{
+			name:  "when the record of a host that leaves cannot be read, it is the error",
+			key:   leavingID,
+			setup: func() { s.leaving("", errors.New("no NATS")) },
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "no NATS")
+				s.Equal("pending removal", res.Note)
+			},
+		},
+		{
+			name: "when the agent of a host that leaves cannot be read, it is the error",
+			key:  leavingID,
+			setup: func() {
+				s.leaving(types.AdmissionAdmitted, nil)
+				s.agents.EXPECT().
+					GetAgent(gomock.Any(), leavingID).
+					Return(nil, errors.New("no NATS"))
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "no NATS")
+				s.Equal("pending removal", res.Note)
+			},
+		},
+		{
+			name: "when the uninstall of a host that leaves fails, its record stays",
+			key:  leavingID,
+			setup: func() {
+				s.leaving(types.AdmissionAdmitted, nil)
+				s.online()
+				s.install.EXPECT().Delete(gomock.Any(), gomock.Any(), leavingID, gomock.Any()).
+					Return(errors.New("the fix failed on web-02"))
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "the fix failed on web-02")
+				s.Equal("pending removal", res.Note)
+			},
+		},
+		{
+			name: "when the record of a host that leaves cannot be deleted, it is the error",
+			key:  leavingID,
+			setup: func() {
+				s.leaving(types.AdmissionAdmitted, nil)
+				s.online()
+				s.install.EXPECT().
+					Delete(gomock.Any(), gomock.Any(), leavingID, gomock.Any()).
+					Return(nil)
+				s.admission.EXPECT().DeleteBy(gomock.Any(), gomock.Any(), leavingID).
+					Return(errors.New("no NATS"))
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "no NATS")
+				s.Equal("pending removal", res.Note)
+			},
+		},
+		{
 			name: "when the spec cannot be read, it is the error",
 			key:  agentID,
 			setup: func() {
@@ -213,7 +345,9 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			tc.setup()
 
 			tc.validateFunc(cluster.Reconcile(context.Background(),
-				cluster.Deps{Spec: s.spec, Agents: s.agents, Install: s.install},
+				cluster.Deps{
+					Spec: s.spec, Agents: s.agents, Install: s.install, Admission: s.admission,
+				},
 				reconciler.Request{Key: tc.key}))
 		})
 	}
@@ -319,7 +453,7 @@ func (s *ReconcilePublicTestSuite) TestSources() {
 		{
 			name: "when the spec changes, it maps to each machine ID that it names",
 			got:  cluster.Hosts("spec", data),
-			want: []string{controllerID, agentID},
+			want: []string{controllerID, agentID, leavingID},
 		},
 		{
 			name: "when the spec is deleted, it maps to none",
@@ -340,18 +474,28 @@ func (s *ReconcilePublicTestSuite) TestSources() {
 }
 
 func (s *ReconcilePublicTestSuite) TestInstall() {
+	ctx, r := context.Background(), reconciler.Request{Key: agentID}
 	tests := []struct {
 		name string
+		run  func() error
 	}{
-		{name: "when the request has no reconciler, the fix refuses it, and sends no job"},
+		{
+			name: "when the request of an update has no reconciler, the fix refuses it, and sends no job",
+			run: func() error {
+				return cluster.Install{}.Update(ctx, r, agentID, install.UpdateInput{})
+			},
+		},
+		{
+			name: "when the request of a delete has no reconciler, the fix refuses it, and sends no job",
+			run: func() error {
+				return cluster.Install{}.Delete(ctx, r, agentID, install.DeleteInput{})
+			},
+		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			err := cluster.Install{}.Update(context.Background(),
-				reconciler.Request{Key: agentID}, agentID, install.UpdateInput{})
-
-			s.ErrorIs(err, reconciler.ErrDeps)
+			s.ErrorIs(tc.run(), reconciler.ErrDeps)
 		})
 	}
 }
@@ -360,7 +504,7 @@ func (s *ReconcilePublicTestSuite) TestReconciler() {
 	tests := []struct {
 		name string
 	}{
-		{name: "when it is read, it is a leader of 4 workers that may run install update"},
+		{name: "when it is read, it is a leader of 4 workers that may run install"},
 	}
 
 	for _, tc := range tests {

@@ -164,20 +164,20 @@ Timeline:
 The timeline also has the lifecycle of the machine. The controller writes each
 decision of admission, and the agent writes its own start and stop:
 
-| Event                  | Written by | Message                                                                  |
-| ---------------------- | ---------- | ------------------------------------------------------------------------ |
-| `enrollment_requested` | controller | the fingerprint of the request: the first request, or one with a new key |
-| `admitted`             | controller | by an operator, by `auto_admit`, or by join token `<id>`                 |
-| `rejected`             | controller | by an operator, with the reason                                          |
-| `revoked`, `deleted`   | controller | by an operator, or for `deleted` by `delete_after` with when it was seen |
-| `hostname_changed`     | controller | the old and the new hostname                                             |
-| `started`, `stopped`   | agent      | its version, at a start                                                  |
-| `config_applied`       | agent      | the version of its config and its labels, when the labels changed        |
-| `labels_changed`       | agent      | the old and the new labels, from `agent.labels` at a start               |
-| `os_changed`           | agent      | the old and the new OS and version, such as after an upgrade             |
-| `address_changed`      | agent      | the old and the new IPv4 address of the interface of the default route   |
-| `condition_started`    | agent      | the condition and its reason, such as `MemoryPressure: 92% used`         |
-| `condition_cleared`    | agent      | the condition                                                            |
+| Event                  | Written by | Message                                                                                              |
+| ---------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `enrollment_requested` | controller | the fingerprint of the request: the first request, or one with a new key                             |
+| `admitted`             | controller | by an operator, by `auto_admit`, or by join token `<id>`                                             |
+| `rejected`             | controller | by an operator, with the reason                                                                      |
+| `revoked`, `deleted`   | controller | by an operator, or for `deleted` by `delete_after` with when it was seen, or by `reconciler:cluster` |
+| `hostname_changed`     | controller | the old and the new hostname                                                                         |
+| `started`, `stopped`   | agent      | its version, at a start                                                                              |
+| `config_applied`       | agent      | the version of its config and its labels, when the labels changed                                    |
+| `labels_changed`       | agent      | the old and the new labels, from `agent.labels` at a start                                           |
+| `os_changed`           | agent      | the old and the new OS and version, such as after an upgrade                                         |
+| `address_changed`      | agent      | the old and the new IPv4 address of the interface of the default route                               |
+| `condition_started`    | agent      | the condition and its reason, such as `MemoryPressure: 92% used`                                     |
+| `condition_cleared`    | agent      | the condition                                                                                        |
 
 The agent compares each heartbeat and each facts report with the one before.
 After a start, the one before is the registration and the facts that the buckets

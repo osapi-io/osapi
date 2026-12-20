@@ -75,7 +75,13 @@ Get a reconciler, with --name revocation, `go run reconciler.go get-2`:
 resp, err := c.Reconciler.Get(ctx, "revocation")
 ```
 
-Get a reconciler, with --name nats-heartbeat, `go run reconciler.go get-3`:
+Get a reconciler, with --name cluster, `go run reconciler.go get-3`:
+
+```go
+resp, err := c.Reconciler.Get(ctx, "cluster")
+```
+
+Get a reconciler, with --name nats-heartbeat, `go run reconciler.go get-4`:
 
 ```go
 resp, err := c.Reconciler.Get(ctx, "nats-heartbeat")
@@ -201,14 +207,15 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### ReconcilerKeyResult
 
-| Field     | Type        | Description                                                                                   |
-| --------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `Error`   | `string`    | The error of the reconcile.                                                                   |
-| `Host`    | `string`    | The host of the process that ran it.                                                          |
-| `Key`     | `string`    | The key.                                                                                      |
-| `Outcome` | `string`    | done, requeue, error (runs again after a backoff) or ended (runs again when the key changes). |
-| `Retries` | `int`       | The failures since the last success.                                                          |
-| `Time`    | `time.Time` | When it ran.                                                                                  |
+| Field     | Type        | Description                                                                                                      |
+| --------- | ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Error`   | `string`    | The error of the reconcile.                                                                                      |
+| `Host`    | `string`    | The host of the process that ran it.                                                                             |
+| `Key`     | `string`    | The key.                                                                                                         |
+| `Note`    | `string`    | What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster. |
+| `Outcome` | `string`    | done, requeue, error (runs again after a backoff) or ended (runs again when the key changes).                    |
+| `Retries` | `int`       | The failures since the last success.                                                                             |
+| `Time`    | `time.Time` | When it ran.                                                                                                     |
 
 ### ReconcilerList
 

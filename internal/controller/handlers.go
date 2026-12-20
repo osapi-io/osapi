@@ -297,5 +297,5 @@ func clusterDeps(
 		return cluster.Deps{}
 	}
 
-	return cluster.Deps{Store: d.cluster}
+	return cluster.Deps{Store: d.cluster, Components: d.jobs}
 }

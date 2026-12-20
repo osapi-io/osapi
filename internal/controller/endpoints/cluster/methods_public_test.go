@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster/mocks"
+	"github.com/osapi-io/osapi/internal/job"
 )
 
 // specYAML is a spec that obeys each rule.
@@ -46,13 +47,28 @@ hosts:
 type MethodsPublicTestSuite struct {
 	suite.Suite
 
-	ctrl  *gomock.Controller
-	store *mocks.MockStore
+	ctrl       *gomock.Controller
+	store      *mocks.MockStore
+	components *mocks.MockComponents
+}
+
+// natsHost is the registration of the NATS server on the host of specYAML.
+var natsHost = job.ComponentRegistration{
+	Type: "nats", Hostname: "ops-01", MachineID: "eccbc87e4b5ce2fe28308fd9f2a7baf3",
 }
 
 func (s *MethodsPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.store = mocks.NewMockStore(s.ctrl)
+	s.components = mocks.NewMockComponents(s.ctrl)
+}
+
+// registry makes the registry answer with the components rs, or with err.
+func (s *MethodsPublicTestSuite) registry(
+	err error,
+	rs ...job.ComponentRegistration,
+) {
+	s.components.EXPECT().ListComponents(gomock.Any()).Return(rs, err)
 }
 
 // deps are the deps of the group, with the store, or with none.
@@ -63,7 +79,7 @@ func (s *MethodsPublicTestSuite) deps(
 		return cluster.Deps{}
 	}
 
-	return cluster.Deps{Store: s.store}
+	return cluster.Deps{Store: s.store, Components: s.components}
 }
 
 func (s *MethodsPublicTestSuite) TestGet() {
@@ -126,6 +142,7 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			name: "when the spec obeys each rule, it is written on the revision that was read",
 			in:   cluster.UpdateInput{Revision: 3, File: []byte(specYAML)},
 			setup: func() {
+				s.registry(nil, job.ComponentRegistration{Type: "controller"}, natsHost)
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					DoAndReturn(func(_ context.Context, sp clusterspec.Spec, _ uint64) (uint64, error) {
 						s.Equal("https://ops.example.com", sp.URL)
@@ -146,9 +163,44 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			},
 		},
 		{
+			name: "when NATS runs on another machine, it is invalid, and nothing is written",
+			in:   cluster.UpdateInput{File: []byte(specYAML)},
+			setup: func() {
+				s.registry(nil, job.ComponentRegistration{
+					Type: "nats", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5",
+				})
+			},
+			validateFunc: func(_ cluster.UpdateResult, err error) {
+				s.ErrorIs(err, clusterspec.ErrInvalid)
+				s.ErrorContains(err, "hosts: 192.0.2.10 has the role nats and the machine ID "+
+					"eccbc87e4b5ce2fe28308fd9f2a7baf3, and NATS runs on the machine "+
+					"d530664edc1c431eb5ef1e9dfd6617a5")
+			},
+		},
+		{
+			name: "when no NATS server of the registry has a machine ID, it is ErrNoNATS",
+			in:   cluster.UpdateInput{File: []byte(specYAML)},
+			setup: func() {
+				s.registry(nil, job.ComponentRegistration{Type: "controller", MachineID: "x"},
+					job.ComponentRegistration{Type: "nats"})
+			},
+			validateFunc: func(_ cluster.UpdateResult, err error) {
+				s.ErrorIs(err, cluster.ErrNoNATS)
+			},
+		},
+		{
+			name:  "when the registry cannot be read, it is the error",
+			in:    cluster.UpdateInput{File: []byte(specYAML)},
+			setup: func() { s.registry(errors.New("no registry")) },
+			validateFunc: func(_ cluster.UpdateResult, err error) {
+				s.EqualError(err, "find the host of NATS: no registry")
+			},
+		},
+		{
 			name: "when the spec changed after the read, it is ErrConflict",
 			in:   cluster.UpdateInput{Revision: 3, File: []byte(specYAML)},
 			setup: func() {
+				s.registry(nil, job.ComponentRegistration{Type: "controller"}, natsHost)
 				s.store.EXPECT().Put(gomock.Any(), gomock.Any(), uint64(3)).
 					Return(uint64(0), errors.Join(clusterspec.ErrConflict))
 			},

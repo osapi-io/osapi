@@ -54,17 +54,63 @@ func (w *Watcher) Delete(
 	ctx context.Context,
 	machineID string,
 ) error {
+	_, err := w.delete(ctx, machineID, "deleted by an operator")
+
+	return err
+}
+
+// DeleteBy is Delete by principal, a reconciler such as reconciler:cluster,
+// which makes no request of the API: it writes the audit entry itself. A
+// machine with no record has no entry.
+func (w *Watcher) DeleteBy(
+	ctx context.Context,
+	principal string,
+	machineID string,
+) error {
+	hostname, err := w.delete(ctx, machineID, "deleted by "+principal)
+	if !errors.Is(err, ErrNotFound) {
+		w.recordDelete(ctx, audit.ActorReconciler, principal, machineID, "hostname="+hostname, err)
+	}
+
+	return err
+}
+
+// recordDelete writes the audit entry of a delete of machineID by the actor
+// name, with err when it failed: a delete that failed can have removed some of
+// the records, and a later run does not find them.
+func (w *Watcher) recordDelete(
+	ctx context.Context,
+	actor audit.Actor,
+	name string,
+	machineID string,
+	summary string,
+	err error,
+) {
+	code := http.StatusOK
+	if err != nil {
+		code, summary = http.StatusInternalServerError, summary+" error="+err.Error()
+	}
+	w.record(ctx, audit.Change(ctx, actor, name, "agent.delete", machineID, code, summary))
+}
+
+// delete removes machineID, in an admission.delete span, with the event of
+// the timeline that says why, and gives its hostname.
+func (w *Watcher) delete(
+	ctx context.Context,
+	machineID string,
+	why string,
+) (string, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "admission.delete",
 		attribute.String("osapi.agent.machine_id", machineID),
 	)
 
 	hostname := w.hostnameOf(ctx, machineID)
 	if err := w.deleteMachine(ctx, machineID); err != nil {
-		return opspan.End(span, err)
+		return hostname, opspan.End(span, err)
 	}
-	w.event(ctx, machineID, hostname, "deleted", "deleted by an operator")
+	w.event(ctx, machineID, hostname, "deleted", why)
 
-	return opspan.End(span, nil)
+	return hostname, opspan.End(span, nil)
 }
 
 // deleteMachine removes the admitted key and each other record of

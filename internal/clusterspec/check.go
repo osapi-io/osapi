@@ -55,7 +55,7 @@ func Check(
 	var problems []string
 	addresses := map[string]bool{}
 	machines := map[string]bool{}
-	controllers, servers := 0, 0
+	var controllers, servers []string
 	platforms := map[Platform]bool{}
 	for _, b := range s.Binaries {
 		if !hex64.MatchString(b.SHA256) {
@@ -74,10 +74,10 @@ func Check(
 		addresses[h.Address] = true
 		problems = append(problems, agentProblems(h, machines)...)
 		if slices.Contains(h.Roles, RoleController) {
-			controllers++
+			controllers = append(controllers, h.Address)
 		}
 		if slices.Contains(h.Roles, RoleNATS) {
-			servers++
+			servers = append(servers, h.Address)
 		}
 		for _, n := range h.Enabled {
 			if behavior.Lookup(n) == nil {
@@ -86,14 +86,20 @@ func Check(
 			}
 		}
 	}
-	// One NATS server and one controller, on one host or on two.
-	if controllers != 1 {
+	if len(controllers) != 1 {
 		problems = append(problems,
-			fmt.Sprintf("hosts: %d hosts have the role controller, not one", controllers))
+			fmt.Sprintf("hosts: %d hosts have the role controller, not one", len(controllers)))
 	}
-	if servers != 1 {
+	if len(servers) != 1 {
 		problems = append(problems,
-			fmt.Sprintf("hosts: %d hosts have the role nats, not one", servers))
+			fmt.Sprintf("hosts: %d hosts have the role nats, not one", len(servers)))
+	}
+	// Nothing moves the controller to another host until osapi-io/osapi#1991
+	// is built.
+	if len(controllers) == 1 && len(servers) == 1 && controllers[0] != servers[0] {
+		problems = append(problems, fmt.Sprintf(
+			"hosts: %s has the role controller and %s has the role nats: give both to one host",
+			controllers[0], servers[0]))
 	}
 	problems = append(problems, s.Config.Problems()...)
 	if len(problems) == 0 {
@@ -104,7 +110,8 @@ func Check(
 }
 
 // agentProblems are the rules of the agent of a host that h breaks: its
-// machine ID, which machines has once, and its role agent.
+// machine ID, which machines has once, its role agent, and no other role
+// with remove.
 func agentProblems(
 	h Host,
 	machines map[string]bool,
@@ -123,6 +130,11 @@ func agentProblems(
 		problems = append(problems, fmt.Sprintf(
 			"hosts: %s has no role agent: the reconciler works only through an agent",
 			h.Address))
+	}
+	if h.Remove && slices.ContainsFunc(h.Roles, func(r HostRole) bool { return r != RoleAgent }) {
+		problems = append(problems, fmt.Sprintf(
+			"hosts: %s has remove and a role that is not agent: "+
+				"the controller and NATS do the removal, so their host cannot leave", h.Address))
 	}
 
 	return problems

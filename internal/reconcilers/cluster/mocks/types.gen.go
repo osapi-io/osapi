@@ -15,10 +15,64 @@ import (
 
 	install "github.com/osapi-io/osapi/internal/behaviors/install"
 	clusterspec "github.com/osapi-io/osapi/internal/clusterspec"
+	admission "github.com/osapi-io/osapi/internal/controller/admission"
 	job "github.com/osapi-io/osapi/internal/job"
 	reconciler "github.com/osapi-io/osapi/internal/reconciler"
 	gomock "go.uber.org/mock/gomock"
 )
+
+// MockAdmission is a mock of Admission interface.
+type MockAdmission struct {
+	ctrl     *gomock.Controller
+	recorder *MockAdmissionMockRecorder
+	isgomock struct{}
+}
+
+// MockAdmissionMockRecorder is the mock recorder for MockAdmission.
+type MockAdmissionMockRecorder struct {
+	mock *MockAdmission
+}
+
+// NewMockAdmission creates a new mock instance.
+func NewMockAdmission(ctrl *gomock.Controller) *MockAdmission {
+	mock := &MockAdmission{ctrl: ctrl}
+	mock.recorder = &MockAdmissionMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAdmission) EXPECT() *MockAdmissionMockRecorder {
+	return m.recorder
+}
+
+// DeleteBy mocks base method.
+func (m *MockAdmission) DeleteBy(ctx context.Context, principal, machineID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteBy", ctx, principal, machineID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteBy indicates an expected call of DeleteBy.
+func (mr *MockAdmissionMockRecorder) DeleteBy(ctx, principal, machineID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteBy", reflect.TypeOf((*MockAdmission)(nil).DeleteBy), ctx, principal, machineID)
+}
+
+// Get mocks base method.
+func (m *MockAdmission) Get(ctx context.Context, machineID string) (admission.Record, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Get", ctx, machineID)
+	ret0, _ := ret[0].(admission.Record)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Get indicates an expected call of Get.
+func (mr *MockAdmissionMockRecorder) Get(ctx, machineID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockAdmission)(nil).Get), ctx, machineID)
+}
 
 // MockSpec is a mock of Spec interface.
 type MockSpec struct {
@@ -121,6 +175,20 @@ func NewMockInstaller(ctrl *gomock.Controller) *MockInstaller {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockInstaller) EXPECT() *MockInstallerMockRecorder {
 	return m.recorder
+}
+
+// Delete mocks base method.
+func (m *MockInstaller) Delete(ctx context.Context, r reconciler.Request, machineID string, in install.DeleteInput) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, r, machineID, in)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockInstallerMockRecorder) Delete(ctx, r, machineID, in any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockInstaller)(nil).Delete), ctx, r, machineID, in)
 }
 
 // Update mocks base method.
