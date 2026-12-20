@@ -63,6 +63,17 @@ var Group = command.Register(command.Define(
 		Fails("no use", CreateInput{Expires: "1h", Uses: 0, Transport: transportNATS}).
 		Fails("no transport", CreateInput{Expires: "1h", Uses: 1}).
 		Fails("a transport that osapi does not have", CreateInput{Expires: "1h", Uses: 1, Transport: "ssh"}).
+		Fails("zero expiry", CreateInput{Expires: "0s", Uses: 1, Transport: transportNATS}).
+		Fails("a label that is not a label", CreateInput{
+			Expires:   "1h",
+			Uses:      1,
+			Transport: transportNATS,
+			Labels:    map[string]string{"a b": "c*"},
+		}).
+		Fails("six labels", CreateInput{
+			Expires: "1h", Uses: 1, Transport: transportNATS,
+			Labels: map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6"},
+		}).
 		Audits("jointoken.create").
 		Handle(Create),
 	command.Method[ListInput, ListOutput]("list").
@@ -79,6 +90,8 @@ var Group = command.Register(command.Define(
 		Prints(sampleRevoke).
 		Check("controller join token list", "", "items.[id=1a2b3c4d]", command.Absent).
 		Fails("no id", RevokeInput{}).
+		Fails("an id that is not a token id", RevokeInput{ID: "not-a-token-id!"}).
+		Fails("an id that is not 8 characters", RevokeInput{ID: "1a2b3c"}).
 		Audits("jointoken.revoke").
 		Handle(Revoke),
 ))

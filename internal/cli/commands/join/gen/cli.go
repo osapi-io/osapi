@@ -63,9 +63,9 @@ var joinTokenRevokeCmd = &cobra.Command{
 func init() {
 	joinTokenCreateCmd.Flags().String("expires", "1h", "How long the token admits agents, as a Go duration such as 1h")
 	joinTokenCreateCmd.Flags().Int("uses", 1, "How many agents the token admits")
-	joinTokenCreateCmd.Flags().StringToString("labels", nil, "Labels that each agent that joins with the token gets, as key=value")
+	joinTokenCreateCmd.Flags().StringToString("labels", nil, "Labels that each agent that joins with the token gets, as key=value, at most 5")
 	joinTokenCreateCmd.Flags().String("transport", "nats", "How the agent joins: nats, over the NATS server, or https, over the controller's API")
-	joinTokenRevokeCmd.Flags().String("id", "", "The token, as token list shows it")
+	joinTokenRevokeCmd.Flags().String("id", "", "The token, as token list shows it: 8 hexadecimal characters")
 	_ = joinTokenRevokeCmd.MarkFlagRequired("id")
 	clicommand.AddCommands(join.Group, joinTokenCreateCmd, joinTokenListCmd, joinTokenRevokeCmd)
 }

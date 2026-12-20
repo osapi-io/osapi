@@ -18,20 +18,20 @@ Make and remove the tokens that admit an agent at its join.
 
 ## [osapi controller join token create](../../usage/cli/controller/join/token/create.md)
 
-|             |                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| Method      | token create                                                                                      |
-| Description | Make a join token, and print it with the join string                                              |
-| Refuses     | no expiry, a duration that is not one, no use, no transport, a transport that osapi does not have |
+|             |                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method      | token create                                                                                                                                            |
+| Description | Make a join token, and print it with the join string                                                                                                    |
+| Refuses     | no expiry, a duration that is not one, no use, no transport, a transport that osapi does not have, zero expiry, a label that is not a label, six labels |
 
 ### Flags (4)
 
-| FLAG        | TYPE               | VALIDATE                  | HELP                                                                                 |
-| ----------- | ------------------ | ------------------------- | ------------------------------------------------------------------------------------ |
-| --expires   | string             | required,go_duration      | How long the token admits agents, as a Go duration such as 1h                        |
-| --uses      | int                | min=1                     | How many agents the token admits                                                     |
-| --labels    | map\[string]string | omitempty                 | Labels that each agent that joins with the token gets, as key=value                  |
-| --transport | string             | required,oneof=nats https | How the agent joins: nats, over the NATS server, or https, over the controller's API |
+| FLAG        | TYPE               | VALIDATE                                                | HELP                                                                                 |
+| ----------- | ------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| --expires   | string             | required,go_duration,positive_duration                  | How long the token admits agents, as a Go duration such as 1h                        |
+| --uses      | int                | min=1                                                   | How many agents the token admits                                                     |
+| --labels    | map\[string]string | omitempty,max=5,dive,keys,label_key,endkeys,label_value | Labels that each agent that joins with the token gets, as key=value, at most 5       |
+| --transport | string             | required,oneof=nats https                               | How the agent joins: nats, over the NATS server, or https, over the controller's API |
 
 ## [osapi controller join token list](../../usage/cli/controller/join/token/list.md)
 
@@ -42,14 +42,14 @@ Make and remove the tokens that admit an agent at its join.
 
 ## [osapi controller join token revoke](../../usage/cli/controller/join/token/revoke.md)
 
-|             |                                            |
-| ----------- | ------------------------------------------ |
-| Method      | token revoke                               |
-| Description | Revoke a join token, so it admits no agent |
-| Refuses     | no id                                      |
+|             |                                                                     |
+| ----------- | ------------------------------------------------------------------- |
+| Method      | token revoke                                                        |
+| Description | Revoke a join token, so it admits no agent                          |
+| Refuses     | no id, an id that is not a token id, an id that is not 8 characters |
 
 ### Flags (1)
 
-| FLAG | TYPE   | VALIDATE | HELP                              |
-| ---- | ------ | -------- | --------------------------------- |
-| --id | string | required | The token, as token list shows it |
+| FLAG | TYPE   | VALIDATE                   | HELP                                                        |
+| ---- | ------ | -------------------------- | ----------------------------------------------------------- |
+| --id | string | required,hexadecimal,len=8 | The token, as token list shows it: 8 hexadecimal characters |

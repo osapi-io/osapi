@@ -24,9 +24,9 @@ import "time"
 
 // CreateInput is the input of token create.
 type CreateInput struct {
-	Expires string            `json:"expires" validate:"required,go_duration" doc:"How long the token admits agents, as a Go duration such as 1h"       default:"1h"`
-	Uses    int               `json:"uses"    validate:"min=1"                doc:"How many agents the token admits"                                    default:"1"`
-	Labels  map[string]string `json:"labels"  validate:"omitempty"            doc:"Labels that each agent that joins with the token gets, as key=value"`
+	Expires string            `json:"expires" validate:"required,go_duration,positive_duration"                  doc:"How long the token admits agents, as a Go duration such as 1h"                  default:"1h"`
+	Uses    int               `json:"uses"    validate:"min=1"                                                   doc:"How many agents the token admits"                                               default:"1"`
+	Labels  map[string]string `json:"labels"  validate:"omitempty,max=5,dive,keys,label_key,endkeys,label_value" doc:"Labels that each agent that joins with the token gets, as key=value, at most 5"`
 	// Transport is how the agent joins: over NATS, or over HTTPS to the API.
 	Transport string `json:"transport" validate:"required,oneof=nats https" doc:"How the agent joins: nats, over the NATS server, or https, over the controller's API" default:"nats"`
 }
@@ -62,7 +62,7 @@ type ListOutput struct {
 
 // RevokeInput names the token to revoke.
 type RevokeInput struct {
-	ID string `json:"id" validate:"required" doc:"The token, as token list shows it"`
+	ID string `json:"id" validate:"required,hexadecimal,len=8" doc:"The token, as token list shows it: 8 hexadecimal characters"`
 }
 
 // RevokeOutput is the revoked token.

@@ -63,9 +63,6 @@ var (
 	ErrExpired = errors.New("join token has expired")
 	// ErrUsed is a token with no use left.
 	ErrUsed = errors.New("join token has no use left")
-	// ErrBounds is a token that would never admit: fewer than one use, or an
-	// expiry that is not in the future.
-	ErrBounds = errors.New("a join token needs at least one use and an expiry after now")
 )
 
 // consumeTries is how many times Consume reads the token again when a
@@ -116,16 +113,14 @@ var randRead = rand.Read
 
 // Create makes a token that admits uses agents until expires has passed, and
 // gives each the labels. It returns the token, which it does not keep, and
-// what it keeps.
+// what it keeps. The rules of join token create's input hold uses, expires
+// and labels.
 func (s Store) create(
 	ctx context.Context,
 	expires time.Duration,
 	uses int,
 	labels map[string]string,
 ) (string, Token, error) {
-	if uses < 1 || expires <= 0 {
-		return "", Token{}, fmt.Errorf("%w: uses %d, expires %s", ErrBounds, uses, expires)
-	}
 	// Each create prunes the tokens that admit no one, so the bucket does
 	// not keep every token ever made.
 	if _, err := s.list(ctx); err != nil {

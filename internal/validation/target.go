@@ -320,7 +320,7 @@ func validTarget(
 	if i := strings.IndexByte(target, ':'); i > 0 && i < len(target)-1 {
 		key := target[:i]
 		value := target[i+1:]
-		if !isValidLabelFormat(key, value) {
+		if !LabelKey(key) || !LabelValue(value) {
 			return false
 		}
 		return matchesLabel(ctx, key, value)
@@ -330,14 +330,19 @@ func validTarget(
 	return matchesHostname(ctx, target)
 }
 
-// isValidLabelFormat validates that label key and value segments are
-// NATS subject-safe.
-func isValidLabelFormat(
-	key, value string,
+// LabelKey reports whether key can be the key of a label: one NATS
+// subject-safe segment, such as group.
+func LabelKey(
+	key string,
 ) bool {
-	if !labelSegmentRe.MatchString(key) {
-		return false
-	}
+	return labelSegmentRe.MatchString(key)
+}
+
+// LabelValue reports whether value can be the value of a label: NATS
+// subject-safe segments with a dot between them, such as web.dev.
+func LabelValue(
+	value string,
+) bool {
 	for _, seg := range strings.Split(value, ".") {
 		if !labelSegmentRe.MatchString(seg) {
 			return false
@@ -555,7 +560,7 @@ func ScopeEntry(
 	s string,
 ) bool {
 	if i := strings.IndexByte(s, ':'); i >= 0 {
-		return i > 0 && i < len(s)-1 && isValidLabelFormat(s[:i], s[i+1:])
+		return i > 0 && i < len(s)-1 && LabelKey(s[:i]) && LabelValue(s[i+1:])
 	}
 
 	return !strings.HasPrefix(s, "_") && len(s) <= 253 && dnsName(s)

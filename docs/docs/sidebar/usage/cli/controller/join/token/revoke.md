@@ -32,9 +32,9 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag   | Description                                  | Default |
-| ------ | -------------------------------------------- | ------- |
-| `--id` | The token, as token list shows it (required) |         |
+| Flag   | Description                                                            | Default |
+| ------ | ---------------------------------------------------------------------- | ------- |
+| `--id` | The token, as token list shows it: 8 hexadecimal characters (required) |         |
 
 ## Global flags
 
