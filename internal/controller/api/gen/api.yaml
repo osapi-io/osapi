@@ -8511,7 +8511,7 @@ paths:
             hostname: web-01
       x-osapi-method: list
     post:
-      description: 'Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused. An object of content type template, or content_type template, is rendered with the agent''s facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.'
+      description: 'Gets the object from the object store: one command line. Checks the calendar with systemd-analyze calendar. Writes /etc/systemd/system/osapi-backup.service for backup, a oneshot unit that runs the command as the user (root when none is given), and osapi-backup.timer, which starts it at the times of the calendar, and at the next boot for a time that the host missed. Then it enables and starts the timer. The first word of the command is an absolute path, and systemd runs the command with no shell: a command that needs one starts with /bin/sh -c. Each % and $ is written twice, so systemd runs the characters. A ; word, a \ and a quote with no end are refused, by the controller for a raw object and by the host for a template. An object of content type template, or content_type template, is rendered with the agent''s facts and the vars. A unit that has the content does not change. A unit that osapi did not deploy, or that the service behavior deployed, is refused. A schedule runs as its user, root included, so only admin can deploy one.'
       operationId: PostNodeSchedule
       parameters:
         - $ref: '#/components/parameters/Hostname'
@@ -17282,12 +17282,12 @@ components:
           x-oapi-codegen-extra-tags:
             validate: required,max=64,resource_name,no_option
         object:
-          description: The object that holds the command, from osapi client file upload
+          description: The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: required,min=1,max=255
+            validate: required,min=1,max=255,schedule_command
         schedule:
           description: A calendar of systemd OnCalendar=, such as *-*-* 02:00:00, Mon..Fri 08:00 or daily
           pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$
@@ -17412,12 +17412,12 @@ components:
         content_type:
           $ref: '#/components/schemas/ContentType'
         object:
-          description: The object of the command; the schedule's own when empty
+          description: The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
           maxLength: 255
           minLength: 1
           type: string
           x-oapi-codegen-extra-tags:
-            validate: omitempty,min=1,max=255
+            validate: omitempty,min=1,max=255,schedule_command
         schedule:
           description: A new calendar; the schedule's own when empty
           pattern: ^[A-Za-z0-9*.,:/~+_][A-Za-z0-9*.,:/~+_ -]{0,254}$

@@ -16,7 +16,7 @@ export interface ScheduleCreateRequest {
      */
   name: string;
   /**
-     * The object that holds the command, from osapi client file upload
+     * The object that holds the command, from osapi client file upload. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
      * @minLength 1
      * @maxLength 255
      */

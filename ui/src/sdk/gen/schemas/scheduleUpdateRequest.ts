@@ -10,7 +10,7 @@ import type { ScheduleUpdateRequestVars } from './scheduleUpdateRequestVars';
 export interface ScheduleUpdateRequest {
   content_type?: ContentType;
   /**
-     * The object of the command; the schedule's own when empty
+     * The object of the command; the schedule's own when empty. The object exists, and a raw one is one command line that starts with an absolute path, with no \ and no ; word.
      * @minLength 1
      * @maxLength 255
      */

@@ -39,6 +39,9 @@ const (
 	// RuleIdleComponents is the rule of the components that install delete
 	// removes: no host of the target runs NATS or a controller of them now.
 	RuleIdleComponents = "idle_components"
+	// RuleScheduleCommand is the rule of the object of a schedule: a raw one is
+	// one command that systemd can run.
+	RuleScheduleCommand = "schedule_command"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -61,6 +64,7 @@ var unread = map[string]string{
 		"try again",
 	RuleIdleComponents: "the controller could not read which components run, or the agents of " +
 		"the target: try again",
+	RuleScheduleCommand: "the controller could not read the object: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when
