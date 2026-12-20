@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Group | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/group"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Group | OSAPI"><meta data-rh="true" name="description" content="The groups of the host. osapi dsl behavior get --name group and"><meta data-rh="true" property="og:description" content="The groups of the host. osapi dsl behavior get --name group and"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/group"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/group" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/group" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Reference","item":"https://osapi-io.github.io/osapi/sidebar/reference/"},{"@type":"ListItem","position":2,"name":"Behaviors","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/"},{"@type":"ListItem","position":3,"name":"Group","item":"https://osapi-io.github.io/osapi/sidebar/reference/behaviors/security/group/"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
@@ -502,7 +502,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Add a group</td></tr><tr><td>Detail</td><td>Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/create">osapi client node group create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>create</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Add a group</td></tr><tr><td>Detail</td><td>Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.</td></tr><tr><td>HTTP</td><td>POST</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/create">osapi client node group create</a></td></tr><tr><td>Input type</td><td>CreateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-3">Input (3)<a href="#input-3" class="hash-link" aria-label="Direct link to Input (3)" title="Direct link to Input (3)" translate="no">​</a></h3>
 
 
@@ -537,7 +537,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group to add, such as developers</td></tr><tr><td>gid</td><td>integer</td><td>no</td><td>min 0</td><td>Its numeric group ID; the system assigns one when it is 0</td></tr><tr><td>system</td><td>boolean</td><td>no</td><td></td><td>Add it as a system group, with an ID from the system range</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group to add, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.</td></tr><tr><td>gid</td><td>integer</td><td>no</td><td>min 0</td><td>Its numeric group ID; the system assigns one when it is 0</td></tr><tr><td>system</td><td>boolean</td><td>no</td><td></td><td>Add it as a system group, with an ID from the system range</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2">Output (2)<a href="#output-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -637,7 +637,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Set the members of a group</td></tr><tr><td>Detail</td><td>Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group/{name}</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/update">osapi client node group update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>update</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Set the members of a group</td></tr><tr><td>Detail</td><td>Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0 and a member with the name of a group that gives root. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.</td></tr><tr><td>HTTP</td><td>PUT</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group/{name}</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/update">osapi client node group update</a></td></tr><tr><td>Input type</td><td>UpdateInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-2">Input (2)<a href="#input-2" class="hash-link" aria-label="Direct link to Input (2)" title="Direct link to Input (2)" translate="no">​</a></h3>
 
 
@@ -665,7 +665,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group, such as developers</td></tr><tr><td>members</td><td>array</td><td>no</td><td></td><td>Its members, which replace the members it has; none when empty</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.</td></tr><tr><td>members</td><td>array</td><td>no</td><td></td><td>Its members, which replace the members it has; none when empty</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-1">Output (2)<a href="#output-2-1" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 
@@ -760,7 +760,7 @@
 
 
 
-<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove a group</td></tr><tr><td>Detail</td><td>Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group/{name}</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/delete">osapi client node group delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Name</td><td>delete</td></tr><tr><td>Verb</td><td>write</td></tr><tr><td>Description</td><td>Remove a group</td></tr><tr><td>Detail</td><td>Removes the group with groupdel, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0. A group that the host does not have does not change and reports changed: false.</td></tr><tr><td>HTTP</td><td>DELETE</td></tr><tr><td>Route</td><td>/api/node/{hostname}/group/{name}</td></tr><tr><td>Permission</td><td>group:write</td></tr><tr><td>Command</td><td><a class="" href="/osapi/sidebar/usage/cli/client/node/group/delete">osapi client node group delete</a></td></tr><tr><td>Input type</td><td>DeleteInput</td></tr><tr><td>Output type</td><td>Result</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="input-1-1">Input (1)<a href="#input-1-1" class="hash-link" aria-label="Direct link to Input (1)" title="Direct link to Input (1)" translate="no">​</a></h3>
 
 
@@ -781,7 +781,7 @@
 
 
 
-<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group to remove, such as developers</td></tr></tbody></table>
+<table><thead><tr><th>FIELD</th><th>TYPE</th><th>REQUIRED</th><th>CONSTRAINTS</th><th>DESCRIPTION</th></tr></thead><tbody><tr><td>name</td><td>string</td><td>yes</td><td>pattern ^[a-z_][a-z0-9_-]*$?$, max length 32</td><td>The group to remove, such as developers. It is not a group that gives root to its members: docker, disk, shadow, root, lxd, libvirt, sudo, wheel, admin, incus, incus-admin, microk8s.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="output-2-2">Output (2)<a href="#output-2-2" class="hash-link" aria-label="Direct link to Output (2)" title="Direct link to Output (2)" translate="no">​</a></h3>
 
 

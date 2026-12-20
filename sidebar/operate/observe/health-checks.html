@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Health checks | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Health checks | OSAPI"><meta data-rh="true" name="description" content="osapi has health endpoints for load balancers, monitoring systems and operations"><meta data-rh="true" property="og:description" content="osapi has health endpoints for load balancers, monitoring systems and operations"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"Health checks","item":"https://osapi-io.github.io/osapi/sidebar/operate/observe/health-checks"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
@@ -129,8 +129,42 @@ each one with its type, as the heartbeat does:</p>
 network address and URL. One with the status <code>error</code> also reports why, such as
 the loop that failed. <code>osapi client health status</code> prints each one under its
 component, as a tree. The controller also checks its connection to NATS and to
-KV for each answer. These are in <code>checks</code>, each with its name (<code>nats</code> or <code>kv</code>),
-its status and, when it failed, its error.</p>
+KV, and the space of the job store, for each answer. These are in <code>checks</code>, each
+with its name (<code>nats</code>, <code>kv</code> or <code>job_store</code>), its status and, when it failed, its
+error.</p>
+<p>The check <code>reconcilers</code> is one check for all the reconcilers, with the loops of
+the agents and of NATS. It is up to 15 seconds old:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Status</th><th>Meaning</th><th>Overall status</th></tr></thead><tbody><tr><td><code>ok</code></td><td>No reconciler has an error, and none is paused</td><td>No change</td></tr><tr><td><code>paused</code></td><td>A person paused a reconciler, and none has an error</td><td>No change</td></tr><tr><td><code>error</code></td><td>A reconciler has an error, or the list cannot be read</td><td><code>degraded</code></td></tr></tbody></table>
+<p>Its <code>error</code> has the counts and the names, such as
+<code>2 have an error: cluster, hostname; 1 paused: nats-cert</code>. It does not have the
+error of a reconciler. <code>osapi client reconciler get --name cluster</code> shows that,
+with the result of each key. The readiness probe does not read this check, so a
+reconciler with an error does not stop the traffic to the controller.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="metrics-server-health-probes">Metrics server health probes<a href="#metrics-server-health-probes" class="hash-link" aria-label="Direct link to Metrics server health probes" title="Direct link to Metrics server health probes" translate="no">​</a></h2>
 <p>In addition to the controller&#x27;s REST health endpoints, each component&#x27;s metrics
 server also exposes lightweight probes on its own port. These are separate from

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">How a request runs | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/request-flow"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="How a request runs | OSAPI"><meta data-rh="true" name="description" content="Each change and each read of a host is a job. A client does not send a request"><meta data-rh="true" property="og:description" content="Each change and each read of a host is a job. A client does not send a request"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/request-flow"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/request-flow" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/request-flow" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"How a request runs","item":"https://osapi-io.github.io/osapi/sidebar/architecture/request-flow"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
@@ -170,8 +170,12 @@ hundred. Each row has the name of the host and its status: <code>ok</code>, <cod
 <p>A change reports <code>changed</code>. It is false when the host already had the requested
 state. Thus the same request, when you run it a second time, changes nothing.</p>
 <p>A broadcast waits for each agent that it expects. If an agent does not answer in
-the timeout, the result gets a <code>timeout</code> row for it. Thus the response always
-tells what happened on each host that the request targeted.</p>
+<code>controller.api.job_timeout</code>, the result gets a <code>timeout</code> row for it. A request
+to one host gets the same row. When nobody answers and the controller expects no
+agent, the result has one <code>timeout</code> row with the target as its host name. Thus
+the response always tells what happened on each host that the request targeted.</p>
+<p>The response of a timeout also has the <code>job_id</code>, because the job can still run.
+Do not send the request again. Follow the job with its ID.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="jobs-after-the-request">Jobs after the request<a href="#jobs-after-the-request" class="hash-link" aria-label="Direct link to Jobs after the request" title="Direct link to Jobs after the request" translate="no">​</a></h2>
 <p>The job and its results stay in NATS after the request returns, for
 <code>nats.kv.ttl</code>:</p>

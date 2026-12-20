@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network interface management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network interface management | OSAPI"><meta data-rh="true" name="description" content="osapi manages the network interface configuration and the static routes of"><meta data-rh="true" property="og:description" content="osapi manages the network interface configuration and the static routes of"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Network interface management","item":"https://osapi-io.github.io/osapi/sidebar/features/networking/network-interface-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
@@ -40,7 +40,11 @@ own:</p>
 MTU, MAC and Wake-on-LAN of the named interface. <code>dhcp4</code> and <code>dhcp6</code> are
 <code>false</code> unless you give them, so the interface has only the addresses that you
 give. A gateway is a default route: Netplan deprecates <code>gateway4</code> and
-<code>gateway6</code>.</li>
+<code>gateway6</code>. A static address and a MAC address are for one host. Thus osapi
+refuses <code>--addresses</code> and <code>--mac-address</code> when the target is <code>_all</code>, or a
+label, of more than one host, and the error has the number of hosts. It counts
+a drained and a cordoned host too. <code>_any</code> is one host, and DHCP is valid for
+many.</li>
 <li class=""><strong>Dummy interfaces</strong>: <code>create</code> and <code>update</code> take <code>--type</code>, <code>ethernet</code> (the
 default) or <code>dummy</code>. An <code>ethernet</code> is an interface that the host has, and its
 config goes in the Netplan section that <code>netplan status</code> gives for it. A
@@ -56,7 +60,11 @@ interface. Each call is one route, as <code>ip route add</code> and <code>ip rou
 an optional <code>--metric</code> from 0 to 4294967295. <code>create</code> of a route that osapi
 has, the same, changes nothing; <code>update</code> changes the gateway or the metric of
 one; <code>delete</code> drops one, and the last one removes the file. osapi refuses a
-default route: set the gateway of the interface with the interface behavior.</li>
+default route: set the gateway of the interface with the interface behavior.
+It also refuses a gateway that is in no network of the interface, because the
+host adds no route through it. The error names the gateway, the interface and
+its networks. Give the interface an address in that network first. An IPv6
+link-local gateway is valid on each interface.</li>
 </ul>
 <p>Each file name contains the interface name. Thus osapi refuses an interface name
 that starts with <code>dns-</code> or ends with <code>-routes</code>. Such a name would make the file

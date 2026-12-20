@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">User &amp; group management | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/security/user-management"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="User &amp; group management | OSAPI"><meta data-rh="true" name="description" content="osapi manages local user accounts and groups on target hosts. It can create,"><meta data-rh="true" property="og:description" content="osapi manages local user accounts and groups on target hosts. It can create,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/security/user-management" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"User & group management","item":"https://osapi-io.github.io/osapi/sidebar/features/security/user-management"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.05017600.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.8cf9e30d.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.43cf60ba.js" defer="defer"></script>
 </head>
 <body>
@@ -26,9 +26,11 @@ and <code>/etc/group</code>. They change it on each Linux family that osapi supp
 builds the command line from the typed input and checks it again as root. It
 refuses the user <code>root</code>, each user and group with the ID 0, and each group that
 gives root to its members, such as <code>sudo</code>, <code>wheel</code>, <code>docker</code> or <code>shadow</code>, as a
-name and as a group that a user joins. The agent cannot read <code>/etc/shadow</code>, so a
-read step gets the lock state of each user, and nothing else. These behaviors
-are root equivalent: a user tool can change who can log in.</p>
+name and as a group that a user joins. The controller refuses such a name of a
+group too, with <strong>400 Bad Request</strong>, before it makes a job. The agent cannot
+read <code>/etc/shadow</code>, so a read step gets the lock state of each user, and nothing
+else. These behaviors are root equivalent: a user tool can change who can log
+in.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="users">Users<a href="#users" class="hash-link" aria-label="Direct link to Users" title="Direct link to Users" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>List</strong>: list each user with its IDs, its home, its shell, its groups and its
