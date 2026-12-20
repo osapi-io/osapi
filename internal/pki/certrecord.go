@@ -120,11 +120,14 @@ func (r *CertRecord) Sign(
 }
 
 // SignedWith reports whether verify, such as the VerifyWithGrace of an
-// agent's keys, accepts the signature.
+// agent's keys, accepts the signature, and the signature covers all of
+// Current and Next.
 func (r CertRecord) SignedWith(
 	verify func(data []byte, signature []byte) bool,
 ) bool {
-	return len(r.Signature) == ed25519.SignatureSize && verify(r.signed(), r.Signature)
+	return len(r.Signature) == ed25519.SignatureSize &&
+		oneCert(r.Current) && oneCert(r.Next) &&
+		verify(r.signed(), r.Signature)
 }
 
 // Requested reports whether the record is a request: it has RequestedAt and
@@ -151,6 +154,22 @@ func CertFingerprint(
 	sum := sha256.Sum256(block.Bytes)
 
 	return "SHA256:" + hex.EncodeToString(sum[:])
+}
+
+// oneCert reports whether pemData is empty, or one PEM certificate with no
+// other data. A signature covers the CertFingerprint of a certificate, and
+// thus only its first block, but an agent trusts each certificate of the
+// data.
+func oneCert(
+	pemData []byte,
+) bool {
+	block, _ := pem.Decode(pemData)
+	if block == nil {
+		return len(pemData) == 0
+	}
+
+	return bytes.Equal(pemData,
+		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: block.Bytes}))
 }
 
 // CertOffer is the answer of NATS to a request: the next certificate that it
@@ -194,12 +213,12 @@ func (o *CertOffer) Sign(
 }
 
 // SignedBy reports whether the key of the PEM certificate cert signed the
-// offer.
+// offer, and the signature covers all of Next.
 func (o CertOffer) SignedBy(
 	cert []byte,
 ) bool {
 	block, _ := pem.Decode(cert)
-	if block == nil {
+	if block == nil || !oneCert(o.Next) {
 		return false
 	}
 	c, err := x509.ParseCertificate(block.Bytes)

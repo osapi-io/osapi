@@ -49,6 +49,14 @@ func certPEM(
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte(der)})
 }
 
+// twoCerts is PEM data with a certificate of first, then one of second.
+func twoCerts(
+	first string,
+	second string,
+) []byte {
+	return append(certPEM(first), certPEM(second)...)
+}
+
 func (s *CertRecordPublicTestSuite) TestSignedWith() {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	s.Require().NoError(err)
@@ -118,6 +126,54 @@ func (s *CertRecordPublicTestSuite) TestSignedWith() {
 		{
 			name:         "when its refused changed, it is not",
 			mutate:       func(r *pki.CertRecord) { r.Refused = "the cert_file of the operator" },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name: "when its signer signed it with no next certificate, it is signed",
+			mutate: func(r *pki.CertRecord) {
+				r.Next = nil
+				r.Sign(priv)
+			},
+			key:          pub,
+			validateFunc: isTrue,
+		},
+		{
+			name: "when its signer signed a next certificate that is not PEM, it is not",
+			mutate: func(r *pki.CertRecord) {
+				r.Next = []byte("b")
+				r.Sign(priv)
+			},
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its current certificate has a second block, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Current = twoCerts("a", "c") },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name:         "when its next certificate has a second block, it is not",
+			mutate:       func(r *pki.CertRecord) { r.Next = twoCerts("b", "c") },
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name: "when its next certificate has other data before it, it is not",
+			mutate: func(r *pki.CertRecord) {
+				r.Next = append([]byte("data\n"), r.Next...)
+			},
+			key:          pub,
+			validateFunc: isFalse,
+		},
+		{
+			name: "when its next certificate has a PEM header, it is not",
+			mutate: func(r *pki.CertRecord) {
+				r.Next = pem.EncodeToMemory(&pem.Block{
+					Type: "CERTIFICATE", Headers: map[string]string{"a": "b"}, Bytes: []byte("b"),
+				})
+			},
 			key:          pub,
 			validateFunc: isFalse,
 		},
@@ -267,6 +323,18 @@ func (s *CertRecordPublicTestSuite) TestOffer() {
 			name: "when its next certificate changed, it is not signed",
 			key:  ecKey, cert: ecCert,
 			mutate:       func(o *pki.CertOffer) { o.Next = certPEM("other") },
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when its next certificate has a second block, it is not signed",
+			key:  ecKey, cert: ecCert,
+			mutate:       func(o *pki.CertOffer) { o.Next = twoCerts("next", "other") },
+			validateFunc: func(_ error, got bool) { s.False(got) },
+		},
+		{
+			name: "when its next certificate has other data after it, it is not signed",
+			key:  ecKey, cert: ecCert,
+			mutate:       func(o *pki.CertOffer) { o.Next = append(certPEM("next"), "data"...) },
 			validateFunc: func(_ error, got bool) { s.False(got) },
 		},
 		{
