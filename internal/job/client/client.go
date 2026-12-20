@@ -317,7 +317,9 @@ func (c *Client) ModifyBroadcast(
 	return jobID, responses, nil
 }
 
-// publishAndWait stores a job in KV, publishes a notification, and waits for the agent response.
+// publishAndWait stores a job in KV, publishes a notification, and waits for
+// the agent response. At the timeout, the response is a timeout of target with
+// the job ID: the job is sent, and the agent can still run it.
 // Returns the job ID, response, and any error.
 func (c *Client) publishAndWait(
 	ctx context.Context,
@@ -411,10 +413,10 @@ func (c *Client) publishAndWait(
 				return "", nil, endSpan(colSpan, fmt.Errorf("wait for job response: %w", err))
 			}
 
-			return "", nil, endSpan(
-				colSpan,
-				fmt.Errorf("timeout waiting for job response: %w", timeoutCtx.Err()),
-			)
+			resp := timedOut(jobID, target)
+			endCollectSpan(colSpan, 1, map[string]*job.Response{target: resp})
+
+			return jobID, resp, nil
 		case entry, ok := <-updates:
 			if !ok {
 				// The watch ended before the timeout. A nil channel
@@ -466,7 +468,9 @@ func (c *Client) publishAndWait(
 // publishAndCollect stores a job in KV, publishes a notification, and collects
 // agent responses. It uses the agent registry to determine how many agents are
 // expected to respond and returns immediately once all have replied. The overall
-// timeout acts as a safety net if an agent doesn't respond.
+// timeout acts as a safety net if an agent doesn't respond: each expected agent
+// that did not answer gets a timeout response, and a job that nobody answered,
+// with no expected agent, gets one for target.
 // Returns the job ID, collected responses keyed by hostname, and any error.
 func (c *Client) publishAndCollect(
 	ctx context.Context,
@@ -589,26 +593,15 @@ func (c *Client) publishAndCollect(
 					fmt.Errorf("wait for broadcast responses: %w", err),
 				)
 			}
-			if len(responses) == 0 {
-				return "", nil, endSpan(colSpan, fmt.Errorf(
-					"timeout waiting for broadcast responses: no agents responded",
-				))
-			}
 
 			// Inject timeout entries for agents that didn't respond.
 			for _, hostname := range expectedHostnames {
 				if _, ok := responses[hostname]; !ok {
-					// Not failed: this agent never answered, and reporting
-					// that as a failure tells an operator the operation ran
-					// and did not succeed, which nobody knows.
-					responses[hostname] = &job.Response{
-						JobID:     jobID,
-						Hostname:  hostname,
-						Status:    types.AgentJobStatusTimeout,
-						ErrorCode: job.ErrorCodeTimeout,
-						Error:     "timeout: agent did not respond",
-					}
+					responses[hostname] = timedOut(jobID, hostname)
 				}
+			}
+			if len(responses) == 0 {
+				responses[target] = timedOut(jobID, target)
 			}
 			endCollectSpan(colSpan, len(expectedHostnames), responses)
 
@@ -669,6 +662,22 @@ func (c *Client) publishAndCollect(
 				return jobID, responses, nil
 			}
 		}
+	}
+}
+
+// timedOut is the response of a host that did not answer the job in time. It
+// is not failed: reporting that as a failure tells an operator the operation
+// ran and did not succeed, which nobody knows.
+func timedOut(
+	jobID string,
+	hostname string,
+) *job.Response {
+	return &job.Response{
+		JobID:     jobID,
+		Hostname:  hostname,
+		Status:    types.AgentJobStatusTimeout,
+		ErrorCode: job.ErrorCodeTimeout,
+		Error:     "timeout: agent did not respond",
 	}
 }
 

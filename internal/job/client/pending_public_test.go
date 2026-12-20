@@ -41,6 +41,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/job/client"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
 )
@@ -732,6 +733,23 @@ func (s *PendingPublicTestSuite) TestDefaultConfirm() {
 				s.Require().NoError(json.Unmarshal(stored, &envelope))
 				s.Contains(string(envelope.Payload), `"type":"pending.confirm"`,
 					"the agent reads the category from the type")
+			},
+		},
+		{
+			name: "when the agent does not answer in time the confirm is an error",
+			validateFunc: func() {
+				s.nc.EXPECT().KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
+					Return(uint64(1), nil)
+				s.nc.EXPECT().Publish(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+				s.nc.EXPECT().KVWatch(gomock.Any(), "jobs", gomock.Any()).
+					Return(make(chan jetstream.KeyValueEntry), nil)
+				jobs, err := newTrusted(s.nc, &client.Options{
+					Timeout: 50 * time.Millisecond, JobsBucket: "jobs", StreamName: "JOBS",
+				})
+				s.Require().NoError(err)
+
+				err = client.ExportDefaultConfirmFn(context.Background(), jobs, "m-web-1", "job-2")
+				s.ErrorIs(err, job.ErrTimeout)
 			},
 		},
 	}

@@ -17,6 +17,8 @@ controller:
     port: 8080
     # Longer than the default 30s: a refresh of the package index on a CI
     # runner can take more, and the next write then waits behind it (#1271).
+    # Each write example needs the answer of the host, and a timeout row is
+    # not that answer.
     job_timeout: 2m
     security:
       signing_keys:

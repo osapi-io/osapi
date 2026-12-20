@@ -29,8 +29,17 @@ each agent reconnected to.
 
 A drained agent takes no new jobs: `client agent undrain` returns it.
 
-A job whose hosts all report `timeout` reached no agent in
-`controller.api.job_timeout`. Check `agent list` and the target.
+A row with the status `timeout` is a host that did not answer in
+`controller.api.job_timeout`, 30 seconds by default. The answer still has its
+`job_id`, for one host and for many. The agent can still run the job, so do not
+send it again. Follow it until its `status` is final, such as `completed` or
+`failed`:
+
+```sh
+osapi client job get --id <job_id> --json
+```
+
+When no agent takes the job, check `agent list` and the target.
 
 `health status` counts the dead letters: jobs whose delivery to an agent used up
 its retries. List them, newest first, and send one back to the queue:
