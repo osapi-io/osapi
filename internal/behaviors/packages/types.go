@@ -36,7 +36,7 @@ type CreateInput struct {
 
 // DeleteInput is the package to remove.
 type DeleteInput struct {
-	Name string `json:"name" validate:"required,max=255,package_name" doc:"The package to remove, such as curl"`
+	Name string `json:"name" validate:"required,max=255,package_name,removable_package" doc:"The package to remove, such as curl"`
 }
 
 // Installed is one installed package.

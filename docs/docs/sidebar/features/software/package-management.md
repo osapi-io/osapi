@@ -45,6 +45,10 @@ provides the name. Thus install reads the packages again after the package
 manager runs. When no package has the name, install fails with an error that
 names the package that the package manager installed and the requested name.
 
+Remove refuses a package that the host needs for its services or its network,
+with or without an architecture: `systemd`, `netplan.io`, `network-manager` and
+`NetworkManager`. A host without one of them is out of reach of osapi.
+
 dnf takes no `--` after its command. The name and the version cannot start with
 `-`, so dnf cannot read either as an option.
 

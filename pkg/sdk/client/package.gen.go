@@ -84,7 +84,9 @@ func (s *PackageService) Get(
 //
 // Removes the package: with apt-get remove on the Debian family, zypper remove
 // on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not
-// installed does not change and reports changed: false.
+// installed does not change and reports changed: false. A package that the
+// host needs for its services or its network is refused: NetworkManager,
+// netplan.io, network-manager, systemd.
 //
 // It sends DELETE /api/node/{hostname}/package/{name}, and needs the
 // permission package:write.

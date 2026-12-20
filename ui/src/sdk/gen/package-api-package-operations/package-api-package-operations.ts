@@ -226,7 +226,7 @@ export const getDeleteNodePackageUrl = (hostname: string,
 }
 
 /**
- * Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false.
+ * Removes the package: with apt-get remove on the Debian family, zypper remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that is not installed does not change and reports changed: false. A package that the host needs for its services or its network is refused: NetworkManager, netplan.io, network-manager, systemd.
  * @summary Remove a package
  */
 export const deleteNodePackage = async (hostname: string,

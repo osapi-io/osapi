@@ -30,6 +30,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // The queries gohai runs for the installed packages, as the fake host sees
@@ -134,6 +135,13 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Relaxes(behavior.ProtectSystem),
 	behavior.RunsOnPlatform(behavior.PlatformDebian, "dpkg-query"),
 	behavior.RunsIfPresent("rpm"),
+	behavior.Validator("removable_package", removable,
+		func(t rule.Target) {
+			t.Describe("osapi does not remove a package that the host needs for its services or " +
+				"its network: " + strings.Join(kept, ", ") + ".")
+		},
+		"is a package that the host needs for its services or its network, "+
+			"so osapi does not remove it"),
 	behavior.Read("list", List).
 		Describe("List the packages installed on the host").
 		Explain("Lists each installed package with its version: dpkg on the Debian "+
@@ -259,7 +267,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Describe("Remove a package").
 		Explain("Removes the package: with apt-get remove on the Debian family, zypper "+
 			"remove on SUSE, and dnf remove on Fedora and the RHEL family. A package that "+
-			"is not installed does not change and reports changed: false.").
+			"is not installed does not change and reports changed: false. A package that "+
+			"the host needs for its services or its network is refused: "+
+			strings.Join(kept, ", ")+".").
 		Example("Remove a package", DeleteInput{Name: "tree"},
 			Result{Name: "tree", Changed: true},
 			behavior.OnPlatform(behavior.PlatformDebian),
@@ -291,6 +301,13 @@ var Behavior = behavior.Register(behavior.Define(
 			Result{Name: "tree"},
 			behavior.ReadsNone(GetInput{Name: "tree"}, Installed{Name: "tree"}, "name"),
 		).
+		Fails("The network config of Ubuntu", DeleteInput{Name: "netplan.io"},
+			"(rule removable_package)").
+		Fails("NetworkManager on Fedora and SUSE, with its architecture",
+			DeleteInput{Name: "NetworkManager.x86_64"}, "(rule removable_package)").
+		Fails("NetworkManager on the Debian family, with its architecture",
+			DeleteInput{Name: "network-manager:arm64"}, "(rule removable_package)").
+		Fails("The service manager", DeleteInput{Name: "systemd"}, "(rule removable_package)").
 		Fails("A name that is an option", DeleteInput{Name: "-oAPT::Get=x"}, "not a valid package name").
 		Fails("A name longer than 255 characters",
 			DeleteInput{Name: strings.Repeat("a", 256)}, "not a valid package name"),
