@@ -153,6 +153,46 @@ func (suite *ClientPublicTestSuite) TestNew() {
 				suite.Same(customTransport, client.ExportBaseTransport(c))
 			},
 		},
+		{
+			name: "when a request is redirected only the host of the base URL gets the token",
+			opts: func() []client.Option {
+				return nil
+			},
+			validateFunc: func(*client.Client) {
+				var first, second string
+				other := httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						second = r.Header.Get("Authorization")
+						w.WriteHeader(http.StatusNoContent)
+					}),
+				)
+				defer other.Close()
+				base := httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						first = r.Header.Get("Authorization")
+						http.Redirect(w, r, other.URL+"/x", http.StatusFound)
+					}),
+				)
+				defer base.Close()
+
+				_, err := client.New(base.URL, "test-token").
+					Request(context.Background(), http.MethodGet, "/x", nil)
+				suite.Require().NoError(err)
+				suite.Equal("Bearer test-token", first)
+				suite.Empty(second)
+			},
+		},
+		{
+			name: "when the base URL does not parse a request fails",
+			opts: func() []client.Option {
+				return nil
+			},
+			validateFunc: func(*client.Client) {
+				_, err := client.New("http://[::1", "test-token").
+					Request(context.Background(), http.MethodGet, "/x", nil)
+				suite.ErrorContains(err, "missing ']' in host")
+			},
+		},
 	}
 
 	for _, tc := range tests {

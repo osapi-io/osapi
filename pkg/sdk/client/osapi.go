@@ -38,6 +38,7 @@ package client
 import (
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -106,7 +107,9 @@ func cloneTransport(
 	return base
 }
 
-// New creates an OSAPI SDK client.
+// New creates an OSAPI SDK client. It sends bearerToken only to the host of
+// baseURL, with its port. A request that a redirect sends to a different host,
+// or from https to http, has no token.
 func New(
 	baseURL string,
 	bearerToken string,
@@ -124,9 +127,16 @@ func New(
 	}
 	c.logger = c.logger.With(slog.String("subsystem", "sdk.client"))
 
+	// A base URL that does not parse has no host, and each request to it fails.
+	base, err := url.Parse(baseURL)
+	if err != nil {
+		base = &url.URL{}
+	}
+
 	transport := &authTransport{
 		base:       c.baseTransport,
 		authHeader: "Bearer " + bearerToken,
+		baseURL:    base,
 		logger:     c.logger,
 	}
 

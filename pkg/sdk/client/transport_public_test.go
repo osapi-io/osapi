@@ -38,8 +38,38 @@ type TransportPublicTestSuite struct {
 }
 
 func (s *TransportPublicTestSuite) TestRoundTrip() {
+	// answers makes the base transport answer with a redirect to location,
+	// when it is not empty, then with a 200 to the request that it keeps in
+	// got.
+	answers := func(location string) func(*mocks.MockRoundTripper, **http.Request) {
+		return func(base *mocks.MockRoundTripper, got **http.Request) {
+			var calls []any
+			if location != "" {
+				calls = append(calls, base.EXPECT().RoundTrip(gomock.Any()).Return(&http.Response{
+					StatusCode: http.StatusFound,
+					Header:     http.Header{"Location": {location}},
+					Body:       http.NoBody,
+				}, nil))
+			}
+			calls = append(calls, base.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(
+				func(req *http.Request) (*http.Response, error) {
+					*got = req
+
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       http.NoBody,
+						Request:    req,
+					}, nil
+				},
+			))
+			gomock.InOrder(calls...)
+		}
+	}
+
 	tests := []struct {
 		name string
+		// url is the base URL, and the URL of the first request.
+		url string
 		// base sets the expectations of the base transport, which keeps
 		// the request that it gets in got.
 		base         func(base *mocks.MockRoundTripper, got **http.Request)
@@ -47,6 +77,7 @@ func (s *TransportPublicTestSuite) TestRoundTrip() {
 	}{
 		{
 			name: "when base transport fails returns error",
+			url:  "http://example.com/test",
 			base: func(base *mocks.MockRoundTripper, _ **http.Request) {
 				base.EXPECT().RoundTrip(gomock.Any()).Return(nil, errors.New("transport error"))
 			},
@@ -60,25 +91,86 @@ func (s *TransportPublicTestSuite) TestRoundTrip() {
 			// so a caller that sends the same request again, or a retry,
 			// sees it as it was.
 			name: "when a request is sent the base gets the header and the caller's request has none",
-			base: func(base *mocks.MockRoundTripper, got **http.Request) {
-				base.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(
-					func(req *http.Request) (*http.Response, error) {
-						*got = req
-
-						return &http.Response{
-							StatusCode: http.StatusOK,
-							Body:       http.NoBody,
-							Request:    req,
-						}, nil
-					},
-				)
-			},
+			url:  "http://example.com/test",
+			base: answers(""),
 			validateFunc: func(sent *http.Request, got *http.Request, resp *http.Response, err error) {
 				s.Require().NoError(err)
 				_ = resp.Body.Close()
 				s.Require().NotNil(got)
 				s.Equal("Bearer test-token", got.Header.Get("Authorization"))
 				s.Empty(sent.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect goes to the same host it has the token",
+			url:  "http://example.com/test",
+			base: answers("/moved"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("http://example.com/moved", got.URL.String())
+				s.Equal("Bearer test-token", got.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect names the same host in capitals it has the token",
+			url:  "http://example.com/test",
+			base: answers("http://EXAMPLE.com/moved"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("http://EXAMPLE.com/moved", got.URL.String())
+				s.Equal("Bearer test-token", got.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect goes to a different host it has no token",
+			url:  "http://example.com/test",
+			base: answers("http://example.net/test"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("http://example.net/test", got.URL.String())
+				s.Empty(got.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect goes to a different port it has no token",
+			url:  "http://example.com/test",
+			base: answers("http://example.com:8443/test"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("http://example.com:8443/test", got.URL.String())
+				s.Empty(got.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect goes from https to http on the same host it has no token",
+			url:  "https://example.com/test",
+			base: answers("http://example.com/moved"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("http://example.com/moved", got.URL.String())
+				s.Empty(got.Header.Get("Authorization"))
+			},
+		},
+		{
+			name: "when a redirect goes from http to https on the same host it has the token",
+			url:  "http://example.com/test",
+			base: answers("https://example.com/moved"),
+			validateFunc: func(_ *http.Request, got *http.Request, resp *http.Response, err error) {
+				s.Require().NoError(err)
+				_ = resp.Body.Close()
+				s.Require().NotNil(got)
+				s.Equal("https://example.com/moved", got.URL.String())
+				s.Equal("Bearer test-token", got.Header.Get("Authorization"))
 			},
 		},
 	}
@@ -88,11 +180,16 @@ func (s *TransportPublicTestSuite) TestRoundTrip() {
 			var got *http.Request
 			base := mocks.NewMockRoundTripper(gomock.NewController(s.T()))
 			tt.base(base, &got)
-			transport := client.ExportNewAuthTransport(base, "Bearer test-token", slog.Default())
-			req, err := http.NewRequest(http.MethodGet, "http://example.com/test", nil)
+			req, err := http.NewRequest(http.MethodGet, tt.url, nil)
 			s.Require().NoError(err)
+			transport := client.ExportNewAuthTransport(
+				base,
+				"Bearer test-token",
+				req.URL,
+				slog.Default(),
+			)
 
-			resp, err := transport.RoundTrip(req)
+			resp, err := (&http.Client{Transport: transport}).Do(req)
 
 			tt.validateFunc(req, got, resp, err)
 		})
