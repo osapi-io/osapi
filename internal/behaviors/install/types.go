@@ -55,32 +55,35 @@ func (c Part) Valid() bool {
 
 // UpdateInput is what osapi install puts on the host.
 type UpdateInput struct {
-	Components        []Part            `json:"components"                    validate:"required,min=1,dive,enum"                                    doc:"The components to install: nats, controller and agent"                                                                                                                                 telemetry:"attr"`
-	Binary            string            `json:"binary"                        validate:"required,startswith=/"                                       doc:"The absolute path of the osapi binary that each unit runs"`
-	Join              secret.Value      `json:"join,omitempty"                validate:"omitempty,no_linebreak"                                      doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
-	Privileged        []string          `json:"privileged,omitempty"          validate:"omitempty,has_install,dive,min=1,max=64"                     doc:"The behaviors of the enabled list of the root broker, with install; the list stays as it is when empty"`
-	Labels            map[string]string `json:"labels,omitempty"              validate:"omitempty,max=5"                                             doc:"The labels of the host in the config of the agent, at most five; the install removes each other label"`
-	Tracing           string            `json:"tracing,omitempty"             validate:"omitempty,max=255,no_linebreak"                              doc:"The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent"`
-	TracingTLS        bool              `json:"tracing_tls,omitempty"         validate:"omitempty"                                                   doc:"Send the traces with TLS: telemetry.tracing.tls.enabled in the config of each component, as tracing"`
-	TracingServerName string            `json:"tracing_server_name,omitempty" validate:"omitempty,max=255,no_linebreak"                              doc:"The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the config of each component, as tracing"`
-	TracingCAFile     string            `json:"tracing_ca_file,omitempty"     validate:"omitempty,startswith=/,max=4096,no_linebreak"                doc:"A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the config of each component, as tracing"`
-	Restart           bool              `json:"restart,omitempty"             validate:"omitempty"                                                   doc:"Restart each component, also when nothing of it changed"`
-	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                                          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
-	Object            string            `json:"object,omitempty"              validate:"omitempty,min=1,max=255,install_object"                      doc:"The object of the new osapi binary, from osapi client file upload, which the install copies to binary first"`
-	SHA256            string            `json:"sha256,omitempty"              validate:"required_with=Object,omitempty,sha256_hex"                   doc:"The SHA-256 of the object, which the install checks as root before the copy; give it with object"`
-	Managed           bool              `json:"managed,omitempty"             validate:"omitempty"                                                   doc:"The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none"`
-	NATSKeys          map[string]string `json:"nats_keys,omitempty"           validate:"omitempty,max=256"                                           doc:"With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text"`
-	ControllerKeys    map[string]string `json:"controller_keys,omitempty"     validate:"omitempty,max=256"                                           doc:"With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text"`
-	AgentKeys         map[string]string `json:"agent_keys,omitempty"          validate:"omitempty,max=256"                                           doc:"With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text"`
-	NATSAuth          secret.Value      `json:"nats_auth,omitempty"           validate:"omitempty,nats_auth_files"                                   doc:"For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content"`
-	VaultKey          secret.Value      `json:"vault_key,omitempty"           validate:"omitempty"                                                   doc:"For a host of the controller with no NATS: the key of the default vault of the controller"`
-	SigningKey        secret.Value      `json:"signing_key,omitempty"         validate:"omitempty"                                                   doc:"For a host of the controller with no NATS: the key that signs and checks each token of the API"`
-	NATSURL           string            `json:"nats_url,omitempty"            validate:"omitempty,url,startswith=nats://|startswith=tls://,max=2048" doc:"For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222"`
-	NATSCA            string            `json:"nats_ca,omitempty"             validate:"omitempty,max=16384"                                         doc:"For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts"`
+	Components        []Part            `json:"components"                    validate:"required,min=1,dive,enum"                     doc:"The components to install: nats, controller and agent"                                                                                                                                 telemetry:"attr"`
+	Binary            string            `json:"binary"                        validate:"required,startswith=/"                        doc:"The absolute path of the osapi binary that each unit runs"`
+	Join              secret.Value      `json:"join,omitempty"                validate:"omitempty,no_linebreak"                       doc:"The NATS join string (nats:// or tls://) of the agent, which its new config gets; refused when the host has the config of the agent, or when it is not a NATS join string"`
+	Privileged        []string          `json:"privileged,omitempty"          validate:"omitempty,has_install,dive,min=1,max=64"      doc:"The behaviors of the enabled list of the root broker, with install; the list stays as it is when empty"`
+	Labels            map[string]string `json:"labels,omitempty"              validate:"omitempty,max=5"                              doc:"The labels of the host in the config of the agent, at most five; the install removes each other label"`
+	Tracing           string            `json:"tracing,omitempty"             validate:"omitempty,max=255,no_linebreak"               doc:"The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent"`
+	TracingTLS        bool              `json:"tracing_tls,omitempty"         validate:"omitempty"                                    doc:"Send the traces with TLS: telemetry.tracing.tls.enabled in the config of each component, as tracing"`
+	TracingServerName string            `json:"tracing_server_name,omitempty" validate:"omitempty,max=255,no_linebreak"               doc:"The name to check the certificate of the collector against: telemetry.tracing.tls.server_name in the config of each component, as tracing"`
+	TracingCAFile     string            `json:"tracing_ca_file,omitempty"     validate:"omitempty,startswith=/,max=4096,no_linebreak" doc:"A PEM certificate on the host to trust for the collector: telemetry.tracing.tls.ca_file in the config of each component, as tracing"`
+	Restart           bool              `json:"restart,omitempty"             validate:"omitempty"                                    doc:"Restart each component, also when nothing of it changed"`
+	URL               string            `json:"url,omitempty"                 validate:"omitempty,http_url"                           doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	Object            string            `json:"object,omitempty"              validate:"omitempty,min=1,max=255,install_object"       doc:"The object of the new osapi binary, from osapi client file upload, which the install copies to binary first"`
+	SHA256            string            `json:"sha256,omitempty"              validate:"required_with=Object,omitempty,sha256_hex"    doc:"The SHA-256 of the object, which the install checks as root before the copy; give it with object"`
+	Managed           bool              `json:"managed,omitempty"             validate:"omitempty"                                    doc:"The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none"`
+	NATSKeys          map[string]string `json:"nats_keys,omitempty"           validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text"`
+	ControllerKeys    map[string]string `json:"controller_keys,omitempty"     validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of the controller, by their names in osapi config, each with its value as text"`
+	AgentKeys         map[string]string `json:"agent_keys,omitempty"          validate:"omitempty,max=256"                            doc:"With managed, the keys of the config of the agent, by their names in osapi config, each with its value as text"`
 	// KeepConfig leaves the config of the agent that the host has as it is,
 	// with its labels and its tracing: the run is for the units. Only a
 	// caller in this process sets it: no request, flag or page has it.
 	KeepConfig bool `json:"-"`
+	// NATSURL is where each host reaches NATS, when NATS and the controller
+	// are on two hosts, such as tls://192.0.2.10:4222. NATSAuth is what the
+	// controller then takes from the host of NATS: a JSON object of each file
+	// of credentials and natsCert, with its content. Only osapi install sets
+	// them, and runs the chain in its own process: no request, flag of the
+	// client or privileged step has them.
+	NATSURL  string       `json:"-"`
+	NATSAuth secret.Value `json:"-"`
 }
 
 // GetInput names the components whose install to read. The plan reads the
@@ -90,6 +93,8 @@ type GetInput struct {
 	Privileged []string `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
 	Restart    bool     `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
 	URL        string   `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
+	// NATSAuth is as UpdateInput has it: only osapi install sets it.
+	NATSAuth secret.Value `json:"-"`
 }
 
 // DeleteInput names the components to remove.

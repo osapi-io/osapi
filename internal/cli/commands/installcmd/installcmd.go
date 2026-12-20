@@ -30,6 +30,12 @@ import (
 	"github.com/osapi-io/osapi/internal/secret"
 )
 
+// The URLs of the examples.
+const (
+	exampleURL  = "https://ops.example.com"
+	exampleNATS = "tls://192.0.2.10:4222"
+)
+
 // Group is the install group's definition. It is flat, so its methods are
 // commands of the root: osapi install and osapi uninstall.
 var Group = command.Register(command.Define(
@@ -48,7 +54,14 @@ var Group = command.Register(command.Define(
 			"--url, NATS listens on each interface on port 4222, so that the agents\n"+
 			"of other hosts join it. With no --url, it listens on loopback. With\n"+
 			"--agent it installs only the agent, with the join string that --join -\n"+
-			"reads from standard input, so ps does not show it. It\n"+
+			"reads from standard input, so ps does not show it. To run NATS and the\n"+
+			"controller on two hosts, run it with --nats on the one, and then with\n"+
+			"--controller on the other, each with the same --nats-url. --nats-auth -\n"+
+			"reads the files that the controller takes from the host of NATS, as one\n"+
+			"JSON object. The install writes them in\n"+
+			"/var/lib/osapi/controller/nats-auth, and the certificate of NATS as\n"+
+			"nats-ca.pem in the key directory of the controller. osapi cluster apply\n"+
+			"runs both for you. The install\n"+
 			"writes the content of the config of NATS and of the controller only\n"+
 			"when the host does not have it. In the config of the agent that the\n"+
 			"host has, it sets the labels of --labels and removes each other label.\n"+
@@ -64,14 +77,45 @@ var Group = command.Register(command.Define(
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
 		Example("--agent --join - --privileged sysctl,hostname").
+		Example("--nats --nats-url tls://192.0.2.10:4222").
+		Example("--controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 "+
+			"--nats-auth -").
 		Example("--url https://ops.example.com --dry-run").
-		Fails("no --url and no --agent", InstallInput{}).
+		Fails("no --url, no --agent and no --nats", InstallInput{}).
 		Fails("a --url that is not of HTTP", InstallInput{URL: "ops.example.com"}).
 		Fails("a --url with --agent", InstallInput{
-			Agent: true, Join: "nats://hub:4222", URL: "https://ops.example.com",
+			Agent: true, Join: "nats://hub:4222", URL: exampleURL,
 		}).
 		Fails("a join string with no --agent", InstallInput{
-			Join: "nats://hub:4222", URL: "https://ops.example.com",
+			Join: "nats://hub:4222", URL: exampleURL,
+		}).
+		Fails("--nats with --controller", InstallInput{
+			NATS: true, Controller: true, URL: exampleURL,
+			NATSURL: exampleNATS, NATSAuth: "{}",
+		}).
+		Fails("--controller with --agent", InstallInput{
+			Agent: true, Controller: true, NATSURL: exampleNATS, NATSAuth: "{}",
+		}).
+		Fails("--nats with no --nats-url", InstallInput{NATS: true}).
+		Fails("a --nats-url with no --nats and no --controller", InstallInput{
+			URL: exampleURL, NATSURL: exampleNATS,
+		}).
+		Fails("a --nats-url that is not a URL", InstallInput{NATS: true, NATSURL: "192.0.2.10"}).
+		Fails("a --nats-url with no TLS", InstallInput{
+			NATS: true, NATSURL: "nats://192.0.2.10:4222",
+		}).
+		Fails("a --nats-url of more than 2048 characters", InstallInput{
+			NATS: true, NATSURL: "tls://192.0.2.10:4222/" + strings.Repeat("a", 2048),
+		}).
+		Fails("--controller with no --nats-auth", InstallInput{
+			Controller: true, URL: exampleURL, NATSURL: exampleNATS,
+		}).
+		Fails("a --nats-auth with no --controller", InstallInput{
+			URL: exampleURL, NATSAuth: "{}",
+		}).
+		Fails("a --nats-auth of more than 65536 characters", InstallInput{
+			Controller: true, URL: exampleURL, NATSURL: exampleNATS,
+			NATSAuth: secret.Value(strings.Repeat("a", 65537)),
 		}).
 		Fails("a join string of more than 8192 characters", InstallInput{
 			Agent: true, Join: secret.Value("tls://" + strings.Repeat("a", 8193)),
@@ -110,7 +154,7 @@ var Group = command.Register(command.Define(
 				"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "f": "6",
 			},
 		}).
-		NoAudit("installs the controller, which writes the audit log, before it runs, as root on its host").
+		Audits(auditCopy).
 		Handle(Install),
 	command.Method[UninstallInput, UninstallOutput]("uninstall").
 		Short("Stop each component of osapi on this host, and remove it").

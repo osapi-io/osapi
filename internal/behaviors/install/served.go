@@ -33,6 +33,7 @@ import (
 	"github.com/osapi-io/osapi/internal/atomicfile"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
+	"github.com/osapi-io/osapi/internal/privileged"
 )
 
 // ErrOlderJob is a job that the agent gets after it ran a newer install with
@@ -57,7 +58,8 @@ func newLinux(
 	return served{h: h}, nil
 }
 
-// Install runs the chain of in in the step install. With an object that the
+// Install runs the chain of in in the step install, or in this process for an
+// input of osapi install that no step takes. With an object that the
 // host does not have as its binary, it first writes the object at Staged, for
 // the step to check and copy as root, and removes it after the step. On a host
 // with a root broker, the agent runs the install, so the step restarts the
@@ -67,6 +69,15 @@ func (p served) Install(
 	ctx context.Context,
 	in UpdateInput,
 ) (Result, error) {
+	// No step takes these, and only osapi install, which is root, sets them.
+	if in.NATSURL != "" || !in.NATSAuth.IsZero() {
+		l, err := p.direct(stepInstall)
+		if err != nil {
+			return Result{}, err
+		}
+
+		return l.Install(ctx, in)
+	}
 	if in.Managed {
 		if err := p.claim(ctx); err != nil {
 			return Result{}, err
@@ -88,6 +99,17 @@ func (p served) Install(
 	si.Later = p.h.Root != nil
 
 	return host.Escalate[Result](ctx, p.h, name, stepInstall, si)
+}
+
+// direct is the chain in this process, on the filesystem that the step s of
+// install gets: it writes only the paths of s, and only it sets an owner.
+func (p served) direct(
+	s string,
+) (*linux, error) {
+	h := p.h
+	h.FS = privileged.Guard(h.FS, Behavior.PrivilegedStep(s).WritePaths)
+
+	return chain(h)
 }
 
 // claim records the job of ctx at SpecJob as the newest one of the Cluster
@@ -176,11 +198,21 @@ func (p served) write(
 	return atomicfile.Write(ctx, p.h.FS, path, content, 0o600)
 }
 
-// Plan runs the plan of in in the read step plan.
+// Plan runs the plan of in in the read step plan, or in this process as
+// Install does.
 func (p served) Plan(
 	ctx context.Context,
 	in GetInput,
 ) (Result, error) {
+	if !in.NATSAuth.IsZero() {
+		l, err := p.direct(stepPlan)
+		if err != nil {
+			return Result{}, err
+		}
+
+		return l.Plan(ctx, in)
+	}
+
 	return host.Escalate[Result](ctx, p.h, name, stepPlan, PlanStepInput{
 		Components: names(in.Components), Privileged: in.Privileged,
 		Restart: in.Restart, URL: in.URL,

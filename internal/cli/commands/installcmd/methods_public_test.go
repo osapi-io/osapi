@@ -23,11 +23,15 @@ package installcmd_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
+	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/audit/audittest"
+	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/behaviors/install/mocks"
@@ -54,6 +58,8 @@ type hostOf struct {
 	providerErr error
 	agentConf   bool
 	joinErr     error
+	// audit writes the entries of the audit log.
+	audit func(ctx context.Context, e audit.Entry) error
 }
 
 // deps are the Deps of f with the provider p, and the join strings that
@@ -76,7 +82,8 @@ func deps(
 		Join: func(context.Context) (string, error) {
 			return "nats://hub:4222?token=t", f.joinErr
 		},
-		UI: func() string { return "https://hub:8080" },
+		UI:    func() string { return "https://hub:8080" },
+		Audit: f.audit,
 	}
 }
 
@@ -91,11 +98,35 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	servers := install.UpdateInput{
 		Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
 	}
+	// remote is the input of a controller with NATS on another host, and copied
+	// what its install gives.
+	remote := installcmd.InstallInput{
+		Controller: true, URL: "https://ops.example.com", NATSURL: "tls://192.0.2.10:4222",
+		NATSAuth: `{"controller.creds":"creds-of-the-controller"}`,
+	}
+	copied := install.Result{Changed: true, Steps: []install.Step{
+		step("controller"),
+		{
+			Behavior: "file", Method: "update", Changed: true, Fingerprint: "0123456789abcdef",
+			Item: "/var/lib/osapi/controller/nats-auth/controller.creds",
+		},
+		{
+			Behavior: "file", Method: "update", Changed: true, Fingerprint: "fedcba9876543210",
+			Item: "/var/lib/osapi/controller/pki/nats-ca.pem",
+		},
+		{
+			Behavior: "file", Method: "update", Fingerprint: "0000000000000000",
+			Item: "/var/lib/osapi/controller/nats-auth/account.pub",
+		},
+	}}
+	var entry audit.Entry
 	tests := []struct {
-		name         string
-		host         hostOf
-		in           installcmd.InstallInput
-		setup        func(p *mocks.MockProvider)
+		name  string
+		host  hostOf
+		in    installcmd.InstallInput
+		setup func(p *mocks.MockProvider)
+		// copies is whether the audit log gets the copy of the files of NATS.
+		copies       bool
 		validateFunc func(installcmd.InstallOutput, error)
 	}{
 		{
@@ -144,6 +175,88 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 
 						return install.Result{}, nil
 					})
+			},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when only NATS installs, it has the URL of NATS, and no agent joins",
+			host: hostOf{joinErr: errBoom},
+			in:   installcmd.InstallInput{NATS: true, NATSURL: "tls://192.0.2.10:4222"},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), install.UpdateInput{
+					Components: []install.Part{install.NATS}, Binary: bin,
+					NATSURL: "tls://192.0.2.10:4222",
+				}).Return(install.Result{Changed: true, Steps: []install.Step{step("nats")}}, nil)
+			},
+			validateFunc: func(out installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal([]install.Step{step("nats")}, out.Steps)
+				s.Empty(out.UI)
+				s.Empty(out.Next)
+			},
+		},
+		{
+			name: "when NATS is on another host, the controller gets its files, the audit log the " +
+				"fingerprints of the new ones, and the agent joins",
+			in:     remote,
+			copies: true,
+			setup: func(p *mocks.MockProvider) {
+				gomock.InOrder(
+					p.EXPECT().Install(gomock.Any(), install.UpdateInput{
+						Components: []install.Part{install.Controller}, Binary: bin,
+						URL: remote.URL, NATSURL: remote.NATSURL, NATSAuth: remote.NATSAuth,
+					}).Return(copied, nil),
+					p.EXPECT().Install(gomock.Any(), install.UpdateInput{
+						Components: []install.Part{install.Agent}, Binary: bin,
+						Join: "nats://hub:4222?token=t",
+					}).Return(install.Result{}, nil),
+				)
+			},
+			validateFunc: func(out installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+				s.Equal("https://hub:8080", out.UI)
+				got := fmt.Sprintf("%+v", entry)
+				s.Contains(got, "tls://192.0.2.10:4222")
+				s.Contains(got, "controller.creds=0123456789abcdef nats-ca.pem=fedcba9876543210")
+				s.NotContains(got, "account.pub")
+				s.NotContains(got, "creds-of-the-controller")
+			},
+		},
+		{
+			name:   "when the install of the controller fails after the copy, the audit log has the copy",
+			in:     remote,
+			copies: true,
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Return(copied, errBoom)
+			},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name: "when no file of NATS changed, the audit log has no entry",
+			in:   remote,
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), gomock.Any()).Times(2).
+					Return(install.Result{Steps: copied.Steps[3:]}, nil)
+			},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
+			name: "when it is a dry run of the controller, it reads the copies of the files of NATS",
+			in: installcmd.InstallInput{
+				Controller: true, DryRun: true, URL: remote.URL, NATSURL: remote.NATSURL,
+				NATSAuth: remote.NATSAuth,
+			},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Plan(gomock.Any(), install.GetInput{
+					Components: []install.Part{install.Controller, install.Agent},
+					URL:        remote.URL, NATSAuth: remote.NATSAuth,
+				}).Return(copied, nil)
 			},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {
 				s.Require().NoError(err)
@@ -285,10 +398,22 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
-			p := mocks.NewMockProvider(gomock.NewController(s.T()))
+			ctrl := gomock.NewController(s.T())
+			p := mocks.NewMockProvider(ctrl)
 			if tc.setup != nil {
 				tc.setup(p)
 			}
+			// A write that no row expects fails it.
+			w := auditmocks.NewMockWriter(ctrl)
+			if tc.copies {
+				w.EXPECT().Write(gomock.Any(), audittest.Action("natsauth.copy")).
+					DoAndReturn(func(_ context.Context, e audit.Entry) error {
+						entry = e
+
+						return nil
+					})
+			}
+			tc.host.audit = w.Write
 			out, err := installcmd.Install(context.Background(), deps(tc.host, p), tc.in)
 			tc.validateFunc(out, err)
 		})

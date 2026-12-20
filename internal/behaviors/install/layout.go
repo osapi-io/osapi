@@ -21,6 +21,7 @@
 package install
 
 import (
+	"cmp"
 	"fmt"
 	"net"
 	neturl "net/url"
@@ -264,8 +265,11 @@ func agentDirs() []dir {
 	}
 }
 
+// joinURLs is the key of where each join string says that NATS is.
+const joinURLs = "controller.join.urls"
+
 // natsConfig is the config of NATS: the directories of its store and of
-// its keys, and with url, the URL that an agent reaches it at and a listener
+// its keys, and with url, the URL that each host reaches it at and a listener
 // on each interface, so that an agent of another host joins it. With no
 // url, it listens on loopback only, the default. Each other key has its
 // default.
@@ -274,8 +278,8 @@ func natsConfig(
 	t tracing,
 ) fileItem {
 	server := map[string]any{"store_dir": NATSStoreDir, cfgKeyDir: NATSKeyDir}
-	if u := natsURL(url, nil); u != "" {
-		server["url"] = u
+	if url != "" {
+		server["url"] = url
 		server["host"] = "0.0.0.0"
 	}
 
@@ -307,6 +311,12 @@ func natsURL(
 	}
 
 	return "tls://" + net.JoinHostPort(u.Hostname(), fmt.Sprint(port))
+}
+
+// natsURL is where each host reaches NATS: NATSURL, or the host of URL on the
+// port of NATS.
+func (in UpdateInput) natsURL() string {
+	return cmp.Or(in.NATSURL, natsURL(in.URL, nil))
 }
 
 // controllerConfig is the config of the controller: its key directory, the

@@ -24,7 +24,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
 
+	"github.com/osapi-io/osapi/internal/audit"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/secret"
@@ -38,6 +42,10 @@ var ErrNotRoot = errors.New("run osapi install and osapi uninstall as root")
 // config of the controller that the install wrote.
 const adminToken = "sudo osapi controller token generate -f " + install.ControllerConfig +
 	" --subject admin --roles admin"
+
+// auditCopy is the action of the entry of a new copy of the files that the
+// controller takes from the host of NATS.
+const auditCopy = "natsauth.copy"
 
 // everything is each component, in the order that the install makes them.
 var everything = []install.Part{install.NATS, install.Controller, install.Agent}
@@ -54,14 +62,19 @@ func Install(
 		return InstallOutput{}, err
 	}
 	components := everything
-	if in.Agent {
+	switch {
+	case in.Agent:
 		components = []install.Part{install.Agent}
+	case in.NATS:
+		components = []install.Part{install.NATS}
+	case in.Controller:
+		components = []install.Part{install.Controller, install.Agent}
 	}
 	if in.DryRun {
 		r, err := behavior.Call(ctx, install.Behavior, install.Get, p,
 			install.GetInput{
 				Components: components, Privileged: in.Privileged,
-				Restart: in.Restart, URL: in.URL,
+				Restart: in.Restart, URL: in.URL, NATSAuth: in.NATSAuth,
 			})
 
 		return output(r, nil), err
@@ -80,12 +93,18 @@ func Install(
 		return output(r, nil), err
 	}
 	servers, err := behavior.Call(ctx, install.Behavior, install.Update, p, install.UpdateInput{
-		Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
-		Restart: in.Restart, URL: in.URL,
+		Components: slices.DeleteFunc(slices.Clone(components), func(c install.Part) bool {
+			return c == install.Agent
+		}),
+		Binary: bin, Restart: in.Restart, URL: in.URL, NATSURL: in.NATSURL, NATSAuth: in.NATSAuth,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 	})
-	if err != nil {
+	// Also after an error: the files are on the host.
+	if copied := fingerprints(servers.Steps); copied != "" {
+		audit.RecordLocal(ctx, d.Audit, auditCopy, in.NATSURL, copied)
+	}
+	if err != nil || in.NATS {
 		return output(servers, nil), err
 	}
 	// The agent of this host joins its controller. A host that has the
@@ -105,6 +124,21 @@ func Install(
 	out.UI, out.Next = d.UI(), adminToken
 
 	return out, nil
+}
+
+// fingerprints are the files of a secret that steps changed, each with the
+// fingerprint of its content.
+func fingerprints(
+	steps []install.Step,
+) string {
+	var out []string
+	for _, s := range steps {
+		if s.Changed && s.Fingerprint != "" {
+			out = append(out, filepath.Base(s.Item)+"="+s.Fingerprint)
+		}
+	}
+
+	return strings.Join(out, " ")
 }
 
 // Uninstall stops each component on this host and removes it, and with

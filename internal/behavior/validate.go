@@ -610,7 +610,8 @@ func ValidateBehavior(
 						"input field %s is secret and the key of the method; the key goes in the URL, which logs keep",
 						jsontag.Name(f),
 					)
-				case m.Verb == types.VerbRead:
+				// A field with no name in JSON is not in the request.
+				case m.Verb == types.VerbRead && jsontag.Name(f) != "":
 					add(
 						m.Name,
 						RuleSecret,

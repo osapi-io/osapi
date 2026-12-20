@@ -28,6 +28,23 @@ controller uses from `/var/lib/osapi/nats/pki/nats-auth` into
 `controller.pub`, the key of the controller, into the key directory of NATS.
 Install each other agent with a join string ([join.md](join.md)).
 
+NATS and the controller can run on two hosts. `osapi cluster apply` then runs
+these two commands. Each host must reach port 4222 of NATS:
+
+```sh
+sudo osapi install --nats --nats-url tls://192.0.2.10:4222 --json
+sudo osapi install --controller --url https://ops.example.com \
+  --nats-url tls://192.0.2.10:4222 --nats-auth - --json < nats-files.json
+```
+
+`--nats-auth -` reads one JSON object from standard input, with the content of
+each file that the controller takes from the host of NATS, by its name. The
+names are those of the files in `/var/lib/osapi/controller/nats-auth` of a host
+with both, and `nats.crt`, the certificate of NATS. Leave `nats.crt` out when
+NATS has a certificate that the system of the controller trusts. The audit log
+gets `natsauth.copy`, with the fingerprint of each file that changed, and no
+content.
+
 `osapi cluster apply` installs each host of a cluster file from your computer,
 over SSH. The key of each host must be in `~/.ssh/known_hosts`, and the user of
 the file needs sudo with no password. It runs `osapi install --url` on the host

@@ -103,10 +103,6 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Validator("sha256_hex", pattern.New(sumPattern).MatchString,
 		func(t rule.Target) { t.Pattern(sumPattern) },
 		"is not a SHA-256: 64 digits and lowercase letters from a to f"),
-	// The error shows a secret as [redacted].
-	behavior.Validator("nats_auth_files", natsAuthFiles,
-		rule.Describe("It is a JSON object of the files of nats-auth, with "+controllerCreds+"."),
-		"is not a JSON object of the files of nats-auth, with "+controllerCreds),
 	behavior.Read("get", Get).
 		Describe("Show what the install would change").
 		Explain("Reads each item that update makes for the components: the groups, the "+
@@ -188,22 +184,28 @@ var Behavior = behavior.Register(behavior.Define(
 			"with the behaviors that it requires: group create, user create, directory update, "+
 			"file update, service create or update, service enable and start, and for the agent "+
 			"sysctl create for the range of ping. It waits for NATS to make its certificate "+
-			"and its credentials, and copies the credentials that the controller uses. It "+
+			"and its credentials, starts NATS again when its binary is new, and copies the "+
+			"credentials that the controller uses. The request takes no credential of NATS. It "+
 			"waits for the controller to make its key, and copies its public key, "+
 			"controller.pub, to the key directory of NATS on the same host. It "+
 			"writes the config of NATS and of the controller only when the host does not have "+
 			"it. In the config of the agent that the host has, it sets the labels, removes "+
 			"each other label, and keeps each other key, such as the join string. With "+
 			"managed, for a host of the Cluster spec, it writes the config of each component "+
-			"from the NATS settings that its file has and the keys of the input. Thus an "+
-			"edit of the file goes away, and an edit goes in the spec. It refuses a config that breaks a "+
+			"from the keys of the input. It keeps the NATS settings that its file has, and "+
+			"each key that can cut the host from the cluster, such as a port, a key directory or "+
+			"a certificate of NATS: the input cannot have such a key. Each other edit of the file "+
+			"goes away, and goes in the spec. With NATS and the controller on two hosts, only "+
+			"osapi cluster apply writes the first config, so it refuses a host with none. It "+
+			"refuses a config that breaks a "+
 			"rule of osapi config validate, and the host keeps its file. It "+
 			"refuses a join string when the host has the config of the agent. It refuses a "+
 			"join string that is not a NATS join string (nats:// or tls://), and a config of "+
 			"the agent with no NATS join string and no NATS of its own: an osapi:// join gives "+
 			"the agent no NATS settings, and such an agent cannot read the certificate and the "+
 			"credentials of the NATS server of the host. It restarts a "+
-			"service whose unit or config changed, each one when the binary changed, and "+
+			"service whose unit or config changed, the controller when its credentials changed, "+
+			"each one when the binary changed, and "+
 			"each one with restart. It runs the chain as root, in the privileged step "+
 			"install of the root broker, which is root equivalent: a host runs it only "+
 			"when its admin ran sudo osapi agent privileged enable --name install. Thus a list of "+
@@ -338,24 +340,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("Over 256 keys of the agent", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi", Managed: true,
 			AgentKeys: manyKeys(),
-		}, "max").
-		Fails("Credentials of NATS that are not a JSON object of the files", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", NATSAuth: "creds",
-		}, "nats_auth_files").
-		Fails("A NATS URL that is not a URL", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi", NATSURL: "nats",
-		}, "url").
-		Fails("A NATS URL that is not nats:// or tls://", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
-			NATSURL: "https://nats.example.com",
-		}, "startswith").
-		Fails("A NATS URL over 2048 characters", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
-			NATSURL: "tls://nats.example.com/" + strings.Repeat("a", 2048),
-		}, "max").
-		Fails("A certificate of NATS over 16 KiB", UpdateInput{
-			Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
-			NATSCA: strings.Repeat("a", 16385),
 		}, "max").
 		Fails("An object name over 255 characters", UpdateInput{
 			Components: []Part{Agent}, Binary: "/usr/local/bin/osapi",

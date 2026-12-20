@@ -26,18 +26,22 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
+	"github.com/avfs/avfs/vfs/osfs"
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behavior/host"
 	"github.com/osapi-io/osapi/internal/behavior/host/mocks"
+	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/provider/localstate"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -52,6 +56,7 @@ func TestStepsTestSuite(t *testing.T) {
 
 func (s *StepsTestSuite) TearDownSubTest() {
 	localHost = defaultLocalHost
+	executable = os.Executable
 }
 
 func (s *StepsTestSuite) TestNeeds() {
@@ -178,18 +183,16 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				TracingTLS: true, TracingServerName: "collector.example.com",
 				TracingCAFile: "/etc/osapi/collector.pem", KeepConfig: true,
 			},
+			record: map[string]string{"join": "(secret, 35 bytes)"},
 		},
 		{
-			name: "when the input is managed with secrets, the step gets each, and each label " +
-				"and key as key=value",
+			name: "when the input is managed, the step gets each label and each key as key=value",
 			in: UpdateInput{
 				Components: []Part{Controller, Agent}, Binary: "/usr/local/bin/osapi",
 				Labels: map[string]string{"rack": "r1", "group": "web"}, Managed: true,
 				NATSKeys:       map[string]string{"nats.server.port": "4222"},
 				ControllerKeys: map[string]string{"controller.api.url": "https://x?a=b"},
 				AgentKeys:      map[string]string{"agent.max_jobs": "8"},
-				NATSAuth:       `{"controller.creds":"c"}`, VaultKey: "v", SigningKey: "k",
-				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
 			},
 			want: UpdateStepInput{
 				Components: []string{"controller", "agent"}, Binary: "/usr/local/bin/osapi",
@@ -197,13 +200,6 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				NATSKeys:       []string{"nats.server.port=4222"},
 				ControllerKeys: []string{"controller.api.url=https://x?a=b"},
 				AgentKeys:      []string{"agent.max_jobs=8"},
-				NATSAuth:       `{"controller.creds":"c"}`, VaultKey: "v", SigningKey: "k",
-				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
-			},
-			record: map[string]string{
-				"nats_auth":   "(secret, 24 bytes)",
-				"vault_key":   "(secret, 1 bytes)",
-				"signing_key": "(secret, 1 bytes)",
 			},
 		},
 		{
@@ -390,6 +386,50 @@ func (s *StepsTestSuite) TestEscalate() {
 	}
 }
 
+// linkedBinary is a filesystem whose binary of osapi is a link to a file.
+func (s *StepsTestSuite) linkedBinary() avfs.VFS {
+	fs := memfs.New()
+	s.Require().NoError(fs.MkdirAll("/usr/local/bin", 0o755))
+	s.Require().NoError(fs.WriteFile("/srv", []byte("osapi 1.1.0"), 0o755))
+	s.Require().NoError(fs.Symlink("/srv", "/usr/local/bin/osapi"))
+
+	return fs
+}
+
+func (s *StepsTestSuite) TestServedDirect() {
+	tests := []struct {
+		name string
+		step string
+		// want is the error of a new owner for a file of the host.
+		want error
+	}{
+		{name: "when the step is install, it sets the owner", step: stepInstall},
+		{
+			name: "when the step is plan, it writes nothing", step: stepPlan,
+			want: privileged.ErrNotDeclared,
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			// The guard follows no link, and the temporary directory of macOS
+			// is under one.
+			dir, err := filepath.EvalSymlinks(s.T().TempDir())
+			s.Require().NoError(err)
+			file := filepath.Join(dir, "a")
+			s.Require().NoError(os.WriteFile(file, nil, 0o600))
+			// The filesystem of LocalHost refuses each owner without the guard.
+			fs := osfs.NewWithNoIdm()
+			l, err := served{h: host.Host{
+				FS: fs, Platform: behavior.PlatformLinux, Logger: slog.Default(),
+				FileState: localstate.New(fs, dir),
+			}}.direct(tc.step)
+			s.Require().NoError(err)
+			s.ErrorIs(l.fs.Chown(file, os.Getuid(), os.Getgid()), tc.want)
+		})
+	}
+}
+
 func (s *StepsTestSuite) TestServedInstall() {
 	errBoom := errors.New("boom")
 	in := UpdateInput{
@@ -426,9 +466,49 @@ func (s *StepsTestSuite) TestServedInstall() {
 		fs      func() avfs.VFS
 		in      UpdateInput
 		// stepErr is what the broker gives back for a step that failed.
-		stepErr      error
+		stepErr error
+		// platform is the platform of the host, for a chain in this process.
+		platform     behavior.PlatformName
 		validateFunc func(got *UpdateStepInput, fs avfs.VFS, err error)
 	}{
+		{
+			name: "when osapi install has the files of NATS, the chain runs in this process, and " +
+				"no step gets them",
+			platform: behavior.PlatformLinux,
+			in: UpdateInput{
+				Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorContains(err, "read the binary")
+				s.Nil(got)
+			},
+		},
+		{
+			name:     "when the binary is a link, the chain in this process refuses it",
+			platform: behavior.PlatformLinux,
+			fs:       s.linkedBinary,
+			in: UpdateInput{
+				Components: []Part{Controller}, Binary: "/usr/local/bin/osapi",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, privileged.ErrLink)
+				s.Nil(got)
+			},
+		},
+		{
+			name:     "when the chain does not build for the URL of NATS, it is the error",
+			platform: "darwin",
+			in: UpdateInput{
+				Components: []Part{NATS}, Binary: "/usr/local/bin/osapi",
+				NATSURL: "tls://192.0.2.10:4222",
+			},
+			validateFunc: func(got *UpdateStepInput, _ avfs.VFS, err error) {
+				s.ErrorIs(err, behavior.ErrUnsupported)
+				s.Nil(got)
+			},
+		},
 		{
 			name: "when the request names an object, the step gets its SHA-256 and the agent " +
 				"removes it after the step",
@@ -666,7 +746,9 @@ func (s *StepsTestSuite) TestServedInstall() {
 				})
 			h := host.Host{
 				FS: fs, Escalator: esc, Root: mocks.NewMockRoot(ctrl),
-				Now: func() time.Time { return now },
+				Now:      func() time.Time { return now },
+				Platform: tc.platform, Logger: slog.Default(),
+				FileState: localstate.New(fs, localstate.DefaultDir),
 			}
 			if tc.objects != nil {
 				h.Objects = tc.objects(ctrl)
@@ -674,6 +756,69 @@ func (s *StepsTestSuite) TestServedInstall() {
 			ctx := behavior.WithJob(context.Background(), "job-1", "", tc.created)
 			_, err := served{h: h}.Install(ctx, tc.in)
 			tc.validateFunc(got, fs, err)
+		})
+	}
+}
+
+func (s *StepsTestSuite) TestServedPlan() {
+	tests := []struct {
+		name     string
+		platform behavior.PlatformName
+		in       GetInput
+		// steps is how many steps the escalator gets.
+		steps        int
+		fs           func() avfs.VFS
+		validateFunc func(err error)
+	}{
+		{
+			name:         "when the request has no files of NATS, the step plans",
+			platform:     behavior.PlatformLinux,
+			in:           GetInput{Components: []Part{Agent}},
+			steps:        1,
+			validateFunc: func(err error) { s.NoError(err) },
+		},
+		{
+			name:     "when osapi install has the files of NATS, it plans in this process",
+			platform: behavior.PlatformLinux,
+			in: GetInput{
+				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(err error) { s.ErrorContains(err, "read the binary") },
+		},
+		{
+			name:     "when the binary is a link, the plan in this process refuses it",
+			platform: behavior.PlatformLinux,
+			fs:       s.linkedBinary,
+			in: GetInput{
+				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(err error) { s.ErrorIs(err, privileged.ErrLink) },
+		},
+		{
+			name:     "when the chain does not build, it is the error",
+			platform: "darwin",
+			in: GetInput{
+				Components: []Part{Controller}, NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(err error) { s.ErrorIs(err, behavior.ErrUnsupported) },
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			executable = func() (string, error) { return "/usr/local/bin/osapi", nil }
+			esc := mocks.NewMockEscalator(gomock.NewController(s.T()))
+			esc.EXPECT().Escalate(gomock.Any(), name, stepPlan, gomock.Any()).Times(tc.steps).
+				Return([]byte(`{"changed":true,"steps":[]}`), nil)
+			fs := avfs.VFS(memfs.New())
+			if tc.fs != nil {
+				fs = tc.fs()
+			}
+			_, err := served{h: host.Host{
+				FS: fs, Escalator: esc, Platform: tc.platform, Logger: slog.Default(),
+				FileState: localstate.New(fs, localstate.DefaultDir),
+			}}.Plan(context.Background(), tc.in)
+			tc.validateFunc(err)
 		})
 	}
 }

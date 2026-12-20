@@ -53,8 +53,13 @@ Do these steps on the host of NATS and the controller.
    keys. Keep a copy of `operator.nk` and `account.nk` offline: they sign the
    accounts.
 
-   To make the credentials yourself, such as for a controller on another host,
-   run `osapi nats auth operator create --out /etc/osapi/nats` and merge its
+   To run the controller on another host, run `osapi install --nats` on the host
+   of NATS, and then `osapi install --controller` on the host of the controller
+   ([osapi install](../usage/cli/install.md)). `--nats-auth -` gives it the
+   credentials.
+
+   To make the credentials yourself, run
+   `osapi nats auth operator create --out /etc/osapi/nats` and merge its
    `osapi-nats.yaml` into `/etc/osapi/nats.yaml` and
    `/etc/osapi/controller.yaml`. A server with `nats.server.auth.resolver_file`
    uses those, and makes nothing.

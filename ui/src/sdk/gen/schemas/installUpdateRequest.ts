@@ -43,24 +43,11 @@ export interface InstallUpdateRequest {
   labels?: InstallUpdateRequestLabels;
   /** The host is a host of the Cluster spec: the install writes the config of each component from the NATS settings of its file and the keys of the input, not only when the host has none */
   managed?: boolean;
-  /** For a host of the controller with no NATS: the credentials of NATS that the controller uses, as a JSON object of each file of nats-auth and its content. It is a JSON object of the files of nats-auth, with controller.creds. A secret: a reference, secret://<vault>/<key>, or the value. */
-  nats_auth?: string;
-  /**
-     * For a host of the controller with no NATS: the PEM certificate of NATS that the controller trusts
-     * @maxLength 16384
-     */
-  nats_ca?: string;
   /**
      * With managed, the keys of the config of NATS, by their names in osapi config, each with its value as text
      * @maximum 256
      */
   nats_keys?: InstallUpdateRequestNatsKeys;
-  /**
-     * For a host of the controller with no NATS: where the controller reaches NATS, such as tls://nats.example.com:4222
-     * @maxLength 2048
-     * @pattern ^nats://\|startswith=tls://
-     */
-  nats_url?: string;
   /**
      * The object of the new osapi binary, from osapi client file upload, which the install copies to binary first. It is an osapi binary for Linux and for the CPU of each host of the target.
      * @minLength 1
@@ -80,8 +67,6 @@ export interface InstallUpdateRequest {
      * @pattern ^[0-9a-f]{64}$
      */
   sha256?: string;
-  /** For a host of the controller with no NATS: the key that signs and checks each token of the API. A secret: a reference, secret://<vault>/<key>, or the value. */
-  signing_key?: string;
   /**
      * The OTLP endpoint, host:port, that each component sends its traces to, in the new config of NATS and of the controller and in the config of the agent
      * @maxLength 255
@@ -104,6 +89,4 @@ export interface InstallUpdateRequest {
   tracing_tls?: boolean;
   /** Where a person reaches the API and the UI of the controller, in the new config of the controller */
   url?: string;
-  /** For a host of the controller with no NATS: the key of the default vault of the controller. A secret: a reference, secret://<vault>/<key>, or the value. */
-  vault_key?: string;
 }

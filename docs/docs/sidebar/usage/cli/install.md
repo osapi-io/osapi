@@ -11,17 +11,23 @@ its API and its UI. An https URL turns on TLS, with a certificate that names its
 host. With --url, NATS listens on each interface on port 4222, so that the
 agents of other hosts join it. With no --url, it listens on loopback. With
 --agent it installs only the agent, with the join string that --join - reads
-from standard input, so ps does not show it. It writes the content of the config
-of NATS and of the controller only when the host does not have it. In the config
-of the agent that the host has, it sets the labels of --labels and removes each
-other label. It sets the owner and the mode of each config on each run. A second
-run changes only what drifted, and restarts a component only when its unit, its
-config or this binary changed. To upgrade, replace the binary and run it again.
---tracing is the OTLP endpoint, host:port, that NATS, the controller and the
-agent send their traces to, and --tracing-tls, --tracing-server-name and
---tracing-ca-file are the TLS of that connection, as telemetry.tracing.tls of
-the config of each component has them. --dry-run prints each step that it would
-change, and changes nothing.
+from standard input, so ps does not show it. To run NATS and the controller on
+two hosts, run it with --nats on the one, and then with --controller on the
+other, each with the same --nats-url. --nats-auth - reads the files that the
+controller takes from the host of NATS, as one JSON object. The install writes
+them in /var/lib/osapi/controller/nats-auth, and the certificate of NATS as
+nats-ca.pem in the key directory of the controller. osapi cluster apply runs
+both for you. The install writes the content of the config of NATS and of the
+controller only when the host does not have it. In the config of the agent that
+the host has, it sets the labels of --labels and removes each other label. It
+sets the owner and the mode of each config on each run. A second run changes
+only what drifted, and restarts a component only when its unit, its config or
+this binary changed. To upgrade, replace the binary and run it again. --tracing
+is the OTLP endpoint, host:port, that NATS, the controller and the agent send
+their traces to, and --tracing-tls, --tracing-server-name and --tracing-ca-file
+are the TLS of that connection, as telemetry.tracing.tls of the config of each
+component has them. --dry-run prints each step that it would change, and changes
+nothing.
 
 ```bash
 osapi install [flags]
@@ -32,6 +38,8 @@ osapi install [flags]
 ```bash
 osapi install --url https://ops.example.com
 osapi install --agent --join - --privileged sysctl,hostname
+osapi install --nats --nats-url tls://192.0.2.10:4222
+osapi install --controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 --nats-auth -
 osapi install --url https://ops.example.com --dry-run
 ```
 
@@ -101,19 +109,23 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag                    | Description                                                                                                                                                                                                                                                                    | Default |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `--agent`               | Install only the agent, which joins the controller of --join                                                                                                                                                                                                                   |         |
-| `--dry-run`             | Print each step that the install would change, and change nothing                                                                                                                                                                                                              |         |
-| `--join`                | The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
-| `--labels`              | Labels of the host, as key=value, at most five, beside the labels of the join token                                                                                                                                                                                            |         |
-| `--privileged`          | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                                                                                          |         |
-| `--restart`             | Restart each component, also when nothing changed                                                                                                                                                                                                                              |         |
-| `--tracing`             | The OTLP endpoint, host:port, that NATS, the controller and the agent send their traces to, such as collector.example.com:4317. The install writes it in a new config of NATS and of the controller, and sets it in the config of the agent, also one that the host has        |         |
-| `--tracing-ca-file`     | A PEM certificate on this host to trust for the collector, besides the roots of the system: telemetry.tracing.tls.ca_file                                                                                                                                                      |         |
-| `--tracing-server-name` | The name to check the certificate of the collector against, when it is not the host of --tracing: telemetry.tracing.tls.server_name                                                                                                                                            |         |
-| `--tracing-tls`         | Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of each component                                                                                                                                                                                     |         |
-| `--url`                 | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent                                                                                                                                                           |         |
+| Flag                    | Description                                                                                                                                                                                                                                                                                                                                                                               | Default |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--agent`               | Install only the agent, which joins the controller of --join                                                                                                                                                                                                                                                                                                                              |         |
+| `--controller`          | Install only the controller and the agent of its host, with NATS on another host                                                                                                                                                                                                                                                                                                          |         |
+| `--dry-run`             | Print each step that the install would change, and change nothing                                                                                                                                                                                                                                                                                                                         |         |
+| `--join`                | The NATS join string (nats:// or tls://) that osapi controller join token create printed, with --agent. The install refuses an osapi:// join string. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input)                                                                                                            |         |
+| `--labels`              | Labels of the host, as key=value, at most five, beside the labels of the join token                                                                                                                                                                                                                                                                                                       |         |
+| `--nats`                | Install only NATS, for a controller on another host                                                                                                                                                                                                                                                                                                                                       |         |
+| `--nats-auth`           | The files that the controller takes from the host of NATS, with --controller: a JSON object of each file name and its content. The names are controller.creds and the other files of nats-auth that the controller uses, and nats.crt, the certificate of NATS. Give - to read it from standard input (a secret: secret://&lt;vault&gt;/&lt;key&gt;, or - to read it from standard input) |         |
+| `--nats-url`            | Where each host reaches NATS, with --nats or --controller: the address of the host of NATS, such as tls://192.0.2.10:4222                                                                                                                                                                                                                                                                 |         |
+| `--privileged`          | The behaviors that the root broker runs work for, as osapi agent privileged enable does. Empty keeps the enabled list                                                                                                                                                                                                                                                                     |         |
+| `--restart`             | Restart each component, also when nothing changed                                                                                                                                                                                                                                                                                                                                         |         |
+| `--tracing`             | The OTLP endpoint, host:port, that NATS, the controller and the agent send their traces to, such as collector.example.com:4317. The install writes it in a new config of NATS and of the controller, and sets it in the config of the agent, also one that the host has                                                                                                                   |         |
+| `--tracing-ca-file`     | A PEM certificate on this host to trust for the collector, besides the roots of the system: telemetry.tracing.tls.ca_file                                                                                                                                                                                                                                                                 |         |
+| `--tracing-server-name` | The name to check the certificate of the collector against, when it is not the host of --tracing: telemetry.tracing.tls.server_name                                                                                                                                                                                                                                                       |         |
+| `--tracing-tls`         | Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of each component                                                                                                                                                                                                                                                                                                |         |
+| `--url`                 | Where a person reaches the controller, such as https://ops.example.com: its API and its UI. Required without --agent and --nats                                                                                                                                                                                                                                                           |         |
 
 ## Global flags
 

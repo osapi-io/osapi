@@ -26,6 +26,7 @@ import (
 	"debug/buildinfo"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +42,9 @@ import (
 	"github.com/avfs/avfs"
 	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/behavior"
@@ -63,7 +67,6 @@ import (
 	"github.com/osapi-io/osapi/internal/natsauth"
 	"github.com/osapi-io/osapi/internal/privileged"
 	"github.com/osapi-io/osapi/internal/secret"
-	"github.com/osapi-io/osapi/internal/validation"
 )
 
 const (
@@ -87,6 +90,12 @@ const (
 	natsCopy = "/var/lib/osapi/controller/nats-auth/controller.creds"
 	// natsSeedCopy is the copy of a key of NATS, which a new signature keeps.
 	natsSeedCopy = "/var/lib/osapi/controller/nats-auth/agent-signing.nk"
+	// natsCA is the certificate of a NATS on another host, which the
+	// controller trusts.
+	natsCA = "/var/lib/osapi/controller/pki/nats-ca.pem"
+	// natsFiles are the files that the controller takes from that host.
+	natsFiles = secret.Value(`{"controller.creds":"creds-of-the-controller",` +
+		`"agent-signing.nk":"seed-of-the-agents","nats.crt":"PEM of NATS"}`)
 	// binSum is the content of install.BinarySum after an install of each
 	// component with the binary of the tests, whose content is "osapi".
 	binSum = "nats 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\ncontroller 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\nagent 9e6548b7728b1edb222d88dc4ecc189749e6fa73752949ccc9c0846f365245dc\n"
@@ -111,7 +120,7 @@ var accounts = []string{"root", "osapi", "osapi-nats", "osapi-controller", "osap
 // calls that fail.
 type host struct {
 	// changed is what each write answers, by its name, such as
-	// "group.create".
+	// "group.create", or for a file by its name and its path.
 	changed map[string]bool
 	// fail is the error of each call, by its name, or by its name and its
 	// item, such as "group.create:osapi-admin".
@@ -181,9 +190,6 @@ type (
 		// next, when set, is a second call on the same host, as osapi
 		// install makes for the agent; validateFunc gets the second.
 		next *install.UpdateInput
-		// direct calls the provider with no check of the rules of the input, as
-		// the step of root does.
-		direct bool
 		// policy, when set, replaces the SELinux module of osapi.
 		policy func() (string, error)
 		// specsErr, when set, is the error of the collectors of the binary.
@@ -342,7 +348,10 @@ func (s *LinuxPublicTestSuite) provider(
 				h.deployed[in.Path+"#owner"] = in.Owner + ":" + in.Group + " " + in.Mode
 			}
 
-			return file.UpdateResult{Path: in.Path, Changed: h.changed["file.deploy"]}, nil
+			return file.UpdateResult{
+				Path:    in.Path,
+				Changed: h.changed["file.deploy"] || h.changed["file.deploy:"+in.Path],
+			}, nil
 		})
 	files.EXPECT().Undeploy(gomock.Any(), gomock.Any()).AnyTimes().
 		DoAndReturn(func(_ context.Context, path string) (bool, error) {
@@ -525,6 +534,9 @@ func (s *LinuxPublicTestSuite) has(
 // natsAuthDirFile makes nats-auth a file, so a read of a file in it fails.
 const natsAuthDirFile = "/var/lib/osapi/nats/pki/nats-auth"
 
+// natsCopyDirFile does the same for the copy of the controller.
+const natsCopyDirFile = "/var/lib/osapi/controller/nats-auth"
+
 // controllerKey is the public key that the controller makes at its first
 // start, and natsKey its copy for NATS.
 const (
@@ -578,6 +590,7 @@ func (s *LinuxPublicTestSuite) SetupSubTest() {
 func (s *LinuxPublicTestSuite) TestInstall() {
 	all := []install.Part{install.NATS, install.Controller, install.Agent}
 	agent := []install.Part{install.Agent}
+	controller := []install.Part{install.Controller}
 	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
 	traced := map[string]string{}
@@ -1284,6 +1297,16 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the copy of the credentials of NATS cannot be read, it is an error",
+			host: host{files: map[string]string{natsCopyDirFile: ""}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.Controller}, Binary: bin,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read the credentials of NATS")
+			},
+		},
+		{
 			name: "when the host has the config of the agent, a join string is refused",
 			host: host{files: withConfig},
 			in: install.UpdateInput{
@@ -1413,7 +1436,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				"settings of the new config",
 			host: host{files: natsReady, ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin, Managed: true,
+				Components: []install.Part{install.NATS, install.Controller}, Binary: bin,
+				Managed: true,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
@@ -1585,173 +1609,235 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when a host of the controller has no NATS, it writes the secrets of the input " +
-				"with their fingerprints only, and connects the controller to the NATS of the URL",
+			name: "when NATS is on another host, the controller gets its files with their " +
+				"fingerprints only, and connects to the URL of NATS",
 			host: host{ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
-				NATSAuth: secret.Value(`{"controller.creds":"creds-of-the-controller",` +
-					`"agent-signing.nk":"seed-of-the-agents"}`),
-				VaultKey:   "key-of-the-vault",
-				SigningKey: "key-of-the-tokens",
-				NATSURL:    "tls://nats.example.com:4222",
-				NATSCA:     "PEM of NATS",
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://192.0.2.10:4222", NATSAuth: natsFiles,
 			},
 			validateFunc: func(r install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
-				creds := "/var/lib/osapi/controller/nats-auth/controller.creds"
-				s.Equal("creds-of-the-controller", deployed[creds])
-				s.Equal("osapi-controller:osapi-admin 0640", deployed[creds+"#owner"])
-				s.Equal("seed-of-the-agents",
-					deployed["/var/lib/osapi/controller/nats-auth/agent-signing.nk"])
-				s.Equal("key-of-the-vault", deployed[config.DefaultVaultKeyFile])
-				s.Equal("key-of-the-tokens", deployed["/var/lib/osapi/controller/pki/signing.key"])
-				s.Equal("PEM of NATS", deployed["/var/lib/osapi/controller/pki/nats-ca.pem"])
+				s.Equal("creds-of-the-controller", deployed[natsCopy])
+				s.Equal("osapi-controller:osapi-admin 0640", deployed[natsCopy+"#owner"])
+				s.Equal("seed-of-the-agents", deployed[natsSeedCopy])
+				s.Equal("PEM of NATS", deployed[natsCA])
+				s.Equal("osapi-controller:osapi-controller 0644", deployed[natsCA+"#owner"])
 				got := deployed[install.ControllerConfig]
-				s.Contains(got, "        urls:\n            - tls://nats.example.com:4222\n")
-				s.Contains(got, "            ca_file: /var/lib/osapi/controller/pki/nats-ca.pem\n"+
-					"            enabled: true\n")
-				s.Contains(got, "creds_file: /var/lib/osapi/controller/nats-auth/controller.creds")
-				sum := sha256.Sum256([]byte("creds-of-the-controller"))
-				var fingerprints []string
+				s.Contains(got, "        url: https://ops.example.com\n")
+				s.Contains(got, "    nats:\n        auth:\n            creds_file: "+natsCopy+"\n"+
+					"            type: creds\n"+
+					"        tls:\n            ca_file: "+natsCA+"\n            enabled: true\n"+
+					"        urls:\n            - tls://192.0.2.10:4222\n")
+				s.Contains(got, "        signing_key_file: "+natsSeedCopy+"\n"+
+					"        urls:\n            - tls://192.0.2.10:4222\n")
+				fingerprints := map[string]string{}
 				for _, st := range r.Steps {
-					s.NotContains(st.Item, "creds-of-the-controller")
-					if st.Item == creds {
-						fingerprints = append(fingerprints, st.Fingerprint)
+					if st.Fingerprint != "" {
+						fingerprints[st.Item] = st.Fingerprint
 					}
 				}
-				s.Equal([]string{hex.EncodeToString(sum[:])[:16]}, fingerprints)
+				s.Equal(map[string]string{
+					natsCopy:     sumOf("creds-of-the-controller")[:16],
+					natsSeedCopy: sumOf("seed-of-the-agents")[:16],
+					natsCA:       sumOf("PEM of NATS")[:16],
+				}, fingerprints)
 			},
 		},
 		{
-			name: "when the NATS URL of a host with no NATS is nats:// with no CA, the " +
-				"controller has no TLS and no ca_file",
+			name: "when the operator gives NATS its certificate, the controller has TLS and no ca_file",
 			host: host{ping: "0 2147483647", deployed: deployed},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
-				NATSAuth: `{"controller.creds":"c"}`, NATSURL: "nats://nats.example.com",
+				Components: controller, Binary: bin, URL: "https://ops.example.com",
+				NATSURL: "tls://nats.example.com:4222", NATSAuth: `{"controller.creds":"c"}`,
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(
+					deployed[install.ControllerConfig],
+					"        tls:\n            enabled: true\n",
+				)
+				s.NotContains(deployed[install.ControllerConfig], "ca_file")
+				s.NotContains([]string(*got), "file.deploy:"+natsCA)
+			},
+		},
+		{
+			name: "when the controller is on another host, NATS listens for each host at its URL",
+			host: host{files: natsReady, deployed: deployed},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin,
+				NATSURL: "tls://192.0.2.10:4222",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.Require().NoError(err)
-				got := deployed[install.ControllerConfig]
-				s.Contains(got, "            - nats://nats.example.com\n")
-				s.Contains(got, "        tls:\n            enabled: false\n")
-				s.NotContains(got, "ca_file")
+				s.Contains(deployed[install.NATSConfig], "        host: 0.0.0.0\n")
+				s.Contains(deployed[install.NATSConfig], "        url: tls://192.0.2.10:4222\n")
 			},
 		},
 		{
-			name:   "when the credentials of the input are not a JSON object, it is an invalid input",
-			direct: true,
-			host:   host{ping: "0 2147483647"},
+			name: "when a second run has new credentials of NATS, the controller restarts",
+			host: host{
+				files: map[string]string{
+					install.BinarySum:        binSum,
+					install.ControllerConfig: "controller: {}\n",
+				},
+				state:   "running",
+				enabled: true,
+				changed: map[string]bool{"file.deploy:" + natsCopy: true},
+			},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin, NATSAuth: "creds",
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
+				NATSAuth: natsFiles,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-controller"}, r.Restarted)
+			},
+		},
+		{
+			name: "when a second run has the next certificate of NATS, the controller restarts",
+			host: host{
+				files: map[string]string{install.BinarySum: binSum},
+				state: "running", enabled: true,
+				changed: map[string]bool{"file.deploy:" + natsCA: true},
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
+				NATSAuth: natsFiles,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal([]string{"osapi-controller"}, r.Restarted)
+			},
+		},
+		{
+			name: "when a second run has the same files of NATS, nothing restarts",
+			host: host{
+				files: map[string]string{
+					install.BinarySum: binSum,
+				},
+				state:   "running",
+				enabled: true,
+			},
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
+				NATSAuth: natsFiles,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Empty(r.Restarted)
+			},
+		},
+		{
+			name: "when the files of NATS are not a JSON object, it is an invalid input with no content",
+			in: install.UpdateInput{
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
+				NATSAuth: "creds-of-the-controller",
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(err, "nats_auth is not a JSON object of files")
+				s.ErrorContains(err, "the files of NATS are not a JSON object")
+				s.NotContains(err.Error(), "creds-of")
 			},
 		},
 		{
-			name: "when the credentials of the input have a file that is not of nats-auth, it is " +
-				"an invalid input",
-			direct: true,
-			host:   host{ping: "0 2147483647"},
+			name: "when the files of NATS have one that the controller does not take, it is an invalid input",
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
 				NATSAuth: `{"controller.creds":"c","../../etc/shadow":"x"}`,
 			},
 			validateFunc: func(_ install.Result, got *calls, err error) {
 				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(
-					err,
-					"nats_auth has ../../etc/shadow, which is no file of nats-auth",
-				)
-				s.NotContains([]string(*got), "file.deploy:/etc/shadow")
+				s.ErrorContains(err, "the files of NATS have ../../etc/shadow")
+				s.NotContains([]string(*got), "file.deploy:"+natsCopy)
 			},
 		},
 		{
-			name: "when the credentials of the input have no credentials of the controller, it is " +
-				"an invalid input",
-			direct: true,
-			host:   host{ping: "0 2147483647"},
+			name: "when the files of NATS have no credentials of the controller, it is an invalid input",
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
 				NATSAuth: `{"agent-signing.nk":"x"}`,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, behavior.ErrInvalid)
-				s.ErrorContains(err, "nats_auth has no controller.creds")
+				s.ErrorContains(err, "the files of NATS have no controller.creds")
 			},
 		},
 		{
-			name: "when a secret of the input cannot be written, it is the error",
-			host: host{
-				ping: "0 2147483647",
-				fail: map[string]error{"file.deploy:" + config.DefaultVaultKeyFile: errBoom},
-			},
+			name: "when a file of NATS cannot be written, it is the error",
+			host: host{fail: map[string]error{"file.deploy:" + natsCA: errBoom}},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin, VaultKey: "k",
+				Components: controller, Binary: bin, NATSURL: "tls://192.0.2.10:4222",
+				NATSAuth: natsFiles,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
 				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
-			name: "when the credentials of the input cannot be written, it is the error",
+			name: "when a controller of the Cluster spec has NATS on another host, it keeps where " +
+				"NATS is and the copies of its files",
 			host: host{
-				ping: "0 2147483647",
-				fail: map[string]error{
-					"file.deploy:/var/lib/osapi/controller/nats-auth/controller.creds": errBoom,
+				files: map[string]string{
+					natsCopy: "c",
+					install.ControllerConfig: "controller: {join: {urls: [\"tls://192.0.2.10:4222\"]}, " +
+						"nats: {urls: [\"tls://192.0.2.10:4222\"], auth: {type: creds, creds_file: " +
+						natsCopy + "}, tls: {enabled: true, ca_file: " + natsCA + "}}}\n",
 				},
+				ping: "0 2147483647", deployed: deployed,
 			},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
-				NATSAuth: `{"controller.creds":"c"}`,
+				Components: controller, Binary: bin, Managed: true, URL: "https://ops.example.com",
+				ControllerKeys: map[string]string{"controller.api.job_timeout": "5m"},
 			},
-			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, errBoom)
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.Require().NoError(err)
+				cfg := deployed[install.ControllerConfig]
+				s.Contains(cfg, "        job_timeout: 5m\n")
+				s.Contains(cfg, "        signing_key_file: "+natsSeedCopy+"\n"+
+					"        urls:\n            - tls://192.0.2.10:4222\n")
+				s.Contains(cfg, "            ca_file: "+natsCA+"\n")
+				s.NotContains(cfg, "tls://ops.example.com")
+				s.NotContains([]string(*got), "file.deploy:"+natsCopy)
 			},
 		},
 		{
-			name: "when the signing key of the input cannot be written, it is the error",
+			name: "when NATS of the Cluster spec has the controller on another host, it keeps its address",
 			host: host{
-				ping: "0 2147483647",
-				fail: map[string]error{
-					"file.deploy:/var/lib/osapi/controller/pki/signing.key": errBoom,
-				},
+				files: withMap(natsReady, install.NATSConfig,
+					"nats: {server: {host: 0.0.0.0, url: \"tls://192.0.2.10:4222\"}}\n"),
+				deployed: deployed,
 			},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin, SigningKey: "k",
+				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, errBoom)
+				s.Require().NoError(err)
+				s.Contains(deployed[install.NATSConfig], "        host: 0.0.0.0\n")
+				s.Contains(deployed[install.NATSConfig], "        url: tls://192.0.2.10:4222\n")
 			},
 		},
 		{
-			name: "when the certificate of NATS cannot be written, it is the error",
-			host: host{
-				ping: "0 2147483647",
-				fail: map[string]error{
-					"file.deploy:/var/lib/osapi/controller/pki/nats-ca.pem": errBoom,
-				},
-			},
-			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
-				NATSURL: "tls://nats.example.com:4222", NATSCA: "PEM",
-			},
-			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorIs(err, errBoom)
+			name: "when a controller of the Cluster spec has NATS on another host and no config, it " +
+				"is ErrConfig",
+			in: install.UpdateInput{Components: controller, Binary: bin, Managed: true},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, install.ControllerConfig+" is not there")
+				s.ErrorContains(err, "run osapi cluster apply")
+				s.NotContains([]string(*got), "file.deploy:"+install.ControllerConfig)
 			},
 		},
 		{
-			name: "when the NATS URL does not parse, its rule refuses it",
-			host: host{ping: "0 2147483647"},
+			name: "when NATS of the Cluster spec has the controller on another host and no config, it " +
+				"is ErrConfig",
+			host: host{files: natsReady},
 			in: install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin,
-				NATSURL: "tls://nats.example.com:x",
+				Components: []install.Part{install.NATS}, Binary: bin, Managed: true,
 			},
 			validateFunc: func(_ install.Result, _ *calls, err error) {
-				s.ErrorContains(err, "nats_url: is not valid (rule url)")
+				s.ErrorIs(err, install.ErrConfig)
+				s.ErrorContains(err, install.NATSConfig+" is not there")
 			},
 		},
 		{
@@ -2207,71 +2293,58 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 			if tc.readFile != nil {
 				install.SetReadFile(tc.readFile)
 			}
+			spans := tracetest.NewSpanRecorder()
+			previous := otel.GetTracerProvider()
+			defer otel.SetTracerProvider(previous)
+			otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+			chain := behavior.NewStep("install", "update", tc.in)
+			ctx := behavior.Record(context.Background(), chain)
 			p, got := s.provider(tc.host)
-			if tc.direct {
-				r, err := p.Install(context.Background(), tc.in)
-				tc.validateFunc(r, got, err)
-
-				return
-			}
-			r, err := behavior.Call(context.Background(), install.Behavior, install.Update, p,
+			r, err := behavior.Call(ctx, install.Behavior, install.Update, p,
 				tc.in)
 			if tc.next != nil {
 				s.Require().NoError(err)
 				*got = nil
-				r, err = behavior.Call(context.Background(), install.Behavior, install.Update, p,
+				r, err = behavior.Call(ctx, install.Behavior, install.Update, p,
 					*tc.next)
 			}
 			if tc.retry {
 				s.Require().ErrorIs(err, errBoom)
 				*got = nil
-				r, err = behavior.Call(context.Background(), install.Behavior, install.Update, p,
+				r, err = behavior.Call(ctx, install.Behavior, install.Update, p,
 					tc.in)
 			}
+			s.keepsFiles(spans, chain, r, err)
 			tc.validateFunc(r, got, err)
 		})
 	}
 }
 
-// TestNATSAuthFiles checks the rule of nats_auth as the route does: its error
-// never has the value.
-func (s *LinuxPublicTestSuite) TestNATSAuthFiles() {
-	const refused = `nats_auth: "[redacted]" is not a JSON object of the files of nats-auth, ` +
-		"with controller.creds (rule nats_auth_files)"
-	tests := []struct {
-		name string
-		auth secret.Value
-		want string
-	}{
-		{
-			name: "when it has the credentials of the controller, it is valid",
-			auth: `{"controller.creds":"example-creds","agent-signing.nk":"example-key"}`,
-		},
-		{
-			name: "when it is a reference, the route checks the value that it resolves to",
-			auth: "secret://default/nats-auth",
-		},
-		{name: "when it is not a JSON object, it is refused", auth: "example-creds", want: refused},
-		{
-			name: "when it has a file that is not of nats-auth, it is refused",
-			auth: `{"controller.creds":"example-creds","other.creds":"example-creds"}`,
-			want: refused,
-		},
-		{
-			name: "when it has no credentials of the controller, it is refused",
-			auth: `{"agent-signing.nk":"example-key"}`, want: refused,
-		},
+// keepsFiles checks that no record of an install holds a file that the
+// controller takes from the host of NATS: its spans, its steps, the record of
+// its chain and its error.
+func (s *LinuxPublicTestSuite) keepsFiles(
+	spans *tracetest.SpanRecorder,
+	chain *behavior.Step,
+	r install.Result,
+	err error,
+) {
+	records := make([]string, 0, 3+len(spans.Ended()))
+	records = append(records, fmt.Sprintf("%+v %v", r, err))
+	for _, v := range []any{chain.Input, chain.Wire()} {
+		data, err := json.Marshal(v)
+		s.Require().NoError(err)
+		records = append(records, string(data))
 	}
-
-	for _, tc := range tests {
-		s.Run(tc.name, func() {
-			got, ok := validation.Struct(context.Background(), install.UpdateInput{
-				Components: []install.Part{install.Controller}, Binary: bin, NATSAuth: tc.auth,
-			})
-
-			s.Equal(tc.want, got)
-			s.Equal(tc.want == "", ok)
-		})
+	s.NotEmpty(spans.Ended())
+	for _, sp := range spans.Ended() {
+		records = append(records,
+			fmt.Sprint(sp.Name(), sp.Attributes(), sp.Events(), sp.Status()))
+	}
+	for _, record := range records {
+		for _, content := range []string{"creds-of", "seed-of", "PEM of"} {
+			s.NotContains(record, content)
+		}
 	}
 }
 
@@ -2459,6 +2532,56 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: natsCopy,
 				})
+			},
+		},
+		{
+			name: "when the files of a NATS on another host are new, the plan has the copy of each, " +
+				"and the restart of the controller",
+			host: host{
+				files: map[string]string{
+					natsCopy: "creds-of-the-controller", natsCA: "old", install.BinarySum: binSum,
+				},
+				modes: map[string]fs.FileMode{natsCopy: 0o640},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{
+				Components: []install.Part{install.Controller}, NATSAuth: natsFiles,
+			},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				for item, changed := range map[string]bool{
+					natsCopy: false, natsSeedCopy: true, natsCA: true,
+				} {
+					s.Contains(r.Steps, install.Step{
+						Behavior: "file", Method: "update", Item: item, Changed: changed,
+					})
+				}
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "restart", Item: "controller", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when the files of a NATS on another host are not a JSON object, the plan fails",
+			in: install.GetInput{
+				Components: []install.Part{install.Controller}, NATSAuth: "creds",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, behavior.ErrInvalid)
+			},
+		},
+		{
+			name: "when the owner of a file of NATS cannot be read, the plan fails",
+			host: host{
+				files:     map[string]string{natsCopy: "creds-of-the-controller"},
+				modes:     map[string]fs.FileMode{natsCopy: 0o640},
+				failAgain: map[string]error{"user.list:": errBoom},
+			},
+			in: install.GetInput{
+				Components: []install.Part{install.Controller}, NATSAuth: natsFiles,
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{
