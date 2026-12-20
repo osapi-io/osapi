@@ -146,6 +146,9 @@ func (s *ServerPublicTestSuite) TestForm() {
 	tests := []struct {
 		name string
 		body func() (*bytes.Buffer, string)
+		// limit is the most bytes of the form, when it is not the limit of
+		// a route.
+		limit int64
 		// stored changes the temporary file of the upload, which a parse
 		// before Form wrote in dir, before Form reads it.
 		stored       func(dir string)
@@ -244,6 +247,26 @@ func (s *ServerPublicTestSuite) TestForm() {
 			},
 		},
 		{
+			name:  "when the file makes the form larger than the limit, it names the limit",
+			limit: 1 << 10,
+			body: func() (*bytes.Buffer, string) {
+				b := &bytes.Buffer{}
+				w := multipart.NewWriter(b)
+				part, err := w.CreateFormFile("file", "a.conf")
+				s.Require().NoError(err)
+				_, err = part.Write(bytes.Repeat([]byte("a"), 2<<10))
+				s.Require().NoError(err)
+				s.Require().NoError(w.Close())
+
+				return b, w.FormDataContentType()
+			},
+			validateFunc: func(in uploadForm, msg string, ok bool) {
+				s.False(ok)
+				s.Equal("the body is larger than 1024 bytes", msg)
+				s.Nil(in.File)
+			},
+		},
+		{
 			name: "when the body is not a form, it says so",
 			body: func() (*bytes.Buffer, string) {
 				return bytes.NewBufferString(`{"name":"a.conf"}`), "application/json"
@@ -256,6 +279,9 @@ func (s *ServerPublicTestSuite) TestForm() {
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			if tc.limit != 0 {
+				server.SetMaxFormBody(tc.limit)
+			}
 			body, ct := tc.body()
 			req := httptest.NewRequest(http.MethodPost, "/", body)
 			req.Header.Set("Content-Type", ct)
@@ -317,6 +343,24 @@ func (s *ServerPublicTestSuite) TestBody() {
 			validateFunc: func(msg string, ok bool) {
 				s.False(ok)
 				s.Equal("read body: broken body", msg)
+			},
+		},
+		{
+			name: "when the body has the most bytes, it is read",
+			body: strings.NewReader(
+				`{"key":"` + strings.Repeat("a", 4<<20-len(`{"key":""}`)) + `"}`,
+			),
+			validateFunc: func(msg string, ok bool) {
+				s.Empty(msg)
+				s.True(ok)
+			},
+		},
+		{
+			name: "when the body is larger than the most bytes, it names the limit",
+			body: strings.NewReader(`{"key":"` + strings.Repeat("a", 4<<20) + `"}`),
+			validateFunc: func(msg string, ok bool) {
+				s.False(ok)
+				s.Equal("the body is larger than 4194304 bytes", msg)
 			},
 		},
 	}

@@ -26,3 +26,15 @@ func ExportRefusal(
 ) string {
 	return invalid(err).Error()
 }
+
+// SetMaxFormBody sets the most bytes of a form that a route reads.
+func SetMaxFormBody(
+	n int64,
+) {
+	maxFormBody = n
+}
+
+// ResetMaxFormBody puts back the most bytes of a form that a route reads.
+func ResetMaxFormBody() {
+	maxFormBody = 1 << 30
+}
