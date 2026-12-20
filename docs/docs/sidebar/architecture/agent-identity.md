@@ -306,6 +306,9 @@ pending change, so the confirm goes to the target of the job. A job to `_any`,
 admitted machine. It shows each response with the hostname that it recorded for
 the machine that signed it.
 
+The controller also checks its own signature on a stored job before it shows the
+job or sends it again, and checks that the signed ID is the ID of that job.
+
 ## Registration signing
 
 An agent sends more than job responses. At each heartbeat, it writes its own

@@ -235,6 +235,20 @@ func (s *JobsPublicTestSuite) TestGetJobStatus() {
 			},
 		},
 		{
+			name:        "the record of a different job",
+			jobID:       "job-2",
+			expectedErr: `the record is not of this job: signed id "job-1", job "job-2"`,
+			setupMocks: func() {
+				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				mockEntry.EXPECT().Value().Return([]byte(
+					`{"id":"job-1","operation":{"type":"node.hostname.get"}}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-2").
+					Return(mockEntry, nil)
+			},
+		},
+		{
 			name:  "completed agent with response",
 			jobID: "job-1",
 			setupMocks: func() {
@@ -2462,6 +2476,24 @@ func (s *JobsPublicTestSuite) TestRetryJob() {
 			validateFunc: func(_ *client.CreateJobResult, err error) {
 				s.Error(err)
 				s.Contains(err.Error(), "job nonexistent: not found")
+			},
+		},
+		{
+			// No new job is stored or sent.
+			name:   "the record of a different job is not sent again",
+			jobID:  "job-2",
+			target: "_any",
+			setupMocks: func() {
+				mockEntry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				mockEntry.EXPECT().Value().Return([]byte(
+					`{"id":"job-1","operation":{"type":"node.hostname.get","data":{}},"subject":"jobs.query._any"}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "jobs", "jobs.job-2").
+					Return(mockEntry, nil)
+			},
+			validateFunc: func(_ *client.CreateJobResult, err error) {
+				s.ErrorIs(err, client.ErrRecordNotForJob)
 			},
 		},
 		{

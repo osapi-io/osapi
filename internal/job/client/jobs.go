@@ -257,7 +257,7 @@ func (c *Client) jobStatus(
 		return nil, readError("job", jobID, err)
 	}
 
-	jobData, err := c.jobRecord(entry.Value())
+	jobData, err := c.jobRecord(jobID, entry.Value())
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +453,7 @@ func (c *Client) keepJobs(
 		if err != nil {
 			continue
 		}
-		jobData, err := c.jobRecord(entry.Value())
+		jobData, err := c.jobRecord(id, entry.Value())
 		if err != nil {
 			continue
 		}
@@ -477,7 +477,7 @@ func (c *Client) getJobStatusFromKeys(
 		return nil, readError("job", jobID, err)
 	}
 
-	jobData, err := c.jobRecord(entry.Value())
+	jobData, err := c.jobRecord(jobID, entry.Value())
 	if err != nil {
 		return nil, err
 	}
@@ -728,7 +728,7 @@ func (c *Client) retryJob(
 		return nil, readError("job", jobID, err)
 	}
 
-	jobData, err := c.jobRecord(entry.Value())
+	jobData, err := c.jobRecord(jobID, entry.Value())
 	if err != nil {
 		return nil, err
 	}
@@ -1046,9 +1046,11 @@ func settledSteps(
 
 // jobRecord is the stored record of a job. The controller writes the
 // record inside a signed envelope, so the record is the envelope's
-// payload, its signature checked with the controller's key. A job client
-// with no signer refuses each record.
+// payload, its signature checked with the controller's key. The record is
+// the one of the job jobID only when its signed ID is jobID: the key of a
+// record is not signed. A job client with no signer refuses each record.
 func (c *Client) jobRecord(
+	jobID string,
 	value []byte,
 ) (map[string]interface{}, error) {
 	if c.pkiSigner == nil {
@@ -1063,6 +1065,9 @@ func (c *Client) jobRecord(
 	var jobData map[string]interface{}
 	if err := json.Unmarshal(value, &jobData); err != nil {
 		return nil, fmt.Errorf("failed to parse job data: %w", err)
+	}
+	if id := getStringField(jobData, "id"); id != jobID {
+		return nil, fmt.Errorf("%w: signed id %q, job %q", ErrRecordNotForJob, id, jobID)
 	}
 
 	return jobData, nil

@@ -145,6 +145,10 @@ var (
 	// reader refuses it.
 	ErrNotSigned = errors.New("the value is not a signed envelope")
 
+	// ErrRecordNotForJob means the stored record of a job verified, but its
+	// signed ID is of a different job.
+	ErrRecordNotForJob = errors.New("the record is not of this job")
+
 	// ErrResponseNotSigned means the response carried no signed envelope.
 	// Expected from an agent that has not been upgraded; never accepted
 	// while enforcing.

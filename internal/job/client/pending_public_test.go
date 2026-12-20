@@ -286,6 +286,16 @@ func (s *PendingPublicTestSuite) TestSettlePending() {
 			},
 		},
 		{
+			name:    "when the record is of a different job, it is an error, and the marker stays",
+			marker:  "{}",
+			record:  `{"id":"job-1","subject":"jobs.modify.host.m_web_1"}`,
+			results: map[string]string{"responses.job-2.web-1.3": completed},
+			validateFunc: func(r settled) {
+				s.ErrorIs(r.err, client.ErrRecordNotForJob)
+				s.False(r.deleted)
+			},
+		},
+		{
 			name:    "when the pending result came after the job timeout, with no request that waits, its marker gets the confirm",
 			marker:  "{}",
 			results: map[string]string{"responses.job-2.web-1.9": pendingValue},

@@ -201,7 +201,7 @@ func (c *Client) subjectOf(
 	if err != nil {
 		return "", readError("job", jobID, err)
 	}
-	jobData, err := c.jobRecord(entry.Value())
+	jobData, err := c.jobRecord(jobID, entry.Value())
 	if err != nil {
 		return "", err
 	}
