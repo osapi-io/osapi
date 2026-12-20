@@ -15,19 +15,26 @@ The rules:
   Kind("&lt;Thing&gt;"), such as Kind("AgentHostname").
 - `handler`: Define has a handler that reconciles one key. Fix: Give Define its
   third argument, a func(ctx, Deps, Request) (Result, error).
-- `source`: The reconciler has at least one source: a Watch or an Every. Fix:
-  Add Watch(bucket, pattern) for a state in a bucket, or Every(interval) for a
-  state with no key.
+- `source`: The reconciler has at least one source: a Watch, an Every or a Once.
+  Fix: Add Watch(bucket, pattern) for a state in a bucket, or Every(interval)
+  for a state with no key.
 - `bucket`: A Watch names a bucket of Buckets(), and a pattern. Fix: Use a
   Bucket constant, such as BucketRegistry, and a pattern such as agents.&gt;.
 - `every`: An Every has an interval of one second or more. Fix: Give Every a
   longer interval, such as time.Minute.
+- `process`: The process is controller, agent or nats. A reconciler of an agent
+  or of NATS has mode each and no Allows, because only the controller has the
+  leases and runs a Fix. Fix: Leave the default, controller, or use InAgent() or
+  InNATS() with Each(), and remove Allows.
 - `mode`: The mode is leader or each. Fix: Leave the default, leader, or add
   Each().
 - `workers`: Workers is one or more. Fix: Remove Workers for one worker, or give
   it a count above zero.
 - `resync`: Resync is zero, which is no resync, or one minute or more. Fix:
   Remove Resync for the default of ten minutes, or give it one minute or more.
+- `deadline`: Deadline is zero, which is no deadline, or one second or more.
+  Fix: Remove Deadline for no deadline, or give it one second or more, such as
+  10\*time.Second.
 - `allows`: Each permission of Allows is resource:verb, with a verb of osapi.
   Fix: Use the permission of the behavior method that Fix runs, such as
   hostname:write.

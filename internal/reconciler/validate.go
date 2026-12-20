@@ -51,9 +51,11 @@ const (
 	RuleSource    = "source"
 	RuleBucket    = "bucket"
 	RuleEvery     = "every"
+	RuleProcess   = "process"
 	RuleMode      = "mode"
 	RuleWorkers   = "workers"
 	RuleResync    = "resync"
+	RuleDeadline  = "deadline"
 	RuleAllows    = "allows"
 	RuleDuplicate = "duplicate"
 )
@@ -83,7 +85,7 @@ var Checks = guide.Checks{
 	},
 	{
 		Rule:     RuleSource,
-		Requires: "The reconciler has at least one source: a Watch or an Every.",
+		Requires: "The reconciler has at least one source: a Watch, an Every or a Once.",
 		Fix:      "Add Watch(bucket, pattern) for a state in a bucket, or Every(interval) for a state with no key.",
 	},
 	{
@@ -95,6 +97,11 @@ var Checks = guide.Checks{
 		Rule:     RuleEvery,
 		Requires: "An Every has an interval of one second or more.",
 		Fix:      "Give Every a longer interval, such as time.Minute.",
+	},
+	{
+		Rule:     RuleProcess,
+		Requires: "The process is controller, agent or nats. A reconciler of an agent or of NATS has mode each and no Allows, because only the controller has the leases and runs a Fix.",
+		Fix:      "Leave the default, controller, or use InAgent() or InNATS() with Each(), and remove Allows.",
 	},
 	{
 		Rule:     RuleMode,
@@ -110,6 +117,11 @@ var Checks = guide.Checks{
 		Rule:     RuleResync,
 		Requires: "Resync is zero, which is no resync, or one minute or more.",
 		Fix:      "Remove Resync for the default of ten minutes, or give it one minute or more.",
+	},
+	{
+		Rule:     RuleDeadline,
+		Requires: "Deadline is zero, which is no deadline, or one second or more.",
+		Fix:      "Remove Deadline for no deadline, or give it one second or more, such as 10*time.Second.",
 	},
 	{
 		Rule:     RuleAllows,
@@ -131,6 +143,11 @@ func Buckets() []Bucket {
 // Modes are the values of a definition's mode.
 func Modes() []Mode {
 	return []Mode{ModeLeader, ModeEach}
+}
+
+// Processes are the values of a definition's process.
+func Processes() []Process {
+	return []Process{ProcessController, ProcessAgent, ProcessNATS}
 }
 
 var (
@@ -173,7 +190,7 @@ func Validate(
 	}
 	for _, src := range d.Sources {
 		switch {
-		case src.Bucket == "" && src.Every < minEvery:
+		case src.Bucket == "" && !src.Once && src.Every < minEvery:
 			add(RuleEvery, "%s has an Every of %s", d.Name, src.Every)
 		case src.Bucket != "" && (!slices.Contains(Buckets(), src.Bucket) || src.Pattern == ""):
 			add(RuleBucket, "%s watches %q with the pattern %q", d.Name, src.Bucket, src.Pattern)
@@ -182,11 +199,22 @@ func Validate(
 	if !slices.Contains(Modes(), d.Mode) {
 		add(RuleMode, "%s has the mode %q", d.Name, d.Mode)
 	}
+	switch {
+	case !slices.Contains(Processes(), d.Process):
+		add(RuleProcess, "%s has the process %q", d.Name, d.Process)
+	case d.Process != ProcessController && d.Mode == ModeLeader:
+		add(RuleProcess, "%s runs in %s in mode leader", d.Name, d.Process)
+	case d.Process != ProcessController && len(d.Allows) > 0:
+		add(RuleProcess, "%s runs in %s and allows %v", d.Name, d.Process, d.Allows)
+	}
 	if d.Workers < 1 {
 		add(RuleWorkers, "%s has %d workers", d.Name, d.Workers)
 	}
 	if d.Resync != 0 && d.Resync < minResync {
 		add(RuleResync, "%s has a resync of %s", d.Name, d.Resync)
+	}
+	if d.Deadline != 0 && d.Deadline < minDeadline {
+		add(RuleDeadline, "%s has a deadline of %s", d.Name, d.Deadline)
 	}
 	for _, p := range d.Allows {
 		m := validPerm.FindStringSubmatch(string(p))

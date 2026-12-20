@@ -103,11 +103,12 @@ func (s *ControlPublicTestSuite) span(
 }
 
 // mocked is a manager of the reconciler web on the mock, in leader mode,
-// or in each mode when each is true.
+// or in each mode when each is true, with opts.
 func (s *ControlPublicTestSuite) mocked(
 	each bool,
+	opts ...reconciler.Option,
 ) *reconciler.Manager {
-	opts := []reconciler.Option{reconciler.Every(time.Hour)}
+	opts = append(opts, reconciler.Every(time.Hour))
 	if each {
 		opts = append(opts, reconciler.Each())
 	}
@@ -232,7 +233,8 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got []reconciler.Status) {
 				s.Equal([]reconciler.Status{{
-					Name: "web", Mode: reconciler.ModeLeader, Leader: "controller-01",
+					Name: "web", Process: reconciler.ProcessController,
+					Mode: reconciler.ModeLeader, Leader: "controller-01",
 					Paused: true, Queue: 2, Keys: 3,
 				}}, got)
 			},
@@ -244,7 +246,9 @@ func (s *ControlPublicTestSuite) TestList() {
 					Return(nil, jetstream.ErrKeyNotFound).Times(3)
 			},
 			validateFunc: func(got []reconciler.Status) {
-				s.Equal([]reconciler.Status{{Name: "web", Mode: reconciler.ModeLeader}}, got)
+				s.Equal([]reconciler.Status{{
+					Name: "web", Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
+				}}, got)
 			},
 		},
 		{
@@ -575,6 +579,51 @@ func (s *ControlPublicTestSuite) TestPause() {
 			},
 		},
 		{
+			name: "when the reconciler has NoPause, a pause is ErrNoPause and a resume is not",
+			validateFunc: func() {
+				s.kv.EXPECT().
+					KVPut(gomock.Any(), reconcileBucket, "control.web.pause", gomock.Any()).
+					Return(uint64(1), nil)
+				m := s.mocked(false, reconciler.NoPause())
+
+				s.ErrorIs(m.Pause(context.Background(), "web", true), reconciler.ErrNoPause)
+				s.NoError(m.Pause(context.Background(), "web", false))
+			},
+		},
+		{
+			name: "when the reconciler has NoPause, a pause that the bucket has does not hold it",
+			validateFunc: func() {
+				nc := startNATS(s.T())
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					reconcileBucket,
+					"control.web.pause",
+					[]byte(`{"paused":true}`),
+				)
+				s.Require().NoError(err)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					define(&s.Suite, "web", c, reconciler.Each(), reconciler.NoPause(),
+						reconciler.Every(time.Hour)))
+
+				s.Eventually(
+					func() bool { return c.count(reconciler.Tick) == 1 },
+					wait,
+					10*time.Millisecond,
+				)
+				s.False(statusOf(m, "web").Paused)
+			},
+		},
+		{
+			name: "when an agent runs the reconciler, it is ErrOtherProcess that names the process",
+			validateFunc: func() {
+				err := s.mocked(true, reconciler.InAgent()).Pause(context.Background(), "web", true)
+
+				s.ErrorIs(err, reconciler.ErrOtherProcess)
+				s.ErrorContains(err, "web runs in the process agent")
+			},
+		},
+		{
 			name: "when the pause cannot be written, it is the error",
 			validateFunc: func() {
 				s.kv.EXPECT().
@@ -708,6 +757,15 @@ func (s *ControlPublicTestSuite) TestRun() {
 					func() bool { return c.count("agents.web-01") > 0 },
 					100*time.Millisecond,
 					10*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when NATS runs the reconciler, it is ErrOtherProcess",
+			validateFunc: func() {
+				s.ErrorIs(
+					s.mocked(true, reconciler.InNATS()).Run(context.Background(), "web", ""),
+					reconciler.ErrOtherProcess,
 				)
 			},
 		},

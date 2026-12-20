@@ -41,7 +41,8 @@ func List(
 	out := ListOutput{Items: []Summary{}}
 	for _, r := range d.Reconcilers() {
 		out.Items = append(out.Items, Summary{
-			Name: r.Name, Kind: r.Kind, Mode: string(r.Mode), Sources: sources(r),
+			Name: r.Name, Kind: r.Kind, Process: string(r.Process), Mode: string(r.Mode),
+			Sources: sources(r),
 		})
 	}
 
@@ -59,9 +60,13 @@ func Get(
 			continue
 		}
 		out := GetOutput{
-			Name: r.Name, Does: r.Does, Kind: r.Kind, Mode: string(r.Mode),
-			Workers: r.Workers, Resync: r.Resync.String(), Sources: sources(r),
+			Name: r.Name, Does: r.Does, Kind: r.Kind, Process: string(r.Process),
+			Mode: string(r.Mode), Workers: r.Workers, Resync: r.Resync.String(),
+			NoPause: r.NoPause, Sources: sources(r),
 			Allows: []string{}, Principal: r.Principal(),
+		}
+		if r.Deadline > 0 {
+			out.Deadline = r.Deadline.String()
 		}
 		for _, p := range r.Allows {
 			out.Allows = append(out.Allows, string(p))
@@ -135,7 +140,7 @@ func Validate(
 }
 
 // sources are the sources of r as text: bucket pattern, with mapped for a
-// watch that maps each key to other keys, or every interval.
+// watch that maps each key to other keys, every interval, or once.
 func sources(
 	r *reconciler.Definition,
 ) []string {
@@ -147,6 +152,11 @@ func sources(
 				text += " mapped"
 			}
 			out = append(out, text)
+
+			continue
+		}
+		if src.Once {
+			out = append(out, "once at the start")
 
 			continue
 		}

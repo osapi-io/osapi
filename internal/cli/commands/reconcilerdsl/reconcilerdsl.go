@@ -35,13 +35,13 @@ import (
 // Group is the reconciler group's definition.
 var Group = command.Register(command.Define(
 	"reconciler",
-	"List, describe and validate the controller's reconcilers, and print their DSL",
+	"List, describe and validate the reconcilers of osapi, and print their DSL",
 	command.Under(command.ParentDSL),
-	command.Long("A reconciler is a loop of the controller that makes the observed state\n"+
-		"of osapi equal to a desired state, such as the record of each agent's\n"+
-		"hostname. These commands read the definitions in the binary. Thus they need\n"+
-		"no config file and no controller. `osapi client reconciler` shows and\n"+
-		"changes the reconcilers that a controller runs."),
+	command.Long("A reconciler is a loop of the controller, of an agent or of the NATS server\n"+
+		"that makes the observed state of osapi equal to a desired state, such as\n"+
+		"the record of each agent's hostname. These commands read the definitions in\n"+
+		"the binary. Thus they need no config file and no controller. `osapi client\n"+
+		"reconciler` shows and changes the reconcilers that a controller runs."),
 	command.Uses[Deps](),
 	command.SubDoc(
 		"spec",

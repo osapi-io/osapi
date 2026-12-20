@@ -285,10 +285,10 @@ func dslPages() []clidocs.DSL {
 		},
 		{
 			Slug: dslReconciler, Title: "Reconciler DSL", Position: 6,
-			Intro: "Each part of a reconciler: a loop of the controller that makes the observed " +
-				"state of osapi equal to a desired state. `osapi dsl reconciler spec get` prints " +
-				"the same list from this build. [Building a reconciler](../reconcilers.md) tells " +
-				"how to write one.",
+			Intro: "Each part of a reconciler: a loop of the controller, of an agent or of the " +
+				"NATS server that makes the observed state of osapi equal to a desired state. " +
+				"`osapi dsl reconciler spec get` prints the same list from this build. [Building a " +
+				"reconciler](../reconcilers.md) tells how to write one.",
 			Spec: reconciler.Spec,
 		},
 		{

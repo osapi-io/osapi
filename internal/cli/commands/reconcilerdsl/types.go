@@ -38,6 +38,7 @@ type ListOutput struct {
 type Summary struct {
 	Name    string   `json:"name"`
 	Kind    string   `json:"kind"`
+	Process string   `json:"process"`
 	Mode    string   `json:"mode"`
 	Sources []string `json:"sources"`
 }
@@ -53,11 +54,14 @@ type GetOutput struct {
 	Name      string   `                   json:"name"`
 	Does      string   `                   json:"does"`
 	Kind      string   `                   json:"kind"`
+	Process   string   `                   json:"process"`
 	Mode      string   `                   json:"mode"`
 	Workers   int      `                   json:"workers"`
 	Resync    string   `                   json:"resync"`
+	Deadline  string   `                   json:"deadline,omitempty" none:"none"`
+	NoPause   bool     `                   json:"no_pause"`
 	Sources   []string `                   json:"sources"`
-	Allows    []string `                   json:"allows"    none:"none"`
+	Allows    []string `                   json:"allows"             none:"none"`
 	Principal string   `                   json:"principal"`
 }
 

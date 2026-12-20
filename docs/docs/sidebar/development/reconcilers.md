@@ -4,16 +4,18 @@ sidebar_position: 7.3
 
 # Building a reconciler
 
-A reconciler is a loop of the controller. It makes the observed state of osapi
+A reconciler is a background loop of osapi. It makes the observed state of osapi
 equal to a desired state, such as the record of each agent's hostname. It runs
-on the controller, not in a request. A change on a host is a
-[behavior](behaviors.md), and a reconciler calls it with `reconciler.Fix`.
+in the controller, in each agent or in the NATS server, not in a request. A
+change on a host is a [behavior](behaviors.md), and a reconciler of the
+controller calls it with `reconciler.Fix`.
 
 A reconciler is one directory, `internal/reconcilers/<name>/`, and one import in
 `internal/reconcilers/all`. The DSL is in `internal/reconciler`. The definition
-gives its name, what it owns, its sources, its mode and its handler. The
-framework gives the queue, the backoff, the lease, the status and the pause.
-`internal/reconcilers/hostname` is a complete reconciler.
+gives its name, what it owns, its process, its sources, its mode and its
+handler. The framework gives the queue, the backoff, the deadline, the lease,
+the status and the pause. `internal/reconcilers/hostname` is a complete
+reconciler.
 
 ## Steps
 
@@ -26,6 +28,24 @@ framework gives the queue, the backoff, the lease, the status and the pause.
 4. Run `go run . dsl reconciler validate`. Each problem ends with its fix, and
    `--help` lists each rule.
 5. Run the tests of the reconciler and of `internal/reconcilers/all`.
+
+## The process
+
+The default process is the controller. `InAgent()` runs the reconciler in each
+agent, and `InNATS()` in the NATS server. Such a reconciler has `Each()` and no
+`Allows`, because only the controller holds a lease and runs a fix. It never
+reads or writes the bucket `reconcile`. It keeps its status in memory, and
+`Manager.Loops` gives it to the registration of its process.
+
+A reconciler that runs on a clock has a `Deadline`. The ctx of the handler ends
+at the deadline, and the run is an error. When the handler ignores its ctx and
+does not return, the status has an error with the start of the run. Work that
+must outlive a run does not use the ctx of the handler.
+
+A process that stops calls `Manager.Stop` first. It ends the ctx of each
+handler, and waits up to 5 seconds for the handlers that run. `Manager.Wake`
+runs a reconciler of the same process now, for a new value that does not wait
+for the interval.
 
 ## The handler
 
@@ -58,9 +78,9 @@ the handler decides, and returns `Result{Forget: true}` for a key that the
 desired state no longer names. `internal/reconcilers/cluster` uses it.
 
 The framework runs each reconcile in a root span, `reconciler.reconcile`, with
-the name of the reconciler and the key as attributes. An error of the handler
-marks the span failed. Thus the ctx of the handler has a span: start the span of
-an operation with `opspan.Start`, not `opspan.Root`.
+the name of the reconciler, its process and the key as attributes. An error of
+the handler marks the span failed. Thus the ctx of the handler has a span: start
+the span of an operation with `opspan.Start`, not `opspan.Root`.
 
 `osapi client reconciler list|get|pause|resume|run` shows and changes the
 reconcilers that a controller runs. The `build-a-reconciler` [skill](skills.md)

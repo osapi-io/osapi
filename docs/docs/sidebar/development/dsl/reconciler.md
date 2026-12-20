@@ -7,17 +7,17 @@ sidebar_position: 6
 
 # Reconciler DSL
 
-Each part of a reconciler: a loop of the controller that makes the observed
-state of osapi equal to a desired state. `osapi dsl reconciler spec get` prints
-the same list from this build. [Building a reconciler](../reconcilers.md) tells
-how to write one.
+Each part of a reconciler: a loop of the controller, of an agent or of the NATS
+server that makes the observed state of osapi equal to a desired state.
+`osapi dsl reconciler spec get` prints the same list from this build.
+[Building a reconciler](../reconcilers.md) tells how to write one.
 
 ## Definition
 
 ### `Register(Define[Deps](name, does, handler, options...))`
 
-Declares a reconciler: a loop of the controller that makes the observed state of
-osapi equal to a desired state. The name is the reconciler's, as
+Declares a reconciler: a loop of osapi that makes the observed state of osapi
+equal to a desired state. The name is the reconciler's, as
 `osapi client reconciler` names it. does is one sentence. The handler reconciles
 one key with the Deps of the reconciler.
 
@@ -27,12 +27,13 @@ internal/reconcilers/all.
 
 ### `Provide[Deps](def, func() Deps)`
 
-Gives the reconciler its Deps, such as the job client or a store. The controller
-calls it before the manager starts, and the manager refuses a reconciler with no
-Deps. A Deps of the wrong type is ErrDeps.
+Gives the reconciler its Deps, such as the job client or a store. The process of
+the reconciler calls it before the manager starts, and the manager refuses a
+reconciler with no Deps. A Deps of the wrong type is ErrDeps.
 
-Use: In the controller, in internal/controller/reconcilers.go, for each
-reconciler.
+Use: For each reconciler, in the package of its process:
+internal/controller/reconcilers.go, internal/agent/loops.go or
+internal/bus/server/loops.go.
 
 ## Options of Define
 
@@ -75,6 +76,14 @@ Puts the key Tick in the queue at the start and at each interval.
 Use: For a state with no key of its own, such as a list that the reconciler
 reads in full.
 
+### `Once()`
+
+Puts the key Tick in the queue one time, at the start. The handler asks for each
+later run with Result&#123;RequeueAfter: d&#125;.
+
+Use: For an interval that can change while the process runs, such as the
+interval of the facts: Every is fixed in the definition. Use it with Resync(0).
+
 ### `Resync(interval)`
 
 Puts each key that the sources saw in the queue again at the interval, so that a
@@ -91,6 +100,40 @@ controller that holds its lease.
 
 Use: For a cache that each controller keeps in memory, such as the keys of the
 agents. Not for a fix on a host: two controllers would run it two times.
+
+### `InAgent()`
+
+Runs the reconciler in each agent. The default process is the controller. A
+reconciler of an agent has Each() and no Allows, because an agent holds no
+lease, runs no Fix and never uses the reconcile bucket. Its status is in the
+list loops of the registration of the agent.
+
+Use: For a loop that keeps a state of an agent, such as its registration or its
+facts.
+
+### `InNATS()`
+
+Runs the reconciler in the NATS server, with the rules of InAgent.
+
+Use: For a loop that keeps a state of the NATS server, such as the key of the
+controller that it trusts.
+
+### `Deadline(limit)`
+
+Ends the ctx of the handler after the limit. The run is then an error with the
+backoff, also when the handler does not return: from the deadline, the status
+has an error with the start of the run. The default is no deadline.
+
+Use: In each reconciler that runs on a clock. A run that does not return stops
+its loop, because a tick only marks the key to run again. Work that outlives a
+run does not use the ctx of the handler.
+
+### `NoPause()`
+
+Refuses a pause: `osapi client reconciler pause` answers 400.
+
+Use: For a loop that the process does not work without, such as a heartbeat or a
+request handler.
 
 ### `Workers(n)`
 
@@ -143,9 +186,11 @@ wrong.
 
 ### `Tick`
 
-The key that an Every source puts in the queue.
+The key that an Every or a Once source puts in the queue. Every puts it there
+also while the key waits for its backoff, so a failure does not make the next
+run late.
 
-Use: In the handler of a reconciler with an Every source.
+Use: In the handler of a reconciler with an Every or a Once source.
 
 ## A fix on a host
 
@@ -180,6 +225,22 @@ important.
 
 Use: `osapi client reconciler list`, `get`, `pause`, `resume` and `run` read and
 change them.
+
+### `Manager.Wake(ctx, name)`
+
+Puts the key Tick of a reconciler of the same process in its queue, and returns
+when a run that started after the call ends, or when ctx ends.
+
+Use: For a new value that does not wait for the interval, such as a new hostname
+that the registration of the agent must show.
+
+### `Manager.Stop(ctx)`
+
+Ends the ctx of each reconcile, and waits for the reconciles that run, at most
+five seconds.
+
+Use: First when a process stops: before it deletes its registration, so that no
+late heartbeat writes it again, and before it closes its connection to NATS.
 
 ## What holds a reconciler to its spec
 

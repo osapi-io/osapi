@@ -22,7 +22,6 @@ package reconciler_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -45,6 +44,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/reconciler"
 )
 
@@ -263,7 +263,10 @@ func statusOf(
 	m *reconciler.Manager,
 	name string,
 ) reconciler.Status {
-	got, _ := m.Get(context.Background(), name)
+	got, err := m.Get(context.Background(), name)
+	if err != nil {
+		return reconciler.Status{}
+	}
 
 	return got.Status
 }
@@ -298,6 +301,13 @@ func (s *ManagerPublicTestSuite) SetupSuite() {
 		20*time.Millisecond,
 		50*time.Millisecond,
 	)
+	reconciler.SetBackoff(50*time.Millisecond, time.Minute)
+}
+
+// TearDownSubTest puts back the waits that a row replaces. A manager reads
+// them only in New.
+func (s *ManagerPublicTestSuite) TearDownSubTest() {
+	reconciler.ResetStopWait()
 	reconciler.SetBackoff(50*time.Millisecond, time.Minute)
 }
 
@@ -402,6 +412,277 @@ func (s *ManagerPublicTestSuite) expires(
 	s.Zero(statusOf(m, "web").Keys)
 }
 
+// local starts a manager of process with defs, which has no KV: a manager of
+// an agent or of NATS never uses the reconcile bucket, so a use of it fails
+// the test.
+func (s *ManagerPublicTestSuite) local(
+	process reconciler.Process,
+	defs ...*reconciler.Definition,
+) *reconciler.Manager {
+	m, err := reconciler.New(reconciler.Config{Process: process, Definitions: defs})
+	s.Require().NoError(err)
+	ctx, cancel := context.WithCancel(context.Background())
+	s.T().Cleanup(cancel)
+	m.Start(ctx)
+
+	return m
+}
+
+// handler is a reconciler of an agent named web, with no deps, that runs fn.
+func handler(
+	fn func(ctx context.Context) (reconciler.Result, error),
+	opts ...reconciler.Option,
+) *reconciler.Definition {
+	return reconciler.Define("web", "Does a thing.",
+		func(ctx context.Context, _ struct{}, _ reconciler.Request) (reconciler.Result, error) {
+			return fn(ctx)
+		},
+		append([]reconciler.Option{reconciler.InAgent(), reconciler.Each()}, opts...)...)
+}
+
+func (s *ManagerPublicTestSuite) TestStop() {
+	tests := []struct {
+		name string
+		// start is a manager that started before the stop.
+		start bool
+		// ignores is a handler that does not end with its ctx.
+		ignores bool
+		wait    time.Duration
+	}{
+		{
+			name:  "when a reconcile runs, its ctx ends and the stop waits for it",
+			start: true,
+			wait:  wait,
+		},
+		{
+			name:    "when a reconcile does not end with its ctx, the stop returns after its wait",
+			start:   true,
+			ignores: true,
+			wait:    50 * time.Millisecond,
+		},
+		{name: "when the manager did not start, the stop does nothing", wait: wait},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			reconciler.SetStopWait(tc.wait)
+			release := make(chan struct{})
+			defer close(release)
+			var running, ended atomic.Bool
+			d := handler(func(ctx context.Context) (reconciler.Result, error) {
+				running.Store(true)
+				if tc.ignores {
+					<-release
+				}
+				<-ctx.Done()
+				// The stop waits for what the handler still does.
+				time.Sleep(20 * time.Millisecond)
+				ended.Store(true)
+
+				return reconciler.Result{}, ctx.Err()
+			}, reconciler.Every(time.Hour))
+			m, err := reconciler.New(reconciler.Config{
+				Process: reconciler.ProcessAgent, Definitions: []*reconciler.Definition{d},
+			})
+			s.Require().NoError(err)
+			if tc.start {
+				m.Start(context.Background())
+				s.Eventually(running.Load, wait, time.Millisecond)
+			}
+			began := time.Now()
+
+			m.Stop(context.Background())
+
+			s.Less(time.Since(began), wait)
+			s.Equal(tc.start && !tc.ignores, ended.Load())
+		})
+	}
+}
+
+func (s *ManagerPublicTestSuite) TestWake() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when a run is in progress, it returns after the run that starts next",
+			validateFunc: func() {
+				var runs atomic.Int32
+				first := make(chan struct{})
+				m := s.local(reconciler.ProcessAgent,
+					handler(func(context.Context) (reconciler.Result, error) {
+						if runs.Add(1) == 1 {
+							<-first
+						}
+
+						return reconciler.Result{}, nil
+					}, reconciler.Every(time.Hour)))
+				s.Eventually(func() bool { return runs.Load() == 1 }, wait, time.Millisecond)
+				woken := make(chan error, 1)
+				go func() { woken <- m.Wake(context.Background(), "web") }()
+				select {
+				case err := <-woken:
+					s.Require().NoError(err)
+					s.Fail("the wake returned before a run that started after it")
+				case <-time.After(50 * time.Millisecond):
+				}
+
+				close(first)
+
+				s.Require().NoError(<-woken)
+				s.Equal(int32(2), runs.Load())
+			},
+		},
+		{
+			name: "when the ctx of the caller ends first, it is the error of the ctx",
+			validateFunc: func() {
+				release := make(chan struct{})
+				defer close(release)
+				m := s.local(reconciler.ProcessAgent,
+					handler(func(context.Context) (reconciler.Result, error) {
+						<-release
+
+						return reconciler.Result{}, nil
+					}, reconciler.Every(time.Hour)))
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+				defer cancel()
+
+				s.ErrorIs(m.Wake(ctx, "web"), context.DeadlineExceeded)
+			},
+		},
+		{
+			name: "when the manager starts after the call, the first run ends it",
+			validateFunc: func() {
+				m, err := reconciler.New(reconciler.Config{
+					Process: reconciler.ProcessAgent,
+					Definitions: []*reconciler.Definition{
+						handler(func(context.Context) (reconciler.Result, error) {
+							return reconciler.Result{}, nil
+						}, reconciler.Once()),
+					},
+				})
+				s.Require().NoError(err)
+				woken := make(chan error, 1)
+				go func() { woken <- m.Wake(context.Background(), "web") }()
+				time.Sleep(20 * time.Millisecond)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+
+				m.Start(ctx)
+
+				s.NoError(<-woken)
+			},
+		},
+		{
+			name: "when no reconciler of the process has the name, it is ErrNoReconciler",
+			validateFunc: func() {
+				m := s.local(reconciler.ProcessAgent, define(&s.Suite, "web", &calls{}))
+
+				s.ErrorIs(m.Wake(context.Background(), "web"), reconciler.ErrNoReconciler)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
+func (s *ManagerPublicTestSuite) TestLoops() {
+	tests := []struct {
+		name string
+		defs func(release chan struct{}) []*reconciler.Definition
+		want func(got []job.Loop) bool
+	}{
+		{
+			name: "when a run succeeds, its loop has the last run and no error",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(context.Context) (reconciler.Result, error) {
+						return reconciler.Result{}, nil
+					}, reconciler.Every(time.Hour), reconciler.Deadline(time.Hour)),
+					// A reconciler of the controller does not run in an agent.
+					define(&s.Suite, "other", &calls{}, reconciler.Every(time.Hour)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return len(got) == 1 && got[0].Name == "web" && !got[0].LastRun.IsZero() &&
+					got[0].LastErr == "" && got[0].Retries == 0
+			},
+		},
+		{
+			name: "when a run fails again, its loop has the error and the retries",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(context.Context) (reconciler.Result, error) {
+						return reconciler.Result{}, errors.New("boom")
+					}, reconciler.Every(time.Hour)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return len(got) == 1 && got[0].LastErr == "boom" && got[0].Retries >= 2
+			},
+		},
+		{
+			name: "when a run ends at its deadline, its loop has the deadline",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(ctx context.Context) (reconciler.Result, error) {
+						<-ctx.Done()
+
+						return reconciler.Result{}, ctx.Err()
+					}, reconciler.Every(time.Hour), reconciler.Deadline(20*time.Millisecond)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return got[0].LastErr ==
+					"the run passed its deadline of 20ms: context deadline exceeded"
+			},
+		},
+		{
+			name: "when a run answers with no error after its deadline, it is an error",
+			defs: func(chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(ctx context.Context) (reconciler.Result, error) {
+						<-ctx.Done()
+
+						return reconciler.Result{}, nil
+					}, reconciler.Every(time.Hour), reconciler.Deadline(20*time.Millisecond)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return got[0].LastErr == "the run passed its deadline of 20ms" && got[0].Retries > 0
+			},
+		},
+		{
+			name: "when a run does not return, its loop has the deadline and the start of the run",
+			defs: func(release chan struct{}) []*reconciler.Definition {
+				return []*reconciler.Definition{
+					handler(func(context.Context) (reconciler.Result, error) {
+						<-release
+
+						return reconciler.Result{}, nil
+					}, reconciler.Every(time.Hour), reconciler.Deadline(20*time.Millisecond)),
+				}
+			},
+			want: func(got []job.Loop) bool {
+				return got[0].LastRun.IsZero() && strings.HasPrefix(got[0].LastErr,
+					"the run passed its deadline of 20ms: the run of tick that started at ")
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			release := make(chan struct{})
+			defer close(release)
+			m := s.local(reconciler.ProcessAgent, tc.defs(release)...)
+
+			s.Eventually(func() bool { return tc.want(m.Loops()) }, wait, 5*time.Millisecond)
+		})
+	}
+}
+
 func (s *ManagerPublicTestSuite) TestNew() {
 	type empty struct{}
 	tests := []struct {
@@ -462,6 +743,14 @@ func (s *ManagerPublicTestSuite) TestNew() {
 					reconciler.Watch(reconciler.BucketState, "a.>"))}
 			},
 			wantErr: true,
+		},
+		{
+			name: "when a reconciler of a different process has no deps, it is a manager",
+			defs: func() []*reconciler.Definition {
+				return []*reconciler.Definition{
+					reconciler.Define("web", "Does a thing.", run, reconciler.InNATS()),
+				}
+			},
 		},
 		{
 			name: "when it has no definitions, it runs each registered one",
@@ -630,6 +919,10 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				s.Equal(done.SpanContext().SpanID(), c.span("agents.web-01").SpanID())
 				s.Equal(codes.Unset, done.Status().Code)
 				s.Contains(done.Attributes(), attribute.String("osapi.reconciler.name", "web"))
+				s.Contains(
+					done.Attributes(),
+					attribute.String("osapi.reconciler.process", "controller"),
+				)
 				failed := reconcileSpan(recorder, "agents.err")
 				s.Equal(codes.Error, failed.Status().Code)
 				s.Equal("boom", failed.Status().Description)
@@ -903,10 +1196,11 @@ func (s *ManagerPublicTestSuite) TestStart() {
 				defer cancel()
 				go func() {
 					for n := 0; ctx.Err() == nil; n++ {
-						data, _ := json.Marshal(
-							map[string]any{"holder": "other", "host": "controller-09", "count": n},
-						)
-						_, _ = nc.KVPut(ctx, reconcileBucket, "lease.web", data)
+						data := fmt.Appendf(nil,
+							`{"holder":"other","host":"controller-09","count":%d}`, n)
+						if _, err := nc.KVPut(ctx, reconcileBucket, "lease.web", data); err != nil {
+							return
+						}
 						time.Sleep(10 * time.Millisecond)
 					}
 				}()
@@ -930,6 +1224,121 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					200*time.Millisecond,
 					10*time.Millisecond,
 				)
+			},
+		},
+		{
+			name: "when a key waits for its backoff, each tick of Every still runs it",
+			validateFunc: func(nc *natsclient.Client) {
+				reconciler.SetBackoff(time.Hour, time.Hour)
+				var runs atomic.Int32
+				startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							runs.Add(1)
+
+							return reconciler.Result{}, errors.New("boom")
+						},
+						reconciler.Each(),
+						reconciler.Every(20*time.Millisecond),
+					))
+
+				s.Eventually(func() bool { return runs.Load() >= 3 }, wait, 5*time.Millisecond)
+			},
+		},
+		{
+			name: "when the source is Once, it runs one time, and again as its handler asks",
+			validateFunc: func(nc *natsclient.Client) {
+				var runs atomic.Int32
+				startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							if runs.Add(1) == 1 {
+								return reconciler.Result{RequeueAfter: 20 * time.Millisecond}, nil
+							}
+
+							return reconciler.Result{}, nil
+						},
+						reconciler.Each(),
+						reconciler.Once(),
+						reconciler.Resync(0),
+					))
+
+				s.Eventually(func() bool { return runs.Load() == 2 }, wait, 5*time.Millisecond)
+				s.Never(
+					func() bool { return runs.Load() > 2 },
+					100*time.Millisecond,
+					5*time.Millisecond,
+				)
+			},
+		},
+		{
+			name: "when the handler passes its deadline, the status in the bucket has the error while it runs",
+			validateFunc: func(nc *natsclient.Client) {
+				release := make(chan struct{})
+				defer close(release)
+				m, _ := startManager(&s.Suite, nc, reconcileBucket, "controller-01",
+					reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							<-release
+
+							return reconciler.Result{}, nil
+						},
+						reconciler.Each(),
+						reconciler.Every(time.Hour),
+						reconciler.Deadline(20*time.Millisecond),
+					))
+
+				s.Eventually(func() bool {
+					return strings.Contains(
+						statusOf(m, "web").LastErr,
+						reconciler.ErrDeadline.Error(),
+					)
+				}, wait, 5*time.Millisecond)
+			},
+		},
+		{
+			name: "when a reconciler of NATS watches a bucket, a key that is gone is forgotten with no reconcile bucket",
+			validateFunc: func(nc *natsclient.Client) {
+				c := &calls{}
+				_, err := nc.KVPut(
+					context.Background(),
+					registryBucket,
+					"agents.web-01",
+					[]byte("{}"),
+				)
+				s.Require().NoError(err)
+				_, err = nc.KVPut(context.Background(), registryBucket, "gone", []byte("{}"))
+				s.Require().NoError(err)
+				m, err := reconciler.New(reconciler.Config{
+					Process: reconciler.ProcessNATS,
+					KV:      nc,
+					Buckets: map[reconciler.Bucket]string{
+						reconciler.BucketRegistry: registryBucket,
+					},
+					Definitions: []*reconciler.Definition{
+						define(&s.Suite, "web", c, reconciler.InNATS(), reconciler.Each(),
+							reconciler.Watch(reconciler.BucketRegistry, ">"),
+							reconciler.Resync(20*time.Millisecond)),
+					},
+				})
+				s.Require().NoError(err)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+
+				m.Start(ctx)
+
+				s.Eventually(func() bool {
+					return c.count("agents.web-01") >= 3 && c.count("gone") == 1
+				}, wait, 5*time.Millisecond)
+				keys, err := nc.KVKeys(context.Background(), reconcileBucket)
+				s.Require().NoError(err)
+				s.Empty(keys)
 			},
 		},
 		{

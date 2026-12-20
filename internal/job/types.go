@@ -325,6 +325,20 @@ type SubComponentInfo struct {
 	URL string `json:"url,omitempty"`
 }
 
+// Loop is the state of one background loop of a process, which a reconciler
+// of that process runs (internal/reconciler).
+type Loop struct {
+	// Name is the reconciler, such as agent-facts.
+	Name string `json:"name"`
+	// LastRun is when the last run ended, or zero before the first one.
+	LastRun time.Time `json:"last_run,omitzero"`
+	// LastErr is the error of the last run, or of the run that is past its
+	// deadline, or "".
+	LastErr string `json:"last_error,omitempty"`
+	// Retries is the count of failures since the last success.
+	Retries int `json:"retries,omitempty"`
+}
+
 // ComponentRegistration represents a non-agent component's heartbeat
 // entry in the KV registry. Used by API server and NATS server.
 type ComponentRegistration struct {

@@ -40,6 +40,19 @@ const (
 	ModeEach Mode = "each"
 )
 
+// Process is the process of osapi that runs a reconciler.
+type Process string
+
+const (
+	// ProcessController runs the reconciler in the controller. It is the
+	// default.
+	ProcessController Process = "controller"
+	// ProcessAgent runs the reconciler in each agent.
+	ProcessAgent Process = "agent"
+	// ProcessNATS runs the reconciler in the NATS server.
+	ProcessNATS Process = "nats"
+)
+
 // Bucket is a KV bucket of osapi that a reconciler watches. The manager
 // turns it into the name of the bucket under the namespace.
 type Bucket string
@@ -108,6 +121,8 @@ type Source struct {
 	Mapped bool                                    `json:"mapped,omitempty"`
 	// Every puts the key Tick in the queue at this interval.
 	Every time.Duration `json:"every,omitempty"`
+	// Once puts the key Tick in the queue one time, at the start.
+	Once bool `json:"once,omitempty"`
 }
 
 // Status is the status of a reconciler, which the manager keeps in the
@@ -115,6 +130,7 @@ type Source struct {
 type Status struct {
 	Name    string    `json:"name"`
 	Kind    string    `json:"kind"`
+	Process Process   `json:"process"`
 	Mode    Mode      `json:"mode"`
 	Leader  string    `json:"leader"`
 	Paused  bool      `json:"paused"`

@@ -54,6 +54,18 @@ func SetWaits(
 	leaseRenew, leaseExpire, rewatchDelay, pendingWait = renew, expire, rewatch, pending
 }
 
+// SetStopWait shortens the wait of Stop, for testing.
+func SetStopWait(
+	d time.Duration,
+) {
+	stopWait = d
+}
+
+// ResetStopWait puts the real wait of Stop back.
+func ResetStopWait() {
+	stopWait = 5 * time.Second
+}
+
 // SetBackoff shortens the backoff of a failed key, for testing.
 func SetBackoff(
 	first time.Duration,
