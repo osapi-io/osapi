@@ -125,6 +125,9 @@ func (w *Watcher) rotateChecked(
 		if stored == nil {
 			return nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, req.MachineID)
 		}
+		if err := w.refuseRevoked(ctx, req.MachineID); err != nil {
+			return nil, err
+		}
 		// The admission holds the new keys already: an earlier request moved
 		// it, and the agent did not get the reply. The new key's signature is
 		// the proof, since the old key no longer matches the admission.
@@ -155,9 +158,9 @@ func (w *Watcher) rotateChecked(
 		return pki.RotateReply{Fingerprint: fingerprint}, http.StatusOK
 	case errors.Is(err, errRotateNewKey), errors.Is(err, errRotateKeys):
 		return pki.RotateReply{Error: err.Error()}, http.StatusForbidden
-	case errors.Is(err, ErrAgentKeyNotFound):
+	case errors.Is(err, ErrAgentKeyNotFound), errors.Is(err, ErrMachineRevoked):
 		w.logger.Warn("refused a rotation of a machine that is not admitted",
-			slog.String("machine_id", req.MachineID))
+			slog.String("machine_id", req.MachineID), slog.String("error", err.Error()))
 
 		return pki.RotateReply{Error: "the machine is not admitted"}, http.StatusForbidden
 	default:

@@ -353,7 +353,7 @@ func (w *Watcher) read(
 }
 
 // admit checks the fingerprint against the key of the request, admits the
-// machine, and clears an earlier rejection or revocation.
+// machine, which clears an earlier revocation, and clears an earlier rejection.
 func (w *Watcher) admit(
 	ctx context.Context,
 	machineID string,
@@ -372,7 +372,7 @@ func (w *Watcher) admit(
 	if err := w.AcceptAgent(ctx, machineID); err != nil {
 		return err
 	}
-	w.clearDecisions(ctx, machineID, rejectedKVPrefix, revokedKVPrefix)
+	w.clearDecisions(ctx, machineID, rejectedKVPrefix)
 
 	return nil
 }
@@ -426,30 +426,20 @@ func (w *Watcher) reject(
 	})
 }
 
-// revoke removes the admitted key and keeps a record of the decision.
+// revoke removes the admitted key, which keeps a record of the decision.
 func (w *Watcher) revoke(
 	ctx context.Context,
 	machineID string,
 ) error {
-	r, ok, err := w.read(ctx, AcceptedKVPrefix+machineID)
+	_, ok, err := w.read(ctx, AcceptedKVPrefix+machineID)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrNoAcceptedAgent, machineID)
 	}
-	if err := w.RemoveAgentKey(ctx, machineID); err != nil {
-		return err
-	}
 
-	return w.keep(ctx, revokedKVPrefix, Record{
-		MachineID:     machineID,
-		Hostname:      r.Hostname,
-		Fingerprint:   r.Fingerprint,
-		EncryptionKey: r.EncryptionKey,
-		AdmittedAt:    r.AdmittedAt,
-		DecidedAt:     nowFn(),
-	})
+	return w.RemoveAgentKey(ctx, machineID)
 }
 
 // keep stores the record of a decision under prefix.

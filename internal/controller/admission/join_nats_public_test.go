@@ -70,10 +70,21 @@ var messageSpan = trace.NewSpanContext(trace.SpanContextConfig{
 	SpanID:  trace.SpanID{2},
 })
 
-// serveJoin runs ServeJoin with a listener that keeps the handler, sends
-// data to it as a join request, and returns the reply.
+// serveJoin is serveJoinAs with one static agent user.
 func (s *StorePublicTestSuite) serveJoin(
 	data []byte,
+	respondErr error,
+) pki.JoinReply {
+	return s.serveJoinAs(
+		data, admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}), respondErr)
+}
+
+// serveJoinAs runs ServeJoin with a listener that keeps the handler, sends
+// data to it as a join request, and returns the reply. agent gives the NATS
+// user.
+func (s *StorePublicTestSuite) serveJoinAs(
+	data []byte,
+	agent admission.AgentUser,
 	respondErr error,
 ) pki.JoinReply {
 	var (
@@ -105,7 +116,7 @@ func (s *StorePublicTestSuite) serveJoin(
 	ctx, cancel := context.WithCancel(trace.ContextWithSpanContext(context.Background(), sc))
 	done := make(chan error, 1)
 	go func() {
-		done <- s.watcher.ServeJoin(ctx, listen, admission.StaticUser(pki.JoinNATS{Username: "agent", Password: "pw"}))
+		done <- s.watcher.ServeJoin(ctx, listen, agent)
 	}()
 	<-ready
 	handler(
@@ -121,6 +132,15 @@ func (s *StorePublicTestSuite) serveJoin(
 	s.Require().NoError(json.Unmarshal(got, &reply))
 
 	return reply
+}
+
+// revokedUser is an AgentUser whose machine is revoked before it has its user.
+func (s *StorePublicTestSuite) revokedUser(
+	req pki.JoinRequest,
+) (pki.JoinNATS, error) {
+	s.Require().NoError(s.watcher.Revoke(context.Background(), req.MachineID))
+
+	return pki.JoinNATS{JWT: "jwt-for-" + req.NATSUserKey}, nil
 }
 
 func (s *StorePublicTestSuite) TestServeJoin() {
@@ -235,6 +255,37 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 				s.Require().NoError(json.Unmarshal(got, &reply))
 				s.Equal("the controller could not give a NATS user: no user key", reply.Error)
 				s.Empty(reply.ControllerPublicKey)
+			},
+		},
+		{
+			name: "a machine that is revoked before it gets its user gets none",
+			validateFunc: func() {
+				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				s.Require().NoError(err)
+
+				reply := s.serveJoinAs(data, s.revokedUser, nil)
+
+				s.Equal("the controller could not give a NATS user: the machine is revoked: m-1",
+					reply.Error)
+				s.Empty(reply.NATS.JWT)
+			},
+		},
+		{
+			name: "a machine that is revoked while its join is answered again gets no user",
+			validateFunc: func() {
+				calls := 0
+				s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.c2VjcmV0"))
+				s.Require().NoError(err)
+				s.Require().Empty(s.serveJoin(data, nil).Error)
+
+				reply := s.serveJoinAs(data, s.revokedUser, nil)
+
+				s.Equal(1, calls)
+				s.Equal("the controller could not give a NATS user: the machine is revoked: m-1",
+					reply.Error)
+				s.Empty(reply.NATS.JWT)
 			},
 		},
 		{

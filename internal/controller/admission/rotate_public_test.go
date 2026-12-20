@@ -262,6 +262,14 @@ func (s *StorePublicTestSuite) TestRotate() {
 			wantCode: 403,
 		},
 		{
+			name:     "an admitted machine with a revoked record",
+			setup:    func() { s.put(admission.RevokedKVPrefix()+"m-1", admission.Record{MachineID: "m-1"}) },
+			data:     request(nil, oldPriv, newPriv),
+			wantErr:  "the machine is not admitted",
+			wantCode: 403,
+			wantKey:  oldPub,
+		},
+		{
 			name: "a machine that another controller revokes during the rotation",
 			setup: func() {
 				s.duringRead(admission.AcceptedKVPrefix+"m-1", 1, func() {
@@ -290,7 +298,10 @@ func (s *StorePublicTestSuite) TestRotate() {
 			name: "a record that changes at each try",
 			setup: func() {
 				tries := 0
-				s.kv.beforeGet = func(string) {
+				s.kv.beforeGet = func(key string) {
+					if key != admission.AcceptedKVPrefix+"m-1" {
+						return
+					}
 					tries++
 					changed := admitted
 					changed.Hostname = fmt.Sprintf("web-%d", tries)

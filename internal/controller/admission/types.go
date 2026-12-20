@@ -138,5 +138,6 @@ type KVStore interface {
 		revision uint64,
 	) (uint64, error)
 	KVDelete(ctx context.Context, bucket string, key string) error
+	KVDeleteRevision(ctx context.Context, bucket string, key string, revision uint64) error
 	KVKeys(ctx context.Context, bucket string, filters ...string) ([]string, error)
 }

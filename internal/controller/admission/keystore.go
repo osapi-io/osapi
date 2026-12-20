@@ -60,6 +60,10 @@ var (
 	// verified.
 	ErrAgentKeyStoreUnavailable = errors.New("agent key store unavailable")
 
+	// ErrMachineRevoked is a rotation, a rename or a renewal of a machine that
+	// has a revoked record. An admission clears that record.
+	ErrMachineRevoked = errors.New("the machine is revoked")
+
 	// ErrAgentKeySignatureMismatch means a key that is not this agent's
 	// signed the message.
 	ErrAgentKeySignatureMismatch = errors.New("agent signature mismatch")
@@ -76,6 +80,10 @@ func acceptedKey(
 // so it outlives the pending record deleted on acceptance. The fingerprint is
 // recomputed from the key rather than copied from the request, because the
 // request's fingerprint is self-reported.
+//
+// It clears the machine's revoked record before each write (clearRevoked), and
+// admits nothing when it cannot: an admitted machine that keeps one cannot
+// rotate, rename or renew.
 //
 // A name that a different admitted machine has is a job.HostnameHeldError,
 // and nothing is stored.
@@ -113,16 +121,16 @@ func (w *Watcher) recordAgentKey(
 	return w.changeAgentKey(ctx, pending.MachineID, func(
 		previous *AcceptedAgent,
 	) (*AcceptedAgent, error) {
-		next := record
-		if previous == nil {
-			return &next, nil
-		}
 		// Another controller can admit the machine after this one looked for it.
 		// An operator who admits a request replaces the key; a join and
 		// auto_admit never do.
-		if !replace && previous.Fingerprint != record.Fingerprint {
+		if previous != nil && !replace && previous.Fingerprint != record.Fingerprint {
 			return nil, fmt.Errorf("%w: %s", ErrMachineAdmitted, pending.MachineID)
 		}
+		if err := w.clearRevoked(ctx, pending.MachineID, previous != nil); err != nil {
+			return nil, err
+		}
+		next := record
 
 		// A re-acceptance with a different key is a rotation. The outgoing key
 		// stays acceptable for the configured grace period, so a message signed
@@ -130,7 +138,8 @@ func (w *Watcher) recordAgentKey(
 		// expiry is stored as an instant rather than a duration: a restart
 		// cannot then silently extend the window. With no grace period, the
 		// replacement takes effect at once.
-		if w.rotationGrace > 0 && !bytes.Equal(previous.PublicKey, record.PublicKey) {
+		if previous != nil && w.rotationGrace > 0 &&
+			!bytes.Equal(previous.PublicKey, record.PublicKey) {
 			next.SupersededKey = previous.PublicKey
 			next.SupersededUntil = nowFn().Add(w.rotationGrace)
 		}
@@ -139,26 +148,77 @@ func (w *Watcher) recordAgentKey(
 	})
 }
 
-// agentKeyTries is how many times changeAgentKey reads and writes a record
-// that other writes change at the same time.
-const agentKeyTries = 5
-
-// changeAgentKey stores the record that change makes of a machine's stored
-// one, which is nil when the machine has none. It reads the bucket, not the
-// cache, and writes at the revision that it read, so it never puts back a
-// record that another controller removed or replaced. When the record changed
-// in between, it reads it again and asks change again. A nil record of change
-// is nothing to write.
-func (w *Watcher) changeAgentKey(
+// clearRevoked clears the revoked record of a machine that an admission is about
+// to write the record of. With admitted, the machine still has its earlier
+// record, so a revoked record is of a removal that runs now or failed.
+// clearRevoked ends that removal first: without the revoked record, a renewal
+// could get a JWT after the revocation of its NATS user. The admission read
+// the record that is now gone, so its write conflicts and its next try admits.
+func (w *Watcher) clearRevoked(
 	ctx context.Context,
 	machineID string,
-	change func(stored *AcceptedAgent) (*AcceptedAgent, error),
+	admitted bool,
+) error {
+	if admitted {
+		err := w.refuseRevoked(ctx, machineID)
+		if errors.Is(err, ErrMachineRevoked) {
+			return w.RemoveAgentKey(ctx, machineID)
+		}
+
+		return err
+	}
+	err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, revokedKVPrefix+machineID)
+	if err != nil {
+		return fmt.Errorf("clear the revoked record of %s: %w", machineID, err)
+	}
+
+	return nil
+}
+
+// agentKeyTries is how many times tryAgentKey reads a record that other
+// writes change at the same time.
+const agentKeyTries = 5
+
+// tryAgentKey gives try a machine's stored record and its entry, which are nil
+// when the machine has none. It reads the bucket, not the cache, and try writes
+// or deletes at the revision of entry, so it changes only the record that it
+// read. When the record changed in between, it reads it again and calls try
+// again.
+func (w *Watcher) tryAgentKey(
+	ctx context.Context,
+	machineID string,
+	try func(stored *AcceptedAgent, entry jetstream.KeyValueEntry) error,
 ) error {
 	for range agentKeyTries {
 		stored, entry, err := w.readAgentKey(ctx, machineID)
 		if err != nil && !errors.Is(err, ErrAgentKeyNotFound) {
 			return err
 		}
+		if err := try(stored, entry); !kvconflict.Is(err) {
+			return err
+		}
+	}
+
+	return fmt.Errorf(
+		"store accepted agent %s: it changed %d times during the write",
+		machineID,
+		agentKeyTries,
+	)
+}
+
+// changeAgentKey stores the record that change makes of a machine's stored
+// one, which is nil when the machine has none. It writes at the revision that
+// it read (tryAgentKey), so it never puts back a record that another
+// controller removed or replaced. A nil record of change is nothing to write.
+func (w *Watcher) changeAgentKey(
+	ctx context.Context,
+	machineID string,
+	change func(stored *AcceptedAgent) (*AcceptedAgent, error),
+) error {
+	return w.tryAgentKey(ctx, machineID, func(
+		stored *AcceptedAgent,
+		entry jetstream.KeyValueEntry,
+	) error {
 		record, err := change(stored)
 		if err != nil || record == nil {
 			return err
@@ -173,21 +233,13 @@ func (w *Watcher) changeAgentKey(
 		} else {
 			_, err = w.enrollmentKV.KVUpdate(ctx, w.enrollmentBucket, key, data, entry.Revision())
 		}
-		if err == nil {
-			w.ForgetAgentKey(machineID)
-
-			return nil
-		}
-		if !kvconflict.Is(err) {
+		if err != nil {
 			return fmt.Errorf("store accepted agent %s: %w", machineID, err)
 		}
-	}
+		w.ForgetAgentKey(machineID)
 
-	return fmt.Errorf(
-		"store accepted agent %s: it changed %d times during the write",
-		machineID,
-		agentKeyTries,
-	)
+		return nil
+	})
 }
 
 // LookupAgentKey returns the stored record for a machine ID. A missing
@@ -234,11 +286,46 @@ func (w *Watcher) readAgentKey(
 	if err := unmarshalFn(entry.Value(), &record); err != nil {
 		return nil, nil, errors.Join(
 			ErrAgentKeyStoreUnavailable,
+			errUnreadable,
 			fmt.Errorf("unmarshal accepted agent %s: %w", machineID, err),
 		)
 	}
 
 	return &record, entry, nil
+}
+
+// refuseRevoked is ErrMachineRevoked when machineID has a revoked record. It
+// reads the bucket, because the cache can still have the admitted record of a
+// machine that another controller revoked.
+func (w *Watcher) refuseRevoked(
+	ctx context.Context,
+	machineID string,
+) error {
+	_, err := w.enrollmentKV.KVGet(ctx, w.enrollmentBucket, revokedKVPrefix+machineID)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the revoked record of %s: %w", machineID, err)
+	}
+
+	return fmt.Errorf("%w: %s", ErrMachineRevoked, machineID)
+}
+
+// readAdmitted reads the record of an admitted machine from the enrollment
+// bucket. A machine with a revoked record is ErrMachineRevoked. The revoked
+// record is read first: a delete removes it after the admitted record, so one
+// of the two reads refuses a machine that is removed at the same time.
+func (w *Watcher) readAdmitted(
+	ctx context.Context,
+	machineID string,
+) (*AcceptedAgent, error) {
+	if err := w.refuseRevoked(ctx, machineID); err != nil {
+		return nil, err
+	}
+	record, _, err := w.readAgentKey(ctx, machineID)
+
+	return record, err
 }
 
 // RenameAgentKey records hostname as the name that an accepted machine
@@ -259,6 +346,9 @@ func (w *Watcher) RenameAgentKey(
 		if stored == nil {
 			return nil, fmt.Errorf("%w: %s", ErrAgentKeyNotFound, machineID)
 		}
+		if err := w.refuseRevoked(ctx, machineID); err != nil {
+			return nil, err
+		}
 		// A different admitted machine keeps its name, also when it is
 		// offline. Jobs and sealed secrets go to a hostname, so an agent that
 		// takes the name of a different machine takes its work.
@@ -274,7 +364,8 @@ func (w *Watcher) RenameAgentKey(
 // refuseHeldName is a job.HostnameHeldError when one of names is the hostname
 // or the machine ID of an admitted machine other than machineID. A store that
 // cannot be read is an error, so that no machine takes a name that was not
-// checked.
+// checked. One record that does not decode is reported and left out, because it
+// would else fail each join and each rename.
 //
 // A caller that then writes the name holds recordMu.
 //
@@ -299,11 +390,16 @@ func (w *Watcher) refuseHeldName(
 			return &job.HostnameHeldError{Hostname: other, MachineID: other}
 		}
 		r, err := w.LookupAgentKey(ctx, other)
-		if errors.Is(err, ErrAgentKeyNotFound) {
-			// Deleted since the list: it holds no name.
+		switch {
+		case errors.Is(err, ErrAgentKeyNotFound):
+			// It was removed after the list was read, so it has no name.
 			continue
-		}
-		if err != nil {
+		case errors.Is(err, errUnreadable):
+			w.logger.Warn("admitted machine left out of the check of a hostname",
+				slog.String("machine_id", other), slog.String("error", err.Error()))
+
+			continue
+		case err != nil:
 			return fmt.Errorf("read admitted machine %s: %w", other, err)
 		}
 		if slices.Contains(names, r.Hostname) {
@@ -315,18 +411,50 @@ func (w *Watcher) refuseHeldName(
 }
 
 // RemoveAgentKey deletes an agent's stored record. After it returns, nothing
-// signed by the removed key verifies. With a revoker, the NATS user that the
-// agent joined with is cut from the NATS server first: a revocation that is
-// not recorded leaves the record, so the removal can run again.
+// signed by the removed key verifies. It writes the machine's revoked record
+// first, so a renewal during the removal is refused, and no new JWT is later
+// than the revocation of the NATS user. With a revoker, that user is cut from
+// the NATS server next: a revocation that is not recorded leaves both records,
+// so the machine stays refused and the removal can run again. A join that
+// changes the record during the removal starts it again, so the user of that
+// join is revoked too. A machine that is not admitted has nothing to remove.
 func (w *Watcher) RemoveAgentKey(
 	ctx context.Context,
 	machineID string,
 ) error {
-	if err := w.revokeNATSUser(ctx, machineID); err != nil {
+	err := w.tryAgentKey(ctx, machineID, func(
+		stored *AcceptedAgent,
+		entry jetstream.KeyValueEntry,
+	) error {
+		if stored == nil {
+			return nil
+		}
+		if err := w.keep(ctx, revokedKVPrefix, Record{
+			MachineID:     machineID,
+			Hostname:      stored.Hostname,
+			Fingerprint:   stored.Fingerprint,
+			EncryptionKey: stored.EncryptionKey,
+			AdmittedAt:    stored.AcceptedAt,
+			DecidedAt:     nowFn(),
+		}); err != nil {
+			return err
+		}
+		if err := w.revokeNATSUser(ctx, machineID, stored); err != nil {
+			return err
+		}
+		if err := w.enrollmentKV.KVDeleteRevision(
+			ctx,
+			w.enrollmentBucket,
+			acceptedKey(machineID),
+			entry.Revision(),
+		); err != nil {
+			return fmt.Errorf("remove accepted agent %s: %w", machineID, err)
+		}
+
+		return nil
+	})
+	if err != nil {
 		return err
-	}
-	if err := w.enrollmentKV.KVDelete(ctx, w.enrollmentBucket, acceptedKey(machineID)); err != nil {
-		return fmt.Errorf("remove accepted agent %s: %w", machineID, err)
 	}
 
 	w.ForgetAgentKey(machineID)
@@ -335,22 +463,13 @@ func (w *Watcher) RemoveAgentKey(
 }
 
 // revokeNATSUser revokes the NATS user of an admitted machine, when the
-// watcher has a revoker and the machine joined with a user of its own. A
-// machine that is not admitted has no user to revoke.
+// watcher has a revoker and the machine joined with a user of its own.
 func (w *Watcher) revokeNATSUser(
 	ctx context.Context,
 	machineID string,
+	record *AcceptedAgent,
 ) error {
-	if w.revoker == nil {
-		return nil
-	}
-	record, err := w.LookupAgentKey(ctx, machineID)
-	switch {
-	case errors.Is(err, ErrAgentKeyNotFound):
-		return nil
-	case err != nil:
-		return err
-	case record.NATSUserKey == "":
+	if w.revoker == nil || record.NATSUserKey == "" {
 		return nil
 	}
 	if err := w.revoker.Revoke(ctx, record.NATSUserKey); err != nil {

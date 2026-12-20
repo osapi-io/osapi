@@ -130,6 +130,52 @@ func joinRequestOf(
 	return r
 }
 
+// revoker is a revoker that revokes each NATS user, and the users that it
+// revoked so far.
+func (s *StorePublicTestSuite) revoker() (*admissionMocks.MockRevoker, *[]string) {
+	cut := []string{}
+	r := admissionMocks.NewMockRevoker(s.ctrl)
+	r.EXPECT().Revoke(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, key string) error {
+			cut = append(cut, key)
+
+			return nil
+		}).
+		AnyTimes()
+
+	return r, &cut
+}
+
+// rejoin stores m-1 as admitted by the token joinToken with the NATS user UA1,
+// and is its next join: with the token t1 and the NATS user UA2, on another
+// controller, which revokes with revoker.
+func (s *StorePublicTestSuite) rejoin(
+	joinToken string,
+	revoker admission.Revoker,
+) func() error {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+		MachineID: "m-1", Hostname: "web-01", PublicKey: pub, EncryptionKey: testEncryptionKey,
+		Fingerprint: pki.FingerprintOfKeys(pub, testEncryptionKey), AcceptedAt: s.at,
+		NATSUserKey: "UA1", JoinToken: joinToken,
+	})
+	req := pki.JoinRequest{
+		Token: "osapi_jt_t1.c2VjcmV0", MachineID: "m-1", Hostname: "web-01",
+		PublicKey: pub, EncryptionKey: testEncryptionKey, NATSUserKey: "UA2",
+	}
+	req.Sign(priv)
+	other := s.other()
+	other.SetRevoker(revoker)
+	other.SetJoinTokens(tokensOf{calls: new(int)}.mock(s.ctrl))
+
+	return func() error {
+		_, err := other.Join(context.Background(), req)
+
+		return err
+	}
+}
+
 func (s *StorePublicTestSuite) TestJoin() {
 	s.Run("when the token admits, the machine is admitted at once, with the token named", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
@@ -177,6 +223,58 @@ func (s *StorePublicTestSuite) TestJoin() {
 			s.Equal(1, calls)
 		},
 	)
+
+	s.Run("when a removal of the machine runs, the same join needs a token that admits", func() {
+		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+		req := joinRequest("osapi_jt_t1.secret")
+		_, err := s.watcher.Join(context.Background(), req)
+		s.Require().NoError(err)
+		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+		s.watcher.SetJoinTokens(
+			tokensOf{err: jointoken.ErrUsed}.mock(gomock.NewController(s.T())))
+
+		_, err = s.watcher.Join(context.Background(), req)
+
+		s.ErrorIs(err, jointoken.ErrUsed)
+	})
+
+	s.Run(
+		"when a removal of the machine did not end, a join with a new token ends it first",
+		func() {
+			revoker, cut := s.revoker()
+			join := s.rejoin("t0", revoker)
+			s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+			s.kv.afterDelete = func(key string) {
+				if key == "revoked.m-1" {
+					// Else a renewal of UA1 could get a JWT after its revocation.
+					s.Equal([]string{"UA1"}, *cut)
+					s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+				}
+			}
+
+			s.Require().NoError(join())
+
+			s.Equal([]string{"UA1"}, *cut)
+			s.NotContains(s.kv.data, "revoked.m-1")
+			r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+			s.Require().NoError(err)
+			s.Equal("UA2", r.NATSUserKey)
+		},
+	)
+
+	s.Run("when a removal of the machine still cannot end, a join with a new token fails", func() {
+		revoker := admissionMocks.NewMockRevoker(s.ctrl)
+		revoker.EXPECT().Revoke(gomock.Any(), "UA1").Return(errors.New("kv: down"))
+		join := s.rejoin("t0", revoker)
+		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+
+		s.ErrorContains(join(), "revoke the NATS user of m-1: kv: down")
+
+		s.Contains(s.kv.data, "revoked.m-1")
+		r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+		s.Require().NoError(err)
+		s.Equal("UA1", r.NATSUserKey)
+	})
 
 	s.Run("when the machine is admitted with a different key, the join is refused", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
@@ -379,17 +477,22 @@ func (s *StorePublicTestSuite) TestJoin() {
 		}
 	})
 
-	s.Run("when the records cannot be read, the join fails and takes no use", func() {
-		calls := 0
-		s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
-		s.kv.failGet = "rejected."
+	for prefix, want := range map[string]string{
+		"rejected.": "read the admission record of m-1",
+		"revoked.":  "read the revoked record of m-1",
+	} {
+		s.Run("when the "+prefix+" record cannot be read, the join fails and takes no use", func() {
+			calls := 0
+			s.watcher.SetJoinTokens(tokensOf{calls: &calls}.mock(gomock.NewController(s.T())))
+			s.kv.failGet = prefix
 
-		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.c2VjcmV0"))
+			_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.c2VjcmV0"))
 
-		s.ErrorContains(err, "read the admission record of m-1")
-		s.Equal(0, calls)
-		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-	})
+			s.ErrorContains(err, want)
+			s.Equal(0, calls)
+			s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+		})
+	}
 
 	s.Run("when the record cannot be written, it is the error", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
@@ -459,14 +562,27 @@ func (s *StorePublicTestSuite) TestJoin() {
 
 	s.Run("when an old record cannot be cleared, the machine is still admitted", func() {
 		s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
-		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
-		s.kv.failDelete = "revoked."
+		s.put("rejected.m-1", admission.Record{MachineID: "m-1"})
+		s.kv.failDelete = "rejected."
 
 		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
 
 		s.Require().NoError(err)
 		s.Contains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-		s.Contains(s.kv.data, "revoked.m-1")
+		s.Contains(s.kv.data, "rejected.m-1")
+	})
+
+	s.Run("when a revoked record cannot be cleared, the token gets its use back", func() {
+		released := []string{}
+		s.watcher.SetJoinTokens(tokensOf{released: &released}.mock(gomock.NewController(s.T())))
+		s.put("revoked.m-1", admission.Record{MachineID: "m-1"})
+		s.kv.failDelete = "revoked."
+
+		_, err := s.watcher.Join(context.Background(), joinRequest("osapi_jt_t1.secret"))
+
+		s.ErrorContains(err, "admit m-1: clear the revoked record of m-1: kv: down")
+		s.Equal([]string{"t1"}, released)
+		s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 	})
 
 	// A join whose NATS user key cannot be recorded still admits. The
