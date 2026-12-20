@@ -27,6 +27,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/agent/identity"
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 )
@@ -36,6 +37,9 @@ import (
 // what connects to NATS for a rotation of a vault key, what rotates the
 // agent's keys with the controller, how an environment variable is read for
 // a vault with key_env, and the record of a change in the audit log, or nil.
+// A rotation of the JetStream key runs systemctl with an action on
+// osapi-nats with Unit, reads the free bytes of the file system of a
+// directory with Free, and copies the store with RotateStore.
 type Deps struct {
 	FS          avfs.VFS
 	Config      config.Config
@@ -44,4 +48,7 @@ type Deps struct {
 	RotateAgent func(ctx context.Context) (string, error)
 	LookupEnv   func(key string) (string, bool)
 	Audit       func(ctx context.Context, e audit.Entry) error
+	Unit        func(ctx context.Context, action string) error
+	Free        func(ctx context.Context, dir string) (uint64, error)
+	RotateStore func(ctx context.Context, r storekey.Rotation) (storekey.Result, error)
 }

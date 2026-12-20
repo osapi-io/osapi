@@ -147,7 +147,7 @@ Do these steps on the host of NATS and the controller.
    store has streams, the server does not start: a new key cannot read the
    streams, so osapi does not replace a lost key. Keep a copy of the key apart
    from the backup of `nats.server.store_dir`: without it, the server cannot
-   read the store and does not start. osapi does not rotate this key.
+   read the store and does not start.
 
    To encrypt a store that already has streams, write the key yourself. At its
    next start, NATS encrypts each stream and bucket of the plain store with the
@@ -185,6 +185,34 @@ Do these steps on the host of NATS and the controller.
    refuses. osapi seals each secret that it writes to NATS, so it does not need
    this key for a secret. To leave only mode on, remove `key_file`, remove the
    store in `store_dir`, and join each agent again.
+
+   To rotate the key, write the new key to a file, then give the file to
+   `osapi pki key rotate` on the host of NATS:
+
+   ```bash
+   umask 077 && openssl rand -hex 32 > jetstream.new
+   sudo osapi pki key rotate --name jetstream --key-file jetstream.new
+   ```
+
+   The command stops `osapi-nats` and moves the store to `rotate/jetstream/` in
+   `store_dir`. It copies each stream and KV bucket, with its consumers, to a
+   new store with the new key, and compares the counts of messages and
+   consumers. Then it writes the new key to `key_file`, starts `osapi-nats`, and
+   removes `rotate/`. The controller and each agent connect again when NATS
+   starts, and a job that no agent acknowledged comes again. The file system of
+   `store_dir` needs free space for a second copy of the store. When a step
+   fails, the command puts back the old key and the old store. The audit log has
+   the rotation as `key.rotate`, with the ID of the new key and the counts, and
+   never a key.
+
+   A stop of the command, or a loss of power, can leave `rotate/jetstream/`.
+   Then the server starts only when `key_file` has the key whose ID is in
+   `rotate/key_id`, and logs a warning: remove `rotate/`. With the old key, the
+   server does not start, and its error tells you to remove `jetstream/`, move
+   `rotate/jetstream/` back to `jetstream/`, and remove `rotate/`. NATS does not
+   use its own rotation, `prev_encryption_key`, because it does not encrypt the
+   consumers again
+   ([nats-server #8884](https://github.com/nats-io/nats-server/issues/8884)).
 
    A store that an osapi before osapi-io/osapi#1528 encrypted uses
    ChaCha20-Poly1305, and the server does not open it with AES-256-GCM. Stop

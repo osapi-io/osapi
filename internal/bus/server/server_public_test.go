@@ -59,6 +59,7 @@ import (
 	"github.com/osapi-io/osapi/internal/audit/audittest"
 	"github.com/osapi-io/osapi/internal/bus"
 	"github.com/osapi-io/osapi/internal/bus/server"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/natsauth"
@@ -698,6 +699,43 @@ func (s *ServerPublicTestSuite) TestNew() {
 			validateFunc: func(r newResult) {
 				s.ErrorContains(r.err, "read the JetStream key")
 				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when a rotation moved the store aside and key_file has the old key, the server does not start",
+			before: func(dir string) {
+				rot := filepath.Join(dir, "store", storekey.RotateDir)
+				s.Require().NoError(os.MkdirAll(filepath.Join(rot, storekey.StreamsDir), 0o750))
+				s.Require().NoError(os.WriteFile(filepath.Join(rot, storekey.KeyIDFile),
+					[]byte(storekey.ID(jsKeyWrong)+"\n"), 0o640))
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+			},
+			validateFunc: func(r newResult) {
+				s.ErrorIs(r.err, storekey.ErrUnfinished)
+				s.ErrorContains(r.err, "move "+filepath.Join(r.dir, "store", "rotate", "jetstream"))
+				s.Nil(r.srv)
+			},
+		},
+		{
+			name: "when a rotation left its directory and key_file has the new key, the server starts with a warning",
+			before: func(dir string) {
+				rot := filepath.Join(dir, "store", storekey.RotateDir)
+				s.Require().NoError(os.MkdirAll(filepath.Join(rot, storekey.StreamsDir), 0o750))
+				s.Require().NoError(os.WriteFile(filepath.Join(rot, storekey.KeyIDFile),
+					[]byte(storekey.ID(jsKeyGood)+"\n"), 0o640))
+			},
+			cfg: func(dir string) config.NATS {
+				return encrypted(s.T(), dir, s.jsKey(dir, "js.key", jsKeyGood))
+			},
+			validateFunc: func(r newResult) {
+				s.Require().NoError(r.err)
+				s.Contains(
+					r.log.String(),
+					"a rotation of the JetStream key did not remove its directory",
+				)
+				r.srv.Stop(context.Background())
 			},
 		},
 		{

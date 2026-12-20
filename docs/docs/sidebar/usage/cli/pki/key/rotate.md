@@ -1,6 +1,7 @@
 # Rotate
 
-Rotate the agent's keys, the controller's key or the key of a vault.
+Rotate the agent's keys, the controller's key, the key of a vault or the
+JetStream key.
 
 For the agent, it makes two new keys beside the old ones and sends them to the
 controller over NATS, as the agent connects, signed with the old signing key and
@@ -24,8 +25,20 @@ each admitted agent has it, or when controller.pki.rotation_grace_period ends,
 with no new admission. osapi client pki key rotate does the same from any host,
 through the API.
 
-It refuses the JetStream key, with what to do instead: a new JetStream key makes
-the store unreadable.
+For the JetStream key, on the host of the embedded NATS server, write the new
+key to a file first, then give the file with --key-file and run it with sudo:
+
+- `umask 077 && openssl rand -hex 32 > jetstream.new`
+- `sudo osapi pki key rotate --name jetstream --key-file jetstream.new`
+
+It stops osapi-nats, copies each stream and KV bucket with its consumers to a
+new store with the new key, and compares the counts of messages and consumers.
+Then it writes the new key to nats.server.jetstream.key_file and starts
+osapi-nats. The old store stays in rotate/ of store_dir until NATS runs on the
+new store. When a step fails, it puts back the old key and the old store. Each
+connection to NATS stops until NATS starts again, and the file system of
+store_dir needs free space for a second copy of the store. Keep a copy of the
+new key apart from the backup of the store.
 
 ```bash
 osapi pki key rotate [flags]
@@ -79,9 +92,10 @@ With `--json`, the command prints:
 
 ## Flags
 
-| Flag     | Description                                                                                               | Default |
-| -------- | --------------------------------------------------------------------------------------------------------- | ------- |
-| `--name` | The name of the key, as list shows it: agent, controller, or a vault key such as vault:default (required) |         |
+| Flag         | Description                                                                                                            | Default |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--key-file` | The file of the new JetStream key, 32 bytes as hex, as openssl rand -hex 32 writes it. Only the jetstream key takes it |         |
+| `--name`     | The name of the key, as list shows it: agent, controller, jetstream, or a vault key such as vault:default (required)   |         |
 
 ## Global flags
 

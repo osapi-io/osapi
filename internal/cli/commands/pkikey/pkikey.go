@@ -82,7 +82,7 @@ var Group = command.Register(command.Define(
 		Audits("key.create").
 		Handle(Create),
 	command.Method[RotateInput, RotateOutput]("rotate").
-		Short("Rotate the agent's keys, the controller's key or the key of a vault").
+		Short("Rotate the agent's keys, the controller's key, the key of a vault or the JetStream key").
 		Long("For the agent, it makes two new keys beside the old ones and sends them to\n"+
 			"the controller over NATS, as the agent connects, signed with the old\n"+
 			"signing key and the new one. The controller takes them in place of the\n"+
@@ -102,8 +102,19 @@ var Group = command.Register(command.Define(
 			"controller switches to it when each admitted agent has it, or when\n"+
 			"controller.pki.rotation_grace_period ends, with no new admission.\n"+
 			"osapi client pki key rotate does the same from any host, through the API.\n\n"+
-			"It refuses the JetStream key, with what to do instead: a new JetStream key\n"+
-			"makes the store unreadable.").
+			"For the JetStream key, on the host of the embedded NATS server, write the\n"+
+			"new key to a file first, then give the file with --key-file and run it\n"+
+			"with sudo:\n\n"+
+			"- `umask 077 && openssl rand -hex 32 > jetstream.new`\n"+
+			"- `sudo osapi pki key rotate --name jetstream --key-file jetstream.new`\n\n"+
+			"It stops osapi-nats, copies each stream and KV bucket with its consumers\n"+
+			"to a new store with the new key, and compares the counts of messages and\n"+
+			"consumers. Then it writes the new key to nats.server.jetstream.key_file\n"+
+			"and starts osapi-nats. The old store stays in rotate/ of store_dir until\n"+
+			"NATS runs on the new store. When a step fails, it puts back the old key\n"+
+			"and the old store. Each connection to NATS stops until NATS starts again,\n"+
+			"and the file system of store_dir needs free space for a second copy of\n"+
+			"the store. Keep a copy of the new key apart from the backup of the store.").
 		Example("--name vault:default").
 		Prints(sampleRotate).
 		Check("pki key get", "--name vault:default",

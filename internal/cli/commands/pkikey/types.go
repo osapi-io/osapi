@@ -57,9 +57,11 @@ type CreateInput struct {
 	Name string `json:"name" validate:"required,max=64" doc:"The name of the key, as list shows it, such as jetstream or vault:default."`
 }
 
-// RotateInput names the key to rotate.
+// RotateInput names the key to rotate, and for the JetStream key the file
+// of the new key.
 type RotateInput struct {
-	Name string `json:"name" validate:"required,max=64" doc:"The name of the key, as list shows it: agent, controller, or a vault key such as vault:default."`
+	Name    string `json:"name"     validate:"required,max=64"   doc:"The name of the key, as list shows it: agent, controller, jetstream, or a vault key such as vault:default."`
+	KeyFile string `json:"key_file" validate:"jetstream_new_key" doc:"The file of the new JetStream key, 32 bytes as hex, as openssl rand -hex 32 writes it. Only the jetstream key takes it."`
 }
 
 // ListOutput is each key.
@@ -68,12 +70,16 @@ type ListOutput struct {
 }
 
 // RotateOutput is the key after a rotation, and, for a vault, how many
-// values the new key encrypted again.
+// values the new key encrypted again, or, for the JetStream store, what the
+// new key encrypts.
 type RotateOutput struct {
-	_      struct{} `title:"Rotated"`
-	Key    Key      `                json:"key"`
-	Values int      `                json:"values,omitempty"`
-	Next   string   `                json:"next,omitempty"   doc:"The fingerprint of the key that the controller switches to, for a rotation of the controller's key."`
+	_         struct{} `title:"Rotated"`
+	Key       Key      `                json:"key"`
+	Values    int      `                json:"values,omitempty"`
+	Next      string   `                json:"next,omitempty"      doc:"The fingerprint of the key that the controller switches to, for a rotation of the controller's key."`
+	Streams   int      `                json:"streams,omitempty"   doc:"The streams and KV buckets that a rotation of the JetStream key copied to the new key."`
+	Messages  uint64   `                json:"messages,omitempty"  doc:"The messages of those streams."`
+	Consumers int      `                json:"consumers,omitempty" doc:"The consumers of those streams."`
 }
 
 // Key is a key of osapi on this host as list and get show it. It never

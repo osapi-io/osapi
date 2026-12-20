@@ -53,14 +53,15 @@ List, make and rotate the keys of osapi on this host.
 
 ## [osapi pki key rotate](../../usage/cli/pki/key/rotate.md)
 
-|             |                                                                     |
-| ----------- | ------------------------------------------------------------------- |
-| Method      | rotate                                                              |
-| Description | Rotate the agent's keys, the controller's key or the key of a vault |
-| Refuses     | no name, a name of more than 64 characters                          |
+|             |                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Method      | rotate                                                                                 |
+| Description | Rotate the agent's keys, the controller's key, the key of a vault or the JetStream key |
+| Refuses     | no name, a name of more than 64 characters                                             |
 
-### Flags (1)
+### Flags (2)
 
-| FLAG   | TYPE   | VALIDATE        | HELP                                                                                            |
-| ------ | ------ | --------------- | ----------------------------------------------------------------------------------------------- |
-| --name | string | required,max=64 | The name of the key, as list shows it: agent, controller, or a vault key such as vault:default. |
+| FLAG       | TYPE   | VALIDATE          | HELP                                                                                                                    |
+| ---------- | ------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| --name     | string | required,max=64   | The name of the key, as list shows it: agent, controller, jetstream, or a vault key such as vault:default.              |
+| --key-file | string | jetstream_new_key | The file of the new JetStream key, 32 bytes as hex, as openssl rand -hex 32 writes it. Only the jetstream key takes it. |

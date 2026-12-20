@@ -31,7 +31,8 @@ import (
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 )
 
-// The rules that the controller checks with a lookup, each the tag of a field.
+// The rules that the controller, or a local command, checks with a lookup,
+// each the tag of a field.
 const (
 	// RuleInstallObject is the rule of the object that install update copies:
 	// it is osapi for each host of the target.
@@ -56,6 +57,10 @@ const (
 	// template: it parses, and it reads only the data that a host gives it
 	// and the vars that the field <vars> has.
 	RuleTemplate = "template"
+	// RuleJetStreamNewKey is the rule of the file of a new JetStream key, which
+	// osapi pki key rotate checks on the host of the embedded NATS server: a
+	// new key, a store that can take it, and a unit of NATS that runs.
+	RuleJetStreamNewKey = "jetstream_new_key"
 )
 
 // ErrUnread is a value that was not checked, because the controller could not
@@ -84,6 +89,7 @@ var unread = map[string]string{
 	RuleTemplate:        "the controller could not read the template: try again",
 	RuleClusterServers: "the controller could not read the machines of NATS and of the " +
 		"controller, or the spec that it has: try again",
+	RuleJetStreamNewKey: "osapi could not read the key, the store or the unit of NATS: try again",
 }
 
 // RegisterLookup sets the lookup of the rule tag. The controller calls it when
@@ -134,6 +140,17 @@ func withRefusals(
 	r := &refusals{reasons: map[string]string{}}
 
 	return context.WithValue(ctx, refusalKey{}, r), r
+}
+
+// WithRefusals is ctx with a place for the reasons of the refusals of the
+// lookups, which Hint reads. Struct and Check make it. A caller of Instance
+// makes it before a check.
+func WithRefusals(
+	ctx context.Context,
+) context.Context {
+	ctx, _ = withRefusals(ctx)
+
+	return ctx
 }
 
 // refusalHint is the reason that lookUp put in ctx for the rule of fe, or

@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/avfs/avfs/vfs/osfs"
@@ -40,6 +41,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior/collectors"
 	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/bus"
+	"github.com/osapi-io/osapi/internal/bus/storekey"
 	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/cli/command"
 	"github.com/osapi-io/osapi/internal/cli/commands/agentcmd"
@@ -74,15 +76,18 @@ import (
 	"github.com/osapi-io/osapi/internal/controller/certrotation"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
+	"github.com/osapi-io/osapi/internal/exec"
 	"github.com/osapi-io/osapi/internal/guide"
 	"github.com/osapi-io/osapi/internal/guide/sdktypes"
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/privileged"
+	"github.com/osapi-io/osapi/internal/provider/node/disk"
 	"github.com/osapi-io/osapi/internal/reconciler"
 	"github.com/osapi-io/osapi/internal/secret/vault/natsvault"
 	"github.com/osapi-io/osapi/internal/securitypolicy"
 	"github.com/osapi-io/osapi/internal/skills"
+	"github.com/osapi-io/osapi/internal/validation"
 	"github.com/osapi-io/osapi/internal/wiring"
 	sdkclient "github.com/osapi-io/osapi/pkg/sdk/client"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -131,6 +136,7 @@ func init() {
 		}
 	})
 	command.Provide(pkikey.Group, pkiKeyDeps)
+	validation.RegisterLookup(validation.RuleJetStreamNewKey, pkikey.NewKeyRule(pkiKeyDeps))
 	command.Provide(pkilist.Group, func() pkilist.Deps {
 		return pkilist.Deps{
 			Keys: func() []pkikey.Key { return pkikey.Keys(pkiKeyDeps()) },
@@ -412,16 +418,30 @@ func localAudit(
 }
 
 // pkiKeyDeps is what osapi pki key uses: the file system, the config, the
-// identity of this machine, and a connection to NATS as the controller makes
-// it, for the rotation of a vault key.
+// identity of this machine, a connection to NATS as the controller makes
+// it, for the rotation of a vault key, and the unit of NATS, the free space
+// and the copy of the store, for the rotation of the JetStream key. The file
+// system has the owner of each file, which the copy gives the new store.
 func pkiKeyDeps() pkikey.Deps {
-	fs := osfs.NewWithNoIdm()
+	fs := osfs.New()
 
 	return pkikey.Deps{
-		Audit:     localAudit,
-		FS:        fs,
-		Config:    appConfig,
-		LookupEnv: os.LookupEnv,
+		Unit: func(ctx context.Context, action string) error {
+			out, err := exec.New(logger).
+				RunCmd(ctx, "systemctl", []string{action, storekey.NATSUnit})
+			if err != nil {
+				return fmt.Errorf("systemctl %s %s: %w: %s", action, storekey.NATSUnit, err,
+					strings.TrimSpace(out))
+			}
+
+			return nil
+		},
+		Free:        disk.New().Free,
+		RotateStore: storekey.Rotate,
+		Audit:       localAudit,
+		FS:          fs,
+		Config:      appConfig,
+		LookupEnv:   os.LookupEnv,
 		Identity: func() (*identity.Identity, error) {
 			return identity.GetIdentity(fs, appConfig.Agent.Hostname)
 		},
