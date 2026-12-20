@@ -36,7 +36,9 @@ installed at a different version than the requested version installs that
 version, also when that version is lower. Thus apt-get gets `--allow-downgrades`
 and zypper gets `--oldpackage` on each install. dnf installs a lower version
 with no option. Install does not refresh the index first. Run the index refresh
-for the newest version.
+for the newest version. When apt-get cannot find or download the package, the
+error says to refresh the index with `osapi client node package updates update`,
+then to try again.
 
 The package that install installs has the name that the call gives. zypper
 installs by capability, so it gets `--name`, and takes the argument as the name

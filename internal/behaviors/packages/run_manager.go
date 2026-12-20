@@ -23,6 +23,7 @@ package packages
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/behavior/host"
@@ -36,10 +37,19 @@ const zypperLocked = 7
 // transaction lock. dnf then exits 1, as for each other failure.
 const dnfLocked = "Failed to obtain rpm transaction lock"
 
+// aptStale is what apt-get install prints when its package index does not have
+// the package or the version, or has a file that the mirror does not have now.
+var aptStale = []string{
+	"Unable to locate package", "has no installation candidate", "was not found",
+	"Unable to fetch some archives",
+}
+
 // RunManager runs program, a package manager, as root with args. zypper and
 // dnf do not wait for a lock that another process holds, and the call of
 // the API does not wait longer than its job timeout. Thus a package manager
-// that is busy fails at once, with an error that names it and says so.
+// that is busy fails at once, with an error that names it and says so. The
+// error of an apt-get install that an old index can cause says how to refresh
+// the index.
 func RunManager(
 	ctx context.Context,
 	exec host.Exec,
@@ -58,6 +68,11 @@ func RunManager(
 		program == "dnf" && strings.Contains(out, dnfLocked):
 		return fmt.Errorf("%s is busy: another process holds the lock of the package "+
 			"manager, try again when it is done: %s", program, out)
+	case program == "apt-get" && slices.Contains(args, cmdInstall) && slices.ContainsFunc(aptStale,
+		func(text string) bool { return strings.Contains(out, text) }):
+		return fmt.Errorf("the package index of the host does not have it or is old: refresh "+
+			"the index with osapi client node package updates update, then try again: "+
+			"command %s failed with exit code %d: %s", program, code, out)
 	}
 
 	return fmt.Errorf("command %s failed with exit code %d: %s", program, code, out)
