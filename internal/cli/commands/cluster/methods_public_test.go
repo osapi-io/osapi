@@ -112,6 +112,9 @@ type controllerAPI struct {
 	specs []clusterspec.Spec
 	// admission is the state of the admission record of each machine ID.
 	admission map[string]types.AdmissionState
+	// previous is the state of the earlier record of a machine that asked
+	// again, by its machine ID.
+	previous map[string]types.AdmissionState
 	// conflicts is how many writes of the spec answer 409 first.
 	conflicts int
 	// unavailableSpec is how many requests of the spec the controller
@@ -194,7 +197,9 @@ func newControllerAPI() *controllerAPI {
 				return
 			}
 			//nolint:errcheck // the client of the test reads what arrives
-			_ = json.NewEncoder(w).Encode(client.Admission{MachineID: name, State: state})
+			_ = json.NewEncoder(w).Encode(client.Admission{
+				MachineID: name, State: state, Previous: a.previous[name],
+			})
 
 			return
 		}
@@ -314,7 +319,7 @@ func (a *controllerAPI) reset() {
 	a.unavailable, a.missing, a.reads = 0, 0, 0
 	a.rev, a.spec, a.conflicts = 0, clusterspec.Spec{}, 0
 	a.unavailableSpec, a.unavailableWrite = 0, 0
-	a.specs, a.admission = nil, map[string]types.AdmissionState{}
+	a.specs, a.admission, a.previous = nil, map[string]types.AdmissionState{}, nil
 	a.files = map[string]string{}
 	a.got = nil
 }
@@ -368,6 +373,9 @@ func leavingFile(
 
 // leavingID is the machine ID of the host that leaves.
 const leavingID = "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"
+
+// askedAgainID is the machine ID of an admitted host whose agent asked again.
+const askedAgainID = "8f14e45fceea167a5a36dedd4bea2543"
 
 // adminToken is the admin token that the controller of a test makes.
 const adminToken = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
@@ -1255,11 +1263,14 @@ telemetry:
 					{Address: "192.0.2.12", MachineID: leavingID},
 					{Address: "192.0.2.13", MachineID: "d530664edc1c431eb5ef1e9dfd6617a5"},
 					{Address: "192.0.2.14", MachineID: "c4ca4238a0b923820dcc509a6f75849b"},
+					{Address: "192.0.2.15", MachineID: askedAgainID},
 				}}
 				for _, h := range a.spec.Hosts[:3] {
 					a.admission[h.MachineID] = types.AdmissionAdmitted
 				}
 				a.admission["d530664edc1c431eb5ef1e9dfd6617a5"] = types.AdmissionRevoked
+				a.admission[askedAgainID] = types.AdmissionPending
+				a.previous = map[string]types.AdmissionState{askedAgainID: types.AdmissionAdmitted}
 			},
 			edit: func(d *cluster.Deps) { apply = *d },
 			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
@@ -1269,6 +1280,11 @@ telemetry:
 					", roles: [agent], remove: true}"
 				s.Equal([]cluster.DroppedHost{
 					{Address: "192.0.2.12", MachineID: leavingID, Line: line},
+					{
+						Address: "192.0.2.15", MachineID: askedAgainID,
+						Line: "- {address: 192.0.2.15, machine_id: " + askedAgainID +
+							", roles: [agent], remove: true}",
+					},
 				}, out.Dropped)
 				// The file takes the line as it is.
 				s.Require().NoError(apply.FS.WriteFile("/home/alice/next.yaml",

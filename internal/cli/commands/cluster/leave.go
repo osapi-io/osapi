@@ -162,7 +162,9 @@ func dropped(
 			if missing := new(client.NotFoundError); errors.As(err, &missing) {
 				return nil
 			}
-			admitted = err == nil && r.Data.State == types.AdmissionAdmitted
+			// An admitted host that asked again is pending, and still admitted.
+			admitted = err == nil && (r.Data.State == types.AdmissionAdmitted ||
+				r.Data.Previous == types.AdmissionAdmitted)
 
 			return answered(err)
 		})

@@ -141,7 +141,8 @@ func BuildOf(
 // delete on its agent, and then deletes the admission record of the agent,
 // which ends its access. The uninstall starts after the answer of the job.
 // A host whose agent is not in the registry waits for it. A host with no
-// admitted record is removed.
+// admitted record is removed. An admitted host that asked again is pending,
+// with the admitted record as the previous one.
 func remove(
 	ctx context.Context,
 	d Deps,
@@ -150,7 +151,8 @@ func remove(
 	pending := reconciler.Result{Note: NotePending}
 	record, err := d.Admission.Get(ctx, r.Key)
 	if errors.Is(err, admission.ErrNotFound) ||
-		err == nil && record.State != types.AdmissionAdmitted {
+		err == nil && record.State != types.AdmissionAdmitted &&
+			record.Previous != types.AdmissionAdmitted {
 		return reconciler.Result{Note: NoteRemoved}, nil
 	}
 	if err != nil {
