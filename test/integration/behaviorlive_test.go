@@ -23,6 +23,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
 	"strconv"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/jsontag"
+	"github.com/osapi-io/osapi/internal/secret"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
@@ -73,12 +75,11 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 					!b.ExampleRunsOn(r.Example, s.platform()) {
 					continue
 				}
-				// A write refusal runs only when the input's validation
-				// refuses it, as its error, a rule's name such as min, says:
-				// one whose error is the host's state, such as an interface
-				// that osapi does not configure, can change a host whose
-				// state differs from the fake one.
-				if m.Verb == types.VerbWrite && strings.ContainsAny(r.Error, " :") {
+				// A write refusal runs only when a rule of the input refuses
+				// it in this process: one that only the host refuses, such as
+				// an interface that osapi does not configure, can change a
+				// host whose state differs from the fake one.
+				if m.Verb == types.VerbWrite && !s.ruleRefuses(m, r.Input) {
 					continue
 				}
 				count++
@@ -108,6 +109,19 @@ func (s *BehaviorSmokeSuite) TestRefusals() {
 	if verifyBehavior == "" {
 		s.NotZero(count)
 	}
+}
+
+// ruleRefuses reports whether the validate tags of the input of m refuse
+// input. A rule that looks up live state refuses nothing here, so its
+// refusal has a row of its own.
+func (s *BehaviorSmokeSuite) ruleRefuses(
+	m *behavior.Method,
+	input any,
+) bool {
+	data, err := json.Marshal(secret.Plain(input))
+	s.Require().NoError(err)
+
+	return m.Check(s.T().Context(), data) != nil
 }
 
 // TestKeyedReads runs each example of each read that names an item, such
