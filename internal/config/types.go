@@ -33,6 +33,7 @@ type Config struct {
 	Agent      AgentConfig `mapstructure:"agent,omitempty"`
 	NATS       NATS        `mapstructure:"nats"`
 	Telemetry  Telemetry   `mapstructure:"telemetry"`
+	Crypto     Crypto      `mapstructure:"crypto"`
 	// Debug enable or disable debug option set from CLI.
 	Debug bool `mapstructure:"debug" doc:"Enable verbose logging."`
 }
@@ -49,6 +50,13 @@ type NotificationsConfig struct {
 	// RenotifyInterval is how often to re-fire active conditions.
 	// Uses Go duration format (e.g., "1m", "5m", "1h"). Zero disables.
 	RenotifyInterval string `mapstructure:"renotify_interval" doc:"How often to re-fire active conditions (Go duration). Zero disables re-notification." validate:"omitempty,go_duration"`
+}
+
+// Crypto is the crypto of the keys that the process makes.
+type Crypto struct {
+	// Suite is the row of the suite table of each key that the process
+	// makes: at its first start, and at each rotation.
+	Suite string `mapstructure:"suite" doc:"The suite of each key that the process makes, at its first start and at each rotation: a row of the suite table. hybrid signs with Ed25519 and ML-DSA-65, and seals with HPKE MLKEM768-P256. A reader reads each suite of its table, so a new suite takes a rotation, not a new format." validate:"omitempty,suite" choice:"empty is hybrid, the default suite"`
 }
 
 // Telemetry configuration settings.

@@ -37,6 +37,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/validation"
 )
 
@@ -85,7 +86,8 @@ func firstProblem(
 ) error {
 	problems := Problems(context.Background(), c)
 	if len(problems) == 0 {
-		return nil
+		// Each key that the process makes from now on is of this suite.
+		return pki.UseSuite(c.Crypto.Suite)
 	}
 
 	return &Error{Rule: problems[0].Rule, Err: joined(problems)}
