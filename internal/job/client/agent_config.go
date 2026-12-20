@@ -21,13 +21,16 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go/jetstream"
@@ -93,12 +96,24 @@ func (c *Client) agentConfig(
 	if err != nil {
 		return job.AgentConfig{}, fmt.Errorf("read the config of %s: %w", machineID, err)
 	}
+	s, err := c.openAgentConfig(machineID, entry.Value())
+
+	return s.Config, err
+}
+
+// openAgentConfig is the signed config of machineID in value. One that a
+// controller key did not sign, or that names a different machine, is an
+// error.
+func (c *Client) openAgentConfig(
+	machineID string,
+	value []byte,
+) (signedAgentConfig, error) {
 	var s signedAgentConfig
-	if err := json.Unmarshal(entry.Value(), &s); err != nil {
-		return job.AgentConfig{}, fmt.Errorf("the config of %s: %w", machineID, err)
+	if err := json.Unmarshal(value, &s); err != nil {
+		return signedAgentConfig{}, fmt.Errorf("the config of %s: %w", machineID, err)
 	}
 	if s.MachineID != machineID {
-		return job.AgentConfig{}, fmt.Errorf(
+		return signedAgentConfig{}, fmt.Errorf(
 			"the config of %s names the machine %q", machineID, s.MachineID)
 	}
 	if c.pkiSigner == nil || !slices.ContainsFunc(c.pkiSigner.StoredRecordKeys(),
@@ -106,11 +121,82 @@ func (c *Client) agentConfig(
 			return len(key) == ed25519.PublicKeySize &&
 				ed25519.Verify(key, s.payload(), s.Signature)
 		}) {
-		return job.AgentConfig{}, fmt.Errorf(
+		return signedAgentConfig{}, fmt.Errorf(
 			"the config of %s is not signed by a key of the controller", machineID)
 	}
 
-	return s.Config, nil
+	return s, nil
+}
+
+// SignAgentConfigs signs again each stored agent config that the current
+// key of the controller did not sign, in an agent.config.sign span: an agent
+// has only the current and the previous key of the controller, so it refuses
+// a config that an earlier key signed. The version and the values stay as
+// they are. A config that no key of the controller signed is not the
+// controller's, so it stays as it is, with a warning. It gives the machine
+// ID of each config that it signed, also with an error.
+func (c *Client) SignAgentConfigs(
+	ctx context.Context,
+) ([]string, error) {
+	ctx, span := opspan.Start(ctx, tracerName, "agent.config.sign")
+	signed, err := c.signAgentConfigs(ctx)
+	span.SetAttributes(attribute.Int("osapi.agent.configs_signed", len(signed)))
+
+	return signed, opspan.End(span, err)
+}
+
+// signAgentConfigs writes each config only over the revision that it read: a
+// config that changes at the same time is an error, and the next call reads
+// it again.
+func (c *Client) signAgentConfigs(
+	ctx context.Context,
+) ([]string, error) {
+	if c.configBucket == "" {
+		return nil, fmt.Errorf("agent config bucket not configured")
+	}
+	if c.pkiSigner == nil {
+		return nil, ErrNoSigner
+	}
+	keys, err := c.natsClient.KVKeys(ctx, c.configBucket, bus.AgentConfigPrefix+">")
+	if err != nil {
+		return nil, fmt.Errorf("list the agent configs: %w", err)
+	}
+	var signed []string
+	for _, key := range keys {
+		machineID := strings.TrimPrefix(key, bus.AgentConfigPrefix)
+		entry, err := c.natsClient.KVGet(ctx, c.configBucket, key)
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			continue
+		}
+		if err != nil {
+			return signed, fmt.Errorf("read the config of %s: %w", machineID, err)
+		}
+		s, err := c.openAgentConfig(machineID, entry.Value())
+		if err != nil {
+			c.logger.Warn("an agent config is not signed again: set it again",
+				slog.String("machine_id", machineID), slog.String("error", err.Error()))
+
+			continue
+		}
+		// An Ed25519 signature is the same each time, so the current key
+		// signed a config whose signature does not change.
+		signature := c.pkiSigner.Sign(s.payload())
+		if bytes.Equal(signature, s.Signature) {
+			continue
+		}
+		s.Signature = signature
+		data, err := c.JSONMarshalFn(s)
+		if err != nil {
+			return signed, fmt.Errorf("marshal the config of %s: %w", machineID, err)
+		}
+		if _, err := c.natsClient.KVUpdate(ctx, c.configBucket, key, data,
+			entry.Revision()); err != nil {
+			return signed, fmt.Errorf("write the config of %s: %w", machineID, err)
+		}
+		signed = append(signed, machineID)
+	}
+
+	return signed, nil
 }
 
 // SetAgentConfig sets the labels, the max jobs, the log level and the facts

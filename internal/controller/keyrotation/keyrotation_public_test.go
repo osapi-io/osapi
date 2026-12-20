@@ -717,7 +717,13 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 	tests := []struct {
 		name  string
 		setup func()
-		// noAudit is a rotation with no audit log, as the one of the CLI.
+		// configs expects the scans of the agent configs. Nil is a scan that
+		// finds nothing to sign.
+		configs func()
+		// again is how many more times the rotation steps.
+		again int
+		// noAudit is a rotation with no audit log and no registry, as the one
+		// of the CLI.
 		noAudit      bool
 		wantSwitched bool
 		wantErr      string
@@ -949,6 +955,117 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			wantErr: "write the controller key record: full",
 		},
 		{
+			name: "after the switch, it signs the agent configs again with the next key, and audits each with no key",
+			setup: func() {
+				next := s.next()
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(s.entry(s.rotating(next.PublicKey()), 2), nil)
+				s.agents(next.Fingerprint())
+				s.kv.EXPECT().
+					KVUpdate(gomock.Any(), bucket, key, gomock.Any(), uint64(2)).
+					Return(uint64(3), nil)
+			},
+			configs: func() {
+				next := s.next().PublicKey()
+				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).
+					DoAndReturn(func(context.Context) ([]string, error) {
+						s.Equal(next, s.keys.PublicKey())
+
+						return []string{"m-1", "m-2"}, nil
+					})
+			},
+			wantSwitched: true,
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Require().Len(s.entries, 3)
+				s.Equal("key.rotate", s.entries[0].Action)
+				for i, machineID := range []string{"m-1", "m-2"} {
+					e := s.entries[i+1]
+					s.Equal(audit.ActorSystem, e.Actor)
+					s.Equal("controller", e.User)
+					s.Equal("agent.config.sign", e.Action)
+					s.Equal(machineID, e.Target)
+					s.Equal(200, e.ResponseCode)
+					s.Equal("controller_key="+s.keys.Fingerprint(), e.RequestSummary)
+					data, err := json.Marshal(e)
+					s.Require().NoError(err)
+					for _, k := range [][]byte{old, s.keys.PublicKey(), s.keys.PrivateKey()} {
+						s.NotContains(string(data), base64.StdEncoding.EncodeToString(k))
+					}
+				}
+			},
+		},
+		{
+			name: "at the first step after a start, it signs the agent configs again, one time",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(nil, jetstream.ErrKeyNotFound).Times(3)
+			},
+			configs: func() {
+				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).Return([]string{"m-1"}, nil)
+			},
+			again: 2,
+			validateFunc: func(ed25519.PublicKey) {
+				s.Require().Len(s.entries, 1)
+				s.Equal("m-1", s.entries[0].Target)
+			},
+		},
+		{
+			name: "a scan of the agent configs that fails runs again at the next step",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).
+					Return(nil, jetstream.ErrKeyNotFound).Times(3)
+			},
+			configs: func() {
+				gomock.InOrder(
+					s.seen.EXPECT().SignAgentConfigs(gomock.Any()).
+						Return([]string{"m-1"}, errors.New("down")),
+					s.seen.EXPECT().SignAgentConfigs(gomock.Any()).Return([]string{"m-2"}, nil),
+				)
+			},
+			again: 2,
+			validateFunc: func(ed25519.PublicKey) {
+				s.Require().Len(s.entries, 2)
+				s.Equal("m-1", s.entries[0].Target)
+				s.Equal("m-2", s.entries[1].Target)
+			},
+		},
+		{
+			name: "the agent configs that do not sign",
+			setup: func() {
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(nil, jetstream.ErrKeyNotFound)
+			},
+			configs: func() {
+				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).Return(nil, errors.New("down"))
+			},
+			wantErr: "sign the agent configs again: down",
+		},
+		{
+			name: "a first step before the load has the earlier keys of the record for the agent configs",
+			setup: func() {
+				previous, _ := s.foreign()
+				retired, _ := s.foreign()
+				rec := pki.ControllerKeyRecord{
+					Serial: 4, Current: s.keys.PublicKey(), Previous: previous,
+					Retired: []pki.RetiredKey{{Key: retired, RetiredAt: s.now}},
+				}
+				rec.Sign(s.keys.PrivateKey())
+				s.kv.EXPECT().KVGet(gomock.Any(), bucket, key).Return(s.entry(rec, 2), nil)
+				s.seen.EXPECT().SignAgentConfigs(gomock.Any()).
+					DoAndReturn(func(context.Context) ([]string, error) {
+						s.Equal(
+							[]ed25519.PublicKey{s.keys.PublicKey(), previous, retired},
+							s.keys.StoredRecordKeys(),
+						)
+
+						return nil, nil
+					})
+			},
+			configs: func() {},
+			validateFunc: func(old ed25519.PublicKey) {
+				s.Equal(old, s.keys.PublicKey())
+			},
+		},
+		{
 			name: "a record of a switch from a key that the controller did not move out changes nothing",
 			setup: func() {
 				s.moved(s.next())
@@ -1079,11 +1196,20 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			r := s.rotation()
 			if tc.noAudit {
 				r = keyrotation.New(keyrotation.Config{
-					KV: s.kv, Bucket: bucket, Keys: s.keys, Admitted: s.admitted, Seen: s.seen,
+					KV: s.kv, Bucket: bucket, Keys: s.keys,
 					Grace: time.Hour, Now: func() time.Time { return s.now },
 				})
 			}
+			if tc.configs == nil {
+				tc.configs = func() {
+					s.seen.EXPECT().SignAgentConfigs(gomock.Any()).Return(nil, nil).AnyTimes()
+				}
+			}
+			tc.configs()
 			switched, err := r.Step(context.Background())
+			for range tc.again {
+				switched, err = r.Step(context.Background())
+			}
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				s.Empty(s.entries)
@@ -1096,7 +1222,9 @@ func (s *KeyRotationPublicTestSuite) TestStep() {
 			s.Require().NoError(err)
 			s.Equal(tc.wantSwitched, switched)
 			if !switched {
-				s.Empty(s.entries)
+				for _, e := range s.entries {
+					s.NotEqual("key.rotate", e.Action)
+				}
 			}
 			tc.validateFunc(old)
 		})

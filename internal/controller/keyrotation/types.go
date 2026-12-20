@@ -63,10 +63,12 @@ type Admitted interface {
 
 // Seen tells which admitted agents still report: the agents in the registry
 // now, with the controller keys that each reports, and the last report of
-// each machine. The job client is one.
+// each machine. It also signs the stored config of each agent again, after
+// the key changed. The job client is one.
 type Seen interface {
 	ListAgents(ctx context.Context) ([]job.AgentInfo, error)
 	AgentsLastSeen(ctx context.Context) (map[string]time.Time, error)
+	SignAgentConfigs(ctx context.Context) ([]string, error)
 }
 
 // DefaultRetiredKeyLifetime is how long a retired controller key verifies
@@ -93,7 +95,8 @@ type Config struct {
 	// a record that the controller stored. Zero is
 	// DefaultRetiredKeyLifetime.
 	RetiredKeyLifetime time.Duration
-	// Audit is the audit log, which has an entry for each switch, or nil.
+	// Audit is the audit log, which has an entry for each switch and for each
+	// agent config that the rotation signed again, or nil.
 	// The start of a rotation is a request, whose entry the API or the
 	// local command writes.
 	Audit audit.Writer

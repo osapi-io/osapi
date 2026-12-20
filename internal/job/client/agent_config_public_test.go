@@ -29,8 +29,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/avfs/avfs/vfs/memfs"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/stretchr/testify/suite"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/mock/gomock"
 
 	"github.com/osapi-io/osapi/internal/job"
@@ -44,6 +50,9 @@ type AgentConfigPublicTestSuite struct {
 	suite.Suite
 	ctrl *gomock.Controller
 	nc   *jobmocks.MockNATSClient
+	// previous is the tracer provider before a row, which TearDownSubTest
+	// puts back.
+	previous trace.TracerProvider
 }
 
 // errReplicatedConflict is the error of an update at a revision that is not
@@ -61,6 +70,11 @@ func TestAgentConfigPublicTestSuite(t *testing.T) {
 func (s *AgentConfigPublicTestSuite) SetupSubTest() {
 	s.ctrl = gomock.NewController(s.T())
 	s.nc = jobmocks.NewMockNATSClient(s.ctrl)
+	s.previous = otel.GetTracerProvider()
+}
+
+func (s *AgentConfigPublicTestSuite) TearDownSubTest() {
+	otel.SetTracerProvider(s.previous)
 }
 
 func (s *AgentConfigPublicTestSuite) client(
@@ -398,6 +412,214 @@ func (s *AgentConfigPublicTestSuite) TestSetAgentConfig() {
 			}
 			s.Require().NoError(err)
 			s.Equal(tt.want, got.Version)
+		})
+	}
+}
+
+func (s *AgentConfigPublicTestSuite) TestSignAgentConfigs() {
+	ctx := context.Background()
+	web := job.AgentConfig{
+		Version: 3, Labels: map[string]string{"group": "web"}, MaxJobs: 4,
+		LogLevel: types.LogDebug, FactsInterval: "5m",
+		UpdatedAt: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC),
+	}
+	_, otherPriv, err := ed25519.GenerateKey(rand.Reader)
+	s.Require().NoError(err)
+	// ctl has the keys of the controller, whose first key signed byFirst, the
+	// config of m-1. written is the last config that the controller wrote.
+	var ctl *pki.Manager
+	var byFirst, written []byte
+	rotate := func() {
+		next, err := ctl.Next(ctx)
+		s.Require().NoError(err)
+		s.Require().NoError(ctl.Promote(ctx, next))
+		ctl.RotateControllerKey(ctl.PublicKey())
+	}
+	list := func(keys ...string) {
+		s.nc.EXPECT().KVKeys(gomock.Any(), "reconcile", "agent-config.>").Return(keys, nil)
+	}
+	get := func(key string, value []byte) {
+		s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", key).Return(s.entry(value), nil)
+	}
+	update := func(key string, err error) {
+		s.nc.EXPECT().KVUpdate(gomock.Any(), "reconcile", key, gomock.Any(), uint64(7)).
+			DoAndReturn(func(_ context.Context, _, _ string, data []byte, _ uint64) (uint64, error) {
+				written = data
+
+				return 8, err
+			})
+	}
+	// agentConfig is the config in value as the agent m-1 takes it: the agent
+	// has only the current and the previous key of the controller.
+	agentConfig := func(value []byte) (job.AgentConfig, error) {
+		keys := pki.New(memfs.New(), "/agent", "agent")
+		keys.SetControllerPublicKey(ctl.PublicKey())
+		keys.SetPreviousControllerPublicKey(ctl.PreviousControllerPublicKey())
+		c := s.client("reconcile")
+		c.SetPKISigner(keys)
+		get("agent-config.m-1", value)
+
+		return c.GetAgentConfig(ctx, "m-1")
+	}
+	tests := []struct {
+		name         string
+		bucket       string
+		noSigner     bool
+		setup        func(c *client.Client)
+		want         []string
+		wantErr      string
+		validateFunc func()
+	}{
+		{
+			name:   "after two rotations, the agent still takes its config, with the same version",
+			bucket: "reconcile",
+			setup: func(c *client.Client) {
+				rotate()
+				list("agent-config.m-1")
+				get("agent-config.m-1", byFirst)
+				update("agent-config.m-1", nil)
+				_, err := c.SignAgentConfigs(ctx)
+				s.Require().NoError(err)
+				rotate()
+				list("agent-config.m-1")
+				get("agent-config.m-1", written)
+				update("agent-config.m-1", nil)
+			},
+			want: []string{"m-1"},
+			validateFunc: func() {
+				_, err := agentConfig(byFirst)
+				s.ErrorContains(err, "is not signed by a key of the controller")
+				got, err := agentConfig(written)
+				s.Require().NoError(err)
+				s.Equal(web, got)
+			},
+		},
+		{
+			name:   "a config that the current key signed is not written",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				list("agent-config.m-1")
+				get("agent-config.m-1", byFirst)
+			},
+		},
+		{
+			name:   "a config that is not the controller's is not signed, and the next one is",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				first := ctl.PrivateKey()
+				rotate()
+				list("agent-config.m-1", "agent-config.m-2", "agent-config.m-3", "agent-config.m-4")
+				get("agent-config.m-1", signedConfig("m-1", web, otherPriv))
+				get("agent-config.m-2", byFirst)
+				get("agent-config.m-3", []byte("{"))
+				get("agent-config.m-4", signedConfig("m-4", web, first))
+				update("agent-config.m-4", nil)
+			},
+			want: []string{"m-4"},
+		},
+		{
+			name:   "a config that is gone after the list is not an error",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				list("agent-config.m-1")
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(nil, jetstream.ErrKeyNotFound)
+			},
+		},
+		{
+			name:   "a config that changes at the same time is an error, with the ones before it",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				first := ctl.PrivateKey()
+				rotate()
+				list("agent-config.m-1", "agent-config.m-2")
+				get("agent-config.m-1", byFirst)
+				update("agent-config.m-1", nil)
+				get("agent-config.m-2", signedConfig("m-2", web, first))
+				update("agent-config.m-2", errReplicatedConflict)
+			},
+			want:    []string{"m-1"},
+			wantErr: "write the config of m-2: ",
+		},
+		{
+			name:   "when the configs do not list",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				s.nc.EXPECT().KVKeys(gomock.Any(), "reconcile", "agent-config.>").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "list the agent configs: nats down",
+		},
+		{
+			name:   "when a config does not read",
+			bucket: "reconcile",
+			setup: func(*client.Client) {
+				list("agent-config.m-1")
+				s.nc.EXPECT().KVGet(gomock.Any(), "reconcile", "agent-config.m-1").
+					Return(nil, errors.New("nats down"))
+			},
+			wantErr: "read the config of m-1: nats down",
+		},
+		{
+			name:   "when a config cannot be marshaled",
+			bucket: "reconcile",
+			setup: func(c *client.Client) {
+				rotate()
+				list("agent-config.m-1")
+				get("agent-config.m-1", byFirst)
+				c.JSONMarshalFn = func(any) ([]byte, error) { return nil, errors.New("no json") }
+			},
+			wantErr: "marshal the config of m-1: no json",
+		},
+		{name: "when no config bucket is set", wantErr: "agent config bucket not configured"},
+		{
+			name:     "when the client has no signer, it signs nothing",
+			bucket:   "reconcile",
+			noSigner: true,
+			wantErr:  client.ErrNoSigner.Error(),
+		},
+	}
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			ctl = pki.New(memfs.New(), "/ctl", "controller")
+			s.Require().NoError(ctl.LoadOrGenerate(ctx))
+			ctl.SetControllerPublicKey(ctl.PublicKey())
+			byFirst, written = signedConfig("m-1", web, ctl.PrivateKey()), nil
+			c := s.client(tt.bucket)
+			c.SetPKISigner(ctl)
+			if tt.noSigner {
+				c.SetPKISigner(nil)
+			}
+			if tt.setup != nil {
+				tt.setup(c)
+			}
+			recorder := tracetest.NewSpanRecorder()
+			otel.SetTracerProvider(
+				sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
+			)
+			stepCtx, step := otel.Tracer("test").Start(ctx, "controller_key.step")
+
+			got, err := c.SignAgentConfigs(stepCtx)
+			step.End()
+
+			s.Equal(tt.want, got)
+			// The span has the number of the configs and nothing of one.
+			span := recorder.Ended()[0]
+			s.Equal("agent.config.sign", span.Name())
+			s.Equal(
+				[]string{fmt.Sprintf("osapi.agent.configs_signed=%d", len(tt.want))},
+				attrMap(span),
+			)
+			if tt.wantErr != "" {
+				s.ErrorContains(err, tt.wantErr)
+				s.Equal(codes.Error, span.Status().Code)
+
+				return
+			}
+			s.Require().NoError(err)
+			if tt.validateFunc != nil {
+				tt.validateFunc()
+			}
 		})
 	}
 }
