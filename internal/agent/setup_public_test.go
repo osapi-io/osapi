@@ -445,9 +445,9 @@ func (s *SetupPublicTestSuite) TestObject() {
 			wantType: types.ContentRaw,
 		},
 		{
-			name:     "when the info does not read is raw",
-			infoErr:  errors.New("boom"),
-			wantType: types.ContentRaw,
+			name:      "when the info does not read returns its error",
+			infoErr:   errors.New("boom"),
+			wantError: "info of object \"a\": boom",
 		},
 		{
 			name:    "when the store does not have the object is not found",

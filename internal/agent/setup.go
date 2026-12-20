@@ -236,11 +236,13 @@ func (o storeObjects) Object(
 	if err != nil {
 		return nil, "", fmt.Errorf("object %q: %w", name, err)
 	}
+	info, err := o.store.ObjectInfo(ctx, o.bucket, name)
+	if err != nil {
+		return nil, "", fmt.Errorf("info of object %q: %w", name, err)
+	}
 	contentType := types.ContentRaw
-	if info, err := o.store.ObjectInfo(ctx, o.bucket, name); err == nil && info.Headers != nil {
-		if ct := info.Headers.Get("Osapi-Content-Type"); ct != "" {
-			contentType = types.ContentType(ct)
-		}
+	if ct := info.Headers.Get("Osapi-Content-Type"); ct != "" {
+		contentType = types.ContentType(ct)
 	}
 
 	return content, contentType, nil
