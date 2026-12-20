@@ -289,6 +289,27 @@ func (s *StorePublicTestSuite) TestServeJoin() {
 			},
 		},
 		{
+			name: "a machine that joins again before it gets its user gets none",
+			validateFunc: func() {
+				s.watcher.SetJoinTokens(tokensOf{}.mock(gomock.NewController(s.T())))
+				data, err := json.Marshal(joinRequest("osapi_jt_t1.secret"))
+				s.Require().NoError(err)
+
+				reply := s.serveJoinAs(data, func(pki.JoinRequest) (pki.JoinNATS, error) {
+					r, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+					s.Require().NoError(err)
+					r.NATSUserKey = testUserKey2
+					s.put(admission.AcceptedKVPrefix+"m-1", r)
+
+					return pki.JoinNATS{JWT: "jwt-for-" + testUserKey1}, nil
+				}, nil)
+
+				s.Equal("the controller could not give a NATS user: the NATS user key is not "+
+					"the one that the machine joined with; join again", reply.Error)
+				s.Empty(reply.NATS.JWT)
+			},
+		},
+		{
 			name: "a request with no NATS user key admits nothing, and takes no use",
 			validateFunc: func() {
 				calls := 0

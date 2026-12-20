@@ -27,12 +27,12 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/nats-io/nkeys"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/controller/jointoken"
 	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
-	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrJoinSignature is a join request whose signature is not by the key that
@@ -43,6 +43,10 @@ var ErrJoinSignature = errors.New("the join request is not signed by its key")
 // public P-256 key in pki.EncryptionKeyEncoding, such as the X25519 key of an
 // older agent.
 var ErrJoinEncryptionKey = errors.New("the join request has no valid P-256 encryption key")
+
+// ErrJoinNATSUserKey is a join request whose NATS user key is not a user
+// public key (U...). A join over HTTPS has none.
+var ErrJoinNATSUserKey = errors.New("the join request has no valid NATS user key")
 
 // ErrNoJoinTokens is a controller with no store of join tokens.
 var ErrNoJoinTokens = errors.New("this controller takes no join")
@@ -74,8 +78,9 @@ func (w *Watcher) SetJoinTokens(
 // decision that admit records. The admitted record names the token. It
 // returns the controller's public key, which the agent keeps. A request that
 // its key did not sign is ErrJoinSignature; one with no valid encryption
-// key is ErrJoinEncryptionKey; a name that a different admitted machine has is
-// a job.HostnameHeldError; a token that does not admit is one of jointoken's
+// key is ErrJoinEncryptionKey; one with a NATS user key that is not valid is
+// ErrJoinNATSUserKey; a name that a different admitted machine has is a
+// job.HostnameHeldError; a token that does not admit is one of jointoken's
 // errors, and admits nothing.
 func (w *Watcher) Join(
 	ctx context.Context,
@@ -96,6 +101,11 @@ func (w *Watcher) joinLabels(
 		attribute.String("osapi.agent.machine_id", req.MachineID),
 	)
 	key, labels, err := w.join(ctx, req)
+	if err == nil {
+		// The machine is admitted, so a revocation that fails gives back no use
+		// of the token. The agent joins again with it, which takes no second one.
+		err = w.revokeReplaced(ctx, req.MachineID)
+	}
 
 	return key, labels, opspan.End(span, err)
 }
@@ -114,6 +124,9 @@ func (w *Watcher) join(
 	if !pki.ValidEncryptionKey(req.EncryptionKey) {
 		return nil, nil, ErrJoinEncryptionKey
 	}
+	if req.NATSUserKey != "" && !nkeys.IsValidPublicUserKey(req.NATSUserKey) {
+		return nil, nil, ErrJoinNATSUserKey
+	}
 	// A join that admitted the machine, whose reply did not reach the
 	// agent, is answered again: the same machine, key and token take no
 	// second use of the token.
@@ -122,6 +135,7 @@ func (w *Watcher) join(
 		return nil, nil, err
 	}
 	if joined {
+		w.indexNATSUserKey(ctx, req.NATSUserKey, req.MachineID)
 		w.logger.Info(
 			"answered a join again",
 			slog.String("machine_id", req.MachineID),
@@ -186,8 +200,9 @@ func (w *Watcher) join(
 }
 
 // joinedBefore reports whether the token of req already admitted its
-// machine with its keys, and the labels that the token gave it. A read that
-// fails is an error, not "not joined before": an outage does not take a
+// machine with its keys, and the labels that the token gave it. An agent makes
+// a new NATS user key for each join, so the record takes the one of req. A read
+// that fails is an error, not "not joined before": an outage does not take a
 // second use of the token.
 func (w *Watcher) joinedBefore(
 	ctx context.Context,
@@ -197,27 +212,32 @@ func (w *Watcher) joinedBefore(
 	if !ok {
 		return nil, false, nil
 	}
-	// With a revoked record, a removal of the admission runs now or failed, so
-	// the old admission answers nothing: the token must admit the machine.
-	switch err := w.refuseRevoked(ctx, req.MachineID); {
-	case errors.Is(err, ErrMachineRevoked):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, err
-	}
-	r, err := w.Get(ctx, req.MachineID)
-	if errors.Is(err, ErrNotFound) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, fmt.Errorf("read the admission record of %s: %w", req.MachineID, err)
-	}
-	if r.State != types.AdmissionAdmitted || r.JoinToken != id ||
-		r.Fingerprint != pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey) {
-		return nil, false, nil
-	}
+	fingerprint := pki.FingerprintOfKeys(req.PublicKey, req.EncryptionKey)
+	var labels map[string]string
+	joined := false
+	err := w.changeAgentKey(ctx, req.MachineID, func(
+		stored *AcceptedAgent,
+	) (*AcceptedAgent, error) {
+		labels, joined = nil, false
+		// With a revoked record, a removal of the admission runs now or failed,
+		// so the old admission answers nothing: the token must admit the machine.
+		err := w.refuseRevoked(ctx, req.MachineID)
+		if err != nil && !errors.Is(err, ErrMachineRevoked) {
+			return nil, err
+		}
+		if err != nil || stored == nil || stored.JoinToken != id ||
+			stored.Fingerprint != fingerprint {
+			return nil, nil
+		}
+		labels, joined = stored.JoinLabels, true
+		if !stored.takeNATSUser(req.NATSUserKey) {
+			return nil, nil
+		}
 
-	return r.JoinLabels, true, nil
+		return stored, nil
+	})
+
+	return labels, joined, err
 }
 
 // refuseOtherKey is ErrMachineAdmitted when machineID has an accepted record

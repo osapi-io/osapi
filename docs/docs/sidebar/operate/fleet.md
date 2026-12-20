@@ -122,7 +122,8 @@ osapi client node hostname update --target a1b2c3d4e5f6 --name web-03
 In operator mode, the controller gives each agent its own NATS user, a JWT. With
 `controller.join.agent_ttl`, such as `24h`, the JWT expires. The agent renews it
 over NATS when a third of its life is left. The controller renews only a host
-that is admitted, for a request that its key signed.
+that is admitted, for a request that its key signed, and only the NATS user of
+its last join. For a different NATS user, the host must join again.
 
 `osapi client admission revoke`, `reject` and `delete` cut the host's NATS user
 from the server at once. The controller adds the user to the revocations of

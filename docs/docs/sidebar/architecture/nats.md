@@ -84,13 +84,15 @@ because only a controller with the account JWT file can send the account. A
 revocation older than `controller.join.agent_ttl` is removed, because each JWT
 that it refuses has expired. The audit log has a `nats.revocation.remove` entry
 for each removal. A machine that joins again gets a new NATS user, so the old
-revocation does not stop it.
+revocation does not stop it. A machine has one NATS user: when an admitted
+machine joins again, the controller revokes the user that it had.
 
 A setup with no `controller.join.revocation.account_jwt_file` file cuts a
 revoked host only when its JWT expires. The controller renews a JWT only for a
-host that is admitted. Thus `controller.join.agent_ttl` is then the longest time
-that a revoked host stays on NATS. In each setup, osapi refuses each answer and
-each registration that the revoked host signs.
+host that is admitted, and only for the NATS user that the host joined with.
+Thus `controller.join.agent_ttl` is then the longest time that a revoked host
+stays on NATS. In each setup, osapi refuses each answer and each registration
+that the revoked host signs.
 
 ## Design
 

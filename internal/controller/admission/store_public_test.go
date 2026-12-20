@@ -562,6 +562,28 @@ func (s *StorePublicTestSuite) TestAdmit() {
 			},
 		},
 		{
+			// A request has no NATS user key. The agent keeps the user of its
+			// join, so it can renew it, and a removal can revoke it.
+			name: "when an admitted machine asks with a new key keeps its NATS user",
+			validateFunc: func() {
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", Fingerprint: "SHA256:old",
+					AcceptedAt: s.at, NATSUserKey: testUserKey1,
+					ReplacedNATSUserKeys: []string{testUserKey0},
+				})
+				s.pending("m-1", "web-01")
+
+				s.Require().NoError(s.watcher.Admit(context.Background(), "m-1", s.fp))
+
+				got, err := s.watcher.LookupAgentKey(context.Background(), "m-1")
+				s.Require().NoError(err)
+				s.Equal(s.fp, got.Fingerprint)
+				s.Equal(testUserKey1, got.NATSUserKey)
+				// It is still to revoke.
+				s.Equal([]string{testUserKey0}, got.ReplacedNATSUserKeys)
+			},
+		},
+		{
 			name: "when the fingerprint differs admits nothing",
 			validateFunc: func() {
 				s.pending("m-1", "web-01")
@@ -796,6 +818,26 @@ func (s *StorePublicTestSuite) TestReject() {
 }
 
 func (s *StorePublicTestSuite) TestRevoke() {
+	// joinsBefore is a join of m-1, which the token joinToken admitted, after
+	// the removal read its record and before the revoked record is there.
+	joinsBefore := func(joinToken string) func() {
+		return func() {
+			revoker, cut := s.revoker()
+			join := s.rejoin(joinToken, revoker)
+			s.watcher.SetRevoker(revoker)
+			s.duringRead(admission.AcceptedKVPrefix+"m-1", 3, func() {
+				s.Require().NoError(join())
+			})
+
+			s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+			// The join ran.
+			s.Nil(s.kv.beforeGet)
+			s.Subset(*cut, []string{testUserKey1, testUserKey2})
+			s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
+			s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
+		}
+	}
 	tests := []struct {
 		name         string
 		validateFunc func()
@@ -861,22 +903,42 @@ func (s *StorePublicTestSuite) TestRevoke() {
 			},
 		},
 		{
-			name: "when the machine joins again before its revoked record is there revokes both NATS users",
+			name:         "when the machine joins again before its revoked record is there revokes both NATS users",
+			validateFunc: joinsBefore("t0"),
+		},
+		{
+			name:         "when its join is answered again before its revoked record is there revokes both NATS users",
+			validateFunc: joinsBefore("t1"),
+		},
+		{
+			name: "when a NATS user that a join replaced is not revoked yet revokes both NATS users",
 			validateFunc: func() {
 				revoker, cut := s.revoker()
-				join := s.rejoin("t0", revoker)
 				s.watcher.SetRevoker(revoker)
-				s.duringRead(admission.AcceptedKVPrefix+"m-1", 3, func() {
-					s.Require().NoError(join())
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", NATSUserKey: testUserKey2,
+					ReplacedNATSUserKeys: []string{testUserKey1},
 				})
 
 				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
 
-				// The join ran.
-				s.Nil(s.kv.beforeGet)
-				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.Equal([]string{testUserKey1, testUserKey2}, *cut)
+			},
+		},
+		{
+			name: "when the record has a NATS user key that is not a user public key revokes the other users",
+			validateFunc: func() {
+				revoker, cut := s.revoker()
+				s.watcher.SetRevoker(revoker)
+				s.put(admission.AcceptedKVPrefix+"m-1", admission.AcceptedAgent{
+					MachineID: "m-1", Hostname: "web-01", NATSUserKey: testUserKey1,
+					ReplacedNATSUserKeys: []string{"example"},
+				})
+
+				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
+
+				s.Equal([]string{testUserKey1}, *cut)
 				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
-				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
 			},
 		},
 		{
@@ -885,18 +947,18 @@ func (s *StorePublicTestSuite) TestRevoke() {
 				revoker, cut := s.revoker()
 				join := s.rejoin("t0", revoker)
 				during := admissionMocks.NewMockRevoker(s.ctrl)
-				during.EXPECT().Revoke(gomock.Any(), "UA1").
+				during.EXPECT().Revoke(gomock.Any(), testUserKey1).
 					DoAndReturn(func(ctx context.Context, key string) error {
 						s.Require().NoError(join())
 
 						return revoker.Revoke(ctx, key)
 					})
-				during.EXPECT().Revoke(gomock.Any(), "UA2").DoAndReturn(revoker.Revoke)
+				during.EXPECT().Revoke(gomock.Any(), testUserKey2).DoAndReturn(revoker.Revoke)
 				s.watcher.SetRevoker(during)
 
 				s.Require().NoError(s.watcher.Revoke(context.Background(), "m-1"))
 
-				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.Subset(*cut, []string{testUserKey1, testUserKey2})
 				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
 			},
@@ -916,7 +978,7 @@ func (s *StorePublicTestSuite) TestRevoke() {
 
 				// The join ran.
 				s.Nil(s.kv.beforeDelete)
-				s.Subset(*cut, []string{"UA1", "UA2"})
+				s.Subset(*cut, []string{testUserKey1, testUserKey2})
 				s.NotContains(s.kv.data, admission.AcceptedKVPrefix+"m-1")
 				s.Contains(s.kv.data, admission.RevokedKVPrefix()+"m-1")
 			},

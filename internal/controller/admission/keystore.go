@@ -30,6 +30,7 @@ import (
 	"strings"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/nats-io/nkeys"
 
 	"github.com/osapi-io/osapi/internal/bus/kvconflict"
 	"github.com/osapi-io/osapi/internal/job"
@@ -63,6 +64,12 @@ var (
 	// ErrMachineRevoked is a rotation, a rename or a renewal of a machine that
 	// has a revoked record. An admission clears that record.
 	ErrMachineRevoked = errors.New("the machine is revoked")
+
+	// errNATSUserKey is a JWT for a NATS user key that the admitted record of
+	// the machine does not have. A removal revokes the user of the record only.
+	errNATSUserKey = errors.New(
+		"the NATS user key is not the one that the machine joined with; join again",
+	)
 
 	// ErrAgentKeySignatureMismatch means a key that is not this agent's
 	// signed the message.
@@ -131,6 +138,11 @@ func (w *Watcher) recordAgentKey(
 			return nil, err
 		}
 		next := record
+		if previous != nil {
+			next.NATSUserKey = previous.NATSUserKey
+			next.ReplacedNATSUserKeys = previous.ReplacedNATSUserKeys
+			next.takeNATSUser(record.NATSUserKey)
+		}
 
 		// A re-acceptance with a different key is a rotation. The outgoing key
 		// stays acceptable for the configured grace period, so a message signed
@@ -328,6 +340,25 @@ func (w *Watcher) readAdmitted(
 	return record, err
 }
 
+// refuseNATSUser is an error when machineID is not admitted with the NATS user
+// key. A caller asks after it minted a JWT for key and before it gives it: a
+// removal that comes after this read revokes that JWT too.
+func (w *Watcher) refuseNATSUser(
+	ctx context.Context,
+	machineID string,
+	key string,
+) error {
+	record, err := w.readAdmitted(ctx, machineID)
+	if err != nil {
+		return err
+	}
+	if record.NATSUserKey != key {
+		return errNATSUserKey
+	}
+
+	return nil
+}
+
 // RenameAgentKey records hostname as the name that an accepted machine
 // answers as: after a hostname update through osapi, or a signed
 // registration with a new name. The machine ID and the key stay the anchor.
@@ -439,7 +470,8 @@ func (w *Watcher) RemoveAgentKey(
 		}); err != nil {
 			return err
 		}
-		if err := w.revokeNATSUser(ctx, machineID, stored); err != nil {
+		if err := w.revokeNATSUsers(ctx, stored,
+			append(stored.ReplacedNATSUserKeys, stored.NATSUserKey)...); err != nil {
 			return err
 		}
 		if err := w.enrollmentKV.KVDeleteRevision(
@@ -462,23 +494,70 @@ func (w *Watcher) RemoveAgentKey(
 	return nil
 }
 
-// revokeNATSUser revokes the NATS user of an admitted machine, when the
-// watcher has a revoker and the machine joined with a user of its own.
-func (w *Watcher) revokeNATSUser(
+// takeNATSUser makes key the NATS user of a, and reports whether that is a
+// change. The user that key replaces stays in the record until it is revoked
+// (revokeReplaced). A request with no key, such as an enrollment request, keeps
+// the user.
+func (a *AcceptedAgent) takeNATSUser(
+	key string,
+) bool {
+	if key == "" || key == a.NATSUserKey {
+		return false
+	}
+	if a.NATSUserKey != "" {
+		a.ReplacedNATSUserKeys = append(a.ReplacedNATSUserKeys, a.NATSUserKey)
+	}
+	a.NATSUserKey = key
+
+	return true
+}
+
+// revokeReplaced revokes the NATS users that a machine had before it joined
+// again, and takes them out of its record. A join calls it after the record has
+// the new user: from then on no renewal gives a JWT for a replaced one, so none
+// is later than the revocation. A revocation that fails leaves them in the
+// record, for the next join or the removal of the machine.
+func (w *Watcher) revokeReplaced(
 	ctx context.Context,
 	machineID string,
-	record *AcceptedAgent,
 ) error {
-	if w.revoker == nil || record.NATSUserKey == "" {
+	return w.changeAgentKey(ctx, machineID, func(
+		stored *AcceptedAgent,
+	) (*AcceptedAgent, error) {
+		if stored == nil || len(stored.ReplacedNATSUserKeys) == 0 {
+			return nil, nil
+		}
+		replaced := stored.ReplacedNATSUserKeys
+		stored.ReplacedNATSUserKeys = nil
+
+		return stored, w.revokeNATSUsers(ctx, stored, replaced...)
+	})
+}
+
+// revokeNATSUsers revokes the NATS users keys of the machine of record, when
+// the watcher has a revoker. A machine that joined with no user of its own has
+// an empty key. No JWT can be for a key that is not a user public key, so there
+// is nothing to revoke, and it does not stop the removal of the machine.
+func (w *Watcher) revokeNATSUsers(
+	ctx context.Context,
+	record *AcceptedAgent,
+	keys ...string,
+) error {
+	if w.revoker == nil {
 		return nil
 	}
-	if err := w.revoker.Revoke(ctx, record.NATSUserKey); err != nil {
-		return fmt.Errorf("revoke the NATS user of %s: %w", machineID, err)
+	for _, key := range keys {
+		if !nkeys.IsValidPublicUserKey(key) {
+			continue
+		}
+		if err := w.revoker.Revoke(ctx, key); err != nil {
+			return fmt.Errorf("revoke the NATS user of %s: %w", record.MachineID, err)
+		}
+		w.logger.Info("revoked the NATS user of a machine",
+			slog.String("machine_id", record.MachineID),
+			slog.String("hostname", record.Hostname),
+		)
 	}
-	w.logger.Info("revoked the NATS user of a machine",
-		slog.String("machine_id", machineID),
-		slog.String("hostname", record.Hostname),
-	)
 
 	return nil
 }

@@ -45,8 +45,8 @@ type Mint func(userKey string, machineID string) (string, error)
 
 // ServeRenew answers each renewal of an agent's NATS user until ctx ends:
 // an admitted machine whose key signed the request gets a new JWT from
-// mint. A machine that is not admitted gets none, so a revoked agent is cut
-// from NATS when its JWT expires.
+// mint, for the NATS user that it joined with. A machine that is not admitted
+// gets none, so a revoked agent is cut from NATS when its JWT expires.
 func (w *Watcher) ServeRenew(
 	ctx context.Context,
 	listen JoinListener,
@@ -130,9 +130,7 @@ func (w *Watcher) renewChecked(
 	if err != nil {
 		return w.renewError(req.MachineID, err)
 	}
-	// A removal revokes each JWT from before it. The machine is still admitted
-	// after the mint, so a removal that comes now revokes this JWT too.
-	if _, err := w.readAdmitted(ctx, req.MachineID); err != nil {
+	if err := w.refuseNATSUser(ctx, req.MachineID, req.NATSUserKey); err != nil {
 		return w.renewError(req.MachineID, err)
 	}
 
@@ -150,6 +148,9 @@ func (w *Watcher) renewError(
 			slog.String("machine_id", machineID), slog.String("error", err.Error()))
 
 		return pki.JoinReply{Error: "the machine is not admitted"}, http.StatusForbidden
+	}
+	if errors.Is(err, errNATSUserKey) {
+		return pki.JoinReply{Error: err.Error()}, http.StatusForbidden
 	}
 
 	return pki.JoinReply{
