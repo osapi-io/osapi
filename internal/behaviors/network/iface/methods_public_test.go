@@ -31,6 +31,7 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface"
 	"github.com/osapi-io/osapi/internal/behaviors/network/iface/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
 )
 
 // MethodsPublicTestSuite checks that each method passes its input to the
@@ -111,12 +112,14 @@ func (s *MethodsPublicTestSuite) TestCreate() {
 		},
 		{
 			// The API refuses a delay out of range; a call that skipped it
-			// is refused here, before the provider.
-			name: "when the rescue delay is out of range, it is invalid",
+			// fails here, before the provider.
+			name: "when no rule checked an out-of-range rescue delay, the method fails",
 			validateFunc: func() {
 				_, err := iface.Create(context.Background(), s.mock,
 					iface.CreateInput{Name: "eth1", RescueAfter: "5s"})
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorIs(err, rescue.ErrDelay)
+				// The rule rescue_after refuses the input, not the method.
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}
@@ -145,11 +148,13 @@ func (s *MethodsPublicTestSuite) TestUpdate() {
 			},
 		},
 		{
-			name: "when the rescue delay is out of range, it is invalid",
+			name: "when no rule checked an out-of-range rescue delay, the method fails",
 			validateFunc: func() {
 				_, err := iface.Update(context.Background(), s.mock,
 					iface.UpdateInput{Name: "eth1", RescueAfter: "11m"})
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorIs(err, rescue.ErrDelay)
+				// The rule rescue_after refuses the input, not the method.
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}
@@ -178,11 +183,13 @@ func (s *MethodsPublicTestSuite) TestDelete() {
 			},
 		},
 		{
-			name: "when the rescue delay is out of range, it is invalid",
+			name: "when no rule checked an out-of-range rescue delay, the method fails",
 			validateFunc: func() {
 				_, err := iface.Delete(context.Background(), s.mock,
 					iface.DeleteInput{Name: "eth1", RescueAfter: "soon"})
-				s.ErrorIs(err, behavior.ErrInvalid)
+				s.ErrorIs(err, rescue.ErrDelay)
+				// The rule rescue_after refuses the input, not the method.
+				s.NotErrorIs(err, behavior.ErrInvalid)
 			},
 		},
 	}
