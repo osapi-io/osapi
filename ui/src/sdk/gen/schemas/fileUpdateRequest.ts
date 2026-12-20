@@ -21,7 +21,7 @@ export interface FileUpdateRequest {
   group?: string;
   /**
      * Permissions in octal, such as 0644; when empty, a file keeps its mode and a new file gets 0644
-     * @pattern ^[0-7]{3,4}$
+     * @pattern ^0?[0-7]{3}$
      */
   mode?: string;
   /**
@@ -36,7 +36,7 @@ export interface FileUpdateRequest {
      */
   owner?: string;
   /**
-     * Absolute path of the file on the host. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.
+     * Absolute path of the file on the host. It is absolute and clean: no . or .. part, no // and no / at its end. It is not a path of osapi, or below one: /usr/local/bin/osapi, /etc/osapi, /var/lib/osapi, /run/osapi, the AppArmor profile /etc/apparmor.d/osapi-agent, and each unit of systemd that starts with osapi-.
      * @pattern ^/
      */
   path: string;

@@ -29,6 +29,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/behavior"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 )
 
 // etcGroup is the /etc/group of the examples: a host with the group
@@ -70,6 +71,11 @@ var Behavior = behavior.Register(behavior.Define(
 	// Root adds, changes and removes the groups, through these steps. To
 	// change the groups of the host is root equivalent.
 	behavior.Options(steps()...),
+	behavior.Validator("not_root_group",
+		func(name string) bool { return !behavior.RootGroup(name) },
+		rule.Describe("It is not a group that gives root to its members: "+
+			strings.Join(RootGroups, ", ")+"."),
+		"gives root to its members"),
 	behavior.Read("list", List).
 		Describe("List the groups of the host").
 		Explain("Lists each group with its ID and its members, by name, from /etc/group "+
@@ -110,9 +116,9 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("create", Create).AdminOnly().
 		Describe("Add a group").
 		Explain("Adds the group with groupadd, with the ID when one is given, in a "+
-			"privileged step that runs as root. The step refuses a group that gives root "+
-			"to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a "+
-			"group. A group "+
+			"privileged step that runs as root. A group that gives root to its members, such "+
+			"as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of "+
+			"such a group. A group "+
 			"that the host has already does not change and reports changed: false, "+
 			"whatever its ID.").
 		Example("Add a group", CreateInput{Name: "osapitest"},
@@ -143,16 +149,18 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name longer than 32 characters",
 			CreateInput{Name: strings.Repeat("a", 33)}, "max").
 		Fails("A negative ID", CreateInput{Name: "osapitest", GID: -1}, "min").
-		Fails("A group that gives root to its members", CreateInput{Name: "docker"}, "refuses",
-			behavior.Exists("/etc/group", etcGroup)).
+		Fails("A group that gives root to its members", CreateInput{Name: "docker"},
+			"not_root_group").
 		Fails("The ID of a group that gives root to its members",
 			CreateInput{Name: "osapitest", GID: 27}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")),
 	behavior.Write("update", Update).AdminOnly().Key("name").
 		Describe("Set the members of a group").
 		Explain("Sets the members with gpasswd -M, in place of the members that the group "+
-			"has, in a privileged step that runs as root. The step refuses a group that "+
-			"gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: "+
+			"has, in a privileged step that runs as root. A group that gives root to its "+
+			"members is refused, and the step refuses a group with the ID 0 and a member with "+
+			"the name of a group that gives root. The same members, in any order, do not change "+
+			"it and report changed: "+
 			"false. A group that the host does not have is not found.").
 		Example("Set the members", UpdateInput{Name: "osapitest", Members: []string{"nobody"}},
 			Result{Name: "osapitest", Changed: true},
@@ -184,12 +192,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A member longer than 32 characters",
 			UpdateInput{Name: "developers", Members: []string{strings.Repeat("a", 33)}}, "max").
 		Fails("A group that gives root to its members",
-			UpdateInput{Name: "sudo", Members: []string{"alice"}}, "refuses",
-			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")).
+			UpdateInput{Name: "sudo", Members: []string{"alice"}}, "not_root_group").
 		Fails("The group wheel, which gives root on the RHEL family and SUSE",
-			UpdateInput{Name: "wheel", Members: []string{"alice"}}, "refuses",
-			behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
-			behavior.Exists("/etc/group", etcGroup+"wheel:x:10:\n")).
+			UpdateInput{Name: "wheel", Members: []string{"alice"}}, "not_root_group").
 		Fails("A group with the ID 0",
 			UpdateInput{Name: "toor", Members: []string{"alice"}}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"toor:x:0:\n")).
@@ -199,7 +204,8 @@ var Behavior = behavior.Register(behavior.Define(
 	behavior.Write("delete", Delete).AdminOnly().Key("name").
 		Describe("Remove a group").
 		Explain("Removes the group with groupdel, in a privileged step that runs as root. "+
-			"The step refuses a group that gives root to its members. A group that the host does not have "+
+			"A group that gives root to its members is refused, and the step refuses a group with "+
+			"the ID 0. A group that the host does not have "+
 			"does not change and reports changed: false.").
 		Example("Remove a group", DeleteInput{Name: "osapitest"},
 			Result{Name: "osapitest", Changed: true},
@@ -219,12 +225,10 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name that is an option", DeleteInput{Name: "-r"}, "account_name").
 		Fails("A name longer than 32 characters",
 			DeleteInput{Name: strings.Repeat("a", 33)}, "max").
-		Fails("A group that gives root to its members", DeleteInput{Name: "sudo"}, "refuses",
-			behavior.Exists("/etc/group", etcGroup+"sudo:x:27:\n")).
+		Fails("A group that gives root to its members", DeleteInput{Name: "sudo"},
+			"not_root_group").
 		Fails("The group wheel, which gives root on the RHEL family and SUSE",
-			DeleteInput{Name: "wheel"}, "refuses",
-			behavior.OnPlatform(behavior.PlatformLinux, behavior.PlatformSUSE),
-			behavior.Exists("/etc/group", etcGroup+"wheel:x:10:\n")).
+			DeleteInput{Name: "wheel"}, "not_root_group").
 		Fails("A group with the ID 0", DeleteInput{Name: "toor"}, "refuses",
 			behavior.Exists("/etc/group", etcGroup+"toor:x:0:\n")),
 ))

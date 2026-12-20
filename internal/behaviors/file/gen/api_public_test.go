@@ -707,6 +707,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			WantCode: http.StatusBadRequest,
 		},
 		{
+			Name: "when sent a path that is not clean, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file",
+				Body:   `{"object_name":"example.conf","path":"/etc/../example.conf"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
 			Name: "when sent a path of osapi, it is a 400",
 			Request: servertest.Request{
 				Method: http.MethodPut,
@@ -752,6 +762,16 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 				Method: http.MethodPut,
 				Path:   "/api/node/server1/file",
 				Body:   `{"object_name":"example.conf","path":"/etc/osapi-file-example.conf","mode":"rw-r--r--"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a mode with a setuid bit, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/file",
+				Body:   `{"object_name":"example.conf","path":"/etc/osapi-file-example.conf","mode":"4755"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

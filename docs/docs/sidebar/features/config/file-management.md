@@ -91,6 +91,9 @@ reports `changed: true`. The agent compares each one with the file:
 - A `mode` must have three or four octal digits. A mode that the agent cannot
   parse fails the request. Before, such a mode became 0644, which gave more
   access than requested and still reported success.
+- A `mode` with a setuid, setgid or sticky bit, such as 4755, fails the request.
+- A `path` must be absolute and clean, with no `.` or `..` part, no `//` and no
+  `/` at its end.
 - When the request has no `mode`, the agent does not change the permissions. It
   does not use 0644. The default applies only to a new file. On a file that
   exists, it can give more access than somebody else set. The same applies when

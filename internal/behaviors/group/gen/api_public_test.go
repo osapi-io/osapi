@@ -793,6 +793,16 @@ func (s *APIPublicTestSuite) TestCreateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a group that gives root to its members, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPost,
+				Path:   "/api/node/server1/group",
+				Body:   `{"name":"docker"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1148,6 +1158,26 @@ func (s *APIPublicTestSuite) TestUpdateValidationHTTP() {
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,
 		},
+		{
+			Name: "when sent a group that gives root to its members, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/group/sudo",
+				Body:   `{"name":"sudo","members":["alice"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent the group wheel, which gives root on the RHEL family and SUSE, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodPut,
+				Path:   "/api/node/server1/group/wheel",
+				Body:   `{"name":"wheel","members":["alice"]}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
 	})
 }
 
@@ -1432,6 +1462,26 @@ func (s *APIPublicTestSuite) TestDeleteValidationHTTP() {
 				Method: http.MethodDelete,
 				Path:   "/api/node/server1/group/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 				Body:   `{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent a group that gives root to its members, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/group/sudo",
+				Body:   `{"name":"sudo"}`,
+			},
+			Token:    servertest.Admin,
+			WantCode: http.StatusBadRequest,
+		},
+		{
+			Name: "when sent the group wheel, which gives root on the RHEL family and SUSE, it is a 400",
+			Request: servertest.Request{
+				Method: http.MethodDelete,
+				Path:   "/api/node/server1/group/wheel",
+				Body:   `{"name":"wheel"}`,
 			},
 			Token:    servertest.Admin,
 			WantCode: http.StatusBadRequest,

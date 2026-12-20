@@ -212,8 +212,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Adds the user with useradd, with its home directory unless no_home is "+
 			"set, and sets its "+
 			"password with chpasswd when one is given, in a privileged step that runs as "+
-			"root. The step refuses the user root, a group that gives root to its members, "+
-			"such as sudo, wheel or docker, the ID 0 and a home outside /home. The controller hashes the "+
+			"root. A group that gives root to its members, such as sudo, wheel or docker, is "+
+			"refused, and the step refuses the user root, the ID 0, the ID of such a group and a "+
+			"home outside /home. The controller hashes the "+
 			"password, so the job and NATS have only the hash. A user that the host "+
 			"has already does not change and reports changed: false. When chpasswd "+
 			"fails, the user is removed again with userdel, so a second run adds it "+
@@ -325,7 +326,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A name of a group that gives root", CreateInput{Name: "docker"}, "refuses",
 			rootHost()...).
 		Fails("A group that gives root to its members",
-			CreateInput{Name: "osapitest", Groups: []string{"sudo"}}, "refuses", rootHost()...).
+			CreateInput{Name: "osapitest", Groups: []string{"sudo"}}, "not_root_group").
 		Fails("A group whose ID is 0",
 			CreateInput{Name: "osapitest", Groups: []string{"toor"}}, "refuses", rootHost()...).
 		Fails("The ID of a group that gives root to its members",
@@ -339,8 +340,9 @@ var Behavior = behavior.Register(behavior.Define(
 		Explain("Changes what the input gives and the user does not have already, with "+
 			"usermod: its shell, its home, which usermod moves the files to, its groups, "+
 			"which replace the groups it has, and whether it is locked. A privileged step "+
-			"runs usermod as root, and refuses the user root, each user whose ID is 0, a "+
-			"group that gives root to its members and a home outside /home. The same values "+
+			"runs usermod as root, and refuses the user root, each user and group whose ID is 0 "+
+			"and a home outside /home. A group that gives root to its members is refused. The "+
+			"same values "+
 			"report changed: false. A user that the host does not have is not found.").
 		Example("Set the shell", UpdateInput{Name: "osapitest", Shell: "/usr/sbin/nologin"},
 			Result{Name: "osapitest", Changed: true},
@@ -418,7 +420,7 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A user whose ID is 0", UpdateInput{Name: "toor", Shell: "/bin/bash"}, "refuses",
 			rootHost()...).
 		Fails("A group that gives root to its members",
-			UpdateInput{Name: "alice", Groups: []string{"docker"}}, "refuses", rootHost()...).
+			UpdateInput{Name: "alice", Groups: []string{"docker"}}, "not_root_group").
 		Fails("A home outside /home", UpdateInput{Name: "alice", Home: "/srv/alice"},
 			"does not match", rootHost()...),
 	behavior.Write("delete", Delete).Key("name").

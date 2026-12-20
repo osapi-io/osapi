@@ -3,10 +3,10 @@
 Set the members of a group.
 
 Sets the members with gpasswd -M, in place of the members that the group has, in
-a privileged step that runs as root. The step refuses a group that gives root to
-its members, and a member with the name of such a group. The same members, in
-any order, do not change it and report changed: false. A group that the host
-does not have is not found.
+a privileged step that runs as root. A group that gives root to its members is
+refused, and the step refuses a group with the ID 0 and a member with the name
+of a group that gives root. The same members, in any order, do not change it and
+report changed: false. A group that the host does not have is not found.
 
 ```bash
 osapi client node group update [flags]
@@ -116,17 +116,17 @@ With the default settings, each example does this on the host:
 
 The command fails in these cases:
 
-| Call                                                          | Flags                                                           | Fails with   |
-| ------------------------------------------------------------- | --------------------------------------------------------------- | ------------ |
-| A group that the host does not have                           | `--name nobody`                                                 | not found    |
-| A name that is an option                                      | `--name -r`                                                     | account_name |
-| A name longer than 32 characters                              | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                      | max          |
-| A member that is an option                                    | `--name developers --members -r`                                | account_name |
-| A member longer than 32 characters                            | `--name developers --members aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max          |
-| A group that gives root to its members                        | `--name sudo --members alice`                                   | refuses      |
-| The group wheel, which gives root on the RHEL family and SUSE | `--name wheel --members alice`                                  | refuses      |
-| A group with the ID 0                                         | `--name toor --members alice`                                   | refuses      |
-| A member with the name of a group that gives root             | `--name developers --members docker`                            | refuses      |
+| Call                                                          | Flags                                                           | Fails with     |
+| ------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
+| A group that the host does not have                           | `--name nobody`                                                 | not found      |
+| A name that is an option                                      | `--name -r`                                                     | account_name   |
+| A name longer than 32 characters                              | `--name aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`                      | max            |
+| A member that is an option                                    | `--name developers --members -r`                                | account_name   |
+| A member longer than 32 characters                            | `--name developers --members aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` | max            |
+| A group that gives root to its members                        | `--name sudo --members alice`                                   | not_root_group |
+| The group wheel, which gives root on the RHEL family and SUSE | `--name wheel --members alice`                                  | not_root_group |
+| A group with the ID 0                                         | `--name toor --members alice`                                   | refuses        |
+| A member with the name of a group that gives root             | `--name developers --members docker`                            | refuses        |
 
 ## Permission
 

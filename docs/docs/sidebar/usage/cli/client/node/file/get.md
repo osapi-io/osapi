@@ -203,7 +203,7 @@ The command fails in these cases:
 
 | Call            | Flags                     | Fails with |
 | --------------- | ------------------------- | ---------- |
-| A relative path | `--path etc/example.conf` | startswith |
+| A relative path | `--path etc/example.conf` | clean_path |
 
 ## Permission
 

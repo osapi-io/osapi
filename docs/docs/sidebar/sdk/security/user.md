@@ -62,13 +62,13 @@ Add a user.
 
 Adds the user with useradd, with its home directory unless no_home is set, and
 sets its password with chpasswd when one is given, in a privileged step that
-runs as root. The step refuses the user root, a group that gives root to its
-members, such as sudo, wheel or docker, the ID 0 and a home outside /home. The
-controller hashes the password, so the job and NATS have only the hash. A user
-that the host has already does not change and reports changed: false. When
-chpasswd fails, the user is removed again with userdel, so a second run adds it
-with its password. Its home directory goes with it only when useradd made it, so
-a home that was there before stays.
+runs as root. A group that gives root to its members, such as sudo, wheel or
+docker, is refused, and the step refuses the user root, the ID 0, the ID of such
+a group and a home outside /home. The controller hashes the password, so the job
+and NATS have only the hash. A user that the host has already does not change
+and reports changed: false. When chpasswd fails, the user is removed again with
+userdel, so a second run adds it with its password. Its home directory goes with
+it only when useradd made it, so a home that was there before stays.
 
 It sends `POST /api/node/{hostname}/user`, and needs the permission
 `user:write`.
@@ -157,9 +157,9 @@ Change a user.
 Changes what the input gives and the user does not have already, with usermod:
 its shell, its home, which usermod moves the files to, its groups, which replace
 the groups it has, and whether it is locked. A privileged step runs usermod as
-root, and refuses the user root, each user whose ID is 0, a group that gives
-root to its members and a home outside /home. The same values report changed:
-false. A user that the host does not have is not found.
+root, and refuses the user root, each user and group whose ID is 0 and a home
+outside /home. A group that gives root to its members is refused. The same
+values report changed: false. A user that the host does not have is not found.
 
 It sends `PUT /api/node/{hostname}/user/{name}`, and needs the permission
 `user:write`.

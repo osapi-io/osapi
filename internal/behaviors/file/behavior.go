@@ -33,12 +33,18 @@ import (
 	"github.com/osapi-io/osapi/internal/behavior"
 	"github.com/osapi-io/osapi/internal/behaviors/managedfile"
 	"github.com/osapi-io/osapi/internal/behaviors/object"
+	"github.com/osapi-io/osapi/internal/pattern"
+	"github.com/osapi-io/osapi/internal/validation/rule"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // notAContentType is a content type that the behavior refuses, for its
 // Fails.
 const notAContentType = "zip"
+
+// plainMode is the mode of a file: three octal digits, with no setuid, setgid
+// or sticky bit, so the first of four is 0.
+const plainMode = `^0?[0-7]{3}$`
 
 // The objects and the path of the examples. The integration test runs the
 // write examples as root on CI's runner; nothing there has this path.
@@ -76,6 +82,8 @@ var Behavior = behavior.Register(behavior.Define(
 	// read-only system.
 	behavior.Relaxes(behavior.ProtectSystem),
 	sumStep(),
+	behavior.Validator("plain_mode", pattern.New(plainMode).MatchString, rule.Pattern(plainMode),
+		"has a setuid, setgid or sticky bit, which file never sets"),
 	behavior.Read("get", GetStatus).
 		Describe("Show whether a deployed file holds what osapi wrote").
 		Explain("Compares the file on the host with the record that osapi keeps of what it "+
@@ -100,7 +108,7 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.After(deployed),
 			behavior.After(DeleteInput{Path: path}),
 		).
-		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "startswith"),
+		Fails("A relative path", StatusInput{Path: "etc/example.conf"}, "clean_path"),
 	behavior.Write("update", Update).AdminOnly().
 		Describe("Deploy an object of the object store, or content, to a path").
 		Explain("Writes the object, or the content of the input, at the path with its mode "+
@@ -110,6 +118,7 @@ var Behavior = behavior.Register(behavior.Define(
 			".Facts, .Vars and .Hostname. The record keeps the SHA-256 of the object as it "+
 			"was read. A path of osapi is refused: its binary, its units of systemd, and each "+
 			"path under /etc/osapi, /var/lib/osapi and /run/osapi, which osapi install writes. "+
+			"A mode with a setuid, setgid or sticky bit is refused. "+
 			"A file that holds the content, mode and owner already, from the same "+
 			"object, does not change and reports changed: false. osapi client file stale "+
 			"list compares the object now with that SHA-256, so it shows the deployments "+
@@ -143,7 +152,9 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Wrote(path, raw),
 			behavior.Reads(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync", SHA256: "0083dacc561dfd01081d8554269e201f4b60fe597ab9892977bfde81da46ef60"}),
 		).
-		Fails("A relative path", UpdateInput{ObjectName: "example.conf", Path: "etc/x"}, "startswith").
+		Fails("A relative path", UpdateInput{ObjectName: "example.conf", Path: "etc/x"}, "clean_path").
+		Fails("A path that is not clean",
+			UpdateInput{ObjectName: "example.conf", Path: "/etc/../example.conf"}, "clean_path").
 		Fails("A path of osapi",
 			UpdateInput{
 				ObjectName: "example.conf",
@@ -156,6 +167,8 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Content: strings.Repeat("a", 1048577), Path: path}, "max").
 		Fails("A mode that is not octal",
 			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "rw-r--r--"}, "file_mode").
+		Fails("A mode with a setuid bit",
+			UpdateInput{ObjectName: "example.conf", Path: path, Mode: "4755"}, "plain_mode").
 		Fails("An object name longer than 255 characters",
 			UpdateInput{ObjectName: strings.Repeat("a", 256), Path: path}, "max").
 		Fails("A group that is an option",
@@ -199,6 +212,6 @@ var Behavior = behavior.Register(behavior.Define(
 			DeleteResult{Path: path},
 			behavior.ReadsNone(StatusInput{Path: "/etc/osapi-file-example.conf"}, Status{Path: "/etc/osapi-file-example.conf", State: "in-sync"}, "path", "state"),
 		).
-		Fails("A relative path", DeleteInput{Path: "etc/x"}, "startswith").
+		Fails("A relative path", DeleteInput{Path: "etc/x"}, "clean_path").
 		Fails("A path of osapi", DeleteInput{Path: "/etc/osapi/osapi.yaml"}, "not_osapi_path"),
 ))

@@ -117,7 +117,7 @@ The command fails in these cases:
 
 | Call            | Flags                          | Fails with     |
 | --------------- | ------------------------------ | -------------- |
-| A relative path | `--path etc/x`                 | startswith     |
+| A relative path | `--path etc/x`                 | clean_path     |
 | A path of osapi | `--path /etc/osapi/osapi.yaml` | not_osapi_path |
 
 ## Permission

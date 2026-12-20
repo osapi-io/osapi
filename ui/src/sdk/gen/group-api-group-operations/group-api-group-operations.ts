@@ -164,7 +164,7 @@ export const getPostNodeGroupUrl = (hostname: string,) => {
 }
 
 /**
- * Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. The step refuses a group that gives root to its members, such as sudo, wheel or docker, and the ID 0 or the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.
+ * Adds the group with groupadd, with the ID when one is given, in a privileged step that runs as root. A group that gives root to its members, such as sudo, wheel or docker, is refused, and the step refuses the ID 0 and the ID of such a group. A group that the host has already does not change and reports changed: false, whatever its ID.
  * @summary Add a group
  */
 export const postNodeGroup = async (hostname: string,
@@ -232,7 +232,7 @@ export const getDeleteNodeGroupUrl = (hostname: string,
 }
 
 /**
- * Removes the group with groupdel, in a privileged step that runs as root. The step refuses a group that gives root to its members. A group that the host does not have does not change and reports changed: false.
+ * Removes the group with groupdel, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0. A group that the host does not have does not change and reports changed: false.
  * @summary Remove a group
  */
 export const deleteNodeGroup = async (hostname: string,
@@ -372,7 +372,7 @@ export const getPutNodeGroupUrl = (hostname: string,
 }
 
 /**
- * Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. The step refuses a group that gives root to its members, and a member with the name of such a group. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.
+ * Sets the members with gpasswd -M, in place of the members that the group has, in a privileged step that runs as root. A group that gives root to its members is refused, and the step refuses a group with the ID 0 and a member with the name of a group that gives root. The same members, in any order, do not change it and report changed: false. A group that the host does not have is not found.
  * @summary Set the members of a group
  */
 export const putNodeGroup = async (hostname: string,
