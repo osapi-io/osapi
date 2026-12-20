@@ -88,4 +88,30 @@ var Group = endpoint.Register(endpoint.Define(
 			endpoint.Unavailable(ErrNoMachineID, "The controller cannot read its machine ID."),
 		).
 		Status(http.StatusOK),
+	endpoint.Delete[DeleteInput, struct{}]("delete").
+		AdminOnly().
+		Fails("no revision", DeleteInput{}).
+		Fails("a negative revision", DeleteInput{Revision: -1}).
+		Handle(Delete).
+		ID("DeleteCluster").
+		Describe("Delete the Cluster spec").
+		Explain("Deletes the Cluster spec at the revision that the caller read. It removes nothing "+
+			"from a host: each host keeps osapi and its config, and the Cluster reconciler no "+
+			"longer changes it. The result of each host goes at the next resync of the reconciler, "+
+			"in an hour or less. An update after it names revision 0. To take osapi off a host, give "+
+			"its line remove in the spec instead.").
+		Returns("The spec is deleted.").
+		Status(http.StatusNoContent).
+		Command("Delete the Cluster spec",
+			"It removes nothing from a host: each host keeps osapi and its config, and the\n"+
+				"Cluster reconciler no longer changes it. A different revision is a conflict:\n"+
+				"read the spec again. The next osapi cluster apply writes a new spec. To take\n"+
+				"osapi off a host, give its line remove: true in the spec instead.").
+		Example("--revision 3").
+		Check("client cluster get", "", "revision", "0").
+		Errors(
+			endpoint.Conflict(clusterspec.ErrConflict,
+				"The spec changed after it was read, or there is none."),
+			endpoint.Unavailable(ErrOff, "The config names no bucket for the spec."),
+		),
 ))

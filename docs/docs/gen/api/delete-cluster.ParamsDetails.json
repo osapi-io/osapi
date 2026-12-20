@@ -1,0 +1,1 @@
+{"parameters":[{"description":"The revision that the caller read. A different revision is 409.","in":"query","name":"revision","required":true,"schema":{"example":3,"minimum":1,"type":"integer"},"x-oapi-codegen-extra-tags":{"validate":"required,min=1"}}]}

@@ -41,6 +41,11 @@ type UpdateInput struct {
 	File     []byte `json:"file"     in:"form" validate:"required,min=1,max=1048576" doc:"The spec, as YAML or JSON."`
 }
 
+// DeleteInput is the revision of the spec to delete, which the caller read.
+type DeleteInput struct {
+	Revision int `json:"revision" in:"query" validate:"required,min=1" doc:"The revision that the caller read. A different revision is 409." example:"3"`
+}
+
 // UpdateResult is the new revision of the spec.
 type UpdateResult struct {
 	_ struct{} `schema:"ClusterUpdateResult"`

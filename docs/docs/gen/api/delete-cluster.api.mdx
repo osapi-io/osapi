@@ -1,0 +1,69 @@
+---
+id: delete-cluster
+title: "Delete the Cluster spec"
+description: "Deletes the Cluster spec at the revision that the caller read. It removes nothing from a host: each host keeps osapi and its config, and the Cluster reconciler no longer changes it. The result of each host goes at the next resync of the reconciler, in an hour or less. An update after it names revision 0. To take osapi off a host, give its line remove in the spec instead."
+sidebar_label: "Delete the Cluster spec"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWk1z4zYS/StdOI2raFrOOIdhag/axLPrrcnWVKJUDrbLBQFNESMS4OBDllal/77VAEjRdja7tTnkwpMpEuh+/YH3JLOPTKITVvVeGc0q9gO26NGBbxC+b4PzaMH1KID7eM/iTjllNPgm3xG8bdGCRS5LuPNgsTM7dKCNb5TeQG1NBxwa43wFyEUTL2GL2DswjvcKuJagvANhdK02Rfw8BWBRGC0UudEGWqM3aEE0XG/QgfIlrCIyF1oPpp442Rh0A3KNewLnDlrQohTMYLcApYFraEywYCy06FwJSw2hl9wj8JpwKA+ad+jOWViUsDLg+RZzKKauc7AFbNQOY1yt0pjzQn7Idcyp0s5T2ljBTI+WUw3u5FiFHD4rWM8t79Cjday6P74q2eq/l2UJUtU1WtT+vFQ5uFl8IOeKzHwNaA+sYBQhq9iwjBXM4tegLEpWeRuwYE402HFWHRnuede3yKr3BeuUVl3oWHVdMH/oyYbSHjdo2alg+0vDe3UpjMQN6kvce8svPd84MrPjraI0R7fJV9Ep/Zdrdjo9kn/XG+0wrv1mcUN/3qYgZdSBjLmTJXm9WSxosTDao/Z0yfu+VSJm+uqLo83HSTwZt1l/QeEp75bq4lVyjdYaO1nmvFV6w4pXYJYw+Ty0WtybqmOECNZiLPuYQPaRqxYleAMWvVW4Q3Ce++BiIBI9V637H5xLqeiSt5D3AF+b4M8gftOtDEiuNfpnY7fgVYcm+OjaIs95+n3PvzaHfKi+BnQe6mi5AO6Aw7OxMkXPobdmY3kHgmtYW65FA0anM/z31epzDptKGfu45c4NWeytWbfYfZcdEbBxHQ8Oz9SR8p2fdegc3yDUxpJ/tM7oAp4bJZqIIlEJrNE/I2qw2CJ36EpQOrbmU46pehHg2iLfUnA2tFiAC6JJwXbKuch8ClsJ724Wi4sSgubBN8aqf6GsiMa82aIuIEKK1yk/KjInRL+09/qiJNxrJSXqBCCtliaRLDR8hyk7aKNro2nj+4uSHj/VJmiZNkZONDZT1UsDz83I8Cm8xHTvbhY32VDHNd9gNqU8djm9FgtYBz9YVTIaldi35gDKF+DMa4854cqT/Q/ZPrEhkdYU7EuM597xb9AiSjdYIx1plcj1on7CoYMi7nVrxNZN90/LJyzmDUZj8oR75fxoPmi+46rl6xYrwsStzyc7RYk9aukg9aY0z/ps/Z/L1c/w7ttYnC9m/eS8sfhUh7ZNWL+YNcR7tJW6wTvo+P5pfSBRpuZuOCUEaqWVa1DGHZE0orpk0w7tDu1TPATJMFGgNVES0sH8LimT2USL4wkiC4uLyBGayPyevToDrGDTVmYFG7uTxGNouHydeyZ/GivMCjbUKNkb8skK9jItrGDTYNjjlLzO3k6ngnnl491bWvhT1gx2Op1eM9Vq0jfT45Yl43qWjFkyZsmYJWOWjFkyMlP9MsEPl7D8fAdbPMD4yygKx/tZOGbhmIVjFo5ZOGbhyEz1cQAMl3CnXahrJRT9G+58gFxSjw+zeszqMavHrB6zeszq8fq9RmpDeX4P9cxdfLcTj2Vs7XQeNUYq/HZ+8THLySwns5zMcjLLyZkjdaYHo1/lJovG/B+sWTRm0ZhFYxaNWTSmv0HSYF5ucm1gHcQWfWQIn3+ilNGqQxGs8oc4pvZX5BbtMviGMiPSNFv1bJVH9kiDXWn+657lQben5ee7p7yMoO8vY4tccoucVaxuESkBw+0cWR6JM2Kcm4uYpsOLccStD1HSxrm26n0cLhusdegbQ7N3aX4s0r5Hnf5BRx62eGDVS0wFTa4FHLGditfLRozj0v8f61vrGfMZRsZOcb2Np+dUCHbFe3UlxtHCoWI/k6wn5Z7W7cjW8dNHYzvuWcX+8euK5RFA8piesnHkr/G+j52gdG2iDOY+i4jfyODq0JPqWeyRe2ppGAchXWyvT0qHfWQ3V8LfaKDyYIJ9oHOiSR5j4otIehxcg21bPugHnbilRU80AMs7SOvTAZsaBd9YEzYNEH75oM/uk9HhMafDr3QJtzRcOq6KxANrbPhOEXkkDlR686CNHgdBJdZKo0xPVYcFPCtPNmu1Rwmx3pGuTPB98GWmRtGg2LoHHedZRx3FOhKeh68BQ55/XYKjUVYJNuhxMDYP4CbID3pQERfHXq1EWT4QCe3Qph5j1+WiXCSy8VzEDgy2zUV11dXVRvkmrEthuqvUgMqkC/rm0yqBRCHVcRgh/fFuBZ/y3eKVKdOjdiZYgaWxm6u82V39eLeK7dMb5zuuJ9b+83l50VKT76/zMPOfNMycucDj3l/1LVea+iPW/5hZ6J4lNpiwPbmhB8fjmjv8xbanE91OY8mRNpUjhpCsqnnr8Hfq/u6n/F7+Av74cPRvBpN4eDIjPTBw5N4dtyrqc3X/eCpYg1yinYjIUgjs/WTXm99ZLxj8h9tPt6tbVjCeKTlDGrk3X5CD/Ijrw8T88ZhWrOir8OnEBvzxqzE7PZ5Op38DIaPAbA==
+sidebar_class_name: "delete api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Delete the Cluster spec"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"delete"}
+  path={"/api/cluster"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Deletes the Cluster spec at the revision that the caller read. It removes nothing from a host: each host keeps osapi and its config, and the Cluster reconciler no longer changes it. The result of each host goes at the next resync of the reconciler, in an hour or less. An update after it names revision 0. To take osapi off a host, give its line remove in the spec instead.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./delete-cluster.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./delete-cluster.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./delete-cluster.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

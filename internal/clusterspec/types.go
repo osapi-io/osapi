@@ -131,6 +131,7 @@ type KV interface {
 		value []byte,
 		revision uint64,
 	) (uint64, error)
+	KVDeleteRevision(ctx context.Context, bucket string, key string, revision uint64) error
 }
 
 // The errors of a spec.

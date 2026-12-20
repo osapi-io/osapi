@@ -90,6 +90,20 @@ func Update(
 	return UpdateResult{Revision: int(revision)}, nil
 }
 
+// Delete deletes the spec at the revision that the caller read. No host changes:
+// the Cluster reconciler has no host to reconcile, and forgets each one.
+func Delete(
+	ctx context.Context,
+	d Deps,
+	in DeleteInput,
+) (struct{}, error) {
+	if d.Store == nil {
+		return struct{}{}, ErrOff
+	}
+
+	return struct{}{}, d.Store.Delete(ctx, uint64(in.Revision))
+}
+
 // servers are the machines of NATS and of the controller, and the stored spec,
 // which the rule cluster_servers compares with the hosts of a spec.
 func servers(

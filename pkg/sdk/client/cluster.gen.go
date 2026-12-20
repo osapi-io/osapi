@@ -5,6 +5,8 @@ package client
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"strconv"
 )
 
 // ClusterService calls the API's Cluster group: read and write the Cluster
@@ -24,4 +26,23 @@ func (s *ClusterService) Get(
 	ctx context.Context,
 ) (*Response[ClusterDetail], error) {
 	return send[ClusterDetail](ctx, s.client, http.MethodGet, "/api/cluster", nil, nil)
+}
+
+// Delete is the operation DeleteCluster: delete the Cluster spec.
+//
+// Deletes the Cluster spec at the revision that the caller read. It removes
+// nothing from a host: each host keeps osapi and its config, and the Cluster
+// reconciler no longer changes it. The result of each host goes at the next
+// resync of the reconciler, in an hour or less. An update after it names
+// revision 0. To take osapi off a host, give its line remove in the spec
+// instead.
+//
+// It sends DELETE /api/cluster, and needs the permission cluster:write.
+func (s *ClusterService) Delete(
+	ctx context.Context,
+	revision int,
+) error {
+	q := url.Values{}
+	q.Set("revision", strconv.Itoa(revision))
+	return sendEmpty(ctx, s.client, http.MethodDelete, "/api/cluster", q, nil)
 }

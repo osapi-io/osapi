@@ -110,3 +110,25 @@ func (s *Store) Put(
 
 	return revision, nil
 }
+
+// Delete deletes the spec at the revision that the caller read, 1 or more: NATS
+// takes 0 as any revision, so the route refuses it. A spec that changed after
+// the read, and a bucket with no spec, are ErrConflict. The next Get is an empty
+// spec at revision 0, which the next Put names.
+func (s *Store) Delete(
+	ctx context.Context,
+	read uint64,
+) (err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "cluster.delete",
+		attribute.Int64("osapi.cluster.revision", int64(read)))
+	defer func() { err = opspan.End(span, err) }()
+	err = s.kv.KVDeleteRevision(ctx, s.bucket, Key, read)
+	if kvconflict.Is(err) {
+		return ErrConflict
+	}
+	if err != nil {
+		return fmt.Errorf("delete the Cluster spec: %w", err)
+	}
+
+	return nil
+}

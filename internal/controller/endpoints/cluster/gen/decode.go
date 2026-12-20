@@ -32,3 +32,18 @@ func decodeUpdate(
 
 	return in, "", true
 }
+
+// decodeDelete reads the delete method's input from the request.
+func decodeDelete(
+	c *echo.Context,
+) (cluster.DeleteInput, string, bool) {
+	var in cluster.DeleteInput
+	if msg, ok := server.Query(c, "revision", &in.Revision); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
+
+	return in, "", true
+}

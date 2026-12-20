@@ -465,6 +465,7 @@ components:
       description: An operationId of an operation that needs a permission.
       enum:
         - AdmitMachine
+        - DeleteCluster
         - DeleteFileByName
         - DeleteJobByID
         - DeleteMachine

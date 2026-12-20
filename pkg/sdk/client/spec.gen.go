@@ -213,6 +213,12 @@ func Services() []ServiceSpec {
 			Name:       "Update",
 			Permission: "cluster:write",
 			Result:     "ClusterUpdateResult",
+		}, {
+			Doc:        "Delete the Cluster spec",
+			Examples:   1,
+			HTTP:       "DELETE /api/cluster",
+			Name:       "Delete",
+			Permission: "cluster:write",
 		}},
 		Name: "Cluster",
 		Node: false,
