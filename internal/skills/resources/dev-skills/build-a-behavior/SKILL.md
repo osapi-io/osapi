@@ -251,6 +251,15 @@ The API, the agent and `behavior.Call` check these rules before each method
 runs, for an internal behavior too. Do not write the check in the provider's
 method; declare the rule.
 
+A check of a request is a rule on its field, and the error is on that field. A
+rule can look up live state, as `valid_target` and `free_hostname` do. Declare
+the schema of such a rule with `rule.RegisterLookup`. Do not write the check in
+the dispatch or in the job client. Two checks are not rules:
+
+- A check that only the host can make, such as a path that is a directory, stays
+  in the behavior.
+- A check of a request that has no form, such as a join, stays in its store.
+
 Give each rule of each input field a `.Fails` input that breaks it: the method's
 input, with the other fields valid and one value wrong, such as a name of 256
 characters for `max=255`. The API refuses each one with 400, and a test sends

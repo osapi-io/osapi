@@ -908,6 +908,15 @@ The `internal/validation` package validates all user input. It wraps
 `x-oapi-codegen-extra-tags`. At runtime, the handlers call `validation.Struct()`
 or `validation.Var()` to apply the rules.
 
+A check of a request is a rule on its field, and the error is on that field. A
+rule can look up live state, as `valid_target` and `free_hostname` do. Declare
+the schema of such a rule with `rule.RegisterLookup`. Do not write the check in
+the dispatch or in the job client. Two checks are not rules:
+
+- A check that only the host can make, such as a path that is a directory, stays
+  in the behavior.
+- A check of a request that has no form, such as a join, stays in its store.
+
 The fields of the configuration structs in `internal/config/types.go` use the
 same `validate` tags. Validation runs at startup, after `viper.Unmarshal()`.
 Thus an invalid value stops the process immediately, with a clear error.
