@@ -988,6 +988,16 @@ func ResetGetgroups() {
 	getgroups = os.Getgroups
 }
 
+// ExportFileStores is the file-state bucket and the objects of cfg, over
+// store.
+func ExportFileStores(
+	store ObjectReader,
+	namespace string,
+	cfg config.NATS,
+) (string, behaviorHost.Objects) {
+	return fileStores(store, namespace, cfg)
+}
+
 // ExportStoreObjects is the object store that behaviors read, over store.
 func ExportStoreObjects(
 	store ObjectReader,

@@ -145,22 +145,6 @@ func (s *SetupPublicTestSuite) TestSetup() {
 			wantErr: "the agent runs on Linux only",
 		},
 		{
-			name: "when the Object Store does not open makes the agent without it",
-			cfg: func() config.Config {
-				cfg := agentConfig(s.T())
-				cfg.NATS.Objects.Bucket = "bad name"
-				return cfg
-			},
-		},
-		{
-			name: "when the file-state bucket does not open makes the agent without it",
-			cfg: func() config.Config {
-				cfg := agentConfig(s.T())
-				cfg.NATS.FileState.Bucket = "bad name"
-				return cfg
-			},
-		},
-		{
 			name: "when the config names no file buckets makes the agent without them",
 			cfg: func() config.Config {
 				cfg := agentConfig(s.T())
@@ -387,6 +371,53 @@ func (s *SetupPublicTestSuite) TestSubComponents() {
 			s.Require().NoError(err)
 			s.T().Cleanup(func() { bus.Close(conn.NATS) })
 			tt.validateFunc(a.SubComponents())
+		})
+	}
+}
+
+func (s *SetupPublicTestSuite) TestFileStores() {
+	errDown := errors.New("nats: no responders available for request")
+	tests := []struct {
+		name       string
+		cfg        config.NATS
+		wantBucket string
+		// wantErr is the error of a read of an object; nil is no store.
+		wantErr error
+	}{
+		{
+			name: "when NATS does not answer at the start, the agent keeps its file operations",
+			cfg: config.NATS{
+				Objects:   config.NATSObjects{Bucket: "file-objects"},
+				FileState: config.NATSFileState{Bucket: "file-state"},
+			},
+			wantBucket: "test-file-state",
+			wantErr:    errDown,
+		},
+		{
+			name: "when the config names no Object Store, there are none",
+			cfg:  config.NATS{FileState: config.NATSFileState{Bucket: "file-state"}},
+		},
+		{
+			name: "when the config names no file-state bucket, there are none",
+			cfg:  config.NATS{Objects: config.NATSObjects{Bucket: "file-objects"}},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			store := agentMocks.NewMockObjectReader(gomock.NewController(s.T()))
+			bucket, objects := agent.ExportFileStores(store, "test", tc.cfg)
+
+			s.Equal(tc.wantBucket, bucket)
+			if tc.wantErr == nil {
+				s.Nil(objects)
+
+				return
+			}
+			store.EXPECT().ObjectGetBytes(gomock.Any(), "test-file-objects", "a").
+				Return(nil, tc.wantErr)
+			_, _, err := objects.Object(context.Background(), "a")
+			s.ErrorIs(err, tc.wantErr)
 		})
 	}
 }
