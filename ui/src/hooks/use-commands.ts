@@ -16,6 +16,6 @@ export function useCommandRegistry() {
  */
 export function useCommands(commands: Command[], deps: unknown[] = []) {
   const { register } = useCommandRegistry();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => register(commands), deps);
 }

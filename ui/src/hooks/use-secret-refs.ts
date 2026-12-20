@@ -49,7 +49,7 @@ export function useSecretRefs() {
         // The list stays empty.
       }
     };
-    load();
+    void load();
     return () => {
       mounted = false;
     };

@@ -68,7 +68,8 @@ export function fieldValue(field: CatalogField, raw: unknown): unknown {
 /** Whether a field has a value: a form leaves an empty one out. */
 export function hasValue(raw: unknown): boolean {
   if (Array.isArray(raw)) return raw.length > 0;
-  return raw !== undefined && raw !== null && String(raw).trim() !== "";
+  if (typeof raw === "string") return raw.trim() !== "";
+  return raw !== undefined && raw !== null;
 }
 
 /** Whether each required field of the method has a value. */

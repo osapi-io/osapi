@@ -31,7 +31,7 @@ export function RunLinks({ jobId, traceId, className }: RunLinksProps) {
 function RunLink({ label, id, to }: { label: string; id: string; to: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    navigator.clipboard.writeText(id);
+    void navigator.clipboard.writeText(id);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

@@ -115,7 +115,7 @@ export function summarize(v: unknown): string {
     const n = Object.keys(v).length;
     return n === 1 ? "1 field" : `${n} fields`;
   }
-  return String(v);
+  return String(v as string | number | boolean); // a JSON scalar
 }
 
 /** The type of a job's operation, as osapi client job list prints it. */

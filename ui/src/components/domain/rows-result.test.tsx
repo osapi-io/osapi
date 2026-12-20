@@ -244,7 +244,7 @@ describe("GenericRowsResult and the CLI", () => {
         ]);
         expect(
           [...container.querySelectorAll("[data-host]")]
-            .map((h) => h.getAttribute("data-host"))
+            .map((h) => h.getAttribute("data-host") ?? "")
             .sort(),
         ).toEqual([...hosts].sort());
         for (const e of ex.errors) {

@@ -17,7 +17,7 @@ let answer: { status: number; data: { results: unknown[] } } = {
   status: 200,
   data: { results: [detail] },
 };
-mock.module(
+void mock.module(
   "@/sdk/gen/pending-api-pending-operations/pending-api-pending-operations",
   () => ({
     getNodePendingByKey: async () => answer,

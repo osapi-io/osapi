@@ -22,11 +22,11 @@ export function useLoad<T>(load: () => Promise<T | undefined>, initial: T) {
       }
       if (mounted) setLoading(false);
     };
-    fetch();
+    void fetch();
     return () => {
       mounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refresh = useCallback(async () => {
@@ -36,7 +36,7 @@ export function useLoad<T>(load: () => Promise<T | undefined>, initial: T) {
     } catch {
       // The value stays as it was.
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return { value, loading, refresh };

@@ -6,7 +6,7 @@ import { secretScheme } from "@/lib/secret-ref";
 // ---------------------------------------------------------------------------
 
 import type { AgentInfo, Permission } from "@/sdk/gen/schemas";
-import { methodInput, methodReady } from "@/lib/catalog";
+import { hasValue, methodInput, methodReady } from "@/lib/catalog";
 import type { StepDef } from "@/lib/catalog-index";
 import { hostOutcomes } from "@/lib/outcome";
 import { resultsOf } from "@/lib/result-format";
@@ -38,12 +38,12 @@ export function inputReady(
   data: Record<string, unknown>,
 ): boolean {
   if (def.method) return methodReady(def.method, data);
-  const name = String(data.name ?? "").trim();
+  const named = hasValue(data.name);
   switch (def.run) {
     case "objectstore.upload":
-      return name !== "" && data._file != null;
+      return named && data._file != null;
     case "objectstore.delete":
-      return name !== "";
+      return named;
     default:
       return true;
   }

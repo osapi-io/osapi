@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import { MethodKind } from "@/lib/catalog";
 
-mock.module("@/hooks/use-targets", () => ({
+void mock.module("@/hooks/use-targets", () => ({
   useTargets: () => ({ options: [] }),
 }));
 

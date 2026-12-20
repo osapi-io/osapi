@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { CatalogMethod } from "@/lib/catalog";
 import { splitRefusal } from "@/lib/refusal";
 
-mock.module("@/hooks/use-secret-refs", () => ({
+void mock.module("@/hooks/use-secret-refs", () => ({
   useSecretRefs: () => ({ refs: [], allowed: false }),
 }));
 

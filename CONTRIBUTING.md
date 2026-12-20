@@ -1099,14 +1099,15 @@ development server, the code style and the component conventions.
 [UI Architecture][ui-architecture] tells how the binary embeds the UI. It also
 gives the component layers and the flow that generates the SDK.
 
-[Prettier] formats the TypeScript and the CSS in `ui/`. [ESLint] examines them
-for problems. `just test` checks the format, so CI makes sure that it is
-correct.
+[Prettier] formats the TypeScript and the CSS in `ui/`. [oxlint] examines the
+TypeScript for problems. Its type-aware rules run in tsgolint, which reads the
+types with TypeScript 7. `just test` checks the format, so CI makes sure that it
+is correct.
 
 ```bash
 just react-fmt-check   # Check UI formatting
 just react-fmt         # Auto-fix UI formatting
-just react-lint        # Run ESLint
+just react-lint        # Run oxlint
 ```
 
 ## Documentation
@@ -1264,7 +1265,6 @@ Open a [Discussion] on GitHub.
 [developing-a-skill]: docs/docs/sidebar/development/skills.md
 [discussion]: https://github.com/osapi-io/osapi/discussions
 [docusaurus]: https://docusaurus.io
-[eslint]: https://eslint.org
 [go]: https://go.dev
 [go-playground/validator]: https://github.com/go-playground/validator
 [golangci-lint]: https://golangci-lint.run
@@ -1274,6 +1274,7 @@ Open a [Discussion] on GitHub.
 [mise]: https://mise.jdx.dev
 [nats cli]: https://github.com/nats-io/natscli
 [node.js]: https://nodejs.org
+[oxlint]: https://oxc.rs/docs/guide/usage/linter
 [prettier]: https://prettier.io
 [system-architecture]: docs/docs/sidebar/architecture/architecture.md
 [ui-architecture]: docs/docs/sidebar/architecture/ui.md
