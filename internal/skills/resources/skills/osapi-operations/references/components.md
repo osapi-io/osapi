@@ -99,6 +99,11 @@ first, then the host of the controller, and that of NATS last. It needs no
 controller, and skips a host with no osapi. A host with `remove: true` that does
 not answer is `unreachable`, and the run continues.
 
+Apply refuses a host with a key file of an osapi from before the hybrid keys,
+such as `controller.key`, before it changes a host. This build does not read
+such a key. The cluster then needs a new install: run `osapi cluster reset` with
+the file, then `osapi cluster apply`.
+
 With no `--file`, apply reads `osapi-cluster.yaml` in the directory of the osapi
 config file, which `-f` or `OSAPI_OSAPIFILE` names: `/etc/osapi` by default. A
 new cluster has no config file yet: apply then runs on the defaults. Reset

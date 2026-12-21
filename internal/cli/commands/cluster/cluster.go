@@ -67,7 +67,10 @@ var Group = command.Register(command.Define(
 			"host must reach port 4222 of the host of NATS, at its address in the\n"+
 			"file. Neither role moves to a different host later: the run refuses it\n"+
 			"before it changes a host, and so it refuses a new address of a NATS that\n"+
-			"has a host of its own. On each other host it\n"+
+			"has a host of its own. It also refuses a host with a key file of an\n"+
+			"osapi from before the hybrid keys, such as controller.key, because this\n"+
+			"build does not read it. Such a cluster needs a new install: run osapi\n"+
+			"cluster reset with the file, then osapi cluster apply. On each other host it\n"+
 			"runs osapi install --agent with a join token of one use, with the\n"+
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+

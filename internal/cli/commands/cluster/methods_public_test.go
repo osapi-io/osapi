@@ -3299,6 +3299,30 @@ telemetry:
 			},
 		},
 		{
+			name: "when the controller has its key of the format before the suite, it is " +
+				"refused as an older format before a change",
+			file: splitFile,
+			hosts: map[string]*fakeHost{
+				"192.0.2.10": {files: map[string]string{
+					natsAuth + "/operator.nk": "k", natsTrusts: "k",
+				}},
+				"192.0.2.11": {files: map[string]string{
+					"/var/lib/osapi/controller/pki/controller.key": "k",
+				}},
+				"192.0.2.12": {},
+			},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorContains(
+					err,
+					"the host 192.0.2.11 has /var/lib/osapi/controller/pki/controller.key, "+
+						"a key of an older format",
+				)
+				s.ErrorContains(err, "run osapi cluster reset with this file")
+				s.NotContains(err.Error(), "do not move")
+				s.Empty(changes(hosts))
+			},
+		},
+		{
 			name: "when the private key of the jump host cannot be read, it is the error",
 			file: strings.Replace(clusterFile, "key: ~/.ssh/id_ed25519}",
 				"key: ~/.ssh/id_ed25519, jump: {address: hub.example.com, key: /no/such/key}}", 1),
