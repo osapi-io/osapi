@@ -141,7 +141,7 @@ the job, and that has an encryption key:
   tells.
 
 The seal uses only FIPS 140-3 approved algorithms. [FIPS 140-3 mode](fips.md)
-tells which algorithms, and the FIPS build.
+tells which algorithms, and how the binary starts in FIPS 140-3 mode.
 
 A password is not sealed: the controller hashes it, and the job has only the
 hash.

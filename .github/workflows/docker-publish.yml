@@ -22,13 +22,16 @@ jobs:
       # The image has the binary, with the standard library of the Go that
       # builds it. go.mod has the minimum for a consumer, which can have known
       # flaws, so the image takes the version of .mise.toml. setup-go cannot
-      # read that file.
-      - name: Read the Go version
+      # read that file. GOFIPS140 of its [env] makes the binary the FIPS build.
+      - name: Read the Go version and GOFIPS140
         id: go
         run: |
           version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
           [ -n "$version" ]
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          fips=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$fips" ]
+          echo "GOFIPS140=$fips" >> "$GITHUB_ENV"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

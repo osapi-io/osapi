@@ -10,6 +10,9 @@ before:
 builds:
   # osapi runs on Linux. The darwin build is the client: the agent does not
   # start on macOS, and the controller and NATS run there as a plain process.
+  # GOFIPS140 comes from the [env] of .mise.toml, which release.yml reads:
+  # the binary links the frozen Go Cryptographic Module and starts in FIPS
+  # 140-3 mode.
   - id: osapi
     env:
       - CGO_ENABLED=0
@@ -19,35 +22,16 @@ builds:
     goarch:
       - amd64
       - arm64
-    ldflags: &ldflags
+    ldflags:
       - -s -w -X {{ .ModulePath }}/cmd.date={{ .CommitDate }}
       - -X {{ .ModulePath }}/cmd.commit={{ .Commit }}
       - -X {{ .ModulePath }}/cmd.version={{ .Version }}
       - -X {{ .ModulePath }}/cmd.builtBy=goreleaser
       - -X {{ .ModulePath }}/cmd.treeState={{ .GitTreeState }}
-  # The FIPS build links the frozen Go Cryptographic Module v1.26.0, the
-  # first with ML-DSA, and starts in FIPS 140-3 mode (GODEBUG fips140=on).
-  # It is the same code as the osapi build.
-  - id: osapi-fips
-    binary: osapi-fips
-    env:
-      - CGO_ENABLED=0
-      - GOFIPS140=v1.26.0
-    goos:
-      - linux
-      - darwin
-    goarch:
-      - amd64
-      - arm64
-    ldflags: *ldflags
 
 archives:
   - id: osapi
     ids: [osapi]
-    formats:
-    - binary
-  - id: osapi-fips
-    ids: [osapi-fips]
     formats:
     - binary
 checksum:
@@ -98,8 +82,4 @@ changelog:
 universal_binaries:
   - id: osapi
     ids: [osapi]
-    replace: true
-  - id: osapi-fips
-    ids: [osapi-fips]
-    name_template: osapi-fips
     replace: true

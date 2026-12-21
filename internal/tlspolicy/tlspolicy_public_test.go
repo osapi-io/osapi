@@ -18,6 +18,11 @@
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
+// The tests run out of FIPS 140-3 mode, where crypto/tls offers and picks
+// ChaCha20-Poly1305 and X25519: the case that the policy is for. In the
+// mode crypto/tls offers neither, so the guard of Server has nothing to do.
+//go:debug fips140=off
+
 package tlspolicy_test
 
 import (

@@ -11,10 +11,10 @@ approved algorithm is an algorithm that FIPS 140-3 approves, such as AES-GCM,
 ECDH on P-256, SHA-256 and HKDF. FIPS 140-3 does not approve X25519,
 ChaCha20-Poly1305, MD5, or SHA-1 for a signature.
 
-This page tells which parts of osapi use only approved algorithms, how to get
-the FIPS build, and what does not operate in FIPS 140-3 only mode now. FIPS
-140-3 mode is not a validation of osapi. A validation applies to a module, not
-to a program that uses it.
+This page tells which parts of osapi use only approved algorithms, how the
+binary starts in FIPS 140-3 mode, and what does not operate in FIPS 140-3 only
+mode now. FIPS 140-3 mode is not a validation of osapi. A validation applies to
+a module, not to a program that uses it.
 
 ## The seal and the agent keys
 
@@ -44,25 +44,43 @@ files. Its fingerprint changes, so each agent joins again.
 has the procedure. Let the job queue empty first: a reader refuses a job from
 before the upgrade.
 
-## The FIPS build
+## The binary
 
-Each release has two binaries for each platform: `osapi` and `osapi-fips`. The
-two binaries have the same code. The release builds `osapi-fips` with
-`GOFIPS140=v1.26.0`:
+Each release has one binary for each platform. Its build sets
+`GOFIPS140=v1.26.0`, from the `[env]` of `.mise.toml`:
 
-- It links the frozen Go Cryptographic Module v1.26.0. It is the first module
-  with ML-DSA. The toolchain lists it as in process, not as certified. The
-  module v1.0.0 returns an error for each ML-DSA key.
-- It starts in FIPS 140-3 mode (`GODEBUG=fips140=on`). In this mode, the
-  standard library uses only the module, and does its self-tests at startup.
+- The binary links the frozen Go Cryptographic Module v1.26.0. It is the first
+  module with ML-DSA. The module v1.0.0 returns an error for each ML-DSA key.
+  The Go toolchain lists v1.26.0 in `lib/fips140/inprocess.txt`.
+- The binary starts in FIPS 140-3 mode. In this mode, it uses the approved
+  algorithms of the Go Cryptographic Module v1.26.0, and the module does its
+  self-tests at startup.
 
-To see the settings of a binary, run `go version -m osapi-fips`. It shows
-`GOFIPS140=v1.26.0` and `DefaultGODEBUG=fips140=on`.
+FIPS 140-3 mode is the default. `GODEBUG` of the process changes it when the
+process starts:
 
-To build it from the source:
+| `GODEBUG`      | Mode                                                                        |
+| -------------- | --------------------------------------------------------------------------- |
+| Not set        | `on`: FIPS 140-3 mode                                                       |
+| `fips140=off`  | `off`: the mode is off                                                      |
+| `fips140=only` | `only`: FIPS 140-3 mode, and Go refuses each algorithm that is not approved |
+
+To see the settings of a binary, run `go version -m osapi`. It shows
+`GOFIPS140=v1.26.0-cd900eea` and `DefaultGODEBUG=fips140=on`. CI fails when a
+binary does not have them. The `fips140=only` job runs
+`just go-fips-build-check`, and the release runs it on each binary.
+
+To build the binary from the source, use the Go and the `GOFIPS140` of
+`.mise.toml`:
 
 ```bash
-GOFIPS140=v1.26.0 go build -o osapi-fips .
+mise exec -- go build -o osapi .
+```
+
+`go install` does not read `.mise.toml`. Set `GOFIPS140` yourself:
+
+```bash
+GOFIPS140=v1.26.0 go install github.com/osapi-io/osapi@latest
 ```
 
 ## FIPS 140-3 only mode
