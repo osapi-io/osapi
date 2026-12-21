@@ -109,9 +109,11 @@ type JobMetrics struct {
 
 // AgentMetrics holds agent fleet statistics.
 type AgentMetrics struct {
-	Total  int
-	Ready  int
-	Agents []AgentDetail
+	Total int
+	Ready int
+	// Admitted is the machines whose admission record is admitted.
+	Admitted int
+	Agents   []AgentDetail
 }
 
 // AgentDetail holds per-agent registration info.

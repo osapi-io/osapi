@@ -106,11 +106,12 @@ The fields of each type are the properties of its schema in the API's spec.
 
 ### AgentStats
 
-| Field    | Type            | Description                         |
-| -------- | --------------- | ----------------------------------- |
-| `Agents` | `[]AgentDetail` | Per-agent registration details.     |
-| `Ready`  | `int`           | Number of agents with Ready status. |
-| `Total`  | `int`           | Total number of registered agents.  |
+| Field      | Type            | Description                                                                                                                                                            |
+| ---------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Admitted` | `int`           | Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it. |
+| `Agents`   | `[]AgentDetail` | Per-agent registration details.                                                                                                                                        |
+| `Ready`    | `int`           | Number of agents with Ready status.                                                                                                                                    |
+| `Total`    | `int`           | Total number of registered agents.                                                                                                                                     |
 
 ### Check
 

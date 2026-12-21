@@ -112,9 +112,10 @@ type JobStats struct {
 
 // AgentStats is the count of the agents, with each one.
 type AgentStats struct {
-	Total  int           `json:"total"            doc:"Total number of registered agents."  example:"5"`
-	Ready  int           `json:"ready"            doc:"Number of agents with Ready status." example:"5"`
-	Agents []AgentDetail `json:"agents,omitempty" doc:"Per-agent registration details."`
+	Total    int           `json:"total"              doc:"Total number of registered agents."                                                                                                                                     example:"5"`
+	Ready    int           `json:"ready"              doc:"Number of agents with Ready status."                                                                                                                                    example:"5"`
+	Admitted int           `json:"admitted,omitempty" doc:"Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it." example:"6"`
+	Agents   []AgentDetail `json:"agents,omitempty"   doc:"Per-agent registration details."`
 }
 
 // AgentDetail is one registered agent.

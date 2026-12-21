@@ -216,6 +216,7 @@ func newController(
 		conn.Jobs,
 		conn.RegistryBucket,
 		host,
+		enrolled.watcher,
 	)
 
 	// The controller's sub-components come to the health answer with its

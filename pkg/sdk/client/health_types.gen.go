@@ -18,6 +18,11 @@ type AgentDetail struct {
 
 // AgentStats is the AgentStats of the spec.
 type AgentStats struct {
+	// Number of machines whose admission record is admitted: the count that the
+	// fleet must have. A machine that stopped reporting stays in it until
+	// delete_after deletes it.
+	Admitted int `json:"admitted,omitempty"`
+
 	// Per-agent registration details.
 	Agents []AgentDetail `json:"agents,omitempty"`
 
