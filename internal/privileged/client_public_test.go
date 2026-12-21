@@ -129,7 +129,7 @@ func (s *ClientPublicTestSuite) client() *privileged.Client {
 func (s *ClientPublicTestSuite) span() (sdktrace.ReadOnlySpan, map[string]string) {
 	var ended []sdktrace.ReadOnlySpan
 	for _, sp := range s.recorder.Ended() {
-		if sp.Name() != "privileged serve" && sp.Name() != "privileged unit" {
+		if sp.Name() != "privileged.serve" && sp.Name() != "privileged.unit" {
 			ended = append(ended, sp)
 		}
 	}
@@ -205,7 +205,7 @@ func (s *ClientPublicTestSuite) TestPing() {
 			err := c.Ping(context.Background())
 			s.Empty(s.argv)
 			span, _ := s.span()
-			s.Equal("privileged ping", span.Name())
+			s.Equal("privileged.ping", span.Name())
 			if tc.wantErr != "" {
 				s.ErrorContains(err, tc.wantErr)
 				s.Equal(codes.Error, span.Status().Code)
@@ -264,8 +264,8 @@ func (s *ClientPublicTestSuite) TestOrigin() {
 			for _, sp := range s.recorder.Ended() {
 				byName[sp.Name()] = sp
 			}
-			client, serve, unit := byName["privileged step"], byName["privileged serve"],
-				byName["privileged unit"]
+			client, serve, unit := byName["privileged.step"], byName["privileged.serve"],
+				byName["privileged.unit"]
 			s.Require().NotNil(client)
 			s.Require().NotNil(serve)
 			s.Require().NotNil(unit)
@@ -379,7 +379,7 @@ func (s *ClientPublicTestSuite) TestRunRoot() {
 			s.Require().Len(s.argv, 1)
 			s.Equal(tc.wantArgv, s.argv[0][len(s.argv[0])-len(tc.wantArgv):])
 			span, attrs := s.span()
-			s.Equal("privileged call", span.Name())
+			s.Equal("privileged.call", span.Name())
 			for k, v := range tc.wantAttrs {
 				s.Equal(v, attrs[k])
 			}
@@ -512,7 +512,7 @@ func (s *ClientPublicTestSuite) TestEscalate() {
 			s.Equal([]string{"/opt/osapi", "agent", "privileged", "run", "privtest", "note"},
 				s.argv[0][len(s.argv[0])-6:])
 			span, attrs := s.span()
-			s.Equal("privileged step", span.Name())
+			s.Equal("privileged.step", span.Name())
 			for k, v := range tc.wantAttrs {
 				s.Equal(v, attrs[k])
 			}
@@ -536,7 +536,7 @@ func (s *ClientPublicTestSuite) TestDo() {
 				Requester: "privuses", Owner: "privcall", Call: at(9),
 				Args: []string{},
 			},
-			wantSpan: "privileged call",
+			wantSpan: "privileged.call",
 			wantAttrs: map[string]string{
 				"osapi.privileged.call": "9", "process.executable.name": "",
 			},
@@ -545,13 +545,13 @@ func (s *ClientPublicTestSuite) TestDo() {
 		{
 			name:     "when the requester is not a behavior",
 			req:      privileged.Request{Requester: "nosuch", Call: at(0), Args: []string{}},
-			wantSpan: "privileged call",
+			wantSpan: "privileged.call",
 			wantErr:  "refused: no behavior nosuch",
 		},
 		{
 			name:     "when the request does not encode",
 			req:      privileged.Request{Input: json.RawMessage("{")},
-			wantSpan: "privileged ping",
+			wantSpan: "privileged.ping",
 			wantErr:  "send the request",
 		},
 		{
@@ -563,14 +563,14 @@ func (s *ClientPublicTestSuite) TestDo() {
 				s.NoError(err)
 				_, _ = io.WriteString(conn, "not json")
 			},
-			wantSpan: "privileged ping",
+			wantSpan: "privileged.ping",
 			wantErr:  "decode the response",
 		},
 		{
 			name:     "when no response comes",
 			answer:   func(net.Conn) { time.Sleep(time.Second) },
 			timeout:  100 * time.Millisecond,
-			wantSpan: "privileged ping",
+			wantSpan: "privileged.ping",
 			wantErr:  "read the response",
 		},
 	}
