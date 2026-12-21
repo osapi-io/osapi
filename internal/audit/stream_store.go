@@ -29,6 +29,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
@@ -47,6 +48,11 @@ const fetchTimeout = 5 * time.Second
 // readPage is the most entries that one read of the stream asks for. A large
 // export is many reads, and each one has its own fetchTimeout.
 const readPage = 500
+
+// readRetries is the most times that a read asks again for a page that got
+// no responders: a cluster can give that answer to the first request of a
+// new consumer, before each server of the cluster knows of the consumer.
+const readRetries = 3
 
 // Stream is the access to NATS that StreamStore uses: it publishes each entry
 // to the audit stream, and reads the stream back. A *natsclient.Client is one.
@@ -230,11 +236,18 @@ func (s *StreamStore) read(
 	entries := make([]Entry, 0, count)
 	next := from
 	var seen uint64
+	retries := 0
 
 	for got := 0; got < count && seen < last; {
 		pageCtx, cancel := context.WithTimeout(ctx, fetchTimeout)
 		msgs, err := s.nc.StreamRead(pageCtx, s.stream, next, min(count-got, readPage))
 		cancel()
+
+		if len(msgs) == 0 && errors.Is(err, nats.ErrNoResponders) && retries < readRetries {
+			retries++
+
+			continue
+		}
 
 		for _, msg := range msgs {
 			meta, merr := msg.Metadata()

@@ -64,6 +64,9 @@ func ResetCurrentUser() {
 // ReadPage is readPage, for tests that read more than one page.
 const ReadPage = readPage
 
+// ReadRetries is readRetries, for tests of a read that got no responders.
+const ReadRetries = readRetries
+
 // The values that the setters replace, as the package has them, which
 // each reset puts back.
 var (

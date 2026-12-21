@@ -736,6 +736,46 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 			},
 		},
 		{
+			name: "when a read gets no responders, reads the page again",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(2, 1), nil)
+				gomock.InOrder(
+					s.mockStream.EXPECT().
+						StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+						Return(nil, fmt.Errorf("read stream AUDIT: %w", nats.ErrNoResponders)),
+					s.mockStream.EXPECT().
+						StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+						Return([]jetstream.Msg{
+							s.msgAt(1, data("aaa")),
+							s.msgAt(2, data("bbb")),
+						}, nil),
+				)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 2)
+				s.Equal("bbb", entries[0].ID)
+			},
+		},
+		{
+			name: "returns error when each read gets no responders",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(2, 1), nil)
+				s.mockStream.EXPECT().
+					StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+					Return(nil, fmt.Errorf("read stream AUDIT: %w", nats.ErrNoResponders)).
+					Times(audit.ReadRetries + 1)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.Empty(entries)
+				s.ErrorIs(err, nats.ErrNoResponders)
+			},
+		},
+		{
 			name: "skips entries when unmarshal fails",
 			setupMock: func() {
 				s.mockStream.EXPECT().
