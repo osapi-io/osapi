@@ -35,4 +35,9 @@ export type GetAuditLogsParams = {
    * @maximum 599
    */
   status?: number;
+  /**
+   * Only the entries whose target is exactly this, such as a machine ID or the name of a certificate.
+   * @maxLength 256
+   */
+  target?: string;
 };

@@ -37,6 +37,7 @@ type ListInput struct {
 	User      string `json:"user,omitempty"      in:"query" validate:"omitempty,max=256"         doc:"Only the entries of this user, the subject of the token."`
 	Operation string `json:"operation,omitempty" in:"query" validate:"omitempty,max=256"         doc:"Only the entries whose operation ID or path has this text, such as hostname."`
 	Status    int    `json:"status,omitempty"    in:"query" validate:"omitempty,min=100,max=599" doc:"Only the entries with this response status, such as 403."`
+	Target    string `json:"target,omitempty"    in:"query" validate:"omitempty,max=256"         doc:"Only the entries whose target is exactly this, such as a machine ID or the name of a certificate."`
 }
 
 // ExportInput is a page of the export of the audit log: the entries older

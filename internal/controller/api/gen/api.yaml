@@ -1154,6 +1154,14 @@ paths:
             type: integer
           x-oapi-codegen-extra-tags:
             validate: omitempty,min=100,max=599
+        - description: Only the entries whose target is exactly this, such as a machine ID or the name of a certificate.
+          in: query
+          name: target
+          schema:
+            maxLength: 256
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=256
       responses:
         "200":
           content:
@@ -1213,6 +1221,9 @@ paths:
           input:
             operation: hostname
             status: 403
+        - doc: List audit log entries, with --target api
+          input:
+            target: api
       x-osapi-method: list
   /api/audit/{id}:
     get:

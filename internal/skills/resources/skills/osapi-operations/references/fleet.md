@@ -21,6 +21,7 @@ through it, with an actor (`system`, `join-token`, `agent`, `local`,
 
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
+osapi client audit list --target <name> --json  # the entries of one thing: its exact target
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```

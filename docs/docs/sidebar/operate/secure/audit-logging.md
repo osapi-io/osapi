@@ -174,6 +174,11 @@ time. Refer to [CLI Reference](../../usage/cli/client/audit/audit.mdx) for usage
 and examples, or the [API Reference](/gen/api/audit-log-api-audit) for the REST
 endpoints.
 
+To see the changes to one thing, filter the list by its target. The `target`
+filter is an exact match on the `target` of an entry, and it reads the whole
+log. For example, `osapi client audit list --target nats-metrics` lists each
+entry of that certificate.
+
 ## Export
 
 Export gets each audit entry, newest first, one page at a time. Use it to keep

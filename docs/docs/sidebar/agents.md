@@ -76,14 +76,14 @@ The agents, the jobs and the audit log are resources, so the agent can follow a
 change. A read of a resource is the `GET` of its route, with its permission. A
 call that makes a job links to its resource, `osapi://job/<id>`:
 
-| URI                                                         | Route                       | Permission   |
-| ----------------------------------------------------------- | --------------------------- | ------------ |
-| `osapi://agent`                                             | `GET /api/agent`            | `agent:read` |
-| `osapi://agent/{hostname}`                                  | `GET /api/agent/{hostname}` | `agent:read` |
-| `osapi://job{?status,limit,offset}`                         | `GET /api/job`              | `job:read`   |
-| `osapi://job/{id}`                                          | `GET /api/job/{id}`         | `job:read`   |
-| `osapi://audit{?limit,offset,writes,user,operation,status}` | `GET /api/audit`            | `audit:read` |
-| `osapi://audit/{id}`                                        | `GET /api/audit/{id}`       | `audit:read` |
+| URI                                                                | Route                       | Permission   |
+| ------------------------------------------------------------------ | --------------------------- | ------------ |
+| `osapi://agent`                                                    | `GET /api/agent`            | `agent:read` |
+| `osapi://agent/{hostname}`                                         | `GET /api/agent/{hostname}` | `agent:read` |
+| `osapi://job{?status,limit,offset}`                                | `GET /api/job`              | `job:read`   |
+| `osapi://job/{id}`                                                 | `GET /api/job/{id}`         | `job:read`   |
+| `osapi://audit{?limit,offset,writes,user,operation,status,target}` | `GET /api/audit`            | `audit:read` |
+| `osapi://audit/{id}`                                               | `GET /api/audit/{id}`       | `audit:read` |
 
 A request with no token, or with a token that is not valid, gets 401. A `GET` of
 `/mcp` gets 405: the server keeps no session.

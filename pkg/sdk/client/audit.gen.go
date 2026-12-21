@@ -41,6 +41,11 @@ type AuditListParams struct {
 	// Status is the status of the query: only the entries with this response
 	// status, such as 403. The zero value leaves it out.
 	Status int
+
+	// Target is the target of the query: only the entries whose target is exactly
+	// this, such as a machine ID or the name of a certificate. The zero value
+	// leaves it out.
+	Target string
 }
 
 // List is the operation GetAuditLogs: list audit log entries.
@@ -74,6 +79,9 @@ func (s *AuditService) List(
 	}
 	if params.Status != 0 {
 		q.Set("status", strconv.Itoa(params.Status))
+	}
+	if params.Target != "" {
+		q.Set("target", params.Target)
 	}
 	return send[ListAuditResponse](ctx, s.client, http.MethodGet, "/api/audit", q, nil)
 }

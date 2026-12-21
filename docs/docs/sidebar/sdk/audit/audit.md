@@ -73,6 +73,12 @@ resp, err := c.Audit.List(ctx, client.AuditListParams{
 })
 ```
 
+List audit log entries, with --target api, `go run audit.go list-5`:
+
+```go
+resp, err := c.Audit.List(ctx, client.AuditListParams{Target: "api"})
+```
+
 ### Export
 
 ```go

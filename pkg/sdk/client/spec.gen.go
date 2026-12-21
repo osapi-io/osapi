@@ -118,7 +118,7 @@ func Services() []ServiceSpec {
 		Doc:  "Audit log endpoints for viewing API activity.",
 		Methods: []MethodSpec{{
 			Doc:        "List audit log entries",
-			Examples:   4,
+			Examples:   5,
 			HTTP:       "GET /api/audit",
 			Name:       "List",
 			Permission: "audit:read",
