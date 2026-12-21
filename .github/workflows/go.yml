@@ -52,6 +52,7 @@ jobs:
                 *.go | go.mod | */go.mod | go.sum | */go.sum | .golangci.yml | \
                   .coverignore | justfile | .mise.toml | ui/* | gen/api.yaml | \
                   */gen/api.yaml | internal/controller/api/*.yaml | cfg.yaml | \
+                  docs/package.json | docs/bun.lock | \
                   .github/workflows/go.yml | .github/actions/setup/*)
                   go=true ;;
               esac
