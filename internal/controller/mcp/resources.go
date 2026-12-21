@@ -54,7 +54,7 @@ var resources = []resource{
 		permission: "job:read",
 	},
 	{
-		uri: "osapi://audit{?limit,offset,writes,user,operation,status}", template: true,
+		uri: "osapi://audit{?limit,offset,writes,user,operation,status,target}", template: true,
 		name: "audit", title: "The audit log", permission: "audit:read",
 	},
 	{

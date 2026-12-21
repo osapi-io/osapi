@@ -302,7 +302,7 @@ func (s *ServerPublicTestSuite) TestMount() {
 					"osapi://agent/{hostname}",
 					"osapi://job{?status,limit,offset}",
 					"osapi://job/{id}",
-					"osapi://audit{?limit,offset,writes,user,operation,status}",
+					"osapi://audit{?limit,offset,writes,user,operation,status,target}",
 					"osapi://audit/{id}",
 				}, uris)
 			},

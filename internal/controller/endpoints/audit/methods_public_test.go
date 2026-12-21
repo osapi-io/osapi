@@ -206,6 +206,22 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when the target is set, only the entries with exactly that target match",
+			in:   audit.ListInput{Target: "api"},
+			setup: func() {
+				cert := auditstore.Entry{ID: "cert", Action: "cert.create", Target: "api"}
+				longer := auditstore.Entry{ID: "longer", Action: "cert.create", Target: "api-old"}
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{cert, longer, full}, nil))
+			},
+			validateFunc: func(got audit.ListAuditResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(1, got.TotalItems)
+				s.Require().Len(got.Items, 1)
+				s.Equal("cert", got.Items[0].ID)
+			},
+		},
+		{
 			name: "when the offset is past the entries that match, the page is empty",
 			in:   audit.ListInput{Status: 500, Offset: 5},
 			setup: func() {
@@ -571,6 +587,17 @@ func (s *MethodsPublicTestSuite) TestRoutes() {
 				s.store.EXPECT().List(gomock.Any(), 10, 20).Return(nil, 0, nil)
 			},
 			wantCode: http.StatusOK,
+		},
+		{
+			name:  "when the caller gives a target, list leaves out the entries of another target",
+			path:  "/api/audit?target=api",
+			token: token("audit:read"),
+			setup: func() {
+				s.store.EXPECT().Scan(gomock.Any(), uint64(0), gomock.Any()).
+					DoAndReturn(scanOf([]auditstore.Entry{{ID: "web", Target: "web"}}, nil))
+			},
+			wantCode: http.StatusOK,
+			wantBody: `{"total_items":0,"items":[]}`,
 		},
 		{
 			name:     "when the limit is over 100, it is a 400",

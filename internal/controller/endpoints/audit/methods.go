@@ -86,7 +86,7 @@ func List(
 
 // filtered reports whether in sets a filter.
 func (in ListInput) filtered() bool {
-	return in.Writes || in.User != "" || in.Operation != "" || in.Status != 0
+	return in.Writes || in.User != "" || in.Operation != "" || in.Status != 0 || in.Target != ""
 }
 
 // matches reports whether e matches each filter that in sets.
@@ -103,6 +103,8 @@ func (in ListInput) matches(
 		!strings.Contains(strings.ToLower(e.Path), strings.ToLower(in.Operation)):
 		return false
 	case in.Status != 0 && e.ResponseCode != in.Status:
+		return false
+	case in.Target != "" && e.Target != in.Target:
 		return false
 	default:
 		return true
