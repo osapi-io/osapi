@@ -149,9 +149,10 @@ func Handler(
 // authenticate checks the token of a request to /mcp with the check of
 // each route: its subject and its permissions.
 func (s *Server) authenticate(
+	ctx context.Context,
 	header string,
 ) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
-	claims, perms, refusal := api.Authenticate(header, s.tokens, s.signingKeys, s.customRoles)
+	claims, perms, refusal := api.Authenticate(ctx, header, s.tokens, s.signingKeys, s.customRoles)
 	if refusal != nil {
 		return "", nil, refusal
 	}

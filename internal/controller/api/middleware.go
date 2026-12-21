@@ -21,11 +21,15 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/labstack/echo/v5"
+	"go.opentelemetry.io/otel/attribute"
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
@@ -51,8 +55,11 @@ type TokenValidator interface {
 // Authenticate checks the bearer token of header, an Authorization header,
 // and resolves the permissions of its roles and its own permissions.
 // ScopeMiddleware and the MCP server of /mcp use it, so the two checks
-// cannot become different. A refusal is the body of the 401.
+// cannot become different. A refusal is the body of the 401. The span of
+// the request in ctx gets who made it: the token's subject and roles,
+// never the token.
 func Authenticate(
+	ctx context.Context,
 	header string,
 	tokenManager TokenValidator,
 	signingKeys authtoken.Keys,
@@ -72,6 +79,15 @@ func Authenticate(
 			Reason: types.ReasonUnauthorized,
 		}
 	}
+
+	roles := make([]string, 0, len(claims.Roles))
+	for _, r := range claims.Roles {
+		roles = append(roles, string(r))
+	}
+	trace.SpanFromContext(ctx).SetAttributes(
+		semconv.EnduserIDKey.String(claims.Subject),
+		attribute.StringSlice("osapi.auth.roles", roles),
+	)
 
 	return claims, authtoken.ResolvePermissions(
 		claims.Roles,
@@ -115,6 +131,7 @@ func ScopeMiddleware(
 			}
 
 			claims, resolved, refusal := Authenticate(
+				ctx.Request().Context(),
 				ctx.Request().Header.Get("Authorization"),
 				tokenManager,
 				signingKeys,

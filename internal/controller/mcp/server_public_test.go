@@ -78,6 +78,7 @@ type got struct {
 // sysctl and user:write, read only sysctl:read, and follow the permissions
 // of the resources.
 func auth(
+	_ context.Context,
 	header string,
 ) (string, map[authtoken.Permission]bool, *endpoint.ErrorResponse) {
 	switch header {
