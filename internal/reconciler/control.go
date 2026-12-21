@@ -519,16 +519,19 @@ func (m *Manager) controllers(
 }
 
 // merged is st with the status on each host of a ModeEach reconciler: the
-// keys that wait in each queue, the most keys that one saw, the last run,
-// and the error of the first host that has one.
+// keys that wait in each queue, the most keys that one saw, the smallest
+// ready, the last run, and the error of the first host that has one.
 func merged(
 	st Status,
 	each []Status,
 ) Status {
 	st.Leader, st.Hosts = string(ModeEach), each
-	for _, c := range each {
+	for i, c := range each {
 		st.Queue += c.Queue
 		st.Keys = max(st.Keys, c.Keys)
+		if i == 0 || c.Ready < st.Ready {
+			st.Ready = c.Ready
+		}
 		if c.LastRun.After(st.LastRun) {
 			st.LastRun = c.LastRun
 		}

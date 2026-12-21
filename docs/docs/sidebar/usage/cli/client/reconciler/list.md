@@ -27,8 +27,8 @@ The command prints:
 ```ansi
 $ osapi client reconciler list
 [1;38;2;0;213;255mReconcilers (1):[0m
-  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mPROCESS     [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mLEADER         [0m[38;2;10;143;176mPAUSED  [0m[38;2;10;143;176mQUEUE  [0m[38;2;10;143;176mKEYS  [0m[38;2;10;143;176mLAST RUN  [0m[38;2;10;143;176mLAST ERROR[0m
-  [1mhostname[0m  AgentHostname  controller  leader  controller-01  no      0      3     30s       none
+  [38;2;10;143;176mNAME      [0m[38;2;10;143;176mKIND           [0m[38;2;10;143;176mPROCESS     [0m[38;2;10;143;176mMODE    [0m[38;2;10;143;176mLEADER         [0m[38;2;10;143;176mPAUSED  [0m[38;2;10;143;176mQUEUE  [0m[38;2;10;143;176mKEYS  [0m[38;2;10;143;176mREADY  [0m[38;2;10;143;176mLAST RUN  [0m[38;2;10;143;176mLAST ERROR[0m
+  [1mhostname[0m  AgentHostname  controller  leader  controller-01  no      0      3     3      30s       none
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -50,6 +50,7 @@ With `--json`, the API's response:
       "no_pause": false,
       "queue": 0,
       "keys": 3,
+      "ready": 3,
       "last_run": "2026-01-15T09:59:30Z"
     }
   ]

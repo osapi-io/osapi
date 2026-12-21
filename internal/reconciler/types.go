@@ -145,9 +145,11 @@ type Status struct {
 	Leader  string  `json:"leader"`
 	Paused  bool    `json:"paused"`
 	// NoPause is a reconciler that refuses a pause.
-	NoPause bool      `json:"no_pause,omitempty"`
-	Queue   int       `json:"queue"`
-	Keys    int       `json:"keys"`
+	NoPause bool `json:"no_pause,omitempty"`
+	Queue   int  `json:"queue"`
+	Keys    int  `json:"keys"`
+	// Ready is the keys whose last outcome is done, at most Keys.
+	Ready   int       `json:"ready"`
 	LastRun time.Time `json:"last_run,omitzero"`
 	// LastErr is the error of the first key, by name, whose last outcome is
 	// error or ended.

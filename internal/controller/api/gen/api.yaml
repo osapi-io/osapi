@@ -15846,6 +15846,10 @@ components:
           description: The keys that wait in its queue.
           example: 0
           type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
+          type: integer
         results:
           description: The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.
           items:
@@ -15883,6 +15887,10 @@ components:
         queue:
           description: The keys that wait in its queue.
           example: 0
+          type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys.
+          example: 3
           type: integer
       required:
         - host
@@ -15998,6 +16006,10 @@ components:
         queue:
           description: The keys that wait in its queue.
           example: 0
+          type: integer
+        ready:
+          description: The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.
+          example: 3
           type: integer
       required:
         - name

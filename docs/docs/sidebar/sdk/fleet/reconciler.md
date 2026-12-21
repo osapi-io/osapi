@@ -194,6 +194,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Paused`      | `bool`                  | Whether a person paused it.                                                                                       |
 | `Process`     | `string`                | Where it runs: controller, agent or nats.                                                                         |
 | `Queue`       | `int`                   | The keys that wait in its queue.                                                                                  |
+| `Ready`       | `int`                   | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                       |
 | `Results`     | `[]ReconcilerKeyResult` | The result of the last reconcile of each key, by key. In mode each, the result of each key on each host.          |
 
 ### ReconcilerHost
@@ -205,6 +206,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `LastError` | `string`    | The error of the first key, by name, whose last outcome is error or ended. |
 | `LastRun`   | `time.Time` | When it last reconciled a key.                                             |
 | `Queue`     | `int`       | The keys that wait in its queue.                                           |
+| `Ready`     | `int`       | The keys whose last outcome is done, at most keys.                         |
 
 ### ReconcilerKeyResult
 
@@ -249,6 +251,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Paused`      | `bool`      | Whether a person paused it.                                                                                              |
 | `Process`     | `string`    | Where it runs: controller, agent or nats.                                                                                |
 | `Queue`       | `int`       | The keys that wait in its queue.                                                                                         |
+| `Ready`       | `int`       | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                              |
 
 ## Example
 

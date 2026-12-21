@@ -62,6 +62,7 @@ type Reconciler struct {
 	NoPause     bool       `                          json:"no_pause"             doc:"Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it."                                                                                                                                       table:"-"`
 	Queue       int        `                          json:"queue"                doc:"The keys that wait in its queue."                                                                                         example:"0"`
 	Keys        int        `                          json:"keys"                 doc:"The keys that its sources saw."                                                                                           example:"3"`
+	Ready       int        `                          json:"ready,omitempty"      doc:"The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts."                              example:"3"                                                                                                           none:"0"`
 	LastRun     *time.Time `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                                                                                                                                                                 none:"never" render:"age"`
 	LastError   string     `                          json:"last_error,omitempty" doc:"The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host."                                                                                                                              none:"none"`
 }
@@ -79,6 +80,7 @@ type Detail struct {
 	NoPause     bool        `                          json:"no_pause"             doc:"Whether it refuses a pause: the process does not work without it, or an agent or NATS runs it."`
 	Queue       int         `                          json:"queue"                doc:"The keys that wait in its queue."                                                                                  example:"0"`
 	Keys        int         `                          json:"keys"                 doc:"The keys that its sources saw."                                                                                    example:"3"`
+	Ready       int         `                          json:"ready,omitempty"      doc:"The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts."                       example:"3"                                                                                                 none:"0"`
 	LastRun     *time.Time  `                          json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                                                                                                                                                none:"never" render:"age"`
 	LastError   string      `                          json:"last_error,omitempty" doc:"The error of the first key, by name, whose last outcome is error or ended. In mode each, it starts with the host."`
 	Hosts       []Host      `                          json:"hosts,omitempty"      doc:"In mode each, the status on each host that runs it: of each controller, each agent or each NATS server."`
@@ -91,6 +93,7 @@ type Host struct {
 	Host      string     `                        json:"host"                 doc:"The host of the process."                                                   example:"controller-01"`
 	Queue     int        `                        json:"queue"                doc:"The keys that wait in its queue."                                           example:"0"`
 	Keys      int        `                        json:"keys"                 doc:"The keys that its sources saw."                                             example:"3"`
+	Ready     int        `                        json:"ready,omitempty"      doc:"The keys whose last outcome is done, at most keys."                         example:"3"             none:"0"`
 	LastRun   *time.Time `                        json:"last_run,omitempty"   doc:"When it last reconciled a key."                                                                     none:"never" render:"age"`
 	LastError string     `                        json:"last_error,omitempty" doc:"The error of the first key, by name, whose last outcome is error or ended."`
 }
