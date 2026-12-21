@@ -24,10 +24,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/suite"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
 	"github.com/osapi-io/osapi/internal/controller/api"
@@ -73,6 +76,8 @@ func (s *MiddlewarePublicTestSuite) TestAuthenticate() {
 		header       string
 		roles        authtoken.CustomRoles
 		validateFunc func(claims *authtoken.CustomClaims, perms map[authtoken.Permission]bool, refusal *endpoint.ErrorResponse)
+		// wantSpan is the text of each attribute of the request span.
+		wantSpan map[string]string
 	}{
 		{
 			name:   "when a token of a custom role gives its subject and the permissions of the role",
@@ -83,6 +88,10 @@ func (s *MiddlewarePublicTestSuite) TestAuthenticate() {
 				s.Equal("test-subject", claims.Subject)
 				s.True(authtoken.HasPermission(perms, authtoken.Permission("agent:read")))
 				s.False(authtoken.HasPermission(perms, authtoken.Permission("audit:read")))
+			},
+			wantSpan: map[string]string{
+				"enduser.id":       "test-subject",
+				"osapi.auth.roles": `["web"]`,
 			},
 		},
 		{
@@ -119,18 +128,36 @@ func (s *MiddlewarePublicTestSuite) TestAuthenticate() {
 				s.Contains(refusal.Error, "Invalid token: ")
 				s.Equal(types.ReasonUnauthorized, refusal.Reason)
 			},
+			wantSpan: map[string]string{},
 		},
 	}
 
 	for _, tc := range tests {
 		s.Run(tc.name, func() {
+			recorder := tracetest.NewSpanRecorder()
+			tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+			ctx, span := tp.Tracer("test").Start(context.Background(), "GET /api/agent")
+
 			claims, perms, refusal := api.Authenticate(
+				ctx,
 				tc.header,
 				s.tokenManager,
 				authtoken.Keys{testSigningKey},
 				tc.roles,
 			)
 			tc.validateFunc(claims, perms, refusal)
+
+			span.End()
+			s.Require().Len(recorder.Ended(), 1)
+			got := map[string]string{}
+			for _, kv := range recorder.Ended()[0].Attributes() {
+				got[string(kv.Key)] = kv.Value.String()
+				// The span names the caller, never the token.
+				s.NotContains(kv.Value.String(), strings.TrimPrefix(tc.header, "Bearer "))
+			}
+			if tc.wantSpan != nil {
+				s.Equal(tc.wantSpan, got)
+			}
 		})
 	}
 }

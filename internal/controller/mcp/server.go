@@ -77,7 +77,7 @@ func (s *Server) serve(
 	c *echo.Context,
 ) error {
 	req := c.Request()
-	subject, perms, refusal := s.auth(req.Header.Get("Authorization"))
+	subject, perms, refusal := s.auth(req.Context(), req.Header.Get("Authorization"))
 	if refusal != nil {
 		return c.JSON(http.StatusUnauthorized, refusal)
 	}
