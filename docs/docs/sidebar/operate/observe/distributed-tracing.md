@@ -182,8 +182,12 @@ Spans (1):
 
 - **ON** is what ran the span, the role of the service that made it:
   `controller`, `agent` or `cli`.
-- **STATUS** is the job status on a `job.process`, `changed` or `unchanged` on a
-  behavior write, and `ok` or `error` on the other spans.
+- **STATUS** is the job status on a `job.process`, and `changed` or `unchanged`
+  on a behavior write. On an HTTP request it comes from the code of the answer:
+  `ok` below 400, the code and its words for a 4xx, such as `404 not found`, in
+  the color of a warning, and `error` for a 5xx. A request that answered 404 is
+  `404 not found` also when only a span under it has the error. The other spans
+  are `ok` or `error`.
 - **DETAIL** is what the span acted on, as `key=value` pairs, so each value says
   what it is: `host=` on a `job.process`, the inputs that a behavior records,
   `path=` of a file, `op=` and `target=` of a job, `size=` of the answer. A

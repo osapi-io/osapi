@@ -62,16 +62,16 @@ A `string`, one of `ok`, `error`.
 
 ### TraceNode
 
-| Field       | Type          | Description                                                                                                                                                                                   |
-| ----------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Children`  | `[]TraceNode` | The spans under this one, in start order.                                                                                                                                                     |
-| `ClockSkew` | `string`      | How far the span and the spans under it were moved forward, as a Go duration, because the span started before its parent: the clock of its host is behind. Empty when the span was not moved. |
-| `Detail`    | `string`      | What the span acted on, as key=value pairs, led by error= on a failed span.                                                                                                                   |
-| `Duration`  | `string`      | How long the span took, as a Go duration.                                                                                                                                                     |
-| `Name`      | `string`      | The name of the span, such as job.process.                                                                                                                                                    |
-| `On`        | `string`      | What ran the span: the role of its service, such as controller, agent or cli.                                                                                                                 |
-| `Span`      | `TraceSpan`   |                                                                                                                                                                                               |
-| `Status`    | `string`      | The job's status on a job.process, changed or unchanged on a behavior write, and ok or error on other spans.                                                                                  |
+| Field       | Type          | Description                                                                                                                                                                                              |
+| ----------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Children`  | `[]TraceNode` | The spans under this one, in start order.                                                                                                                                                                |
+| `ClockSkew` | `string`      | How far the span and the spans under it were moved forward, as a Go duration, because the span started before its parent: the clock of its host is behind. Empty when the span was not moved.            |
+| `Detail`    | `string`      | What the span acted on, as key=value pairs, led by error= on a failed span.                                                                                                                              |
+| `Duration`  | `string`      | How long the span took, as a Go duration.                                                                                                                                                                |
+| `Name`      | `string`      | The name of the span, such as job.process.                                                                                                                                                               |
+| `On`        | `string`      | What ran the span: the role of its service, such as controller, agent or cli.                                                                                                                            |
+| `Span`      | `TraceSpan`   |                                                                                                                                                                                                          |
+| `Status`    | `string`      | The job's status on a job.process, changed or unchanged on a behavior write, the code and its words on an HTTP request that the client got wrong, such as 404 not found, and ok or error on other spans. |
 
 ### TraceResponse
 

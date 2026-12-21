@@ -23,6 +23,7 @@
 package telemetry
 
 import (
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -273,13 +274,22 @@ var opCounts = []struct{ attr, key string }{
 	{"osapi.response.items", "items"},
 }
 
-// spanStatus is the job's status on a job.process, and ok or error on other
-// spans.
+// spanStatus is the job's status on a job.process, the code and its words
+// on an HTTP request that the client got wrong, such as 404 not found, and ok
+// or error on other spans.
 func spanStatus(
 	s TraceSpan,
 ) string {
 	if st := s.Attributes["job.status"]; s.Name == "job.process" && st != "" {
 		return st
+	}
+	// The request span of a 404 has no error: its answer does.
+	if code, err := strconv.Atoi(s.Attributes[attrStatusCode]); err == nil && code >= 400 {
+		if code >= 500 {
+			return statusError
+		}
+
+		return strings.TrimSpace(strconv.Itoa(code) + " " + strings.ToLower(http.StatusText(code)))
 	}
 	if s.Status == statusError {
 		return statusError
