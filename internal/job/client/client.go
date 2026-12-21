@@ -463,6 +463,9 @@ func (c *Client) publish(
 		keyTarget:    target,
 		keyOperation: operationData,
 	}
+	if job.IsBroadcastTarget(target) {
+		c.expect(pubCtx, jobData, target)
+	}
 
 	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
@@ -542,6 +545,20 @@ func (c *Client) publishAndCollect(
 		keyTarget:    target,
 		keyOperation: operationData,
 	}
+	// The expected agents, for early completion and timeout reporting, are
+	// a snapshot taken before the job is stored, so the definition has them.
+	// An agent that joins in the window between here and the first response
+	// is not expected, so it is not waited for and gets no timeout row: its
+	// own response still arrives and is collected if it answers in time.
+	// Re-listing mid-collect would trade that for a broadcast whose expected
+	// set changes while it is being satisfied. When the agents do not list,
+	// the collect waits for the full timeout.
+	expectedHostnames := c.expect(pubCtx, jobData, target)
+	c.logger.DebugContext(
+		ctx, "broadcast expected agent count",
+		slog.String(keyTarget, target),
+		slog.Int("expected_count", len(expectedHostnames)),
+	)
 
 	//nolint:errcheck // the data of a job is JSON values
 	jobJSON, _ := json.Marshal(jobData)
@@ -562,30 +579,6 @@ func (c *Client) publishAndCollect(
 
 	if _, err := c.putJob(pubCtx, kvKey, kvPayload); err != nil {
 		return "", nil, endSpan(pubSpan, fmt.Errorf("failed to store job in KV: %w", err))
-	}
-
-	// Determine expected agents from registry for early completion and
-	// timeout reporting. If ListAgents fails, fall back to full timeout.
-	var expectedHostnames []string
-	agents, err := c.ListAgents(pubCtx)
-	if err != nil {
-		c.logger.WarnContext(
-			ctx, "failed to list agents for broadcast count, using full timeout",
-			slog.String("error", err.Error()),
-		)
-	} else {
-		// A snapshot, taken before the job is published. An agent that joins in
-		// the window between here and the first response is not expected, so it
-		// is not waited for and gets no timeout row: its own response still
-		// arrives and is collected if it answers in time. Re-listing mid-collect
-		// would trade that for a broadcast whose expected set changes while it
-		// is being satisfied.
-		expectedHostnames = job.ExpectedAgentHostnames(agents, target)
-		c.logger.DebugContext(
-			ctx, "broadcast expected agent count",
-			slog.String(keyTarget, target),
-			slog.Int("expected_count", len(expectedHostnames)),
-		)
 	}
 
 	c.logger.InfoContext(

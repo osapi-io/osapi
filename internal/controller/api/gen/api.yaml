@@ -2137,7 +2137,7 @@ paths:
       x-osapi-method: status
   /api/job:
     get:
-      description: Retrieve jobs, optionally filtered by status. A token with a target scope gets only the jobs whose target is in its scope, and the counts include only those jobs. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
+      description: Retrieve jobs, optionally filtered by status. writes=true lists only the jobs that change a host, the jobs on the modify queue. A token with a target scope gets only the jobs whose target is in its scope. The counts include only the jobs that the list keeps. Each item has the hosts that the job expects and the hosts that are done, such as 2 of 3. The arguments of command exec, the command line of command shell and the command of docker exec and docker create are only their length and their SHA-256.
       operationId: GetJobs
       parameters:
         - description: Filter jobs by status.
@@ -2147,6 +2147,13 @@ paths:
             $ref: '#/components/schemas/JobStatus'
           x-oapi-codegen-extra-tags:
             validate: omitempty,enum
+        - description: 'Only the jobs that change a host: the jobs on the modify queue.'
+          in: query
+          name: writes
+          schema:
+            type: boolean
+          x-oapi-codegen-extra-tags:
+            validate: omitempty
         - description: Maximum number of jobs per page (1-100).
           in: query
           name: limit
@@ -2211,6 +2218,9 @@ paths:
           input:
             limit: 3
             status: completed
+        - doc: List jobs, with --writes --json
+          input:
+            writes: true
       x-osapi-method: list
   /api/job/{id}:
     delete:
@@ -15354,6 +15364,12 @@ components:
         hostname:
           description: Agent hostname that processed the job.
           type: string
+        hosts_done:
+          description: 'The hosts that finished the job: each host whose state is final, such as completed, failed, skipped, not found or refused.'
+          type: integer
+        hosts_expected:
+          description: 'The hosts that the job expects: the agents that a broadcast or a label target expected when the job was stored, 1 for one host or _any, or the hosts that answered a broadcast with no expected.'
+          type: integer
         id:
           description: Unique identifier of the job.
           format: uuid

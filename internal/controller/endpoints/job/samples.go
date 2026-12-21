@@ -50,9 +50,11 @@ var (
 			Type: "node.sysctl.update",
 			Data: map[string]any{"key": "net.ipv4.ip_forward", "value": "1"},
 		},
-		Hostname:  sampleHostname,
-		UpdatedAt: "2026-01-15T09:58:13Z",
-		Changed:   &sampleChanged,
+		HostsDone:     1,
+		HostsExpected: 1,
+		Hostname:      sampleHostname,
+		UpdatedAt:     "2026-01-15T09:58:13Z",
+		Changed:       &sampleChanged,
 		Responses: []Response{{
 			Hostname: sampleHostname, Status: sampleStatus, Changed: &sampleChanged,
 			Data: map[string]any{"key": "net.ipv4.ip_forward", "changed": true},
@@ -85,7 +87,10 @@ var (
 				Created:   "2026-01-15T09:41:03Z",
 				Target:    string(types.TargetAll),
 				Operation: &Operation{Type: "node.package.update"},
-				Error:     "apt-get: unable to lock the administration directory",
+				// One host of three timed out.
+				HostsDone:     2,
+				HostsExpected: 3,
+				Error:         "apt-get: unable to lock the administration directory",
 			},
 		},
 	}

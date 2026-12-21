@@ -17,6 +17,9 @@ func decodeList(
 	if msg, ok := server.Query(c, "status", &in.Status); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "writes", &in.Writes); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}

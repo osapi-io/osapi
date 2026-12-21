@@ -77,15 +77,19 @@ var Group = endpoint.Register(endpoint.Define(
 		Handle(List).
 		ID("GetJobs").
 		Describe("List jobs").
-		Explain("Retrieve jobs, optionally filtered by status. A token with a target scope gets "+
-			"only the jobs whose target is in its scope, and the counts include only those jobs. "+
-			"The arguments of command exec, the command line of command shell and the "+
-			"command of docker exec and docker create are only their length and their SHA-256.").
+		Explain("Retrieve jobs, optionally filtered by status. writes=true lists only the jobs "+
+			"that change a host, the jobs on the modify queue. A token with a target scope gets "+
+			"only the jobs whose target is in its scope. The counts include only the jobs that "+
+			"the list keeps. Each item has the hosts that the job expects and the hosts that "+
+			"are done, such as 2 of 3. The arguments of command exec, the command line of "+
+			"command shell and the command of docker exec and docker create are only their "+
+			"length and their SHA-256.").
 		Returns("A list of jobs.").
 		Command("List jobs", "").
 		Example("").
 		Prints(sampleList).
-		Example("--status completed --limit 3"),
+		Example("--status completed --limit 3").
+		Example("--writes --json"),
 	endpoint.Get[DeadLetterListInput, DeadLetterList]("deadletters").
 		Fails("a limit below 1", DeadLetterListInput{Limit: -1}).
 		Fails("a limit over 100", DeadLetterListInput{Limit: 101}).

@@ -26,11 +26,13 @@ import (
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
-// ListInput is a page of the job queue, and the status to filter by.
+// ListInput is a page of the job queue, and the status to filter by, and
+// whether to list only the jobs that change a host.
 type ListInput struct {
-	Status types.JobStatus `json:"status" in:"query" validate:"omitempty,enum"          doc:"Filter jobs by status."`
-	Limit  int             `json:"limit"  in:"query" validate:"omitempty,min=1,max=100" doc:"Maximum number of jobs per page (1-100)." default:"10"`
-	Offset int             `json:"offset" in:"query" validate:"omitempty,min=0"         doc:"Number of jobs to skip for pagination."   default:"0"`
+	Status types.JobStatus `json:"status"           in:"query" validate:"omitempty,enum"          doc:"Filter jobs by status."`
+	Writes bool            `json:"writes,omitempty" in:"query" validate:"omitempty"               doc:"Only the jobs that change a host: the jobs on the modify queue."`
+	Limit  int             `json:"limit"            in:"query" validate:"omitempty,min=1,max=100" doc:"Maximum number of jobs per page (1-100)."                        default:"10"`
+	Offset int             `json:"offset"           in:"query" validate:"omitempty,min=0"         doc:"Number of jobs to skip for pagination."                          default:"0"`
 }
 
 // GetInput names the job to read.
@@ -76,20 +78,22 @@ type ListJobsResponse struct {
 type DetailResponse struct {
 	_ struct{} `schema:"JobDetailResponse"`
 
-	ID          string          `json:"id,omitempty"           validate:"uuid" doc:"Unique identifier of the job."                                                                                                                                      label:"Job ID"`
-	Status      types.JobStatus `json:"status,omitempty"                       doc:"Current status of the job."                                                                                                                                                         render:"status"`
-	Created     string          `json:"created,omitempty"                      doc:"Creation timestamp."                                                                                                                                                                render:"time"`
-	Target      string          `json:"target,omitempty"                       doc:"The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered."`
-	Operation   *Operation      `json:"operation,omitempty"                    doc:"What the job asked for, with each secret masked."`
-	Hostname    string          `json:"hostname,omitempty"                     doc:"Agent hostname that processed the job."                                                                                                                                                             table:"-"`
-	UpdatedAt   string          `json:"updated_at,omitempty"                   doc:"Last update timestamp."                                                                                                                                             label:"Updated" render:"time"   table:"-"`
-	Changed     *bool           `json:"changed,omitempty"                      doc:"Whether the operation modified system state. Null for pending/failed jobs; true/false for completed jobs."                                                                                          table:"-"`
-	Error       string          `json:"error,omitempty"                        doc:"Error message if failed."                                                                                                                                                                           table:"-"`
-	Result      any             `json:"result,omitempty"                       doc:"The result data if completed."                                                                                                                                                                      table:"-"`
-	Responses   []Response      `json:"responses,omitempty"                    doc:"What each agent answered, by hostname."                                                                                                                                                             table:"-"`
-	Chain       []string        `json:"chain,omitempty"                        doc:"The calls of other behaviors that the method made on each host, one line for each host, such as web-01: netconfig update (changed) → managedfile update (changed)."`
-	AgentStates []AgentState    `json:"agent_states,omitempty"                 doc:"How far each agent got, by hostname."                                                                                                                                                               table:"-"`
-	Timeline    []TimelineEvent `json:"timeline,omitempty"                     doc:"Chronological sequence of job lifecycle events."                                                                                                                                                    table:"-"`
+	ID            string          `json:"id,omitempty"             validate:"uuid" doc:"Unique identifier of the job."                                                                                                                                                                    label:"Job ID"`
+	Status        types.JobStatus `json:"status,omitempty"                         doc:"Current status of the job."                                                                                                                                                                                        render:"status"`
+	Created       string          `json:"created,omitempty"                        doc:"Creation timestamp."                                                                                                                                                                                               render:"time"`
+	Target        string          `json:"target,omitempty"                         doc:"The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered."`
+	Operation     *Operation      `json:"operation,omitempty"                      doc:"What the job asked for, with each secret masked."`
+	HostsDone     int             `json:"hosts_done,omitempty"                     doc:"The hosts that finished the job: each host whose state is final, such as completed, failed, skipped, not found or refused."                                                                       label:"Done"                     none:"0"`
+	HostsExpected int             `json:"hosts_expected,omitempty"                 doc:"The hosts that the job expects: the agents that a broadcast or a label target expected when the job was stored, 1 for one host or _any, or the hosts that answered a broadcast with no expected." label:"Expected"                 none:"0"`
+	Hostname      string          `json:"hostname,omitempty"                       doc:"Agent hostname that processed the job."                                                                                                                                                                                                     table:"-"`
+	UpdatedAt     string          `json:"updated_at,omitempty"                     doc:"Last update timestamp."                                                                                                                                                                           label:"Updated"  render:"time"            table:"-"`
+	Changed       *bool           `json:"changed,omitempty"                        doc:"Whether the operation modified system state. Null for pending/failed jobs; true/false for completed jobs."                                                                                                                                  table:"-"`
+	Error         string          `json:"error,omitempty"                          doc:"Error message if failed."                                                                                                                                                                                                                   table:"-"`
+	Result        any             `json:"result,omitempty"                         doc:"The result data if completed."                                                                                                                                                                                                              table:"-"`
+	Responses     []Response      `json:"responses,omitempty"                      doc:"What each agent answered, by hostname."                                                                                                                                                                                                     table:"-"`
+	Chain         []string        `json:"chain,omitempty"                          doc:"The calls of other behaviors that the method made on each host, one line for each host, such as web-01: netconfig update (changed) → managedfile update (changed)."`
+	AgentStates   []AgentState    `json:"agent_states,omitempty"                   doc:"How far each agent got, by hostname."                                                                                                                                                                                                       table:"-"`
+	Timeline      []TimelineEvent `json:"timeline,omitempty"                       doc:"Chronological sequence of job lifecycle events."                                                                                                                                                                                            table:"-"`
 }
 
 // Operation is what a job asked for: its type, such as node.hostname.get,
