@@ -31,6 +31,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/area"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // ErrNotFound is a name that no reconciler has.
@@ -48,6 +49,7 @@ var Group = endpoint.Register(endpoint.Define(
 	endpoint.Title("Reconciler API"),
 	endpoint.Tag("reconciler", "Reconciler",
 		"Show the background loops of osapi, and pause, resume and run those of the controller."),
+	endpoint.SubDoc("timeline", "Read the results of a reconciler, newest first"),
 	endpoint.Uses[Deps](),
 	endpoint.Get[ListInput, ListResponse]("list").
 		Handle(List).
@@ -89,6 +91,37 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleCluster).
 		Example("--name nats-heartbeat").
 		Prints(sampleLoop).
+		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
+	endpoint.Get[TimelineInput, TimelineResponse]("timeline").
+		Pages("after", "next").
+		Fails("a name over 64 characters", TimelineInput{Name: long}).
+		Fails("an outcome that is not one", TimelineInput{Name: sampleReconciler, Outcome: types.ReconcilerOutcome("failed")}).
+		Fails("a key over 1024 characters", TimelineInput{Name: sampleReconciler, Key: strings.Repeat("a", 1025)}).
+		Fails("an after that is not a number", TimelineInput{Name: sampleReconciler, After: "abc"}).
+		Fails("an after over 19 digits", TimelineInput{Name: sampleReconciler, After: strings.Repeat("9", 20)}).
+		Fails("a limit below 1", TimelineInput{Name: sampleReconciler, Limit: -1}).
+		Fails("a limit over 500", TimelineInput{Name: sampleReconciler, Limit: 501}).
+		Handle(Timeline).
+		Action("timeline").
+		CommandSub("timeline").
+		Use("list").
+		ID("GetReconcilerTimeline").
+		Describe("List the timeline of a reconciler").
+		Explain("Returns the results of the reconciler, newest first, a page at a time: at most "+
+			"limit results, 100 when the request names none. Each controller keeps the last 200 "+
+			"results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so "+
+			"its timeline is the last result on each host. next is the after of the page that "+
+			"follows, and it is empty on the last page.").
+		Returns("A page of the results.").
+		Command("List the timeline of a reconciler",
+			"Each controller keeps the last 200 results of each reconciler that it runs,\n"+
+				"in each key. --key and --outcome show only the results of one key or of one\n"+
+				"outcome. The command reads each page, and prints each page as it reads it.\n"+
+				"The pause, the resume and the run of a person are in the audit log.").
+		Example("--name hostname").
+		Prints(sampleTimeline).
+		Example("--name hostname --outcome error --json").
+		Example("--name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46").
 		Errors(endpoint.NotFound(ErrNotFound, "No reconciler with the name.")),
 	endpoint.Post[NameInput, struct{}]("pause").
 		AdminOnly().

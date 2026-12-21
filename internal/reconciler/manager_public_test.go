@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -313,6 +314,7 @@ func (s *ManagerPublicTestSuite) SetupSuite() {
 // them only in New.
 func (s *ManagerPublicTestSuite) TearDownSubTest() {
 	reconciler.ResetStopWait()
+	reconciler.ResetTimelineKeep()
 	reconciler.SetBackoff(50*time.Millisecond, time.Minute)
 }
 
@@ -1501,6 +1503,51 @@ func (s *ManagerPublicTestSuite) TestStart() {
 						got.Results[0].Note == "pending removal" && got.Results[0].Error == "boom" &&
 						got.Results[0].Revision == 3
 				}, wait, 5*time.Millisecond)
+			},
+		},
+		{
+			name: "when a key reconciles more times than the timeline keeps, the timeline has the newest results, also after a new leader",
+			validateFunc: func(nc *natsclient.Client) {
+				reconciler.SetTimelineKeep(3)
+				var runs atomic.Int32
+				define := func() *reconciler.Definition {
+					return reconciler.Define(
+						"web",
+						"Does a thing.",
+						func(context.Context, struct{}, reconciler.Request) (reconciler.Result, error) {
+							n := runs.Add(1)
+							if n < 5 {
+								return reconciler.Result{
+									Note:         strconv.Itoa(int(n)),
+									RequeueAfter: time.Millisecond,
+								}, nil
+							}
+
+							return reconciler.Result{Note: strconv.Itoa(int(n))}, nil
+						},
+						reconciler.Once(),
+						reconciler.Resync(0),
+					)
+				}
+				notes := func(m *reconciler.Manager) []string {
+					got, err := m.Timeline(context.Background(), "web")
+					s.Require().NoError(err)
+					out := make([]string, 0, len(got))
+					for _, r := range got {
+						out = append(out, r.Note)
+					}
+
+					return out
+				}
+				m, stop := startManager(&s.Suite, nc, reconcileBucket, "controller-01", define())
+				s.Eventually(func() bool { return slices.Equal(notes(m), []string{"5", "4", "3"}) },
+					wait, 5*time.Millisecond)
+				stop()
+
+				// The next leader writes over the oldest result, not over the first slot.
+				m, _ = startManager(&s.Suite, nc, reconcileBucket, "controller-02", define())
+				s.Eventually(func() bool { return slices.Equal(notes(m), []string{"6", "5", "4"}) },
+					wait, 5*time.Millisecond)
 			},
 		},
 		{

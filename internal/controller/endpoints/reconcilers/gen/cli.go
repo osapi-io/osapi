@@ -9,6 +9,7 @@ import (
 	"github.com/osapi-io/osapi/internal/cli/reference"
 	endpointcommand "github.com/osapi-io/osapi/internal/controller/endpoint/command"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/reconcilers"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 var reconcilerListCmd = &cobra.Command{
@@ -41,6 +42,28 @@ var reconcilerGetCmd = &cobra.Command{
 	},
 	Short: "Get a reconciler",
 	Use:   "get",
+}
+
+var reconcilerTimelineCmd = &cobra.Command{
+	Annotations: map[string]string{
+		clicommand.SubKey:    "timeline",
+		reference.Permission: "reconciler:read",
+		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client reconciler timeline list --name hostname\n\x1b[1;38;2;0;213;255mResults (2):\x1b[0m\n  \x1b[38;2;10;143;176mKEY            \x1b[0m\x1b[38;2;10;143;176mHOST           \x1b[0m\x1b[38;2;10;143;176mOUTCOME  \x1b[0m\x1b[38;2;10;143;176mNOTE  \x1b[0m\x1b[38;2;10;143;176mREVISION  \x1b[0m\x1b[38;2;10;143;176mERROR                        \x1b[0m\x1b[38;2;10;143;176mRETRIES  \x1b[0m\x1b[38;2;10;143;176mTIME\x1b[0m\n  agents.web-01  controller-01  \x1b[38;2;103;234;147mdone\x1b[0m     none  none      none                         0        30s\n  agents.web-01  controller-01  \x1b[38;2;239;68;68merror\x1b[0m    none  none      send the job: nats: timeout  1        1m\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"key\": \"agents.web-01\",\n      \"host\": \"controller-01\",\n      \"outcome\": \"done\",\n      \"retries\": 0,\n      \"time\": \"2026-01-15T09:59:30Z\"\n    },\n    {\n      \"key\": \"agents.web-01\",\n      \"host\": \"controller-01\",\n      \"outcome\": \"error\",\n      \"error\": \"send the job: nats: timeout\",\n      \"retries\": 1,\n      \"time\": \"2026-01-15T09:58:30Z\"\n    }\n  ]\n}\n```",
+	},
+	Args:    cobra.NoArgs,
+	Example: "  osapi client reconciler timeline list --name hostname\n  osapi client reconciler timeline list --name hostname --outcome error --json\n  osapi client reconciler timeline list --name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46",
+	Long:    "Each controller keeps the last 200 results of each reconciler that it runs,\nin each key. --key and --outcome show only the results of one key or of one\noutcome. The command reads each page, and prints each page as it reads it.\nThe pause, the resume and the run of a person are in the audit log.",
+	Run: func(cmd *cobra.Command, _ []string) {
+		name, _ := cmd.Flags().GetString("name")
+		key, _ := cmd.Flags().GetString("key")
+		outcome, _ := cmd.Flags().GetString("outcome")
+		after, _ := cmd.Flags().GetString("after")
+		limit, _ := cmd.Flags().GetInt("limit")
+
+		endpointcommand.Run(cmd, reconcilers.Group, "timeline", reconcilers.TimelineInput{Name: name, Key: key, Outcome: types.ReconcilerOutcome(outcome), After: after, Limit: limit})
+	},
+	Short: "List the timeline of a reconciler",
+	Use:   "list",
 }
 
 var reconcilerPauseCmd = &cobra.Command{
@@ -98,6 +121,12 @@ var reconcilerRunCmd = &cobra.Command{
 func init() {
 	reconcilerGetCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
 	_ = reconcilerGetCmd.MarkFlagRequired("name")
+	reconcilerTimelineCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
+	_ = reconcilerTimelineCmd.MarkFlagRequired("name")
+	reconcilerTimelineCmd.Flags().String("key", "", "Only the results of this key, such as agents.web-01")
+	reconcilerTimelineCmd.Flags().String("outcome", "", "Only the results with this outcome: done, requeue, error or ended (done, requeue, error, ended)")
+	reconcilerTimelineCmd.Flags().String("after", "", "The next of the page before: the page has the results older than it. Empty for the first page")
+	reconcilerTimelineCmd.Flags().Int("limit", 100, "The most results of the page")
 	reconcilerPauseCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
 	_ = reconcilerPauseCmd.MarkFlagRequired("name")
 	reconcilerResumeCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
@@ -105,5 +134,5 @@ func init() {
 	reconcilerRunCmd.Flags().String("name", "", "The reconciler, from osapi client reconciler list")
 	_ = reconcilerRunCmd.MarkFlagRequired("name")
 	reconcilerRunCmd.Flags().String("key", "", "The key to put in the queue, such as agents.web-01. Empty is each key that the reconciler saw")
-	clicommand.AddCommands(reconcilers.Group, reconcilerListCmd, reconcilerGetCmd, reconcilerPauseCmd, reconcilerResumeCmd, reconcilerRunCmd)
+	clicommand.AddCommands(reconcilers.Group, reconcilerListCmd, reconcilerGetCmd, reconcilerTimelineCmd, reconcilerPauseCmd, reconcilerResumeCmd, reconcilerRunCmd)
 }

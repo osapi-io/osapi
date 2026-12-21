@@ -297,6 +297,38 @@ func (m *Manager) Results(
 	return out, nil
 }
 
+// Timeline is the timeline of the reconciler name, newest first: the last
+// results of each controller that ran it, as many as the timeline keeps. A reconciler of an agent
+// or of NATS keeps no timeline in the bucket, so its timeline is the last result
+// on each host that reports it.
+func (m *Manager) Timeline(
+	ctx context.Context,
+	name string,
+) (_ []KeyResult, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.timeline",
+		attribute.String("osapi.reconciler.name", name))
+	defer func() { err = opspan.End(span, err) }()
+	d, err := m.lookup(name)
+	if err != nil {
+		return nil, err
+	}
+	var out []KeyResult
+	if d.Process != ProcessController {
+		reported, err := m.reported(ctx)
+		if err != nil {
+			return nil, err
+		}
+		_, out = remote(d, reported)
+	} else if out, err = m.results(ctx, keyTimeline+d.Name+".>"); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(a, b KeyResult) int {
+		return cmp.Or(b.Time.Compare(a.Time), strings.Compare(a.Host, b.Host))
+	})
+
+	return append([]KeyResult{}, out...), nil
+}
+
 // results are the stored results whose keys match filter. A result that does
 // not parse is left out.
 func (m *Manager) results(

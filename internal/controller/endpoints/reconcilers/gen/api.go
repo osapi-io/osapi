@@ -27,6 +27,12 @@ func Routes(
 			Handler:    server.Serve(s, reconcilers.Group, "get", reconcilers.Get, decodeGet),
 		},
 		{
+			Method:     http.MethodGet,
+			Path:       "/api/reconciler/:name/timeline",
+			Permission: "reconciler:read",
+			Handler:    server.Serve(s, reconcilers.Group, "timeline", reconcilers.Timeline, decodeTimeline),
+		},
+		{
 			Method:     http.MethodPost,
 			Path:       "/api/reconciler/:name/pause",
 			Permission: "reconciler:write",

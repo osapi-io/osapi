@@ -1792,6 +1792,13 @@ const sidebar: SidebarsConfig = {
               className: "api-method post",
               key: "fleet-reconciler-api-reconciler-gen-api-run-reconciler",
             },
+            {
+              type: "doc",
+              id: "gen/api/get-reconciler-timeline",
+              label: "List the timeline of a reconciler",
+              className: "api-method get",
+              key: "fleet-reconciler-api-reconciler-gen-api-get-reconciler-timeline",
+            },
           ],
         },
         {

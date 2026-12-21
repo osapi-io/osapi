@@ -30,6 +30,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -61,11 +62,17 @@ var (
 
 // The keys of the reconcile bucket.
 const (
-	keyLease   = "lease."
-	keyStatus  = "status."
-	keyResult  = "result."
-	keyControl = "control."
+	keyLease    = "lease."
+	keyStatus   = "status."
+	keyResult   = "result."
+	keyControl  = "control."
+	keyTimeline = "timeline."
 )
+
+// timelineKeep is how many results the timeline of a reconciler keeps, in each
+// controller in ModeEach. The timeline is a ring of slots, so it never grows and
+// leaves no delete marker.
+var timelineKeep = 200
 
 // The last tokens of the control keys of a reconciler: control.<name>.pause
 // and control.<name>.run.
@@ -117,6 +124,8 @@ type Manager struct {
 	renew, expire, rewatch, pending, stop time.Duration
 	first, most                           time.Duration
 	now                                   func() time.Time
+	// keep is the size of the timeline of a reconciler.
+	keep int
 	// cancel ends the context of each reconciler, or is nil before Start.
 	// running counts what Stop waits for.
 	cancel  context.CancelFunc
@@ -148,6 +157,7 @@ func New(
 		first:   backoffFirst,
 		most:    backoffMost,
 		now:     nowFn,
+		keep:    timelineKeep,
 	}
 	for _, d := range cfg.Definitions {
 		if d.Process != cfg.Process {
@@ -350,6 +360,8 @@ type runner struct {
 	// status holds each write of the status from its read to its put, so
 	// an older status never lands after a newer one.
 	status sync.Mutex
+	// slot is the slot of the timeline that the next result goes in.
+	slot int
 }
 
 // wake puts Tick in the queue, and waits for a run that starts after the call,
@@ -499,6 +511,7 @@ func (r *runner) term(
 	}()
 
 	r.stored(ctx, q)
+	r.nextSlot(ctx)
 	for _, src := range r.def.Sources {
 		if src.Bucket != "" {
 			go r.watch(ctx, q, r.m.cfg.Buckets[src.Bucket], src.Pattern, src.Keys)
@@ -752,7 +765,8 @@ func (r *runner) reconcile(
 		// the key again.
 		return
 	}
-	if !known && key != Tick && errors.Is(err, jetstream.ErrInvalidKey) {
+	invalid := !known && key != Tick && errors.Is(err, jetstream.ErrInvalidKey)
+	if invalid {
 		// A person ran a key that no bucket can hold. Each run of it fails, so
 		// it ends here: no run comes after it, and it has no result.
 		r.m.cfg.Log.Warn("a reconcile ran a key that no bucket can hold",
@@ -799,6 +813,9 @@ func (r *runner) reconcile(
 	r.mu.Lock()
 	r.lastRun = out.Time
 	r.mu.Unlock()
+	if !invalid {
+		r.remember(ctx, out)
+	}
 	// The result of a key ends with the key: with a delete marker, with a TTL
 	// that ended, which leaves no marker, and with a Forget of the handler. A
 	// run that the handler asked for after that writes no result either.
@@ -816,6 +833,60 @@ func (r *runner) reconcile(
 		keyResult+r.def.Name+r.own()+"."+token(key), data); werr != nil {
 		r.m.cfg.Log.Warn("write the result of a reconcile", slog.String("name", r.def.Name),
 			slog.String("error", werr.Error()))
+	}
+}
+
+// nextSlot sets the slot of the timeline after the newest stored result, so a
+// new holder of the lease writes over the oldest one. A read that fails starts
+// at the first slot.
+func (r *runner) nextSlot(
+	ctx context.Context,
+) {
+	if r.m.local() {
+		return
+	}
+	prefix := keyTimeline + r.def.Name + r.own() + "."
+	keys, err := r.m.cfg.KV.KVKeys(ctx, r.m.cfg.Bucket, prefix+"*")
+	if err != nil && !errors.Is(err, jetstream.ErrNoKeysFound) {
+		r.m.cfg.Log.Warn("read the timeline of a reconciler",
+			slog.String("name", r.def.Name), slog.String("error", err.Error()))
+	}
+	slot, newest := 0, time.Time{}
+	for _, k := range keys {
+		// A slot that does not read or parse is skipped.
+		var res KeyResult
+		entry, err := r.m.read(ctx, k)
+		n, nerr := strconv.Atoi(strings.TrimPrefix(k, prefix))
+		if err == nil && entry != nil && nerr == nil &&
+			json.Unmarshal(entry.Value(), &res) == nil &&
+			res.Time.After(newest) {
+			slot, newest = (n+1)%r.m.keep, res.Time
+		}
+	}
+	r.mu.Lock()
+	r.slot = slot
+	r.mu.Unlock()
+}
+
+// remember writes res in the next slot of the timeline, over the oldest result
+// when the timeline is full. In an agent or in NATS it writes nothing.
+func (r *runner) remember(
+	ctx context.Context,
+	res KeyResult,
+) {
+	if r.m.local() {
+		return
+	}
+	r.mu.Lock()
+	slot := r.slot
+	r.slot = (slot + 1) % r.m.keep
+	r.mu.Unlock()
+	//nolint:errcheck // a result of strings, a count and a time always marshals
+	data, _ := json.Marshal(res)
+	if _, err := r.m.cfg.KV.KVPut(ctx, r.m.cfg.Bucket,
+		fmt.Sprintf("%s%s%s.%03d", keyTimeline, r.def.Name, r.own(), slot), data); err != nil {
+		r.m.cfg.Log.Warn("write the timeline of a reconciler", slog.String("name", r.def.Name),
+			slog.String("error", err.Error()))
 	}
 }
 

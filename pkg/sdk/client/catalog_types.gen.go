@@ -375,6 +375,7 @@ const (
 	OperationIDGetPKINATSCertRotation   OperationID = "GetPKINATSCertRotation"
 	OperationIDGetPKITLS                OperationID = "GetPKITLS"
 	OperationIDGetReconciler            OperationID = "GetReconciler"
+	OperationIDGetReconcilerTimeline    OperationID = "GetReconcilerTimeline"
 	OperationIDGetReconcilers           OperationID = "GetReconcilers"
 	OperationIDGetSecret                OperationID = "GetSecret"
 	OperationIDGetSecretValue           OperationID = "GetSecretValue"

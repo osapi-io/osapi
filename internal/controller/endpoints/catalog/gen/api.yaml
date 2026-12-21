@@ -552,6 +552,7 @@ components:
         - GetPKINATSCertRotation
         - GetPKITLS
         - GetReconciler
+        - GetReconcilerTimeline
         - GetReconcilers
         - GetSecret
         - GetSecretValue

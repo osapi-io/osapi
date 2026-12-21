@@ -1071,6 +1071,13 @@ func Services() []ServiceSpec {
 			Input:      "ReconcilerRunInput",
 			Name:       "Run",
 			Permission: "reconciler:write",
+		}, {
+			Doc:        "List the timeline of a reconciler",
+			Examples:   3,
+			HTTP:       "GET /api/reconciler/{name}/timeline",
+			Name:       "Timeline",
+			Permission: "reconciler:read",
+			Result:     "ReconcilerTimeline",
 		}},
 		Name: "Reconciler",
 		Node: false,

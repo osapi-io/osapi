@@ -100,6 +100,7 @@ export const OperationID = {
   GetPKINATSCertRotation: 'GetPKINATSCertRotation',
   GetPKITLS: 'GetPKITLS',
   GetReconciler: 'GetReconciler',
+  GetReconcilerTimeline: 'GetReconcilerTimeline',
   GetReconcilers: 'GetReconcilers',
   GetSecret: 'GetSecret',
   GetSecretValue: 'GetSecretValue',

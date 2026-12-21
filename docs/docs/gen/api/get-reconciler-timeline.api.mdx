@@ -1,0 +1,69 @@
+---
+id: get-reconciler-timeline
+title: "List the timeline of a reconciler"
+description: "Returns the results of the reconciler, newest first, a page at a time: at most limit results, 100 when the request names none. Each controller keeps the last 200 results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so its timeline is the last result on each host. next is the after of the page that follows, and it is empty on the last page."
+sidebar_label: "List the timeline of a reconciler"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: gen/api/osapi
+custom_edit_url: null
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the timeline of a reconciler"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/api/reconciler/{name}/timeline"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Returns the results of the reconciler, newest first, a page at a time: at most limit results, 100 when the request names none. Each controller keeps the last 200 results of each reconciler that it runs. A loop of an agent or of NATS keeps none, so its timeline is the last result on each host. next is the after of the page that follows, and it is empty on the last page.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-reconciler-timeline.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-reconciler-timeline.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-reconciler-timeline.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -163,3 +163,12 @@ type ReconcilerStatus struct {
 	// smallest of the hosts.
 	Ready int `json:"ready,omitempty"`
 }
+
+// ReconcilerTimeline is the ReconcilerTimeline of the spec.
+type ReconcilerTimeline struct {
+	// The results of the page, newest first.
+	Items []ReconcilerKeyResult `json:"items"`
+
+	// The after of the next page. Empty on the last page.
+	Next string `json:"next,omitempty"`
+}

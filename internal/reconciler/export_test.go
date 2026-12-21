@@ -81,6 +81,19 @@ func ResetWaits() {
 	rewatchDelay, pendingWait = time.Second, 10*time.Second
 }
 
+// SetTimelineKeep sets the size of the timeline that New gives a manager, for
+// testing.
+func SetTimelineKeep(
+	n int,
+) {
+	timelineKeep = n
+}
+
+// ResetTimelineKeep puts the real size of the timeline back.
+func ResetTimelineKeep() {
+	timelineKeep = 200
+}
+
 // SetNow replaces the clock that New gives a manager, for testing.
 func SetNow(
 	fn func() time.Time,
