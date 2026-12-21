@@ -98,3 +98,18 @@ func (mr *MockReconcilersMockRecorder) Run(ctx, name, key any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Run", reflect.TypeOf((*MockReconcilers)(nil).Run), ctx, name, key)
 }
+
+// Timeline mocks base method.
+func (m *MockReconcilers) Timeline(ctx context.Context, name string) ([]reconciler.KeyResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Timeline", ctx, name)
+	ret0, _ := ret[0].([]reconciler.KeyResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Timeline indicates an expected call of Timeline.
+func (mr *MockReconcilersMockRecorder) Timeline(ctx, name any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Timeline", reflect.TypeOf((*MockReconcilers)(nil).Timeline), ctx, name)
+}

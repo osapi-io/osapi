@@ -33,11 +33,12 @@ type Deps struct {
 	Reconcilers Reconcilers
 }
 
-// Reconcilers reads the status of the reconcilers, and pauses, resumes and
-// runs one.
+// Reconcilers reads the status and the timeline of the reconcilers, and
+// pauses, resumes and runs one.
 type Reconcilers interface {
 	List(ctx context.Context) ([]reconciler.Status, error)
 	Get(ctx context.Context, name string) (reconciler.Details, error)
+	Timeline(ctx context.Context, name string) ([]reconciler.KeyResult, error)
 	Pause(ctx context.Context, name string, paused bool) error
 	Run(ctx context.Context, name string, key string) error
 }

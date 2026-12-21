@@ -74,6 +74,16 @@ key of each stored result, for a key that went while no process ran it. A person
 can run a key that no bucket can hold, such as a key with a space. Its reconcile
 can fail, but it has no result and does not run again.
 
+The controller also keeps the timeline of each reconciler that it runs: its last
+200 results, of each key, in the reconcile bucket. The timeline is a ring of
+slots, `timeline.<name>.<slot>`, so it does not grow, and a result that a key
+loses stays in it. A reconciler in mode `each` has a ring in each controller,
+`timeline.<name>.<host>.<slot>`. A loop of an agent or of NATS keeps no
+timeline: its timeline is the last result on each host.
+`osapi client reconciler timeline list` reads it, newest first, a page at a
+time, and `--key` and `--outcome` filter it. The pause, the resume and the run
+of a person are in the audit log, not in the timeline.
+
 A watch with `WatchKeys` maps each key that changes to other keys, such as the
 key `spec` of the Cluster spec to the machine ID of each host that the spec
 names. Such a key is not a key of a bucket. Thus the framework never forgets it:
@@ -89,6 +99,6 @@ handler returns, the span also has the result: `osapi.reconciler.outcome`
 revision of the desired state that the handler read, and
 `osapi.reconciler.retries`.
 
-`osapi client reconciler list|get|pause|resume|run` shows and changes the
-reconcilers that a controller runs. The `build-a-reconciler` [skill](skills.md)
-gives the same steps to an agent.
+`osapi client reconciler list|get|timeline list|pause|resume|run` shows and
+changes the reconcilers that a controller runs. The `build-a-reconciler`
+[skill](skills.md) gives the same steps to an agent.

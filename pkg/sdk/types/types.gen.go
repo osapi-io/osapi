@@ -102,6 +102,11 @@ func (Reason) Doc() string {
 	return "Reason is the reason of an error answer, one of its Values. A program branches on it, so a reason outside the list breaks the contract of the spec's ErrorResponse."
 }
 
+// Doc is what ReconcilerOutcome is, from its doc comment.
+func (ReconcilerOutcome) Doc() string {
+	return "ReconcilerOutcome is the outcome of one reconcile of a key."
+}
+
 // Doc is what RowStatus is, from its doc comment.
 func (RowStatus) Doc() string {
 	return "RowStatus is the status of one host in the answer of a behavior method: what happened on that host."
@@ -199,6 +204,10 @@ func All() []TypeSpec {
 		Doc:    Reason("").Doc(),
 		Name:   "Reason",
 		Values: names(Reason("").Values()),
+	}, {
+		Doc:    ReconcilerOutcome("").Doc(),
+		Name:   "ReconcilerOutcome",
+		Values: names(ReconcilerOutcome("").Values()),
 	}, {
 		Doc:    RowStatus("").Doc(),
 		Name:   "RowStatus",

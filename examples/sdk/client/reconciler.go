@@ -21,6 +21,7 @@ import (
 	"os"
 
 	"github.com/osapi-io/osapi/pkg/sdk/client"
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // examples are the examples of the service, by the name that runs each one.
@@ -38,6 +39,9 @@ var examples = []struct {
 	{"resume", "Resume a reconciler", runResume},
 	{"run", "Run a reconciler now", runRun},
 	{"run-2", "Run a reconciler now, with --name hostname --key agents.web-01", runRun2},
+	{"timeline", "List the timeline of a reconciler", runTimeline},
+	{"timeline-2", "List the timeline of a reconciler, with --name hostname --outcome error --json", runTimeline2},
+	{"timeline-3", "List the timeline of a reconciler, with --name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46", runTimeline3},
 }
 
 // runList runs the example list: list the reconcilers.
@@ -158,6 +162,45 @@ func runRun2(
 	fmt.Println("done")
 
 	return nil
+}
+
+// runTimeline runs the example timeline: list the timeline of a reconciler.
+func runTimeline(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Reconciler.Timeline(ctx, "hostname", client.ReconcilerTimelineParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runTimeline2 runs the example timeline-2: list the timeline of a reconciler, with --name hostname --outcome error --json.
+func runTimeline2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Reconciler.Timeline(ctx, "hostname", client.ReconcilerTimelineParams{Outcome: types.ReconcilerOutcome("error")})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runTimeline3 runs the example timeline-3: list the timeline of a reconciler, with --name cluster --key 6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46.
+func runTimeline3(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Reconciler.Timeline(ctx, "cluster", client.ReconcilerTimelineParams{Key: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
 }
 
 func main() {

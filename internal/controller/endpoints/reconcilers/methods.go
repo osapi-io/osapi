@@ -21,8 +21,10 @@
 package reconcilers
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"strconv"
 
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/internal/reconciler"
@@ -87,11 +89,49 @@ func Get(
 		})
 	}
 	for _, res := range got.Results {
-		out.Results = append(out.Results, KeyResult{
-			Key: res.Key, Host: res.Host, Outcome: string(res.Outcome),
-			Note: res.Note, Revision: int(res.Revision), Error: res.Error, Retries: res.Retries,
-			Time: res.Time,
-		})
+		out.Results = append(out.Results, keyResultOf(res))
+	}
+
+	return out, nil
+}
+
+// timelineLimit is the size of a page of the timeline when the request names
+// none.
+const timelineLimit = 100
+
+// Timeline returns a page of the timeline of a reconciler, newest first. A page
+// does not end between two results with the same time, so it can hold more
+// than the limit.
+func Timeline(
+	ctx context.Context,
+	d Deps,
+	in TimelineInput,
+) (TimelineResponse, error) {
+	if d.Reconcilers == nil {
+		return TimelineResponse{}, endpoint.Internal("failed to read the timeline", errNoManager)
+	}
+	all, err := d.Reconcilers.Timeline(ctx, in.Name)
+	if err != nil {
+		return TimelineResponse{}, mapped(err, in.Name, "failed to read the timeline")
+	}
+	limit := cmp.Or(in.Limit, timelineLimit)
+	//nolint:errcheck // the input rule makes After a number of at most 19 digits
+	after, _ := strconv.ParseInt(in.After, 10, 64)
+	out := TimelineResponse{Items: []KeyResult{}}
+	for _, res := range all {
+		at := res.Time.UnixNano()
+		if after > 0 && at >= after || in.Key != "" && res.Key != in.Key ||
+			in.Outcome != "" && string(res.Outcome) != string(in.Outcome) {
+			continue
+		}
+		if n := len(out.Items); n >= limit {
+			if last := out.Items[n-1].Time.UnixNano(); at != last {
+				out.Next = strconv.FormatInt(last, 10)
+
+				break
+			}
+		}
+		out.Items = append(out.Items, keyResultOf(res))
 	}
 
 	return out, nil
@@ -165,6 +205,17 @@ func mapped(
 	}
 
 	return endpoint.Internal(msg, err)
+}
+
+// keyResultOf is the answer of the result of one reconcile.
+func keyResultOf(
+	res reconciler.KeyResult,
+) KeyResult {
+	return KeyResult{
+		Key: res.Key, Host: res.Host, Outcome: string(res.Outcome),
+		Note: res.Note, Revision: int(res.Revision), Error: res.Error, Retries: res.Retries,
+		Time: res.Time,
+	}
 }
 
 // reconcilerOf is the answer of a reconciler's status.

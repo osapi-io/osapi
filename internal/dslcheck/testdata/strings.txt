@@ -378,6 +378,7 @@ reconciler.Manager.Get(name string)	identity	a name that the registry, the route
 reconciler.Manager.Pause(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Manager.Run(key string)	identity	a name that the registry, the route or the command path holds
 reconciler.Manager.Run(name string)	identity	a name that the registry, the route or the command path holds
+reconciler.Manager.Timeline(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.Manager.Wake(name string)	identity	a name that the registry, the route or the command path holds
 reconciler.NamedResult.Name string	identity	a name that the registry, the route or the command path holds
 reconciler.Problem.Fix string	boundary	a record that a check or a chain prints

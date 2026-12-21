@@ -30,6 +30,7 @@ import (
 const (
 	sampleReconciler = "hostname"
 	sampleController = "controller-01"
+	sampleKey        = "agents.web-01"
 )
 
 // The sample answers of the examples, which the docs page of each command
@@ -69,7 +70,7 @@ var (
 		LastRun:     &sampleTime,
 		Results: []KeyResult{
 			{
-				Key:     "agents.web-01",
+				Key:     sampleKey,
 				Host:    sampleController,
 				Outcome: string(reconciler.OutcomeDone),
 				Time:    sampleTime,
@@ -153,6 +154,25 @@ var (
 			},
 		},
 	}
+
+	// sampleTimeline is the timeline of a reconciler, with a key that failed
+	// and was done at its next reconcile.
+	sampleTimeline = TimelineResponse{Items: []KeyResult{
+		{
+			Key:     sampleKey,
+			Host:    sampleController,
+			Outcome: string(reconciler.OutcomeDone),
+			Time:    sampleTime,
+		},
+		{
+			Key:     sampleKey,
+			Host:    sampleController,
+			Outcome: string(reconciler.OutcomeError),
+			Error:   "send the job: nats: timeout",
+			Retries: 1,
+			Time:    sampleTime.Add(-time.Minute),
+		},
+	}}
 
 	// sampleLoop is a loop of the NATS server, which its registration reports.
 	sampleLoop = Detail{

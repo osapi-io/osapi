@@ -109,6 +109,15 @@ func (s *SpecPublicTestSuite) TestValid() {
 		{name: "when a FieldKind is not listed", valid: types.FieldKind("nope").Valid},
 		{name: "when a ColumnKind is listed", valid: types.ColumnValue.Valid, want: true},
 		{name: "when a ColumnKind is not listed", valid: types.ColumnKind("nope").Valid},
+		{
+			name:  "when a ReconcilerOutcome is listed",
+			valid: types.ReconcilerEnded.Valid,
+			want:  true,
+		},
+		{
+			name:  "when a ReconcilerOutcome is not listed",
+			valid: types.ReconcilerOutcome("failed").Valid,
+		},
 	}
 	for _, tc := range tests {
 		s.Run(tc.name, func() {

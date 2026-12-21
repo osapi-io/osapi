@@ -11,13 +11,14 @@ osapi, and pause, resume and run those of the controller.
 
 ## Methods
 
-| Method                         | Returns                       | Permission         | Description           |
-| ------------------------------ | ----------------------------- | ------------------ | --------------------- |
-| [`List(ctx)`](#list)           | `*Response[ReconcilerList]`   | `reconciler:read`  | List the reconcilers. |
-| [`Get(ctx, name)`](#get)       | `*Response[ReconcilerDetail]` | `reconciler:read`  | Get a reconciler.     |
-| [`Pause(ctx, name)`](#pause)   | `error`                       | `reconciler:write` | Pause a reconciler.   |
-| [`Resume(ctx, name)`](#resume) | `error`                       | `reconciler:write` | Resume a reconciler.  |
-| [`Run(ctx, input)`](#run)      | `error`                       | `reconciler:write` | Run a reconciler now. |
+| Method                                     | Returns                         | Permission         | Description                        |
+| ------------------------------------------ | ------------------------------- | ------------------ | ---------------------------------- |
+| [`List(ctx)`](#list)                       | `*Response[ReconcilerList]`     | `reconciler:read`  | List the reconcilers.              |
+| [`Get(ctx, name)`](#get)                   | `*Response[ReconcilerDetail]`   | `reconciler:read`  | Get a reconciler.                  |
+| [`Pause(ctx, name)`](#pause)               | `error`                         | `reconciler:write` | Pause a reconciler.                |
+| [`Resume(ctx, name)`](#resume)             | `error`                         | `reconciler:write` | Resume a reconciler.               |
+| [`Run(ctx, input)`](#run)                  | `error`                         | `reconciler:write` | Run a reconciler now.              |
+| [`Timeline(ctx, name, params)`](#timeline) | `*Response[ReconcilerTimeline]` | `reconciler:read`  | List the timeline of a reconciler. |
 
 ### List
 
@@ -173,6 +174,49 @@ err := c.Reconciler.Run(ctx, client.ReconcilerRunInput{
 })
 ```
 
+### Timeline
+
+```go
+func (s *ReconcilerService) Timeline(
+	ctx context.Context,
+	name string,
+	params ReconcilerTimelineParams,
+) (*Response[ReconcilerTimeline], error)
+```
+
+List the timeline of a reconciler.
+
+Returns the results of the reconciler, newest first, a page at a time: at most
+limit results, 100 when the request names none. Each controller keeps the last
+200 results of each reconciler that it runs. A loop of an agent or of NATS keeps
+none, so its timeline is the last result on each host. next is the after of the
+page that follows, and it is empty on the last page.
+
+It sends `GET /api/reconciler/{name}/timeline`, and needs the permission
+`reconciler:read`.
+
+The examples of the method's definition:
+
+List the timeline of a reconciler, `go run reconciler.go timeline`:
+
+```go
+resp, err := c.Reconciler.Timeline(ctx, "hostname", client.ReconcilerTimelineParams{})
+```
+
+List the timeline of a reconciler, with --name hostname --outcome error --json,
+`go run reconciler.go timeline-2`:
+
+```go
+resp, err := c.Reconciler.Timeline(ctx, "hostname", client.ReconcilerTimelineParams{Outcome: types.ReconcilerOutcome("error")})
+```
+
+List the timeline of a reconciler, with --name cluster --key
+6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46, `go run reconciler.go timeline-3`:
+
+```go
+resp, err := c.Reconciler.Timeline(ctx, "cluster", client.ReconcilerTimelineParams{Key: "6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46"})
+```
+
 ## Types
 
 The fields of each type are the properties of its schema in the API's spec.
@@ -228,6 +272,12 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Items`      | `[]ReconcilerStatus` | The reconcilers, by name.  |
 | `TotalItems` | `int`                | The number of reconcilers. |
 
+### ReconcilerOutcome
+
+ReconcilerOutcome is the outcome of one reconcile of a key.
+
+A `string`, one of `done`, `requeue`, `error`, `ended`.
+
 ### ReconcilerRunInput
 
 | Field  | Type     | Description                                                                                    |
@@ -252,6 +302,13 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Process`     | `string`    | Where it runs: controller, agent or nats.                                                                                |
 | `Queue`       | `int`       | The keys that wait in its queue.                                                                                         |
 | `Ready`       | `int`       | The keys whose last outcome is done, at most keys. In mode each, the smallest of the hosts.                              |
+
+### ReconcilerTimeline
+
+| Field   | Type                    | Description                                         |
+| ------- | ----------------------- | --------------------------------------------------- |
+| `Items` | `[]ReconcilerKeyResult` | The results of the page, newest first.              |
+| `Next`  | `string`                | The after of the next page. Empty on the last page. |
 
 ## Example
 
