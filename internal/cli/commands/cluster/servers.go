@@ -142,11 +142,30 @@ var (
 	}
 	natsTrusts    = config.NATSControllerKey(install.NATSKeyDir)
 	controllerKey = filepath.Join(install.ControllerKeyDir, "controller.skey")
+
+	// oldKeys are the key files of an osapi from before the hybrid suite,
+	// which this build does not read.
+	oldKeys = []string{
+		filepath.Join(install.ControllerKeyDir, "controller.key"),
+		filepath.Join(install.AgentKeyDir, "agent.key"),
+		filepath.Join(install.AgentKeyDir, "agent.ekey"),
+	}
 )
 
-// checkKeys refuses f when a host of shells has the keys of NATS or of the
-// controller and not its role, or when the keys of the one show that the
-// other was on a different host. It changes no host.
+// oldFormat is the refusal of a host that has the key file path of an osapi
+// from before the hybrid suite.
+func oldFormat(
+	host string,
+	path string,
+) error {
+	return fmt.Errorf("the host %s has %s, a key of an older format from before the hybrid "+
+		"keys, and this build does not take it. The cluster needs a new install: run osapi "+
+		"cluster reset with this file, then osapi cluster apply", host, path)
+}
+
+// checkKeys refuses f when a host of shells has a key of an older format, the
+// keys of NATS or of the controller and not its role, or when the keys of the
+// one show that the other was on a different host. It changes no host.
 func checkKeys(
 	ctx context.Context,
 	f File,
@@ -159,10 +178,15 @@ func checkKeys(
 		if !ok {
 			continue
 		}
-		have, err := exist(ctx, sh, h.Address, append(slices.Clone(natsKeys), natsTrusts,
-			controllerKey)...)
+		have, err := exist(ctx, sh, h.Address,
+			slices.Concat(natsKeys, []string{natsTrusts, controllerKey}, oldKeys)...)
 		if err != nil {
 			return err
+		}
+		for _, k := range oldKeys {
+			if have[k] {
+				return oldFormat(h.Address, k)
+			}
 		}
 		ofNATS := slices.ContainsFunc(natsKeys, func(k string) bool { return have[k] })
 		if ofNATS && !h.has(RoleNATS) {
