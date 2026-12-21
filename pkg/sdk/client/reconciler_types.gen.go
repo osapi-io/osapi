@@ -48,6 +48,10 @@ type ReconcilerDetail struct {
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
 
+	// The keys whose last outcome is done, at most keys. In mode each, the
+	// smallest of the hosts.
+	Ready int `json:"ready,omitempty"`
+
 	// The result of the last reconcile of each key, by key. In mode each, the
 	// result of each key on each host.
 	Results []ReconcilerKeyResult `json:"results"`
@@ -69,6 +73,9 @@ type ReconcilerHost struct {
 
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
+
+	// The keys whose last outcome is done, at most keys.
+	Ready int `json:"ready,omitempty"`
 }
 
 // ReconcilerKeyResult is the ReconcilerKeyResult of the spec.
@@ -151,4 +158,8 @@ type ReconcilerStatus struct {
 
 	// The keys that wait in its queue.
 	Queue int `json:"queue"`
+
+	// The keys whose last outcome is done, at most keys. In mode each, the
+	// smallest of the hosts.
+	Ready int `json:"ready,omitempty"`
 }

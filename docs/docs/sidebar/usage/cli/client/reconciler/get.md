@@ -38,6 +38,7 @@ $ osapi client reconciler get --name hostname
   [38;2;176;48;176mNo pause:[0m     no
   [38;2;176;48;176mQueue:[0m        0
   [38;2;176;48;176mKeys:[0m         2
+  [38;2;176;48;176mReady:[0m        1
   [38;2;176;48;176mLast run:[0m     30s
 
 [1;38;2;255;0;255magents.web-01:[0m
@@ -75,6 +76,7 @@ With `--json`, the API's response:
   "no_pause": false,
   "queue": 0,
   "keys": 2,
+  "ready": 1,
   "last_run": "2026-01-15T09:59:30Z",
   "results": [
     {
@@ -111,13 +113,14 @@ $ osapi client reconciler get --name revocation
   [38;2;10;143;176mNo pause:[0m     no
   [38;2;10;143;176mQueue:[0m        0
   [38;2;10;143;176mKeys:[0m         1
+  [38;2;10;143;176mReady:[0m        0
   [38;2;10;143;176mLast run:[0m     30s
   [38;2;10;143;176mLast error:[0m   controller-02: read the account: file does not exist
 
 [1;38;2;255;0;255mHosts (2):[0m
-  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mLAST RUN  [0m[38;2;176;48;176mLAST ERROR[0m
-  controller-01  0      1     30s
-  controller-02  0      1     30s       read the account: file does not exist
+  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mREADY  [0m[38;2;176;48;176mLAST RUN  [0m[38;2;176;48;176mLAST ERROR[0m
+  controller-01  0      1     1      30s
+  controller-02  0      1     0      30s       read the account: file does not exist
 
 [1;38;2;255;209;0mtick:[0m
   [38;2;58;143;20mHost:[0m      controller-01
@@ -161,6 +164,7 @@ With `--json`, the API's response:
       "host": "controller-01",
       "queue": 0,
       "keys": 1,
+      "ready": 1,
       "last_run": "2026-01-15T09:59:30Z"
     },
     {
@@ -206,6 +210,7 @@ $ osapi client reconciler get --name cluster
   [38;2;176;48;176mNo pause:[0m     no
   [38;2;176;48;176mQueue:[0m        0
   [38;2;176;48;176mKeys:[0m         2
+  [38;2;176;48;176mReady:[0m        0
   [38;2;176;48;176mLast run:[0m     30s
 
 [1;38;2;255;0;255m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46:[0m
@@ -282,11 +287,12 @@ $ osapi client reconciler get --name nats-heartbeat
   [38;2;10;143;176mNo pause:[0m     yes
   [38;2;10;143;176mQueue:[0m        0
   [38;2;10;143;176mKeys:[0m         0
+  [38;2;10;143;176mReady:[0m        0
   [38;2;10;143;176mLast run:[0m     30s
 
 [1;38;2;255;0;255mHosts (1):[0m
-  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mLAST RUN[0m
-  controller-01  0      0     30s
+  [38;2;176;48;176mHOST           [0m[38;2;176;48;176mQUEUE  [0m[38;2;176;48;176mKEYS  [0m[38;2;176;48;176mREADY  [0m[38;2;176;48;176mLAST RUN[0m
+  controller-01  0      0     0      30s
 
 [1;38;2;255;209;0mtick:[0m
   [38;2;176;143;0mHost:[0m      controller-01

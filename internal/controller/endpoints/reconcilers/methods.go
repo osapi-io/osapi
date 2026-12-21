@@ -74,6 +74,7 @@ func Get(
 		NoPause:     r.NoPause,
 		Queue:       r.Queue,
 		Keys:        r.Keys,
+		Ready:       r.Ready,
 		LastRun:     r.LastRun,
 		LastError:   r.LastError,
 		Results:     make([]KeyResult, 0, len(got.Results)),
@@ -81,7 +82,7 @@ func Get(
 	for _, h := range got.Status.Hosts {
 		hr := reconcilerOf(h)
 		out.Hosts = append(out.Hosts, Host{
-			Host: h.Host, Queue: hr.Queue, Keys: hr.Keys, LastRun: hr.LastRun,
+			Host: h.Host, Queue: hr.Queue, Keys: hr.Keys, Ready: hr.Ready, LastRun: hr.LastRun,
 			LastError: hr.LastError,
 		})
 	}
@@ -181,6 +182,7 @@ func reconcilerOf(
 		Paused:      st.Paused,
 		Queue:       st.Queue,
 		Keys:        st.Keys,
+		Ready:       st.Ready,
 		LastError:   st.LastErr,
 	}
 	if st.Mode == reconciler.ModeEach {

@@ -170,13 +170,13 @@ func (s *ControlPublicTestSuite) TestList() {
 						"status.web.gone", "status.web.stopped", "status.web.bad",
 					}, nil)
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-01").
-					Return(s.status("controller-01", now, `,"queue":1,"keys":3,"last_run":"`+
+					Return(s.status("controller-01", now, `,"queue":1,"keys":3,"ready":3,"last_run":"`+
 						ran.Add(-time.Hour).Format(time.RFC3339)+`"`), nil)
 				// The clock of controller-02 is an hour behind: the server
 				// stored its status 100 ms before the newest, so it runs.
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.controller-02").
 					Return(s.status("controller-02", now.Add(-100*time.Millisecond),
-						`,"queue":2,"keys":2,"last_run":"`+ran.Format(time.RFC3339)+
+						`,"queue":2,"keys":2,"ready":1,"last_run":"`+ran.Format(time.RFC3339)+
 							`","last_error":"no account","updated":"`+
 							now.Add(-time.Hour).UTC().Format(time.RFC3339)+`"`), nil)
 				s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, "status.web.gone").
@@ -194,6 +194,7 @@ func (s *ControlPublicTestSuite) TestList() {
 				s.Equal("each", got[0].Leader)
 				s.Equal(3, got[0].Queue)
 				s.Equal(3, got[0].Keys)
+				s.Equal(1, got[0].Ready)
 				s.Equal(ran, got[0].LastRun)
 				s.Equal("controller-02: no account", got[0].LastErr)
 				s.Require().Len(got[0].Hosts, 2)

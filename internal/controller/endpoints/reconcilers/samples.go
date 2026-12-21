@@ -50,6 +50,7 @@ var (
 				Leader:      sampleController,
 				Queue:       0,
 				Keys:        3,
+				Ready:       3,
 				LastRun:     &sampleTime,
 			},
 		},
@@ -64,6 +65,7 @@ var (
 		Leader:      sampleController,
 		Queue:       0,
 		Keys:        2,
+		Ready:       1,
 		LastRun:     &sampleTime,
 		Results: []KeyResult{
 			{
@@ -95,7 +97,7 @@ var (
 		LastRun:     &sampleTime,
 		LastError:   "controller-02: read the account: file does not exist",
 		Hosts: []Host{
-			{Host: sampleController, Keys: 1, LastRun: &sampleTime},
+			{Host: sampleController, Keys: 1, Ready: 1, LastRun: &sampleTime},
 			{
 				Host:      "controller-02",
 				Keys:      1,

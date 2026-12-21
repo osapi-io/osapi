@@ -958,7 +958,14 @@ func (s *ManagerPublicTestSuite) TestStart() {
 			name: "when the handler answers, the outcome of each key is its answer",
 			validateFunc: func(nc *natsclient.Client) {
 				c := &calls{}
-				for _, k := range []string{"agents.err", "agents.end", "agents.pend", "agents.again"} {
+				keys := []string{
+					"agents.err",
+					"agents.end",
+					"agents.pend",
+					"agents.again",
+					"agents.ok",
+				}
+				for _, k := range keys {
 					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
 					s.Require().NoError(err)
 				}
@@ -1000,6 +1007,13 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					wait, 10*time.Millisecond)
 				s.Never(func() bool { return !refused() },
 					200*time.Millisecond, 10*time.Millisecond)
+				// Only the done key is ready: an error, an end and a requeue
+				// are not.
+				s.Eventually(func() bool {
+					st := statusOf(m, "web")
+
+					return st.Keys == 5 && st.Ready == 1
+				}, wait, 10*time.Millisecond)
 			},
 		},
 		{

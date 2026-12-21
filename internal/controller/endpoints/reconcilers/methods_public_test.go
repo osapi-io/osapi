@@ -78,7 +78,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					{
 						Name: "hostname", Does: "Renames a host.", Kind: "AgentHostname",
 						Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
-						Leader: "controller-01", Keys: 3, LastRun: runAt,
+						Leader: "controller-01", Keys: 3, Ready: 2, LastRun: runAt,
 					},
 					{
 						Name: "cache", Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach,
@@ -95,6 +95,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					Mode:        "leader",
 					Leader:      "controller-01",
 					Keys:        3,
+					Ready:       2,
 					LastRun:     &runAt,
 				},
 				{
@@ -191,7 +192,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 						Name: "hostname", Mode: reconciler.ModeEach, Queue: 1,
 						LastErr: "controller-02: boom",
 						Hosts: []reconciler.Status{
-							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2},
+							{Host: "controller-01", Mode: reconciler.ModeEach, Keys: 2, Ready: 2},
 							{
 								Host: "controller-02", Mode: reconciler.ModeEach, Queue: 1,
 								LastRun: runAt, LastErr: "boom",
@@ -211,7 +212,7 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				Name: "hostname", Mode: "each", Leader: "each", Queue: 1,
 				LastError: "controller-02: boom",
 				Hosts: []reconcilers.Host{
-					{Host: "controller-01", Keys: 2},
+					{Host: "controller-01", Keys: 2, Ready: 2},
 					{Host: "controller-02", Queue: 1, LastRun: &runAt, LastError: "boom"},
 				},
 				Results: []reconcilers.KeyResult{

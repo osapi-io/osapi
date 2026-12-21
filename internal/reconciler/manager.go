@@ -337,7 +337,9 @@ type runner struct {
 	fresh map[string]bool
 	// failed is the last result of each key whose last outcome is error or
 	// ended.
-	failed  map[string]KeyResult
+	failed map[string]KeyResult
+	// done is each key whose last outcome is done.
+	done    map[string]bool
 	paused  bool
 	gate    chan struct{}
 	lastRun time.Time
@@ -487,6 +489,7 @@ func (r *runner) term(
 	q := newQueueWith(r.m.first, r.m.most)
 	r.mu.Lock()
 	r.q, r.known, r.fresh, r.failed = q, map[string]bool{}, map[string]bool{}, map[string]KeyResult{}
+	r.done = map[string]bool{}
 	r.mu.Unlock()
 	defer func() {
 		q.stop()
@@ -545,18 +548,36 @@ func (r *runner) stored(
 }
 
 // record keeps res for the error of the status, until its key has a result that
-// is not a failure.
+// is not a failure, and keeps its key as ready while its outcome is done.
 func (r *runner) record(
 	res KeyResult,
 ) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if res.Outcome == OutcomeDone {
+		r.done[res.Key] = true
+	} else {
+		delete(r.done, res.Key)
+	}
 	if res.Outcome == OutcomeError || res.Outcome == OutcomeEnded {
 		r.failed[res.Key] = res
 
 		return
 	}
 	delete(r.failed, res.Key)
+}
+
+// ready is the keys of known whose last outcome is done, so it is never more
+// than the keys. A tick is not a key. The caller holds r.mu.
+func (r *runner) ready() int {
+	n := 0
+	for key := range r.done {
+		if _, ok := r.known[key]; ok {
+			n++
+		}
+	}
+
+	return n
 }
 
 // every runs fn at each interval until ctx ends.
@@ -854,6 +875,7 @@ func (r *runner) forget(
 	if !r.fresh[key] {
 		delete(r.known, key)
 	}
+	delete(r.done, key)
 	r.mu.Unlock()
 	if r.m.local() {
 		return
@@ -880,7 +902,7 @@ func (r *runner) writeStatus(
 	r.mu.Lock()
 	st := Status{
 		Name: r.def.Name, Kind: r.def.Kind, Process: r.def.Process, Mode: r.def.Mode,
-		Leader: leader, Paused: r.paused, Keys: len(r.known), LastRun: r.lastRun,
+		Leader: leader, Paused: r.paused, Keys: len(r.known), Ready: r.ready(), LastRun: r.lastRun,
 		LastErr: r.lastError(),
 		Updated: r.m.now().UTC(), Host: r.m.cfg.Host,
 	}
