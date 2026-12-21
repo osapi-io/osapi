@@ -241,7 +241,7 @@ func Serve[D, In, Out any](
 		out, err := run(c.Request().Context(), deps, in)
 		var answer *endpoint.AnswerError
 		if errors.As(err, &answer) {
-			respspan.Handled(c)
+			respspan.Handled(c, out)
 			// A 202 is a job that is not done yet: Location names it.
 			if answer.Code == http.StatusAccepted {
 				c.Response().
@@ -265,7 +265,7 @@ func Serve[D, In, Out any](
 			return c.JSON(code, endpoint.ErrorResponse{Error: msg, Reason: reason})
 		}
 
-		respspan.Handled(c)
+		respspan.Handled(c, out)
 		if fs := m.LocationFields(); len(fs) > 0 {
 			parts := make([]string, 0, len(fs)+1)
 			parts = append(parts, "/api/"+g.Name)

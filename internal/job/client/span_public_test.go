@@ -236,6 +236,30 @@ func (s *SpanPublicTestSuite) TestReads() {
 			},
 		},
 		{
+			name: "when the components are listed records how many there are",
+			span: "component.list",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListComponents(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.component.count=0")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
+			name: "when the loops are listed records how many there are",
+			span: "loop.list",
+			call: func(c *client.Client, ctx context.Context) error {
+				_, err := c.ListLoops(ctx)
+				return err
+			},
+			validate: func(span sdktrace.ReadOnlySpan) {
+				s.Contains(attrMap(span), "osapi.loop.count=0")
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+		{
 			name:    "when the components cannot be listed marks component.list as an error",
 			span:    "component.list",
 			keysErr: errKV,

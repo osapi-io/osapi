@@ -267,6 +267,10 @@ var opCounts = []struct{ attr, key string }{
 	{"osapi.audit.count", "entries"},
 	{"osapi.event.count", "events"},
 	{"osapi.trace.spans", "spans"},
+	{"osapi.reconciler.count", "reconcilers"},
+	{"osapi.loop.count", "loops"},
+	{"osapi.component.count", "components"},
+	{"osapi.response.items", "items"},
 }
 
 // spanStatus is the job's status on a job.process, and ok or error on other

@@ -27,6 +27,7 @@ import (
 	"fmt"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -73,6 +74,9 @@ func (c *Client) ListComponents(
 ) ([]job.ComponentRegistration, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "component.list")
 	out, err := c.listComponents(ctx)
+	if err == nil {
+		span.SetAttributes(attribute.Int("osapi.component.count", len(out)))
+	}
 
 	return out, opspan.End(span, err)
 }

@@ -261,9 +261,10 @@ func (s *ControlPublicTestSuite) TestList() {
 					Return(nil, jetstream.ErrKeyNotFound).Times(3)
 			},
 			validateFunc: func([]reconciler.Status) {
-				sp, _ := s.span("reconciler.list")
+				sp, attrs := s.span("reconciler.list")
 				s.Require().NotNil(sp)
 				s.True(sp.Parent().IsValid())
+				s.Equal("1", attrs["osapi.reconciler.count"])
 			},
 		},
 		{

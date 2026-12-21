@@ -294,6 +294,33 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "events=12",
 		},
 		{
+			name:  "when reconciler.list counts the reconcilers it says so",
+			span:  "reconciler.list",
+			attrs: map[string]string{"osapi.reconciler.count": "9"},
+			want:  "reconcilers=9",
+		},
+		{
+			name:  "when loop.list counts the loops it says so",
+			span:  "loop.list",
+			attrs: map[string]string{"osapi.loop.count": "12"},
+			want:  "loops=12",
+		},
+		{
+			name:  "when component.list counts the components it says so",
+			span:  "component.list",
+			attrs: map[string]string{"osapi.component.count": "2"},
+			want:  "components=2",
+		},
+		{
+			name: "when response.encode counts its items it says so",
+			span: "response.encode",
+			attrs: map[string]string{
+				"osapi.response.items":              "6",
+				"http.response.header.content-type": "application/json",
+			},
+			want: "items=6",
+		},
+		{
 			name:  "when admission.admit has a machine ID it shows it",
 			span:  "admission.admit",
 			attrs: map[string]string{"osapi.agent.machine_id": "m-1"},
