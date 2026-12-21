@@ -70,12 +70,12 @@ func (s *SpanPublicTestSuite) TestBrokerSpans() {
 				Received: received, RunStart: runStart, RunEnd: runEnd,
 				Unit: "osapi-privileged-privtest-1-1.service", PeerUID: 1000,
 			},
-			wantSpans: []string{"privileged unit", "privileged serve"},
+			wantSpans: []string{"privileged.unit", "privileged.serve"},
 		},
 		{
 			name:      "when the broker refused before a run, only serve has a span",
 			resp:      privileged.Response{Received: received, PeerUID: 1000},
-			wantSpans: []string{"privileged serve"},
+			wantSpans: []string{"privileged.serve"},
 		},
 		{
 			name:      "when the response has no times, there is no span",
@@ -95,11 +95,11 @@ func (s *SpanPublicTestSuite) TestBrokerSpans() {
 				byName[sp.Name()] = sp
 			}
 			s.Equal(tc.wantSpans, names)
-			if serve, ok := byName["privileged serve"]; ok {
+			if serve, ok := byName["privileged.serve"]; ok {
 				s.Equal(received, serve.StartTime())
 				s.Equal(responded, serve.EndTime())
 			}
-			if unit, ok := byName["privileged unit"]; ok {
+			if unit, ok := byName["privileged.unit"]; ok {
 				s.Equal(runStart, unit.StartTime())
 				s.Equal(runEnd, unit.EndTime())
 			}

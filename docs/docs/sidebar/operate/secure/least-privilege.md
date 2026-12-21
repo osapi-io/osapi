@@ -144,9 +144,9 @@ journalctl SYSLOG_IDENTIFIER=osapi-privileged OSAPI_JOB_ID=<job-id>
 journalctl SYSLOG_IDENTIFIER=osapi-privileged OSAPI_TRACE_ID=<trace-id>
 ```
 
-The trace shows the same requests. Under each `privileged call` or
-`privileged step` span of the agent, `privileged serve` is the time in the
-broker, and `privileged unit` is the run of the transient unit.
+The trace shows the same requests. Under each `privileged.call` or
+`privileged.step` span of the agent, `privileged.serve` is the time in the
+broker, and `privileged.unit` is the run of the transient unit.
 
 ### Who can reach the broker
 

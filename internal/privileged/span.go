@@ -34,7 +34,7 @@ import (
 )
 
 // startSpan opens a span for one request to the broker, named for what it
-// runs: privileged ping, privileged call or privileged step. Its attributes
+// runs: privileged.ping, privileged.call or privileged.step. Its attributes
 // name the behaviors, the step, and the index and the program of the call.
 // The arguments and the input stay out of the span, because they can hold
 // a secret.
@@ -42,14 +42,14 @@ func (c *Client) startSpan(
 	ctx context.Context,
 	req Request,
 ) (context.Context, trace.Span) {
-	name := "privileged ping"
+	name := "privileged.ping"
 	attrs := []attribute.KeyValue{
 		attribute.String("osapi.privileged.requester", req.Requester),
 		attribute.String("osapi.privileged.owner", req.Owner),
 	}
 	switch {
 	case req.Call != nil:
-		name = "privileged call"
+		name = "privileged.call"
 		attrs = append(attrs, attribute.Int("osapi.privileged.call", *req.Call))
 		if r := behavior.Lookup(req.Requester); r != nil {
 			calls := r.GrantedCalls(c.Platform)
@@ -59,7 +59,7 @@ func (c *Client) startSpan(
 			}
 		}
 	case req.Step != "":
-		name = "privileged step"
+		name = "privileged.step"
 		attrs = append(attrs, attribute.String("osapi.privileged.step", req.Step))
 	}
 
@@ -79,8 +79,8 @@ func traceparent(
 }
 
 // brokerSpans makes the spans of the broker from the times in resp, as
-// children of the span in ctx: privileged serve, from the read of the
-// request to responded, and privileged unit, the run of the transient
+// children of the span in ctx: privileged.serve, from the read of the
+// request to responded, and privileged.unit, the run of the transient
 // unit. The broker reads no config and has no exporter, so the agent makes
 // them. A response with no times, such as a refusal before the read, has
 // no span.
@@ -99,10 +99,10 @@ func brokerSpans(
 	if resp.Unit != "" {
 		attrs = append(attrs, attribute.String("osapi.privileged.unit", resp.Unit))
 	}
-	serveCtx, serve := tracer.Start(ctx, "privileged serve",
+	serveCtx, serve := tracer.Start(ctx, "privileged.serve",
 		trace.WithTimestamp(resp.Received), trace.WithAttributes(attrs...))
 	if !resp.RunStart.IsZero() {
-		_, unit := tracer.Start(serveCtx, "privileged unit",
+		_, unit := tracer.Start(serveCtx, "privileged.unit",
 			trace.WithTimestamp(resp.RunStart),
 			trace.WithAttributes(attribute.String("osapi.privileged.unit", resp.Unit)))
 		unit.End(trace.WithTimestamp(resp.RunEnd))
