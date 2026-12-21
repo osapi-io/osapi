@@ -215,7 +215,7 @@ func (p served) Plan(
 
 	return host.Escalate[Result](ctx, p.h, name, stepPlan, PlanStepInput{
 		Components: names(in.Components), Privileged: in.Privileged,
-		Restart: in.Restart, URL: in.URL,
+		Restart: in.Restart, URL: in.URL, FIPS: in.FIPS,
 	})
 }
 

@@ -160,10 +160,12 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when the host is new and has a tracing endpoint, NATS, the controller and the agent get it",
+			name: "when the host is new and has a tracing endpoint and a FIPS 140-3 mode, NATS, " +
+				"the controller and the agent get them",
 			in: installcmd.InstallInput{
 				Tracing: "hub.example.com:4317", TracingTLS: true,
 				TracingServerName: "hub.example.com", TracingCAFile: "/etc/ssl/ca.pem",
+				FIPS: "on",
 			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), gomock.Any()).Times(2).
@@ -172,6 +174,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 						s.True(in.TracingTLS)
 						s.Equal("hub.example.com", in.TracingServerName)
 						s.Equal("/etc/ssl/ca.pem", in.TracingCAFile)
+						s.Equal("on", in.FIPS)
 
 						return install.Result{}, nil
 					})
@@ -286,7 +289,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 				Agent: true, Join: "nats://other:4222", Labels: map[string]string{"group": "web"},
 				Tracing: "collector.example.com:4317", TracingTLS: true,
 				TracingServerName: "collector.example.com", TracingCAFile: "/etc/ssl/ca.pem",
-				Restart: true,
+				Restart: true, FIPS: "off",
 			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Install(gomock.Any(), gomock.Any()).
@@ -299,6 +302,7 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 						s.Equal("collector.example.com", in.TracingServerName)
 						s.Equal("/etc/ssl/ca.pem", in.TracingCAFile)
 						s.True(in.Restart)
+						s.Equal("off", in.FIPS)
 
 						return install.Result{Changed: true}, nil
 					})
@@ -326,14 +330,16 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
-			name: "when it is a dry run of the agent, it reads only the agent, with its list and restart",
+			name: "when it is a dry run of the agent, it reads only the agent, with its list, " +
+				"restart and FIPS 140-3 mode",
 			in: installcmd.InstallInput{
 				Agent: true, DryRun: true, Privileged: []string{"sysctl"}, Restart: true,
+				FIPS: "only",
 			},
 			setup: func(p *mocks.MockProvider) {
 				p.EXPECT().Plan(gomock.Any(), install.GetInput{
 					Components: []install.Part{install.Agent},
-					Privileged: []string{"sysctl"}, Restart: true,
+					Privileged: []string{"sysctl"}, Restart: true, FIPS: "only",
 				}).Return(install.Result{}, nil)
 			},
 			validateFunc: func(_ installcmd.InstallOutput, err error) {

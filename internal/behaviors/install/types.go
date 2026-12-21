@@ -84,6 +84,11 @@ type UpdateInput struct {
 	// client or privileged step has them.
 	NATSURL  string       `json:"-"`
 	NATSAuth secret.Value `json:"-"`
+	// FIPS is the FIPS 140-3 mode of each component, off, on or only, which
+	// its unit gives the process as GODEBUG=fips140. Empty keeps the mode of
+	// the unit on the host. Only osapi install sets it: a job, such as one of
+	// the Cluster reconciler, has none, so it keeps the mode.
+	FIPS string `json:"-"`
 }
 
 // GetInput names the components whose install to read. The plan reads the
@@ -93,8 +98,10 @@ type GetInput struct {
 	Privileged []string `json:"privileged,omitempty" validate:"omitempty,dive,min=1,max=64" doc:"The behaviors of the enabled list of the root broker; the list stays as it is when empty"`
 	Restart    bool     `json:"restart,omitempty"    validate:"omitempty"                   doc:"Restart each component, also when nothing of it changed"`
 	URL        string   `json:"url,omitempty"        validate:"omitempty,http_url"          doc:"Where a person reaches the API and the UI of the controller, in the new config of the controller"`
-	// NATSAuth is as UpdateInput has it: only osapi install sets it.
+	// NATSAuth and FIPS are as UpdateInput has them: only osapi install sets
+	// them.
 	NATSAuth secret.Value `json:"-"`
+	FIPS     string       `json:"-"`
 }
 
 // DeleteInput names the components to remove.

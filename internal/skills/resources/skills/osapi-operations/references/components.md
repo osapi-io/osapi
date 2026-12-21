@@ -181,6 +181,21 @@ tracing:
 Apply writes the same keys in `config` of the Cluster spec, for each component,
 so the Cluster reconciler keeps the tracing.
 
+`fips` of the file is the FIPS 140-3 mode of NATS, the controller and each
+agent: `off`, `on` or `only`. Apply gives it to each install as
+`osapi install --fips`, which writes it in the unit of each component as
+`GODEBUG=fips140` and restarts each unit that changed. With no `fips`, each unit
+keeps its mode, and so does the install of the Cluster reconciler. In `only`
+mode, the install refuses a NATS whose `/etc/osapi/nats.yaml` sets
+`nats.server.jetstream.key_file`. After the restart,
+`osapi client health status --json` shows the mode of NATS and the controller,
+and `osapi client agent get --hostname <name> --json` that of an agent.
+https://osapi-io.github.io/osapi/sidebar/operate/secure/fips has the modes:
+
+```yaml
+fips: on
+```
+
 `config` of the file has other keys of `osapi config list` for `nats`, for
 `controller` and for `agent`, each with its value as text. A key that holds a
 list or a map is refused:

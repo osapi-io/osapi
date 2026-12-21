@@ -19,12 +19,15 @@ at boot under systemd, and starts them. `--privileged` names the behaviors that
 may run work as root through the broker. `--tracing host:port` sends the traces
 of the agent to that OTLP endpoint, and `--tracing-tls`, `--tracing-server-name`
 and `--tracing-ca-file` are the TLS of that connection. The install sets them in
-the config of the agent, also in a config that the host has. `--join -` reads
-the join string from standard input, so `ps` does not show it. The agent itself
-never runs as root:
+the config of the agent, also in a config that the host has. `--fips` is the
+FIPS 140-3 mode of the agent, `off`, `on` or `only`: the install writes it in
+the unit as `GODEBUG=fips140`, and restarts the agent when it changed. With no
+`--fips`, the unit keeps its mode. `--join -` reads the join string from
+standard input, so `ps` does not show it. The agent itself never runs as root:
 
 ```sh
 sudo osapi install --agent --join - --labels group=web --privileged sysctl,service --json < join.txt
+sudo osapi install --agent --fips on --json   # FIPS 140-3 mode for the agent of a host that joined
 sudo osapi install --agent --dry-run --json   # each step that it would change
 sudo osapi uninstall --json                   # stop and remove the services
 sudo osapi uninstall --purge --json           # also the config and the keys

@@ -26,6 +26,7 @@ import (
 	"net"
 	neturl "net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -501,30 +502,56 @@ func decode(
 	return out
 }
 
-// natsUnits is the unit of NATS. A start of it returns when NATS is ready,
-// after it signed its credentials: the install then copies them.
+// The FIPS 140-3 modes of a process, as GODEBUG=fips140 takes them.
+var fipsModes = []string{"off", "on", fipsOnly}
+
+// fipsOnly is the FIPS 140-3 mode that refuses each algorithm that FIPS 140-3
+// does not approve.
+const fipsOnly = "only"
+
+// fipsLine starts the line of a unit that gives its process a FIPS 140-3 mode.
+const fipsLine = "Environment=GODEBUG=fips140="
+
+// fipsLines are the lines of a unit for the FIPS 140-3 mode fips. No mode has
+// none: the process then has the mode of its build, off, or on for osapi-fips.
+func fipsLines(
+	fips string,
+) []string {
+	if fips == "" {
+		return nil
+	}
+
+	return []string{fipsLine + fips}
+}
+
+// natsUnits is the unit of NATS, in the FIPS 140-3 mode fips. A start of it
+// returns when NATS is ready, after it signed its credentials: the install
+// then copies them.
 func natsUnits(
 	bin string,
+	fips string,
 ) []unit {
 	return []unit{{natsUnit, initsys.SystemdUnit(initsys.Service{
 		Name: "osapi-" + natsUnit, Description: "osapi NATS server",
 		Args:    []string{bin, "-f", NATSConfig, cmdNATS, cmdStart},
 		Header:  header,
-		Sandbox: append([]string{"Type=notify"}, initsys.NATSSandbox()...),
+		Sandbox: slices.Concat([]string{"Type=notify"}, initsys.NATSSandbox(), fipsLines(fips)),
 	})}}
 }
 
-// controllerUnits is the unit of the controller. withNATS is whether NATS
-// runs on this host: then the controller starts after it.
+// controllerUnits is the unit of the controller, in the FIPS 140-3 mode fips.
+// withNATS is whether NATS runs on this host: then the controller starts
+// after it.
 func controllerUnits(
 	bin string,
 	withNATS bool,
+	fips string,
 ) []unit {
 	s := initsys.Service{
 		Name: "osapi-" + controllerUnit, Description: "osapi controller",
 		Args:    []string{bin, "-f", ControllerConfig, cmdController, cmdStart},
 		Header:  header,
-		Sandbox: initsys.ControllerSandbox(),
+		Sandbox: slices.Concat(initsys.ControllerSandbox(), fipsLines(fips)),
 	}
 	if withNATS {
 		s.Needs = []string{"osapi-" + natsUnit + ".service"}
@@ -535,17 +562,18 @@ func controllerUnits(
 
 // agentUnits are the units of the agent, the root broker and the rescue,
 // the agent last. groups are the groups of the enabled behaviors, which
-// the agent joins.
+// the agent joins, and fips is the FIPS 140-3 mode of the agent.
 func agentUnits(
 	bin string,
 	groups []string,
+	fips string,
 ) []unit {
 	agent := initsys.Service{
 		Name: "osapi-" + agentUnit, Description: "osapi agent",
 		Args:   []string{bin, "-f", AgentConfig, cmdAgent, cmdStart},
 		Header: header,
 	}
-	agent.Sandbox = initsys.AgentSandbox(groups)
+	agent.Sandbox = slices.Concat(initsys.AgentSandbox(groups), fipsLines(fips))
 	// The agent gets root only through the broker: start its socket first.
 	agent.Needs = []string{initsys.BrokerSocketName}
 

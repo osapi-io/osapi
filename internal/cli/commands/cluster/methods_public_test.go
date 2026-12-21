@@ -2955,8 +2955,9 @@ telemetry:
 		},
 		{
 			name: "when NATS and the controller are on two hosts, it installs NATS, then the " +
-				"controller with the files of NATS, then each agent, and NATS trusts the controller",
-			file:  splitFile + "tracing: {otlp_endpoint: \"hub.example.com:4317\"}\n",
+				"controller with the files of NATS, then each agent, each with the tracing and the " +
+				"FIPS 140-3 mode of the file, and NATS trusts the controller",
+			file:  splitFile + "tracing: {otlp_endpoint: \"hub.example.com:4317\"}\nfips: only\n",
 			hosts: splitHosts(nil),
 			edit: func(d *cluster.Deps) {
 				apply = *d
@@ -2980,7 +2981,7 @@ telemetry:
 						}
 					}
 				}
-				const tracing = " --tracing hub.example.com:4317"
+				const tracing = " --tracing hub.example.com:4317 --fips only"
 				const agent = "sudo -n /usr/local/bin/osapi install --agent --join -"
 				s.Equal([]string{
 					installNATS + tracing,

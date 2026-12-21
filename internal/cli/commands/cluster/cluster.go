@@ -75,7 +75,9 @@ var Group = command.Register(command.Define(
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+
 			"install gets the labels and the privileged behaviors of its host, and\n"+
-			"the tracing of the file, with its TLS. On a host that has the config of\n"+
+			"the tracing of the file, with its TLS. fips of the file goes to each\n"+
+			"install as --fips: the FIPS 140-3 mode of each component, off, on or\n"+
+			"only. With no fips, each unit keeps its mode. On a host that has the config of\n"+
 			"an agent, it runs the install again with no join token. Thus a second\n"+
 			"run gives each host the build of this run and the labels of the file,\n"+
 			"and the install restarts each component whose binary or config\n"+

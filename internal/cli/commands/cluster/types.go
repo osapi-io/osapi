@@ -28,7 +28,7 @@ import (
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; fips, the FIPS 140-3 mode of NATS, the controller and each agent, off, on or only, which each install writes in the unit of each component, and which a unit keeps when the file has none; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -121,6 +121,9 @@ type File struct {
 	// Tracing is where each new component sends its traces, with the keys of
 	// telemetry.tracing of the config of a component. None sends none.
 	Tracing *Tracing `yaml:"tracing"`
+	// FIPS is the FIPS 140-3 mode of each component, off, on or only, as
+	// osapi install --fips takes it. None keeps the mode of each unit.
+	FIPS string `yaml:"fips" validate:"omitempty,oneof=off on only"`
 	// Config is the config of each component in the Cluster spec, which the
 	// Cluster reconciler writes: the install does not set its keys.
 	Config clusterspec.Config `yaml:"config"`

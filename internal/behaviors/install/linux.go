@@ -93,6 +93,16 @@ var ErrConfigNoJoin = errors.New("the config of the agent has no NATS join strin
 	"NATS join string of osapi controller join token create, or give the agent a ca_file " +
 	"or a fingerprint, and an auth of its own that it can read")
 
+// ErrFIPSMode is a FIPS 140-3 mode that GODEBUG=fips140 does not take.
+var ErrFIPSMode = fmt.Errorf("%w: the FIPS 140-3 mode is off, on or only", behavior.ErrInvalid)
+
+// ErrFIPSStore is FIPS 140-3 only mode for a NATS whose config encrypts the
+// JetStream store. nats-server makes its own GCM nonce, which only mode
+// refuses (osapi-io/osapi#1549), so NATS would not start.
+var ErrFIPSStore = fmt.Errorf("%w: FIPS 140-3 only mode cannot encrypt the JetStream store, "+
+	"and %s sets nats.server.jetstream.key_file: give the mode on, or remove key_file, remove "+
+	"the store in store_dir, and join each agent again", behavior.ErrInvalid, NATSConfig)
+
 // ErrNATSNotReady is a NATS server that did not make its files in time.
 var ErrNATSNotReady = errors.New("NATS did not make its certificate and its credentials: " +
 	"read the log of osapi-nats")
@@ -208,6 +218,9 @@ func (l *linux) Install(
 		if err := l.checkJoin(in); err != nil {
 			return r.result, err
 		}
+	}
+	if err := l.checkFIPS(in.Components, in.FIPS); err != nil {
+		return r.result, err
 	}
 	if in.SHA256 != "" {
 		if err := r.upgrade(ctx, in); err != nil {
@@ -350,6 +363,60 @@ func checkTrust(
 	}
 
 	return nil
+}
+
+// checkFIPS refuses a FIPS 140-3 mode that is not one, and only mode for the
+// NATS of cs when the config of NATS on the host encrypts the JetStream
+// store. Only that file can have the key: a new config has none, and the
+// Cluster spec does not take it.
+func (l *linux) checkFIPS(
+	cs []Part,
+	mode string,
+) error {
+	if mode != "" && !slices.Contains(fipsModes, mode) {
+		return ErrFIPSMode
+	}
+	if !has(cs, NATS) || l.fips(mode, natsUnit) != fipsOnly {
+		return nil
+	}
+	data, err := l.fs.ReadFile(NATSConfig)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("read %s: %w", NATSConfig, err)
+	}
+	c, err := config.Decode(data)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", NATSConfig, err)
+	}
+	if c.NATS.Server.JetStream.KeyFile != "" {
+		return ErrFIPSStore
+	}
+
+	return nil
+}
+
+// fips is the FIPS 140-3 mode of the unit of the service name: mode, or with
+// no mode the mode that the unit on the host has. Thus a run with no mode,
+// such as a job of the Cluster reconciler, keeps it.
+func (l *linux) fips(
+	mode string,
+	name string,
+) string {
+	if mode != "" {
+		return mode
+	}
+	//nolint:errcheck // a unit that does not read has no mode
+	data, _ := l.fs.ReadFile(initsys.SystemdPath("osapi-" + name))
+	for line := range strings.Lines(string(data)) {
+		if m, ok := strings.CutPrefix(strings.TrimSpace(line), fipsLine); ok &&
+			slices.Contains(fipsModes, m) {
+			return m
+		}
+	}
+
+	return ""
 }
 
 // sums are the sums of the binary of each component from the last install,
@@ -512,7 +579,8 @@ func (r *run) nats(
 	if err != nil {
 		return err
 	}
-	if err := r.component(ctx, natsUnit, cfg, natsUnits(in.Binary)); err != nil {
+	units := natsUnits(in.Binary, r.l.fips(in.FIPS, natsUnit))
+	if err := r.component(ctx, natsUnit, cfg, units); err != nil {
 		return err
 	}
 	files, err := natsFiles(r.configs[NATSConfig])
@@ -588,7 +656,7 @@ func (r *run) controller(
 		fresh = remoteNATS(fresh, in.NATSURL, cert)
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
-	units := controllerUnits(in.Binary, statErr == nil)
+	units := controllerUnits(in.Binary, statErr == nil, r.l.fips(in.FIPS, controllerUnit))
 	cfg, err := r.l.managed(ctx, in, Controller, fresh, in.ControllerKeys, "controller.nats")
 	if err != nil {
 		return err
@@ -800,7 +868,8 @@ func (r *run) agent(
 		}
 	}
 
-	return r.component(ctx, agentUnit, cfg, agentUnits(in.Binary, behavior.GroupsOf(names)))
+	return r.component(ctx, agentUnit, cfg,
+		agentUnits(in.Binary, behavior.GroupsOf(names), r.l.fips(in.FIPS, agentUnit)))
 }
 
 // managed is f, the config of component c that a new install writes, as a

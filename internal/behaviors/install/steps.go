@@ -92,6 +92,7 @@ func steps() []behavior.Option {
 			Arg("later", "true|false").
 			Arg("managed", "true|false").
 			Arg("keep_config", "true|false").
+			Arg("fips", "(off|on|only)?").
 			Data("nats_keys", 32768).
 			Data("controller_keys", 32768).
 			Data("agent_keys", 32768).
@@ -108,6 +109,7 @@ func steps() []behavior.Option {
 			Arg("privileged", `[a-z][a-z0-9_-]{0,63}`).
 			Arg("restart", "true|false").
 			Data("url", 2048).
+			Arg("fips", "(off|on|only)?").
 			Runs(behavior.AnyProgram).
 			Needs(caps...).
 			Read(),
@@ -186,6 +188,8 @@ type UpdateStepInput struct {
 	// KeepConfig leaves the config of the agent as it is, as UpdateInput has
 	// it.
 	KeepConfig bool `json:"keep_config,omitempty"`
+	// FIPS is the FIPS 140-3 mode of each unit, as UpdateInput has it.
+	FIPS string `json:"fips,omitempty"`
 }
 
 // PlanStepInput is GetInput as the step plan takes it.
@@ -194,6 +198,7 @@ type PlanStepInput struct {
 	Privileged []string `json:"privileged,omitempty"`
 	Restart    bool     `json:"restart,omitempty"`
 	URL        string   `json:"url,omitempty"`
+	FIPS       string   `json:"fips,omitempty"`
 }
 
 // UninstallStepInput is DeleteInput as the step uninstall takes it.
@@ -240,7 +245,7 @@ func stepInputOf(
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 		Labels: pairs(in.Labels), Managed: in.Managed, NATSKeys: pairs(in.NATSKeys),
 		ControllerKeys: pairs(in.ControllerKeys), AgentKeys: pairs(in.AgentKeys),
-		KeepConfig: in.KeepConfig,
+		KeepConfig: in.KeepConfig, FIPS: in.FIPS,
 	}
 }
 
@@ -285,7 +290,7 @@ func (in UpdateStepInput) update() UpdateInput {
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 		Labels: unpairs(in.Labels), Managed: in.Managed, NATSKeys: unpairs(in.NATSKeys),
 		ControllerKeys: unpairs(in.ControllerKeys), AgentKeys: unpairs(in.AgentKeys),
-		KeepConfig: in.KeepConfig,
+		KeepConfig: in.KeepConfig, FIPS: in.FIPS,
 	}
 }
 
@@ -317,7 +322,7 @@ func planStep(
 
 	return l.Plan(ctx, GetInput{
 		Components: components(in.Components), Privileged: in.Privileged,
-		Restart: in.Restart, URL: in.URL,
+		Restart: in.Restart, URL: in.URL, FIPS: in.FIPS,
 	})
 }
 

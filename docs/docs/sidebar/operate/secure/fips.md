@@ -65,6 +65,36 @@ To build it from the source:
 GOFIPS140=v1.26.0 go build -o osapi-fips .
 ```
 
+## The mode of each process
+
+`osapi install --fips` sets the FIPS 140-3 mode of NATS, the controller and the
+agent on the host: `off`, `on` or `only`. The install writes
+`Environment=GODEBUG=fips140=<mode>` in the unit of each, and restarts each unit
+that changed:
+
+```bash
+sudo osapi install --url https://ops.example.com --fips on
+sudo osapi install --agent --fips only
+```
+
+With no `--fips`, each unit keeps the mode that it has. Thus an upgrade, and the
+install of the Cluster reconciler, keep the mode. A new unit with no mode has
+the mode of its build: `off` for `osapi`, and `on` for `osapi-fips`. To go back
+to `off`, give `--fips off`.
+
+For a cluster, put `fips` in the cluster file. `osapi cluster apply` gives it to
+each install as `--fips`:
+
+```yaml
+fips: on
+hosts:
+  - { address: 192.0.2.10, roles: [nats, controller, agent] }
+```
+
+The API and the Cluster spec have no mode. Set it with `osapi install` or the
+cluster file. After the restart, the report of each process shows the new mode
+([The crypto of each process](#the-crypto-of-each-process)).
+
 ## FIPS 140-3 only mode
 
 With `GODEBUG=fips140=only`, Go refuses each algorithm that is not approved,
@@ -75,9 +105,10 @@ with an error or a panic. One part of osapi does not operate in it:
   algorithm. But the server makes the GCM with a nonce that it selects, which
   only mode refuses. Thus in only mode the rule `no_fips_only` of the setting
   refuses `key_file` when the config loads, and the process does not start.
-  osapi seals each secret that it writes to NATS itself, and the disk encryption
-  of the host covers the rest. Remove `key_file`, remove the store in
-  `store_dir`, and join each agent again.
+  `osapi install --fips only` refuses the mode before it changes the host, when
+  `/etc/osapi/nats.yaml` sets `key_file`. osapi seals each secret that it writes
+  to NATS itself, and the disk encryption of the host covers the rest. Remove
+  `key_file`, remove the store in `store_dir`, and join each agent again.
 
 The `go-fips-test` recipe runs the tests of the seal, the NATS vault, the NATS
 JWTs and the agent keys in only mode. CI runs it in the `fips140=only` job.

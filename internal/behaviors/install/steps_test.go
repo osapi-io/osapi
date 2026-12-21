@@ -173,7 +173,7 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				Labels: map[string]string{"group": "web"}, Restart: true,
 				URL: "https://ops.example.com", Tracing: "collector.example.com:4317",
 				TracingTLS: true, TracingServerName: "collector.example.com",
-				TracingCAFile: "/etc/osapi/collector.pem", KeepConfig: true,
+				TracingCAFile: "/etc/osapi/collector.pem", KeepConfig: true, FIPS: "on",
 			},
 			want: UpdateStepInput{
 				Components: []string{"agent"}, Binary: "/usr/local/bin/osapi",
@@ -181,7 +181,7 @@ func (s *StepsTestSuite) TestStepInputOf() {
 				Labels: []string{"group=web"}, Restart: true,
 				URL: "https://ops.example.com", Tracing: "collector.example.com:4317",
 				TracingTLS: true, TracingServerName: "collector.example.com",
-				TracingCAFile: "/etc/osapi/collector.pem", KeepConfig: true,
+				TracingCAFile: "/etc/osapi/collector.pem", KeepConfig: true, FIPS: "on",
 			},
 			record: map[string]string{"join": "(secret, 35 bytes)"},
 		},

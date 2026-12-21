@@ -76,10 +76,14 @@ var Group = command.Register(command.Define(
 			"the controller and the agent send their traces to, and --tracing-tls,\n"+
 			"--tracing-server-name and --tracing-ca-file are the TLS of that\n"+
 			"connection, as telemetry.tracing.tls of the config of each component\n"+
-			"has them. --dry-run prints each step that it would\n"+
-			"change, and changes nothing.").
+			"has them. --fips is the FIPS 140-3 mode of NATS, the controller and\n"+
+			"the agent: off, on or only. The install writes it in the unit of each\n"+
+			"as GODEBUG=fips140, and restarts each unit that changed. With no --fips,\n"+
+			"each unit keeps the mode that it has. --dry-run prints each step that\n"+
+			"it would change, and changes nothing.").
 		Example("--url https://ops.example.com").
 		Prints(sampleInstall).
+		Example("--url https://ops.example.com --fips on").
 		Example("--agent --join - --privileged sysctl,hostname").
 		Example("--nats --nats-url tls://192.0.2.10:4222").
 		Example("--controller --url https://ops.example.com --nats-url tls://192.0.2.10:4222 "+
@@ -156,6 +160,9 @@ var Group = command.Register(command.Define(
 		}).
 		Fails("a --tracing-ca-file on two lines", InstallInput{
 			Agent: true, TracingCAFile: "/etc/ssl/ca.pem\nx",
+		}).
+		Fails("a --fips that is not a FIPS 140-3 mode", InstallInput{
+			Agent: true, FIPS: "strict",
 		}).
 		Fails("six labels, more than the agent takes", InstallInput{
 			Agent: true, Labels: map[string]string{

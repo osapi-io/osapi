@@ -171,11 +171,13 @@ var (
 	origExecutable  = executable
 )
 
-// NATSUnit is the unit of NATS with the binary bin.
+// NATSUnit is the unit of NATS with the binary bin, in the FIPS 140-3 mode
+// fips.
 func NATSUnit(
 	bin string,
+	fips string,
 ) string {
-	return string(natsUnits(bin)[0].body)
+	return string(natsUnits(bin, fips)[0].body)
 }
 
 // ValidRemoteFiles is the rule nats_files, for a test.

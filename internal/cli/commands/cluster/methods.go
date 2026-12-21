@@ -409,7 +409,7 @@ func apply(
 	if len(h.Privileged) > 0 {
 		args = append(args, "--privileged", strings.Join(h.Privileged, ","))
 	}
-	args = append(args, tracingArgs(f.Tracing)...)
+	args = append(args, fileArgs(f)...)
 	if err := runInstall(ctx, sh, h.Address, args, stdin); err != nil {
 		return "", err
 	}
@@ -418,6 +418,19 @@ func apply(
 	}
 
 	return HostInstalled, nil
+}
+
+// fileArgs are the flags of osapi install for the tracing and the FIPS 140-3
+// mode of f, which each component gets.
+func fileArgs(
+	f File,
+) []string {
+	args := tracingArgs(f.Tracing)
+	if f.FIPS != "" {
+		args = append(args, "--fips", f.FIPS)
+	}
+
+	return args
 }
 
 // tracingArgs are the flags of osapi install for t, none for nil.

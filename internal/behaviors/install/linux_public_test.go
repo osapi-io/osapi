@@ -364,6 +364,9 @@ func (s *LinuxPublicTestSuite) provider(
 			if create {
 				name = "unit.create"
 			}
+			if h.deployed != nil {
+				h.deployed["unit:"+u.Name] = u.Content
+			}
 
 			return h.changed[name], call(name, u.Name)
 		})
@@ -594,6 +597,8 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	withConfig := map[string]string{install.AgentConfig: agentYAML}
 	deployed := map[string]string{}
 	traced := map[string]string{}
+	// fips are the units of the rows of the FIPS 140-3 mode.
+	fips := map[string]string{}
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
 	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
@@ -704,6 +709,79 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 					"    join: tls://nats.example.com:4222?token=t\n"+
 					"    labels:\n        group: web\n"+
 					"    nats:\n        host: hub\n", deployed[install.AgentConfig])
+			},
+		},
+		{
+			name: "when the input has a FIPS 140-3 mode, the unit of each component starts in it",
+			host: host{files: natsReady, ping: "0 2147483647", deployed: fips},
+			in: install.UpdateInput{
+				Components: all, Binary: bin, Join: "nats://hub:4222", FIPS: "only",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				for _, u := range []string{"nats", "controller", "agent"} {
+					s.Contains(fips["unit:"+u], "\nEnvironment=GODEBUG=fips140=only\n")
+				}
+			},
+		},
+		{
+			name: "when the input has no FIPS 140-3 mode, the unit keeps the mode of the unit " +
+				"on the host, as a job of the Cluster reconciler has none",
+			host: host{
+				files: withMap(withConfig, "/etc/systemd/system/osapi-agent.service",
+					"[Service]\nEnvironment=GODEBUG=fips140=on\n"),
+				ping: "0 2147483647", deployed: fips,
+			},
+			in: install.UpdateInput{Components: agent, Binary: bin},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(fips["unit:agent"], "\nEnvironment=GODEBUG=fips140=on\n")
+			},
+		},
+		{
+			name: "when the mode is only and the config of NATS encrypts the JetStream store, " +
+				"it refuses the mode before a change",
+			host: host{files: withMap(
+				natsReady,
+				install.NATSConfig,
+				"nats: {server: {jetstream: {key_file: /var/lib/osapi/nats/pki/jetstream/key}}}\n",
+			)},
+			in: install.UpdateInput{
+				Components: all, Binary: bin, Join: "nats://hub:4222", FIPS: "only",
+			},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrFIPSStore)
+				s.ErrorIs(err, behavior.ErrInvalid)
+				s.Empty(*got)
+			},
+		},
+		{
+			name: "when the mode is only and the config of NATS does not read, it gives the error",
+			host: host{files: map[string]string{install.NATSConfig + "/x": ""}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin, FIPS: "only",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "read "+install.NATSConfig)
+			},
+		},
+		{
+			name: "when the mode is only and the config of NATS does not parse, it gives the error",
+			host: host{files: map[string]string{install.NATSConfig: "nats: ["}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin, FIPS: "only",
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "parse "+install.NATSConfig)
+			},
+		},
+		{
+			name: "when the mode is not one of GODEBUG=fips140, it refuses it",
+			host: host{files: withConfig},
+			in:   install.UpdateInput{Components: agent, Binary: bin, FIPS: "strict"},
+			validateFunc: func(_ install.Result, got *calls, err error) {
+				s.ErrorIs(err, install.ErrFIPSMode)
+				s.Empty(*got)
 			},
 		},
 		{
@@ -2518,7 +2596,7 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				files: map[string]string{
 					natsCreds: "cred", natsCopy: "cred", install.BinarySum: binSum,
 					install.NATSConfig:                       "nats: {}\n",
-					"/etc/systemd/system/osapi-nats.service": install.NATSUnit(bin),
+					"/etc/systemd/system/osapi-nats.service": install.NATSUnit(bin, ""),
 				},
 				modes: map[string]fs.FileMode{natsCopy: 0o640},
 				state: "running", enabled: true,
@@ -2529,6 +2607,55 @@ func (s *LinuxPublicTestSuite) TestGet() {
 				s.Contains(r.Steps, install.Step{
 					Behavior: "file", Method: "update", Item: natsCopy,
 				})
+			},
+		},
+		{
+			name: "when the FIPS 140-3 mode is new, the plan updates the unit and restarts NATS",
+			host: host{
+				files: map[string]string{
+					install.BinarySum: binSum, install.NATSConfig: "nats: {}\n",
+					"/etc/systemd/system/osapi-nats.service": install.NATSUnit(bin, ""),
+				},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS}, FIPS: "only"},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "update", Item: "nats", Changed: true,
+				})
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "restart", Item: "nats", Changed: true,
+				})
+			},
+		},
+		{
+			name: "when there is no FIPS 140-3 mode, the plan keeps the mode of the unit",
+			host: host{
+				files: map[string]string{
+					install.BinarySum: binSum, install.NATSConfig: "nats: {}\n",
+					"/etc/systemd/system/osapi-nats.service": install.NATSUnit(bin, "on"),
+				},
+				state: "running", enabled: true,
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS}},
+			validateFunc: func(r install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(r.Steps, install.Step{
+					Behavior: "service", Method: "update", Item: "nats",
+				})
+			},
+		},
+		{
+			name: "when the mode is only and the config of NATS encrypts the JetStream store, " +
+				"the plan refuses it",
+			host: host{
+				files: map[string]string{install.NATSConfig: "nats: {server: {jetstream: " +
+					"{key_file: /var/lib/osapi/nats/pki/jetstream/key}}}\n"},
+			},
+			in: install.GetInput{Components: []install.Part{install.NATS}, FIPS: "only"},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorIs(err, install.ErrFIPSStore)
 			},
 		},
 		{

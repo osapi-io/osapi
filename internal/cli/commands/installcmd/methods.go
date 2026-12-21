@@ -74,7 +74,7 @@ func Install(
 		r, err := behavior.Call(ctx, install.Behavior, install.Get, p,
 			install.GetInput{
 				Components: components, Privileged: in.Privileged,
-				Restart: in.Restart, URL: in.URL, NATSAuth: in.NATSAuth,
+				Restart: in.Restart, URL: in.URL, NATSAuth: in.NATSAuth, FIPS: in.FIPS,
 			})
 
 		return output(r, nil), err
@@ -85,7 +85,7 @@ func Install(
 		Join: in.Join, Privileged: in.Privileged, Labels: in.Labels,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
-		Restart: in.Restart,
+		Restart: in.Restart, FIPS: in.FIPS,
 	}
 	if in.Agent {
 		r, err := behavior.Call(ctx, install.Behavior, install.Update, p, agent)
@@ -98,7 +98,7 @@ func Install(
 		}),
 		Binary: bin, Restart: in.Restart, URL: in.URL, NATSURL: in.NATSURL, NATSAuth: in.NATSAuth,
 		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
-		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
+		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile, FIPS: in.FIPS,
 	})
 	// Also after an error: the files are on the host.
 	if copied := fingerprints(servers.Steps); copied != "" {

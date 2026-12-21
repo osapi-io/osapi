@@ -61,6 +61,9 @@ func (l *linux) Plan(
 	in GetInput,
 ) (Result, error) {
 	r := &run{l: l, result: Result{Steps: []Step{}}, changed: map[string]bool{}}
+	if err := l.checkFIPS(in.Components, in.FIPS); err != nil {
+		return r.result, err
+	}
 	bin, err := executable()
 	if err != nil {
 		return r.result, fmt.Errorf("find the binary that runs: %w", err)
@@ -153,7 +156,8 @@ func (r *run) planNATS(
 		return err
 	}
 
-	return r.planService(ctx, natsUnit, natsConfig(natsURL(in.URL, nil), tracing{}), natsUnits(bin))
+	return r.planService(ctx, natsUnit, natsConfig(natsURL(in.URL, nil), tracing{}),
+		natsUnits(bin, r.l.fips(in.FIPS, natsUnit)))
 }
 
 // planController is the plan of the controller, whose unit runs bin, with
@@ -174,7 +178,7 @@ func (r *run) planController(
 	}
 	_, statErr := r.l.fs.Stat(natsTLS)
 	if err := r.planService(ctx, controllerUnit, controllerConfig(false, in.URL, nil, tracing{}),
-		controllerUnits(bin, statErr == nil)); err != nil {
+		controllerUnits(bin, statErr == nil, r.l.fips(in.FIPS, controllerUnit))); err != nil {
 		return err
 	}
 	r.changed[controllerUnit] = r.changed[controllerUnit] || r.newAuth()
@@ -276,7 +280,7 @@ func (r *run) planAgent(
 	// GetInput has no labels: a query of a GET holds no map. Thus the plan
 	// shows a config of the agent that the host has as it is.
 	return r.planService(ctx, agentUnit, agentConfig("", nil, tracing{}),
-		agentUnits(bin, behavior.GroupsOf(names)))
+		agentUnits(bin, behavior.GroupsOf(names), r.l.fips(in.FIPS, agentUnit)))
 }
 
 // planEnabled is the plan of the enabled list of the broker, as enabled
@@ -606,12 +610,12 @@ func (r *run) remove(
 	var files, states []string
 	switch c {
 	case NATS:
-		units, files, states = natsUnits(""), []string{NATSConfig}, []string{NATSStoreDir}
+		units, files, states = natsUnits("", ""), []string{NATSConfig}, []string{NATSStoreDir}
 	case Controller:
-		units, files = controllerUnits("", false), []string{ControllerConfig}
+		units, files = controllerUnits("", false, ""), []string{ControllerConfig}
 		states = []string{ControllerDir}
 	case Agent:
-		units = agentUnits("", nil)
+		units = agentUnits("", nil, "")
 		files = []string{AgentConfig, privileged.EnabledPath}
 		states = []string{
 			AgentDir, filepath.Dir(rescue.RescueDir), filepath.Dir(privileged.EnabledPath),

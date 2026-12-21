@@ -246,7 +246,7 @@ func startNATS(
 	if err := put(ctx, st, sh, h.Address); err != nil {
 		return nil, err
 	}
-	args := append([]string{"--nats", "--nats-url", f.natsURL()}, tracingArgs(f.Tracing)...)
+	args := append([]string{"--nats", "--nats-url", f.natsURL()}, fileArgs(f)...)
 	if err := runInstall(ctx, sh, h.Address, args, nil); err != nil {
 		return nil, err
 	}

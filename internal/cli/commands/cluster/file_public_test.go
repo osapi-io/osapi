@@ -243,6 +243,21 @@ func (s *FilePublicTestSuite) TestLoad() {
 			},
 		},
 		{
+			name: "when fips is a FIPS 140-3 mode, the file has it",
+			file: "fips: on\n" + head + "  - {address: a, roles: [nats, controller, agent]}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal("on", f.FIPS)
+			},
+		},
+		{
+			name: "when fips is not a FIPS 140-3 mode, it is refused",
+			file: "fips: strict\n" + head + "  - {address: a, roles: [nats, controller, agent]}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "FIPS")
+			},
+		},
+		{
 			name: "when the file has no url and no controller, the error is about the controller",
 			file: noURL + "  - {address: a, roles: [agent]}\n",
 			validateFunc: func(_ cluster.File, err error) {
