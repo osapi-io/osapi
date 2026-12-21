@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">FIPS 140-3 mode | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="FIPS 140-3 mode | OSAPI"><meta data-rh="true" name="description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><meta data-rh="true" property="og:description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"FIPS 140-3 Mode","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.794e27ef.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
@@ -23,8 +23,10 @@ the FIPS build, and what does not operate in FIPS 140-3 only mode now. FIPS
 140-3 mode is not a validation of osapi. A validation applies to a module, not
 to a program that uses it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-seal-and-the-agent-keys">The seal and the agent keys<a href="#the-seal-and-the-agent-keys" class="hash-link" aria-label="Direct link to The seal and the agent keys" title="Direct link to The seal and the agent keys" translate="no">​</a></h2>
-<p>The seal of job secrets and the encryption key of each agent use only approved
-algorithms from the Go standard library:</p>
+<p>The seal of job secrets, the signatures and the keys of each agent use only
+approved algorithms from the Go standard library. The suite table of osapi
+selects each algorithm, and the setting <code>crypto.suite</code> names the suite of each
+key that a process makes. Its default is <code>hybrid</code>:</p>
 
 
 
@@ -54,40 +56,45 @@ algorithms from the Go standard library:</p>
 
 
 
-<table><thead><tr><th>Part</th><th>Algorithm</th></tr></thead><tbody><tr><td>The encryption key</td><td>ECDH on P-256, in <code>agent.ekey</code></td></tr><tr><td>The key-encryption key</td><td>HKDF-SHA256 of the ECDH secret</td></tr><tr><td>The job key and each value</td><td>AES-256-GCM, with a random 12-byte nonce</td></tr><tr><td>The fingerprint</td><td>SHA-256</td></tr><tr><td>The signing key</td><td>Ed25519</td></tr></tbody></table>
-<p><a class="" href="/osapi/sidebar/architecture/secrets#the-wire-format">Secrets</a> has the wire format.</p>
-<p>Before osapi-io/osapi#1382, the encryption key was an X25519 key in
-<code>agent.xkey</code>, and the seal used NaCl <code>box</code> and XChaCha20-Poly1305. An agent that
-you upgrade makes a new P-256 key and removes <code>agent.xkey</code>. Its fingerprint
-changes, so it must join again.
+<table><thead><tr><th>Part</th><th>Algorithm</th></tr></thead><tbody><tr><td>The encryption key</td><td>ML-KEM-768 and P-256 (MLKEM768-P256), in <code>agent.kkey</code></td></tr><tr><td>The key-encryption key</td><td>HPKE with HKDF-SHA256 and the export-only AEAD</td></tr><tr><td>The job key and each value</td><td>AES-256-GCM, with a random 12-byte nonce</td></tr><tr><td>The fingerprint</td><td>SHA-256</td></tr><tr><td>The signing key</td><td>Ed25519 and ML-DSA-65, in <code>agent.skey</code> and <code>controller.skey</code></td></tr></tbody></table>
+<p>A verifier needs both parts of a signature. Each public key, signature, sealed
+key and sealed value starts with the one-byte ID of its suite, and a reader
+refuses an ID that its table does not have.
+<a class="" href="/osapi/sidebar/architecture/secrets#the-wire-format">Secrets</a> has the wire format.</p>
+<p>A process from before the suite table had an Ed25519 key in <code>agent.key</code> or
+<code>controller.key</code>, and a P-256 key in <code>agent.ekey</code>. An upgraded process makes new
+keys in <code>agent.skey</code>, <code>controller.skey</code> and <code>agent.kkey</code>, and removes the old
+files. Its fingerprint changes, so each agent joins again.
 <a class="" href="/osapi/sidebar/architecture/agent-identity#an-agent-admitted-with-an-x25519-key">Agent identity</a>
-has the procedure. Until it joins again, a job with a secret for that agent
-fails at the controller.</p>
+has the procedure. Let the job queue empty first: a reader refuses a job from
+before the upgrade.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-fips-build">The FIPS build<a href="#the-fips-build" class="hash-link" aria-label="Direct link to The FIPS build" title="Direct link to The FIPS build" translate="no">​</a></h2>
 <p>Each release has two binaries for each platform: <code>osapi</code> and <code>osapi-fips</code>. The
 two binaries have the same code. The release builds <code>osapi-fips</code> with
-<code>GOFIPS140=v1.0.0</code>:</p>
+<code>GOFIPS140=v1.26.0</code>:</p>
 <ul>
-<li class="">It links the frozen Go Cryptographic Module v1.0.0, the version that the Go
-team sent to the CMVP for validation.</li>
+<li class="">It links the frozen Go Cryptographic Module v1.26.0. It is the first module
+with ML-DSA. The toolchain lists it as in process, not as certified. The
+module v1.0.0 returns an error for each ML-DSA key.</li>
 <li class="">It starts in FIPS 140-3 mode (<code>GODEBUG=fips140=on</code>). In this mode, the
 standard library uses only the module, and does its self-tests at startup.</li>
 </ul>
 <p>To see the settings of a binary, run <code>go version -m osapi-fips</code>. It shows
-<code>GOFIPS140=v1.0.0</code> and <code>DefaultGODEBUG=fips140=on</code>.</p>
+<code>GOFIPS140=v1.26.0</code> and <code>DefaultGODEBUG=fips140=on</code>.</p>
 <p>To build it from the source:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">GOFIPS140</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">v1.0.0 go build </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> osapi-fips </span><span class="token builtin class-name" style="color:#00d5ff">.</span><br></div></code></pre></div></div>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">GOFIPS140</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">v1.26.0 go build </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> osapi-fips </span><span class="token builtin class-name" style="color:#00d5ff">.</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="fips-140-3-only-mode">FIPS 140-3 only mode<a href="#fips-140-3-only-mode" class="hash-link" aria-label="Direct link to FIPS 140-3 only mode" title="Direct link to FIPS 140-3 only mode" translate="no">​</a></h2>
 <p>With <code>GODEBUG=fips140=only</code>, Go refuses each algorithm that is not approved,
-with an error or a panic. Do not use this mode for osapi now. This part of osapi
-does not operate in it:</p>
+with an error or a panic. One part of osapi does not operate in it:</p>
 <ul>
 <li class=""><strong>The JetStream store encryption.</strong> With <code>nats.server.jetstream.key_file</code>, the
 embedded NATS server encrypts its store with AES-256-GCM, an approved
 algorithm. But the server makes the GCM with a nonce that it selects, which
-only mode refuses. Thus the server does not make an encrypted stream in only
-mode (osapi-io/osapi#1549). A store with no <code>key_file</code> is not encrypted, and
-operates in only mode.</li>
+only mode refuses. Thus in only mode the rule <code>no_fips_only</code> of the setting
+refuses <code>key_file</code> when the config loads, and the process does not start.
+osapi seals each secret that it writes to NATS itself, and the disk encryption
+of the host covers the rest. Remove <code>key_file</code>, remove the store in
+<code>store_dir</code>, and join each agent again.</li>
 </ul>
 <p>The <code>go-fips-test</code> recipe runs the tests of the seal, the NATS vault, the NATS
 JWTs and the agent keys in only mode. CI runs it in the <code>fips140=only</code> job.</p>
@@ -152,7 +159,7 @@ suites. A client that has no approved suite or group cannot connect.</p>
 <li class="">
 <p><strong>Each algorithm that the process uses</strong>, with <code>approved</code> and <code>only_mode</code>. An
 approved algorithm can still fail in only mode, as the JetStream store does.
-<code>only_mode</code> says so, and <code>reason</code> names the issue.</p>
+<code>only_mode</code> says so, and <code>reason</code> says why.</p>
 </li>
 <li class="">
 <p><strong>The gaps:</strong> each reason that the process is not in FIPS 140-3 mode with only
@@ -175,10 +182,10 @@ certificate has 30 days or less, and red when a certificate is expired. When
 the component could not read a certificate, the expiry of the section is
 <code>unknown</code>, because that certificate can expire first.</li>
 <li class=""><strong>FIPS 140-3:</strong> the mode, and each reason as a sentence, with what closes it.
-A reason can name an issue. In FIPS 140-3 only mode, the NATS server refuses
-an algorithm that FIPS 140-3 approves: nats-server makes its own GCM nonce for
-an encrypted JetStream store (osapi-io/osapi#1549). Thus the section of the
-NATS server shows it as a reason until that issue closes.</li>
+In FIPS 140-3 only mode, the NATS server refuses an algorithm that FIPS 140-3
+approves: nats-server makes its own GCM nonce for an encrypted JetStream
+store. Thus the section of the NATS server shows it as a reason, and in only
+mode osapi refuses <code>nats.server.jetstream.key_file</code>.</li>
 <li class=""><strong>Certificates:</strong> each certificate that the component serves, from
 <code>pki cert list</code>. Each has its subject, its names, its issuer, its validity and
 the days left. Its expiry is <code>ok</code>, <code>soon</code> (30 days or less), <code>expired</code>, or

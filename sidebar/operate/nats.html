@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">2. NATS | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/nats"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="2. NATS | OSAPI"><meta data-rh="true" name="description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><meta data-rh="true" property="og:description" content="Each osapi process talks through NATS. The controller sends each job on NATS,"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/nats"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/nats" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"2. NATS","item":"https://osapi-io.github.io/osapi/sidebar/operate/nats"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.794e27ef.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
@@ -183,7 +183,7 @@ the user <code>nats</code>, and never the key. When the file does not exist and 
 store has streams, the server does not start: a new key cannot read the
 streams, so osapi does not replace a lost key. Keep a copy of the key apart
 from the backup of <code>nats.server.store_dir</code>: without it, the server cannot
-read the store and does not start. osapi does not rotate this key.</p>
+read the store and does not start.</p>
 <p>To encrypt a store that already has streams, write the key yourself. At its
 next start, NATS encrypts each stream and bucket of the plain store with the
 key:</p>
@@ -205,6 +205,33 @@ group <code>osapi-admin</code> and the mode 0640:</p>
 </ol>
 <p>Keep a copy of the key before you start NATS. After the start, the store is
 encrypted, and a lost key makes it unreadable.</p>
+<p>In FIPS 140-3 only mode (<code>GODEBUG=fips140=only</code>), the rule <code>no_fips_only</code>
+refuses <code>key_file</code> when the config loads, and NATS does not start: the server
+makes the GCM of the store with a nonce that it selects, which only mode
+refuses. osapi seals each secret that it writes to NATS, so it does not need
+this key for a secret. To leave only mode on, remove <code>key_file</code>, remove the
+store in <code>store_dir</code>, and join each agent again.</p>
+<p>To rotate the key, write the new key to a file, then give the file to
+<code>osapi pki key rotate</code> on the host of NATS:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token builtin class-name" style="color:#00d5ff">umask</span><span class="token plain"> 077 </span><span class="token operator" style="color:#8a8a8a">&amp;&amp;</span><span class="token plain"> openssl rand </span><span class="token parameter variable" style="color:#6b5cff">-hex</span><span class="token plain"> </span><span class="token number" style="color:#6b5cff">32</span><span class="token plain"> </span><span class="token operator" style="color:#8a8a8a">&gt;</span><span class="token plain"> jetstream.new</span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token function" style="color:#00d5ff">sudo</span><span class="token plain"> osapi pki key rotate </span><span class="token parameter variable" style="color:#6b5cff">--name</span><span class="token plain"> jetstream --key-file jetstream.new</span><br></div></code></pre></div></div>
+<p>The command stops <code>osapi-nats</code> and moves the store to <code>rotate/jetstream/</code> in
+<code>store_dir</code>. It copies each stream and KV bucket, with its consumers, to a
+new store with the new key, and compares the counts of messages and
+consumers. Then it writes the new key to <code>key_file</code>, starts <code>osapi-nats</code>, and
+removes <code>rotate/</code>. The controller and each agent connect again when NATS
+starts, and a job that no agent acknowledged comes again. The file system of
+<code>store_dir</code> needs free space for a second copy of the store. When a step
+fails, the command puts back the old key and the old store. The audit log has
+the rotation as <code>key.rotate</code>, with the ID of the new key and the counts, and
+never a key.</p>
+<p>A stop of the command, or a loss of power, can leave <code>rotate/jetstream/</code>.
+Then the server starts only when <code>key_file</code> has the key whose ID is in
+<code>rotate/key_id</code>, and logs a warning: remove <code>rotate/</code>. With the old key, the
+server does not start, and its error tells you to remove <code>jetstream/</code>, move
+<code>rotate/jetstream/</code> back to <code>jetstream/</code>, and remove <code>rotate/</code>. NATS does not
+use its own rotation, <code>prev_encryption_key</code>, because it does not encrypt the
+consumers again
+(<a href="https://github.com/nats-io/nats-server/issues/8884" target="_blank" rel="noopener noreferrer" class="">nats-server #8884</a>).</p>
 <p>A store that an osapi before osapi-io/osapi#1528 encrypted uses
 ChaCha20-Poly1305, and the server does not open it with AES-256-GCM. Stop
 NATS and the controller, remove <code>nats.server.store_dir</code>, and start them

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Job system | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Job system | OSAPI"><meta data-rh="true" name="description" content="The job system is the base of osapi. Each operation that reads or changes state"><meta data-rh="true" property="og:description" content="The job system is the base of osapi. Each operation that reads or changes state"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/features/platform/job-system" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://osapi-io.github.io/osapi/sidebar/features/"},{"@type":"ListItem","position":2,"name":"Job system","item":"https://osapi-io.github.io/osapi/sidebar/features/platform/job-system"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.794e27ef.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
@@ -67,6 +67,24 @@ you can list, examine, delete and retry the job through the job API and the CLI.
 Refer to <a class="" href="/osapi/sidebar/usage/cli/client/job">CLI Reference</a> for usage and
 examples, or the <a class="" href="/osapi/gen/api/job-management-api-job-operations">API Reference</a> for
 the REST endpoints.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="a-request-that-does-not-wait">A request that does not wait<a href="#a-request-that-does-not-wait" class="hash-link" aria-label="Direct link to A request that does not wait" title="Direct link to A request that does not wait" translate="no">​</a></h2>
+<p>The controller waits for the answer of each host, and the response has the
+result. Thus a slow host holds the request until <code>controller.api.job_timeout</code>. A
+request of a behavior can ask the controller to not wait:</p>
+<ul>
+<li class="">The API: add <code>no_wait=true</code> to the query. The API answers 202 with the job ID
+and no rows. The <code>Location</code> header names the job, such as
+<code>/api/job/550e8400-e29b-41d4-a716-446655440000</code>.</li>
+<li class="">The CLI: add <code>--no-wait</code>. The command prints the job ID.</li>
+<li class="">The SDK: set <code>NoWait: true</code> in the params of the method, such as
+<code>client.HostnameGetParams{NoWait: true}</code>. <code>c.Job.Wait(ctx, id)</code> reads the job
+until it is final.</li>
+</ul>
+<p>Read the result with <code>osapi client job get --id &lt;id&gt;</code>. The job stays <code>submitted</code>
+or <code>processing</code> until the host answers. No host gets a <code>timeout</code> row.</p>
+<p>The target is one host: <code>_any</code>, a hostname, or <code>_all</code> or a label of one host.
+The API refuses <code>no_wait</code> with a 400 when the target is more hosts, because the
+job does not keep the hosts that a broadcast expects.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="when-the-job-store-is-full">When the job store is full<a href="#when-the-job-store-is-full" class="hash-link" aria-label="Direct link to When the job store is full" title="Direct link to When the job store is full" translate="no">​</a></h2>
 <p><code>nats.kv.max_bytes</code> limits the job bucket, 512 MiB by default. When a new job
 does not fit, the controller removes the oldest finished jobs, a third of the
@@ -164,6 +182,6 @@ documentation</li>
 <li class=""><a class="" href="/osapi/sidebar/architecture/request-flow">Running Jobs</a>: targeting, statuses,
 polling, and what to monitor</li>
 <li class=""><a class="" href="/osapi/sidebar/architecture">Architecture</a>: system design overview</li>
-</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/platform/behavior-chains"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Behavior chains</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/platform/management-dashboard"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Management dashboard</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#job-routing" class="table-of-contents__link toc-highlight">Job routing</a></li><li><a href="#job-lifecycle" class="table-of-contents__link toc-highlight">Job lifecycle</a></li><li><a href="#when-the-job-store-is-full" class="table-of-contents__link toc-highlight">When the job store is full</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
+</ul></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/features/platform/behavior-chains"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Behavior chains</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/features/platform/management-dashboard"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Management dashboard</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#how-it-works" class="table-of-contents__link toc-highlight">How it works</a></li><li><a href="#job-routing" class="table-of-contents__link toc-highlight">Job routing</a></li><li><a href="#job-lifecycle" class="table-of-contents__link toc-highlight">Job lifecycle</a></li><li><a href="#a-request-that-does-not-wait" class="table-of-contents__link toc-highlight">A request that does not wait</a></li><li><a href="#when-the-job-store-is-full" class="table-of-contents__link toc-highlight">When the job store is full</a></li><li><a href="#configuration" class="table-of-contents__link toc-highlight">Configuration</a></li><li><a href="#permissions" class="table-of-contents__link toc-highlight">Permissions</a></li><li><a href="#related" class="table-of-contents__link toc-highlight">Related</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>

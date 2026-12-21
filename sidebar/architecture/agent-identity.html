@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Agent identity and PKI | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Agent identity and PKI | OSAPI"><meta data-rh="true" name="description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><meta data-rh="true" property="og:description" content="An osapi agent identifies itself with a permanent machine ID. As an option, PKI"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Architecture","item":"https://osapi-io.github.io/osapi/sidebar/architecture/"},{"@type":"ListItem","position":2,"name":"Agent Identity & PKI","item":"https://osapi-io.github.io/osapi/sidebar/architecture/agent-identity"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.b9e29260.css">
-<script src="/osapi/assets/js/runtime~main.a308eaa8.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.794e27ef.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.fe8d8b42.js" defer="defer"></script>
 </head>
 <body>
@@ -40,9 +40,11 @@ can identify an agent when its hostname changes. The management dashboard shows
 the machine ID and the fingerprint on the agent cards. Use the Admin &gt;
 Enrollment page to manage pending agents.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="pki-enrollment">PKI enrollment<a href="#pki-enrollment" class="hash-link" aria-label="Direct link to PKI enrollment" title="Direct link to PKI enrollment" translate="no">​</a></h2>
-<p>PKI is always on. osapi uses Ed25519 key pairs. They give each agent a
-cryptographic identity, and they sign the jobs. An agent takes no job until the
-controller admits it.</p>
+<p>PKI is always on. osapi uses the key pairs of its suite table. The <code>hybrid</code>
+suite, the default of <code>crypto.suite</code>, signs with Ed25519 and ML-DSA-65, and
+seals with HPKE MLKEM768-P256. The keys give each agent a cryptographic
+identity, and they sign the jobs. An agent takes no job until the controller
+admits it.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="enrollment-flow">Enrollment flow<a href="#enrollment-flow" class="hash-link" aria-label="Direct link to Enrollment flow" title="Direct link to Enrollment flow" translate="no">​</a></h3>
 <p>Enrollment uses an accept and reject model, like Salt:</p>
 <!-- -->
@@ -84,7 +86,7 @@ default):</p>
 
 
 
-<table><thead><tr><th>File</th><th>Mode</th><th>Key</th></tr></thead><tbody><tr><td><code>agent.key</code></td><td>0600</td><td>Ed25519 signing key. It signs results.</td></tr><tr><td><code>agent.pub</code></td><td>0640</td><td>The public half of the signing key.</td></tr><tr><td><code>agent.ekey</code></td><td>0600</td><td>P-256 ECDH encryption key, as a PKCS #8 PEM private key.</td></tr><tr><td><code>agent.epub</code></td><td>0640</td><td>The public part of the encryption key, as text.</td></tr></tbody></table>
+<table><thead><tr><th>File</th><th>Mode</th><th>Key</th></tr></thead><tbody><tr><td><code>agent.skey</code></td><td>0600</td><td>Signing key: the suite ID, then the seed of Ed25519 and of ML-DSA-65.</td></tr><tr><td><code>agent.pub</code></td><td>0640</td><td>The public half of the signing key, with its suite ID.</td></tr><tr><td><code>agent.kkey</code></td><td>0600</td><td>Encryption key: the suite ID, then the seed of the MLKEM768-P256 key.</td></tr><tr><td><code>agent.epub</code></td><td>0640</td><td>The public part of the encryption key, as text.</td></tr></tbody></table>
 <p>The agent writes <code>agent.epub</code> at each start. <code>osapi pki key list</code> reads the
 fingerprint of the agent from <code>agent.pub</code> and <code>agent.epub</code>. Thus a person who
 cannot read the private keys sees the fingerprint that the admission shows.</p>
@@ -93,21 +95,22 @@ opens the secrets that the controller seals for this agent
 (<a class="" href="/osapi/sidebar/operate/secure/secrets#sealed-values">Secrets</a>). The agent makes each
 key only when its file does not exist.</p>
 <p>The user that runs the agent must own the directory. The agent does not
-replace a key that it cannot read, or half of a key pair, or an <code>agent.ekey</code>
-that is not a P-256 key. It writes the error to the log and stops. A new key
-is not the key that the controller accepted. Thus a host with a replaced key
-gets no work until you enroll it again. If you change the user of the agent,
-also change the owner of the directory
+replace a key that it cannot read, or half of a key pair, or a key of a suite
+that its table does not have. It writes the error to the log and stops. A new
+key is not the key that the controller accepted. Thus a host with a replaced
+key gets no work until you enroll it again. If you change the user of the
+agent, also change the owner of the directory
 (<code>chown -R osapi /var/lib/osapi/agent/pki</code>).</p>
 </li>
 <li class="">
 <p><strong>The agent sends an enrollment request.</strong> It publishes a request to the
 controller through NATS. The request has its machine ID, hostname, the two
 public keys and the fingerprint. The public encryption key is base64url, with
-no padding, of the 65 bytes of the uncompressed P-256 point. The fingerprint
-is the SHA-256 of the 32 bytes of the Ed25519 public key, then those 65
-bytes. Thus the administrator who admits the fingerprint admits the two keys.
-The controller does not keep a request without a valid P-256 encryption key.</p>
+no padding, of the suite ID and the key. The fingerprint is the SHA-256 of
+the public signing key, then the public encryption key, each with its suite
+ID. Thus the administrator who admits the fingerprint admits the two keys and
+their suite. The controller does not keep a request without a valid
+encryption key.</p>
 </li>
 <li class="">
 <p><strong>The agent waits.</strong> The controller stores the request in a JetStream KV
@@ -135,12 +138,24 @@ again.</p>
 </ol>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="an-agent-admitted-with-an-x25519-key">An agent admitted with an X25519 key<a href="#an-agent-admitted-with-an-x25519-key" class="hash-link" aria-label="Direct link to An agent admitted with an X25519 key" title="Direct link to An agent admitted with an X25519 key" translate="no">​</a></h3>
 <p>Before osapi-io/osapi#1382, the encryption key of an agent was an X25519 key in
-<code>agent.xkey</code>. FIPS 140-3 does not approve X25519. When you upgrade the agent, it
-makes a new P-256 key in <code>agent.ekey</code> and removes <code>agent.xkey</code>. Its fingerprint
-changes. Its admitted record holds the old X25519 key, and the controller cannot
-seal a secret to that key. Thus a job with a secret for that agent fails at the
-controller with <code>seal the job key</code>. A job with no secret continues to operate.
-Admit the agent again with its new key:</p>
+<code>agent.xkey</code>. Before osapi-io/osapi#2171, the agent had an Ed25519 key in
+<code>agent.key</code> and a P-256 key in <code>agent.ekey</code>, and the controller had an Ed25519
+key in <code>controller.key</code>. Each key, signature and sealed value now starts with
+the ID of its suite, and a reader refuses a record with no suite ID. Thus the
+upgrade is one switch:</p>
+<ol>
+<li class="">Let the job queue empty. A job from before does not verify, and its sealed
+values do not open.</li>
+<li class="">Upgrade the controller and the agents. Each process makes its new keys in
+<code>{prefix}.skey</code> and <code>agent.kkey</code>, and removes its old key files. NATS takes
+the new <code>controller.pub</code> as it takes the first key.</li>
+<li class="">Admit each agent again, as below. The agent gets the new key of the
+controller with its admission.</li>
+</ol>
+<p>The fingerprint of an upgraded agent changes. Its admitted record holds the old
+key, and the controller cannot seal a secret to that key. Thus a job with a
+secret for that agent fails at the controller with <code>seal the job key</code>. Admit the
+agent again with its new key:</p>
 <ol>
 <li class="">On the machine, delete <code>enrolled-controller.pub</code> in <code>agent.pki.key_dir</code>, and
 restart the agent. It sends a new enrollment request with the two keys. An
@@ -211,9 +226,9 @@ not use this in production.</p>
 <p><a class="" href="/osapi/sidebar/operate/join">4. Join hosts</a> has the commands that admit, reject, revoke
 and delete a host, and that make a join token.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="job-signing">Job signing<a href="#job-signing" class="hash-link" aria-label="Direct link to Job signing" title="Direct link to Job signing" translate="no">​</a></h2>
-<p>The controller signs each job payload with its Ed25519 private key before it
+<p>The controller signs each job payload with its private signing key before it
 stores the job in the KV bucket. The payload is in a <code>SignedEnvelope</code>:</p>
-<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-json codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;payload&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;&lt;raw job JSON&gt;&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;signature&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;&lt;Ed25519 signature bytes&gt;&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;fingerprint&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;sha256:a1b2c3...&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><br></div></code></pre></div></div>
+<div class="language-json codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-json codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token punctuation" style="color:#8a8a8a">{</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;payload&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;&lt;raw job JSON&gt;&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;signature&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;&lt;the suite ID, the Ed25519 signature, the ML-DSA-65 signature&gt;&quot;</span><span class="token punctuation" style="color:#8a8a8a">,</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain">  </span><span class="token property" style="color:#00d5ff">&quot;fingerprint&quot;</span><span class="token operator" style="color:#8a8a8a">:</span><span class="token plain"> </span><span class="token string" style="color:#ffd100">&quot;sha256:a1b2c3...&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#e2e8f0"><span class="token plain"></span><span class="token punctuation" style="color:#8a8a8a">}</span><br></div></code></pre></div></div>
 <p>Agents also sign their job responses with their own key pair before they write
 them to the KV bucket. They use the same envelope.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="verification-and-failures">Verification and failures<a href="#verification-and-failures" class="hash-link" aria-label="Direct link to Verification and failures" title="Direct link to Verification and failures" translate="no">​</a></h3>
@@ -441,7 +456,7 @@ Thus a rotation whose reply did not arrive completes when you run it again. A
 replay of an old request cannot move the admission back, because the old key no
 longer matches the admission.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-controllers-key">The controller&#x27;s key<a href="#the-controllers-key" class="hash-link" aria-label="Direct link to The controller&#x27;s key" title="Direct link to The controller&#x27;s key" translate="no">​</a></h3>
-<p>The controller&#x27;s Ed25519 key signs each job, and each admitted agent verifies
+<p>The controller&#x27;s signing key signs each job, and each admitted agent verifies
 the job with it. The controller rotates this key with no new admission of the
 agents. The state bucket holds a record of the rotation at the key
 <code>pki.controller</code>. The <code>agent-follow</code> loop of each agent reads the record each 10
@@ -569,13 +584,11 @@ prints on it. Set <code>controller.pki.auto_admit</code> only on a test fleet.</
 <p>The agent and the controller have different key directories by default,
 <code>/var/lib/osapi/agent/pki</code> and <code>/var/lib/osapi/controller/pki</code>. An operator can
 set one directory for both. The controller keeps its own key pair as
-<code>controller.key</code> and <code>controller.pub</code>. The agent keeps the key that the
+<code>controller.skey</code> and <code>controller.pub</code>. The agent keeps the key that the
 controller sent it as <code>enrolled-controller.pub</code>. Thus an agent that shares the
 directory of the controller does not take the controller&#x27;s own <code>controller.pub</code>
 as proof that it was admitted. Before osapi-io/osapi#1398 the agent used
-<code>controller.pub</code>, so it skipped enrollment on that host and no job ran. An agent
-admitted before then still reads its <code>controller.pub</code>, but only when no
-<code>controller.key</code> is beside it.</p>
+<code>controller.pub</code>, so it skipped enrollment on that host and no job ran.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="configuration">Configuration<a href="#configuration" class="hash-link" aria-label="Direct link to Configuration" title="Direct link to Configuration" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="agent-pki">Agent PKI<a href="#agent-pki" class="hash-link" aria-label="Direct link to Agent PKI" title="Direct link to Agent PKI" translate="no">​</a></h3>
 
