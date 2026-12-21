@@ -280,6 +280,11 @@ type JobClient interface {
 		machineID string,
 		hostname string,
 	) ([]job.TimelineEvent, error)
+	TimelineEvents(
+		ctx context.Context,
+		before int64,
+		fn func(job.TimelineEvent) bool,
+	) error
 
 	// Agent last seen, for admission: an admitted agent that is offline
 	// keeps when it last reported, which its registry entry does not.

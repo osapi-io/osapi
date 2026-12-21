@@ -1587,6 +1587,24 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "category",
+          label: "Event",
+          key: "fleet-event",
+          link: {
+            type: "doc",
+            id: "gen/api/event-api-event",
+          },
+          items: [
+            {
+              type: "doc",
+              id: "gen/api/get-events",
+              label: "List the events of the fleet",
+              className: "api-method get",
+              key: "fleet-event-api-event-gen-api-get-events",
+            },
+          ],
+        },
+        {
+          type: "category",
           label: "Health",
           key: "fleet-health",
           link: {

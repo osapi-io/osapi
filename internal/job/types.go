@@ -220,6 +220,9 @@ type TimelineEvent struct {
 	Hostname  string    `json:"hostname"`
 	Message   string    `json:"message"`
 	Error     string    `json:"error,omitempty"`
+	// MachineID is the machine ID of the key of the event, which
+	// SanitizeHostname made: a reader of each timeline sets it.
+	MachineID string `json:"-"`
 }
 
 // QueueStats represents statistics about the job queue.

@@ -288,6 +288,12 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "entries=1",
 		},
 		{
+			name:  "when event.list counts the events it says so",
+			span:  "event.list",
+			attrs: map[string]string{"osapi.event.kind": "agent", "osapi.event.count": "12"},
+			want:  "events=12",
+		},
+		{
 			name:  "when admission.admit has a machine ID it shows it",
 			span:  "admission.admit",
 			attrs: map[string]string{"osapi.agent.machine_id": "m-1"},

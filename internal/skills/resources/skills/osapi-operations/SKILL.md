@@ -50,5 +50,5 @@ skill.
 | Is it healthy, why a host is missing, a stuck job    | [references/health.md](references/health.md)             |
 | Joining a host, its service, removing a host         | [references/join.md](references/join.md)                 |
 | Setting up NATS, the controller, a config            | [references/setup.md](references/setup.md)               |
-| The agents, the audit log, files, secrets, traces    | [references/fleet.md](references/fleet.md)               |
+| Agents, events, jobs, audit, files, secrets, traces  | [references/fleet.md](references/fleet.md)               |
 | Connecting an MCP client to the controller           | [references/mcp.md](references/mcp.md)                   |

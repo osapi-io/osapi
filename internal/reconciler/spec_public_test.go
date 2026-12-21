@@ -46,6 +46,7 @@ var notDSL = map[string]bool{
 	"Start:Manager":        true,
 	"List:Manager":         true,
 	"Get:Manager":          true,
+	"Results:Manager":      true,
 	"Pause:Manager":        true,
 	"Run:Manager":          true,
 	"Wake:Manager":         true,

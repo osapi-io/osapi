@@ -377,6 +377,42 @@ func (s *SpanPublicTestSuite) TestEndCollectSpan() {
 	}
 }
 
+func (s *SpanPublicTestSuite) TestTimelineEvents() {
+	tests := []struct {
+		name         string
+		validateFunc func()
+	}{
+		{
+			name: "when the timelines of each agent are read, agent.timeline has no machine ID",
+			validateFunc: func() {
+				jobs, err := newTrusted(s.nats, &client.Options{
+					Timeout:     time.Second,
+					JobsBucket:  "jobs",
+					StreamName:  "JOBS",
+					StateBucket: "state",
+				})
+				s.Require().NoError(err)
+				s.nats.EXPECT().KVKeys(gomock.Any(), "state", "timeline.>").Return(nil, nil)
+
+				ctx, request := otel.Tracer("test").Start(context.Background(), "request")
+
+				s.Require().NoError(jobs.TimelineEvents(ctx, 0,
+					func(job.TimelineEvent) bool { return true }))
+				request.End()
+
+				span := s.spans()["agent.timeline"]
+				s.Require().NotNil(span)
+				s.Empty(attrMap(span))
+				s.Equal(codes.Unset, span.Status().Code)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, tc.validateFunc)
+	}
+}
+
 // under reports whether the span id is top or under it, such as a call
 // inside agent.list inside agent.get, from the parents of the ended spans.
 func (s *SpanPublicTestSuite) under(

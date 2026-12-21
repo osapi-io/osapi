@@ -2019,6 +2019,15 @@ Use: A field that takes one of these values: types.ContentType with
 validate:"enum". A closed set that pkg/sdk/types does not have is a named type
 with Values and Valid in the package's types.go; validate refuses oneof.
 
+### `types.EventKind`
+
+EventKind is the record of an event of the fleet. It is one of Values. Values:
+agent, job, reconciler, system.
+
+Use: A field that takes one of these values: types.EventKind with
+validate:"enum". A closed set that pkg/sdk/types does not have is a named type
+with Values and Valid in the package's types.go; validate refuses oneof.
+
 ### `types.FIPSMode`
 
 FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it

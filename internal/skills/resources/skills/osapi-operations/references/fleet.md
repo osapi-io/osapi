@@ -26,6 +26,26 @@ osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```
 
+## The events
+
+`event list` is what happened on the fleet, newest first. It reads four records
+that osapi keeps: `agent`, the timeline of each agent, such as a drain or a
+join; `job`, the failed jobs; `reconciler`, the keys whose last outcome is
+`error` or `ended`; and `system`, the changes of the audit log that no request
+made. Each kind needs the read permission of its record (`agent:read`,
+`job:read`, `reconciler:read`, `audit:read`), and the list leaves out a kind
+that the token cannot read. Each event stays as long as its record keeps it: a
+failed job leaves after the TTL of the job store.
+
+```sh
+osapi client event list --json                         # each page is one JSON document: items and next
+osapi client event list --kind agent --host web-01 --json
+osapi client event list --kind job --limit 20 --json
+```
+
+[`osapi client event list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/event/list)
+has each flag.
+
 ## The jobs
 
 `job list` shows the jobs, newest first. The poll of the UI is a read on each
