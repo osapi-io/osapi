@@ -471,6 +471,80 @@ func (s *TracePublicTestSuite) TestSpanOn() {
 	s.Equal("jaeger", on["other"], "a service that is not osapi's keeps its name")
 }
 
+// TestSpanStatus: the status of a span is what its work came to. An HTTP
+// span's comes from its code, also when the error is only on its child.
+func (s *TracePublicTestSuite) TestSpanStatus() {
+	tests := []struct {
+		name  string
+		span  telemetry.TraceSpan
+		wants string
+	}{
+		{
+			name: "when a request answered 200 is ok",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "200",
+			}},
+			wants: "ok",
+		},
+		{
+			name: "when a request answered 404 is the code and its words",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "404",
+			}},
+			wants: "404 not found",
+		},
+		{
+			name: "when a client span of a 403 failed is the code and its words",
+			span: telemetry.TraceSpan{Status: "error", Attributes: map[string]string{
+				"http.response.status_code": "403",
+			}},
+			wants: "403 forbidden",
+		},
+		{
+			name: "when a request answered a code with no words is the code",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "499",
+			}},
+			wants: "499",
+		},
+		{
+			name: "when a request answered 503 is an error",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"http.response.status_code": "503",
+			}},
+			wants: "error",
+		},
+		{
+			name: "when a job.process has the job's status is that status",
+			span: telemetry.TraceSpan{Name: "job.process", Attributes: map[string]string{
+				"job.status": "completed",
+			}},
+			wants: "completed",
+		},
+		{
+			name: "when a behavior write changed nothing is unchanged",
+			span: telemetry.TraceSpan{Attributes: map[string]string{
+				"osapi.behavior.changed": "false",
+			}},
+			wants: "unchanged",
+		},
+		{
+			name:  "when a span failed is an error",
+			span:  telemetry.TraceSpan{Status: "error", Attributes: map[string]string{}},
+			wants: "error",
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.span.SpanID = "a"
+			rows := telemetry.ExportRows([]telemetry.TraceSpan{tc.span}, true)
+
+			s.Equal(tc.wants, rows[0][3])
+		})
+	}
+}
+
 func (s *TracePublicTestSuite) TestKeyMeanings() {
 	details := map[string]string{}
 	for _, r := range telemetry.ExportRows(natsTrace(), true) {
