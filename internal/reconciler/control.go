@@ -214,6 +214,7 @@ func (m *Manager) List(
 		}
 		out = append(out, st)
 	}
+	span.SetAttributes(attribute.Int("osapi.reconciler.count", len(out)))
 
 	return out, nil
 }

@@ -125,7 +125,7 @@ func ScopeMiddleware(
 				}
 
 				response, err := handler(ctx, request)
-				respspan.Handled(ctx)
+				respspan.Handled(ctx, response)
 
 				return response, err
 			}

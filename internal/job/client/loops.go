@@ -28,6 +28,7 @@ import (
 	"strings"
 
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
@@ -44,6 +45,13 @@ func (c *Client) ListLoops(
 ) ([]job.ProcessLoops, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "loop.list")
 	out, err := c.listLoops(ctx)
+	if err == nil {
+		loops := 0
+		for _, p := range out {
+			loops += len(p.Loops)
+		}
+		span.SetAttributes(attribute.Int("osapi.loop.count", loops))
+	}
 
 	return out, opspan.End(span, err)
 }

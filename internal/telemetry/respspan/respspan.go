@@ -29,6 +29,8 @@
 package respspan
 
 import (
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -46,30 +48,72 @@ const (
 	SpanWrite = "response.write"
 )
 
-// AttrBodySize is the size of the body that the controller wrote, in bytes.
-const AttrBodySize = attribute.Key("http.response.body.size")
+// The attributes of the spans after a handler has its answer.
+const (
+	// AttrBodySize is the size of the body that the controller wrote, in
+	// bytes.
+	AttrBodySize = attribute.Key("http.response.body.size")
+	// AttrItems is the number of items that the encode wrote: the length of
+	// a list, or of the items or the results of an answer, or 1 for one
+	// object.
+	AttrItems = attribute.Key("osapi.response.items")
+	// AttrContentType is the Content-Type of the answer.
+	AttrContentType = attribute.Key("http.response.header.content-type")
+)
 
+// handledKey is the key of the mark of Handled. The count of items has the
+// key AttrItems.
 const handledKey = "osapi.response.handled"
 
-// Handled marks the time that the handler of c has its answer. What the
+// Handled marks the time that the handler of c has its answer, out. What the
 // controller does after it, until the last write, is the encode and the
-// write of the response. ScopeMiddleware calls it for each strict handler;
-// a handler that encodes itself calls it before c.JSON. The first mark wins:
-// a handler that writes its own answer inside ScopeMiddleware has marked
-// already, and the mark after its write would end the span before it starts.
+// write of the response. ScopeMiddleware calls it for each strict handler,
+// with the strict response; a handler that encodes itself calls it with its
+// answer before c.JSON. The first mark wins: a handler that writes its own
+// answer inside ScopeMiddleware has marked already, and the mark after its
+// write would end the span before it starts.
 func Handled(
 	c *echo.Context,
+	out any,
 ) {
 	if _, marked := c.Get(handledKey).(time.Time); marked {
 		return
 	}
 	c.Set(handledKey, time.Now())
+	if out != nil {
+		c.Set(string(AttrItems), items(out))
+	}
+}
+
+// items is the number of items that out encodes: the length of a list, or
+// of the items or the results of an answer, as each list of osapi names
+// them, or 1 for one object.
+func items(
+	out any,
+) int {
+	v := reflect.Indirect(reflect.ValueOf(out))
+	switch v.Kind() {
+	case reflect.Invalid:
+		return 0
+	case reflect.Slice, reflect.Array:
+		return v.Len()
+	case reflect.Struct:
+		for i := range v.NumField() {
+			name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+			if (name == "items" || name == "results") && v.Field(i).Kind() == reflect.Slice {
+				return v.Field(i).Len()
+			}
+		}
+	}
+
+	return 1
 }
 
 // Middleware opens the response.encode and response.write spans of a
 // request under the span of the request: response.encode from the time
-// Handled marks to the status line, and response.write from there to the last
-// write of the body, with its size. A request without a span, without the
+// Handled marks to the status line, with the number of items and the
+// Content-Type, and response.write from there to the last write of the
+// body, with its size. A request without a span, without the
 // mark, or without a body gets neither, and no span ends before it starts.
 // It goes after the middleware that opens the request span.
 func Middleware(
@@ -93,7 +137,14 @@ func Middleware(
 		}
 
 		tracer := otel.Tracer("osapi-controller")
-		_, encode := tracer.Start(ctx, SpanEncode, trace.WithTimestamp(start))
+		_, encode := tracer.Start(ctx, SpanEncode,
+			trace.WithTimestamp(start),
+			trace.WithAttributes(AttrContentType.StringSlice(
+				resp.Header().Values(echo.HeaderContentType))),
+		)
+		if n, ok := c.Get(string(AttrItems)).(int); ok {
+			encode.SetAttributes(AttrItems.Int(n))
+		}
 		encode.End(trace.WithTimestamp(header))
 		_, write := tracer.Start(ctx, SpanWrite,
 			trace.WithTimestamp(header),

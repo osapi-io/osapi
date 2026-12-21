@@ -55,24 +55,82 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 		plain    bool
 		handler  func(c *echo.Context) error
 		wantSpan bool
+		// wantItems is the text of the items of response.encode, or empty
+		// when it has none.
+		wantItems string
 	}{
 		{
 			name:   "when the handler marks its answer and writes a body there is a span",
 			parent: true,
 			handler: func(c *echo.Context) error {
-				respspan.Handled(c)
+				out := map[string]string{"key": "value"}
+				respspan.Handled(c, out)
 
-				return c.JSON(http.StatusOK, map[string]string{"key": "value"})
+				return c.JSON(http.StatusOK, out)
 			},
-			wantSpan: true,
+			wantSpan:  true,
+			wantItems: "1",
+		},
+		{
+			name:   "when the answer has items the encode counts them",
+			parent: true,
+			handler: func(c *echo.Context) error {
+				out := struct {
+					Total int      `json:"total_items"`
+					Items []string `json:"items"`
+				}{Total: 2, Items: []string{"a", "b"}}
+				respspan.Handled(c, &out)
+
+				return c.JSON(http.StatusOK, out)
+			},
+			wantSpan:  true,
+			wantItems: "2",
+		},
+		{
+			name:   "when the answer has results the encode counts them",
+			parent: true,
+			handler: func(c *echo.Context) error {
+				out := struct {
+					Results []int `json:"results,omitempty"`
+				}{Results: []int{1, 2, 3, 4, 5, 6}}
+				respspan.Handled(c, out)
+
+				return c.JSON(http.StatusOK, out)
+			},
+			wantSpan:  true,
+			wantItems: "6",
+		},
+		{
+			name:   "when the answer is a list the encode counts it",
+			parent: true,
+			handler: func(c *echo.Context) error {
+				out := []string{"a", "b", "c"}
+				respspan.Handled(c, out)
+
+				return c.JSON(http.StatusOK, out)
+			},
+			wantSpan:  true,
+			wantItems: "3",
+		},
+		{
+			name:   "when the answer is a nil pointer the encode counts none",
+			parent: true,
+			handler: func(c *echo.Context) error {
+				var out *struct{}
+				respspan.Handled(c, out)
+
+				return c.JSON(http.StatusOK, out)
+			},
+			wantSpan:  true,
+			wantItems: "0",
 		},
 		{
 			name:   "when a handler marks, writes, then is marked again the first mark wins",
 			parent: true,
 			handler: func(c *echo.Context) error {
-				respspan.Handled(c)
+				respspan.Handled(c, nil)
 				err := c.JSON(http.StatusOK, map[string]string{"key": "value"})
-				respspan.Handled(c)
+				respspan.Handled(c, []string{"a", "b"})
 
 				return err
 			},
@@ -84,7 +142,7 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 			handler: func(c *echo.Context) error {
 				err := c.JSON(http.StatusOK, map[string]string{"key": "value"})
 				time.Sleep(time.Millisecond)
-				respspan.Handled(c)
+				respspan.Handled(c, nil)
 
 				return err
 			},
@@ -100,7 +158,7 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 			name:   "when the response has no body there is none",
 			parent: true,
 			handler: func(c *echo.Context) error {
-				respspan.Handled(c)
+				respspan.Handled(c, nil)
 
 				return c.NoContent(http.StatusNoContent)
 			},
@@ -108,7 +166,7 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 		{
 			name: "when the request has no span there is none",
 			handler: func(c *echo.Context) error {
-				respspan.Handled(c)
+				respspan.Handled(c, nil)
 
 				return c.JSON(http.StatusOK, map[string]string{"key": "value"})
 			},
@@ -118,7 +176,7 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 			parent: true,
 			plain:  true,
 			handler: func(c *echo.Context) error {
-				respspan.Handled(c)
+				respspan.Handled(c, nil)
 				_, err := c.Response().Write([]byte("{}"))
 
 				return err
@@ -171,6 +229,12 @@ func (s *RespspanPublicTestSuite) TestMiddleware() {
 				}
 			}
 			s.Equal(int64(len(rec.Body.Bytes())), size, "the size is the body written")
+			attrs := map[string]string{}
+			for _, kv := range encode.Attributes() {
+				attrs[string(kv.Key)] = kv.Value.String()
+			}
+			s.Equal(`["application/json"]`, attrs[string(respspan.AttrContentType)])
+			s.Equal(tc.wantItems, attrs[string(respspan.AttrItems)])
 		})
 	}
 }
