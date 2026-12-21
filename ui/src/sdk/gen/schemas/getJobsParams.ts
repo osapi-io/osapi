@@ -9,6 +9,8 @@ import type { JobStatus } from './jobStatus';
 export type GetJobsParams = {
   /** Filter jobs by status. */
   status?: JobStatus;
+  /** Only the jobs that change a host: the jobs on the modify queue. */
+  writes?: boolean;
   /**
    * Maximum number of jobs per page (1-100).
    * @minimum 1

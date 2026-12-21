@@ -23,6 +23,10 @@ export interface JobDetailResponse {
   error?: string;
   /** Agent hostname that processed the job. */
   hostname?: string;
+  /** The hosts that finished the job: each host whose state is final, such as completed, failed, skipped, not found or refused. */
+  hosts_done?: number;
+  /** The hosts that the job expects: the agents that a broadcast or a label target expected when the job was stored, 1 for one host or _any, or the hosts that answered a broadcast with no expected. */
+  hosts_expected?: number;
   /** Unique identifier of the job. */
   id?: string;
   /** What the job asked for, with each secret masked. */

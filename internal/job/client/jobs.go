@@ -55,6 +55,7 @@ const (
 	keySubject   = "subject"
 	keyTarget    = "target"
 	keyOperation = "operation"
+	keyExpected  = "expected"
 	keyData      = "data"
 	apiHost      = "_api"
 )
@@ -112,6 +113,10 @@ func (c *Client) CreateJob(
 				keyTimestamp: createdTime,
 			},
 		},
+	}
+	// A retry of a broadcast or a label target expects the agents of now.
+	if job.IsBroadcastTarget(targetHostname) {
+		c.expect(ctx, jobWithStatus, targetHostname)
 	}
 
 	jobWithStatusJSON, err := json.Marshal(jobWithStatus)
@@ -184,6 +189,32 @@ func (c *Client) CreateJob(
 		Revision:  revision,
 		Timestamp: createdTime,
 	}, nil
+}
+
+// expect lists the agents that a job to target expects, and gives their
+// hostnames. For a broadcast or a label target, it also adds them to data,
+// the definition of the job, as expected. When the agents do not list, data
+// has no expected, and the log says so.
+func (c *Client) expect(
+	ctx context.Context,
+	data map[string]interface{},
+	target string,
+) []string {
+	agents, err := c.ListAgents(ctx)
+	if err != nil {
+		c.logger.WarnContext(
+			ctx, "failed to list the agents that a job expects",
+			slog.String("error", err.Error()),
+		)
+
+		return nil
+	}
+	hosts := job.ExpectedAgentHostnames(agents, target)
+	if job.IsBroadcastTarget(target) {
+		data[keyExpected] = hosts
+	}
+
+	return hosts
 }
 
 // jobKeys is each key of the jobs bucket. It lists them one read at a time.
@@ -307,6 +338,7 @@ func (c *Client) jobStatus(
 	if operation, ok := jobData[keyOperation].(map[string]interface{}); ok {
 		queuedJob.Operation = operation
 	}
+	countHosts(queuedJob, jobData)
 
 	// Populate Result and Changed from responses.
 	switch len(responses) {
@@ -339,12 +371,14 @@ func (c *Client) jobStatus(
 // Pass 2 fetches full details for the paginated page only.
 // Jobs are returned newest-first (reverse insertion order).
 //
-// A non-nil keep drops each job whose target it rejects before the jobs are
-// counted and paged, so the totals count only the jobs that keep accepts. It
-// costs a read of each job, which a nil keep does not.
+// writes drops each job that is not on the modify queue, and a non-nil keep
+// drops each job whose target it rejects, before the jobs are counted and
+// paged. Thus the totals count only the jobs that are left. Each costs a
+// read of each job, which a list with neither does not.
 func (c *Client) listJobs(
 	ctx context.Context,
 	statusFilter types.JobStatus,
+	writes bool,
 	limit int,
 	offset int,
 	keep func(target string) bool,
@@ -370,8 +404,8 @@ func (c *Client) listJobs(
 
 	// Pass 1: Light. Key names only, no kv.Get()
 	orderedJobIDs, jobStatuses := computeStatusFromKeyNames(allKeys)
-	if keep != nil {
-		orderedJobIDs = c.keepJobs(ctx, orderedJobIDs, keep)
+	if writes || keep != nil {
+		orderedJobIDs = c.keepJobs(ctx, orderedJobIDs, writes, keep)
 	}
 
 	// Compute status counts from key-name-derived statuses (free: no extra reads)
@@ -449,11 +483,13 @@ func (c *Client) listJobs(
 	}, nil
 }
 
-// keepJobs is the IDs of ids whose job has a target that keep accepts, in
-// the same order. A job that cannot be read is dropped.
+// keepJobs is the IDs of ids whose job is on the modify queue, when writes
+// is true, and has a target that a non-nil keep accepts, in the same order.
+// A job that cannot be read is dropped.
 func (c *Client) keepJobs(
 	ctx context.Context,
 	ids []string,
+	writes bool,
 	keep func(target string) bool,
 ) []string {
 	kept := make([]string, 0, len(ids))
@@ -466,7 +502,14 @@ func (c *Client) keepJobs(
 		if err != nil {
 			continue
 		}
-		if keep(getStringField(jobData, keyTarget)) {
+		if writes {
+			// A job on no queue is not a write.
+			if queue, err := queueOf(getStringField(jobData, keySubject)); err != nil ||
+				queue != types.JobTypeModify {
+				continue
+			}
+		}
+		if keep == nil || keep(getStringField(jobData, keyTarget)) {
 			kept = append(kept, id)
 		}
 	}
@@ -511,6 +554,7 @@ func (c *Client) getJobStatusFromKeys(
 	if operation, ok := jobData[keyOperation].(map[string]interface{}); ok {
 		queuedJob.Operation = operation
 	}
+	countHosts(queuedJob, jobData)
 
 	if len(responses) == 1 {
 		for _, resp := range responses {
@@ -520,6 +564,31 @@ func (c *Client) getJobStatusFromKeys(
 	}
 
 	return queuedJob, nil
+}
+
+// countHosts sets the hosts that qj expects and the hosts that are done,
+// from data, its definition, and its agent states. A target of one host or
+// _any expects one host, and a broadcast with no expected expects the hosts
+// that have a state. A host is done at a final status: rank 4, failed, or
+// more. A host that the controller stopped waiting for is not done.
+func countHosts(
+	qj *job.QueuedJob,
+	data map[string]interface{},
+) {
+	for _, st := range qj.AgentStates {
+		if job.StatusPriority[st.Status] >= job.StatusPriority[types.AgentJobStatusFailed] {
+			qj.HostsDone++
+		}
+	}
+	expected, _ := data[keyExpected].([]interface{})
+	switch {
+	case !job.IsBroadcastTarget(qj.Target):
+		qj.HostsExpected = 1
+	case len(expected) > 0:
+		qj.HostsExpected = len(expected)
+	default:
+		qj.HostsExpected = len(qj.AgentStates)
+	}
 }
 
 // getStringField safely extracts a string field from a map.
@@ -1137,19 +1206,22 @@ func (c *Client) GetJobStatus(
 }
 
 // ListJobs returns a page of jobs, in a job.list span that records how many
-// jobs the page has. A non-nil keep drops each job whose target it rejects
-// before the jobs are counted and paged.
+// jobs the page has. writes drops each job that is not on the modify queue,
+// and a non-nil keep drops each job whose target it rejects, before the jobs
+// are counted and paged.
 func (c *Client) ListJobs(
 	ctx context.Context,
 	statusFilter types.JobStatus,
+	writes bool,
 	limit int,
 	offset int,
 	keep func(target string) bool,
 ) (*ListJobsResult, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "job.list",
 		attribute.String("job.status_filter", string(statusFilter)),
+		attribute.Bool("job.writes", writes),
 	)
-	result, err := c.listJobs(ctx, statusFilter, limit, offset, keep)
+	result, err := c.listJobs(ctx, statusFilter, writes, limit, offset, keep)
 	if err == nil {
 		span.SetAttributes(attribute.Int("job.count", len(result.Jobs)))
 	}

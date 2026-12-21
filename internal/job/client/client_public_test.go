@@ -786,6 +786,8 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 
 	host1Resp := `{"status":"completed","hostname":"server1"}`
 	host2FailResp := `{"status":"failed","error":"provider error","hostname":"server2"}`
+	// stored is the definition of the job that a case keeps.
+	var stored []byte
 
 	tests := []struct {
 		name      string
@@ -823,6 +825,34 @@ func (s *ClientPublicTestSuite) TestQueryBroadcast() {
 				return c
 			},
 			expectedErr: "wait for broadcast responses: context canceled",
+		},
+		{
+			name: "when the registry has two agents, the definition expects them",
+			setupMocks: func() *client.Client {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, []string{"server1", "server2"})
+				c := s.newClientWithRegistry()
+				setupPublishAndCollectMocks(
+					s.mockCtrl,
+					s.mockNATSClient,
+					s.mockNATSClient,
+					subject,
+					&publishAndCollectMockOpts{
+						responseEntries: []string{host1Resp, host2FailResp},
+						stored:          &stored,
+					},
+				)
+
+				return c
+			},
+			validateFunc: func(_ string, _ map[string]*job.Response) {
+				var envelope job.SignedEnvelope
+				s.Require().NoError(json.Unmarshal(stored, &envelope))
+				var record struct {
+					Expected []string `json:"expected"`
+				}
+				s.Require().NoError(json.Unmarshal(envelope.Payload, &record))
+				s.Equal([]string{"server1", "server2"}, record.Expected)
+			},
 		},
 		{
 			name:      "when succeeds with meter provider",
@@ -1553,6 +1583,9 @@ func (s *ClientPublicTestSuite) TestPublish() {
 		putErr      error
 		publishErr  error
 		expectedErr string
+		// registry, when set, are the hostnames of the registry.
+		registry     []string
+		wantExpected []string
 	}{
 		{
 			name:        "when the data does not marshal, nothing is sent",
@@ -1574,6 +1607,14 @@ func (s *ClientPublicTestSuite) TestPublish() {
 			subject: "jobs.query._all",
 		},
 		{
+			name:         "when a write to _all is sent, its definition has the agents that it expects",
+			jobType:      types.JobTypeModify,
+			target:       "_all",
+			subject:      "jobs.modify._all",
+			registry:     []string{"server1", "server2"},
+			wantExpected: []string{"server1", "server2"},
+		},
+		{
 			name:        "when the job cannot be stored, it is an error",
 			jobType:     types.JobTypeModify,
 			target:      "m-server1",
@@ -1592,18 +1633,32 @@ func (s *ClientPublicTestSuite) TestPublish() {
 
 	for _, tt := range tests {
 		s.Run(tt.name, func() {
+			var record struct {
+				Expected []string `json:"expected"`
+			}
 			if tt.data == nil {
 				s.mockNATSClient.EXPECT().
 					KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-					Return(uint64(1), tt.putErr)
+					DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+						var envelope job.SignedEnvelope
+						s.Require().NoError(json.Unmarshal(data, &envelope))
+						s.Require().NoError(json.Unmarshal(envelope.Payload, &record))
+
+						return uint64(1), tt.putErr
+					})
 			}
 			if tt.data == nil && tt.putErr == nil {
 				s.mockNATSClient.EXPECT().
 					Publish(gomock.Any(), tt.subject, gomock.Any()).
 					Return(tt.publishErr)
 			}
+			jobs := s.jobsClient
+			if tt.registry != nil {
+				setupRegistryKV(s.mockCtrl, s.mockNATSClient, tt.registry)
+				jobs = s.newClientWithRegistry()
+			}
 
-			jobID, err := s.jobsClient.Publish(
+			jobID, err := jobs.Publish(
 				s.ctx,
 				tt.jobType,
 				tt.target,
@@ -1620,6 +1675,7 @@ func (s *ClientPublicTestSuite) TestPublish() {
 			}
 			s.Require().NoError(err)
 			s.NotEmpty(jobID)
+			s.Equal(tt.wantExpected, record.Expected)
 		})
 	}
 }
@@ -2160,6 +2216,8 @@ type publishAndCollectMockOpts struct {
 	errorMode publishAndWaitErrorMode
 	// closeWatch ends the watch after the response entries.
 	closeWatch bool
+	// stored, when set, keeps the definition of the job.
+	stored *[]byte
 }
 
 // setupPublishAndCollectMocks configures mocks for the publishAndCollect flow.
@@ -2180,7 +2238,13 @@ func setupPublishAndCollectMocks(
 	// kv.Put succeeds
 	mockKV.EXPECT().
 		KVPut(gomock.Any(), "jobs", gomock.Any(), gomock.Any()).
-		Return(uint64(1), nil)
+		DoAndReturn(func(_ context.Context, _, _ string, data []byte) (uint64, error) {
+			if opts.stored != nil {
+				*opts.stored = data
+			}
+
+			return uint64(1), nil
+		})
 
 	if opts.mockError != nil && opts.errorMode == errorOnPublish {
 		mockNATSClient.EXPECT().

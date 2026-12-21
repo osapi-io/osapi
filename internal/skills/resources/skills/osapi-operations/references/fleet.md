@@ -26,6 +26,21 @@ osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```
 
+## The jobs
+
+`job list` shows the jobs, newest first. The poll of the UI is a read on each
+host, so the reads fill the list. `--writes` lists only the jobs that change a
+host. `hosts_done` of `hosts_expected` is how far a job got, such as 2 of 3. A
+host that timed out is not done.
+
+```sh
+osapi client job list --writes --json           # the changes only; the columns DONE and EXPECTED
+osapi client job list --status failed --json
+```
+
+[`osapi client job list`](https://osapi-io.github.io/osapi/sidebar/usage/cli/client/job/list)
+has each flag.
+
 ## The reconcilers
 
 A reconciler is a background loop of osapi that makes the observed state equal

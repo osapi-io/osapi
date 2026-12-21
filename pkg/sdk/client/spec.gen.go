@@ -669,7 +669,7 @@ func Services() []ServiceSpec {
 		Doc:  "Operations related to the job queue.",
 		Methods: []MethodSpec{{
 			Doc:        "List jobs",
-			Examples:   2,
+			Examples:   3,
 			HTTP:       "GET /api/job",
 			Name:       "List",
 			Permission: "job:read",

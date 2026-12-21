@@ -23,6 +23,10 @@ type JobListParams struct {
 	// leaves it out.
 	Status types.JobStatus
 
+	// Writes is the writes of the query: only the jobs that change a host: the
+	// jobs on the modify queue. The zero value leaves it out.
+	Writes bool
+
 	// Limit is the limit of the query: maximum number of jobs per page (1-100).
 	// The zero value leaves it out.
 	Limit int
@@ -34,11 +38,13 @@ type JobListParams struct {
 
 // List is the operation GetJobs: list jobs.
 //
-// Retrieve jobs, optionally filtered by status. A token with a target scope
-// gets only the jobs whose target is in its scope, and the counts include only
-// those jobs. The arguments of command exec, the command line of command shell
-// and the command of docker exec and docker create are only their length and
-// their SHA-256.
+// Retrieve jobs, optionally filtered by status. writes=true lists only the
+// jobs that change a host, the jobs on the modify queue. A token with a target
+// scope gets only the jobs whose target is in its scope. The counts include
+// only the jobs that the list keeps. Each item has the hosts that the job
+// expects and the hosts that are done, such as 2 of 3. The arguments of
+// command exec, the command line of command shell and the command of docker
+// exec and docker create are only their length and their SHA-256.
 //
 // It sends GET /api/job, and needs the permission job:read.
 func (s *JobService) List(
@@ -48,6 +54,9 @@ func (s *JobService) List(
 	q := url.Values{}
 	if params.Status != "" {
 		q.Set("status", string(params.Status))
+	}
+	if params.Writes != false {
+		q.Set("writes", strconv.FormatBool(params.Writes))
 	}
 	if params.Limit != 0 {
 		q.Set("limit", strconv.Itoa(params.Limit))

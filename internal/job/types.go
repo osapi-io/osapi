@@ -197,6 +197,11 @@ type QueuedJob struct {
 	Timeline []TimelineEvent `json:"timeline,omitempty"`
 	// Responses contains the actual response data from each agent
 	Responses map[string]Response `json:"responses,omitempty"`
+	// HostsExpected is how many hosts the job expects: the length of the
+	// expected of its definition, or 1 for one host or _any.
+	HostsExpected int `json:"hosts_expected,omitempty"`
+	// HostsDone is how many hosts of AgentStates have a final status.
+	HostsDone int `json:"hosts_done,omitempty"`
 }
 
 // AgentState represents the state of a specific agent processing a job

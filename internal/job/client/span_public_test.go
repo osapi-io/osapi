@@ -189,12 +189,13 @@ func (s *SpanPublicTestSuite) TestReads() {
 			name: "when the list reads its page records how many jobs it has",
 			span: "job.list",
 			call: func(c *client.Client, ctx context.Context) error {
-				_, err := c.ListJobs(ctx, "failed", 10, 0, nil)
+				_, err := c.ListJobs(ctx, "failed", false, 10, 0, nil)
 				return err
 			},
 			validate: func(span sdktrace.ReadOnlySpan) {
 				s.Contains(attrMap(span), "job.count=0")
 				s.Contains(attrMap(span), "job.status_filter=failed")
+				s.Contains(attrMap(span), "job.writes=false")
 				s.Equal(codes.Unset, span.Status().Code)
 			},
 		},
@@ -203,7 +204,7 @@ func (s *SpanPublicTestSuite) TestReads() {
 			span:    "job.list",
 			keysErr: errKV,
 			call: func(c *client.Client, ctx context.Context) error {
-				_, err := c.ListJobs(ctx, "", 10, 0, nil)
+				_, err := c.ListJobs(ctx, "", false, 10, 0, nil)
 				return err
 			},
 			validate: func(span sdktrace.ReadOnlySpan) {
