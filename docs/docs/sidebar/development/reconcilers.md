@@ -83,7 +83,11 @@ desired state no longer names. `internal/reconcilers/cluster` uses it.
 The framework runs each reconcile in a root span, `reconciler.reconcile`, with
 the name of the reconciler, its process and the key as attributes. An error of
 the handler marks the span failed. Thus the ctx of the handler has a span: start
-the span of an operation with `opspan.Start`, not `opspan.Root`.
+the span of an operation with `opspan.Start`, not `opspan.Root`. When the
+handler returns, the span also has the result: `osapi.reconciler.outcome`
+(`done`, `requeue`, `error` or `ended`), `osapi.reconciler.revision`, the
+revision of the desired state that the handler read, and
+`osapi.reconciler.retries`.
 
 `osapi client reconciler list|get|pause|resume|run` shows and changes the
 reconcilers that a controller runs. The `build-a-reconciler` [skill](skills.md)
