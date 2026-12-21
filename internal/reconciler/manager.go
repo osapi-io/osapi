@@ -723,7 +723,9 @@ func (r *runner) work(
 
 // reconcile runs the handler on key, puts the key in the queue again as
 // its result asks, and writes the result. It is a reconciler.reconcile
-// span of its own: a watch, a timer or a resync starts it, not a request. The
+// span of its own: a watch, a timer or a resync starts it, not a request.
+// The span has the outcome, the revision of the desired state that the
+// handler read and the retries, and the error of a failed run. The
 // handler gets a ctx that ends at the deadline of the reconciler.
 func (r *runner) reconcile(
 	ctx context.Context,
@@ -783,6 +785,11 @@ func (r *runner) reconcile(
 		q.forget(key)
 		out.Outcome = OutcomeDone
 	}
+	span.SetAttributes(
+		attribute.String("osapi.reconciler.outcome", string(out.Outcome)),
+		attribute.Int64("osapi.reconciler.revision", int64(out.Revision)),
+		attribute.Int("osapi.reconciler.retries", out.Retries),
+	)
 	if err != nil {
 		r.m.cfg.Log.Warn("a reconcile failed", slog.String("name", r.def.Name),
 			slog.String("key", key), slog.String("outcome", string(out.Outcome)),

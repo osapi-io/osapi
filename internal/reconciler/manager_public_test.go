@@ -199,6 +199,9 @@ func run(
 	if r.Key == "gone" {
 		return reconciler.Result{Forget: true}, nil
 	}
+	if r.Key == "agents.rev" {
+		return reconciler.Result{Revision: 7}, nil
+	}
 
 	return reconciler.Result{}, d.answer[r.Key]
 }
@@ -1025,7 +1028,7 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)),
 				)
 				defer otel.SetTracerProvider(previous)
-				for _, k := range []string{"agents.web-01", "agents.err"} {
+				for _, k := range []string{"agents.web-01", "agents.err", "agents.rev"} {
 					_, err := nc.KVPut(context.Background(), registryBucket, k, []byte("{}"))
 					s.Require().NoError(err)
 				}
@@ -1036,7 +1039,8 @@ func (s *ManagerPublicTestSuite) TestStart() {
 
 				s.Eventually(func() bool {
 					return reconcileSpan(recorder, "agents.web-01") != nil &&
-						reconcileSpan(recorder, "agents.err") != nil
+						reconcileSpan(recorder, "agents.err") != nil &&
+						reconcileSpan(recorder, "agents.rev") != nil
 				}, wait, 10*time.Millisecond)
 				done := reconcileSpan(recorder, "agents.web-01")
 				s.False(done.Parent().IsValid())
@@ -1049,9 +1053,21 @@ func (s *ManagerPublicTestSuite) TestStart() {
 					done.Attributes(),
 					attribute.String("osapi.reconciler.process", "controller"),
 				)
+				s.Contains(
+					done.Attributes(),
+					attribute.String("osapi.reconciler.outcome", "done"),
+				)
+				s.Contains(done.Attributes(), attribute.Int("osapi.reconciler.retries", 0))
+				read := reconcileSpan(recorder, "agents.rev")
+				s.Contains(read.Attributes(), attribute.Int64("osapi.reconciler.revision", 7))
 				failed := reconcileSpan(recorder, "agents.err")
 				s.Equal(codes.Error, failed.Status().Code)
 				s.Equal("boom", failed.Status().Description)
+				s.Contains(
+					failed.Attributes(),
+					attribute.String("osapi.reconciler.outcome", "error"),
+				)
+				s.Contains(failed.Attributes(), attribute.Int("osapi.reconciler.retries", 1))
 			},
 		},
 		{
