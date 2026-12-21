@@ -130,6 +130,7 @@ The docs also tell how to build a behavior, by hand or with an agent.
 | [nats-server]        | A Go package for running an embedded NATS server                     |
 | [osapi-justfiles]    | Shared justfiles this repository fetches its recipes from            |
 | [osapi-lab]          | A fleet of real machines that runs a checkout of osapi               |
+| [osapi-mcp]          | An MCP server with typed tools that drive the osapi lab, for agents  |
 | [osapi-orchestrator] | A Go package for orchestrating operations across OSAPI-managed hosts |
 | [specs]              | The design record for this repository, under `components/osapi/`     |
 
@@ -153,6 +154,7 @@ The [MIT] License.
 [nats-server]: https://github.com/osapi-io/nats-server
 [osapi-justfiles]: https://github.com/osapi-io/osapi-justfiles
 [osapi-lab]: https://github.com/osapi-io/osapi-lab
+[osapi-mcp]: https://github.com/osapi-io/osapi-mcp
 [osapi-orchestrator]: https://github.com/osapi-io/osapi-orchestrator
 [sdk]: https://osapi-io.github.io/osapi/sidebar/sdk
 [specs]: https://github.com/osapi-io/specs
