@@ -45,6 +45,7 @@ import (
 	_ "github.com/osapi-io/osapi/internal/controller/endpoints/all/gen"
 	auditEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/audit"
 	"github.com/osapi-io/osapi/internal/controller/endpoints/cluster"
+	"github.com/osapi-io/osapi/internal/controller/endpoints/event"
 	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	jobEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/job"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
@@ -130,6 +131,7 @@ func handlers(
 			secretDeps(d),
 			pkiDeps(d),
 			reconcilerDeps(d),
+			eventDeps(d),
 			clusterDeps(d),
 			// Each behavior's endpoint group, which the gen packages that
 			// internal/behaviors/all/gen imports register.
@@ -270,6 +272,20 @@ func secretDeps(
 	var deps secretEndpoint.Deps
 	if d.vaults != nil {
 		deps.Vaults = d.vaults
+	}
+
+	return deps
+}
+
+// eventDeps is what the event group uses: the audit log, the job client
+// and the reconciler manager. A controller with no manager gives no
+// Reconcilers, not an interface that holds a nil pointer.
+func eventDeps(
+	d handlerDeps,
+) event.Deps {
+	deps := event.Deps{Store: d.auditStore, Jobs: d.jobs}
+	if d.reconcilers != nil {
+		deps.Reconcilers = d.reconcilers
 	}
 
 	return deps

@@ -21,13 +21,19 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/job"
@@ -140,4 +146,72 @@ func (c *Client) GetAgentTimeline(
 	events, err := c.agentTimeline(ctx, machineID, hostname)
 
 	return events, opspan.End(span, err)
+}
+
+// TimelineEvents gives fn each event of the timelines of the agents, newest
+// first, until fn returns false: each event older than before, in unix
+// nanoseconds, or each event when before is 0. The key of an event has its
+// time, so it reads the value of an event only when fn can take it. Each
+// event has the machine ID of its key. It is an agent.timeline span with no
+// machine ID.
+func (c *Client) TimelineEvents(
+	ctx context.Context,
+	before int64,
+	fn func(job.TimelineEvent) bool,
+) error {
+	ctx, span := opspan.Start(ctx, tracerName, "agent.timeline")
+
+	return opspan.End(span, c.timelineEvents(ctx, before, fn))
+}
+
+// timelineEvents is TimelineEvents with no span.
+func (c *Client) timelineEvents(
+	ctx context.Context,
+	before int64,
+	fn func(job.TimelineEvent) bool,
+) error {
+	if c.stateBucket == "" {
+		return fmt.Errorf("agent state bucket not configured")
+	}
+	keys, err := c.natsClient.KVKeys(ctx, c.stateBucket, "timeline.>")
+	if err != nil {
+		return fmt.Errorf("list the timeline keys: %w", err)
+	}
+
+	type timed struct {
+		key       string
+		machineID string
+		at        int64
+	}
+	events := make([]timed, 0, len(keys))
+	for _, key := range keys {
+		// The key is timeline.<machine ID>.<event>.<unix nanoseconds>.
+		parts := strings.Split(key, ".")
+		at, err := strconv.ParseInt(parts[len(parts)-1], 10, 64)
+		if len(parts) < 4 || err != nil || before > 0 && at >= before {
+			continue
+		}
+		events = append(events, timed{key: key, machineID: parts[1], at: at})
+	}
+	slices.SortStableFunc(events, func(a, b timed) int { return cmp.Compare(b.at, a.at) })
+
+	for _, e := range events {
+		entry, err := c.natsClient.KVGet(ctx, c.stateBucket, e.key)
+		if errors.Is(err, jetstream.ErrKeyNotFound) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("read the timeline event %s: %w", e.key, err)
+		}
+		var te job.TimelineEvent
+		if err := json.Unmarshal(entry.Value(), &te); err != nil {
+			continue
+		}
+		te.MachineID = e.machineID
+		if !fn(te) {
+			return nil
+		}
+	}
+
+	return nil
 }

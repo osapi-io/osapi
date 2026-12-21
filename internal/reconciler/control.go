@@ -265,6 +265,37 @@ func (m *Manager) Get(
 	return out, nil
 }
 
+// NamedResult is the last result of one key of the reconciler Name.
+type NamedResult struct {
+	Name string
+	KeyResult
+}
+
+// Results is the last result of each key of each reconciler of the
+// controller, as the reconcile bucket keeps them, in a reconciler.results
+// span. In ModeEach, it has the result of each key on each host.
+func (m *Manager) Results(
+	ctx context.Context,
+) (_ []NamedResult, err error) {
+	ctx, span := opspan.Start(ctx, tracerName, "reconciler.results")
+	defer func() { err = opspan.End(span, err) }()
+	var out []NamedResult
+	for _, d := range m.cfg.Definitions {
+		if d.Process != ProcessController {
+			continue
+		}
+		results, err := m.results(ctx, keyResult+d.Name+".>")
+		if err != nil {
+			return nil, err
+		}
+		for _, res := range results {
+			out = append(out, NamedResult{Name: d.Name, KeyResult: res})
+		}
+	}
+
+	return out, nil
+}
+
 // results are the stored results whose keys match filter. A result that does
 // not parse is left out.
 func (m *Manager) results(

@@ -499,6 +499,7 @@ components:
         - GetAuditLogs
         - GetCatalog
         - GetCluster
+        - GetEvents
         - GetFileByName
         - GetFileStale
         - GetFiles

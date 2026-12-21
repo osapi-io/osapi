@@ -503,6 +503,20 @@ func (mr *MockJobClientMockRecorder) SetPKISigner(signer any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetPKISigner", reflect.TypeOf((*MockJobClient)(nil).SetPKISigner), signer)
 }
 
+// TimelineEvents mocks base method.
+func (m *MockJobClient) TimelineEvents(ctx context.Context, before int64, fn func(job.TimelineEvent) bool) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TimelineEvents", ctx, before, fn)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// TimelineEvents indicates an expected call of TimelineEvents.
+func (mr *MockJobClientMockRecorder) TimelineEvents(ctx, before, fn any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TimelineEvents", reflect.TypeOf((*MockJobClient)(nil).TimelineEvents), ctx, before, fn)
+}
+
 // WriteAgentSeen mocks base method.
 func (m *MockJobClient) WriteAgentSeen(ctx context.Context, machineID string) error {
 	m.ctrl.T.Helper()

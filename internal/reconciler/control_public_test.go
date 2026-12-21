@@ -483,6 +483,81 @@ func (s *ControlPublicTestSuite) TestGet() {
 	}
 }
 
+func (s *ControlPublicTestSuite) TestResults() {
+	errBoom := errors.New("boom")
+	tests := []struct {
+		name         string
+		setup        func()
+		reporting    bool
+		wantErr      error
+		validateFunc func(got []reconciler.NamedResult)
+	}{
+		{
+			name: "when the bucket has results, each is a result of its reconciler, in a span",
+			setup: func() {
+				results := map[string]string{
+					"result.web.a": `{"key":"a","host":"controller-01","outcome":"error","error":"boom"}`,
+					"result.web.b": `{"key":"b","host":"controller-01","outcome":"done"}`,
+				}
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return([]string{"result.web.a", "result.web.b"}, nil)
+				for k, v := range results {
+					s.kv.EXPECT().KVGet(gomock.Any(), reconcileBucket, k).Return(s.entry(v), nil)
+				}
+			},
+			validateFunc: func(got []reconciler.NamedResult) {
+				s.Require().Len(got, 2)
+				s.Equal("web", got[0].Name)
+				s.Equal("a", got[0].Key)
+				s.Equal(reconciler.OutcomeError, got[0].Outcome)
+				s.Equal("boom", got[0].Error)
+				s.Equal("web", got[1].Name)
+				s.Equal(reconciler.OutcomeDone, got[1].Outcome)
+				sp, _ := s.span("reconciler.results")
+				s.Require().NotNil(sp)
+			},
+		},
+		{
+			name: "when the results do not list, it is the error",
+			setup: func() {
+				s.kv.EXPECT().KVKeys(gomock.Any(), reconcileBucket, "result.web.>").
+					Return(nil, errBoom)
+			},
+			wantErr: errBoom,
+		},
+		{
+			name:      "when the reconcilers run in the agents and NATS, it has no results",
+			setup:     func() {},
+			reporting: true,
+			validateFunc: func(got []reconciler.NamedResult) {
+				s.Empty(got)
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			tc.setup()
+			m := s.mocked(false)
+			if tc.reporting {
+				m = s.reporting(nil)
+			}
+
+			got, err := m.Results(s.request())
+
+			if tc.wantErr != nil {
+				s.ErrorIs(err, tc.wantErr)
+				sp, _ := s.span("reconciler.results")
+				s.Require().NotNil(sp)
+
+				return
+			}
+			s.Require().NoError(err)
+			tc.validateFunc(got)
+		})
+	}
+}
+
 // reporting is a manager of the reconciler agent-facts, which the agents run,
 // and of nats-follow, which NATS runs, whose processes report loops.
 func (s *ControlPublicTestSuite) reporting(
