@@ -7,6 +7,8 @@
 import type { AgentDetail } from './agentDetail';
 
 export interface AgentStats {
+  /** Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it. */
+  admitted?: number;
   /** Per-agent registration details. */
   agents?: AgentDetail[];
   /** Number of agents with Ready status. */

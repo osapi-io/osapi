@@ -21,7 +21,7 @@
 // Package mocks provides mock implementations for testing.
 package mocks
 
-//go:generate go tool go.uber.org/mock/mockgen -source=../metrics.go -destination=metrics.gen.go -package=mocks -mock_names=natsStatus=MockNATSStatus
+//go:generate go tool go.uber.org/mock/mockgen -source=../metrics.go -destination=metrics.gen.go -package=mocks -mock_names=natsStatus=MockNATSStatus,admissionLister=MockAdmissionLister
 //go:generate go tool go.uber.org/mock/mockgen -source=../audit.go -destination=audit.gen.go -package=mocks -mock_names=auditStreams=MockAuditStreams
 //go:generate go tool go.uber.org/mock/mockgen -source=../files.go -destination=files.gen.go -package=mocks -mock_names=fileBuckets=MockFileBuckets
 //go:generate go tool go.uber.org/mock/mockgen -destination=jetstream.gen.go -package=mocks github.com/nats-io/nats.go/jetstream KeyValueStatus,ObjectStoreStatus

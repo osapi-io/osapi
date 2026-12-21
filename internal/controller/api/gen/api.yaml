@@ -14955,6 +14955,10 @@ components:
       type: object
     AgentStats:
       properties:
+        admitted:
+          description: 'Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it.'
+          example: 6
+          type: integer
         agents:
           description: Per-agent registration details.
           items:

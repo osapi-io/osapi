@@ -9,6 +9,11 @@ osapi client health status --component nats --json        # the NATS server, wit
 osapi client job get --id <job> --json # one job, and each host's result
 ```
 
+`.agents` of `health status --json` has `ready`, `total` and `admitted`.
+`admitted` counts the machines that admission admitted, also a machine that
+stopped reporting. Thus `ready` less than `admitted` is a host that is down or
+drained.
+
 A token with `--targets` gets only the components and the agents of its hosts,
 and `health status` has no count of the agents for it.
 

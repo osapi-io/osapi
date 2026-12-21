@@ -457,7 +457,9 @@ func (h *Health) populateMetrics(
 	}
 
 	if agentStats != nil {
-		stats := api.AgentStats{Total: agentStats.Total, Ready: agentStats.Ready}
+		stats := api.AgentStats{
+			Total: agentStats.Total, Ready: agentStats.Ready, Admitted: agentStats.Admitted,
+		}
 		for _, a := range agentStats.Agents {
 			stats.Agents = append(stats.Agents, api.AgentDetail{
 				Hostname:   a.Hostname,

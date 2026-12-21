@@ -38,6 +38,7 @@ import (
 
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	"github.com/osapi-io/osapi/internal/controller/admission"
 	"github.com/osapi-io/osapi/internal/controller/health"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
@@ -78,6 +79,7 @@ func (s *MetricsPublicTestSuite) provider(
 		s.jobs,
 		registryBucket,
 		"ctl-01",
+		nil,
 	)
 }
 
@@ -303,6 +305,35 @@ func (s *MetricsPublicTestSuite) TestAgentStats() {
 		s.Require().NoError(err)
 		s.Equal(4, got.Total)
 		s.Equal(2, got.Ready, "Ready and no state are ready; Cordoned and Draining are not")
+	})
+
+	s.Run("when the admission records list, it counts the admitted machines", func() {
+		s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{{Hostname: "web-01"}}, nil)
+		admissions := mocks.NewMockAdmissionLister(s.ctrl)
+		admissions.EXPECT().List(gomock.Any()).Return([]admission.Record{
+			{Hostname: "web-01", State: types.AdmissionAdmitted},
+			{Hostname: "web-02", State: types.AdmissionAdmitted},
+			{Hostname: "web-03", State: types.AdmissionPending},
+			{Hostname: "web-04", State: types.AdmissionRevoked},
+		}, nil)
+
+		got, err := controller.ExportNewMetricsProvider(s.nc, "test-JOBS", nil, nil, s.jobs, "",
+			"ctl-01", admissions).AgentStatsFn(context.Background())
+
+		s.Require().NoError(err)
+		s.Equal(1, got.Ready)
+		s.Equal(2, got.Admitted)
+	})
+
+	s.Run("when the admission records do not list, it is the error", func() {
+		s.jobs.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+		admissions := mocks.NewMockAdmissionLister(s.ctrl)
+		admissions.EXPECT().List(gomock.Any()).Return(nil, errBoom)
+
+		_, err := controller.ExportNewMetricsProvider(s.nc, "test-JOBS", nil, nil, s.jobs, "",
+			"ctl-01", admissions).AgentStatsFn(context.Background())
+
+		s.EqualError(err, "agent stats: boom")
 	})
 
 	s.Run("when an agent has two labels joins them", func() {
