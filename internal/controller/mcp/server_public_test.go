@@ -177,10 +177,10 @@ func (s *ServerPublicTestSuite) TestMount() {
 			method: http.MethodPost,
 			token:  "read",
 			body: rpc("tools/call", `{"name":"GetNodeSysctl","arguments":`+
-				`{"hostname":"web-01","prefix":"bad"}}`),
+				`{"hostname":"web-01","match":"bad"}}`),
 			validateFunc: func(_ int, resp map[string]any, received []got, _ string, _ []sdktrace.ReadOnlySpan) {
 				s.Require().Len(received, 1)
-				s.Equal("prefix=bad", received[0].query)
+				s.Equal("match=bad", received[0].query)
 				result, _ := resp["result"].(map[string]any)
 				s.Equal(true, result["isError"])
 				s.Len(result["content"], 1)
@@ -399,9 +399,9 @@ func (s *ServerPublicTestSuite) TestMount() {
 					forwardedFor: r.Header.Get("X-Forwarded-For"), raw: r.URL.EscapedPath(),
 				})
 				switch {
-				case c.QueryParam("prefix") == "bad":
+				case c.QueryParam("match") == "bad":
 					return c.JSON(http.StatusBadRequest, map[string]string{
-						"error": "the prefix is not valid", "reason": "invalid_request",
+						"error": "the match is not valid", "reason": "invalid_request",
 					})
 				case r.URL.Path == "/api/agent/web-01":
 					return c.JSON(http.StatusOK, map[string]string{"hostname": "web-01"})
