@@ -1,7 +1,8 @@
-import { useState, useCallback, type ReactNode } from "react";
+import { useState, useCallback, useEffect, type ReactNode } from "react";
 import { setAuthToken as setAuthTokenValue } from "@/lib/auth-token";
 import { SessionContext } from "@/lib/session-context";
 import { jwtClaimStrings } from "@/lib/jwt";
+import { SESSION_EXPIRED } from "@/sdk/fetch";
 
 const STORAGE_KEY_TOKEN = "osapi-token";
 
@@ -10,7 +11,8 @@ const ENV_TOKEN = import.meta.env.OSAPI_BEARER_TOKEN || "";
 
 /**
  * SessionProvider keeps the token. It needs no catalog, so the sign-in page
- * works before the catalog loads.
+ * works before the catalog loads. When the API refuses the token, it clears
+ * the token, and the sign-in page says that the session expired.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => {
@@ -21,9 +23,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const tokenTargets = token ? jwtClaimStrings(token, "targets") : [];
   const isAuthenticated = token !== null && tokenRoles.length > 0;
 
+  const [notice, setNotice] = useState<string | null>(null);
+
   const setToken = useCallback((t: string) => {
     setAuthTokenValue(t);
     setTokenState(t);
+    setNotice(null);
     localStorage.setItem(STORAGE_KEY_TOKEN, t);
   }, []);
 
@@ -33,6 +38,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY_TOKEN);
   }, []);
 
+  useEffect(() => {
+    const expire = () => {
+      clearToken();
+      setNotice("Your session expired. Sign in again.");
+    };
+    window.addEventListener(SESSION_EXPIRED, expire);
+    return () => window.removeEventListener(SESSION_EXPIRED, expire);
+  }, [clearToken]);
+
   return (
     <SessionContext.Provider
       value={{
@@ -40,6 +54,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         token,
         tokenRoles,
         tokenTargets,
+        notice,
         setToken,
         clearToken,
       }}

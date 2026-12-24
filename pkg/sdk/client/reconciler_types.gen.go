@@ -6,6 +6,9 @@ import "time"
 
 // ReconcilerDetail is the ReconcilerDetail of the spec.
 type ReconcilerDetail struct {
+	// What it does, in one sentence.
+	Description string `json:"description"`
+
 	// In mode each, the status on each host that runs it: of each controller, each
 	// agent or each NATS server.
 	Hosts []ReconcilerHost `json:"hosts,omitempty"`
@@ -110,6 +113,9 @@ type ReconcilerList struct {
 
 // ReconcilerStatus is the ReconcilerStatus of the spec.
 type ReconcilerStatus struct {
+	// What it does, in one sentence.
+	Description string `json:"description"`
+
 	// The keys that its sources saw.
 	Keys int `json:"keys"`
 

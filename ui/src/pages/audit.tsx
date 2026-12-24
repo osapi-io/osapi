@@ -1,39 +1,33 @@
 import { useState, useEffect } from "react";
-import { Pagination } from "@/components/ui/pagination";
-import { unwrap, usePolling } from "@/hooks/use-polling";
-import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { useAuth } from "@/hooks/use-auth";
-import { ContentArea } from "@/components/layout/content-area";
-import { PageHeader } from "@/components/ui/page-header";
-import { SectionLabel } from "@/components/ui/section-label";
-import { DataTable } from "@/components/ui/data-table";
-import { ErrorBanner } from "@/components/ui/error-banner";
+import { useSearchParams } from "react-router-dom";
+import { Download, Loader2 } from "lucide-react";
+import { Host } from "@/components/domain/host";
+import { ListPage } from "@/components/layout/list-page";
+import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
-import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+import { SearchBox } from "@/components/ui/search-box";
+import { TextLink } from "@/components/ui/text-link";
+import { Time } from "@/components/ui/time";
+import { useAuth } from "@/hooks/use-auth";
 import {
-  Loader2,
-  Download,
-  FileText,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+  hostnameOf,
+  useHostnames,
+  type Hostnames,
+} from "@/hooks/use-hostnames";
+import { unwrap, usePolling } from "@/hooks/use-polling";
+import { useVimScroll } from "@/hooks/use-vim-scroll";
+import { actorKind, auditOperation, auditResult } from "@/lib/audit";
+import { patchParams } from "@/lib/search-params";
 import {
-  getAuditLogs,
   getAuditExport,
+  getAuditLogs,
 } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
 import type {
   AuditEntry,
   ExportAuditResponse,
   ListAuditResponse,
 } from "@/sdk/gen/schemas";
-import { PermissionDenied } from "@/components/layout/permission-denied";
-import { Spinner } from "@/components/ui/spinner";
-import { formatTime } from "@/lib/format";
-import { AuditDetail } from "@/components/domain/audit-detail";
-import { FilterInput } from "@/components/ui/filter-input";
 
 const PAGE_SIZE = 20;
 
@@ -47,33 +41,68 @@ interface Filters {
   status: string;
 }
 
+/**
+ * Audit is the audit log, the newest first: a status for the result, the
+ * operation in plain words, and who made it. The changes show at first; a
+ * chip adds the reads. A row opens its entry at /audit/<id>.
+ */
 export function Audit() {
   useVimScroll();
   const { canCall } = useAuth();
+  const { names } = useHostnames();
 
   const [exportError, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [offset, setOffset] = useState(0);
-  // Reads are hidden at first: the UI's own polling reads fill the log, and
-  // what an operator looks for is a change.
-  const [filters, setFilters] = useState<Filters>({
-    reads: false,
-    user: "",
-    operation: "",
-    status: "",
-  });
-  const [applied, setApplied] = useState<Filters>(filters);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // The filters and the page are in the URL, so Back, a reload and a shared
+  // link keep them. Reads are hidden at first: the UI's own polling reads
+  // fill the log, and what an operator looks for is a change.
+  const [params, setParams] = useSearchParams();
+  const applied: Filters = {
+    reads: params.get("reads") === "true",
+    user: params.get("user") ?? "",
+    operation: params.get("operation") ?? "",
+    status: params.get("status") ?? "",
+  };
+  const offset = Number(params.get("offset")) || 0;
+  const setFilter = (
+    patch: Parameters<typeof patchParams>[1],
+    replace = false,
+  ) => setParams((p) => patchParams(p, patch), { replace });
 
-  // Apply the text filters when the typing stops, not at each key.
+  // The text fields apply when the typing stops, not at each key. A link
+  // that changes the URL, such as Back, sets the fields again.
+  const [filters, setFilters] = useState<Filters>(applied);
+  const [seen, setSeen] = useState(params.toString());
+  if (seen !== params.toString()) {
+    setSeen(params.toString());
+    setFilters(applied);
+  }
+  const typed =
+    filters.user !== applied.user ||
+    filters.operation !== applied.operation ||
+    filters.status !== applied.status;
   useEffect(() => {
-    const t = setTimeout(() => {
-      setApplied(filters);
-      setOffset(0);
-    }, 300);
+    if (!typed) return;
+    const t = setTimeout(
+      () =>
+        setFilter(
+          {
+            user: filters.user,
+            operation: filters.operation,
+            status: filters.status,
+            offset: 0,
+          },
+          true,
+        ),
+      300,
+    );
     return () => clearTimeout(t);
-  }, [filters]);
+    // setFilter is new on each render; the filters decide the write.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, filters.user, filters.operation, filters.status]);
 
+  // One call for each poll: each call writes a read entry to the log, so
+  // the page reads no count of the chip that does not show.
   const logs = usePolling(
     async () => {
       const status = Number(applied.status);
@@ -89,10 +118,9 @@ export function Audit() {
         "Failed to fetch audit logs",
       );
     },
-    [offset, applied],
+    [offset, applied.reads, applied.user, applied.operation, applied.status],
     { enabled: canCall("GetAuditLogs") },
   );
-  const { data, loading } = logs;
   const error = exportError ?? logs.error;
 
   const handleExport = async () => {
@@ -138,169 +166,156 @@ export function Audit() {
     return <PermissionDenied title="Audit Log" what="audit entries" />;
   }
 
-  const items = data?.items ?? [];
-
-  const totalItems = data?.total_items ?? 0;
+  const total = logs.data?.total_items ?? 0;
+  // The list counts only the chip that shows.
+  const count = logs.data ? total : undefined;
 
   return (
-    <ContentArea>
-      <PageHeader
-        title="Audit Log"
-        subtitle="API request history and access trail"
-        actions={
-          <>
-            {data && (
-              <Badge variant="muted">
-                {totalItems} {totalItems === 1 ? "entry" : "entries"}
-              </Badge>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleExport}
-              disabled={exporting}
-            >
-              {exporting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Download className="h-3.5 w-3.5" />
-              )}
-              Export JSON
-            </Button>
-          </>
-        }
-      />
-
-      {loading && <Spinner />}
-
-      {error && <ErrorBanner message={error} />}
-
-      {!loading && !error && (
+    <ListPage<AuditEntry>
+      title="Audit Log"
+      description="Who changed what, through the API or on a host, the newest first."
+      actions={
         <>
-          {/* Filters */}
-          <div className="mb-4">
-            <SectionLabel icon={FileText}>Filters</SectionLabel>
-            <Card>
-              <CardContent>
-                <div className="flex flex-wrap items-end gap-4">
-                  <FilterInput
-                    label="User"
-                    value={filters.user}
-                    placeholder="ops@example.com"
-                    onChange={(user) => setFilters({ ...filters, user })}
-                  />
-                  <FilterInput
-                    label="Operation or path"
-                    value={filters.operation}
-                    placeholder="hostname"
-                    onChange={(operation) =>
-                      setFilters({ ...filters, operation })
-                    }
-                  />
-                  <FilterInput
-                    label="Status"
-                    value={filters.status}
-                    placeholder="403"
-                    className="w-24"
-                    onChange={(status) => setFilters({ ...filters, status })}
-                  />
-                  <div className="pb-2">
-                    <Checkbox
-                      id="audit-reads"
-                      checked={filters.reads}
-                      onChange={(e) =>
-                        setFilters({ ...filters, reads: e.target.checked })
-                      }
-                      label="Show reads"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Table */}
-          <div className="mb-4">
-            <SectionLabel>
-              {applied.reads ? "Audit entries" : "Changes"} ({items.length} of{" "}
-              {totalItems})
-            </SectionLabel>
-            <DataTable
-              // Who did what, as osapi client audit list prints it; a click
-              // opens the entry in full.
-              onRowClick={(e: AuditEntry) =>
-                setExpandedId(expandedId === e.id ? null : e.id)
-              }
-              expanded={(e: AuditEntry) =>
-                expandedId === e.id ? <AuditDetail entry={e} /> : undefined
-              }
-              columns={[
-                {
-                  header: "",
-                  cell: (e: AuditEntry) =>
-                    expandedId === e.id ? (
-                      <ChevronUp className="h-3.5 w-3.5 text-text-muted" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
-                    ),
-                },
-                {
-                  header: "Time",
-                  className: "whitespace-nowrap",
-                  cell: (e: AuditEntry) => (
-                    <Text variant="mono-muted">{formatTime(e.timestamp)}</Text>
-                  ),
-                },
-                {
-                  header: "User",
-                  cell: (e: AuditEntry) => <Text variant="mono">{e.user}</Text>,
-                },
-                {
-                  header: "Method or actor",
-                  cell: (e: AuditEntry) => (
-                    <Text className="font-semibold">{e.method || e.actor}</Text>
-                  ),
-                },
-                {
-                  header: "Operation",
-                  cell: (e: AuditEntry) => (
-                    <Text
-                      variant="mono-muted"
-                      truncate
-                      className="max-w-xs"
-                      title={e.path}
-                    >
-                      {e.operation_id || e.path}
-                    </Text>
-                  ),
-                },
-                {
-                  header: "Status",
-                  align: "center",
-                  cell: (e: AuditEntry) => <Text>{e.response_code}</Text>,
-                },
-                {
-                  header: "Duration",
-                  align: "right",
-                  cell: (e: AuditEntry) => (
-                    <Text variant="muted">{e.duration_ms}ms</Text>
-                  ),
-                },
-              ]}
-              rows={items}
-              getRowKey={(e) => e.id}
-            />
-          </div>
-
-          {/* Pagination */}
-          <Pagination
-            offset={offset}
-            limit={PAGE_SIZE}
-            total={totalItems}
-            onChange={setOffset}
+          <SearchBox
+            value={filters.user}
+            onChange={(user) => setFilters({ ...filters, user })}
+            onClose={() => setFilters({ ...filters, user: "" })}
+            placeholder="User"
+            autoFocus={false}
+            inputClassName="w-36"
           />
+          <SearchBox
+            value={filters.operation}
+            onChange={(operation) => setFilters({ ...filters, operation })}
+            onClose={() => setFilters({ ...filters, operation: "" })}
+            placeholder="Operation or path"
+            autoFocus={false}
+            inputClassName="w-36"
+          />
+          <SearchBox
+            value={filters.status}
+            onChange={(status) => setFilters({ ...filters, status })}
+            onClose={() => setFilters({ ...filters, status: "" })}
+            placeholder="HTTP status"
+            autoFocus={false}
+            inputClassName="w-24"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExport}
+            disabled={exporting}
+          >
+            {exporting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Export JSON
+          </Button>
+        </>
+      }
+      // The first chip is the changes: the UI's own polling reads fill the
+      // log, and what an operator looks for is a change.
+      filter={{
+        param: "reads",
+        options: [
+          {
+            value: "true",
+            label: "With reads",
+            count: applied.reads ? count : undefined,
+          },
+        ],
+        total: applied.reads ? undefined : count,
+        allLabel: "Changes",
+      }}
+      loading={logs.loading}
+      error={error}
+      onRetry={logs.error ? logs.refresh : undefined}
+      rows={logs.data?.items ?? []}
+      getRowKey={(e) => e.id}
+      status={(e) => auditResult(e.response_code)}
+      statusTitle={(e) => `HTTP ${e.response_code}`}
+      nameHeader="Operation"
+      name={(e) => (
+        <>
+          {auditOperation(e)}{" "}
+          {e.operation_id && (
+            <span className="text-small font-normal text-text-muted">
+              {e.path || e.target}
+            </span>
+          )}
         </>
       )}
-    </ContentArea>
+      to={(e) => `/audit/${encodeURIComponent(e.id)}`}
+      empty={
+        applied.reads
+          ? "No entry matches the filters."
+          : "No change matches the filters. Each change through the API or on a host writes an entry."
+      }
+      columns={[
+        {
+          header: "User",
+          cell: (e) => (
+            <span className="inline-flex items-center gap-2">
+              <Badge variant="muted">{actorKind(e)}</Badge>
+              {e.actor === "agent" ? (
+                <Host id={e.user} names={names} />
+              ) : (
+                <span className="font-mono text-code">{e.user}</span>
+              )}
+            </span>
+          ),
+        },
+        {
+          header: "Time",
+          cell: (e) => (
+            <span className="whitespace-nowrap">
+              <Time value={e.timestamp} absolute />
+            </span>
+          ),
+        },
+        {
+          header: "Links",
+          cell: (e) => <EntryLinks entry={e} names={names} />,
+        },
+      ]}
+      page={{ limit: PAGE_SIZE, total }}
+    />
+  );
+}
+
+/** The links of an entry to its job, its trace and the agent of its host. */
+function EntryLinks({
+  entry: e,
+  names,
+}: {
+  entry: AuditEntry;
+  names: Hostnames;
+}) {
+  const host =
+    e.actor === "agent"
+      ? hostnameOf(names, e.user)
+      : e.target
+        ? hostnameOf(names, e.target)
+        : undefined;
+  const links: [string, string][] = [
+    ...(e.job_id ? [["job", `/jobs/${e.job_id}`] as [string, string]] : []),
+    ...(e.trace_id
+      ? [["trace", `/traces/${e.trace_id}`] as [string, string]]
+      : []),
+    ...(host
+      ? [["agent", `/agents/${encodeURIComponent(host)}`] as [string, string]]
+      : []),
+  ];
+  return (
+    <span className="flex gap-3">
+      {links.map(([label, to]) => (
+        // The link opens its page, not the entry of the row.
+        <span key={label} onClick={(ev) => ev.stopPropagation()}>
+          <TextLink to={to}>{label}</TextLink>
+        </span>
+      ))}
+    </span>
   );
 }

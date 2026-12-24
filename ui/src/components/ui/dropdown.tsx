@@ -99,7 +99,7 @@ export function Dropdown({
           }}
           onKeyDown={handleKeyDown}
           className={cn(
-            "flex h-9 w-full items-center justify-between rounded-md border border-border bg-background px-3 text-sm text-text",
+            "flex h-9 w-full items-center justify-between rounded-md border border-border bg-background px-3 text-body text-text",
             "focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20",
           )}
         >

@@ -46,11 +46,17 @@ export function SearchBox({
         data-1p-ignore
         data-lpignore="true"
         className={cn(
-          "bg-transparent text-xs text-text outline-none placeholder:text-text-muted/60",
+          "bg-transparent text-body text-text outline-none placeholder:text-text-muted/60",
           inputClassName,
         )}
       />
-      <IconButton icon={X} variant="ghost" size="sm" onClick={onClose} />
+      <IconButton
+        icon={X}
+        label="Close the search"
+        variant="ghost"
+        size="sm"
+        onClick={onClose}
+      />
     </div>
   );
 }

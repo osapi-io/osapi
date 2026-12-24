@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { Card, CardContent } from "@/components/ui/card";
-import { Fragment, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 interface ColumnDef<T> {
   header: string;
@@ -16,9 +17,16 @@ interface DataTableProps<T> {
   compact?: boolean;
   /** What an empty table says, in one row; the CLI says "None.". */
   empty?: string;
-  /** Called when a row is clicked, such as to expand it. */
+  /**
+   * Called when a row is clicked, or has focus and gets Enter or Space, such
+   * as to expand it.
+   */
   onRowClick?: (row: T) => void;
-  /** What shows in a full-width row under a row, when it is not undefined. */
+  /**
+   * What shows in a full-width row under a row, when it is not undefined.
+   * With onRowClick, each row is expandable: a chevron at its start turns
+   * down when it is open.
+   */
   expanded?: (row: T) => ReactNode | undefined;
   /** The group of a row: a row of its own heads each group, in order. */
   group?: (row: T) => string;
@@ -45,20 +53,35 @@ export function DataTable<T>({
   const hPad = compact ? "px-3" : "px-4";
   const hVPad = compact ? "py-2" : "py-2.5";
   const cVPad = compact ? "py-1.5" : "py-2";
+  const expandable = onRowClick !== undefined && expanded !== undefined;
+  const span = columns.length + (expandable ? 1 : 0);
+
+  // A key in a control of the row, such as a button, is the control's.
+  const onRowKey = (e: KeyboardEvent, row: T) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    onRowClick?.(row);
+  };
 
   return (
     <Card className={className}>
-      <CardContent className="p-0">
-        <table className="w-full text-xs">
+      <CardContent className="overflow-x-auto p-0">
+        <table className="w-full text-body">
           <thead>
             <tr className="border-b border-border/40 text-left text-text-muted">
+              {expandable && (
+                <th className="w-8">
+                  <span className="sr-only">Open</span>
+                </th>
+              )}
               {columns.map((col) => (
                 <th
                   key={col.header}
                   className={cn(
                     hPad,
                     hVPad,
-                    "font-medium uppercase tracking-wide",
+                    "text-small font-medium uppercase tracking-wide",
                     alignClass[col.align ?? "left"],
                     col.className,
                   )}
@@ -72,7 +95,7 @@ export function DataTable<T>({
             {rows.length === 0 && (
               <tr>
                 <td
-                  colSpan={columns.length}
+                  colSpan={span}
                   className={cn(hPad, cVPad, "text-text-muted")}
                 >
                   {empty}
@@ -85,13 +108,14 @@ export function DataTable<T>({
                 heading !== undefined &&
                 (rowIdx === 0 || group?.(rows[rowIdx - 1]) !== heading);
               const detail = expanded?.(row);
+              const open = detail !== undefined;
 
               return (
                 <Fragment key={getRowKey(row, rowIdx)}>
                   {startsGroup && (
                     <tr>
                       <td
-                        colSpan={columns.length}
+                        colSpan={span}
                         className={cn(
                           hPad,
                           cVPad,
@@ -103,13 +127,29 @@ export function DataTable<T>({
                     </tr>
                   )}
                   <tr
+                    // One height for each row, also a row with buttons.
                     className={cn(
-                      "border-b border-border/20 last:border-0",
+                      "h-10 border-b border-border/20 last:border-0",
                       onRowClick &&
-                        "cursor-pointer transition-colors hover:bg-white/[0.02]",
+                        "cursor-pointer transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-light",
+                      open && "bg-white/[0.03]",
                     )}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    aria-expanded={expandable ? open : undefined}
                     onClick={onRowClick && (() => onRowClick(row))}
+                    onKeyDown={onRowClick && ((e) => onRowKey(e, row))}
                   >
+                    {expandable && (
+                      <td className="w-8 pl-3">
+                        <ChevronRight
+                          aria-hidden
+                          className={cn(
+                            "h-4 w-4 text-text-muted transition-transform",
+                            open && "rotate-90",
+                          )}
+                        />
+                      </td>
+                    )}
                     {columns.map((col, colIdx) => (
                       <td
                         key={colIdx}
@@ -124,9 +164,9 @@ export function DataTable<T>({
                       </td>
                     ))}
                   </tr>
-                  {detail !== undefined && (
+                  {open && (
                     <tr className="border-b border-border/20">
-                      <td colSpan={columns.length} className="px-6 py-3">
+                      <td colSpan={span} className="px-6 py-3">
                         {detail}
                       </td>
                     </tr>

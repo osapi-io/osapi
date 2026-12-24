@@ -70,7 +70,7 @@ export function ChainSection({
         <div className="space-y-2">
           {hosts.map((c) => (
             <div key={c.hostname}>
-              <Text variant="mono-muted" size="xs" as="p" className="mb-0.5">
+              <Text variant="mono-muted" as="p" className="mb-0.5">
                 {c.hostname}
               </Text>
               <StepTree steps={c.steps} />
@@ -88,7 +88,7 @@ export function ChainSection({
     <div>
       <SectionLabel>Chain</SectionLabel>
       {lines?.map((line) => (
-        <Text key={line} variant="mono" size="xs" as="p">
+        <Text key={line} variant="mono" as="p">
           {line}
         </Text>
       ))}

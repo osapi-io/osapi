@@ -41,6 +41,7 @@ With `--json`, the API's response:
   "items": [
     {
       "name": "hostname",
+      "description": "Renames the record of each admitted machine to the hostname that its signed registration reports.",
       "kind": "AgentHostname",
       "process": "controller",
       "mode": "leader",

@@ -35,29 +35,33 @@ The UI uses the same JWT authentication as the rest of osapi.
 `osapi controller token generate` makes the tokens. A token has a `roles` claim
 with a list of role names, such as `admin`, `operator` or `read`.
 
+When the API refuses the token of the session with a 401, for example because
+the token expired, the UI removes the token and shows the sign-in page. The page
+says "Your session expired. Sign in again."
+
 ### RBAC model
 
 The UI shows and hides each control by the permissions of the token's roles.
 [Roles and permissions](../operate/secure/authentication.md#roles-and-permissions)
 lists the built-in roles and the rule that gives each role its permissions.
 
-The Traces page in the Admin menu shows the span tree of a trace by its ID. It
-needs `trace:read`.
+The Traces page in the Diagnostics group shows the span tree of a trace by its
+ID. It needs `trace:read`.
 
 A permission has the form `resource:verb`, as in the Go model of osapi, for
 example `agent:read`, `file:write`, `command:execute` and `docker:execute`.
 After sign-in, the UI loads the catalog once from `GET /api/catalog`
-(`osapi client catalog get`), through the generated client, and shows a spinner
-until it has it. The catalog has the behaviors with the permission of each
-method, the permissions, the built-in roles with the permissions of each, the
-permission of each operation, the tones of the statuses and the counts, and the
-host families. The controller builds it from its registries, so no file of the
-UI holds a copy. Each built-in role has `catalog:read`. A custom role needs it
-to use the UI. The UI shows a method that your role cannot run as faint, with a
-lock icon, and you cannot add it to a plan. The controller makes the same check
-on each request.
+(`osapi client catalog get`), through the generated client. Until it has the
+catalog, it shows the navigation bar and the shape of a page. The catalog has
+the behaviors with the permission of each method, the permissions, the built-in
+roles with the permissions of each, the permission of each operation, the tones
+of the statuses and the counts, and the host families. The controller builds it
+from its registries, so no file of the UI holds a copy. Each built-in role has
+`catalog:read`. A custom role needs it to use the UI. The UI shows a method that
+your role cannot run as faint, with a lock icon, and you cannot add it to a
+plan. The controller makes the same check on each request.
 
-A page and its link in the Admin menu check the operation that the page calls,
+A page and its link in the side bar check the operation that the page calls,
 with `canCall` of `useAuth`, such as `canCall("GetAdmissions")`. The permission
 comes from the operations of the catalog. The type of the operation ID is the
 `OperationID` enum of the spec, so a name that the API does not have fails the
@@ -65,31 +69,187 @@ type check. Thus the link and the page cannot disagree. Do not type a permission
 into a page: `lib/can-call.test.ts` fails on `can("...")`. Roles calls no API,
 so each role sees it.
 
+## Design
+
+### Type scale
+
+The `@theme` block of `ui/src/index.css` gives each size of text one time. Each
+page and each shared component uses these names. No text is smaller than 12px.
+
+| Class             | Size | Use                                            |
+| ----------------- | ---- | ---------------------------------------------- |
+| `text-title`      | 28px | the title of a page, semibold                  |
+| `text-section`    | 18px | a section heading, semibold                    |
+| `text-card-title` | 16px | the title of a card, semibold                  |
+| `text-body`       | 14px | body text and the cells of a table             |
+| `text-code`       | 13px | monospace code and JSON                        |
+| `text-small`      | 12px | labels, table headers, badges and small values |
+
+A class sets the size and the line height. `cn` in `ui/src/lib/cn.ts` knows the
+names. Thus a size and a color in one list of classes do not replace each other.
+
+### Color and motion
+
+A section heading has the cyan, the magenta or the blue of the logo. The words
+of the heading select the color, so a heading has the same color on each page
+and at each load. The yellow and the green of the logo are not heading colors,
+because they look like the status colors of pending and ready.
+
+The network in the background does not move when the browser asks for less
+motion (`prefers-reduced-motion`). Its nodes are small dots with no glow.
+
+### When a read fails
+
+A page that reads again at an interval keeps the data that it has when a read
+fails. It shows the error in a line above the data, with a Retry button that
+reads again at once.
+
+### Shared components
+
+The components in `ui/src/components/ui/` obey these rules, so that a person can
+see what a control does before they point at it:
+
+- A `StatCard` with `to` is one link to a page. It has a border, "View" and an
+  arrow at its top right, and a focus ring. On hover, its border and its
+  background become lighter. Its detail is text. A card that is not a link does
+  not change on hover.
+- A row of a `DataTable` that opens has a chevron at its start. The chevron
+  turns down when the row is open. The row has a hover color and a focus ring,
+  and Enter or Space opens it. Each row has the same height, and a wide table
+  scrolls in its card.
+- `Tabs` puts a bar under the active tab, and a count after each label. The
+  arrow keys, Home and End move between the tabs.
+- An `IconButton` has a label: a screen reader reads it, and it shows as a
+  tooltip.
+- An action that changes state is an item of an `ActionMenu`, behind a "more"
+  button. A red item cannot be undone. An item with `confirm` opens a
+  `ConfirmModal` first. A disabled item has half opacity and a tooltip that
+  tells why.
+- A `Modal` is a dialog with a title. Focus stays in it, and Esc or its close
+  button closes it.
+- A `HealthDot` has the words of its status beside it, as the color must not be
+  the only sign.
+- A `Chip` that only shows a value has an outline. A `Chip` that you can click
+  is a filter: it is filled, and it shows whether it is on.
+- `RawView` shows the JSON that the API returned for a resource, with a Copy
+  button.
+- `Time` shows how long ago a time was, such as "4m ago". Its tooltip has the
+  time and the time zone of the browser.
+
 ## Pages
 
-The routes are in `ui/src/App.tsx`. The navbar has Dashboard, Behaviors and
-Plans. The Admin menu has Audit Log, Admission, Jobs, Secrets, Reconcilers,
-Roles and Traces. A page that needs a permission that the session does not have
-shows that the permission is missing.
+The routes are in `ui/src/App.tsx`. The side bar has the pages in groups:
+
+| Group       | Pages                             |
+| ----------- | --------------------------------- |
+| Overview    | Dashboard                         |
+| Fleet       | Agents, Admission                 |
+| Work        | Jobs, Plans, Reconcilers          |
+| Catalog     | Behaviors                         |
+| Security    | Audit Log, Roles, Crypto, Secrets |
+| Diagnostics | Traces                            |
+
+A link shows only when the role can call the operation of its page, and a group
+with no link does not show. Admission, Jobs and Reconcilers show a count when
+something waits for a person: the pending hosts, the failed jobs, and the
+reconcilers with an error or a pause. The side bar folds to icons when you ask,
+and always when the window is narrower than 1024px. The user menu at the top
+right has the role of the session and Sign out. A page that needs a permission
+that the session does not have shows that the permission is missing.
+
+Each list is a `ListPage`: the title and one line, a chip for each status with
+its count, then a table whose first column is the status and whose second column
+is the name. A row opens the page of its thing. Each page of one thing is a
+`DetailPage`: the list as a link above the title, the status and the actions
+beside the title, then the tabs, Overview first and Raw last. The page of an
+agent, a job, a reconciler, a certificate, a machine of admission, a key, the
+controller and a NATS server has a **Timeline** tab: the events of that thing,
+newest first. **Problems only** shows only the events with an error, and
+**Details** on an event shows the fields of its record.
+
+`:` or the Search button of the navbar opens the command palette. The palette
+finds each page that the role can open, each host and each behavior. A host
+opens the page of its agent. The palette reads the hosts only when it opens.
+
+The UI calls a computer a host. A machine ID shows as the hostname of its host,
+with the machine ID in its tooltip and a copy button. The UI gets the hostnames
+from the agents and from the admission records, one time for each page and again
+each minute. A machine ID that it does not know shows as the ID.
+
+Each filter of a list is a parameter of the URL, such as `/jobs?status=failed`.
+Thus Back, a reload and a shared link keep the filter and the page of the list.
 
 ### Dashboard (`/`)
 
-An overview of the fleet health:
+The Dashboard tells whether something is wrong, and where:
 
-- cards with summary numbers. The card Failed jobs counts only the failed jobs.
-  Its detail counts the `not_found` jobs apart, because a read that found no
-  item is an answer, and that count links to `/admin/jobs?status=not_found`.
+- **Needs you** has the counts that wait for a person: Pending admission, Failed
+  jobs and Dead letters. It shows only when a count is above 0. Each count opens
+  its list, such as `/jobs?status=failed`.
+- **Health** has one row for each part of the system: the controller, NATS, the
+  agents, the reconcilers, the certificates and FIPS. A row that is not healthy
+  is first. Each row opens its page.
+- **Needs attention** has one line for each problem, the worst first: a
+  reconciler with an error or a pause, a part of the controller or NATS that
+  failed, a certificate that expires soon, and an agent that is not ready.
 - the health of the controller and the NATS server, with hostnames and resource
   use. The controller card and each agent card have a NATS line: the name and
   the address of the NATS server that the process is on. Its tooltip has the
   configured URLs, the ID of the server, the other servers that it announced and
   the time of the last reconnect. The controller card has one row for all the
   reconcilers. When one has an error or is paused, the row names it, in red or
-  in amber, and links to the Reconcilers page.
+  in amber, and links to the Reconcilers page. The Controller and NATS rows of
+  Health, and the name of each card, link to the page of the process.
 - the counts of JetStream streams and consumers
 - the use of the KV stores and the object store
-- agent cards with the status, conditions and labels, and drain and undrain
-  actions
+- agent cards with the status, conditions and labels. A card opens the page of
+  its agent.
+
+### Agents (`/agents`)
+
+The agents of the fleet, as `osapi client agent list` prints them: a table, or a
+card for each agent. The page keeps the choice in the browser. A chip for each
+state, with its count, sets `?status=`, and a label sets `?label=`. A row opens
+`/agents/<hostname>`, the page of the agent: **Overview** (the fields, the
+network and the facts), **Timeline**, **Conditions** and **Raw**. Drain and
+Undrain are in the header of the page.
+
+### Certificates (`/certificates`)
+
+Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
+first. A chip for each status sets `?status=`. A row opens
+`/certificates/<host>/<name>`: **Overview**, **Timeline**, from the audit log,
+and **Raw**. An agent host keeps no audit log, so the certificate of an agent
+has no event.
+
+### Crypto (`/crypto`)
+
+Whether each process of osapi uses approved algorithms in FIPS 140-3 mode, and
+why not. The line under the title counts the processes in FIPS mode and names
+the Go Cryptographic Module. The table has each process in groups by kind, with
+its mode, its module, its Go version and the reasons why it is not in FIPS mode.
+The chips select the processes in FIPS mode or not in FIPS mode. **Uses** has
+each use of crypto, with what it protects, its algorithm, where it runs and its
+status: approved, not in only mode, or not approved. **Show details** tells in
+four parts what FIPS 140-3 means for osapi. The page needs the permission of
+`GET /api/health/status`.
+
+### The controller and a NATS server (`/controller/<host>`, `/nats/<host>`)
+
+The page of one process, from `GET /api/health/status`. The header has the host,
+the status, the uptime, and the version: short, with the full version in the
+tooltip.
+
+- **Overview** has the card of the Dashboard in full: the status and the
+  conditions, the uptime, the version, FIPS, CPU, memory, the NATS line, the TLS
+  summary, and each component with its dot, its address, its URL and its error.
+- **Timeline** has the events of the process from the audit log, for a role with
+  `audit:read`. For the controller, it has the certificates and the keys that
+  osapi made or rotated, and the key rotations of people (`POST /api/pki/key`).
+  For NATS, it has the certificates that osapi made, switched or rotated, and
+  the rotations of people (`POST /api/pki/nats`). The events of the process
+  itself, such as a start or a stop, are not in it yet.
+- **Raw** shows the entry of the registry that the API returned.
 
 ### Behaviors (`/behaviors`)
 
@@ -99,7 +259,8 @@ The catalog of what osapi manages on a host, by area:
   SDK and the docs site
 - a row for each behavior: its title, its name, what it manages, the behaviors
   that it calls, and a mark for each method: `R` for a read, `W` for a write and
-  `A` for an action
+  `A` for an action. A legend at the top tells the three, and the tooltip of a
+  mark tells what the method does to a host.
 - a faint mark for a method that your role cannot run, and a lock on a behavior
   whose methods your role cannot run
 - a filter, which takes the name of a behavior or a method, such as `dns update`
@@ -112,7 +273,8 @@ One behavior, as `osapi dsl behavior get` and `osapi dsl chain get` print it:
 its area, its platforms, and the behaviors that it calls and that call it. Each
 method has:
 
-- its input and output types, with each required field marked `*`, and its route
+- its input and output types, with each required field marked `*`, and its
+  route. These show only when you select **Developer details**.
 - its permission, and whether your role has it
 - the platforms that it runs on
 - its chain: the calls that it makes to other behaviors, such as `dns.update`,
@@ -122,7 +284,7 @@ method has:
 
 A link such as `/behaviors/dns#update` opens the page at the method.
 
-### Plans (`/plans/new`)
+### Plans (`/plans`)
 
 A plan is a list of steps that run in order. Each step is a method of a
 behavior, with its target and its input. This is the shape of a step of a
@@ -159,30 +321,63 @@ workflow file: `run`, `target` and `with`.
   and take no target.
 
 The plan stays while you move between pages. Thus you can add methods from the
-page of each behavior, then open Plans.
+page of each behavior, then open Plans. The header of the page has the legend of
+`R`, `W` and `A`. **Developer details** shows the input and output types of the
+method of each step.
 
-### Audit Log (`/admin/audit`)
+### Audit Log (`/audit`)
 
 The history of the API requests: who sent each request, the operation, the
 status and the duration. Filters select by user, operation or path, and status,
-and the reads show only when you ask for them. An entry opens in full, with the
-chain of calls that its job made on each host, and links to its job and its
-trace. The page needs `audit:read`, which only the admin role has.
+and the reads show only when you ask for them. The time of an entry has its age
+and the time zone in its tooltip. A badge tells the kind of who made the entry:
+`person` for a token whose subject is an email address, `token` for another
+token, or the actor of a change that did not go through the API, such as `agent`
+or `reconciler`. Each row links to the job, the trace and the agent of the
+entry, when it has them. An entry opens in full, with the chain of calls that
+its job made on each host. `/audit/<id>` is the page of one entry, and each
+event of a timeline that comes from the audit log links to it. The page needs
+`audit:read`, which only the admin role has.
 
-### Admission (`/admin/admission`)
+### Admission (`/admission`)
 
-The machines that ask to join the fleet, in four sections: Pending, Admitted,
-Rejected and Revoked. You admit or reject a pending machine, and revoke an
-admitted machine.
+The hosts that ask to join the fleet, in one table: the status, the hostname,
+the age of the last report and the start of the fingerprint. The pending hosts
+are first, then the admitted, the rejected and the revoked hosts. Under the
+title, a chip for each state has its count. A click on a chip shows only the
+hosts in that state.
 
-### Jobs (`/admin/jobs`)
+A row opens `/admission/<machine id>`, the page of the machine. The list has no
+action. The header of the page has the hostname, the status, the machine ID, the
+start of the fingerprint, and a link to the agent when the host is online. The
+menu of the page has Revoke for an admitted host, and Delete. Each asks first,
+and a Delete goes back to the list.
 
-The job queue and its history, with a status filter. You can retry or delete a
-job. `/admin/jobs/:id` shows the detail of one job above the list, such as the
-job of a step's result on the Plans page. The detail shows the target of the
-job, such as `_all` or a label, and each host that answered.
+- **Overview** has the record. You admit or reject a pending host here.
+- **Timeline** has the events of the admission, newest first: the events of the
+  timeline of its agent that the controller writes for the admission
+  (`enrollment_requested`, `admitted`, `rejected`, `revoked`, `deleted` and
+  `refused`). With `audit:read`, it also has each admit, reject, revoke and
+  delete that a person did, from the audit log. A machine that no agent
+  registers now, such as a revoked host, shows no event of the agent. **Problems
+  only** shows only the events with an error. **Details** on an event shows the
+  fields of its record.
+- **Raw** shows the JSON that the API returned.
 
-### Secrets (`/admin/secrets`)
+### Jobs (`/jobs`)
+
+The job queue and its history. The tabs Jobs and Dead letters each have their
+count. Under the title, a chip for each status has its count. A click on a chip
+shows only the jobs with that status. The operation of a job shows in plain
+words, such as `sysctl · create`, with its name in the tooltip. A row opens
+`/jobs/<id>`, the page of the job, as `osapi client job get` prints it:
+**Overview**, with the target of the job, such as `_all` or a label, and each
+host that answered; **Timeline**, from the events of the job and the audit log;
+and **Raw**. The result of a step on the Plans page links to it. The header of
+the page has Retry, for a job that failed or a dead letter, and Delete, for a
+job that failed. Each asks first.
+
+### Secrets (`/secrets`)
 
 The keys of the vaults of the controller. The page writes a value, and it never
 shows a value, because it calls no method that answers a value. Only
@@ -195,7 +390,8 @@ which only the admin role has.
   "each host" for a vault with no targets.
 - A table lists the keys of the vault with the columns of
   `osapi client secret list`: the key, the version, when it changed and who
-  changed it.
+  changed it. An empty vault tells how to write its first key. When the
+  controller has no vault, the page tells what a vault is and where to add one.
 - A form writes a value to a new key, or writes a new version of a key in the
   table. Its value field is a password field, and it is empty again after each
   write.
@@ -207,7 +403,7 @@ The page needs `secret:read`. The form and the delete button need
 secret, and [Configuration](../operate/controller.md#secrets-vault) tells how to
 add a vault.
 
-### Reconcilers (`/admin/reconcilers`)
+### Reconcilers (`/reconcilers`)
 
 The background loops of osapi: of the controller, of the agents and of NATS. The
 page has the columns of
@@ -215,31 +411,45 @@ page has the columns of
 reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.
 
-- A click on a row opens its detail under the row, as
+- The rows are in groups by the process that runs them. The status of a row is
+  `paused`, `error` when a key failed, or `ok`.
+- A click on a row opens `/reconcilers/<name>`, the page of the reconciler.
+  Under the name, the page tells what the reconciler does. A summary line tells
+  where it runs, its keys, its queue, its last sync and its errors. In mode
+  `each`, the summary also tells how many of its hosts have no error.
+- **Timeline** has the events of the reconciler, newest first. It has the last
+  reconcile of each key: the reconciler and the host that ran it, the note, the
+  revision, the retries, the outcome, the key and the error. A key that names an
+  agent links to the page of the agent. With `audit:read`, the timeline also has
+  each pause, resume and run that a person did, from the audit log. **Problems
+  only** shows only the events with an error. **Details** on an event shows the
+  fields of its record.
+- **Hosts**, only in mode `each`, has the status on each host. **Keys** has the
+  result of each key, as
   [`osapi client reconciler get`](../usage/cli/client/reconciler/get.md) prints
-  it: the result of each key, with the host that ran it, the outcome, the error,
-  the retries and the time. A reconciler in mode `each` also has a table of its
-  hosts.
-- Pause or Resume, and Run, are on each row. Run on a row puts each key in the
-  queue. Run on a result puts that key in the queue. A run shows `queued` until
-  the next read. A paused reconciler keeps the keys in its queue until you
-  resume it. A loop of an agent or of NATS has no button, and a loop that the
-  process does not work without, such as a heartbeat, has no Pause.
+  it. **Raw** shows the JSON that the API returned.
+- The menu of the page has Run now, and Pause or Resume. Run now puts each key
+  in the queue. Run now in the menu of a result puts that key in the queue. Run
+  now and Pause ask first. A run shows `queued` until the next read. A paused
+  reconciler keeps the keys in its queue until you resume it. A loop of an agent
+  or of NATS has no Run, and a loop that the process does not work without, such
+  as a heartbeat, has no Pause.
 
 The page needs `reconciler:read`. Pause, Resume and Run need `reconciler:write`,
 which only the admin role has. A role without it sees the page with no button.
 [Reconcilers](../development/reconcilers.md) tells what a reconciler is.
 
-### Roles (`/admin/roles`)
+### Roles (`/roles`)
 
 An RBAC reference: the current session with a role badge, a table of the role
 definitions, the full permission matrix and the permission of each step of a
-plan.
+plan. In the two matrices, a check shows that a role has the permission.
 
-### Traces (`/admin/traces`)
+### Traces (`/traces`)
 
 The span tree of a trace, read through the controller. Type the trace ID that a
-command prints after its job ID, or open `/admin/traces/:id`. The page needs
+command prints after its job ID, or open `/traces/:id`. With no trace ID, the
+page tells what a trace shows and where to find its ID. The page needs
 `trace:read`.
 
 ### Sign in

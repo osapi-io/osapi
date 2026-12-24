@@ -1,52 +1,104 @@
-import { describe, expect, mock, test } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
-import type { Check, StatusResponse } from "@/sdk/gen/schemas";
+import {
+  AgentState,
+  type AgentInfo,
+  type PKICert,
+  type ReconcilerStatus,
+  type StatusResponse,
+} from "@/sdk/gen/schemas";
+import type { ReconcilerCounts } from "@/hooks/use-reconciler-counts";
 import { WithCatalog } from "@/test/with-catalog";
 
-let health: StatusResponse = {
+const base: StatusResponse = {
   status: "ok",
-  version: "1.0.0",
-  uptime: "1h",
+  version: "v0.3.1-0.20261221025352-abcdef123456",
+  uptime: "1h20m16s",
   consumers: 0,
   checks: [{ name: "nats", status: "ok" }],
   registry: [
     {
       type: "controller",
-      hostname: "hub",
+      hostname: "controller-1",
       status: "ok",
+      fips: "off · 1 TLS listener not approved",
       nats: {
         url: "tls://nats.example.com:4222",
         server_name: "nats-1",
         addr: "192.0.2.10:4222",
       },
+      components: [{ type: "api", status: "ok", address: "0.0.0.0:8080" }],
     },
   ],
+  agents: { ready: 2, total: 2 },
+  jobs: {
+    total: 3,
+    submitted: 0,
+    processing: 0,
+    completed: 3,
+    failed: 0,
+    not_found: 0,
+    dlq: 0,
+  },
 };
 
-void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
-void mock.module("@/hooks/use-health", () => ({
-  useHealth: () => ({ data: health, error: null, loading: false }),
+let health: StatusResponse;
+let healthError: string | null;
+const refreshHealth = mock(async () => {});
+let agents: AgentInfo[];
+let certs: PKICert[];
+let admissions: number | null;
+let reconcilers: ReconcilerCounts | null;
+
+// bun keeps a module mock for the whole run, so each fake hook calls the
+// real one outside the tests of this file: the side bar and the Agents page
+// use the same hooks.
+let faking = false;
+async function fake(path: string, name: string, hook: () => unknown) {
+  const real = await import(path);
+  const realHook = real[name] as (...args: unknown[]) => unknown;
+  void mock.module(path, () => ({
+    ...real,
+    [name]: (...args: unknown[]) => (faking ? hook() : realHook(...args)),
+  }));
+}
+await fake("@/hooks/use-vim-scroll", "useVimScroll", () => {});
+await fake("@/hooks/use-health", "useHealth", () => ({
+  data: health,
+  error: healthError,
+  loading: false,
+  refresh: refreshHealth,
 }));
-void mock.module("@/hooks/use-agents", () => ({
-  useAgents: () => ({
-    agents: [],
-    error: null,
-    loading: false,
-    refresh: () => {},
-  }),
+await fake("@/hooks/use-agents", "useAgents", () => ({
+  agents,
+  error: null,
+  loading: false,
+  refresh: () => {},
 }));
-void mock.module("@/hooks/use-certs", () => ({
-  useCerts: () => ({ certs: [], error: null }),
+await fake("@/hooks/use-certs", "useCerts", () => ({ certs, error: null }));
+await fake("@/hooks/use-tls", "useTLS", () => ({
+  sections: [],
+  find: () => undefined,
+  error: null,
 }));
-void mock.module("@/hooks/use-tls", () => ({
-  useTLS: () => ({ sections: [], find: () => undefined, error: null }),
+await fake("@/hooks/use-pending", "usePending", () => ({
+  rows: [],
+  find: () => [],
+  error: null,
 }));
-void mock.module("@/hooks/use-pending", () => ({
-  usePending: () => ({ rows: [], find: () => [], error: null }),
-}));
+await fake(
+  "@/hooks/use-pending-admissions",
+  "usePendingAdmissions",
+  () => admissions,
+);
+await fake(
+  "@/hooks/use-reconciler-counts",
+  "useReconcilerCounts",
+  () => reconcilers,
+);
 
 const { Dashboard } = await import("@/pages/dashboard");
 
@@ -65,54 +117,239 @@ function Wrapper({ children }: { children: ReactNode }) {
   );
 }
 
+const show = () => render(<Dashboard />, { wrapper: Wrapper });
+
+const cert = (days: number): PKICert => ({
+  component: "controller",
+  hostname: "hub",
+  name: "api",
+  file: "/etc/osapi/api.crt",
+  source: "self-signed",
+  state: "ok",
+  days_left: days,
+});
+
+const reconciler = (
+  name: string,
+  r: Partial<ReconcilerStatus>,
+): ReconcilerStatus => ({
+  name,
+  description: "Does a thing.",
+  kind: "K",
+  process: "controller",
+  mode: "leader",
+  keys: 1,
+  queue: 0,
+  paused: false,
+  no_pause: false,
+  ...r,
+});
+
+/** The tile whose label is label, as its link, or null. */
+const tile = (label: string) =>
+  screen.queryByText(label, { selector: "p" })?.closest("a") ?? null;
+
+/** The rows of the Health box, as their text and their link. */
+const healthRows = () =>
+  [
+    ...screen
+      .getByRole("heading", { name: "Health" })
+      .parentElement!.querySelectorAll(":scope > div > a"),
+  ].map((r) => [r.textContent, r.getAttribute("href")]);
+
 describe("Dashboard", () => {
-  test("the NATS line of the controller card names the server that the controller is on", () => {
-    render(<Dashboard />, { wrapper: Wrapper });
-    expect(screen.getByText("nats-1 · 192.0.2.10:4222")).toBeTruthy();
+  beforeEach(() => {
+    faking = true;
+    health = base;
+    healthError = null;
+    agents = [];
+    certs = [];
+    admissions = null;
+    reconcilers = null;
+    allowed = [];
+  });
+  afterAll(() => {
+    faking = false;
   });
 
-  test.each<[string, Check, string[], string, string]>([
-    [
-      "an error is red, and the top line tells it",
-      {
-        name: "reconcilers",
-        status: "error",
-        error: "1 has an error: hostname",
-      },
-      ["GetReconcilers"],
-      "text-status-error",
-      "Some components are not healthy",
-    ],
-    [
-      "a pause is amber, and the top line stays healthy",
-      { name: "reconcilers", status: "paused", error: "1 paused: nats-cert" },
-      ["GetReconcilers"],
-      "text-status-pending",
-      "All components healthy",
-    ],
-    [
-      "a role that does not list the reconcilers gets no link",
-      { name: "reconcilers", status: "paused", error: "1 paused: nats-cert" },
-      [],
-      "text-status-pending",
-      "All components healthy",
-    ],
-  ])("the row of the reconcilers: %s", (_, check, can, color, top) => {
-    allowed = can;
+  test("a failed poll keeps the last data under the error, with a retry", () => {
+    healthError = "Failed to fetch health";
+    show();
+    expect(screen.getByRole("alert").textContent).toContain(healthError);
+    expect(screen.getAllByText("Controller").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refreshHealth).toHaveBeenCalledTimes(1);
+  });
+
+  test.each<[string, string, string]>([
+    ["Pending admission", "/admission?status=pending", "text-status-pending"],
+    ["Failed jobs", "/jobs?status=failed", "text-status-error"],
+    ["Dead letters", "/jobs?view=deadletters", "text-status-error"],
+  ])("Needs you: the %s tile is one link, to %s", (label, href, color) => {
+    allowed = ["GetJobs", "ListDeadLetters"];
+    admissions = 1;
+    health = { ...base, jobs: { ...base.jobs!, failed: 2, dlq: 3 } };
+    show();
+    expect(tile(label)?.getAttribute("href")).toBe(href);
+    expect(tile(label)!.querySelectorAll("a").length).toBe(0);
+    expect(tile(label)!.querySelectorAll("p")[1].className).toContain(color);
+  });
+
+  test("Needs you is not drawn while each count is 0: the title line is the all-clear", () => {
+    allowed = ["GetJobs", "ListDeadLetters"];
+    admissions = 0;
+    show();
+    expect(screen.queryByText("Needs you")).toBeNull();
+    expect(screen.queryByText("Nothing needs you")).toBeNull();
+    expect(screen.getByText("Nothing needs attention")).toBeTruthy();
+  });
+
+  test("Health has one row for each part, each a link, the ones that are not fine first", () => {
+    allowed = ["GetAgents", "ListPKICerts"];
+    health = { ...base, agents: { ready: 5, total: 6 } };
+    reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
+    certs = [cert(89)];
+    show();
+    // A process that is not in FIPS mode is amber, so FIPS moves up.
+    expect(healthRows()).toEqual([
+      ["Agents5/6 Ready", "/agents"],
+      ["FIPS0/1 processes in FIPS mode", "/crypto"],
+      [
+        "Controllercontroller-12/2 parts· up 1h 20m· v0.3.1· FIPS off",
+        "/controller/controller-1",
+      ],
+      ["Reconcilers25/25 healthy", "/reconcilers"],
+      ["Certificatesfirst expires in 89 days", "/certificates"],
+    ]);
+    expect(screen.getAllByText("v0.3.1")[0].getAttribute("title")).toBe(
+      base.version!,
+    );
+  });
+
+  test("the FIPS row is green only when each process is in FIPS mode", () => {
     health = {
-      ...health,
-      status: check.status === "error" ? "degraded" : "ok",
-      checks: [check],
+      ...base,
+      registry: [{ ...base.registry![0], fips: "on · approved" }],
     };
-    render(<Dashboard />, { wrapper: Wrapper });
-    expect(screen.getByText(check.status).className).toContain(color);
-    expect(screen.getByTitle(check.error!).className).toContain(color);
+    show();
+    const row = screen.getByRole("link", { name: /^FIPS\s*1\/1/ });
+    expect(row.querySelector("span")!.className).toContain("bg-primary");
+  });
+
+  test("the Controller card shows each part with its status, address and link", () => {
+    health = {
+      ...base,
+      checks: [{ name: "reconcilers", status: "error", error: "1: hostname" }],
+    };
+    allowed = ["GetReconcilers"];
+    show();
+    expect(screen.getByText("0.0.0.0:8080")).toBeTruthy();
+    expect(screen.getByText("nats-1 · 192.0.2.10:4222")).toBeTruthy();
+    expect(screen.getByText("error").className).toContain("text-status-error");
+    expect(screen.getByTitle("1: hostname").className).toContain(
+      "text-status-error",
+    );
     expect(
-      screen
-        .queryByRole("link", { name: "reconcilers" })
-        ?.getAttribute("href") ?? null,
-    ).toBe(can.length > 0 ? "/admin/reconcilers" : null);
-    expect(screen.getByText("reconcilers")).toBeTruthy();
-    expect(screen.getByText(top)).toBeTruthy();
+      screen.getByRole("link", { name: "reconcilers" }).getAttribute("href"),
+    ).toBe("/reconcilers");
+  });
+
+  test("Show details adds the storage and the full versions", () => {
+    health = {
+      ...base,
+      kv_buckets: [
+        { name: "agent-registry", keys: 2, bytes: 10, max_bytes: 0 },
+      ],
+    };
+    show();
+    expect(screen.queryByText("agent-registry", { exact: false })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Show details" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("agent-registry", { exact: false })).toBeTruthy();
+    expect(screen.getAllByText(base.version!).length).toBeGreaterThan(0);
+  });
+
+  test("Needs attention has one line for each problem, with its link", () => {
+    allowed = ["GetJobs", "GetAgents", "ListPKICerts"];
+    health = { ...base, jobs: { ...base.jobs!, failed: 2 } };
+    admissions = 1;
+    reconcilers = {
+      total: 2,
+      healthy: 1,
+      errors: 0,
+      paused: 1,
+      trouble: [reconciler("keycache", { paused: true })],
+    };
+    agents = [
+      { hostname: "web-01", state: AgentState.Ready },
+      { hostname: "web-02", state: AgentState.Draining },
+      { hostname: "new-01", state: AgentState.Pending },
+    ];
+    certs = [cert(5)];
+    show();
+    // Failed jobs and the host that asks to join are tiles of Needs you.
+    expect(screen.getByText("3 things need attention")).toBeTruthy();
+    const lines = screen
+      .getAllByRole("link")
+      .map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(lines.map((l) => l[0])).not.toContain("2 jobs failedOpen jobs");
+    expect(lines).toContainEqual([
+      "Reconciler keycache is pausedOpen",
+      "/reconcilers/keycache",
+    ]);
+    expect(lines).toContainEqual([
+      "Certificate api on hub expires in 5 daysOpen certificates",
+      "/certificates",
+    ]);
+    expect(lines).toContainEqual([
+      "web-02 is DrainingOpen agent",
+      "/agents/web-02",
+    ]);
+    expect(lines.map((l) => l[0])).not.toContain("1 host asks to joinReview");
+  });
+
+  test("a line shows only to a role that may open its page", () => {
+    health = { ...base, jobs: { ...base.jobs!, failed: 2, dlq: 1 } };
+    show();
+    expect(screen.getByText("Nothing needs attention")).toBeTruthy();
+  });
+
+  test("the Health rows and the cards of the controller and NATS link to their pages", () => {
+    health = {
+      ...base,
+      registry: [
+        ...base.registry!,
+        {
+          type: "nats",
+          hostname: "hub",
+          status: "ok",
+          components: [{ type: "server", status: "ok" }],
+        },
+      ],
+    };
+    show();
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((l) => l.getAttribute("href") ?? "")
+      .filter((h) => /^\/(controller|nats)\//.test(h));
+    expect(hrefs.sort()).toEqual([
+      "/controller/controller-1",
+      "/controller/controller-1",
+      "/nats/hub",
+      "/nats/hub",
+    ]);
+  });
+
+  test("the agents are the original cards, each of them", () => {
+    allowed = ["GetAgents"];
+    agents = Array.from({ length: 10 }, (_, i) => ({
+      hostname: `web-${String(i).padStart(2, "0")}`,
+      state: AgentState.Ready,
+    }));
+    show();
+    expect(screen.getAllByRole("link", { name: /^web-\d\d$/ }).length).toBe(10);
+    expect(screen.getByText("Agents (10)")).toBeTruthy();
   });
 });

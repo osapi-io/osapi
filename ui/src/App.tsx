@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { PageLayout } from "./components/layout/page-layout";
 import { AuthProvider } from "./lib/auth";
 import { SessionProvider } from "./lib/session";
@@ -7,15 +7,28 @@ import { CatalogProvider } from "./lib/catalog-provider";
 import { useSession } from "@/hooks/use-session";
 import { CommandRegistryProvider } from "./lib/command-registry";
 import { Dashboard } from "./pages/dashboard";
+import { AgentPage } from "./pages/agent";
+import { Agents } from "./pages/agents";
+import { Certificates } from "./pages/certificates";
+import { CertificatePage } from "./pages/certificate";
+import { Crypto } from "./pages/crypto";
 import { Spinner } from "./components/ui/spinner";
 import { PlanProvider } from "./lib/plan-provider";
 import { Roles } from "./pages/roles";
+import { RolePage } from "./pages/role";
 import { Audit } from "./pages/audit";
+import { AuditEntryPage } from "./pages/audit-entry";
 import { Traces } from "./pages/traces";
+import { TracePage } from "./pages/trace";
 import { Jobs } from "./pages/jobs";
+import { JobPage } from "./pages/job";
 import { Admission } from "./pages/admission";
+import { MachinePage } from "./pages/machine";
+import { ProcessPage } from "./pages/process";
 import { Secrets } from "./pages/secrets";
+import { SecretPage } from "./pages/secret";
 import { Reconcilers } from "./pages/reconcilers";
+import { ReconcilerPage } from "./pages/reconciler";
 import { SignIn } from "./pages/sign-in";
 
 // The pages of the behaviors and the plans load their code on the first
@@ -55,26 +68,36 @@ function AuthenticatedPages() {
         <Suspense fallback={<Spinner />}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/agents" element={<Agents />} />
+            <Route path="/agents/:hostname" element={<AgentPage />} />
+            <Route path="/certificates" element={<Certificates />} />
+            <Route
+              path="/certificates/:host/:name"
+              element={<CertificatePage />}
+            />
+            <Route path="/crypto" element={<Crypto />} />
             <Route path="/behaviors" element={<Behaviors />} />
             <Route path="/behaviors/:name" element={<BehaviorPage />} />
+            <Route path="/plans" element={<Plan />} />
+            <Route path="/audit" element={<Audit />} />
+            <Route path="/audit/:id" element={<AuditEntryPage />} />
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/jobs/:id" element={<JobPage />} />
+            <Route path="/traces" element={<Traces />} />
+            <Route path="/traces/:id" element={<TracePage />} />
+            <Route path="/roles" element={<Roles />} />
+            <Route path="/roles/:name" element={<RolePage />} />
+            <Route path="/admission" element={<Admission />} />
+            <Route path="/admission/:machineId" element={<MachinePage />} />
             <Route
-              path="/plans"
-              element={<Navigate to="/plans/new" replace />}
+              path="/controller/:host"
+              element={<ProcessPage kind="controller" />}
             />
-            <Route path="/plans/new" element={<Plan />} />
-            <Route
-              path="/roles"
-              element={<Navigate to="/admin/roles" replace />}
-            />
-            <Route path="/admin/audit" element={<Audit />} />
-            <Route path="/admin/jobs" element={<Jobs />} />
-            <Route path="/admin/jobs/:id" element={<Jobs />} />
-            <Route path="/admin/traces" element={<Traces />} />
-            <Route path="/admin/traces/:id" element={<Traces />} />
-            <Route path="/admin/roles" element={<Roles />} />
-            <Route path="/admin/admission" element={<Admission />} />
-            <Route path="/admin/secrets" element={<Secrets />} />
-            <Route path="/admin/reconcilers" element={<Reconcilers />} />
+            <Route path="/nats/:host" element={<ProcessPage kind="nats" />} />
+            <Route path="/secrets" element={<Secrets />} />
+            <Route path="/secrets/:vault/:key" element={<SecretPage />} />
+            <Route path="/reconcilers" element={<Reconcilers />} />
+            <Route path="/reconcilers/:name" element={<ReconcilerPage />} />
           </Routes>
         </Suspense>
       </PageLayout>

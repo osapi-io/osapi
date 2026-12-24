@@ -1,30 +1,31 @@
+import { useSearchParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
-import { enumLabel } from "@/lib/format";
-import { AdmissionState } from "@/sdk/gen/schemas";
-import { ContentArea } from "@/components/layout/content-area";
-import { AdmissionCard } from "@/components/domain/admission-card";
-import { PageHeader } from "@/components/ui/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SectionLabel } from "@/components/ui/section-label";
 import { useAuth } from "@/hooks/use-auth";
-import { ErrorBanner } from "@/components/ui/error-banner";
-import { Spinner } from "@/components/ui/spinner";
-import { PermissionDenied } from "@/components/layout/permission-denied";
-import { ShieldAlert } from "lucide-react";
+import { shortFingerprint } from "@/lib/format";
+import { AdmissionState } from "@/sdk/gen/schemas";
 import type { Admission as Record } from "@/sdk/gen/schemas";
 import { getAdmissions } from "@/sdk/gen/admission-api-admission/admission-api-admission";
+import { ListPage } from "@/components/layout/list-page";
+import { PermissionDenied } from "@/components/layout/permission-denied";
+import { HealthDot } from "@/components/ui/health-dot";
+import { Text } from "@/components/ui/text";
+import { Time } from "@/components/ui/time";
 
-// The sections, in the order a reader acts on them: what waits for a
-// decision first, then what is in, then what was kept out.
-const sections = Object.values(AdmissionState).map((state) => ({
-  state,
-  title: enumLabel(state),
-}));
+// The order in which a reader acts on the records: what waits for a decision
+// first, then what is in, then what was kept out.
+const order: string[] = Object.values(AdmissionState);
 
+/**
+ * Admission lists the admission records, the pending ones first, with a
+ * chip for each state. A row opens the page of the machine,
+ * /admission/<machine id>, which has its actions: Admit and Reject for a
+ * pending host, Revoke and Delete. The list has none.
+ */
 export function Admission() {
   const { canCall } = useAuth();
+  const [params] = useSearchParams();
   // A failed load shows as an error, as on the other pages, not as an
-  // empty page that reads as no machines.
+  // empty page that reads as no hosts.
   const admissions = usePolling(
     async () =>
       unwrap<{ items?: Record[] }>(
@@ -34,53 +35,61 @@ export function Admission() {
     [],
     { enabled: canCall("GetAdmissions") },
   );
-  const records = admissions.data ?? [];
-  const { error, loading } = admissions;
-  const fetchRecords = admissions.refresh;
 
   if (!canCall("GetAdmissions")) {
     return <PermissionDenied title="Admission" what="admission records" />;
   }
 
+  const all = admissions.data ?? [];
+  const state = params.get("status");
+  const rows = all
+    .filter((r) => !state || r.state === state)
+    .sort(
+      (a, b) =>
+        order.indexOf(a.state) - order.indexOf(b.state) ||
+        a.hostname.localeCompare(b.hostname),
+    );
+
   return (
-    <ContentArea>
-      <PageHeader
-        title="Admission"
-        subtitle="Admit, reject and revoke the machines that ask to join"
-      />
-
-      {loading && <Spinner />}
-
-      {error && <ErrorBanner message={error} />}
-
-      {!loading && !error && records.length === 0 && (
-        <EmptyState
-          icon={<ShieldAlert className="h-8 w-8 text-text-muted" />}
-          message="No machine has asked to join. Start an agent, and it shows here."
-        />
-      )}
-
-      {sections.map(({ state, title }) => {
-        const items = records.filter((r) => r.state === state);
-        if (items.length === 0) return null;
-        return (
-          <section key={state} className="mb-8">
-            <SectionLabel>
-              {title} ({items.length})
-            </SectionLabel>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((r) => (
-                <AdmissionCard
-                  key={r.machine_id}
-                  record={r}
-                  canWrite={canCall("AdmitMachine")}
-                  onRefresh={fetchRecords}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-    </ContentArea>
+    <ListPage
+      title="Admission"
+      description="Admit, reject and revoke the hosts that ask to join."
+      filter={{
+        options: order.map((s) => ({
+          value: s,
+          count: all.filter((r) => r.state === s).length,
+        })),
+        total: all.length,
+      }}
+      loading={admissions.loading}
+      error={admissions.error}
+      onRetry={admissions.refresh}
+      rows={rows}
+      getRowKey={(r) => r.machine_id}
+      status={(r) => r.state}
+      name={(r) => <span title={r.machine_id}>{r.hostname}</span>}
+      nameHeader="Host"
+      to={(r) => `/admission/${encodeURIComponent(r.machine_id)}`}
+      empty="No host has asked to join. Start an agent, and it shows here."
+      columns={[
+        {
+          header: "Last seen",
+          cell: (r) => (
+            <span className="inline-flex items-center gap-2">
+              {r.last_seen ? <Time value={r.last_seen} /> : "never"}
+              {!r.online && <HealthDot status={false} label="offline" />}
+            </span>
+          ),
+        },
+        {
+          header: "Fingerprint",
+          cell: (r) => (
+            <Text variant="mono-muted" title={r.fingerprint}>
+              {shortFingerprint(r.fingerprint)}
+            </Text>
+          ),
+        },
+      ]}
+    />
   );
 }

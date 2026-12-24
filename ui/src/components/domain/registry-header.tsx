@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import type { ComponentEntry, PKITLSSection } from "@/sdk/gen/schemas";
 import { TLSSummary } from "@/components/domain/tls-section";
 import { useStatus } from "@/hooks/use-status";
-import { formatBytes } from "@/lib/format";
+import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
 
 // RegistryHeader is one row of osapi client health status's component
 // table: hostname, status, conditions, age, CPU, memory and version, in that
@@ -11,21 +11,26 @@ export function RegistryHeader({
   entry,
   reference,
   tls,
+  full,
 }: {
   entry?: ComponentEntry;
   // reference is the controller's version, which the page header shows.
   reference?: string;
   // tls is the component's TLS section, which its summary opens.
   tls?: PKITLSSection;
+  // full shows the whole version, as Show details asks.
+  full?: boolean;
 }) {
   const statusColor = useStatus();
   if (!entry) return null;
   return (
-    <div className="border-b border-border/30 px-3 py-2 text-xs">
-      <div className="flex items-center gap-3 whitespace-nowrap">
+    <div className="border-b border-border/30 px-3 py-2 text-body">
+      {/* The hostname is never cut: the values after it wrap to a second
+          line when the card is narrow. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         {entry.hostname && (
           <span
-            className="min-w-0 truncate font-medium text-text"
+            className="whitespace-nowrap font-medium text-text"
             title={entry.hostname}
           >
             {entry.hostname}
@@ -41,8 +46,8 @@ export function RegistryHeader({
             {entry.conditions.join(", ")}
           </span>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-3 text-text-muted">
-          {entry.age && <span>up {entry.age}</span>}
+        <div className="ml-auto flex items-center gap-3 whitespace-nowrap text-text-muted">
+          {entry.age && <span>up {formatUptime(entry.age)}</span>}
           {entry.cpu_percent != null && (
             <span>{entry.cpu_percent.toFixed(1)}%</span>
           )}
@@ -52,22 +57,20 @@ export function RegistryHeader({
         </div>
       </div>
       {/* The version only when it is not the one in the page header: a
-          mismatch is what a reader compares for. */}
+          mismatch is what a reader compares for. Short, with the full one
+          on hover. */}
       {entry.version && entry.version !== reference && (
         <p
-          className="mt-0.5 truncate font-mono text-[10px] text-status-pending"
+          className="mt-0.5 font-mono text-small text-status-pending"
           title={entry.version}
         >
-          {entry.version}
+          {full ? entry.version : shortVersion(entry.version)}
         </p>
       )}
-      {/* The TLS summary, which opens the section; FIPS alone when the
-          token cannot read the sections. */}
-      {tls ? (
-        <TLSSummary section={tls} />
-      ) : (
-        entry.fips && <FIPSLine fips={entry.fips} gaps={entry.crypto?.gaps} />
-      )}
+      {/* The FIPS mode, with each gap in its tooltip, then the
+          certificate, which opens the TLS section. */}
+      {entry.fips && <FIPSLine fips={entry.fips} gaps={entry.crypto?.gaps} />}
+      {tls && <TLSSummary section={tls} />}
     </div>
   );
 }
@@ -77,7 +80,7 @@ export function RegistryHeader({
 export function FIPSLine({ fips, gaps }: { fips: string; gaps?: string[] }) {
   return (
     <p
-      className={`mt-0.5 truncate text-[10px] ${fips.endsWith(" · approved") ? "text-text-muted" : "text-status-pending"}`}
+      className={`mt-0.5 text-small ${fips.endsWith(" · approved") ? "text-text-muted" : "text-status-pending"}`}
       title={gaps?.join("\n")}
     >
       FIPS {fips}

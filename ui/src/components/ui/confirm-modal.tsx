@@ -11,27 +11,27 @@ interface ConfirmModalProps {
   children: ReactNode;
   /** The words of the button that does it, such as Delete. */
   action: string;
+  /** A change that cannot be undone, such as a delete: a red button. */
+  danger?: boolean;
   busy?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
 
-/** A question before a change that cannot be undone, such as a delete. */
+/** A question before a change of state, such as a delete or a run. */
 export function ConfirmModal({
   open,
   title,
   children,
   action,
+  danger = true,
   busy,
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        <Text as="h3" className="text-lg font-semibold">
-          {title}
-        </Text>
         <Text variant="muted" as="p">
           {children}
         </Text>
@@ -40,7 +40,7 @@ export function ConfirmModal({
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant={danger ? "destructive" : "secondary"}
             size="sm"
             onClick={onConfirm}
             disabled={busy}
@@ -48,7 +48,7 @@ export function ConfirmModal({
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Trash2 className="h-3.5 w-3.5" />
+              danger && <Trash2 className="h-3.5 w-3.5" />
             )}
             {action}
           </Button>

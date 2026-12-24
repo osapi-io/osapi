@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { TextLink } from "@/components/ui/text-link";
 import { Check, Copy } from "lucide-react";
 import { IdBadge } from "@/components/ui/id-badge";
 
@@ -20,9 +20,9 @@ export function RunLinks({ jobId, traceId, className }: RunLinksProps) {
   if (!jobId && !traceId) return null;
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className ?? ""}`}>
-      {jobId && <RunLink label="job" id={jobId} to={`/admin/jobs/${jobId}`} />}
+      {jobId && <RunLink label="job" id={jobId} to={`/jobs/${jobId}`} />}
       {traceId && (
-        <RunLink label="trace" id={traceId} to={`/admin/traces/${traceId}`} />
+        <RunLink label="trace" id={traceId} to={`/traces/${traceId}`} />
       )}
     </div>
   );
@@ -37,13 +37,9 @@ function RunLink({ label, id, to }: { label: string; id: string; to: string }) {
   };
   return (
     <IdBadge>
-      <Link
-        to={to}
-        title={`Open ${label} ${id}`}
-        className="text-text-muted transition-colors hover:text-accent-light"
-      >
+      <TextLink to={to}>
         {label} {id}
-      </Link>
+      </TextLink>
       <button
         type="button"
         onClick={copy}

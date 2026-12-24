@@ -15,7 +15,7 @@ export function MetricValue({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap text-text",
+        "flex min-w-0 items-center gap-1.5 text-body whitespace-nowrap text-text",
         className,
       )}
     >
