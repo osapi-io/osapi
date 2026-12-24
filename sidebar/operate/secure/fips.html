@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">FIPS 140-3 mode | OSAPI</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="FIPS 140-3 mode | OSAPI"><meta data-rh="true" name="description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><meta data-rh="true" property="og:description" content="FIPS 140-3 is the US standard for cryptographic modules. Go has its own"><link data-rh="true" rel="icon" href="/osapi/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="en"><link data-rh="true" rel="alternate" href="https://osapi-io.github.io/osapi/sidebar/operate/secure/fips" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Operate","item":"https://osapi-io.github.io/osapi/sidebar/operate/"},{"@type":"ListItem","position":2,"name":"FIPS 140-3 Mode","item":"https://osapi-io.github.io/osapi/sidebar/operate/secure/fips"}]}</script><link rel="stylesheet" href="/osapi/assets/css/styles.961bff63.css">
-<script src="/osapi/assets/js/runtime~main.9737deed.js" defer="defer"></script>
+<script src="/osapi/assets/js/runtime~main.97d63436.js" defer="defer"></script>
 <script src="/osapi/assets/js/main.34d646f2.js" defer="defer"></script>
 </head>
 <body>
@@ -18,10 +18,10 @@ mode uses only that module for the algorithms of the standard library. An
 approved algorithm is an algorithm that FIPS 140-3 approves, such as AES-GCM,
 ECDH on P-256, SHA-256 and HKDF. FIPS 140-3 does not approve X25519,
 ChaCha20-Poly1305, MD5, or SHA-1 for a signature.</p>
-<p>This page tells which parts of osapi use only approved algorithms, how to get
-the FIPS build, and what does not operate in FIPS 140-3 only mode now. FIPS
-140-3 mode is not a validation of osapi. A validation applies to a module, not
-to a program that uses it.</p>
+<p>This page tells which parts of osapi use only approved algorithms, how the
+binary starts in FIPS 140-3 mode, and what does not operate in FIPS 140-3 only
+mode now. FIPS 140-3 mode is not a validation of osapi. A validation applies to
+a module, not to a program that uses it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-seal-and-the-agent-keys">The seal and the agent keys<a href="#the-seal-and-the-agent-keys" class="hash-link" aria-label="Direct link to The seal and the agent keys" title="Direct link to The seal and the agent keys" translate="no">​</a></h2>
 <p>The seal of job secrets, the signatures and the keys of each agent use only
 approved algorithms from the Go standard library. The suite table of osapi
@@ -68,21 +68,50 @@ files. Its fingerprint changes, so each agent joins again.
 <a class="" href="/osapi/sidebar/architecture/agent-identity#an-agent-admitted-with-an-x25519-key">Agent identity</a>
 has the procedure. Let the job queue empty first: a reader refuses a job from
 before the upgrade.</p>
-<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-fips-build">The FIPS build<a href="#the-fips-build" class="hash-link" aria-label="Direct link to The FIPS build" title="Direct link to The FIPS build" translate="no">​</a></h2>
-<p>Each release has two binaries for each platform: <code>osapi</code> and <code>osapi-fips</code>. The
-two binaries have the same code. The release builds <code>osapi-fips</code> with
-<code>GOFIPS140=v1.26.0</code>:</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="the-binary">The binary<a href="#the-binary" class="hash-link" aria-label="Direct link to The binary" title="Direct link to The binary" translate="no">​</a></h2>
+<p>Each release has one binary for each platform. Its build sets
+<code>GOFIPS140=v1.26.0</code>, from the <code>[env]</code> of <code>.mise.toml</code>:</p>
 <ul>
-<li class="">It links the frozen Go Cryptographic Module v1.26.0. It is the first module
-with ML-DSA. The toolchain lists it as in process, not as certified. The
-module v1.0.0 returns an error for each ML-DSA key.</li>
-<li class="">It starts in FIPS 140-3 mode (<code>GODEBUG=fips140=on</code>). In this mode, the
-standard library uses only the module, and does its self-tests at startup.</li>
+<li class="">The binary links the frozen Go Cryptographic Module v1.26.0. It is the first
+module with ML-DSA. The module v1.0.0 returns an error for each ML-DSA key.
+The Go toolchain lists v1.26.0 in <code>lib/fips140/inprocess.txt</code>.</li>
+<li class="">The binary starts in FIPS 140-3 mode. In this mode, it uses the approved
+algorithms of the Go Cryptographic Module v1.26.0, and the module does its
+self-tests at startup.</li>
 </ul>
-<p>To see the settings of a binary, run <code>go version -m osapi-fips</code>. It shows
-<code>GOFIPS140=v1.26.0</code> and <code>DefaultGODEBUG=fips140=on</code>.</p>
-<p>To build it from the source:</p>
-<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">GOFIPS140</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">v1.26.0 go build </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> osapi-fips </span><span class="token builtin class-name" style="color:#00d5ff">.</span><br></div></code></pre></div></div>
+<p>FIPS 140-3 mode is the default. <code>GODEBUG</code> of the process changes it when the
+process starts:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th><code>GODEBUG</code></th><th>Mode</th></tr></thead><tbody><tr><td>Not set</td><td><code>on</code>: FIPS 140-3 mode</td></tr><tr><td><code>fips140=off</code></td><td><code>off</code>: the mode is off</td></tr><tr><td><code>fips140=only</code></td><td><code>only</code>: FIPS 140-3 mode, and Go refuses each algorithm that is not approved</td></tr></tbody></table>
+<p>To see the settings of a binary, run <code>go version -m osapi</code>. It shows
+<code>GOFIPS140=v1.26.0-cd900eea</code> and <code>DefaultGODEBUG=fips140=on</code>. CI fails when a
+binary does not have them. The <code>fips140=only</code> job runs
+<code>just go-fips-build-check</code>, and the release runs it on each binary.</p>
+<p>To build the binary from the source, use the Go and the <code>GOFIPS140</code> of
+<code>.mise.toml</code>:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token plain">mise </span><span class="token builtin class-name" style="color:#00d5ff">exec</span><span class="token plain"> -- go build </span><span class="token parameter variable" style="color:#6b5cff">-o</span><span class="token plain"> osapi </span><span class="token builtin class-name" style="color:#00d5ff">.</span><br></div></code></pre></div></div>
+<p><code>go install</code> does not read <code>.mise.toml</code>. Set <code>GOFIPS140</code> yourself:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e2e8f0;--prism-background-color:#000000"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#e2e8f0;background-color:#000000"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#e2e8f0"><span class="token assign-left variable" style="color:#6b5cff">GOFIPS140</span><span class="token operator" style="color:#8a8a8a">=</span><span class="token plain">v1.26.0 go </span><span class="token function" style="color:#00d5ff">install</span><span class="token plain"> github.com/osapi-io/osapi@latest</span><br></div></code></pre></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="fips-140-3-only-mode">FIPS 140-3 only mode<a href="#fips-140-3-only-mode" class="hash-link" aria-label="Direct link to FIPS 140-3 only mode" title="Direct link to FIPS 140-3 only mode" translate="no">​</a></h2>
 <p>With <code>GODEBUG=fips140=only</code>, Go refuses each algorithm that is not approved,
 with an error or a panic. One part of osapi does not operate in it:</p>
@@ -199,6 +228,6 @@ Cryptographic Module, and each algorithm with whether FIPS 140-3 approves it.</l
 operate in only mode is in a package that the <code>fips140=only</code> job tests. For the
 JetStream store, the job runs the same call that nats-server makes, and expects
 it to fail. When a fix upstream makes that call operate, the test fails until
-the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/least-privilege"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Least Privilege</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-fips-build" class="table-of-contents__link toc-highlight">The FIPS build</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li><li><a href="#the-tls-section-of-a-component" class="table-of-contents__link toc-highlight">The TLS section of a component</a></li></ul></div></div></div></div></main></div></div></div></div>
+the report says so.</p></div></div></div><div class="row"><div class="col col--12"></div></div></article><div class="row"><div class="col col--12"><nav class="docusaurus-mt-lg pagination-nav" aria-label="Docs pages"><a class="pagination-nav__link pagination-nav__link--prev" href="/osapi/sidebar/operate/secure/authentication"><div class="pagination-nav__sublabel">Previous</div><div class="pagination-nav__label">Authentication &amp; RBAC</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/osapi/sidebar/operate/secure/least-privilege"><div class="pagination-nav__sublabel">Next</div><div class="pagination-nav__label">Least Privilege</div></a></nav></div></div></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#the-seal-and-the-agent-keys" class="table-of-contents__link toc-highlight">The seal and the agent keys</a></li><li><a href="#the-binary" class="table-of-contents__link toc-highlight">The binary</a></li><li><a href="#fips-140-3-only-mode" class="table-of-contents__link toc-highlight">FIPS 140-3 only mode</a></li><li><a href="#the-crypto-of-each-process" class="table-of-contents__link toc-highlight">The crypto of each process</a></li><li><a href="#the-tls-section-of-a-component" class="table-of-contents__link toc-highlight">The TLS section of a component</a></li></ul></div></div></div></div></main></div></div></div></div>
 </body>
 </html>
