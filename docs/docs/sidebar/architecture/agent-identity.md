@@ -47,8 +47,8 @@ osapi client node hostname --target group:web.dev
 
 The output of `node list` and `node get` has the machine ID. Thus an operator
 can identify an agent when its hostname changes. The management dashboard shows
-the machine ID and the fingerprint on the agent cards. Use the Admin >
-Enrollment page to manage pending agents.
+the machine ID and the fingerprint on the agent cards. Use the Admission page,
+under Fleet, to admit or reject a pending agent.
 
 ## PKI enrollment
 

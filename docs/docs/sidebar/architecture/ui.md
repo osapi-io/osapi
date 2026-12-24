@@ -383,23 +383,27 @@ shows a value, because it calls no method that answers a value. Only
 (`GET /api/secret/{vault}/{key}/value`) gives a value. It needs `secret:reveal`,
 which only the admin role has.
 
-- A picker selects a vault. Each option shows the type of the vault and whether
-  it answers. Under the picker, the page shows the targets of the vault, or
-  "each host" for a vault with no targets.
-- A table lists the keys of the vault with the columns of
-  `osapi client secret list`: the key, the version, when it changed and who
-  changed it. An empty vault tells how to write its first key. When the
-  controller has no vault, the page tells what a vault is and where to add one.
-- A form writes a value to a new key, or writes a new version of a key in the
-  table. Its value field is a password field, and it is empty again after each
-  write.
-- The delete button of a row deletes the key after you confirm it. A request
-  that uses the reference of the key then fails.
+- A table lists the keys of each vault, in groups by vault, with the columns of
+  `osapi client secret list`: the key and its version, when it changed and who
+  changed it. The status of a key is `ready`, or `unknown` when its vault does
+  not answer. When no vault has a key, the page tells how to write the first
+  key. When the controller has no vault, the page tells what a vault is and
+  where to add one.
+- A form under the table writes a value. Its picker selects the vault, and each
+  option shows the type of the vault and whether it answers. A key that is in
+  the vault gets a new version, and a different key is created. The value field
+  is a password field, and it is empty again after each write.
+- A row opens `/secrets/<vault>/<key>`, the page of the key. **Overview** has
+  the key, the vault and its type, the targets of the vault or "each host", the
+  version, when it changed and who changed it. With `audit:read`, **Timeline**
+  has the writes and the deletes of the key, from the audit log. **Raw** shows
+  the JSON that the API returned. The header of the page has Delete, which asks
+  first. A request that uses the reference of the key then fails.
 
-The page needs `secret:read`. The form and the delete button need
-`secret:write`. [Secrets](../operate/secure/secrets.md) tells how osapi keeps a
-secret, and [Configuration](../operate/controller.md#secrets-vault) tells how to
-add a vault.
+The page needs `secret:read`. The form and Delete need `secret:write`.
+[Secrets](../operate/secure/secrets.md) tells how osapi keeps a secret, and
+[Configuration](../operate/controller.md#secrets-vault) tells how to add a
+vault.
 
 ### Reconcilers (`/reconcilers`)
 
@@ -426,12 +430,12 @@ that a release adds shows with no change to the UI.
   result of each key, as
   [`osapi client reconciler get`](../usage/cli/client/reconciler/get.md) prints
   it. **Raw** shows the JSON that the API returned.
-- The menu of the page has Run now, and Pause or Resume. Run now puts each key
-  in the queue. Run now in the menu of a result puts that key in the queue. Run
-  now and Pause ask first. A run shows `queued` until the next read. A paused
-  reconciler keeps the keys in its queue until you resume it. A loop of an agent
-  or of NATS has no Run, and a loop that the process does not work without, such
-  as a heartbeat, has no Pause.
+- The header of the page has the buttons Run now, and Pause or Resume. Run now
+  puts each key in the queue. Run now in the menu of a result puts that key in
+  the queue. Run now and Pause ask first. A run shows `queued` until the next
+  read. A paused reconciler keeps the keys in its queue until you resume it. A
+  loop of an agent or of NATS has no Run, and a loop that the process does not
+  work without, such as a heartbeat, has no Pause.
 
 The page needs `reconciler:read`. Pause, Resume and Run need `reconciler:write`,
 which only the admin role has. A role without it sees the page with no button.
@@ -439,9 +443,15 @@ which only the admin role has. A role without it sees the page with no button.
 
 ### Roles (`/roles`)
 
-An RBAC reference: the current session with a role badge, a table of the role
-definitions, the full permission matrix and the permission of each step of a
-plan. In the two matrices, a check shows that a role has the permission.
+The roles of osapi, from the catalog. The page calls no API of its own. Above
+the table, the page tells the role of the session, how many permissions it has,
+and the roles and the targets of the token. The table has the role, what it is
+for and how many permissions it has. The status of a role is `active` for a role
+of the session, or `available`.
+
+A row opens `/roles/<name>`, the page of the role. **Permissions** has each
+permission of the role, in groups by resource, with the steps of a plan that
+need it. **Raw** shows the role.
 
 ### Traces (`/traces`)
 
