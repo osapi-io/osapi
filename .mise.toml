@@ -4,3 +4,10 @@ just = "latest"
 node = "24"
 bun = "latest"
 uv = "latest"
+
+# Each build of osapi links the frozen Go Cryptographic Module v1.26.0, the
+# first with ML-DSA, and starts in FIPS 140-3 mode (DefaultGODEBUG
+# fips140=on). mise sets it for just, go and the lab's build; the workflows
+# read it from here.
+[env]
+GOFIPS140 = "v1.26.0"

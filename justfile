@@ -213,6 +213,38 @@ go_fips_packages := "./internal/cryptoreport/ ./internal/secret/seal/ ./internal
 go-fips-test:
     GODEBUG=fips140=only go test {{ go_fips_packages }}
 
+# Fail when a binary of osapi is not the FIPS build
+#
+# The build links the Go Cryptographic Module that GOFIPS140 in .mise.toml
+# names, and starts in FIPS 140-3 mode. With no binary, it builds one. CI
+# runs it in the fips140=only job, and release.yml on each binary of a
+# release.
+go-fips-build-check *bins:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    module=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
+    if [ -z "$module" ]; then
+        echo ".mise.toml declares no GOFIPS140" >&2
+        exit 1
+    fi
+    bins=({{ bins }})
+    if [ ${#bins[@]} -eq 0 ]; then
+        dir=$(mktemp -d)
+        trap 'rm -rf "$dir"' EXIT
+        go build -o "$dir/osapi" .
+        bins=("$dir/osapi")
+    fi
+    for bin in "${bins[@]}"; do
+        info=$(go version -m "$bin")
+        # go version -m adds the hash of the module: v1.26.0-cd900eea.
+        if ! grep -qE $'^\tbuild\tGOFIPS140='"${module//./\\.}"'(-[0-9a-f]+)?$' <<< "$info" ||
+            ! grep -qE $'^\tbuild\tDefaultGODEBUG=(.*,)?fips140=on(,|$)' <<< "$info"; then
+            echo "$bin is not built with GOFIPS140=$module and DefaultGODEBUG=fips140=on:" >&2
+            grep -E 'GOFIPS140|DefaultGODEBUG' <<< "$info" >&2 || true
+            exit 1
+        fi
+    done
+
 # Fail on a test that breaks the Test file conventions of CONTRIBUTING.md
 #
 # It fails a second test method for one function, a custom assertion

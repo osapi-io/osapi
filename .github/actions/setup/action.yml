@@ -1,9 +1,9 @@
 ---
 name: Set up osapi
 description: >-
-  Go, Node.js, Bun and just, the shared justfiles, the Go and UI dependencies,
-  and the Linux tuning that the tests need. Each job of the Go workflow that
-  compiles Go starts with it.
+  Go with GOFIPS140 of .mise.toml, Node.js, Bun and just, the shared
+  justfiles, the Go and UI dependencies, and the Linux tuning that the tests
+  need. Each job of the Go workflow that compiles Go starts with it.
 
 inputs:
   js:
@@ -27,6 +27,14 @@ outputs:
 runs:
   using: composite
   steps:
+    # Each build and test links the Go Cryptographic Module that the [env]
+    # of .mise.toml names, as a release does.
+    - name: Read GOFIPS140
+      shell: bash
+      run: |
+        fips=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
+        [ -n "$fips" ]
+        echo "GOFIPS140=$fips" >> "$GITHUB_ENV"
     - name: Set up Go
       uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
       with:

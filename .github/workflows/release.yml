@@ -23,12 +23,16 @@ jobs:
       # The binary has the standard library of the Go that builds it. go.mod has
       # the minimum for a consumer, which can have known flaws, so the release
       # takes the version of .mise.toml. setup-go cannot read that file.
-      - name: Read the Go version
+      # GOFIPS140 of its [env] makes each binary the FIPS build.
+      - name: Read the Go version and GOFIPS140
         id: go
         run: |
           version=$(sed -n 's/^go = "\(.*\)"$/\1/p' .mise.toml)
           [ -n "$version" ]
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          fips=$(sed -n 's/^GOFIPS140 = "\(.*\)"$/\1/p' .mise.toml)
+          [ -n "$fips" ]
+          echo "GOFIPS140=$fips" >> "$GITHUB_ENV"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -51,6 +55,10 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The release is still a draft: a binary that is not the FIPS build
+      # stops it here.
+      - name: Each binary is the FIPS build
+        run: just go-fips-build-check dist/*/osapi
       # gh attestation verify checks these two attestations. The action takes
       # one kind of subject for each call: the assets that checksums.txt lists,
       # then checksums.txt, which does not list itself.

@@ -24,8 +24,8 @@ import "github.com/osapi-io/osapi/internal/cryptoreport"
 
 // cryptoScenarios read the crypto report of each process: of the
 // controller and the NATS server in health status, of an agent in agent
-// get, and the approved flag of each key in pki list. A build of osapi that
-// is not a FIPS build runs with FIPS 140-3 mode off, in CI and in the lab.
+// get, and the approved flag of each key in pki list. The binary of osapi
+// starts in FIPS 140-3 mode (GOFIPS140 in .mise.toml), in CI and in the lab.
 func cryptoScenarios() []scenario {
 	return []scenario{
 		{
@@ -36,10 +36,10 @@ func cryptoScenarios() []scenario {
 					name: "health status has the crypto of the controller and of NATS",
 					cli:  []string{"client", "health", "status", "--json"},
 					checks: []check{
-						{path: "registry[type=controller].crypto.mode", op: "==", want: "off"},
+						{path: "registry[type=controller].crypto.mode", op: "==", want: "on"},
 						// Each listener negotiates only approved suites and
-						// groups (#1719), so the mode is the only gap.
-						{path: "registry[type=controller].fips", op: "==", want: "off"},
+						// groups (#1719), and each use is approved.
+						{path: "registry[type=controller].fips", op: "==", want: "on · approved"},
 						{
 							path: "registry[type=controller].crypto.listeners[*].approved",
 							op:   "lacks", want: "false",
@@ -68,11 +68,8 @@ func cryptoScenarios() []scenario {
 							op:   "==",
 							want: "true",
 						},
-						{
-							path: "registry[type=controller].crypto.gaps[*]", op: "has",
-							want: "FIPS 140-3 mode is off: set GODEBUG=fips140=on",
-						},
-						{path: "registry[type=nats].crypto.mode", op: "==", want: "off"},
+						{path: "registry[type=controller].crypto.gaps[*]", op: "empty"},
+						{path: "registry[type=nats].crypto.mode", op: "==", want: "on"},
 						{
 							path: "registry[type=nats].crypto.listeners[*].name",
 							op:   "has",
@@ -107,7 +104,7 @@ func cryptoScenarios() []scenario {
 						{
 							path: "items[component=controller].summary",
 							op:   "prefix",
-							want: "FIPS off",
+							want: "FIPS on",
 						},
 						{path: "items[component=controller].go", op: "nonempty"},
 						{
@@ -151,12 +148,8 @@ func cryptoScenarios() []scenario {
 					},
 					checks: []check{
 						{path: "component", op: "==", want: "controller"},
-						{path: "fips", op: "prefix", want: "off"},
-						{
-							path: "reasons[*]",
-							op:   "has",
-							want: "FIPS 140-3 mode is off: set GODEBUG=fips140=on",
-						},
+						{path: "fips", op: "==", want: "on · approved"},
+						{path: "reasons[*]", op: "empty"},
 					},
 				},
 				{
@@ -169,8 +162,8 @@ func cryptoScenarios() []scenario {
 					name: "agent get has the crypto of the agent",
 					cli:  []string{"client", "agent", "get", "--hostname", "{host}", "--json"},
 					checks: []check{
-						{path: "crypto.mode", op: "==", want: "off"},
-						{path: "fips", op: "==", want: "off"},
+						{path: "crypto.mode", op: "==", want: "on"},
+						{path: "fips", op: "==", want: "on · approved"},
 						{path: "crypto.listeners[*].approved", op: "lacks", want: "false"},
 						{
 							path: "crypto.algorithms[*].name",
