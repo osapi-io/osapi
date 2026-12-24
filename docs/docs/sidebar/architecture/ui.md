@@ -412,7 +412,7 @@ reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.
 
 - The rows are in groups by the process that runs them. The status of a row is
-  `paused`, `error` when a key failed, or `ok`.
+  `paused`, `error` when a key failed, or `healthy`.
 - A click on a row opens `/reconcilers/<name>`, the page of the reconciler.
   Under the name, the page tells what the reconciler does. A summary line tells
   where it runs, its keys, its queue, its last sync and its errors. In mode
