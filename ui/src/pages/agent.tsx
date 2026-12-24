@@ -154,7 +154,7 @@ function AgentView({
           content: (
             <Timeline
               items={events}
-              auditPath={`agent/${agent.hostname}`}
+              auditPath={`agent/${agent.hostname}/`}
               caption="The events of the agent, and the actions of people"
               empty="No events yet"
             />

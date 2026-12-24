@@ -254,6 +254,6 @@ describe("AgentPage", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     expect(await screen.findByText("Drained")).toBeTruthy();
     expect(screen.getByText("Started")).toBeTruthy();
-    expect(auditCalls[0]).toMatchObject({ operation: "agent/web-01" });
+    expect(auditCalls[0]).toMatchObject({ operation: "agent/web-01/" });
   });
 });
