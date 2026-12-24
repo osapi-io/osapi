@@ -88,15 +88,10 @@ page and each shared component uses these names. No text is smaller than 12px.
 A class sets the size and the line height. `cn` in `ui/src/lib/cn.ts` knows the
 names. Thus a size and a color in one list of classes do not replace each other.
 
-### Color and motion
+### Color
 
-A section heading has the cyan, the magenta or the blue of the logo. The words
-of the heading select the color, so a heading has the same color on each page
-and at each load. The yellow and the green of the logo are not heading colors,
-because they look like the status colors of pending and ready.
-
-The network in the background does not move when the browser asks for less
-motion (`prefers-reduced-motion`). Its nodes are small dots with no glow.
+A section heading (`SectionLabel`) is in the ink color, as the body text is.
+Color shows only a status.
 
 ### When a read fails
 
@@ -121,10 +116,13 @@ see what a control does before they point at it:
   arrow keys, Home and End move between the tabs.
 - An `IconButton` has a label: a screen reader reads it, and it shows as a
   tooltip.
-- An action that changes state is an item of an `ActionMenu`, behind a "more"
-  button. A red item cannot be undone. An item with `confirm` opens a
-  `ConfirmModal` first. A disabled item has half opacity and a tooltip that
-  tells why.
+- The page of one thing, such as a job, an agent, a secret or a reconciler, has
+  its actions as `ActionButtons`: one labeled button for each action. A red
+  button cannot be undone. An action with `confirm` opens a `ConfirmModal`
+  first.
+- A row or a card with actions has an `ActionMenu`, behind a "more" button. A
+  red item cannot be undone. An item with `confirm` opens a `ConfirmModal`
+  first. A disabled item has half opacity and a tooltip that tells why.
 - A `Modal` is a dialog with a title. Focus stays in it, and Esc or its close
   button closes it.
 - A `HealthDot` has the words of its status beside it, as the color must not be
