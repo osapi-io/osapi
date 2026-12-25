@@ -433,6 +433,28 @@ func (s *StreamStorePublicTestSuite) TestScan() {
 			},
 		},
 		{
+			name: "when a read gives a short page, reads the rest from the next sequence",
+			setupMock: func() {
+				s.mockStream.EXPECT().
+					StreamInfo(gomock.Any(), "AUDIT").
+					Return(s.newStreamInfo(2, 1), nil)
+				gomock.InOrder(
+					s.mockStream.EXPECT().
+						StreamRead(gomock.Any(), "AUDIT", uint64(1), 2).
+						Return([]jetstream.Msg{s.msgAt(1, data("aaa"))}, nil),
+					s.mockStream.EXPECT().
+						StreamRead(gomock.Any(), "AUDIT", uint64(2), 1).
+						Return([]jetstream.Msg{s.msgAt(2, data("bbb"))}, nil),
+				)
+			},
+			validateFunc: func(entries []audit.Entry, err error) {
+				s.NoError(err)
+				s.Len(entries, 2)
+				s.Equal("bbb", entries[0].ID)
+				s.Equal("aaa", entries[1].ID)
+			},
+		},
+		{
 			name: "an entry written after the read began is left out",
 			setupMock: func() {
 				s.mockStream.EXPECT().
