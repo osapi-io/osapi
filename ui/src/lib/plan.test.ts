@@ -13,7 +13,6 @@ import {
   runSummary,
   runsOnHost,
   stepStatus,
-  targetHosts,
   type PlanStep,
 } from "@/lib/plan";
 
@@ -133,25 +132,6 @@ describe("platforms", () => {
   });
 });
 
-describe("targetHosts", () => {
-  const agents = [
-    agent("web-01", "debian", { group: "web" }),
-    agent("db-01", "rhel"),
-  ];
-  test("is each host, one host, or the hosts of a label", () => {
-    expect(targetHosts("_all", agents)).toHaveLength(2);
-    expect(targetHosts("_any", agents)).toEqual([]);
-    expect(targetHosts("", agents)).toEqual([]);
-    expect(targetHosts("db-01", agents).map((a) => a.hostname)).toEqual([
-      "db-01",
-    ]);
-    expect(targetHosts("group:web", agents).map((a) => a.hostname)).toEqual([
-      "web-01",
-    ]);
-    expect(targetHosts("nothing", agents)).toEqual([]);
-  });
-});
-
 describe("preflight", () => {
   const steps: PlanStep[] = [
     { ...newStep(def("dns.update"), "a"), target: "_all" },
@@ -166,7 +146,7 @@ describe("preflight", () => {
       steps,
       catalogIndex.step,
       (p) => p.endsWith(":read"),
-      agents,
+      { _all: agents },
       catalogIndex.hostFamilies,
     );
     const dns = check.permissions.find((p) => p.permission === "dns:write");
@@ -185,6 +165,18 @@ describe("preflight", () => {
     ]);
     // dns update and dns get need an interface, and reboot a target.
     expect(check.pending).toBe(3);
+  });
+
+  test("a target's hosts are the ones that the agent list gives for it", () => {
+    // The controller's rule: group:web takes group=web.dev too.
+    const check = preflight(
+      [{ ...newStep(def("dns.update"), "w"), target: "group:web" }],
+      catalogIndex.step,
+      () => true,
+      { "group:web": [agent("web-dev-01", "rhel", { group: "web.dev" })] },
+      catalogIndex.hostFamilies,
+    );
+    expect(check.skips.map((s) => s.hostname)).toEqual(["web-dev-01"]);
   });
 });
 

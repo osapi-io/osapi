@@ -209,19 +209,6 @@ export function runsOnHost(
   return !hostFamilies.includes(platform) && runsOn.includes("*");
 }
 
-/** The agents that a target names: each, one host, or the hosts of a label. */
-export function targetHosts(target: string, agents: AgentInfo[]): AgentInfo[] {
-  if (target === "_all") return agents;
-  if (target === "" || target === "_any") return [];
-  const byName = agents.filter((a) => a.hostname === target);
-  if (byName.length > 0) return byName;
-  const i = target.indexOf(":");
-  if (i < 0) return [];
-  const key = target.slice(0, i);
-  const value = target.slice(i + 1);
-  return agents.filter((a) => a.labels?.[key] === value);
-}
-
 export interface PermissionCheck {
   permission: string;
   allowed: boolean;
@@ -247,14 +234,16 @@ export interface Preflight {
 /**
  * The checks of a plan before it runs: each permission that its steps need
  * against the viewer's role, the hosts of a target whose platform a method
- * does not run on, and the steps that cannot run yet. The controller makes
- * the same permission check on each call; this says it first.
+ * does not run on, and the steps that cannot run yet. reached is the agents
+ * that the agent list gives for each target, by the controller's rule. The
+ * controller makes the same permission check on each call; this says it
+ * first.
  */
 export function preflight(
   steps: PlanStep[],
   stepDef: (run: string) => StepDef | undefined,
   can: (permission: Permission) => boolean,
-  agents: AgentInfo[],
+  reached: Readonly<Record<string, AgentInfo[]>>,
   hostFamilies: readonly string[],
 ): Preflight {
   const perms = new Map<string, PermissionCheck>();
@@ -274,7 +263,7 @@ export function preflight(
       perms.set(def.permission, p);
     }
     if (!def.method) continue;
-    for (const host of targetHosts(step.target, agents)) {
+    for (const host of reached[step.target] ?? []) {
       const platform = hostPlatform(host);
       if (platform && !runsOnHost(def.method.runs_on, platform, hostFamilies)) {
         skips.push({
