@@ -289,6 +289,6 @@ describe("auditOperation", () => {
     ["an action", { action: "agent.admit" }, "agent · admit"],
     ["the path when it has neither", {}, "POST /api/node/web-01/sysctl"],
   ])("%s", (_, more, want) => {
-    expect(auditOperation({ ...entries[0], ...more })).toBe(want);
+    expect(auditOperation({ what: "", ...entries[0], ...more })).toBe(want);
   });
 });

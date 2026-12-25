@@ -289,7 +289,7 @@ func operation(
 		}
 	}
 
-	return &Operation{Type: kind, Data: redacted["data"]}
+	return &Operation{Type: kind, Words: strings.ReplaceAll(op, ".", " · "), Data: redacted["data"]}
 }
 
 // decode is the value of raw JSON, or nil when there is none.

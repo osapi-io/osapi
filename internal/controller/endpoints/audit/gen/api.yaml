@@ -100,10 +100,15 @@ components:
           description: 'Who did it: the authenticated user (JWT subject), or the name of another actor.'
           example: ops@example.com
           type: string
+        what:
+          description: What the entry did, in plain words, from the method and the path of a request, such as Paused reconciler cluster, or from the action of a change that did not go through the API, such as Made a certificate.
+          example: Paused reconciler cluster
+          type: string
       required:
         - id
         - timestamp
         - user
+        - what
         - roles
         - method
         - path

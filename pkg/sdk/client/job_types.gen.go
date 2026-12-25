@@ -71,6 +71,9 @@ type DeadLetterOperation struct {
 
 	// The operation, such as node.hostname.get.
 	Type string `json:"type"`
+
+	// The operation in words, such as pending · list for behavior.pending.list.
+	Words string `json:"words"`
 }
 
 // JobDetailResponse is the JobDetailResponse of the spec.
@@ -162,6 +165,9 @@ type JobDetailResponseOperation struct {
 
 	// The operation, such as node.hostname.get.
 	Type string `json:"type"`
+
+	// The operation in words, such as pending · list for behavior.pending.list.
+	Words string `json:"words"`
 }
 
 // JobDetailResponseResponsesItem is the JobDetailResponseResponsesItem of the

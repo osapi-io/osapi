@@ -13,4 +13,6 @@ export type DeadLetterOperation = {
   data?: unknown;
   /** The operation, such as node.hostname.get. */
   type: string;
+  /** The operation in words, such as pending · list for behavior.pending.list. */
+  words: string;
 };

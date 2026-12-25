@@ -10,6 +10,7 @@ const entry: AuditEntry = {
   user: "osapi-cluster-apply",
   method: "POST",
   path: "/api/reconciler/cluster/run",
+  what: "Ran reconciler cluster",
   response_code: 204,
   duration_ms: 3,
   roles: ["admin"],

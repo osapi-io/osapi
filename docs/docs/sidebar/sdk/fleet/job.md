@@ -242,10 +242,11 @@ A `string`, one of `submitted`, `acknowledged`, `started`, `pending`,
 
 What the job asked for, with each secret masked.
 
-| Field  | Type     | Description                                         |
-| ------ | -------- | --------------------------------------------------- |
-| `Data` | `any`    | The data of the operation, with each secret masked. |
-| `Type` | `string` | The operation, such as node.hostname.get.           |
+| Field   | Type     | Description                                                               |
+| ------- | -------- | ------------------------------------------------------------------------- |
+| `Data`  | `any`    | The data of the operation, with each secret masked.                       |
+| `Type`  | `string` | The operation, such as node.hostname.get.                                 |
+| `Words` | `string` | The operation in words, such as pending · list for behavior.pending.list. |
 
 ### JobDetailResponse
 
@@ -281,10 +282,11 @@ What the job asked for, with each secret masked.
 
 What the job asked for, with each secret masked.
 
-| Field  | Type     | Description                                         |
-| ------ | -------- | --------------------------------------------------- |
-| `Data` | `any`    | The data of the operation, with each secret masked. |
-| `Type` | `string` | The operation, such as node.hostname.get.           |
+| Field   | Type     | Description                                                               |
+| ------- | -------- | ------------------------------------------------------------------------- |
+| `Data`  | `any`    | The data of the operation, with each secret masked.                       |
+| `Type`  | `string` | The operation, such as node.hostname.get.                                 |
+| `Words` | `string` | The operation in words, such as pending · list for behavior.pending.list. |
 
 ### JobDetailResponseResponsesItem
 

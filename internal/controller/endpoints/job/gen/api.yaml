@@ -64,8 +64,12 @@ components:
             type:
               description: The operation, such as node.hostname.get.
               type: string
+            words:
+              description: The operation in words, such as pending · list for behavior.pending.list.
+              type: string
           required:
             - type
+            - words
           type: object
         seq:
           description: The dead letter's sequence in the dead letter stream.
@@ -179,8 +183,12 @@ components:
             type:
               description: The operation, such as node.hostname.get.
               type: string
+            words:
+              description: The operation in words, such as pending · list for behavior.pending.list.
+              type: string
           required:
             - type
+            - words
           type: object
         responses:
           description: What each agent answered, by hostname.

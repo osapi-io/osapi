@@ -36,7 +36,8 @@ $ osapi client job get --id 550e8400-e29b-41d4-a716-446655440000
   [38;2;176;48;176mChain:[0m     web-01: managedfile update (changed)
 
 [1;38;2;255;0;255mOperation:[0m
-  [38;2;176;143;0mType:[0m  node.sysctl.update
+  [38;2;176;143;0mType:[0m   behavior.sysctl.update
+  [38;2;176;143;0mWords:[0m  sysctl · update
 
 [1;38;2;255;209;0mOperation data:[0m
   [38;2;176;143;0mkey:[0m    net.ipv4.ip_forward
@@ -68,7 +69,8 @@ With `--json`, the API's response:
   "created": "2026-01-15T09:58:12Z",
   "target": "web-01",
   "operation": {
-    "type": "node.sysctl.update",
+    "type": "behavior.sysctl.update",
+    "words": "sysctl · update",
     "data": {
       "key": "net.ipv4.ip_forward",
       "value": "1"

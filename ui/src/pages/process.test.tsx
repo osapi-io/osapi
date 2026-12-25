@@ -53,6 +53,7 @@ const entry = (e: Partial<AuditEntry>): AuditEntry => ({
   actor: "system",
   method: "",
   path: "",
+  what: "",
   response_code: 200,
   duration_ms: 0,
   roles: [],

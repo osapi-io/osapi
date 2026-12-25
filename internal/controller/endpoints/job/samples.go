@@ -47,8 +47,9 @@ var (
 		Created: sampleCreated,
 		Target:  sampleHostname,
 		Operation: &Operation{
-			Type: "node.sysctl.update",
-			Data: map[string]any{"key": "net.ipv4.ip_forward", "value": "1"},
+			Type:  "behavior.sysctl.update",
+			Words: "sysctl · update",
+			Data:  map[string]any{"key": "net.ipv4.ip_forward", "value": "1"},
 		},
 		HostsDone:     1,
 		HostsExpected: 1,
@@ -86,7 +87,7 @@ var (
 				Status:    "failed",
 				Created:   "2026-01-15T09:41:03Z",
 				Target:    string(types.TargetAll),
-				Operation: &Operation{Type: "node.package.update"},
+				Operation: &Operation{Type: "behavior.package.update", Words: "package · update"},
 				// One host of three timed out.
 				HostsDone:     2,
 				HostsExpected: 3,
@@ -108,7 +109,7 @@ var sampleDeadLetters = DeadLetterList{
 	Items: []DeadLetter{{
 		Seq: 654, Time: time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC),
 		JobID: "550e8400-e29b-41d4-a716-446655440000", Target: "_all",
-		Operation:  &Operation{Type: "node.hostname.get"},
+		Operation:  &Operation{Type: "behavior.hostname.get", Words: "hostname · get"},
 		Error:      "agent did not answer",
 		Deliveries: 5, Consumer: "jobs-agent",
 	}},
