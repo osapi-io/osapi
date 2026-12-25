@@ -125,7 +125,7 @@ func handlers(
 			telemetry.Deps{Traces: traceReader(d.log, d.cfg.Telemetry.Tracing)},
 			auditEndpoint.Deps{Store: d.auditStore, Hostnames: hostnames(d)},
 			jobEndpoint.Deps{Jobs: d.jobs, Hostnames: hostnames(d)},
-			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs},
+			healthEndpoint.Deps{Health: reporter, Timeline: d.jobs, Certs: expiring(pkiDeps(d))},
 			fileDeps(d.nats, d.objBucket, d.fileStateBucket, d.jobs),
 			secretsDeps(d),
 			secretDeps(d),
@@ -215,6 +215,36 @@ func pkiDeps(
 		},
 		Rotation:     d.keyRotation,
 		CertRotation: d.certRotation,
+	}
+}
+
+// expiring are the certificates of the pki group's list that expire soon or
+// that expired, for the attention of the health status.
+func expiring(
+	p pkiEndpoint.Deps,
+) func(context.Context) ([]healthEndpoint.Cert, error) {
+	return func(ctx context.Context) ([]healthEndpoint.Cert, error) {
+		list, err := pkiEndpoint.List(ctx, p, pkiEndpoint.ListInput{})
+		if err != nil {
+			return nil, err
+		}
+		var out []healthEndpoint.Cert
+		for _, c := range list.Items {
+			if c.Expiry != pkiEndpoint.ExpirySoon && c.Expiry != pkiEndpoint.ExpiryExpired {
+				continue
+			}
+			// An agent reports days_left; one that does not has none left.
+			days := 0
+			if c.DaysLeft != nil {
+				days = *c.DaysLeft
+			}
+			out = append(out, healthEndpoint.Cert{
+				Hostname: c.Hostname, Name: c.Name, DaysLeft: days,
+				Expired: c.Expiry == pkiEndpoint.ExpiryExpired,
+			})
+		}
+
+		return out, nil
 	}
 }
 

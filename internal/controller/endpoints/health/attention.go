@@ -58,9 +58,10 @@ func rollup(
 
 // attention is each thing of out that needs a person, the worst first: each
 // check that is not ok, each component that is not Ready or has a
-// condition, and each sub-component that is not ok.
+// condition, each sub-component that is not ok, and the lines of certs.
 func attention(
 	out StatusResponse,
+	certs []Attention,
 ) []Attention {
 	var lines []Attention
 	for _, c := range out.Checks {
@@ -103,6 +104,7 @@ func attention(
 			})
 		}
 	}
+	lines = append(lines, certs...)
 	slices.SortStableFunc(lines, func(a, b Attention) int {
 		return rank(a.Tone) - rank(b.Tone)
 	})

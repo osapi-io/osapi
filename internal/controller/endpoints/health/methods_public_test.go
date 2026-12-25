@@ -155,11 +155,23 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		}
 	}
 
+	// expiring is a list of certificates that expire soon or that expired.
+	expiring := func(context.Context) ([]health.Cert, error) {
+		return []health.Cert{
+			{Hostname: "web-01", Name: "api", DaysLeft: 5},
+			{Hostname: "web-02", Name: "agent", DaysLeft: 1},
+			{Hostname: "hub", Name: "nats", Expired: true},
+		}, nil
+	}
+	pkiRead := map[types.Permission]bool{types.PermPkiRead: true}
+
 	tests := []struct {
 		name         string
 		resp         health.StatusResponse
 		component    types.ComponentType
 		scope        []string
+		perms        map[types.Permission]bool
+		certs        func(context.Context) ([]health.Cert, error)
 		validateFunc func(got health.StatusResponse)
 	}{
 		{
@@ -230,6 +242,50 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			},
 		},
 		{
+			name:  "each certificate that expires soon or that expired needs attention, after a check that went wrong",
+			resp:  degraded,
+			perms: pkiRead,
+			certs: expiring,
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]health.Attention{
+					{Tone: "err", Kind: "check", Name: "nats", Text: "nats: nats down"},
+					{
+						Tone: "err", Kind: "cert", Hostname: "web-01", Name: "api",
+						Text: "Certificate api on web-01 expires in 5 days",
+					},
+					{
+						Tone: "err", Kind: "cert", Hostname: "web-02", Name: "agent",
+						Text: "Certificate agent on web-02 expires in 1 day",
+					},
+					{
+						Tone: "err", Kind: "cert", Hostname: "hub", Name: "nats",
+						Text: "Certificate nats on hub expired",
+					},
+				}, got.Attention)
+			},
+		},
+		{
+			name:  "when the certificates cannot be read, that needs attention",
+			resp:  health.StatusResponse{Status: "ok"},
+			perms: pkiRead,
+			certs: func(context.Context) ([]health.Cert, error) {
+				return nil, errors.New("list the agents: kv down")
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal([]health.Attention{
+					{Tone: "warn", Kind: "cert", Text: "certificates: list the agents: kv down"},
+				}, got.Attention)
+			},
+		},
+		{
+			name:  "when the token may not read the certificates, they need no attention",
+			resp:  health.StatusResponse{Status: "ok"},
+			certs: expiring,
+			validateFunc: func(got health.StatusResponse) {
+				s.Empty(got.Attention)
+			},
+		},
+		{
 			name:         "when components have the type, the registry has only those",
 			resp:         registry,
 			component:    "agent",
@@ -267,8 +323,12 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		s.Run(tc.name, func() {
 			s.reporter.EXPECT().Status(gomock.Any()).Return(tc.resp)
 
-			got, err := health.Status(authtoken.WithTargets(context.Background(), tc.scope),
-				health.Deps{Health: s.reporter}, health.StatusInput{Component: tc.component})
+			ctx := authtoken.WithTargets(
+				authtoken.WithPermissions(context.Background(), tc.perms),
+				tc.scope,
+			)
+			got, err := health.Status(ctx, health.Deps{Health: s.reporter, Certs: tc.certs},
+				health.StatusInput{Component: tc.component})
 
 			s.Require().NoError(err)
 			tc.validateFunc(got)

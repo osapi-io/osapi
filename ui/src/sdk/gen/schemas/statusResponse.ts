@@ -16,7 +16,7 @@ import type { StreamInfo } from './streamInfo';
 
 export interface StatusResponse {
   agents?: AgentStats;
-  /** Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, and a sub-component that is not ok. A scoped token gets the components of its hosts only. */
+  /** Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, a sub-component that is not ok, and a certificate that expires in 30 days or less or that expired, for a token with pki:read. A scoped token gets the components and the certificates of its hosts only. */
   attention?: Attention[];
   /** What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old. */
   checks: Check[];

@@ -592,6 +592,15 @@ lease and a certificate.
 Use: For the health group's timeline. The timeline of an agent comes with the
 agent, from the agent group.
 
+### `Certs`
+
+The certificates that expire soon or that expired, of each host that the token
+of the request sees, which handlers.go takes from the pki group's list at each
+call. A test gives a func that returns fixed ones, or nil for none.
+
+Use: For the health group, whose status has a line of attention for each one,
+for a token with pki:read.
+
 ### `Joiner`
 
 The admission watcher, which admits the machine of a join request whose token

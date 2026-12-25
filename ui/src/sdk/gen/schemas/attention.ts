@@ -6,11 +6,11 @@
  */
 
 export interface Attention {
-  /** The host of the component. Absent for a check. */
+  /** The host of the component or of the certificate. Absent for a check. */
   hostname?: string;
-  /** What it is: check, a check of the controller that answered; or the type of a component: controller, nats or agent. */
+  /** What it is: check, a check of the controller that answered; cert, a certificate; or the type of a component: controller, nats or agent. */
   kind: string;
-  /** The name of the check or of the sub-component. Absent for the component itself. */
+  /** The name of the check, of the sub-component or of the certificate. Absent for the component itself. */
   name?: string;
   /** What is wrong, in words. */
   text: string;

@@ -24,11 +24,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 
 	"github.com/osapi-io/osapi/internal/authtoken"
+	"github.com/osapi-io/osapi/internal/cli"
 	"github.com/osapi-io/osapi/internal/controller/endpoint"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -81,10 +83,53 @@ func Status(
 		out.Agents = nil
 	}
 	rollup(out.Registry)
-	out.Attention = attention(out)
+	out.Attention = attention(out, certLines(ctx, d))
 
 	return out, nil
 }
+
+// certLines are the lines of the attention of each certificate that
+// expires soon or that expired, for a token that may read the
+// certificates. A list that cannot be read is one line.
+func certLines(
+	ctx context.Context,
+	d Deps,
+) []Attention {
+	if d.Certs == nil || !authtoken.Granted(ctx, types.PermPkiRead) {
+		return nil
+	}
+	certs, err := d.Certs(ctx)
+	if err != nil {
+		return []Attention{
+			{Tone: cli.ToneWarn, Kind: kindCert, Text: "certificates: " + err.Error()},
+		}
+	}
+	lines := make([]Attention, 0, len(certs))
+	for _, c := range certs {
+		unit := "days"
+		if c.DaysLeft == 1 {
+			unit = "day"
+		}
+		text := fmt.Sprintf(
+			"Certificate %s on %s expires in %d %s",
+			c.Name,
+			c.Hostname,
+			c.DaysLeft,
+			unit,
+		)
+		if c.Expired {
+			text = fmt.Sprintf("Certificate %s on %s expired", c.Name, c.Hostname)
+		}
+		lines = append(lines, Attention{
+			Tone: cli.ToneErr, Kind: kindCert, Hostname: c.Hostname, Name: c.Name, Text: text,
+		})
+	}
+
+	return lines
+}
+
+// kindCert is the kind of a line of a certificate in the attention.
+const kindCert = "cert"
 
 // timelineLimit is the size of a page of the timeline when the request names
 // none.

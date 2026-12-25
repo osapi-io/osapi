@@ -17,10 +17,12 @@ drained.
 
 `.attention` of `health status --json` has each thing that needs a person, the
 worst first: a check that is not ok, a component that is not Ready or has a
-condition, and a sub-component that is not ok. Each line has `tone` (`err` or
-`warn`), `kind`, `hostname`, `name` and `text`. Each component of `.registry`
-has `health`, the worst tone of its status, its conditions and its
-sub-components, and `parts`, such as `2/3` of its sub-components ok.
+condition, a sub-component that is not ok, and a certificate that expires in 30
+days or less or that expired. The certificate lines have `kind` `cert`, and only
+a token with `pki:read` gets them. Each line has `tone` (`err` or `warn`),
+`kind`, `hostname`, `name` and `text`. Each component of `.registry` has
+`health`, the worst tone of its status, its conditions and its sub-components,
+and `parts`, such as `2/3` of its sub-components ok.
 
 Each component of `.registry`, and each agent of `agent list` and `agent get`,
 has `fips` in words, such as `off · 1 TLS listener not approved`, with

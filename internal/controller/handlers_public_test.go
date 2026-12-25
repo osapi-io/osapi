@@ -27,6 +27,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 	"go.uber.org/mock/gomock"
@@ -34,11 +35,13 @@ import (
 	auditmocks "github.com/osapi-io/osapi/internal/audit/mocks"
 	"github.com/osapi-io/osapi/internal/config"
 	"github.com/osapi-io/osapi/internal/controller"
+	healthEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/health"
 	pkiEndpoint "github.com/osapi-io/osapi/internal/controller/endpoints/pki"
 	"github.com/osapi-io/osapi/internal/controller/mocks"
 	"github.com/osapi-io/osapi/internal/cryptoreport"
 	"github.com/osapi-io/osapi/internal/job"
 	jobmocks "github.com/osapi-io/osapi/internal/job/mocks"
+	"github.com/osapi-io/osapi/internal/pki"
 	"github.com/osapi-io/osapi/internal/secret/vault"
 	"github.com/osapi-io/osapi/internal/telemetry/traces"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
@@ -169,6 +172,66 @@ func (s *HandlersPublicTestSuite) TestPKIDeps() {
 			got, err := d.Processes(context.Background())
 
 			tc.validateFunc(d, got, err)
+		})
+	}
+}
+
+func (s *HandlersPublicTestSuite) TestExpiring() {
+	// cert is a certificate that osapi read, which expires after d.
+	cert := func(name string, d time.Duration, days *int) pki.Cert {
+		return pki.Cert{
+			Name: name, State: pki.CertOK, Expires: time.Now().Add(d), DaysLeft: days,
+		}
+	}
+	day := 24 * time.Hour
+	tests := []struct {
+		name    string
+		agents  []job.AgentInfo
+		listErr error
+		want    []healthEndpoint.Cert
+		wantErr string
+	}{
+		{
+			name: "the certificates that expire soon or that expired, and no other",
+			agents: []job.AgentInfo{{
+				Hostname: "web-01",
+				Certificates: []pki.Cert{
+					cert("api", 5*day+time.Hour, new(5)),
+					cert("agent", -time.Hour, new(0)),
+					cert("metrics", 90*day, new(90)),
+					cert("old", 2*day+time.Hour, nil),
+					{Name: "none", State: "not made"},
+				},
+			}},
+			want: []healthEndpoint.Cert{
+				{Hostname: "web-01", Name: "api", DaysLeft: 5},
+				{Hostname: "web-01", Name: "agent", Expired: true},
+				{Hostname: "web-01", Name: "old"},
+			},
+		},
+		{
+			name:    "a registry that cannot be read is the error",
+			listErr: errors.New("kv down"),
+			wantErr: "kv down",
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			var cfg config.Config
+			cfg.Controller.PKI.KeyDir = s.T().TempDir()
+			cfg.NATS.Server.KeyDir = s.T().TempDir()
+			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
+			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr)
+
+			got, err := controller.ExportExpiring(cfg, jobs)(context.Background())
+
+			if tc.wantErr != "" {
+				s.ErrorContains(err, tc.wantErr)
+
+				return
+			}
+			s.Require().NoError(err)
+			s.Equal(tc.want, got)
 		})
 	}
 }
