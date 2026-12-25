@@ -218,19 +218,21 @@ func pkiDeps(
 	}
 }
 
-// expiring are the certificates of the pki group's list that expire soon or
-// that expired, for the attention of the health status.
+// expiring are the certificates of the pki group that expire soon or that
+// expired, of the hosts that the token sees, for the attention of the
+// health status.
 func expiring(
 	p pkiEndpoint.Deps,
 ) func(context.Context) ([]healthEndpoint.Cert, error) {
 	return func(ctx context.Context) ([]healthEndpoint.Cert, error) {
-		list, err := pkiEndpoint.List(ctx, p, pkiEndpoint.ListInput{})
+		all, err := pkiEndpoint.Certs(ctx, p)
 		if err != nil {
 			return nil, err
 		}
 		var out []healthEndpoint.Cert
-		for _, c := range list.Items {
-			if c.Expiry != pkiEndpoint.ExpirySoon && c.Expiry != pkiEndpoint.ExpiryExpired {
+		for _, c := range all {
+			if c.Expiry != pkiEndpoint.ExpirySoon && c.Expiry != pkiEndpoint.ExpiryExpired ||
+				!authtoken.Sees(ctx, c.Hostname) {
 				continue
 			}
 			// An agent reports days_left; one that does not has none left.
