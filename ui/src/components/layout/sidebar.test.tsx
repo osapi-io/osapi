@@ -7,10 +7,14 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 const admissionPath =
   "@/sdk/gen/admission-api-admission/admission-api-admission";
 const realAdmission = await import(admissionPath);
-let pending: unknown[] = [];
+// The count is the API's state count, not the length of the list.
+let pending = 0;
 void mock.module(admissionPath, () => ({
   ...realAdmission,
-  getAdmissions: async () => ({ status: 200, data: { items: pending } }),
+  getAdmissions: async () => ({
+    status: 200,
+    data: { items: [], state_counts: pending ? { pending } : {} },
+  }),
 }));
 
 const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
@@ -51,7 +55,7 @@ const links = () =>
 describe("Sidebar", () => {
   beforeEach(() => {
     localStorage.clear();
-    pending = [];
+    pending = 0;
     failed = 0;
   });
 
@@ -108,7 +112,7 @@ describe("Sidebar", () => {
   test("Admission and Jobs count what needs a person, and nothing at zero", async () => {
     allowed = ["GetJobs", "GetAdmissions", "GetHealthStatus"];
     permissions = ["job:read"];
-    pending = [{}, {}];
+    pending = 2;
     failed = 3;
     renderAt("/");
     const text = (name: RegExp) =>
