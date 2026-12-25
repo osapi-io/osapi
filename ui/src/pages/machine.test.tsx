@@ -54,6 +54,7 @@ void mock.module(agentPath, () => ({
           hostname: "web-01",
           message: "admitted",
           timestamp: "2026-12-20T09:01:00Z",
+          actor: { kind: "join-token", name: "t1" },
         },
         {
           event: "started",
@@ -141,8 +142,8 @@ describe("MachinePage", () => {
       expect(got).toHaveLength(3);
       return got;
     });
-    expect(lines[0]).toContain("Admittedby system");
-    expect(lines[1]).toContain("Admitted machine a1by alice@example.com");
+    expect(lines[0]).toContain("Admittedby join-token t1");
+    expect(lines[1]).toContain("Admitted machine a1by user alice@example.com");
     expect(lines[1]).toContain("alice@example.com");
     expect(lines[2]).toContain("Enrollment requested");
     expect(screen.queryByText("version v1")).toBeNull();

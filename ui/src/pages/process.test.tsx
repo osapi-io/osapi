@@ -240,7 +240,7 @@ describe("ProcessPage", () => {
     expect(lines[0]).toContain("by system controller");
     expect(lines[0]).toContain("api");
     expect(lines[1]).toContain("Started the rotation of the key");
-    expect(lines[1]).toContain("by alice@example.com");
+    expect(lines[1]).toContain("by user alice@example.com");
     expect(
       getAuditLogs.mock.calls.map(
         (c) => (c[0] as { operation: string }).operation,

@@ -132,7 +132,7 @@ describe("Timeline", () => {
     renderTimeline({ auditPath: "/api/reconciler/cluster/" });
     await waitFor(() => expect(events()).toHaveLength(3));
     expect(events()[1]).toContain("Ran reconciler cluster");
-    expect(events()[1]).toContain("by osapi-cluster-apply");
+    expect(events()[1]).toContain("by user osapi-cluster-apply");
     expect(events()[1]).not.toContain("/api/reconciler");
     expect(getAuditLogs.mock.calls[0][0]).toEqual({
       writes: true,
@@ -159,7 +159,7 @@ describe("auditItem", () => {
   test("a request is the what of the API, by whom, Done, and its path in the details", () => {
     expect(auditItem(entry)).toMatchObject({
       what: "Ran reconciler cluster",
-      who: "osapi-cluster-apply",
+      who: "user osapi-cluster-apply",
       status: "done",
       label: "Done",
       link: { to: "/audit/e1" },
@@ -185,15 +185,28 @@ describe("auditItem", () => {
 });
 
 describe("eventItem", () => {
-  test("an event of the controller is the system's", () => {
-    expect(
-      eventItem({
-        event: "admitted",
-        hostname: "web-01",
-        message: "admitted",
-        timestamp: "2026-12-20T10:00:00Z",
-      }),
-    ).toMatchObject({ what: "Admitted", who: "system", note: undefined });
+  const admitted = {
+    event: "admitted",
+    hostname: "web-01",
+    message: "admitted",
+    timestamp: "2026-12-20T10:00:00Z",
+    actor: { kind: "join-token", name: "t1" },
+  };
+
+  test("who made an event is its actor", () => {
+    expect(eventItem(admitted)).toMatchObject({
+      what: "Admitted",
+      who: "join-token t1",
+      note: undefined,
+    });
+  });
+
+  test("an event names who made it once", () => {
+    allowed = [];
+    renderTimeline({ items: [eventItem(admitted)] });
+    const row = events()[0];
+    expect(row).toContain("Admittedby join-token t1");
+    expect(row.split("by ")).toHaveLength(2);
   });
 
   test("an event of the agent is the agent's, with its message as the note", () => {
@@ -203,6 +216,7 @@ describe("eventItem", () => {
         hostname: "web-01",
         message: "started, version v1",
         timestamp: "2026-12-20T10:00:00Z",
+        actor: { kind: "agent", name: "web-01" },
       }),
     ).toMatchObject({
       what: "Started",
