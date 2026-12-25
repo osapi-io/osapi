@@ -33,7 +33,9 @@ var examples = []struct {
 	{"list", "List the timeline of the fleet, or of one thing", runList},
 	{"list-2", "List the timeline of the fleet, or of one thing, with --kind agent --host web-01", runList2},
 	{"list-3", "List the timeline of the fleet, or of one thing, with --reconciler cluster", runList3},
-	{"list-4", "List the timeline of the fleet, or of one thing, with --job 550e8400-e29b-41d4-a716-446655440000 --json", runList4},
+	{"list-4", "List the timeline of the fleet, or of one thing, with --component controller", runList4},
+	{"list-5", "List the timeline of the fleet, or of one thing, with --secret default/registry-token", runList5},
+	{"list-6", "List the timeline of the fleet, or of one thing, with --job 550e8400-e29b-41d4-a716-446655440000 --json", runList6},
 }
 
 // runList runs the example list: list the timeline of the fleet, or of one thing.
@@ -78,8 +80,34 @@ func runList3(
 	return show(resp.Data)
 }
 
-// runList4 runs the example list-4: list the timeline of the fleet, or of one thing, with --job 550e8400-e29b-41d4-a716-446655440000 --json.
+// runList4 runs the example list-4: list the timeline of the fleet, or of one thing, with --component controller.
 func runList4(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Timeline.List(ctx, client.TimelineListParams{Component: types.ComponentType("controller")})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runList5 runs the example list-5: list the timeline of the fleet, or of one thing, with --secret default/registry-token.
+func runList5(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Timeline.List(ctx, client.TimelineListParams{Secret: "default/registry-token"})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runList6 runs the example list-6: list the timeline of the fleet, or of one thing, with --job 550e8400-e29b-41d4-a716-446655440000 --json.
+func runList6(
 	ctx context.Context,
 	c *client.Client,
 ) error {

@@ -4,8 +4,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
 import type {
-  AuditEntry,
   ComponentEvent,
+  Event,
   PKINATSCertRotation,
   StatusResponse,
 } from "@/sdk/gen/schemas";
@@ -111,57 +111,46 @@ void mock.module(pkiPath, () => ({
   getPKINATSCertRotation: fakeRotation("getPKINATSCertRotation"),
 }));
 
-const entry = (e: Partial<AuditEntry>): AuditEntry => ({
-  id: "e",
-  user: "controller",
-  actor: "system",
-  method: "",
-  path: "",
-  what: "",
-  response_code: 200,
-  duration_ms: 0,
-  roles: [],
-  source_ip: "",
-  timestamp: "2026-12-20T10:00:00Z",
+// The changes of each process, as GET /api/timeline gives them.
+const change = (e: Partial<Event>): Event => ({
+  time: "2026-12-20T10:00:00Z",
+  kind: "audit",
+  reason: "cert.create",
+  message: "",
+  object: "e",
+  actor: { kind: "system", name: "controller" },
   ...e,
 });
-const entries = [
-  entry({
-    id: "api",
-    operation_id: "cert.create",
-    what: "Made a certificate",
-    target: "api",
-    timestamp: "2026-12-20T10:03:00Z",
-  }),
-  entry({
-    id: "nats",
-    operation_id: "cert.switch",
-    what: "Switched a certificate",
-    target: "nats",
-  }),
-  entry({
-    id: "person",
-    actor: "user",
-    user: "alice@example.com",
-    method: "POST",
-    path: "/api/pki/key",
-    operation_id: "RotatePKIKey",
-    what: "Started the rotation of the key",
-    response_code: 202,
-    timestamp: "2026-12-20T10:01:00Z",
-  }),
-];
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const audit = await import(auditPath);
-// The filter of the API: the text of the operation ID or of the path.
-const getAuditLogs = mock(async (params?: { operation?: string }) => {
-  const op = params?.operation ?? "";
-  const items = entries.filter(
-    (e) => (e.operation_id ?? "").includes(op) || e.path.includes(op),
-  );
-  return { status: 200, data: { total_items: items.length, items } };
-});
-void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
+const changes: Record<string, Event[]> = {
+  controller: [
+    change({
+      time: "2026-12-20T10:03:00Z",
+      message: "Made a certificate api",
+      object: "api",
+    }),
+    change({
+      time: "2026-12-20T10:01:00Z",
+      reason: "ok",
+      message: "Started the rotation of the key",
+      object: "person",
+      actor: { kind: "user", name: "alice@example.com" },
+    }),
+  ],
+  nats: [
+    change({
+      reason: "cert.switch",
+      message: "Switched a certificate nats",
+      object: "nats",
+    }),
+  ],
+};
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+const getTimeline = mock(async (params: { component: string }) => ({
+  status: 200,
+  data: { items: changes[params.component] ?? [] },
+}));
+void mock.module(timelinePath, () => ({ ...realTimeline, getTimeline }));
 
 const { ProcessPage } = await import("@/pages/process");
 
@@ -264,10 +253,10 @@ describe("ProcessPage", () => {
     ).toBeTruthy();
   });
 
-  test("Timeline has the audit entries of the controller, in words", async () => {
+  test("Timeline has the changes of the controller from the API, in words", async () => {
     faking = true;
-    allowed = ["GetHealthStatus", "GetAuditLogs"];
-    getAuditLogs.mockClear();
+    allowed = ["GetHealthStatus", "GetTimeline", "GetAuditLogs"];
+    getTimeline.mockClear();
     renderPage("/controller/hub");
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     const lines = await waitFor(() => {
@@ -275,21 +264,16 @@ describe("ProcessPage", () => {
       expect(got).toHaveLength(2);
       return got;
     });
-    expect(lines[0]).toContain("Made a certificate");
+    expect(lines[0]).toContain("Made a certificate api");
     expect(lines[0]).toContain("by system controller");
-    expect(lines[0]).toContain("api");
     expect(lines[1]).toContain("Started the rotation of the key");
     expect(lines[1]).toContain("by user alice@example.com");
-    expect(
-      getAuditLogs.mock.calls.map(
-        (c) => (c[0] as { operation: string }).operation,
-      ),
-    ).toEqual(["/api/pki/key", "cert.", "key.rotate"]);
+    expect(getTimeline.mock.calls[0][0]).toEqual({ component: "controller" });
   });
 
-  test("Timeline of NATS keeps the entries of NATS", async () => {
+  test("Timeline of NATS has the changes of NATS", async () => {
     faking = true;
-    allowed = ["GetHealthStatus", "GetAuditLogs"];
+    allowed = ["GetHealthStatus", "GetTimeline", "GetAuditLogs"];
     renderPage("/nats/hub");
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     const lines = await waitFor(() => {
@@ -297,7 +281,16 @@ describe("ProcessPage", () => {
       expect(got).toHaveLength(1);
       return got;
     });
-    expect(lines[0]).toContain("Switched a certificate");
+    expect(lines[0]).toContain("Switched a certificate nats");
+  });
+
+  test("a role that may not read the audit log has no Changes", async () => {
+    faking = true;
+    allowed = ["GetHealthStatus", "GetHealthTimeline", "GetTimeline"];
+    renderPage("/controller/hub");
+    fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
+    expect(await screen.findByText("Events")).toBeTruthy();
+    expect(screen.queryByText("Changes")).toBeNull();
   });
 
   test("Timeline is the timeline of the controller, from the API", async () => {
@@ -344,7 +337,12 @@ describe("ProcessPage", () => {
 
   test("Timeline has the events and the changes of the controller, each in its list", async () => {
     faking = true;
-    allowed = ["GetHealthStatus", "GetHealthTimeline", "GetAuditLogs"];
+    allowed = [
+      "GetHealthStatus",
+      "GetHealthTimeline",
+      "GetTimeline",
+      "GetAuditLogs",
+    ];
     renderPage("/controller/hub");
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
     const lists = await waitFor(() => {

@@ -6,9 +6,9 @@ import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons } from "@/components/ui/action-buttons";
 import { KVList } from "@/components/ui/kv-list";
 import { Time } from "@/components/ui/time";
-import { useAuditTimeline } from "@/hooks/use-audit-timeline";
 import { useAuth } from "@/hooks/use-auth";
 import { unwrap, usePolling } from "@/hooks/use-polling";
+import { useTimeline } from "@/hooks/use-timeline";
 import type { SecretInfo, VaultListResponse } from "@/sdk/gen/schemas";
 import {
   deleteSecret,
@@ -45,11 +45,7 @@ export function SecretPage() {
     [],
     { enabled: canCall("GetSecretVaults"), intervalMs: 0 },
   );
-  // shortcut: the audit log filters by path, so a write that creates the
-  // key, POST /api/secret/<vault>, is not a line; and a key whose name
-  // starts with this one adds its lines too. Read GET /api/timeline when it
-  // has a filter of a secret.
-  const history = useAuditTimeline(`secret/${vault}/${key}`);
+  const history = useTimeline({ secret: `${vault}/${key}` });
 
   if (!canCall("GetSecret")) {
     return <PermissionDenied title="Secret" what="the keys of the vaults" />;
@@ -146,7 +142,7 @@ export function SecretPage() {
                   <Timeline
                     items={history.items}
                     error={history.error}
-                    caption="The writes and the deletes of this key, from the audit log"
+                    caption="The creation, the writes and the deletes of this key, from the audit log"
                     empty="No events yet"
                   />
                 ),

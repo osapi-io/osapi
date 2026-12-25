@@ -35,6 +35,12 @@ func decodeList(
 	if msg, ok := server.Query(c, "certificate", &in.Certificate); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "component", &in.Component); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Query(c, "secret", &in.Secret); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}

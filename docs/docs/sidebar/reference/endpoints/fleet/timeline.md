@@ -25,6 +25,6 @@ The timeline of the fleet, or of one thing.
 
 ### Types (1)
 
-| NAME | INPUT                                                                                          | OUTPUT                                 |
-| ---- | ---------------------------------------------------------------------------------------------- | -------------------------------------- |
-| list | ListInput &#123; kind, host, agent, machine, job, reconciler, certificate, limit, after &#125; | ListResponse &#123; items, next &#125; |
+| NAME | INPUT                                                                                                             | OUTPUT                                 |
+| ---- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| list | ListInput &#123; kind, host, agent, machine, job, reconciler, certificate, component, secret, limit, after &#125; | ListResponse &#123; items, next &#125; |

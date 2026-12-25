@@ -508,6 +508,109 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "when a process is named, it is the changes of its keys and its certificates",
+			ctx:  as(nil, each...),
+			in:   timeline.ListInput{Component: types.ComponentController},
+			setup: func() {
+				system := func(id string, n int, action string, target string) audit.Entry {
+					return audit.Entry{
+						ID: id, Timestamp: at(n), User: "controller", Actor: audit.ActorSystem,
+						Action: action, Target: target,
+					}
+				}
+				s.audit(
+					write("k6", 9, "POST", "/api/pki/key", 202),
+					system("k5", 8, "cert.create", "controller-metrics"),
+					system("k4", 7, "cert.create", "nats"),
+					system("k3", 6, "nats.connect", "controller"),
+					system("k2", 5, "key.rotate", "controller"),
+					system("k1", 4, "cert.create", "api"),
+					write("k0", 3, "POST", "/api/pki/nats", 202),
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				ids := make([]string, 0, len(got.Items))
+				for _, it := range got.Items {
+					ids = append(ids, it.Object)
+				}
+				s.Equal([]string{"k6", "k5", "k2", "k1"}, ids)
+			},
+		},
+		{
+			name: "when NATS is named, it is the changes of its certificate and of the JetStream key",
+			ctx:  as(nil, each...),
+			in:   timeline.ListInput{Component: types.ComponentNATS},
+			setup: func() {
+				key := func(id string, n int, action string, target string) audit.Entry {
+					return audit.Entry{
+						ID: id, Timestamp: at(n), User: "nats", Actor: audit.ActorLocal,
+						Action: action, Target: target,
+					}
+				}
+				s.audit(
+					write("n5", 9, "POST", "/api/pki/key", 202),
+					key("n4", 8, "key.rotate", "jetstream"),
+					key("n3", 7, "key.rotate", "controller"),
+					key("n2", 6, "key.create", "jetstream"),
+					key("n1", 5, "cert.create", "nats"),
+					write("n0", 4, "POST", "/api/pki/nats", 202),
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				ids := make([]string, 0, len(got.Items))
+				for _, it := range got.Items {
+					ids = append(ids, it.Object)
+				}
+				s.Equal([]string{"n4", "n2", "n1", "n0"}, ids)
+			},
+		},
+		{
+			name: "when a process has no rotation, it is only the changes of its certificates",
+			ctx:  as(nil, each...),
+			in:   timeline.ListInput{Component: types.ComponentAgent},
+			setup: func() {
+				s.audit(
+					write("g1", 2, "POST", "/api/agent/web-01/drain", 202),
+					audit.Entry{
+						ID: "g0", Timestamp: at(1), User: "agent", Actor: audit.ActorLocal,
+						Action: "cert.create", Target: "agent-metrics",
+					},
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				s.Require().Len(got.Items, 1)
+				s.Equal("g0", got.Items[0].Object)
+			},
+		},
+		{
+			name: "when a secret is named, it is the changes of it and the request that made it",
+			ctx:  as(nil, each...),
+			in:   timeline.ListInput{Secret: "default/registry-token"},
+			setup: func() {
+				create := func(id string, n int, summary string) audit.Entry {
+					e := write(id, n, "POST", "/api/secret/default", 201)
+					e.RequestSummary = summary
+
+					return e
+				}
+				s.audit(
+					write("s5", 9, "PUT", "/api/secret/default/registry-token", 200),
+					write("s4", 8, "GET", "/api/secret/default/registry-token", 200),
+					write("s3", 7, "DELETE", "/api/secret/default/registry-token-2", 204),
+					create("s2", 6, `{"key":"registry-token","value":"[REDACTED]"}`),
+					create("s1", 5, `{"key":"other","value":"[REDACTED]"}`),
+					create("s0", 4, "[body over 4096 bytes, not recorded]"),
+				)
+			},
+			validateFunc: func(got timeline.ListResponse) {
+				ids := make([]string, 0, len(got.Items))
+				for _, it := range got.Items {
+					ids = append(ids, it.Object)
+				}
+				s.Equal([]string{"s5", "s2"}, ids)
+			},
+		},
+		{
 			name: "when two things are named, only the audit entries of both are read",
 			ctx:  as(nil, each...),
 			in:   timeline.ListInput{Agent: "web-01", Job: "j1"},

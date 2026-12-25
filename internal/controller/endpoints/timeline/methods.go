@@ -23,6 +23,7 @@ package timeline
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -56,6 +57,8 @@ const (
 	thingJob         = "job"
 	thingReconciler  = "reconciler"
 	thingCertificate = "certificate"
+	thingComponent   = "component"
+	thingSecret      = "secret"
 )
 
 // record is a kind of event: the permission that reads its record, the
@@ -81,8 +84,11 @@ var records = []record{
 	},
 	{
 		kind: types.EventAudit, perm: types.PermAuditRead,
-		things: []string{thingAgent, thingMachine, thingJob, thingReconciler, thingCertificate},
-		read:   fromAudit,
+		things: []string{
+			thingAgent, thingMachine, thingJob, thingReconciler, thingCertificate,
+			thingComponent, thingSecret,
+		},
+		read: fromAudit,
 	},
 }
 
@@ -91,6 +97,7 @@ func (in ListInput) things() map[string]string {
 	return map[string]string{
 		thingAgent: in.Agent, thingMachine: in.Machine, thingJob: in.Job,
 		thingReconciler: in.Reconciler, thingCertificate: in.Certificate,
+		thingComponent: string(in.Component), thingSecret: in.Secret,
 	}
 }
 
@@ -495,5 +502,59 @@ func about(
 			e.Actor == audit.ActorReconciler && e.User == "reconciler:"+in.Reconciler) &&
 		// A rotation of the certificate of NATS is a request to /api/pki/nats.
 		(in.Certificate == "" || e.Target == in.Certificate ||
-			in.Certificate == "nats" && path == "/api/pki/nats")
+			in.Certificate == "nats" && path == "/api/pki/nats") &&
+		(in.Component == "" || changeOf(e, path, in.Component)) &&
+		(in.Secret == "" || under("/api/secret/"+in.Secret) || created(e, path, in.Secret))
+}
+
+// rotations is the path of the requests that rotate the key or the
+// certificate of each process of osapi.
+var rotations = map[types.ComponentType]string{
+	types.ComponentController: "/api/pki/key",
+	types.ComponentNATS:       "/api/pki/nats",
+}
+
+// owners is the process of each key or certificate whose name does not
+// start with the name of its process.
+var owners = map[string]types.ComponentType{
+	"api":       types.ComponentController,
+	"jetstream": types.ComponentNATS,
+}
+
+// changeOf reports whether e is a change of a key or a certificate of the
+// process c: a request that rotates them, or an action on one, such as
+// cert.create of api or of controller-metrics for the controller. The name
+// of each starts with its process, but the names in owners.
+func changeOf(
+	e audit.Entry,
+	path string,
+	c types.ComponentType,
+) bool {
+	if rotation, ok := rotations[c]; ok &&
+		(path == rotation || strings.HasPrefix(path, rotation+"/")) {
+		return true
+	}
+	action, _, _ := strings.Cut(e.Action, ".")
+	owner, _, _ := strings.Cut(e.Target, "-")
+	if o, ok := owners[e.Target]; ok {
+		owner = string(o)
+	}
+
+	return (action == "cert" || action == "key") && owner == string(c)
+}
+
+// created reports whether e is the request that made the key secret, as
+// <vault>/<key>: a POST to its vault whose body names the key.
+func created(
+	e audit.Entry,
+	path string,
+	secret string,
+) bool {
+	vault, key, _ := strings.Cut(secret, "/")
+	var body struct {
+		Key string `json:"key"`
+	}
+
+	return path == "/api/secret/"+vault &&
+		json.Unmarshal([]byte(e.RequestSummary), &body) == nil && body.Key == key
 }

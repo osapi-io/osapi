@@ -42,29 +42,24 @@ void mock.module(secretsPath, () => ({
   deleteSecret,
 }));
 
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const realAudit = await import(auditPath);
-const getAuditLogs = mock(async () => ({
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+const getTimeline = mock(async () => ({
   status: 200,
   data: {
-    total_items: 1,
     items: [
       {
-        id: "a1",
-        timestamp: "2026-12-20T10:00:00Z",
-        user: "ops@example.com",
-        roles: ["admin"],
-        method: "PUT",
-        path: "/api/secret/main/db-password",
-        operation_id: "PutSecret",
-        response_code: 200,
-        duration_ms: 3,
-        source_ip: "192.0.2.1",
+        time: "2026-12-20T10:00:00Z",
+        kind: "audit",
+        reason: "ok",
+        message: "Changed the key",
+        object: "a1",
+        actor: { kind: "user", name: "ops@example.com" },
       },
     ],
   },
 }));
-void mock.module(auditPath, () => ({ ...realAudit, getAuditLogs }));
+void mock.module(timelinePath, () => ({ ...realTimeline, getTimeline }));
 
 const { Secrets } = await import("@/pages/secrets");
 const { SecretPage } = await import("@/pages/secret");
@@ -147,7 +142,7 @@ describe("Secrets", () => {
       "GetSecrets",
       "GetSecret",
       "DeleteSecret",
-      "GetAuditLogs",
+      "GetTimeline",
     ];
     show();
     fireEvent.click((await screen.findByText("db-password")).closest("tr")!);
@@ -156,12 +151,8 @@ describe("Secrets", () => {
     ).toBeTruthy();
     expect(await screen.findByText(/vault main · version 2/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Timeline/ }));
-    expect(await screen.findByText("Done")).toBeTruthy();
-    expect(getAuditLogs).toHaveBeenCalledWith({
-      writes: true,
-      operation: "secret/main/db-password",
-      limit: 20,
-    });
+    expect(await screen.findByText("Changed the key")).toBeTruthy();
+    expect(getTimeline).toHaveBeenCalledWith({ secret: "main/db-password" });
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));

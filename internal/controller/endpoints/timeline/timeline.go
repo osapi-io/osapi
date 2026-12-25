@@ -52,6 +52,9 @@ var Group = endpoint.Register(endpoint.Define(
 		Fails("a job that is not a UUID", ListInput{Job: "abc*"}).
 		Fails("a reconciler over 64 characters", ListInput{Reconciler: strings.Repeat("a", 65)}).
 		Fails("a certificate over 255 characters", ListInput{Certificate: strings.Repeat("a", 256)}).
+		Fails("a component that is not a component", ListInput{Component: "pod"}).
+		Fails("a secret with no key", ListInput{Secret: "default"}).
+		Fails("a secret over 193 characters", ListInput{Secret: "a/" + strings.Repeat("a", 192)}).
 		Fails("a limit below 1", ListInput{Limit: -1}).
 		Fails("a limit over 500", ListInput{Limit: 501}).
 		Fails("an after that is not a number", ListInput{After: "abc"}).
@@ -62,9 +65,11 @@ var Group = endpoint.Register(endpoint.Define(
 		Explain("Returns a page of the timeline, newest first. The kinds are agent, the timeline "+
 			"of each agent; job, the failed and partly failed jobs; reconciler, the keys whose "+
 			"last outcome is error or ended; and audit, the audit entries of the changes that "+
-			"no request made. agent, machine, job, reconciler and certificate make it the "+
-			"timeline of one thing: the events of its agent, its job or its reconciler, and "+
-			"each change of it in the audit log, also by a request. Each filter that is set "+
+			"no request made. agent, machine, job, reconciler, certificate, component and "+
+			"secret make it the timeline of one thing: the events of its agent, its job or its "+
+			"reconciler, and each change of it in the audit log, also by a request. component "+
+			"is the controller or a NATS server: the changes of its keys and its certificates. "+
+			"secret is a key of a vault, as <vault>/<key>. Each filter that is set "+
 			"narrows the page. Each event has its actor: who made it. The list needs "+
 			"timeline:read, and each kind needs the read permission of its record: agent:read, "+
 			"job:read, reconciler:read and audit:read. "+
@@ -77,14 +82,17 @@ var Group = endpoint.Register(endpoint.Define(
 		Command("List the timeline of the fleet, or of one thing",
 			"The list shows what happened, newest first: the events of the agents, the\n"+
 				"failed jobs, the errors of the reconcilers and the changes of the system.\n"+
-				"--agent, --machine, --job, --reconciler or --certificate shows the timeline\n"+
-				"of one thing, with each change of it in the audit log. --kind and --host\n"+
-				"narrow it. The command reads each page, and prints each page as it reads\n"+
-				"it. With --json, each page is one JSON document.").
+				"--agent, --machine, --job, --reconciler, --certificate, --component or\n"+
+				"--secret shows the timeline of one thing, with each change of it in the\n"+
+				"audit log. --kind and --host narrow it. The command reads each page, and\n"+
+				"prints each page as it reads it. With --json, each page is one JSON\n"+
+				"document.").
 		Example("").
 		Prints(sampleList).
 		Example("--kind agent --host web-01").
 		Example("--reconciler cluster").
+		Example("--component controller").
+		Example("--secret default/registry-token").
 		Example("--job 550e8400-e29b-41d4-a716-446655440000 --json").
 		Errors(endpoint.Forbidden(ErrKindNotPermitted,
 			"The token does not have the read permission of the kind: agent:read, "+

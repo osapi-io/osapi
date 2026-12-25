@@ -18,8 +18,8 @@ var timelineListCmd = &cobra.Command{
 		reference.Result:     "The command prints:\n\n```ansi\n$ osapi client timeline list\n\x1b[1;38;2;0;213;255mTimeline (3):\x1b[0m\n  \x1b[38;2;10;143;176mAGE  \x1b[0m\x1b[38;2;10;143;176mKIND   \x1b[0m\x1b[38;2;10;143;176mHOST    \x1b[0m\x1b[38;2;10;143;176mREASON           \x1b[0m\x1b[38;2;10;143;176mMESSAGE                                                                    \x1b[0m\x1b[38;2;10;143;176mBY\x1b[0m\n  \x1b[38;2;138;138;138m1m\x1b[0m   agent  web-01  drain            Drain initiated                                                            user ops@example.com\n  \x1b[38;2;138;138;138m18m\x1b[0m  job    _all    \x1b[38;5;222mpartial_failure\x1b[0m  node.package.update: apt-get: unable to lock the administration directory  agent web-02\n  \x1b[38;2;138;138;138m30m\x1b[0m  audit  -       cert.switch      Switched a certificate tls                                                 system controller\n  \x1b[38;2;10;143;176mNext:\x1b[0m  1768469400000000000\n\n  \x1b[38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9\x1b[0m\n```\n\nWith `--json`, the API's response:\n\n```json\n{\n  \"items\": [\n    {\n      \"time\": \"2026-01-15T09:58:12Z\",\n      \"kind\": \"agent\",\n      \"host\": \"web-01\",\n      \"reason\": \"drain\",\n      \"message\": \"Drain initiated\",\n      \"actor\": {\n        \"kind\": \"user\",\n        \"name\": \"ops@example.com\"\n      },\n      \"object\": \"4c1f9e2a7b3d4e5f8a9b0c1d2e3f4a5b\"\n    },\n    {\n      \"time\": \"2026-01-15T09:41:03Z\",\n      \"kind\": \"job\",\n      \"host\": \"_all\",\n      \"reason\": \"partial_failure\",\n      \"message\": \"node.package.update: apt-get: unable to lock the administration directory\",\n      \"actor\": {\n        \"kind\": \"agent\",\n        \"name\": \"web-02\"\n      },\n      \"object\": \"7c9e6679-7425-40de-944b-e07fc1f90ae7\"\n    },\n    {\n      \"time\": \"2026-01-15T09:30:00Z\",\n      \"kind\": \"audit\",\n      \"reason\": \"cert.switch\",\n      \"message\": \"Switched a certificate tls\",\n      \"actor\": {\n        \"kind\": \"system\",\n        \"name\": \"controller\"\n      },\n      \"object\": \"a3f7c2d1-5b8e-4f6a-9c0d-1e2f3a4b5c6d\"\n    }\n  ],\n  \"next\": \"1768469400000000000\"\n}\n```",
 	},
 	Args:    cobra.NoArgs,
-	Example: "  osapi client timeline list\n  osapi client timeline list --kind agent --host web-01\n  osapi client timeline list --reconciler cluster\n  osapi client timeline list --job 550e8400-e29b-41d4-a716-446655440000 --json",
-	Long:    "The list shows what happened, newest first: the events of the agents, the\nfailed jobs, the errors of the reconcilers and the changes of the system.\n--agent, --machine, --job, --reconciler or --certificate shows the timeline\nof one thing, with each change of it in the audit log. --kind and --host\nnarrow it. The command reads each page, and prints each page as it reads\nit. With --json, each page is one JSON document.",
+	Example: "  osapi client timeline list\n  osapi client timeline list --kind agent --host web-01\n  osapi client timeline list --reconciler cluster\n  osapi client timeline list --component controller\n  osapi client timeline list --secret default/registry-token\n  osapi client timeline list --job 550e8400-e29b-41d4-a716-446655440000 --json",
+	Long:    "The list shows what happened, newest first: the events of the agents, the\nfailed jobs, the errors of the reconcilers and the changes of the system.\n--agent, --machine, --job, --reconciler, --certificate, --component or\n--secret shows the timeline of one thing, with each change of it in the\naudit log. --kind and --host narrow it. The command reads each page, and\nprints each page as it reads it. With --json, each page is one JSON\ndocument.",
 	Run: func(cmd *cobra.Command, _ []string) {
 		kind, _ := cmd.Flags().GetString("kind")
 		host, _ := cmd.Flags().GetString("host")
@@ -28,10 +28,12 @@ var timelineListCmd = &cobra.Command{
 		job, _ := cmd.Flags().GetString("job")
 		reconciler, _ := cmd.Flags().GetString("reconciler")
 		certificate, _ := cmd.Flags().GetString("certificate")
+		component, _ := cmd.Flags().GetString("component")
+		secret, _ := cmd.Flags().GetString("secret")
 		limit, _ := cmd.Flags().GetInt("limit")
 		after, _ := cmd.Flags().GetString("after")
 
-		endpointcommand.Run(cmd, timeline.Group, "list", timeline.ListInput{Kind: types.EventKind(kind), Host: host, Agent: agent, Machine: machine, Job: job, Reconciler: reconciler, Certificate: certificate, Limit: limit, After: after})
+		endpointcommand.Run(cmd, timeline.Group, "list", timeline.ListInput{Kind: types.EventKind(kind), Host: host, Agent: agent, Machine: machine, Job: job, Reconciler: reconciler, Certificate: certificate, Component: types.ComponentType(component), Secret: secret, Limit: limit, After: after})
 	},
 	Short: "List the timeline of the fleet, or of one thing",
 	Use:   "list",
@@ -45,6 +47,8 @@ func init() {
 	timelineListCmd.Flags().String("job", "", "Only the timeline of one job, by its ID: its status events, and the request that made it and the changes of it")
 	timelineListCmd.Flags().String("reconciler", "", "Only the timeline of one reconciler, by its name: each of its results, and the changes of it and by it in the audit log")
 	timelineListCmd.Flags().String("certificate", "", "Only the timeline of one certificate, by its name: the changes of it in the audit log")
+	timelineListCmd.Flags().String("component", "", "Only the timeline of one process of osapi, controller or nats: the changes of its keys and its certificates in the audit log (controller, nats, agent)")
+	timelineListCmd.Flags().String("secret", "", "Only the timeline of one key of a vault, as <vault>/<key>: the changes of it in the audit log")
 	timelineListCmd.Flags().Int("limit", 100, "The most events of the page (1-500)")
 	timelineListCmd.Flags().String("after", "", "The next of the page before: the page has the events older than it. Empty for the first page")
 	clicommand.AddCommands(timeline.Group, timelineListCmd)
