@@ -21,6 +21,7 @@
 package cluster_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/avfs/avfs/vfs/memfs"
@@ -119,6 +120,67 @@ func (s *FilePublicTestSuite) TestLoad() {
 					err,
 					"config has telemetry.tracing.enabled, and the file has tracing",
 				)
+			},
+		},
+		{
+			name: "when the file has TLS files of the API and of NATS, it has each path",
+			file: clusterFile + "tls:\n" +
+				"  api: {cert_file: /etc/tls/api.crt, key_file: /etc/tls/api.key}\n" +
+				"  nats: {cert_file: /etc/tls/nats.crt, key_file: /etc/tls/nats.key}\n",
+			validateFunc: func(f cluster.File, err error) {
+				s.Require().NoError(err)
+				s.Equal(cluster.TLS{
+					API: cluster.TLSFiles{
+						CertFile: "/etc/tls/api.crt",
+						KeyFile:  "/etc/tls/api.key",
+					},
+					NATS: cluster.TLSFiles{
+						CertFile: "/etc/tls/nats.crt",
+						KeyFile:  "/etc/tls/nats.key",
+					},
+				}, f.TLS)
+			},
+		},
+		{
+			name: "when a certificate has no key, it is refused",
+			file: clusterFile + "tls: {nats: {cert_file: /etc/tls/nats.crt}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "KeyFile")
+				s.ErrorContains(err, "required_with")
+			},
+		},
+		{
+			name: "when a TLS file is not an absolute path, it is refused",
+			file: clusterFile + "tls: {api: {cert_file: tls/api.crt, key_file: /etc/tls/api.key}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "CertFile")
+				s.ErrorContains(err, "startswith")
+			},
+		},
+		{
+			name: "when a TLS file has a space, which a drop-in of systemd splits, it is refused",
+			file: clusterFile + "tls: {api: {cert_file: /etc/tls/api.crt, key_file: /etc/my tls/api.key}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "KeyFile")
+				s.ErrorContains(err, "excludesall")
+			},
+		},
+		{
+			name: "when the file has tls.api and an http url, it is refused",
+			file: strings.Replace(clusterFile, "https://", "http://", 1) +
+				"tls: {api: {cert_file: /etc/tls/api.crt, key_file: /etc/tls/api.key}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err, "tls.api needs an https url")
+			},
+		},
+		{
+			name: "when the config has a key of the TLS of the API and the file has tls.api, it is refused",
+			file: clusterFile +
+				"tls: {api: {cert_file: /etc/tls/api.crt, key_file: /etc/tls/api.key}}\n" +
+				"config: {controller: {controller.api.tls.cert_file: /etc/x.crt}}\n",
+			validateFunc: func(_ cluster.File, err error) {
+				s.ErrorContains(err,
+					"config has controller.api.tls.cert_file, and the file has tls.api")
 			},
 		},
 		{

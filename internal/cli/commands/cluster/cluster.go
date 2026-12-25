@@ -75,7 +75,16 @@ var Group = command.Register(command.Define(
 			"labels of the host, which goes on the standard input of the session,\n"+
 			"never in a file or an argument. Each\n"+
 			"install gets the labels and the privileged behaviors of its host, and\n"+
-			"the tracing of the file, with its TLS. On a host that has the config of\n"+
+			"the tracing of the file, with its TLS. With tls in the file, it first\n"+
+			"writes osapi-cluster.conf, a drop-in of the unit of NATS and of the\n"+
+			"controller, which loads the cert_file and the key_file of tls.nats and\n"+
+			"tls.api on that host as credentials, and the install gets\n"+
+			"--tls-credentials, which names them in the TLS of each config. The\n"+
+			"controller loads those of NATS when NATS is on its host, and connects to\n"+
+			"NATS at the host of the url, which the certificate names. A unit that\n"+
+			"runs starts again after the install when a file of tls differs from the\n"+
+			"copy that the unit loaded, such as a renewed certificate. tls.api\n"+
+			"needs an https url. On a host that has the config of\n"+
 			"an agent, it runs the install again with no join token. Thus a second\n"+
 			"run gives each host the build of this run and the labels of the file,\n"+
 			"and the install restarts each component whose binary or config\n"+
@@ -149,7 +158,7 @@ var Group = command.Register(command.Define(
 			"osapi uninstall --purge: the agents first, then the host of the\n"+
 			"controller, and that of NATS last. Each host is then new to osapi: its\n"+
 			"units, its configs and /var/lib/osapi are gone, but not its users and\n"+
-			"its groups.\n"+
+			"its groups. It also removes the drop-ins that apply wrote.\n"+
 			"It needs no controller. A host with no osapi is skipped. A host with\n"+
 			"remove: true that does not answer is unreachable, with the error, and\n"+
 			"the run continues. To join an\n"+

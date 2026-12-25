@@ -101,6 +101,9 @@ var Group = command.Register(command.Define(
 			Agent: true, Controller: true, NATSURL: exampleNATS, NATSAuth: exampleNATSAuth,
 		}).
 		Fails("--nats with no --nats-url", InstallInput{NATS: true}).
+		Fails("a --tls-credentials that is not api or nats", InstallInput{
+			URL: exampleURL, TLSCredentials: []string{"broker"},
+		}).
 		Fails("a --nats-url with no --nats and no --controller", InstallInput{
 			URL: exampleURL, NATSURL: exampleNATS,
 		}).

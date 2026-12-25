@@ -33,6 +33,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/osapi-io/osapi/internal/behaviors/install"
 	"github.com/osapi-io/osapi/internal/clusterspec"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/client"
@@ -107,6 +108,12 @@ func specConfig(
 	// Only the controller reads the traces.
 	if f.Tracing != nil && f.Tracing.URL != "" {
 		controller[tracingSection+"url"] = f.Tracing.URL
+	}
+	// The reconciler writes the TLS of the API from the spec, as the install
+	// wrote it.
+	if f.TLS.API.CertFile != "" {
+		maps.Copy(controller,
+			install.CredentialKeys(install.Controller, []string{install.ServerAPI}, false))
 	}
 
 	return clusterspec.Config{

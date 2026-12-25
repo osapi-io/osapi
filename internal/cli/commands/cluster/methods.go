@@ -273,6 +273,19 @@ func reset(
 		[]string{sudoProgram, "-n", binary, "uninstall", "--purge"}, nil); err != nil {
 		return "", err
 	}
+	// The install did not write the drop-ins of apply, so its purge keeps them.
+	if _, err := run(ctx, sh, h.Address, []string{
+		sudoProgram,
+		"-n",
+		"sh",
+		"-c",
+		removeDropIns,
+		"sh",
+		dropIn(RoleNATS),
+		dropIn(RoleController),
+	}, nil); err != nil {
+		return "", err
+	}
 
 	return HostRemoved, nil
 }
@@ -383,14 +396,20 @@ func apply(
 	if err := put(ctx, st, sh, h.Address); err != nil {
 		return "", err
 	}
-	var args []string
+	var args, again []string
 	var stdin []byte
 	switch {
 	case controller == nil && auth != nil:
+		if args, again, err = credentials(ctx, f, h, sh, RoleController); err != nil {
+			return "", err
+		}
 		args = append(args, "--controller", "--url", f.URL, "--nats-url", f.natsURL(),
 			"--nats-auth", "-")
 		stdin = auth
 	case controller == nil:
+		if args, again, err = credentials(ctx, f, h, sh, RoleNATS, RoleController); err != nil {
+			return "", err
+		}
 		args = append(args, "--url", f.URL)
 	case joined:
 		// The agent has its keys: the install refuses a join string.
@@ -410,7 +429,7 @@ func apply(
 		args = append(args, "--privileged", strings.Join(h.Privileged, ","))
 	}
 	args = append(args, tracingArgs(f.Tracing)...)
-	if err := runInstall(ctx, sh, h.Address, args, stdin); err != nil {
+	if err := runInstall(ctx, sh, h.Address, args, stdin, again); err != nil {
 		return "", err
 	}
 	if joined {
@@ -441,18 +460,29 @@ func tracingArgs(
 	return args
 }
 
-// runInstall runs osapi install with args as root on host, with stdin.
+// runInstall runs osapi install with args as root on host, with stdin, and then
+// starts each unit of again again, so that its process loads the TLS files of
+// the host.
 func runInstall(
 	ctx context.Context,
 	sh Shell,
 	host string,
 	args []string,
 	stdin []byte,
+	again []string,
 ) error {
-	_, err := run(ctx, sh, host, append([]string{sudoProgram, "-n", binary, "install"}, args...),
-		stdin)
+	if _, err := run(ctx, sh, host,
+		append([]string{sudoProgram, "-n", binary, "install"}, args...), stdin); err != nil {
+		return err
+	}
+	for _, unit := range again {
+		if _, err := run(ctx, sh, host,
+			[]string{sudoProgram, "-n", "systemctl", "try-restart", unit}, nil); err != nil {
+			return err
+		}
+	}
 
-	return err
+	return nil
 }
 
 // put copies osapi of this build to h, through sh, when the binary of the

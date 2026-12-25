@@ -181,6 +181,22 @@ func (s *MethodsPublicTestSuite) TestInstall() {
 			},
 		},
 		{
+			name: "when the units load TLS files as credentials, NATS and the controller get them",
+			host: hostOf{joinErr: errBoom},
+			in: installcmd.InstallInput{
+				NATS: true, NATSURL: "tls://192.0.2.10:4222", TLSCredentials: []string{"nats"},
+			},
+			setup: func(p *mocks.MockProvider) {
+				p.EXPECT().Install(gomock.Any(), install.UpdateInput{
+					Components: []install.Part{install.NATS}, Binary: bin,
+					NATSURL: "tls://192.0.2.10:4222", Credentials: []string{"nats"},
+				}).Return(install.Result{}, nil)
+			},
+			validateFunc: func(_ installcmd.InstallOutput, err error) {
+				s.Require().NoError(err)
+			},
+		},
+		{
 			name: "when only NATS installs, it has the URL of NATS, and no agent joins",
 			host: hostOf{joinErr: errBoom},
 			in:   installcmd.InstallInput{NATS: true, NATSURL: "tls://192.0.2.10:4222"},

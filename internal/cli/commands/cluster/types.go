@@ -28,7 +28,7 @@ import (
 
 // ApplyInput is the cluster file of osapi cluster apply.
 type ApplyInput struct {
-	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
+	File string `json:"file" validate:"omitempty" doc:"The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU."`
 }
 
 // ApplyOutput is where a person reaches the controller, its first admin
@@ -121,6 +121,9 @@ type File struct {
 	// Tracing is where each new component sends its traces, with the keys of
 	// telemetry.tracing of the config of a component. None sends none.
 	Tracing *Tracing `yaml:"tracing"`
+	// TLS are the certificates that the API and NATS serve in place of a
+	// self-signed one, from files that their host has.
+	TLS TLS `yaml:"tls"`
 	// Config is the config of each component in the Cluster spec, which the
 	// Cluster reconciler writes: the install does not set its keys.
 	Config clusterspec.Config `yaml:"config"`
@@ -170,6 +173,21 @@ type TracingTLS struct {
 	Enabled    bool   `yaml:"enabled"`
 	ServerName string `yaml:"server_name" validate:"omitempty,max=255"`
 	CAFile     string `yaml:"ca_file"     validate:"omitempty,startswith=/,max=4096"`
+}
+
+// TLS are the certificate and the key that the API serves, on the host of the
+// controller, and those that NATS serves, on the host of NATS. The unit of
+// each server loads them as credentials, so a file that only root reads works.
+type TLS struct {
+	API  TLSFiles `yaml:"api"`
+	NATS TLSFiles `yaml:"nats"`
+}
+
+// TLSFiles are a PEM certificate and its key on a host, both or neither, each
+// an absolute path.
+type TLSFiles struct {
+	CertFile string `yaml:"cert_file" validate:"required_with=KeyFile,omitempty,startswith=/,max=4096,no_linebreak,excludesall=% "`
+	KeyFile  string `yaml:"key_file"  validate:"required_with=CertFile,omitempty,startswith=/,max=4096,no_linebreak,excludesall=% "`
 }
 
 // Hosts are the hosts of a cluster file.

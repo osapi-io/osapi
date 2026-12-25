@@ -97,7 +97,7 @@ func Install(
 			return c == install.Agent
 		}),
 		Binary: bin, Restart: in.Restart, URL: in.URL, NATSURL: in.NATSURL, NATSAuth: in.NATSAuth,
-		Tracing: in.Tracing, TracingTLS: in.TracingTLS,
+		Credentials: in.TLSCredentials, Tracing: in.Tracing, TracingTLS: in.TracingTLS,
 		TracingServerName: in.TracingServerName, TracingCAFile: in.TracingCAFile,
 	})
 	// Also after an error: the files are on the host.

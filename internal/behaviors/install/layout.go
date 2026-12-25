@@ -413,6 +413,71 @@ func (t tracing) into(
 	return cfg
 }
 
+// The servers whose certificate and key a unit can load as credentials.
+const (
+	ServerAPI  = "api"
+	ServerNATS = "nats"
+)
+
+// Unit is the systemd unit of the service of component c.
+func Unit(
+	c Part,
+) string {
+	return "osapi-" + unitOf[c] + ".service"
+}
+
+// CredentialsDir is the directory where systemd puts the credentials that
+// the unit of component c loads, for the user of the unit only.
+func CredentialsDir(
+	c Part,
+) string {
+	return filepath.Join("/run/credentials", Unit(c))
+}
+
+// CertCredential is the name of the credential of the certificate of
+// server s.
+func CertCredential(
+	s string,
+) string {
+	return s + ".crt"
+}
+
+// KeyCredential is the name of the credential of the key of server s.
+func KeyCredential(
+	s string,
+) string {
+	return s + ".key"
+}
+
+// CredentialKeys are the keys of the TLS of the config of component c that
+// name the credentials of its unit, for each server of servers whose
+// certificate and key the unit loads as CertCredential and KeyCredential, in
+// CredentialsDir. The controller has the keys of NATS only when NATS runs on
+// its host (withNATS): it reads them to tell which certificate NATS serves.
+func CredentialKeys(
+	c Part,
+	servers []string,
+	withNATS bool,
+) map[string]string {
+	keys := map[string]string{}
+	dir := CredentialsDir(c)
+	for _, s := range servers {
+		var at string
+		switch {
+		case s == ServerAPI && c == Controller:
+			at = "controller.api.tls."
+		case s == ServerNATS && (c == NATS || c == Controller && withNATS):
+			at = "nats.server.tls."
+		default:
+			continue
+		}
+		keys[at+"cert_file"] = filepath.Join(dir, CertCredential(s))
+		keys[at+"key_file"] = filepath.Join(dir, KeyCredential(s))
+	}
+
+	return keys
+}
+
 // agentConfig is the config of an agent that joins: the join string, the
 // key directory, the labels of the host, and the tracing of t, when it has
 // an endpoint. The join string is used one time: after the join, the

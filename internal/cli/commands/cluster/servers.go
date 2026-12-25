@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -246,12 +247,103 @@ func startNATS(
 	if err := put(ctx, st, sh, h.Address); err != nil {
 		return nil, err
 	}
-	args := append([]string{"--nats", "--nats-url", f.natsURL()}, tracingArgs(f.Tracing)...)
-	if err := runInstall(ctx, sh, h.Address, args, nil); err != nil {
+	args, again, err := credentials(ctx, f, h, sh, RoleNATS)
+	if err != nil {
+		return nil, err
+	}
+	args = slices.Concat(args, []string{"--nats", "--nats-url", f.natsURL()},
+		tracingArgs(f.Tracing))
+	if err := runInstall(ctx, sh, h.Address, args, nil, again); err != nil {
 		return nil, err
 	}
 
 	return natsFiles(ctx, sh, h.Address)
+}
+
+// dropIn is the drop-in that apply writes for the unit of role r.
+func dropIn(
+	r Role,
+) string {
+	return filepath.Join(
+		initsys.SystemdDir,
+		install.Unit(install.Part(r))+".d",
+		"osapi-cluster.conf",
+	)
+}
+
+// writeDropIn writes its standard input to the drop-in $1 of the unit $2 when
+// the drop-in differs, and reloads systemd. Each argument after $3, the
+// credentials directory of the unit, is name=path, a credential that the
+// drop-in loads. When the unit runs and the copy in $3 of a credential differs
+// from its path, it prints again. Thus the files of the host decide the
+// restart: a renewed certificate, and a drop-in of an earlier run that stopped
+// before the restart.
+const writeDropIn = `umask 022 && d="$1" && u="$2" && run="$3" && shift 3 && ` +
+	`mkdir -p "${d%/*}" && cat > "$d.new" && ` +
+	`if cmp -s "$d.new" "$d"; then rm -f "$d.new"; else mv -f "$d.new" "$d" && ` +
+	`systemctl daemon-reload; fi && ` +
+	`if systemctl is-active -q "$u"; then for c in "$@"; do ` +
+	`if ! cmp -s "${c#*=}" "$run/${c%%=*}"; then echo again; break; fi; done; fi`
+
+// removeDropIns removes each drop-in of its arguments, and its directory when
+// that is empty.
+const removeDropIns = `for f in "$@"; do rm -f "$f" && if [ -d "${f%/*}" ]; then ` +
+	`rmdir --ignore-fail-on-non-empty "${f%/*}"; fi; done`
+
+// credentials writes the drop-in of the unit of each role of roles, nats or
+// controller, on h, with the TLS files of f that the unit loads as
+// credentials: the controller those of the API, and those of NATS when NATS is
+// on its host. It gives the flag of osapi install that names them in the
+// configs, and the units whose process runs with TLS files that the host no
+// longer has.
+func credentials(
+	ctx context.Context,
+	f File,
+	h Host,
+	sh Shell,
+	roles ...Role,
+) (args []string, again []string, err error) {
+	var servers []string
+	for _, r := range roles {
+		files := map[string]TLSFiles{}
+		if r == RoleController && f.TLS.API.CertFile != "" {
+			files[install.ServerAPI] = f.TLS.API
+		}
+		if f.TLS.NATS.CertFile != "" && h.has(RoleNATS) {
+			files[install.ServerNATS] = f.TLS.NATS
+		}
+		if len(files) == 0 {
+			continue
+		}
+		body := "# Written by osapi cluster apply: the TLS files of the cluster file.\n[Service]\n"
+		creds := make([]string, 0, 2*len(files))
+		for _, s := range slices.Sorted(maps.Keys(files)) {
+			cert, key := install.CertCredential(s), install.KeyCredential(s)
+			body += "LoadCredential=" + cert + ":" + files[s].CertFile + "\n" +
+				"LoadCredential=" + key + ":" + files[s].KeyFile + "\n"
+			creds = append(creds, cert+"="+files[s].CertFile, key+"="+files[s].KeyFile)
+			if !slices.Contains(servers, s) {
+				servers = append(servers, s)
+			}
+		}
+		unit := install.Unit(install.Part(r))
+		res, err := run(ctx, sh, h.Address, slices.Concat([]string{
+			sudoProgram, "-n", "sh", "-c", writeDropIn, "sh", dropIn(r), unit,
+			install.CredentialsDir(install.Part(r)),
+		}, creds), []byte(body))
+		if err != nil {
+			return nil, nil, err
+		}
+		if strings.TrimSpace(string(res.Stdout)) == "again" {
+			again = append(again, unit)
+		}
+	}
+	if len(servers) > 0 {
+		slices.Sort(servers)
+		args = []string{"--tls-credentials", strings.Join(servers, ",")}
+	}
+
+	return args, again, nil
 }
 
 // natsFiles are the files of NATS on host that the controller takes, as a
