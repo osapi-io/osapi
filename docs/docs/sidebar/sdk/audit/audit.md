@@ -170,6 +170,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Timestamp`      | `time.Time`             | When the request was processed.                                                                                                                                                                                                                                                                               |
 | `TraceID`        | `string`                | OpenTelemetry trace ID for correlation.                                                                                                                                                                                                                                                                       |
 | `User`           | `string`                | Who did it: the authenticated user (JWT subject), or the name of another actor.                                                                                                                                                                                                                               |
+| `What`           | `string`                | What the entry did, in plain words, from the method and the path of a request, such as Paused reconciler cluster, or from the action of a change that did not go through the API, such as Made a certificate.                                                                                                 |
 
 ### AuditEntryResponse
 

@@ -27,23 +27,24 @@ sequenceDiagram
 
 Each audit entry contains:
 
-| Field             | Description                                      |
-| ----------------- | ------------------------------------------------ |
-| `id`              | Unique entry identifier (UUID)                   |
-| `timestamp`       | When the request was made                        |
-| `user`            | Identity from the JWT `sub` claim                |
-| `roles`           | Roles from the JWT token                         |
-| `method`          | HTTP method (`GET`, `POST`, etc.)                |
-| `path`            | Request path (e.g., `/node/hostname`)            |
-| `operation_id`    | OpenAPI operation ID (if available)              |
-| `source_ip`       | Client IP address                                |
-| `response_code`   | HTTP response status code                        |
-| `duration_ms`     | Request processing time in milliseconds          |
-| `trace_id`        | OpenTelemetry trace ID (when tracing is enabled) |
-| `job_id`          | The job the request created, when it created one |
-| `request_summary` | What the request asked for, redacted (see below) |
-| `steps`           | The step tree of the job, for each host          |
-| `chain`           | The steps of each host on one line               |
+| Field             | Description                                                |
+| ----------------- | ---------------------------------------------------------- |
+| `id`              | Unique entry identifier (UUID)                             |
+| `timestamp`       | When the request was made                                  |
+| `user`            | Identity from the JWT `sub` claim                          |
+| `what`            | What it did, in words, such as `Paused reconciler cluster` |
+| `roles`           | Roles from the JWT token                                   |
+| `method`          | HTTP method (`GET`, `POST`, etc.)                          |
+| `path`            | Request path (e.g., `/node/hostname`)                      |
+| `operation_id`    | OpenAPI operation ID (if available)                        |
+| `source_ip`       | Client IP address                                          |
+| `response_code`   | HTTP response status code                                  |
+| `duration_ms`     | Request processing time in milliseconds                    |
+| `trace_id`        | OpenTelemetry trace ID (when tracing is enabled)           |
+| `job_id`          | The job the request created, when it created one           |
+| `request_summary` | What the request asked for, redacted (see below)           |
+| `steps`           | The step tree of the job, for each host                    |
+| `chain`           | The steps of each host on one line                         |
 
 ### What the request asked for
 

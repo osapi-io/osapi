@@ -99,8 +99,9 @@ type DetailResponse struct {
 // Operation is what a job asked for: its type, such as node.hostname.get,
 // and its data, in place in the spec.
 type Operation = struct {
-	Type string `json:"type"           doc:"The operation, such as node.hostname.get."`
-	Data any    `json:"data,omitempty" doc:"The data of the operation, with each secret masked." table:"-" label:"Operation data"`
+	Type  string `json:"type"           doc:"The operation, such as node.hostname.get."                                 table:"-"`
+	Words string `json:"words"          doc:"The operation in words, such as pending · list for behavior.pending.list."`
+	Data  any    `json:"data,omitempty" doc:"The data of the operation, with each secret masked."                       table:"-" label:"Operation data"`
 }
 
 // Response is what one agent answered, in place in the spec.

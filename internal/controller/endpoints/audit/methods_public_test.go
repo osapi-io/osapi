@@ -138,6 +138,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					ID:             entryID,
 					Timestamp:      when,
 					User:           "ops@example.com",
+					What:           "Post node command exec",
 					Roles:          []types.Role{types.RoleAdmin},
 					Method:         "POST",
 					Path:           "/api/node/web-01/command/exec",
@@ -162,6 +163,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 				s.Empty(got.Items[1].TraceID)
 				s.Empty(got.Items[1].JobID)
 				s.Empty(got.Items[1].RequestSummary)
+				s.Equal("Read", got.Items[1].What)
 			},
 		},
 		{

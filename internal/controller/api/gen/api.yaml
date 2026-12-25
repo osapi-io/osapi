@@ -14174,10 +14174,15 @@ components:
           description: 'Who did it: the authenticated user (JWT subject), or the name of another actor.'
           example: ops@example.com
           type: string
+        what:
+          description: What the entry did, in plain words, from the method and the path of a request, such as Paused reconciler cluster, or from the action of a change that did not go through the API, such as Made a certificate.
+          example: Paused reconciler cluster
+          type: string
       required:
         - id
         - timestamp
         - user
+        - what
         - roles
         - method
         - path
@@ -15725,8 +15730,12 @@ components:
             type:
               description: The operation, such as node.hostname.get.
               type: string
+            words:
+              description: The operation in words, such as pending · list for behavior.pending.list.
+              type: string
           required:
             - type
+            - words
           type: object
         seq:
           description: The dead letter's sequence in the dead letter stream.
@@ -15814,8 +15823,12 @@ components:
             type:
               description: The operation, such as node.hostname.get.
               type: string
+            words:
+              description: The operation in words, such as pending · list for behavior.pending.list.
+              type: string
           required:
             - type
+            - words
           type: object
         responses:
           description: What each agent answered, by hostname.

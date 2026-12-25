@@ -19,9 +19,15 @@ Each change is an entry: a request of the API, or a change that did not go
 through it, with an actor (`system`, `join-token`, `agent`, `local`,
 `reconciler`).
 
+Each entry has `what`: what it did, in words, such as
+`Paused reconciler cluster`, `Admitted machine <id>` or `Wrote a secret`. Each
+job has `operation.words`, such as `pending · list` for `behavior.pending.list`.
+`audit list` and `job list` print them.
+
 ```sh
 osapi client audit list --writes --json         # changes only; --user, --status, --operation filter
 osapi client audit list --target <name> --json  # the entries of one thing: its exact target
+osapi client job list --json                    # each job, with operation.words
 osapi client audit get --id <id> --json
 osapi client audit export --json                # each entry, with no pages
 ```

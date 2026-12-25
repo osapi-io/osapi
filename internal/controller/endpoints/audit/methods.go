@@ -262,6 +262,7 @@ func toEntry(
 		Timestamp:      e.Timestamp,
 		User:           e.User,
 		Actor:          string(e.Actor),
+		What:           e.Words(),
 		Action:         e.Action,
 		Target:         e.Target,
 		Roles:          rolesOf(e),

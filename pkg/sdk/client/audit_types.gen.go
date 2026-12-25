@@ -77,6 +77,11 @@ type AuditEntry struct {
 	// Who did it: the authenticated user (JWT subject), or the name of another
 	// actor.
 	User string `json:"user"`
+
+	// What the entry did, in plain words, from the method and the path of a
+	// request, such as Paused reconciler cluster, or from the action of a change
+	// that did not go through the API, such as Made a certificate.
+	What string `json:"what"`
 }
 
 // AuditEntryResponse is the AuditEntryResponse of the spec.

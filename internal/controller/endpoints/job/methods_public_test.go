@@ -369,6 +369,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 			},
 		},
 		{
+			name: "when the job ran a behavior, its operation is in words",
+			setup: func() {
+				qj := queued()
+				qj.Operation = map[string]any{"type": "behavior.pending.list"}
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(got jobgroup.DetailResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("behavior.pending.list", got.Operation.Type)
+				s.Equal("pending · list", got.Operation.Words)
+			},
+		},
+		{
 			name: "when the job ran command shell, its answer holds no part of the command",
 			setup: func() {
 				qj := queued()
