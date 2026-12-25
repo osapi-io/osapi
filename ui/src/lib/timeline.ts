@@ -1,9 +1,10 @@
 import type { TimelineItem } from "@/components/domain/timeline";
 import { enumLabel } from "@/lib/format";
-import type {
-  AuditEntry,
-  TimelineActor,
-  TimelineEvent,
+import {
+  EventKind,
+  type AuditEntry,
+  type Event,
+  type TimelineActor,
 } from "@/sdk/gen/schemas";
 
 /**
@@ -14,58 +15,52 @@ export function actorWords(a?: TimelineActor): string {
   return [a?.kind, a?.name].filter(Boolean).join(" ");
 }
 
+/** The link of an audit entry to its page. */
+const auditLink = (id: string) => ({
+  label: "audit entry",
+  to: `/audit/${encodeURIComponent(id)}`,
+});
+
 /**
  * auditItem is an entry of the audit log as an event of a timeline: what
- * it did, in the words of the API, who made it, Done or the refusal, and a link to the
- * entry on the Audit page. Its path is in its details.
+ * the API says that it did, who made it, Done or the refusal, and a link
+ * to the entry on the Audit page. Its path is in its details.
  */
 export function auditItem(e: AuditEntry): TimelineItem {
   const code = e.response_code;
-  const request = e.actor === "user";
   return {
     id: e.id,
     at: e.timestamp,
     what: e.what,
     who: actorWords({ kind: e.actor ?? "user", name: e.user }),
     // The target of a change with no request, such as nats or api.
-    note: request ? undefined : e.target,
+    note: e.actor === "user" ? undefined : e.target,
     status: code >= 400 ? "error" : "done",
     label:
       code >= 500 ? `Failed ${code}` : code >= 400 ? `Refused ${code}` : "Done",
-    link: { label: "audit entry", to: `/audit/${encodeURIComponent(e.id)}` },
+    link: auditLink(e.id),
     details: e,
   };
 }
 
-// The names of the events that are not their own name.
-const eventLabels: Record<string, string> = {
-  hostname_changed: "renamed",
-  os_changed: "OS changed",
-  address_changed: "address changed",
-  labels_changed: "labels changed",
-  condition_started: "condition",
-  condition_cleared: "condition cleared",
-};
-
 /**
- * eventItem is an event of the timeline of an agent as an event of a
- * timeline: the event in words, its actor, the message without the name of
- * the event as the note, and Error when it failed.
+ * timelineItem is an event of GET /api/timeline as an event of a timeline,
+ * as osapi client timeline list prints it: the message, who made it, the
+ * reason as the badge, the host, and a link to the entry of an audit
+ * event. A message that is only its reason, such as admitted, is the
+ * reason in words, with no badge that says it again.
  */
-export function eventItem(ev: TimelineEvent): TimelineItem {
-  const text = ev.message ?? "";
-  const note = text.startsWith(ev.event)
-    ? text.slice(ev.event.length).replace(/^[,:\s]+/, "")
-    : text;
+export function timelineItem(ev: Event): TimelineItem {
+  const only = !ev.message || ev.message === ev.reason;
   return {
-    id: `${ev.timestamp} ${ev.event}`,
-    at: ev.timestamp,
-    what: enumLabel(eventLabels[ev.event] ?? ev.event),
+    // Two results of one reconciler can share the time: the key is in the message.
+    id: `${ev.kind} ${ev.object} ${ev.time} ${ev.reason} ${ev.host ?? ""} ${ev.message}`,
+    at: ev.time,
+    what: only ? enumLabel(ev.reason) : ev.message,
     who: actorWords(ev.actor) || undefined,
-    status: ev.error ? "error" : undefined,
-    label: ev.error ? "Error" : undefined,
-    note: note || undefined,
-    error: ev.error,
+    status: only ? undefined : ev.reason,
+    link: ev.kind === EventKind.audit ? auditLink(ev.object) : undefined,
+    note: ev.host ? `on ${ev.host}` : undefined,
     details: ev,
   };
 }

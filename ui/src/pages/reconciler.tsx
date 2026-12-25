@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
+import { useTimeline } from "@/hooks/use-timeline";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
@@ -12,7 +13,6 @@ import {
   ReconcilerKeys,
 } from "@/components/domain/reconciler-detail";
 import { Timeline } from "@/components/domain/timeline";
-import { reconcilerItem } from "@/lib/reconciler";
 import type { ReconcilerDetail as Detail } from "@/sdk/gen/schemas";
 import {
   getReconciler,
@@ -30,9 +30,9 @@ interface Queued {
 
 /**
  * ReconcilerPage is one reconciler at /reconcilers/<name>: what it does,
- * a summary of its status, and the tabs Timeline, a timeline of the last
- * reconcile of each key and of the pauses, resumes and runs of people from
- * the audit log; Hosts in mode each; Keys; and Raw. Run now, and Pause or Resume, are
+ * a summary of its status, and the tabs Timeline, each result of its
+ * timeline and each change of it in the audit log, from GET /api/timeline;
+ * Hosts in mode each; Keys; and Raw. Run now, and Pause or Resume, are
  * labeled buttons, each only for a role that may call it, and only on a
  * loop that has it: an agent and NATS run theirs with no control, and some
  * loops do not pause. Run now and Pause ask first; Resume undoes a pause,
@@ -53,6 +53,7 @@ export function ReconcilerPage() {
     [name],
     { enabled: canCall("GetReconciler") },
   );
+  const timeline = useTimeline({ reconciler: name });
 
   if (!canCall("GetReconciler")) {
     return <PermissionDenied title={name} what="the reconcilers" />;
@@ -195,9 +196,9 @@ export function ReconcilerPage() {
                 label: "Timeline",
                 content: (
                   <Timeline
-                    items={d.results.map((r) => reconcilerItem(r, name))}
-                    auditPath={`/api/reconciler/${name}/`}
-                    caption="The last reconcile of each key, and the actions of people"
+                    items={timeline.items}
+                    error={timeline.error}
+                    caption="Each result of the reconciler, and the changes of it and by it in the audit log"
                     empty="No events yet"
                   />
                 ),

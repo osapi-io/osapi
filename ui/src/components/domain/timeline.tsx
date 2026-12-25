@@ -5,15 +5,13 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
-import { useAuditTimeline } from "@/hooks/use-audit-timeline";
 import { useStatus } from "@/hooks/use-status";
 import { cn } from "@/lib/cn";
-import type { AuditEntry } from "@/sdk/gen/schemas";
 
 /**
- * TimelineItem is one event of a timeline, from any source: an event of the
- * thing, an entry of the audit log, or a record of the thing, such as the
- * result of a key of a reconciler. lib/timeline.ts makes them.
+ * TimelineItem is one event of a timeline: an event of GET /api/timeline,
+ * or of another read of events, such as the audit log of a secret.
+ * lib/timeline.ts makes them.
  */
 export interface TimelineItem {
   /** Unique in its source, such as the ID of an audit entry. */
@@ -42,17 +40,10 @@ export interface TimelineItem {
 }
 
 interface TimelineProps {
-  /** The events from the records of the thing. */
+  /** The events of the thing, newest first, as the API gives them. */
   items: TimelineItem[];
-  /**
-   * The text of the path of the writes to the thing, such as
-   * /api/reconciler/cluster/, or of their operation, such as cert.: the
-   * audit entries that match one are the events of what people and osapi
-   * did, for a role that may read the audit log.
-   */
-  auditPath?: string | string[];
-  /** Keeps only the audit entries of the thing, such as of its target. */
-  auditKeep?: (e: AuditEntry) => boolean;
+  /** Why the events could not be read. */
+  error?: string | null;
   /** What the events are, under the filter. */
   caption?: string;
   /** What the timeline says when it has no event. */
@@ -64,29 +55,20 @@ interface TimelineProps {
  * page of each thing shows it. An event has the time, what happened and who
  * did it, the result, the related thing, a note, the error and the fields
  * of the record. Problems only shows the events with an error, or with a result in
- * the red tone.
+ * the red tone. It shows the events in the order that it gets them.
  */
 export function Timeline({
-  items,
-  auditPath,
-  auditKeep,
+  items: all,
+  error,
   caption,
   empty = "No events yet",
 }: TimelineProps) {
   const statusColor = useStatus();
-  const people = useAuditTimeline(
-    auditPath ?? [],
-    auditPath !== undefined,
-    auditKeep,
-  );
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   const problem = (a: TimelineItem) =>
     !!a.error || statusColor.variant(a.status) === "error";
-  const all = [...items, ...people.items].sort(
-    (a, b) => Date.parse(b.at) - Date.parse(a.at),
-  );
   const problems = all.filter(problem).length;
   const shown = problemsOnly ? all.filter(problem) : all;
   const toggle = (id: string) => {
@@ -97,9 +79,9 @@ export function Timeline({
 
   return (
     <div className="min-w-0 space-y-3">
-      {people.error && (
-        <Text variant="muted" as="p">
-          The actions of people are not shown: {people.error}
+      {error && (
+        <Text variant="error" as="p">
+          {error}
         </Text>
       )}
       {all.length === 0 ? (

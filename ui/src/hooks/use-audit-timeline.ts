@@ -11,8 +11,9 @@ import { getAuditLogs } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit"
  * log whose path or operation has it, such as "reconciler/cluster/" or
  * "cert.", without a repeat. target asks the API for only the entries of
  * one target, such as the name of a certificate. keep leaves out the
- * entries of other things that no filter of the API selects. A role
- * without GetAuditLogs reads nothing and gets no event.
+ * entries of other things that no filter of the API selects. The events
+ * are newest first. A role without GetAuditLogs reads nothing and gets no
+ * event.
  */
 export function useAuditTimeline(
   operations: string | string[],
@@ -35,7 +36,9 @@ export function useAuditTimeline(
       const byID = new Map(
         pages.flatMap((p) => p.items ?? []).map((e) => [e.id, e]),
       );
-      return [...byID.values()];
+      return [...byID.values()].sort(
+        (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
+      );
     },
     [ops.join("\n"), target],
     { enabled: enabled && ops.length > 0 && canCall("GetAuditLogs") },

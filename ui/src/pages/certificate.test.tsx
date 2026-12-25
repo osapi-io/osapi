@@ -36,90 +36,56 @@ void mock.module(pkiPath, () => ({
   }),
 }));
 
-const entry = (
-  id: string,
-  at: string,
-  fields: Record<string, unknown>,
-): Record<string, unknown> => ({
-  id,
-  timestamp: at,
-  method: "",
-  path: "",
-  response_code: 200,
-  source_ip: "",
-  duration_ms: 0,
-  roles: [],
-  ...fields,
-});
-
-// The writes of the certificates, newest first: 20 of the metrics
-// certificate are newer than each change of api and nats.
-const certLog = [
-  ...Array.from({ length: 20 }, (_, i) =>
-    entry(`m${i}`, `2026-12-21T10:${String(59 - i).padStart(2, "0")}:00Z`, {
-      actor: "system",
-      user: "controller",
-      action: "cert.rotate",
-      operation_id: "cert.rotate",
-      what: "Rotated a certificate",
-      target: "controller-metrics",
-    }),
-  ),
-  entry("2", "2026-12-20T11:00:00Z", {
-    actor: "system",
-    user: "nats",
-    action: "cert.switch",
-    operation_id: "cert.switch",
-    what: "Switched a certificate",
-    target: "nats",
-    request_summary: "reason=trusted",
-  }),
-  entry("1", "2026-12-20T10:00:00Z", {
-    actor: "system",
-    user: "controller",
-    action: "cert.create",
-    operation_id: "cert.create",
-    what: "Made a certificate",
-    target: "api",
-    request_summary: "file=/etc/osapi/api.crt",
-  }),
-];
-
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const realAudit = await import(auditPath);
-// The API filters by the target, then gives the newest limit entries.
-void mock.module(auditPath, () => ({
-  ...realAudit,
-  getAuditLogs: async (params: {
-    operation?: string;
-    target?: string;
-    limit?: number;
-  }) => ({
-    status: 200,
-    data: {
-      items:
-        params.operation === "cert."
-          ? certLog
-              .filter((e) => !params.target || e.target === params.target)
-              .slice(0, params.limit)
-          : [
-              entry("3", "2026-12-20T09:00:00Z", {
-                user: "alice",
-                method: "POST",
-                path: "/api/pki/nats",
-                operation_id: "RotatePKINATSCert",
-                response_code: 202,
-              }),
-            ],
-      total_items: 1,
+// The timeline of each certificate, as the API merges it.
+const timelines: Record<string, unknown[]> = {
+  api: [
+    {
+      time: "2026-12-20T10:00:00Z",
+      kind: "audit",
+      reason: "cert.create",
+      message: "Made a certificate api",
+      object: "1",
+      actor: { kind: "system", name: "controller" },
     },
-  }),
+  ],
+  nats: [
+    {
+      time: "2026-12-20T11:00:00Z",
+      kind: "audit",
+      reason: "cert.switch",
+      message: "Switched a certificate nats",
+      object: "2",
+      actor: { kind: "system", name: "nats" },
+    },
+    {
+      time: "2026-12-20T09:00:00Z",
+      kind: "audit",
+      reason: "ok",
+      message: "Started the rotation of the certificate",
+      object: "3",
+      actor: { kind: "user", name: "alice" },
+    },
+  ],
+};
+
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+const timelineCalls: unknown[] = [];
+void mock.module(timelinePath, () => ({
+  ...realTimeline,
+  getTimeline: async (params: { certificate: string }) => {
+    timelineCalls.push(params);
+    return {
+      status: 200,
+      data: { items: timelines[params.certificate] ?? [] },
+    };
+  },
 }));
 
 const { CertificatePage } = await import("@/pages/certificate");
 
 const auth = {
-  canCall: (op: string) => ["ListPKICerts", "GetAuditLogs"].includes(op),
+  canCall: (op: string) => ["ListPKICerts", "GetTimeline"].includes(op),
 } as unknown as AuthState;
 
 function show(path: string) {
@@ -155,22 +121,22 @@ describe("CertificatePage", () => {
     ).toBe("/#controller");
   });
 
-  test("Timeline has the changes of this certificate only, also older ones", async () => {
+  test("Timeline is the timeline of this certificate from the API", async () => {
+    timelineCalls.length = 0;
     show("/certificates/hub/api");
     fireEvent.click(await screen.findByRole("tab", { name: /^Timeline/ }));
-    expect(
-      await screen.findByText("Made a certificate: file=/etc/osapi/api.crt"),
-    ).toBeTruthy();
+    expect(await screen.findByText("Made a certificate api")).toBeTruthy();
+    expect(screen.getByText("by system controller")).toBeTruthy();
     expect(screen.queryByText(/Switched/)).toBeNull();
-    expect(screen.queryByText(/Rotated/)).toBeNull();
-    expect(screen.queryByText(/Rotate p k i/i)).toBeNull();
+    expect(timelineCalls[0]).toEqual({ certificate: "api" });
   });
 
   test("the certificate of NATS has its switch and the rotations that people asked", async () => {
     show("/certificates/hub/nats");
     fireEvent.click(await screen.findByRole("tab", { name: /^Timeline/ }));
+    expect(await screen.findByText("Switched a certificate nats")).toBeTruthy();
     expect(
-      await screen.findByText("Switched a certificate: reason=trusted"),
+      screen.getByText("Started the rotation of the certificate"),
     ).toBeTruthy();
     expect(screen.getByText("by user alice")).toBeTruthy();
   });

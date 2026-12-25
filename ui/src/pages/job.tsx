@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Host } from "@/components/domain/host";
-import { Timeline, type TimelineItem } from "@/components/domain/timeline";
+import { Timeline } from "@/components/domain/timeline";
 import { JobView } from "@/components/domain/job-detail";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
@@ -9,43 +9,19 @@ import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
 import { useJob } from "@/hooks/use-job";
-import { enumLabel } from "@/lib/format";
+import { useTimeline } from "@/hooks/use-timeline";
 import {
   deleteJobByID,
   retryJobByID,
 } from "@/sdk/gen/job-management-api-job-operations/job-management-api-job-operations";
-import {
-  JobStatus,
-  type JobDetailResponseTimelineItem,
-} from "@/sdk/gen/schemas";
-
-/**
- * jobEventItem is an event of the timeline of a job as a line of a
- * timeline: the agent of the host for the result of a host, else the
- * system; the message; the event as the badge.
- */
-function jobEventItem(
-  ev: JobDetailResponseTimelineItem,
-  i: number,
-): TimelineItem {
-  return {
-    id: `${ev.timestamp ?? ""} ${ev.event ?? ""} ${ev.hostname ?? ""} ${i}`,
-    at: ev.timestamp ?? "",
-    who: ev.hostname ? `agent ${ev.hostname}` : "system",
-    what: ev.message ?? enumLabel(ev.event ?? "event"),
-    status: ev.error ? "error" : ev.event,
-    label: ev.event && enumLabel(ev.event),
-    error: ev.error,
-    details: ev,
-  };
-}
+import { JobStatus } from "@/sdk/gen/schemas";
 
 /**
  * JobPage is one job at /jobs/<id>, as osapi client job get prints it; its
- * timeline, from the events of the job and the audit log; then Raw. Retry
- * runs the operation again as a new job, for a job that failed or a dead
- * letter; Delete removes a job that failed. Each asks first, and shows only
- * to a role that may call it.
+ * timeline, from GET /api/timeline; then Raw. Retry runs the operation
+ * again as a new job, for a job that failed or a dead letter; Delete
+ * removes a job that failed. Each asks first, and shows only to a role
+ * that may call it.
  */
 export function JobPage() {
   const { id = "" } = useParams();
@@ -53,6 +29,7 @@ export function JobPage() {
   const { canCall } = useAuth();
   const [actionError, setActionError] = useState<string | null>(null);
   const job = useJob(id);
+  const timeline = useTimeline({ job: id });
 
   if (!canCall("GetJobByID")) {
     return <PermissionDenied title="Job" what="the jobs" />;
@@ -62,9 +39,6 @@ export function JobPage() {
   const failed =
     j?.status === JobStatus.failed || j?.status === JobStatus.partial_failure;
   const mono = <span className="font-mono">{id}</span>;
-  // The events of the job; Timeline adds its retries and deletes,
-  // from the audit log.
-  const events = (j?.timeline ?? []).map(jobEventItem);
 
   const retry = async () => {
     setActionError(null);
@@ -164,9 +138,9 @@ export function JobPage() {
                 label: "Timeline",
                 content: (
                   <Timeline
-                    items={events}
-                    auditPath={`job/${id}`}
-                    caption="The events of the job, and its retries and deletes by people"
+                    items={timeline.items}
+                    error={timeline.error}
+                    caption="The events of the job, the request that made it, and its changes in the audit log"
                     empty="No events yet"
                   />
                 ),

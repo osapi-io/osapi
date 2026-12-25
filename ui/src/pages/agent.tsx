@@ -12,7 +12,7 @@ import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useAuth } from "@/hooks/use-auth";
 import { useCerts } from "@/hooks/use-certs";
 import { useDrain } from "@/hooks/use-drain";
-import { eventItem } from "@/lib/timeline";
+import { useTimeline } from "@/hooks/use-timeline";
 import { DetailPage } from "@/components/layout/detail-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
@@ -35,7 +35,7 @@ import { NATSServer } from "@/components/domain/nats-server";
 /**
  * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
  * osapi client agent get prints it, in tabs: its fields with its network
- * and its facts; its timeline, from its events and the audit log; its
+ * and its facts; its timeline, from GET /api/timeline; its
  * conditions; and the JSON of the answer.
  * Drain and Undrain are labeled buttons, for a role that may call them.
  */
@@ -87,6 +87,7 @@ function AgentView({
 }) {
   const { canCall } = useAuth();
   const { pending, acting, note, act } = useDrain(agent, refresh);
+  const timeline = useTimeline({ agent: agent.hostname });
 
   // What the badge shows: the request while the agent has not acted on it,
   // else the state the agent reports.
@@ -128,9 +129,6 @@ function AgentView({
         ];
 
   const conditions = agent.conditions ?? [];
-  // What happened to the agent: its own timeline. Timeline adds
-  // what people did to it, from the audit log.
-  const events = (agent.timeline ?? []).map(eventItem);
 
   return (
     <DetailPage
@@ -154,9 +152,9 @@ function AgentView({
           label: "Timeline",
           content: (
             <Timeline
-              items={events}
-              auditPath={`agent/${agent.hostname}/`}
-              caption="The events of the agent, and the actions of people"
+              items={timeline.items}
+              error={timeline.error}
+              caption="The events of the agent, and the changes of it in the audit log"
               empty="No events yet"
             />
           ),

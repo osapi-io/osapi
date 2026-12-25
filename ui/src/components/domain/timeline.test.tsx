@@ -1,8 +1,8 @@
-import { describe, expect, mock, test } from "bun:test";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, test } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
-import type { AuditEntry } from "@/sdk/gen/schemas";
+import type { AuditEntry, Event } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
 const entry: AuditEntry = {
@@ -18,29 +18,12 @@ const entry: AuditEntry = {
   timestamp: "2026-12-20T10:03:00Z",
 };
 
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const audit = await import(auditPath);
-const getAuditLogs = mock(async (_params?: Record<string, unknown>) => ({
-  status: 200,
-  data: { total_items: 1, items: [entry] },
-}));
-void mock.module(auditPath, () => ({ ...audit, getAuditLogs }));
-
 const { Timeline } = await import("@/components/domain/timeline");
-const { auditItem, eventItem } = await import("@/lib/timeline");
+const { auditItem, timelineItem } = await import("@/lib/timeline");
 type TimelineItem = import("@/components/domain/timeline").TimelineItem;
 
+// Newest first, as the API gives them.
 const items: TimelineItem[] = [
-  {
-    id: "a",
-    at: "2026-12-20T10:00:00Z",
-    what: "Reconciled",
-    who: "cluster on controller-01",
-    status: "done",
-    label: "Done",
-    link: { label: "web-01", to: "/agents/web-01" },
-    note: "revision 3",
-  },
   {
     id: "b",
     at: "2026-12-20T10:05:00Z",
@@ -51,6 +34,16 @@ const items: TimelineItem[] = [
     link: { label: "6e0bd0b1c7a04d0e", mono: true },
     error: "the job timed out",
     details: { job: "j-1" },
+  },
+  {
+    id: "a",
+    at: "2026-12-20T10:00:00Z",
+    what: "Reconciled",
+    who: "cluster on controller-01",
+    status: "done",
+    label: "Done",
+    link: { label: "web-01", to: "/agents/web-01" },
+    note: "revision 3",
   },
 ];
 
@@ -76,7 +69,7 @@ const events = () =>
   screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
 
 describe("Timeline", () => {
-  test("shows each event newest first: what, by whom, the result", () => {
+  test("shows each event in the order of the API: what, by whom, the result", () => {
     allowed = [];
     renderTimeline();
     const got = events();
@@ -126,26 +119,10 @@ describe("Timeline", () => {
     expect(events()[0]).toContain("the job timed out");
   });
 
-  test("merges what people did from the audit log, for a role that may read it", async () => {
-    allowed = ["GetAuditLogs"];
-    getAuditLogs.mockClear();
-    renderTimeline({ auditPath: "/api/reconciler/cluster/" });
-    await waitFor(() => expect(events()).toHaveLength(3));
-    expect(events()[1]).toContain("Ran reconciler cluster");
-    expect(events()[1]).toContain("by user osapi-cluster-apply");
-    expect(events()[1]).not.toContain("/api/reconciler");
-    expect(getAuditLogs.mock.calls[0][0]).toEqual({
-      writes: true,
-      operation: "/api/reconciler/cluster/",
-      limit: 20,
-    });
-  });
-
-  test("reads no audit log for a role that may not", () => {
+  test("says why it could not read the events", () => {
     allowed = [];
-    getAuditLogs.mockClear();
-    renderTimeline({ auditPath: "/api/reconciler/cluster/" });
-    expect(getAuditLogs).not.toHaveBeenCalled();
+    renderTimeline({ items: [], error: "Failed to read the timeline" });
+    expect(screen.getByText("Failed to read the timeline")).toBeTruthy();
   });
 
   test("says when it has no events", () => {
@@ -156,7 +133,7 @@ describe("Timeline", () => {
 });
 
 describe("auditItem", () => {
-  test("a request is the what of the API, by whom, Done, and its path in the details", () => {
+  test("a request is what the API says it did, by whom, Done, and its path in the details", () => {
     expect(auditItem(entry)).toMatchObject({
       what: "Ran reconciler cluster",
       who: "user osapi-cluster-apply",
@@ -184,58 +161,70 @@ describe("auditItem", () => {
   });
 });
 
-describe("eventItem", () => {
-  const admitted = {
-    event: "admitted",
-    hostname: "web-01",
+describe("timelineItem", () => {
+  const admitted: Event = {
+    time: "2026-12-20T10:00:00Z",
+    kind: "agent",
+    host: "web-01",
+    reason: "admitted",
     message: "admitted",
-    timestamp: "2026-12-20T10:00:00Z",
+    object: "4c1f9e2a7b3d4e5f",
     actor: { kind: "join-token", name: "t1" },
   };
 
-  test("who made an event is its actor", () => {
-    expect(eventItem(admitted)).toMatchObject({
+  test("who made an event is its actor, and a message that is its reason says it once", () => {
+    expect(timelineItem(admitted)).toMatchObject({
       what: "Admitted",
       who: "join-token t1",
-      note: undefined,
+      status: undefined,
+      note: "on web-01",
     });
   });
 
   test("an event names who made it once", () => {
     allowed = [];
-    renderTimeline({ items: [eventItem(admitted)] });
+    renderTimeline({ items: [timelineItem(admitted)] });
     const row = events()[0];
     expect(row).toContain("Admittedby join-token t1");
     expect(row.split("by ")).toHaveLength(2);
   });
 
-  test("an event of the agent is the agent's, with its message as the note", () => {
+  test("an audit event is its words, its result and a link to its entry", () => {
     expect(
-      eventItem({
-        event: "started",
-        hostname: "web-01",
-        message: "started, version v1",
-        timestamp: "2026-12-20T10:00:00Z",
-        actor: { kind: "agent", name: "web-01" },
+      timelineItem({
+        time: "2026-12-20T10:00:00Z",
+        kind: "audit",
+        reason: "ok",
+        message: "Paused reconciler cluster",
+        object: "e1",
+        actor: { kind: "user", name: "alice" },
       }),
     ).toMatchObject({
-      what: "Started",
-      who: "agent web-01",
-      note: "version v1",
+      what: "Paused reconciler cluster",
+      who: "user alice",
+      status: "ok",
+      link: { to: "/audit/e1" },
+      note: undefined,
     });
   });
 
-  test("an event with an error is red", () => {
-    expect(
-      eventItem({
-        event: "hostname_changed",
-        error: "the hostname is held",
-        timestamp: "2026-12-20T10:00:00Z",
-      }),
-    ).toMatchObject({
-      what: "Renamed",
-      status: "error",
-      error: "the hostname is held",
+  test("a failed job is its operation and error, in red", () => {
+    allowed = [];
+    renderTimeline({
+      items: [
+        timelineItem({
+          time: "2026-12-20T10:00:00Z",
+          kind: "job",
+          host: "web-02",
+          reason: "failed",
+          message: "node.package.update: apt-get: unable to lock",
+          object: "7c9e6679",
+          actor: { kind: "agent", name: "web-02" },
+        }),
+      ],
     });
+    fireEvent.click(screen.getByRole("button", { name: /Problems only/ }));
+    expect(events()).toHaveLength(1);
+    expect(events()[0]).toContain("by agent web-02");
   });
 });

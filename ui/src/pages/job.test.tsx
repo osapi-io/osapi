@@ -28,32 +28,44 @@ void mock.module(jobsPath, () => ({
   deleteJobByID,
 }));
 
-const auditPath = "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
-const realAudit = await import(auditPath);
-const auditCalls: unknown[] = [];
-void mock.module(auditPath, () => ({
-  ...realAudit,
-  getAuditLogs: async (params: unknown) => {
-    auditCalls.push(params);
+const timelinePath = "@/sdk/gen/timeline-api-timeline/timeline-api-timeline";
+const realTimeline = await import(timelinePath);
+const timelineCalls: unknown[] = [];
+void mock.module(timelinePath, () => ({
+  ...realTimeline,
+  getTimeline: async (params: unknown) => {
+    timelineCalls.push(params);
     return {
       status: 200,
       data: {
         items: [
           {
-            id: "a1",
-            timestamp: "2026-12-20T12:00:00Z",
-            user: "alice",
-            method: "POST",
-            path: `/api/job/${id}/retry`,
-            operation_id: "RetryJobByID",
-            what: "Retried job",
-            response_code: 201,
-            source_ip: "192.0.2.5",
-            duration_ms: 3,
-            roles: ["admin"],
+            time: "2026-12-20T12:00:00Z",
+            kind: "audit",
+            reason: "ok",
+            message: `Retried job ${id}`,
+            object: "a1",
+            actor: { kind: "user", name: "alice" },
+          },
+          {
+            time: "2026-12-20T10:00:05Z",
+            kind: "job",
+            host: "web-01",
+            reason: "failed",
+            message: "sysctl failed: permission denied",
+            object: id,
+            actor: { kind: "agent", name: "web-01" },
+          },
+          {
+            time: "2026-12-20T10:00:00Z",
+            kind: "job",
+            host: "_all",
+            reason: "submitted",
+            message: "Job submitted",
+            object: id,
+            actor: { kind: "system", name: "controller" },
           },
         ],
-        total_items: 1,
       },
     };
   },
@@ -200,9 +212,9 @@ describe("JobPage", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Raw" }));
     expect(screen.getByText(/"behavior\.sysctl\.create"/)).toBeTruthy();
   });
-  test("TimelineItem, after Overview, is the timeline of the job and the audit log", async () => {
-    allowed = [...all, "GetAuditLogs"];
-    auditCalls.length = 0;
+  test("Timeline, after Overview, is the timeline of the job from the API", async () => {
+    allowed = [...all, "GetTimeline"];
+    timelineCalls.length = 0;
     show();
     await screen.findByRole("tab", { name: "Overview" });
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
@@ -213,10 +225,10 @@ describe("JobPage", () => {
     // The events show once: the Overview has no Timeline table.
     expect(screen.queryByRole("heading", { name: "Timeline" })).toBeNull();
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
-    expect(await screen.findByText("Retried job")).toBeTruthy();
+    expect(await screen.findByText(`Retried job ${id}`)).toBeTruthy();
     expect(screen.getByText("Job submitted")).toBeTruthy();
-    expect(screen.getByText("sysctl failed")).toBeTruthy();
-    expect(screen.getByText("permission denied")).toBeTruthy();
-    expect(auditCalls[0]).toMatchObject({ operation: `job/${id}` });
+    expect(screen.getByText("by system controller")).toBeTruthy();
+    expect(screen.getByText("sysctl failed: permission denied")).toBeTruthy();
+    expect(timelineCalls[0]).toEqual({ job: id });
   });
 });
