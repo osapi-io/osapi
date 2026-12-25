@@ -42,10 +42,12 @@ import (
 
 // WriteAgentTimelineEvent writes an append-only timeline event for an
 // agent state transition, under the agent's machine ID, which a rename does
-// not change. The event keeps the hostname that the agent had then.
+// not change. The event keeps the hostname that the agent had then, and
+// actor, who made it.
 func (c *Client) WriteAgentTimelineEvent(
 	ctx context.Context,
 	machineID, hostname, event, message string,
+	actor job.Actor,
 ) error {
 	if c.stateBucket == "" {
 		return fmt.Errorf("agent state bucket not configured")
@@ -62,6 +64,7 @@ func (c *Client) WriteAgentTimelineEvent(
 	data, err := c.JSONMarshalFn(job.TimelineEvent{
 		Timestamp: now,
 		Event:     event,
+		Actor:     actor,
 		Hostname:  hostname,
 		Message:   message,
 	})

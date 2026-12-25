@@ -73,6 +73,7 @@ describe("AgentTimeline", () => {
             timestamp: "2026-11-25T09:00:00Z",
             event: "hostname_changed",
             message: "hostname changed from ubuntu-1 to web-01",
+            actor: { kind: "user", name: "ops@example.com" },
           },
         ]}
       />,
@@ -80,7 +81,9 @@ describe("AgentTimeline", () => {
     expect(container.querySelectorAll("li").length).toBe(2);
     expect(screen.getByText("version v2")).toBeTruthy();
     expect(screen.getByText("renamed")).toBeTruthy();
-    expect(screen.getByText("ubuntu-1 → web-01")).toBeTruthy();
+    expect(
+      screen.getByText("ubuntu-1 → web-01, by ops@example.com"),
+    ).toBeTruthy();
   });
 
   test("a refused result is an error on the rail", () => {
@@ -97,6 +100,43 @@ describe("AgentTimeline", () => {
       />,
     );
     expect(container.querySelector(".bg-status-error")).toBeTruthy();
+  });
+
+  test("names who made an event, except the agent itself", () => {
+    render(
+      <AgentTimeline
+        events={[
+          {
+            timestamp: "2026-11-26T10:00:03Z",
+            event: "rejected",
+            message: "rejected: unknown host",
+            actor: { kind: "user", name: "ops@example.com" },
+          },
+          {
+            timestamp: "2026-11-26T10:00:02Z",
+            event: "admitted",
+            message: "admitted",
+            actor: { kind: "join-token", name: "1a2b3c4d" },
+          },
+          {
+            timestamp: "2026-11-26T10:00:01Z",
+            event: "deleted",
+            message: "deleted",
+            actor: { kind: "reconciler", name: "reconciler:cluster" },
+          },
+          {
+            timestamp: "2026-11-26T10:00:00Z",
+            event: "cordoned",
+            message: "All jobs completed",
+            actor: { kind: "agent", name: "m-1" },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("unknown host, by ops@example.com")).toBeTruthy();
+    expect(screen.getByText("by join token 1a2b3c4d")).toBeTruthy();
+    expect(screen.getByText("by reconciler:cluster")).toBeTruthy();
+    expect(screen.getByText("All jobs completed")).toBeTruthy();
   });
 
   test("an agent with no events says so", () => {

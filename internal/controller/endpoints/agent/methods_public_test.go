@@ -203,6 +203,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				}},
 				Timeline: []job.TimelineEvent{{
 					Timestamp: at, Event: "drain", Hostname: "server1", Message: "m", Error: "e",
+					Actor: job.Actor{Kind: job.ActorUser, Name: "ops@example.com"},
 				}},
 				KeyStored: true,
 				Verified:  true,
@@ -243,6 +244,10 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 					"a condition that does not hold is left out",
 				)
 				s.Equal("e", got.Timeline[0].Error)
+				s.Equal(
+					agent.TimelineActor{Kind: job.ActorUser, Name: "ops@example.com"},
+					got.Timeline[0].Actor,
+				)
 				s.True(*got.KeyStored)
 				s.True(*got.Verified)
 			},
@@ -444,7 +449,8 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "drain",
-						"Drain initiated via API").
+						"drain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -494,7 +500,8 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 				s.jobs.EXPECT().SetDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "drain",
-						"Drain initiated via API").
+						"drain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(errBoom)
 			},
 			wantErr: errBoom,
@@ -505,7 +512,11 @@ func (s *MethodsPublicTestSuite) TestDrain() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			_, err := agent.Drain(s.ctx, s.deps(), agent.DrainInput{Hostname: "server1"})
+			_, err := agent.Drain(
+				authtoken.WithSubject(s.ctx, "ops@example.com"),
+				s.deps(),
+				agent.DrainInput{Hostname: "server1"},
+			)
 
 			s.check(err, tc.wantErr, tc.wantErrMsg)
 		})
@@ -530,7 +541,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -541,7 +553,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(nil)
 			},
 		},
@@ -576,7 +589,8 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}).
 					Return(errBoom)
 			},
 			wantErr: errBoom,
@@ -587,7 +601,11 @@ func (s *MethodsPublicTestSuite) TestUndrain() {
 		s.Run(tc.name, func() {
 			tc.setup()
 
-			_, err := agent.Undrain(s.ctx, s.deps(), agent.UndrainInput{Hostname: "server1"})
+			_, err := agent.Undrain(
+				authtoken.WithSubject(s.ctx, "ops@example.com"),
+				s.deps(),
+				agent.UndrainInput{Hostname: "server1"},
+			)
 
 			s.check(err, tc.wantErr, tc.wantErrMsg)
 		})

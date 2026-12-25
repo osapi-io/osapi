@@ -281,6 +281,7 @@ type JobClient interface {
 	WriteAgentTimelineEvent(
 		ctx context.Context,
 		machineID, hostname, event, message string,
+		actor job.Actor,
 	) error
 	GetAgentTimeline(
 		ctx context.Context,

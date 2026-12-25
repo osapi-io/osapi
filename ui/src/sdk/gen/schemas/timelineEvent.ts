@@ -4,11 +4,14 @@
  * osapi
  * OpenAPI spec version: 1.0.0
  */
+import type { TimelineActor } from './timelineActor';
 
 export interface TimelineEvent {
+  actor?: TimelineActor;
   error?: string;
   event: string;
   hostname?: string;
+  /** What happened, such as rejected: unknown host. Who did it is the actor. */
   message?: string;
   timestamp: string;
 }

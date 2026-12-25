@@ -198,7 +198,8 @@ func (s *AgentPublicTestSuite) TestRoutes() {
 				s.jobs.EXPECT().DeleteDrainFlag(gomock.Any(), "m-1").Return(nil)
 				s.jobs.EXPECT().
 					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), "server1", "undrain",
-						"Undrain initiated via API").
+						"undrain requested",
+						job.Actor{Kind: job.ActorUser, Name: "test"}).
 					Return(nil)
 			},
 			wantCode: http.StatusNoContent,

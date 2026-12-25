@@ -152,11 +152,18 @@ type RouteResponse struct {
 
 // TimelineEvent is one change of the agent's state.
 type TimelineEvent struct {
-	Timestamp time.Time `json:"timestamp"`
-	Event     string    `json:"event"`
-	Hostname  string    `json:"hostname,omitempty"`
-	Message   string    `json:"message,omitempty"`
-	Error     string    `json:"error,omitempty"`
+	Timestamp time.Time     `json:"timestamp"`
+	Event     string        `json:"event"`
+	Actor     TimelineActor `json:"actor,omitzero"     doc:"Who made the event."                                                     label:"By"`
+	Hostname  string        `json:"hostname,omitempty"`
+	Message   string        `json:"message,omitempty"  doc:"What happened, such as rejected: unknown host. Who did it is the actor."`
+	Error     string        `json:"error,omitempty"`
+}
+
+// TimelineActor is who made an event of the timeline: its kind and its name.
+type TimelineActor struct {
+	Kind string `json:"kind"           doc:"user: a request through the API. join-token: a join token that admitted the machine. system: osapi itself. reconciler: a reconciler of the controller. agent: the machine itself."`
+	Name string `json:"name,omitempty" doc:"The subject of the token of a user, the ID of a join token, what acted for system, such as auto_admit or delete_after, the principal of a reconciler, such as reconciler:cluster, and the machine ID of an agent."`
 }
 
 // JoinInput is an agent's join: its request, in the body.

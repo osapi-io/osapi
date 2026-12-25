@@ -31,6 +31,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/osapi-io/osapi/internal/audit"
+	"github.com/osapi-io/osapi/internal/job"
 	"github.com/osapi-io/osapi/internal/telemetry/opspan"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -54,7 +55,7 @@ func (w *Watcher) Delete(
 	ctx context.Context,
 	machineID string,
 ) error {
-	_, err := w.delete(ctx, machineID, "deleted by an operator")
+	_, err := w.delete(ctx, machineID, job.UserActor(ctx))
 
 	return err
 }
@@ -67,7 +68,7 @@ func (w *Watcher) DeleteBy(
 	principal string,
 	machineID string,
 ) error {
-	hostname, err := w.delete(ctx, machineID, "deleted by "+principal)
+	hostname, err := w.delete(ctx, machineID, job.Actor{Kind: job.ActorReconciler, Name: principal})
 	if !errors.Is(err, ErrNotFound) {
 		w.recordDelete(ctx, audit.ActorReconciler, principal, machineID, "hostname="+hostname, err)
 	}
@@ -94,11 +95,11 @@ func (w *Watcher) recordDelete(
 }
 
 // delete removes machineID, in an admission.delete span, with the event of
-// the timeline that says why, and gives its hostname.
+// the timeline that says who, and gives its hostname.
 func (w *Watcher) delete(
 	ctx context.Context,
 	machineID string,
-	why string,
+	actor job.Actor,
 ) (string, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "admission.delete",
 		attribute.String("osapi.agent.machine_id", machineID),
@@ -108,7 +109,7 @@ func (w *Watcher) delete(
 	if err := w.deleteMachine(ctx, machineID); err != nil {
 		return hostname, opspan.End(span, err)
 	}
-	w.event(ctx, machineID, hostname, "deleted", why)
+	w.event(ctx, machineID, hostname, "deleted", "deleted", actor)
 
 	return hostname, opspan.End(span, nil)
 }
@@ -203,7 +204,8 @@ func (w *Watcher) DeleteStale(
 		slog.Duration("delete_after", after),
 	)
 	w.event(ctx, machineID, r.Hostname, "deleted",
-		"deleted by delete_after: not seen since "+at.UTC().Format(time.RFC3339))
+		"deleted: not seen since "+at.UTC().Format(time.RFC3339),
+		job.Actor{Kind: job.ActorSystem, Name: "delete_after"})
 	w.recordDelete(ctx, audit.ActorSystem, "delete_after", machineID, summary, nil)
 
 	return 0, nil

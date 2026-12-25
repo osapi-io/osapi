@@ -41,7 +41,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 		s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).Return(cfg, nil)
 		if event != "" {
 			s.mockJobClient.EXPECT().
-				WriteAgentTimelineEvent(gomock.Any(), "m-1", gomock.Any(), "config_applied", event).
+				WriteAgentTimelineEvent(gomock.Any(), "m-1", gomock.Any(), "config_applied", event, gomock.Any()).
 				Return(nil)
 		}
 	}
@@ -329,7 +329,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, Labels: web}, nil)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 			},
 			validateFunc: func(_ *agent.Agent, labels map[string]string, _ int) {
@@ -351,7 +351,7 @@ func (s *AgentPublicTestSuite) TestApplyConfig() {
 				s.mockJobClient.EXPECT().GetAgentConfig(gomock.Any(), "m-1", gomock.Any()).
 					Return(job.AgentConfig{Version: 1, Labels: web}, nil)
 				s.mockJobClient.EXPECT().
-					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					WriteAgentTimelineEvent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 					Return(nil)
 				s.mockJobClient.EXPECT().
 					CreateOrUpdateConsumer(gomock.Any(), "test-stream", gomock.Any()).

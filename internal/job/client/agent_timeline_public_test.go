@@ -110,6 +110,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 						s.Equal("drain", te.Event)
 						s.Equal("server1", te.Hostname)
 						s.Equal("node marked for drain", te.Message)
+						s.Equal(job.Actor{Kind: job.ActorUser, Name: "ops@example.com"}, te.Actor)
 						s.NotZero(te.Timestamp)
 
 						return 1, nil
@@ -187,6 +188,7 @@ func (s *AgentTimelinePublicTestSuite) TestWriteAgentTimelineEvent() {
 				tt.hostname,
 				tt.event,
 				tt.message,
+				job.Actor{Kind: job.ActorUser, Name: "ops@example.com"},
 			))
 		})
 	}

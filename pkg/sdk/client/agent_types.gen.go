@@ -282,8 +282,24 @@ type RouteResponse struct {
 	Metric int `json:"metric,omitempty"`
 }
 
+// TimelineActor is the TimelineActor of the spec.
+type TimelineActor struct {
+	// user: a request through the API. join-token: a join token that admitted the
+	// machine. system: osapi itself. reconciler: a reconciler of the controller.
+	// agent: the machine itself.
+	Kind string `json:"kind"`
+
+	// The subject of the token of a user, the ID of a join token, what acted for
+	// system, such as auto_admit or delete_after, the principal of a reconciler,
+	// such as reconciler:cluster, and the machine ID of an agent.
+	Name string `json:"name,omitempty"`
+}
+
 // TimelineEvent is the TimelineEvent of the spec.
 type TimelineEvent struct {
+	// Actor is the property actor.
+	Actor TimelineActor `json:"actor,omitzero"`
+
 	// Error is the property error.
 	Error string `json:"error,omitempty"`
 
@@ -293,7 +309,7 @@ type TimelineEvent struct {
 	// Hostname is the property hostname.
 	Hostname string `json:"hostname,omitempty"`
 
-	// Message is the property message.
+	// What happened, such as rejected: unknown host. Who did it is the actor.
 	Message string `json:"message,omitempty"`
 
 	// Timestamp is the property timestamp.
