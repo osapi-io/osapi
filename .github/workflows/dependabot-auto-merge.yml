@@ -1,0 +1,62 @@
+# A minor or a patch update that only Dependabot pushed merges by itself when
+# the required checks pass. CONSTITUTION.md in osapi-io/specs has the rule.
+name: Dependabot auto-merge
+on:
+  pull_request:
+    branches: [ "main" ]
+    types: [opened, synchronize, reopened]
+
+# The job asks for the write access that it needs.
+permissions:
+  contents: read
+
+# A new push cancels the run in progress, so the newest push decides.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    name: dependabot-auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    # It checks out no code of the pull request. GITHUB_TOKEN reads the update
+    # type and turns auto-merge off, which needs write access to the repository.
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Read the update type
+        id: meta
+        if: github.actor == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Turn on auto-merge for a minor or a patch update
+        if: >-
+          github.actor == 'dependabot[bot]' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch')
+        # Branch protection lets only the owner push to main, so the merge
+        # runs as the owner, with a token that only Dependabot runs can read.
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The Dependabot secret AUTOMERGE_TOKEN is not set"
+            exit 1
+          fi
+          gh pr merge --auto --squash "$PR_URL"
+
+      # A push by somebody else, or an update that is now major.
+      - name: Turn off auto-merge for the rest
+        if: >-
+          github.actor != 'dependabot[bot]' ||
+          (steps.meta.outputs.update-type != 'version-update:semver-minor' &&
+          steps.meta.outputs.update-type != 'version-update:semver-patch')
+        run: |
+          if [ -n "$(gh pr view "$PR_URL" --json autoMergeRequest -q '.autoMergeRequest // empty')" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
