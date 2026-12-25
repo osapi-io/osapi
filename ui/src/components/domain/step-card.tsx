@@ -1,5 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { TextLink } from "@/components/ui/text-link";
 import {
   ArrowDown,
   ArrowUp,
@@ -35,6 +35,8 @@ interface StepCardProps {
   first?: boolean;
   last?: boolean;
   onFocusCard?: () => void;
+  /** Show the method's signature, which is for a developer. */
+  developer?: boolean;
   children?: ReactNode;
 }
 
@@ -75,8 +77,8 @@ function StatusIcon({ status }: { status: StepStatus }) {
 
 /**
  * StepCard is one step of a plan: its place, the behavior and the method
- * that it runs ("DNS · Update"), the method's signature and the behaviors
- * that it calls, its target, and its form. A write or an action has no
+ * that it runs ("DNS · Update"), the behaviors that it calls, the method's
+ * signature with developer, its target, and its form. A write or an action has no
  * target at first; the card asks for the hosts, and the step is pending
  * until it has them. A call of the controller has no target.
  */
@@ -95,6 +97,7 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
       first,
       last,
       onFocusCard,
+      developer = false,
       children,
     },
     ref,
@@ -114,41 +117,41 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
           )}
         >
           <div className="flex items-start gap-3 pb-3">
-            <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-text-muted">
+            <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-code text-text-muted">
               {index}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2">
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-card-title text-white">
                   {def.title}
                   <span className="px-1.5 text-text-muted">·</span>
                   {def.label}
                 </h3>
-                <span className="font-mono text-xs text-text-muted">
+                <span className="font-mono text-code text-text-muted">
                   {def.run}
                 </span>
               </div>
               <Text variant="muted" as="p" className="mt-0.5">
                 {def.doc}
               </Text>
-              {def.method && (
-                <p className="mt-1.5 break-words font-mono text-[11px] text-text-muted/80">
+              {developer && def.method && (
+                <p className="mt-1.5 break-words font-mono text-small text-text-muted/80">
                   {def.method.input} → {def.method.output}
                 </p>
               )}
               {calls.length > 0 && (
-                <p className="mt-0.5 font-mono text-[11px] text-text-muted/80">
+                <p className="mt-0.5 font-mono text-small text-text-muted/80">
                   calls{" "}
                   {calls.map((c, i) => (
                     <span key={c}>
                       {i > 0 && ", "}
-                      <Link
-                        to={`/behaviors/${c.split(".")[0]}#${c.split(".")[1]}`}
-                        className="hover:text-heading-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {c}
-                      </Link>
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <TextLink
+                          to={`/behaviors/${c.split(".")[0]}#${c.split(".")[1]}`}
+                        >
+                          {c}
+                        </TextLink>
+                      </span>
                     </span>
                   ))}
                 </p>
@@ -167,14 +170,14 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
                     icon={ArrowUp}
                     onClick={() => onMove(-1)}
                     disabled={first}
-                    title="Move the step up"
+                    label="Move the step up"
                     className="disabled:opacity-30"
                   />
                   <IconButton
                     icon={ArrowDown}
                     onClick={() => onMove(1)}
                     disabled={last}
-                    title="Move the step down"
+                    label="Move the step down"
                     className="disabled:opacity-30"
                   />
                 </>
@@ -183,7 +186,7 @@ export const StepCard = forwardRef<HTMLDivElement, StepCardProps>(
                 icon={XCircle}
                 variant="danger"
                 onClick={onRemove}
-                title="Remove the step"
+                label="Remove the step"
               />
             </div>
           </div>

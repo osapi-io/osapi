@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Info } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -10,15 +11,23 @@ import type {
   PKITLSCert,
 } from "@/sdk/gen/schemas";
 
-// tone is the class of an expiry or a verdict: an error once a certificate
-// expired, pending when it is soon or something is not approved, muted when
-// all is well.
+// tone is the class of the expiry of the certificates: an error once a
+// certificate expired, pending when it is soon, muted when all is well.
 function tone(section: PKITLSSection): string {
   if (section.expiry === "expired") return "text-status-error";
-  if (section.expiry === "soon" || section.fips.includes("not approved")) {
-    return "text-status-pending";
-  }
+  if (section.expiry === "soon") return "text-status-pending";
   return "text-text-muted";
+}
+
+// certOf is the certificate part of a summary, such as cert 62d of
+// "FIPS off · cert 62d": the FIPS line beside it has the mode.
+function certOf(summary: string): string {
+  return (
+    summary
+      .split(" · ")
+      .filter((p) => p.startsWith("cert"))
+      .join(" · ") || "no certificate"
+  );
 }
 
 function expiryTone(cert: PKITLSCert): string {
@@ -32,23 +41,26 @@ function yesNo(value?: boolean): string {
   return value ? "yes" : "no";
 }
 
-// TLSSummary is a component's TLS in one line, such as FIPS off · cert 62d.
-// It opens the component's TLS section.
+// TLSSummary is the certificate of a component in one line, such as cert
+// 62d; the FIPS line beside it has the mode. It opens the component's TLS
+// section; the icon shows at rest that it does.
 export function TLSSummary({ section }: { section: PKITLSSection }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        className={`mt-0.5 truncate text-left text-[10px] underline decoration-dotted underline-offset-2 hover:text-text ${tone(section)}`}
+        className={`mt-0.5 inline-flex min-w-0 items-center gap-1 text-left text-small hover:text-text ${tone(section)}`}
         onClick={() => setOpen(true)}
         title="Show the TLS of this component"
       >
-        {section.summary}
+        <span>{certOf(section.summary)}</span>
+        <Info aria-hidden className="h-3 w-3 shrink-0" />
       </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
+        title={`TLS of the ${section.component} on ${section.hostname}`}
         className="max-h-[85vh] max-w-4xl overflow-y-auto"
       >
         <TLSSection section={section} />
@@ -63,12 +75,7 @@ export function TLSSummary({ section }: { section: PKITLSSection }) {
 export function TLSSection({ section }: { section: PKITLSSection }) {
   return (
     <div className="space-y-4 text-xs">
-      <div>
-        <h2 className="text-sm font-medium text-text">
-          TLS of the {section.component} on {section.hostname}
-        </h2>
-        <p className={`mt-1 ${tone(section)}`}>{section.summary}</p>
-      </div>
+      <p className={tone(section)}>{section.summary}</p>
 
       <div>
         <SectionLabel>FIPS 140-3</SectionLabel>
@@ -146,7 +153,7 @@ export function TLSSection({ section }: { section: PKITLSSection }) {
             {
               header: "Suites",
               cell: (l) => (
-                <span className="font-mono text-[10px]">
+                <span className="font-mono text-small">
                   {(l.suites ?? []).join(", ") || "-"}
                 </span>
               ),

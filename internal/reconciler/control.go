@@ -312,7 +312,9 @@ func remote(
 	d *Definition,
 	reported []job.ProcessLoops,
 ) (Status, []KeyResult) {
-	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode, NoPause: true}
+	st := Status{
+		Name: d.Name, Does: d.Does, Kind: d.Kind, Process: d.Process, Mode: d.Mode, NoPause: true,
+	}
 	each, results := []Status{}, []KeyResult{}
 	for _, p := range reported {
 		for _, l := range p.Loops {
@@ -430,7 +432,7 @@ func (m *Manager) status(
 	ctx context.Context,
 	d *Definition,
 ) (Status, error) {
-	st := Status{Name: d.Name, Kind: d.Kind, Process: d.Process, Mode: d.Mode}
+	st := Status{Name: d.Name, Does: d.Does, Kind: d.Kind, Process: d.Process, Mode: d.Mode}
 	if d.Mode == ModeEach {
 		each, err := m.controllers(ctx, d)
 		if err != nil {

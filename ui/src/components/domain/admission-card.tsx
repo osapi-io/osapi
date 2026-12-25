@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { AdmissionState } from "@/sdk/gen/schemas";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
-  Trash2,
 } from "lucide-react";
 import type { Admission } from "@/sdk/gen/schemas";
 import {
@@ -33,9 +33,9 @@ interface AdmissionCardProps {
   onRefresh?: () => void;
 }
 
-// Which form is open: admit asks for the fingerprint that the machine
-// prints, reject for a reason, revoke for a second click.
-type Form = "admit" | "reject" | "revoke" | "delete" | null;
+// Which form is open: admit asks for the fingerprint that the host prints,
+// reject for a reason. Revoke and Delete are in the menu of the row.
+type Form = "admit" | "reject" | null;
 
 const icons = {
   pending: ShieldAlert,
@@ -68,11 +68,7 @@ export function AdmissionCard({
       const resp =
         form === "admit"
           ? await admitMachine(record.machine_id, { fingerprint: value.trim() })
-          : form === "reject"
-            ? await rejectMachine(record.machine_id, { reason: value.trim() })
-            : form === "revoke"
-              ? await revokeMachine(record.machine_id)
-              : await deleteMachine(record.machine_id);
+          : await rejectMachine(record.machine_id, { reason: value.trim() });
       if (resp.status === 204) {
         setForm(null);
         onRefresh?.();
@@ -96,9 +92,11 @@ export function AdmissionCard({
           {/* Online is said by "Last seen"; the dot shows only a machine
               that is not, so the card has one mark for each state. */}
           {!record.online && (
-            <span title="Offline">
-              <HealthDot status={record.online} />
-            </span>
+            <HealthDot
+              status={record.online}
+              label="offline"
+              className="text-small text-text-muted"
+            />
           )}
           <Badge variant={statusColor.variant(record.state)}>
             {record.state}
@@ -141,7 +139,7 @@ export function AdmissionCard({
           </Text>
         )}
 
-        {form && form !== "revoke" && (
+        {form && (
           <Input
             autoFocus
             placeholder={
@@ -163,7 +161,7 @@ export function AdmissionCard({
           </Text>
         )}
 
-        {canWrite && (
+        {canWrite && (form || record.state === AdmissionState.pending) && (
           <div className="mt-auto flex gap-2 border-t border-border/30 pt-2">
             {form ? (
               <>
@@ -181,13 +179,7 @@ export function AdmissionCard({
                   ) : (
                     <Check className="h-3 w-3" />
                   )}
-                  {form === "admit"
-                    ? "Admit"
-                    : form === "reject"
-                      ? "Reject"
-                      : form === "revoke"
-                        ? "Confirm revoke"
-                        : "Confirm delete"}
+                  {form === "admit" ? "Admit" : "Reject"}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => setForm(null)}>
                   Cancel
@@ -213,32 +205,76 @@ export function AdmissionCard({
                   Reject
                 </Button>
               </>
-            ) : (
-              <>
-                {record.state === AdmissionState.admitted && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => open("revoke")}
-                  >
-                    <ShieldOff className="h-3 w-3" />
-                    Revoke
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => open("delete")}
-                  title="Remove the machine and each record of it, such as before a rebuild"
-                >
-                  <Trash2 className="h-3 w-3" />
-                  Delete
-                </Button>
-              </>
-            )}
+            ) : null}
           </div>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * AdmissionActions is the menu of a record that is not pending: Revoke for
+ * an admitted host, and Delete. Each asks first, in red. It throws the
+ * refusal of the API, which the page shows.
+ */
+export function AdmissionActions({
+  record,
+  onDone,
+}: {
+  record: Admission;
+  /** The refusal, or null, and the action: Revoke or Delete. */
+  onDone: (error: string | null, what: string) => void;
+}) {
+  if (record.state === AdmissionState.pending) return null;
+  const send = async (
+    call: () => Promise<{ status: number; data: unknown }>,
+    what: string,
+  ) => {
+    try {
+      const resp = await call();
+      onDone(
+        resp.status === 204
+          ? null
+          : ((resp.data as { error?: string })?.error ?? `${what} failed`),
+        what,
+      );
+    } catch {
+      onDone(`${what} failed`, what);
+    }
+  };
+  const host = record.hostname;
+  return (
+    <ActionMenu
+      label={`Actions for ${host}`}
+      items={[
+        ...(record.state === AdmissionState.admitted
+          ? [
+              {
+                label: "Revoke",
+                danger: true,
+                onSelect: () =>
+                  send(() => revokeMachine(record.machine_id), "Revoke"),
+                confirm: {
+                  title: `Revoke ${host}`,
+                  message: `Revoke the admission of ${host}? Revoke a host that is not trusted.`,
+                  confirmLabel: "Revoke",
+                },
+              },
+            ]
+          : []),
+        {
+          label: "Delete",
+          danger: true,
+          onSelect: () =>
+            send(() => deleteMachine(record.machine_id), "Delete"),
+          confirm: {
+            title: `Delete ${host}`,
+            message: `Remove the key of ${host} and each record of it? A host that asks again is new. Use it for a host that goes away on purpose, such as a VM that is rebuilt.`,
+            confirmLabel: "Delete",
+          },
+        },
+      ]}
+    />
   );
 }

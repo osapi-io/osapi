@@ -234,7 +234,7 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got []reconciler.Status) {
 				s.Equal([]reconciler.Status{{
-					Name: "web", Process: reconciler.ProcessController,
+					Name: "web", Does: "Does a thing.", Process: reconciler.ProcessController,
 					Mode: reconciler.ModeLeader, Leader: "controller-01",
 					Paused: true, Queue: 2, Keys: 3,
 				}}, got)
@@ -248,7 +248,8 @@ func (s *ControlPublicTestSuite) TestList() {
 			},
 			validateFunc: func(got []reconciler.Status) {
 				s.Equal([]reconciler.Status{{
-					Name: "web", Process: reconciler.ProcessController, Mode: reconciler.ModeLeader,
+					Name: "web", Does: "Does a thing.", Process: reconciler.ProcessController,
+					Mode: reconciler.ModeLeader,
 				}}, got)
 			},
 		},
@@ -522,7 +523,7 @@ func (s *ControlPublicTestSuite) TestReported() {
 		}},
 	}
 	facts := reconciler.Status{
-		Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
+		Name: "agent-facts", Does: "Does a thing.", Kind: "Facts", Process: reconciler.ProcessAgent,
 		Mode: reconciler.ModeEach, NoPause: true,
 	}
 	host := func(name string, at time.Time, lastErr string) reconciler.Status {
@@ -570,9 +571,10 @@ func (s *ControlPublicTestSuite) TestReported() {
 		{
 			name: "when no process reports, each loop has its definition",
 			wantFacts: reconciler.Status{
-				Name: "agent-facts", Kind: "Facts", Process: reconciler.ProcessAgent,
-				Mode: reconciler.ModeEach, NoPause: true, Leader: "each",
-				Hosts: []reconciler.Status{},
+				Name: "agent-facts", Does: "Does a thing.", Kind: "Facts",
+				Process: reconciler.ProcessAgent, Mode: reconciler.ModeEach, NoPause: true,
+				Leader: "each",
+				Hosts:  []reconciler.Status{},
 			},
 			wantResults: []reconciler.KeyResult{},
 		},

@@ -1,166 +1,65 @@
-import { useVimScroll } from "@/hooks/use-vim-scroll";
-import { ContentArea } from "@/components/layout/content-area";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/ui/page-header";
-import { SectionLabel } from "@/components/ui/section-label";
-import { DataTable } from "@/components/ui/data-table";
-import { Text } from "@/components/ui/text";
+import { useSearchParams } from "react-router-dom";
+import { ListPage } from "@/components/layout/list-page";
+import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
-import type { Permission } from "@/lib/permissions";
 import { useCatalog } from "@/hooks/use-catalog";
-import type { StepDef } from "@/lib/catalog-index";
-import { Shield, Check, X } from "lucide-react";
+import { useRoleStatus } from "@/hooks/use-role-status";
+import { useVimScroll } from "@/hooks/use-vim-scroll";
+import type { RoleDefinition } from "@/lib/permissions";
 
-// Group permissions by resource
-function groupPermissions(perms: string[]) {
-  const groups: Record<string, string[]> = {};
-  for (const p of perms) {
-    const [resource] = p.split(":");
-    (groups[resource] ??= []).push(p);
-  }
-  return groups;
-}
-
+/**
+ * Roles is each role of osapi from the catalog, in the shape of
+ * Reconcilers: Active for a role of the session, then the role, what it is
+ * for and how many permissions it has. A row opens the page of the role,
+ * with each of its permissions. It calls no API of its own.
+ */
 export function Roles() {
   useVimScroll();
-  const { role: currentRole, tokenRoles, tokenTargets } = useAuth();
-  const { roles, permissions, steps } = useCatalog();
-  const grouped = groupPermissions([...permissions]);
+  const { role, tokenRoles, tokenTargets } = useAuth();
+  const { roles } = useCatalog();
+  const [params] = useSearchParams();
+  const statusOf = useRoleStatus();
+
+  const status = params.get("status");
+  const count = (s: string) => roles.filter((r) => statusOf(r) === s).length;
+  const rows = roles.filter((r) => !status || statusOf(r) === status);
 
   return (
-    <ContentArea>
-      <PageHeader
-        title="Roles & Permissions"
-        subtitle="RBAC role definitions and permission mappings"
-      />
-
-      {/* Current session */}
-      <div className="mb-6">
-        <SectionLabel>Current Session</SectionLabel>
-        <Card>
-          <CardContent>
-            <div className="flex items-center gap-3">
-              <Badge variant="muted">
-                <Shield className="h-3 w-3" />
-                {currentRole.label}
-              </Badge>
-              <Text variant="muted">{currentRole.description}</Text>
-              <Text variant="muted" className="ml-auto">
-                {currentRole.permissions.size} permissions
-              </Text>
-            </div>
-            {tokenRoles.length > 0 && (
-              <Text variant="muted" as="p" className="mt-2">
-                Token roles: {tokenRoles.join(", ")}
-              </Text>
-            )}
-            {tokenRoles.length > 0 && (
-              <Text variant="muted" as="p" className="mt-1">
-                Token targets:{" "}
-                {tokenTargets.length > 0
-                  ? tokenTargets.join(", ")
-                  : "each host"}
-              </Text>
-            )}
-          </CardContent>
+    <ListPage<RoleDefinition>
+      title="Roles"
+      description="The roles of osapi and what each may do. A token names its roles."
+      notice={
+        <Card className="mb-4 px-4 py-3">
+          <h2 className="text-body font-semibold text-text">Your session</h2>
+          <p className="mt-1 text-body text-text-muted">
+            The role {role.label}, with {role.permissions.size}{" "}
+            {role.permissions.size === 1 ? "permission" : "permissions"}
+            {tokenRoles.length > 0 &&
+              `, from the token roles ${tokenRoles.join(", ")}, on ${
+                tokenTargets.length > 0 ? tokenTargets.join(", ") : "each host"
+              }`}
+            .
+          </p>
         </Card>
-      </div>
-
-      {/* Role definitions */}
-      <div className="mb-6">
-        <SectionLabel>Role Definitions</SectionLabel>
-        <DataTable
-          compact={false}
-          rows={roles}
-          getRowKey={(r) => r.name}
-          columns={[
-            {
-              header: "Role",
-              cell: (r) => <Badge variant="muted">{r.label}</Badge>,
-            },
-            {
-              header: "Description",
-              cell: (r) => <span className="text-text">{r.description}</span>,
-            },
-            {
-              header: "Permissions",
-              align: "right",
-              cell: (r) => (
-                <span className="text-text-muted">{r.permissions.size}</span>
-              ),
-            },
-          ]}
-        />
-      </div>
-
-      {/* Permission matrix */}
-      <div className="mb-6">
-        <SectionLabel>Permission Matrix</SectionLabel>
-        <DataTable
-          compact={false}
-          rows={Object.entries(grouped).flatMap(([resource, perms]) =>
-            perms.map((perm) => ({ resource, perm })),
-          )}
-          getRowKey={(row) => row.perm}
-          group={(row) => row.resource}
-          columns={[
-            {
-              header: "Permission",
-              cell: (row) => (
-                <span className="font-mono text-text-muted">{row.perm}</span>
-              ),
-            },
-            // A role has a permission or not: yes or a blank, as osapi
-            // controller role list prints it. A yes is not a status, so it is not
-            // green.
-            ...roles.map((r) => ({
-              header: r.label,
-              align: "center" as const,
-              cell: (row: { resource: string; perm: string }) =>
-                r.permissions.has(row.perm as Permission) ? (
-                  <span className="text-text">yes</span>
-                ) : null,
-            })),
-          ]}
-        />
-      </div>
-
-      {/* Step permissions */}
-      <div className="mb-6">
-        <SectionLabel>Step Permissions</SectionLabel>
-        <Text variant="muted" as="p" className="mb-2">
-          The permission that each step of a plan needs
-        </Text>
-        <DataTable
-          rows={steps.filter((d) => d.permission)}
-          getRowKey={(d) => d.run}
-          columns={[
-            {
-              header: "Step",
-              cell: (d) => <span className="font-mono text-text">{d.run}</span>,
-            },
-            {
-              header: "Permission",
-              cell: (d) => (
-                <span className="font-mono text-text-muted">
-                  {d.permission}
-                </span>
-              ),
-            },
-            ...roles.map((r) => ({
-              header: r.label,
-              align: "center" as const,
-              cell: (d: StepDef) =>
-                d.permission && r.permissions.has(d.permission) ? (
-                  <Check className="mx-auto h-3.5 w-3.5 text-primary" />
-                ) : (
-                  <X className="mx-auto h-3.5 w-3.5 text-text-muted/30" />
-                ),
-            })),
-          ]}
-        />
-      </div>
-    </ContentArea>
+      }
+      filter={{
+        options: ["active", "available"].map((s) => ({
+          value: s,
+          count: count(s),
+        })),
+        total: roles.length,
+      }}
+      rows={rows}
+      getRowKey={(r) => r.name}
+      status={statusOf}
+      nameHeader="Role"
+      name={(r) => r.label}
+      to={(r) => `/roles/${encodeURIComponent(r.name)}`}
+      empty="The catalog has no role."
+      columns={[
+        { header: "Description", cell: (r) => r.description },
+        { header: "Permissions", cell: (r) => r.permissions.size },
+      ]}
+    />
   );
 }

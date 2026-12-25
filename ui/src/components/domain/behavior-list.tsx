@@ -81,7 +81,7 @@ function BehaviorRow({
         </div>
         <Text
           variant="muted"
-          size="sm"
+          size="body"
           truncate
           className="max-md:col-span-2 max-md:row-start-2"
         >

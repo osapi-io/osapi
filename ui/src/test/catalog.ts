@@ -189,6 +189,8 @@ export const testCatalog: CatalogResponse = {
   status_tones: {
     ok: "ok",
     ready: "ok",
+    healthy: "ok",
+    completed: "ok",
     skipped: "warn",
     paused: "warn",
     failed: "err",

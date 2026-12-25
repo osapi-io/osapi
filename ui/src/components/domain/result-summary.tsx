@@ -21,7 +21,7 @@ export function ResultSummary({ outcomes, jobId }: ResultSummaryProps) {
     .filter(([, c]) => c > 0);
 
   return (
-    <span className="text-xs">
+    <span className="text-small">
       {n} {n === 1 ? "host" : "hosts"}:{" "}
       {parts.map(([o, c], i) => (
         <span key={o}>

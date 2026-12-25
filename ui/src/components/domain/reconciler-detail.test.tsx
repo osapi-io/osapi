@@ -1,11 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { ReconcilerDetail } from "@/components/domain/reconciler-detail";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  ReconcilerHosts,
+  ReconcilerKeys,
+} from "@/components/domain/reconciler-detail";
 import type { ReconcilerDetail as Detail } from "@/sdk/gen/schemas";
 import { WithCatalog } from "@/test/with-catalog";
 
 const leader: Detail = {
   name: "hostname",
+  description: "Renames each machine.",
   kind: "AgentHostname",
   process: "controller",
   mode: "leader",
@@ -49,9 +53,9 @@ const each: Detail = {
   ],
 };
 
-describe("ReconcilerDetail", () => {
+describe("ReconcilerKeys and ReconcilerHosts", () => {
   test("shows the result of each key with the host that ran it", () => {
-    render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
+    render(<ReconcilerKeys detail={leader} />, { wrapper: WithCatalog });
     expect(screen.getByText("agents.web-01")).toBeTruthy();
     expect(screen.getAllByText("controller-01")).toHaveLength(2);
     expect(screen.getByText("ended")).toBeTruthy();
@@ -62,7 +66,7 @@ describe("ReconcilerDetail", () => {
   test("shows the note that the reconciler gives a key", () => {
     const [first] = leader.results ?? [];
     const results = [{ ...first, outcome: "requeue", note: "pending removal" }];
-    render(<ReconcilerDetail detail={{ ...leader, results }} />, {
+    render(<ReconcilerKeys detail={{ ...leader, results }} />, {
       wrapper: WithCatalog,
     });
     expect(screen.getByText("pending removal")).toBeTruthy();
@@ -71,50 +75,55 @@ describe("ReconcilerDetail", () => {
   test("shows the revision that the reconcile read", () => {
     const [first] = leader.results ?? [];
     const results = [{ ...first, revision: 47 }];
-    render(<ReconcilerDetail detail={{ ...leader, results }} />, {
+    render(<ReconcilerKeys detail={{ ...leader, results }} />, {
       wrapper: WithCatalog,
     });
     expect(screen.getByText("47")).toBeTruthy();
   });
 
-  test("shows the hosts only when the answer has them", () => {
-    render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
-    expect(screen.queryByText(/^Hosts/)).toBeNull();
-  });
-
   test("shows the table of the hosts of a reconciler in mode each", () => {
-    render(<ReconcilerDetail detail={each} />, { wrapper: WithCatalog });
-    expect(screen.getByText("Hosts (2)")).toBeTruthy();
+    render(<ReconcilerHosts hosts={each.hosts!} />, { wrapper: WithCatalog });
+    expect(screen.getByText("controller-02")).toBeTruthy();
     expect(
       screen.getByTitle("read the account: file does not exist"),
     ).toBeTruthy();
   });
 
   test("says when no key was reconciled yet", () => {
-    render(<ReconcilerDetail detail={{ ...leader, results: [] }} />, {
+    render(<ReconcilerKeys detail={{ ...leader, results: [] }} />, {
       wrapper: WithCatalog,
     });
     expect(screen.getByText("No key was reconciled yet.")).toBeTruthy();
   });
 
   test("has no Run without its handler", () => {
-    render(<ReconcilerDetail detail={leader} />, { wrapper: WithCatalog });
-    expect(screen.queryByTitle("Run agents.web-01 now")).toBeNull();
+    render(<ReconcilerKeys detail={leader} />, { wrapper: WithCatalog });
+    expect(
+      screen.queryByRole("button", { name: "Actions for agents.web-01" }),
+    ).toBeNull();
   });
 
-  test("runs the key of a result with its handler", () => {
+  test("runs the key of a result with its handler, after the question", async () => {
     const ran: string[] = [];
     render(
-      <ReconcilerDetail detail={leader} onRun={(key) => ran.push(key)} />,
+      <ReconcilerKeys detail={leader} onRun={(key) => void ran.push(key)} />,
       { wrapper: WithCatalog },
     );
-    fireEvent.click(screen.getByTitle("Run agents.web-02 now"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Actions for agents.web-02" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Run now" }));
+    expect(ran).toEqual([]);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Run" }),
+    );
+    await new Promise((r) => setTimeout(r, 0));
     expect(ran).toEqual(["agents.web-02"]);
   });
 
   test("shows queued for a key whose run the API took", () => {
     render(
-      <ReconcilerDetail
+      <ReconcilerKeys
         detail={leader}
         onRun={() => {}}
         queued={new Set(["agents.web-01"])}
@@ -122,7 +131,24 @@ describe("ReconcilerDetail", () => {
       { wrapper: WithCatalog },
     );
     expect(screen.getByText("queued")).toBeTruthy();
-    expect(screen.queryByTitle("Run agents.web-01 now")).toBeNull();
-    expect(screen.getByTitle("Run agents.web-02 now")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Actions for agents.web-01" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Actions for agents.web-02" }),
+    ).toBeTruthy();
+  });
+
+  test("a key that is a machine ID shows the hostname", () => {
+    const id = "238f027c5e1a4c0f9d3b6a7e8c1d2f30";
+    const [first] = leader.results ?? [];
+    render(
+      <ReconcilerKeys
+        detail={{ ...leader, results: [{ ...first, key: id }] }}
+        names={new Map([[id, "web-01"]])}
+      />,
+      { wrapper: WithCatalog },
+    );
+    expect(screen.getByText("web-01").getAttribute("title")).toBe(id);
   });
 });

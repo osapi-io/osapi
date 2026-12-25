@@ -69,7 +69,7 @@ export function SecretInput({
           data-1p-ignore
           data-lpignore="true"
           className={cn(
-            "flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-text",
+            "flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-body text-text",
             picker && "pr-8",
             "placeholder:text-text-muted",
             "focus:border-primary/40 focus:outline-none focus:ring-1 focus:ring-primary/20",
@@ -96,19 +96,19 @@ export function SecretInput({
         {open && (
           <PopoverPanel onClose={() => setOpen(false)}>
             <div className="sticky top-0 border-b border-border/30 bg-card px-3 py-1.5">
-              <p className="text-xs font-semibold text-text-muted">
+              <p className="text-small font-semibold text-text-muted">
                 Secret references
               </p>
             </div>
             {shown.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-text-muted">
+              <p className="px-3 py-2 text-small text-text-muted">
                 No secret. Add one on the Secrets page.
               </p>
             ) : (
               shown.map((r, i) => (
                 <div key={r.ref}>
                   {(i === 0 || shown[i - 1].vault !== r.vault) && (
-                    <p className="px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+                    <p className="px-3 pt-2 text-small font-semibold uppercase tracking-wide text-text-muted">
                       {r.vault}
                     </p>
                   )}
@@ -116,7 +116,7 @@ export function SecretInput({
                     selected={value === r.ref}
                     onClick={() => pick(r.ref)}
                   >
-                    <span className="text-xs font-medium text-accent-light">
+                    <span className="text-body font-medium text-accent-light">
                       {r.ref}
                     </span>
                   </PopoverItem>

@@ -21,9 +21,12 @@ export function CommandRegistryProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const commands = Array.from(commandSets.values()).flat();
+  const [open, setOpen] = useState(false);
 
   return (
-    <CommandRegistryContext.Provider value={{ commands, register }}>
+    <CommandRegistryContext.Provider
+      value={{ commands, register, open, setOpen }}
+    >
       {children}
     </CommandRegistryContext.Provider>
   );

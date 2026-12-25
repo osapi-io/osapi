@@ -17,9 +17,9 @@ export function PageHeader({
   return (
     <div className={cn("mb-6 flex items-center justify-between", className)}>
       <div>
-        <h1 className="text-2xl font-bold text-white">{title}</h1>
+        <h1 className="text-title text-white">{title}</h1>
         {subtitle && (
-          <div className="mt-1 text-sm text-text-muted">{subtitle}</div>
+          <div className="mt-1 text-body text-text-muted">{subtitle}</div>
         )}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}

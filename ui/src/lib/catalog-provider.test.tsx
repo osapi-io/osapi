@@ -53,6 +53,23 @@ describe("CatalogProvider", () => {
     expect(String(fetch.mock.calls[0])).toContain("/api/catalog");
   });
 
+  test("a reload keeps the navigation bar and the shape of a page until the catalog loads", async () => {
+    let finish = (_: Response) => {};
+    globalThis.fetch = mock(
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+    ) as unknown as typeof globalThis.fetch;
+    const { container } = app();
+    expect(screen.getByRole("navigation")).toBeTruthy();
+    expect(screen.getByAltText("OSAPI")).toBeTruthy();
+    expect(container.querySelector('main[aria-busy="true"]')).toBeTruthy();
+
+    finish(new Response(JSON.stringify(testCatalog), { status: 200 }));
+    await waitFor(() =>
+      expect(screen.getByText(/admin,read,observer/)).toBeTruthy(),
+    );
+    expect(container.querySelector('main[aria-busy="true"]')).toBeNull();
+  });
+
   test("says why when the load fails, with a retry and a sign out", async () => {
     answer(403, { error: "missing permission catalog:read" });
     app();

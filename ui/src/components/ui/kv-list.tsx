@@ -15,7 +15,7 @@ export function KVList({ pairs, className }: KVListProps) {
   return (
     <dl
       className={cn(
-        "grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-xs",
+        "grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-body",
         className,
       )}
     >

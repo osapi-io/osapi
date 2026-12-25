@@ -1,0 +1,316 @@
+import type { ReactNode } from "react";
+import { useParams } from "react-router-dom";
+import { getAgentDetails } from "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
+import {
+  AgentState,
+  type AgentInfo,
+  type NetworkInterfaceResponse,
+  type NodeCondition,
+  type RouteResponse,
+} from "@/sdk/gen/schemas";
+import { unwrap, usePolling } from "@/hooks/use-polling";
+import { useAuth } from "@/hooks/use-auth";
+import { useCerts } from "@/hooks/use-certs";
+import { useDrain } from "@/hooks/use-drain";
+import { eventItem } from "@/lib/timeline";
+import { DetailPage } from "@/components/layout/detail-page";
+import { PermissionDenied } from "@/components/layout/permission-denied";
+import { ActionButtons, type Action } from "@/components/ui/action-buttons";
+import { Chip } from "@/components/ui/chip";
+import { Time } from "@/components/ui/time";
+import { CERT_WARN_DAYS, certSummary } from "@/lib/certs";
+import { formatAgeSince } from "@/lib/format";
+import { Card, CardContent } from "@/components/ui/card";
+import { CopyField } from "@/components/ui/copy-field";
+import { DataTable } from "@/components/ui/data-table";
+import { KVList } from "@/components/ui/kv-list";
+import { SectionLabel } from "@/components/ui/section-label";
+import { TextLink } from "@/components/ui/text-link";
+import { Timeline } from "@/components/domain/timeline";
+import { FIPSBadge } from "@/components/domain/fips-badge";
+import { MemoryBar } from "@/components/domain/memory-bar";
+import { NATSServer } from "@/components/domain/nats-server";
+
+/**
+ * AgentPage is the page of one agent, from GET /api/agent/{hostname}, as
+ * osapi client agent get prints it, in tabs: its fields with its network
+ * and its facts; its timeline, from its events and the audit log; its
+ * conditions; and the JSON of the answer.
+ * Drain and Undrain are labeled buttons, for a role that may call them.
+ */
+export function AgentPage() {
+  const { hostname = "" } = useParams();
+  const { canCall } = useAuth();
+  const allowed = canCall("GetAgentDetails");
+  const detail = usePolling(
+    async () =>
+      unwrap<AgentInfo>(
+        await getAgentDetails(hostname),
+        "Failed to fetch the agent",
+      ),
+    [hostname],
+    { enabled: allowed },
+  );
+
+  if (!allowed) {
+    return <PermissionDenied title={hostname} what="the agent" />;
+  }
+
+  // A failed read keeps the agent that the page last had, under the error.
+  return detail.data ? (
+    <AgentView
+      agent={detail.data}
+      refresh={detail.refresh}
+      error={detail.error}
+    />
+  ) : (
+    <DetailPage
+      parent={{ label: "Agents", to: "/agents" }}
+      title={hostname}
+      loading={detail.loading}
+      error={detail.error}
+      onRetry={detail.refresh}
+      tabs={[]}
+    />
+  );
+}
+
+function AgentView({
+  agent,
+  refresh,
+  error,
+}: {
+  agent: AgentInfo;
+  refresh: () => void;
+  error: string | null;
+}) {
+  const { canCall } = useAuth();
+  const { pending, acting, note, act } = useDrain(agent, refresh);
+
+  // What the badge shows: the request while the agent has not acted on it,
+  // else the state the agent reports.
+  const shownState =
+    pending === "drain"
+      ? AgentState.Draining
+      : pending === "undrain"
+        ? "Undraining"
+        : agent.state;
+  const drained =
+    agent.state === AgentState.Draining || agent.state === AgentState.Cordoned;
+  const undrain = pending ? pending === "drain" : drained;
+  const operation = undrain ? "UndrainAgent" : "DrainAgent";
+
+  // A drain asks first. An undrain undoes a drain, so it does not ask. While
+  // the agent has not acted on a request, it has no action.
+  const actions: Action[] =
+    agent.state === AgentState.Pending ||
+    !canCall(operation) ||
+    acting ||
+    pending
+      ? []
+      : [
+          undrain
+            ? {
+                label: "Undrain",
+                primary: true,
+                onSelect: () => act("undrain"),
+              }
+            : {
+                label: "Drain",
+                onSelect: () => act("drain"),
+                confirm: {
+                  title: `Drain ${agent.hostname}?`,
+                  message: `${agent.hostname} stops taking new jobs, and its running jobs finish. Undrain takes it back.`,
+                  confirmLabel: "Drain",
+                },
+              },
+        ];
+
+  const conditions = agent.conditions ?? [];
+  // What happened to the agent: its own timeline. Timeline adds
+  // what people did to it, from the audit log.
+  const events = (agent.timeline ?? []).map(eventItem);
+
+  return (
+    <DetailPage
+      parent={{ label: "Agents", to: "/agents" }}
+      title={agent.hostname}
+      status={shownState}
+      subtitle={note && !note.error ? note.text : undefined}
+      actions={actions.length > 0 && <ActionButtons actions={actions} />}
+      error={error}
+      onRetry={refresh}
+      actionError={note?.error ? note.text : null}
+      raw={agent}
+      tabs={[
+        {
+          id: "overview",
+          label: "Overview",
+          content: <Overview agent={agent} />,
+        },
+        {
+          id: "timeline",
+          label: "Timeline",
+          content: (
+            <Timeline
+              items={events}
+              auditPath={`agent/${agent.hostname}/`}
+              caption="The events of the agent, and the actions of people"
+              empty="No events yet"
+            />
+          ),
+        },
+        {
+          id: "conditions",
+          label: "Conditions",
+          count: conditions.length,
+          content: (
+            <DataTable<NodeCondition>
+              rows={conditions}
+              getRowKey={(c) => c.type}
+              empty="No condition holds."
+              columns={[
+                { header: "Type", cell: (c) => c.type },
+                { header: "Reason", cell: (c) => c.reason || "-" },
+                {
+                  header: "Last change",
+                  cell: (c) => <Time value={c.last_transition_time} />,
+                },
+              ]}
+            />
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** The certificate of the host that expires first, with a link to all. */
+function SoonestCert({ hostname }: { hostname: string }) {
+  const { certs } = useCerts();
+  const { soonest } = certSummary(certs.filter((c) => c.hostname === hostname));
+  if (!soonest) return null;
+  const days = soonest.days_left ?? 0;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <span className={days < CERT_WARN_DAYS ? "text-status-error" : undefined}>
+        {soonest.name} expires in {days} days
+      </span>
+      <TextLink to="/certificates">Certificates</TextLink>
+    </span>
+  );
+}
+
+/** The fields of the agent, in the order of osapi client agent get. */
+function Overview({ agent }: { agent: AgentInfo }) {
+  const pairs: [string, ReactNode][] = [
+    [
+      "Machine ID",
+      agent.machine_id && <CopyField label="" value={agent.machine_id} />,
+    ],
+    [
+      "Fingerprint",
+      agent.fingerprint && <CopyField label="" value={agent.fingerprint} />,
+    ],
+    ["Version", agent.version],
+    [
+      "Labels",
+      agent.labels && Object.keys(agent.labels).length > 0 && (
+        <span className="flex flex-wrap gap-1">
+          {Object.entries(agent.labels).map(([k, v]) => (
+            <Chip key={k}>
+              {k}:{v}
+            </Chip>
+          ))}
+        </span>
+      ),
+    ],
+    [
+      "Up",
+      agent.started_at && (
+        <span title={agent.uptime && `system up ${agent.uptime}`}>
+          {formatAgeSince(agent.started_at)}
+        </span>
+      ),
+    ],
+    ["Load", agent.load_average?.["1min"].toFixed(2)],
+    ["Memory", agent.memory && <MemoryBar memory={agent.memory} />],
+    [
+      "OS",
+      agent.os_info && `${agent.os_info.distribution} ${agent.os_info.version}`,
+    ],
+    ["Kernel", agent.kernel_version],
+    ["Architecture", agent.architecture],
+    ["CPUs", agent.cpu_count],
+    ["FQDN", agent.fqdn],
+    ["Service manager", agent.service_mgr],
+    ["Package manager", agent.package_mgr],
+    ["Primary interface", agent.primary_interface],
+    ["NATS", agent.nats && <NATSServer connection={agent.nats} />],
+    [
+      "Config",
+      agent.config_wanted !== undefined &&
+        `v${agent.config_version ?? 0}${agent.config_behind ? `, applying v${agent.config_wanted}` : ""}`,
+    ],
+    ["FIPS", <FIPSBadge fips={agent.fips} gaps={agent.crypto?.gaps} />],
+    ["Certificate", <SoonestCert hostname={agent.hostname} />],
+    [
+      "Missing programs",
+      agent.missing_programs?.length ? agent.missing_programs.join(", ") : null,
+    ],
+  ];
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardContent>
+          <KVList pairs={pairs} />
+        </CardContent>
+      </Card>
+
+      <section>
+        <SectionLabel>Interfaces</SectionLabel>
+        <DataTable<NetworkInterfaceResponse>
+          rows={agent.interfaces ?? []}
+          getRowKey={(i) => i.name}
+          columns={[
+            { header: "Name", cell: (i) => i.name },
+            { header: "IPv4", cell: (i) => i.ipv4 || "-" },
+            { header: "IPv6", cell: (i) => i.ipv6 || "-" },
+            { header: "MAC", cell: (i) => i.mac || "-" },
+          ]}
+        />
+      </section>
+
+      <section>
+        <SectionLabel>Routes</SectionLabel>
+        <DataTable<RouteResponse>
+          rows={agent.routes ?? []}
+          getRowKey={(r, i) => `${r.destination}/${r.mask}/${r.interface}/${i}`}
+          columns={[
+            { header: "Destination", cell: (r) => r.destination },
+            { header: "Mask", cell: (r) => r.mask || "-" },
+            { header: "Gateway", cell: (r) => r.gateway },
+            { header: "Interface", cell: (r) => r.interface },
+            { header: "Metric", cell: (r) => r.metric ?? "-" },
+          ]}
+        />
+      </section>
+
+      {agent.facts && Object.keys(agent.facts).length > 0 && (
+        <section>
+          <SectionLabel>Facts</SectionLabel>
+          <Card>
+            <CardContent>
+              <KVList
+                pairs={Object.entries(agent.facts).map(([k, v]) => [
+                  k,
+                  typeof v === "string" ? v : JSON.stringify(v),
+                ])}
+              />
+            </CardContent>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}

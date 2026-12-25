@@ -61,7 +61,7 @@ export function TagInput({
         {value.map((tag) => (
           <span
             key={tag}
-            className="inline-flex items-center gap-1 rounded border border-border bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-text"
+            className="inline-flex items-center gap-1 rounded border border-border bg-white/[0.04] px-1.5 py-0.5 font-mono text-small text-text"
           >
             {tag}
             <button
@@ -91,7 +91,7 @@ export function TagInput({
               add(text);
             }
           }}
-          className="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm text-text placeholder:text-text-muted focus:outline-none"
+          className="h-7 min-w-24 flex-1 bg-transparent px-1 text-body text-text placeholder:text-text-muted focus:outline-none"
         />
       </div>
     </FormField>

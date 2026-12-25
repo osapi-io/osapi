@@ -1,0 +1,168 @@
+import { describe, expect, mock, test } from "bun:test";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { AuthContext, type AuthState } from "@/lib/auth-context";
+import { WithCatalog } from "@/test/with-catalog";
+
+const job = {
+  id: "550e8400-e29b-41d4-a716-446655440000",
+  status: "failed",
+  created: "2026-12-20T10:00:00Z",
+  target: "_all",
+  operation: { type: "behavior.sysctl.create" },
+};
+
+const jobsPath =
+  "@/sdk/gen/job-management-api-job-operations/job-management-api-job-operations";
+const realJobs = await import(jobsPath);
+const getJobs = mock(async (_params?: Record<string, unknown>) => ({
+  status: 200,
+  data: {
+    items: [job],
+    total_items: 60,
+    status_counts: { failed: 59, not_found: 1 },
+  },
+}));
+const listDeadLetters = mock(async () => ({
+  status: 200,
+  data: { items: [], total_items: 3 },
+}));
+const getJobByID = mock(async () => ({ status: 200, data: job }));
+void mock.module(jobsPath, () => ({
+  ...realJobs,
+  getJobs,
+  listDeadLetters,
+  getJobByID,
+}));
+void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
+
+const { Jobs } = await import("@/pages/jobs");
+
+const auth = {
+  canCall: (op: string) =>
+    ["GetJobs", "GetJobByID", "ListDeadLetters"].includes(op),
+} as unknown as AuthState;
+
+function Search() {
+  return <p data-testid="search">{useLocation().search}</p>;
+}
+
+function renderAt(url: string) {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <AuthContext.Provider value={auth}>
+        <WithCatalog>
+          <Routes>
+            <Route
+              path="/jobs"
+              element={
+                <>
+                  <Jobs />
+                  <Search />
+                </>
+              }
+            />
+            <Route path="/jobs/:id" element={<p>job page</p>} />
+          </Routes>
+        </WithCatalog>
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+const search = () => screen.getByTestId("search").textContent;
+
+describe("Jobs", () => {
+  test.each<[string, string, Record<string, unknown>]>([
+    ["no filter reads the first page", "", { limit: 20, offset: 0 }],
+    [
+      "the status and the page come from the URL",
+      "?status=failed&offset=20",
+      { limit: 20, offset: 20, status: "failed" },
+    ],
+  ])("the URL to the request: %s", async (_, query, want) => {
+    getJobs.mockClear();
+    renderAt(`/jobs${query}`);
+    await waitFor(() => expect(getJobs).toHaveBeenCalled());
+    expect(getJobs.mock.calls[0][0]).toEqual(want);
+  });
+
+  test.each<[string, string, "button" | "tab", RegExp, string]>([
+    [
+      "Next writes the page",
+      "?status=failed",
+      "button",
+      /^Next/,
+      "?status=failed&offset=20",
+    ],
+    [
+      "a status chip sets the status, on the first page",
+      "?offset=20",
+      "button",
+      /^Failed/,
+      "?status=failed",
+    ],
+    [
+      "the chip of the status that is on clears it",
+      "?status=failed&offset=20",
+      "button",
+      /^Failed/,
+      "",
+    ],
+    [
+      "the Dead letters tab writes the view",
+      "?offset=20",
+      "tab",
+      /^Dead letters/,
+      "?view=deadletters",
+    ],
+    ["the Jobs tab clears the view", "?view=deadletters", "tab", /^Jobs/, ""],
+  ])("the control to the URL: %s", async (_, query, role, name, want) => {
+    renderAt(`/jobs${query}`);
+    fireEvent.click(await screen.findByRole(role, { name }));
+    expect(search()).toBe(want);
+  });
+
+  test("All is the first chip, with the count of each job, and is on with no filter", async () => {
+    renderAt("/jobs");
+    await screen.findByRole("button", { name: /^Failed/ });
+    const all = screen.getByRole("button", { name: /^All/ });
+    expect(all.textContent).toBe("All60");
+    expect(all.getAttribute("aria-pressed")).toBe("true");
+    // The tabs come before the chips, as on each list.
+    const tab = screen.getByRole("tab", { name: /^Jobs/ });
+    expect(
+      tab.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test("the chips and the tabs have their counts, in plain words", async () => {
+    renderAt("/jobs");
+    expect(
+      (await screen.findByRole("button", { name: /^Not found/ })).textContent,
+    ).toBe("Not found1");
+    expect(screen.queryByText(/not_found/)).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("tab", { name: /^Dead letters/ }).textContent,
+      ).toContain("3"),
+    );
+    expect(screen.getByRole("tab", { name: /^Jobs/ }).textContent).toContain(
+      "60",
+    );
+  });
+
+  test("the operation is in plain words, with its name on hover", async () => {
+    renderAt("/jobs");
+    const op = await screen.findByText("sysctl · create");
+    expect(op.getAttribute("title")).toBe("behavior.sysctl.create");
+  });
+
+  test("a row opens the page of its job, and the status is first", async () => {
+    renderAt("/jobs");
+    const row = (await screen.findByText("sysctl · create")).closest("tr")!;
+    expect(row.querySelector("td")!.textContent).toBe("Failed");
+    fireEvent.click(row);
+    expect(screen.getByText("job page")).toBeTruthy();
+  });
+});
