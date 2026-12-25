@@ -72,9 +72,18 @@ $ osapi client health status
   [38;2;58;143;20mVersion:[0m     2.15.3
 
 [1;38;2;69;174;23mAgents:[0m
-  [38;2;58;143;20mTotal:[0m     1
-  [38;2;58;143;20mReady:[0m     1
-  [38;2;58;143;20mAdmitted:[0m  1
+  [38;2;89;76;216mTotal:[0m     1
+  [38;2;89;76;216mReady:[0m     1
+  [38;2;89;76;216mAdmitted:[0m  1
+  [38;2;89;76;216mTone:[0m      [38;2;103;234;147mok[0m
+
+[1;38;2;107;92;255mFIPS:[0m
+  [38;2;10;143;176mApproved:[0m  0
+  [38;2;10;143;176mTotal:[0m     2
+  [38;2;10;143;176mTone:[0m      [38;5;222mwarn[0m
+
+[1;38;2;0;213;255mCertificates:[0m
+  [38;2;10;143;176mTone:[0m  [38;2;103;234;147mok[0m
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -203,7 +212,16 @@ With `--json`, the API's response:
   "agents": {
     "total": 1,
     "ready": 1,
-    "admitted": 1
+    "admitted": 1,
+    "tone": "ok"
+  },
+  "fips": {
+    "approved": 0,
+    "total": 2,
+    "tone": "warn"
+  },
+  "certificates": {
+    "tone": "ok"
   }
 }
 ```

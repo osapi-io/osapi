@@ -33,6 +33,10 @@ type AgentStats struct {
 	// Number of agents with Ready status.
 	Ready int `json:"ready"`
 
+	// How the agents are: the worst tone of an agent that needs attention, else
+	// warn when fewer agents are Ready than admitted, else ok.
+	Tone string `json:"tone"`
+
 	// Total number of registered agents.
 	Total int `json:"total"`
 }
@@ -54,6 +58,13 @@ type Attention struct {
 	Text string `json:"text"`
 
 	// How bad it is: err, it went wrong, or warn, it needs attention.
+	Tone string `json:"tone"`
+}
+
+// CertStats is the CertStats of the spec.
+type CertStats struct {
+	// err when a certificate expires in 30 days or less, or expired; warn when the
+	// certificates could not be read; else ok.
 	Tone string `json:"tone"`
 }
 
@@ -169,6 +180,21 @@ type ComponentTimeline struct {
 	Next string `json:"next,omitempty"`
 }
 
+// FIPSStats is the FIPSStats of the spec.
+type FIPSStats struct {
+	// The number of the processes that are approved in FIPS 140-3 mode:
+	// fips_approved of each is true.
+	Approved int `json:"approved"`
+
+	// ok when each process is approved in FIPS 140-3 mode, else warn: a process
+	// that is not approved needs a look, not a fix.
+	Tone string `json:"tone"`
+
+	// The number of the processes that report a FIPS 140-3 mode. A host that asks
+	// to join is not one.
+	Total int `json:"total"`
+}
+
 // HealthResponse is the HealthResponse of the spec.
 type HealthResponse struct {
 	// Health status.
@@ -244,6 +270,9 @@ type StatusResponse struct {
 	// of its hosts only.
 	Attention []Attention `json:"attention,omitempty"`
 
+	// Certificates is the property certificates.
+	Certificates CertStats `json:"certificates,omitzero"`
+
 	// What the controller that answered checked for this answer: its connection to
 	// NATS and to the KV store, whether the job store is near its limit, and the
 	// state of all the reconcilers, up to 15 seconds old.
@@ -252,6 +281,9 @@ type StatusResponse struct {
 	// Total number of JetStream consumers: the sum of the consumers of each
 	// stream.
 	Consumers int `json:"consumers"`
+
+	// Fips is the property fips.
+	Fips FIPSStats `json:"fips,omitzero"`
 
 	// Jobs is the property jobs.
 	Jobs JobStats `json:"jobs,omitzero"`

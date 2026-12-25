@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/osapi-io/osapi/internal/cli"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // rollup gives each component of registry, the request's own clone, its
@@ -110,6 +111,66 @@ func attention(
 	})
 
 	return lines
+}
+
+// agentTone is the tone of the agents: the worst tone of an agent in
+// lines, else warn when fewer agents are Ready than the controller
+// admitted. A host that stopped reporting is not in a line, and stays in
+// the admitted count.
+func agentTone(
+	a AgentStats,
+	lines []Attention,
+) string {
+	tone := cli.ToneOK
+	for _, l := range lines {
+		if l.Kind == string(types.ComponentAgent) {
+			tone = worse(tone, l.Tone)
+		}
+	}
+	if tone == cli.ToneOK && a.Ready < a.Admitted {
+		return cli.ToneWarn
+	}
+
+	return tone
+}
+
+// fipsOf is how many of the processes of registry are approved in FIPS
+// 140-3 mode, as fips_approved says, of those that report a mode, or nil
+// when none reports one. A host that asks to join is not counted.
+func fipsOf(
+	registry []ComponentEntry,
+) *FIPSStats {
+	var out FIPSStats
+	for _, e := range registry {
+		if e.FIPSMode == "" || e.Status == string(types.AgentPending) {
+			continue
+		}
+		out.Total++
+		if e.FIPSApproved != nil && *e.FIPSApproved {
+			out.Approved++
+		}
+	}
+	if out.Total == 0 {
+		return nil
+	}
+	out.Tone = cli.ToneOK
+	if out.Approved < out.Total {
+		out.Tone = cli.ToneWarn
+	}
+
+	return &out
+}
+
+// worst is the worst tone of lines, ok for none.
+func worst(
+	lines []Attention,
+) string {
+	tone := cli.ToneOK
+	for _, l := range lines {
+		tone = worse(tone, l.Tone)
+	}
+
+	return tone
 }
 
 // toneOf is the tone of a status. A word with no tone needs attention; no

@@ -9,13 +9,13 @@ import { Expiry, type PKICert } from "@/sdk/gen/schemas";
 
 /**
  * Certificates is each certificate of the fleet, from GET /api/pki/cert,
- * the first to expire first. A chip for each expiry of the API, with its
- * count, sets ?status=. A row opens the page of the certificate. The Certificates row
+ * the first to expire first, as the API orders them. A chip for each
+ * expiry, with the count of the API, sets ?status=. A row opens the page of the certificate. The Certificates row
  * of the Dashboard opens the list.
  */
 export function Certificates() {
   const { canCall } = useAuth();
-  const { certs, error } = useCerts();
+  const { certs, counts, error } = useCerts();
   const [params] = useSearchParams();
 
   if (!canCall("ListPKICerts")) {
@@ -24,10 +24,7 @@ export function Certificates() {
 
   const status = params.get("status");
   const expiry = (c: PKICert) => c.expiry ?? Expiry.unknown;
-  const count = (s: string) => certs.filter((c) => expiry(c) === s).length;
-  const rows = certs
-    .filter((c) => !status || expiry(c) === status)
-    .sort((a, b) => (a.days_left ?? Infinity) - (b.days_left ?? Infinity));
+  const rows = certs.filter((c) => !status || expiry(c) === status);
 
   return (
     <ListPage
@@ -35,7 +32,7 @@ export function Certificates() {
       description="The certificates of the controller, NATS and each agent, the first to expire first."
       filter={{
         options: Object.values(Expiry)
-          .map((s) => ({ value: s, count: count(s) }))
+          .map((s) => ({ value: s, count: counts?.[s] ?? 0 }))
           .filter((o) => o.count > 0),
         total: certs.length,
       }}

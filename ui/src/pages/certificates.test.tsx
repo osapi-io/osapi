@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
@@ -20,24 +20,27 @@ const cert = (
   expiry,
 });
 
+// base is the answer of the API: it orders the certificates, the first to
+// expire first, and counts them.
+const base = {
+  items: [
+    cert("old", -2, "expired"),
+    cert("nats", 5, "soon"),
+    // The API says soon at 30 days or less.
+    cert("nats-metrics", 30, "soon"),
+    cert("api", 89, "ok"),
+    { ...cert("ca", 1824, "ok"), source: "cert_file" },
+    cert("agent", undefined, "unknown", "not made"),
+  ],
+  expiry_counts: { ok: 2, soon: 2, expired: 1, unknown: 1 },
+};
+let list = base;
+
 const path = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
 const real = await import(path);
 void mock.module(path, () => ({
   ...real,
-  listPKICerts: async () => ({
-    status: 200,
-    data: {
-      items: [
-        cert("api", 89, "ok"),
-        { ...cert("ca", 1824, "ok"), source: "cert_file" },
-        cert("nats", 5, "soon"),
-        // The API says soon at 30 days or less.
-        cert("nats-metrics", 30, "soon"),
-        cert("old", -2, "expired"),
-        cert("agent", undefined, "unknown", "not made"),
-      ],
-    },
-  }),
+  listPKICerts: async () => ({ status: 200, data: list }),
 }));
 
 const { Certificates } = await import("@/pages/certificates");
@@ -68,7 +71,11 @@ const rows = () =>
     });
 
 describe("Certificates", () => {
-  test("the expiry of the API first, the first to expire first", async () => {
+  beforeEach(() => {
+    list = base;
+  });
+
+  test("the rows of the API, with its expiry", async () => {
     show();
     await screen.findByText("api");
     expect(rows()).toEqual([
@@ -81,6 +88,20 @@ describe("Certificates", () => {
     ]);
   });
 
+  test("the rows keep the order of the API: the page does not sort", async () => {
+    list = { ...base, items: [...base.items].reverse() };
+    show();
+    await screen.findByText("api");
+    expect(rows().map((r) => r[1])).toEqual([
+      "agent",
+      "ca",
+      "api",
+      "nats-metrics",
+      "nats",
+      "old",
+    ]);
+  });
+
   test("the source is in words", async () => {
     show();
     const row = (await screen.findByText("ca")).closest("tr")!;
@@ -88,9 +109,13 @@ describe("Certificates", () => {
     expect(row.textContent).not.toContain("cert_file");
   });
 
-  test("a status chip filters", async () => {
+  test("a status chip has the count of the API, and filters", async () => {
+    // 7, not the 2 rows that are soon: the page does not count the rows.
+    list = { ...base, expiry_counts: { ...base.expiry_counts, soon: 7 } };
     show();
-    fireEvent.click(await screen.findByRole("button", { name: /^Soon/ }));
+    const soon = await screen.findByRole("button", { name: /^Soon/ });
+    expect(soon.textContent).toContain("7");
+    fireEvent.click(soon);
     expect(rows().map((r) => r[1])).toEqual(["nats", "nats-metrics"]);
   });
 });

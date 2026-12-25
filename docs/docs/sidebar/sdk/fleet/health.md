@@ -152,6 +152,7 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Admitted` | `int`           | Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it. |
 | `Agents`   | `[]AgentDetail` | Per-agent registration details.                                                                                                                                        |
 | `Ready`    | `int`           | Number of agents with Ready status.                                                                                                                                    |
+| `Tone`     | `string`        | How the agents are: the worst tone of an agent that needs attention, else warn when fewer agents are Ready than admitted, else ok.                                     |
 | `Total`    | `int`           | Total number of registered agents.                                                                                                                                     |
 
 ### Attention
@@ -163,6 +164,12 @@ The fields of each type are the properties of its schema in the API's spec.
 | `Name`     | `string` | The name of the check, of the sub-component or of the certificate. Absent for the component itself.                                     |
 | `Text`     | `string` | What is wrong, in words.                                                                                                                |
 | `Tone`     | `string` | How bad it is: err, it went wrong, or warn, it needs attention.                                                                         |
+
+### CertStats
+
+| Field  | Type     | Description                                                                                                           |
+| ------ | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Tone` | `string` | err when a certificate expires in 30 days or less, or expired; warn when the certificates could not be read; else ok. |
 
 ### Check
 
@@ -269,6 +276,14 @@ once, at the start of the process, from GODEBUG=fips140.
 
 A `string`, one of `off`, `on`, `only`.
 
+### FIPSStats
+
+| Field      | Type     | Description                                                                                                             |
+| ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `Approved` | `int`    | The number of the processes that are approved in FIPS 140-3 mode: fips_approved of each is true.                        |
+| `Tone`     | `string` | ok when each process is approved in FIPS 140-3 mode, else warn: a process that is not approved needs a look, not a fix. |
+| `Total`    | `int`    | The number of the processes that report a FIPS 140-3 mode. A host that asks to join is not one.                         |
+
 ### HealthResponse
 
 | Field    | Type     | Description    |
@@ -329,8 +344,10 @@ A `string`, one of `off`, `on`, `only`.
 | -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Agents`       | `AgentStats`        |                                                                                                                                                                                                                                                                                                                                     |
 | `Attention`    | `[]Attention`       | Each thing that needs a person, the worst first: a check that is not ok, a component that is not Ready or has a condition, a sub-component that is not ok, and a certificate that expires in 30 days or less or that expired, for a token with pki:read. A scoped token gets the components and the certificates of its hosts only. |
+| `Certificates` | `CertStats`         |                                                                                                                                                                                                                                                                                                                                     |
 | `Checks`       | `[]Check`           | What the controller that answered checked for this answer: its connection to NATS and to the KV store, whether the job store is near its limit, and the state of all the reconcilers, up to 15 seconds old.                                                                                                                         |
 | `Consumers`    | `int`               | Total number of JetStream consumers: the sum of the consumers of each stream.                                                                                                                                                                                                                                                       |
+| `Fips`         | `FIPSStats`         |                                                                                                                                                                                                                                                                                                                                     |
 | `Jobs`         | `JobStats`          |                                                                                                                                                                                                                                                                                                                                     |
 | `KVBuckets`    | `[]KVBucketInfo`    | KV bucket statistics.                                                                                                                                                                                                                                                                                                               |
 | `NATS`         | `NATSConnection`    |                                                                                                                                                                                                                                                                                                                                     |

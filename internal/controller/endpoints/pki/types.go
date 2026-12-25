@@ -38,11 +38,23 @@ type GetInput struct {
 	Hostname string `json:"hostname,omitempty" in:"query" validate:"omitempty,min=1,max=255" doc:"The host of the certificate. Empty is the controller's host, which has the certificates of the controller."`
 }
 
-// CertList is the certificate of each host, with the total.
+// CertList is the certificate of each host, the first to expire first,
+// with the total, the counts by expiry and the one that expires first.
 type CertList struct {
-	_     struct{} `schema:"PKICertList" title:"Certs"`
-	Items []Cert   `                                   json:"items"`
-	Total int      `                                   json:"total_items" doc:"The number of certificates."`
+	_            struct{}       `schema:"PKICertList" title:"Certs"`
+	Items        []Cert         `                                   json:"items"             doc:"The certificates, the first to expire first. A certificate with no days left, which osapi could not read, is last."`
+	Total        int            `                                   json:"total_items"       doc:"The number of certificates."`
+	ExpiryCounts map[string]int `                                   json:"expiry_counts"     doc:"The number of the certificates by expiry: ok, soon, expired and unknown. The sum is total_items."`
+	Soonest      *SoonestCert   `                                   json:"soonest,omitempty" doc:"The certificate that expires first, of those that osapi read. Absent when it read none."`
+}
+
+// SoonestCert is the certificate of a list that expires first.
+type SoonestCert struct {
+	_        struct{} `schema:"PKISoonestCert"`
+	Hostname string   `                        json:"hostname"  doc:"The host that serves the certificate."                                 example:"web-01"`
+	Name     string   `                        json:"name"      doc:"The name of the certificate, such as api or agent-metrics."            example:"agent-metrics"`
+	DaysLeft int      `                        json:"days_left" doc:"The days that are left until it expires, less than 0 when it expired." example:"78"            label:"Days left"`
+	Expiry   Expiry   `                        json:"expiry"    doc:"ok, soon (30 days or less) or expired."                                example:"ok"                              render:"status"`
 }
 
 // Cert is one certificate of one host: the controller's own, or one that an

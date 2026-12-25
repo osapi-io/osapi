@@ -338,10 +338,12 @@ A `string`, one of `off`, `on`, `only`.
 
 ### PKICertList
 
-| Field        | Type        | Description                 |
-| ------------ | ----------- | --------------------------- |
-| `Items`      | `[]PKICert` |                             |
-| `TotalItems` | `int`       | The number of certificates. |
+| Field          | Type             | Description                                                                                                        |
+| -------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ExpiryCounts` | `map[string]int` | The number of the certificates by expiry: ok, soon, expired and unknown. The sum is total_items.                   |
+| `Items`        | `[]PKICert`      | The certificates, the first to expire first. A certificate with no days left, which osapi could not read, is last. |
+| `Soonest`      | `PKISoonestCert` |                                                                                                                    |
+| `TotalItems`   | `int`            | The number of certificates.                                                                                        |
 
 ### PKIKeyRotation
 
@@ -380,6 +382,15 @@ A `string`, one of `off`, `on`, `only`.
 | `HasNext`   | `bool`   | Whether the agent reports that it trusts the next certificate. |
 | `Hostname`  | `string` | The hostname of the agent.                                     |
 | `MachineID` | `string` | The machine ID of the agent.                                   |
+
+### PKISoonestCert
+
+| Field      | Type     | Description                                                           |
+| ---------- | -------- | --------------------------------------------------------------------- |
+| `DaysLeft` | `int`    | The days that are left until it expires, less than 0 when it expired. |
+| `Expiry`   | `Expiry` |                                                                       |
+| `Hostname` | `string` | The host that serves the certificate.                                 |
+| `Name`     | `string` | The name of the certificate, such as api or agent-metrics.            |
 
 ### PKITLSCert
 

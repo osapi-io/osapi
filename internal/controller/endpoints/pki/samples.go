@@ -68,7 +68,12 @@ var (
 			},
 			sampleCert,
 		},
-		Total: 2,
+		Total:        2,
+		ExpiryCounts: map[string]int{"ok": 2, "soon": 0, "expired": 0, "unknown": 0},
+		Soonest: &SoonestCert{
+			Hostname: sampleController, Name: sampleCertName, DaysLeft: sampleDays,
+			Expiry: ExpiryOK,
+		},
 	}
 	sampleStarted         = time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	sampleRotationStarted = Rotation{

@@ -142,7 +142,9 @@ var (
 		ObjectStores: []ObjectStoreInfo{{Name: "file-objects", Size: 1048576}},
 		Consumers:    2,
 		NATS:         &sampleNATS,
-		Agents:       &AgentStats{Total: 1, Ready: 1, Admitted: 1},
+		Agents:       &AgentStats{Total: 1, Ready: 1, Admitted: 1, Tone: "ok"},
+		FIPS:         &FIPSStats{Approved: 0, Total: 2, Tone: "warn"},
+		Certificates: &CertStats{Tone: "ok"},
 	}
 
 	// sampleNATS is the NATS server of the controller: the embedded server

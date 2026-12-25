@@ -164,6 +164,10 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 		}, nil
 	}
 	pkiRead := map[types.Permission]bool{types.PermPkiRead: true}
+	// agentsBehind has fewer agents Ready than admitted.
+	agentsBehind := health.AgentStats{Total: 2, Ready: 2, Admitted: 3}
+	// yes and no are the fips_approved of a process.
+	yes, no := true, false
 
 	tests := []struct {
 		name         string
@@ -283,6 +287,132 @@ func (s *MethodsPublicTestSuite) TestStatus() {
 			certs: expiring,
 			validateFunc: func(got health.StatusResponse) {
 				s.Empty(got.Attention)
+			},
+		},
+		{
+			name: "when fewer agents are Ready than admitted, the tone of the agents is warn",
+			resp: health.StatusResponse{Agents: &agentsBehind},
+			validateFunc: func(got health.StatusResponse) {
+				s.Require().NotNil(got.Agents)
+				s.Equal("warn", got.Agents.Tone)
+				// The cached status does not change.
+				s.Empty(agentsBehind.Tone)
+			},
+		},
+		{
+			name: "when each agent is Ready and admitted, the tone of the agents is ok",
+			resp: health.StatusResponse{
+				Agents: &health.AgentStats{Total: 2, Ready: 2, Admitted: 2},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Require().NotNil(got.Agents)
+				s.Equal("ok", got.Agents.Tone)
+			},
+		},
+		{
+			name: "when an agent needs attention, the tone of the agents is its tone",
+			resp: health.StatusResponse{
+				Agents: &health.AgentStats{Total: 1, Ready: 1, Admitted: 2},
+				Registry: []health.ComponentEntry{{
+					Type: "agent", Hostname: "web-01", Status: "Ready",
+					Components: []health.ComponentEntry{{Type: "metrics", Status: "error"}},
+				}},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Require().NotNil(got.Agents)
+				s.Equal("err", got.Agents.Tone)
+			},
+		},
+		{
+			name: "the processes approved in FIPS mode are counted, of those that report a mode, and not a host that asks to join",
+			resp: health.StatusResponse{
+				Registry: []health.ComponentEntry{
+					{
+						Type: "controller", Hostname: "hub",
+						FIPSMode: types.FIPSOn, FIPSApproved: &yes,
+					},
+					{
+						Type: "nats", Hostname: "hub",
+						FIPSMode: types.FIPSOff, FIPSApproved: &no,
+					},
+					{
+						Type: "agent", Hostname: "web-01",
+						FIPSMode: types.FIPSOnly, FIPSApproved: &yes,
+					},
+					{Type: "agent", Hostname: "web-02"},
+					{
+						Type: "agent", Hostname: "web-03", Status: "Pending",
+						FIPSMode: types.FIPSOn, FIPSApproved: &yes,
+					},
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.FIPSStats{Approved: 2, Total: 3, Tone: "warn"}, got.FIPS)
+			},
+		},
+		{
+			name: "a process in FIPS mode with a part that is not approved is not counted",
+			resp: health.StatusResponse{
+				Registry: []health.ComponentEntry{
+					{
+						Type: "agent", Hostname: "web-01", Status: "Ready",
+						FIPSMode: types.FIPSOn, FIPSApproved: &no,
+					},
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.FIPSStats{Approved: 0, Total: 1, Tone: "warn"}, got.FIPS)
+			},
+		},
+		{
+			name: "when each process is approved in FIPS mode, the tone of FIPS is ok",
+			resp: health.StatusResponse{
+				Registry: []health.ComponentEntry{
+					{
+						Type: "controller", Hostname: "hub",
+						FIPSMode: types.FIPSOn, FIPSApproved: &yes,
+					},
+				},
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.FIPSStats{Approved: 1, Total: 1, Tone: "ok"}, got.FIPS)
+			},
+		},
+		{
+			name:  "when a certificate expires soon, the tone of the certificates is err",
+			resp:  health.StatusResponse{Status: "ok"},
+			perms: pkiRead,
+			certs: expiring,
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.CertStats{Tone: "err"}, got.Certificates)
+			},
+		},
+		{
+			name:  "when the certificates cannot be read, the tone of the certificates is warn",
+			resp:  health.StatusResponse{Status: "ok"},
+			perms: pkiRead,
+			certs: func(context.Context) ([]health.Cert, error) {
+				return nil, errors.New("list the agents: kv down")
+			},
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.CertStats{Tone: "warn"}, got.Certificates)
+			},
+		},
+		{
+			name:  "when no certificate expires soon, the tone of the certificates is ok",
+			resp:  health.StatusResponse{Status: "ok"},
+			perms: pkiRead,
+			certs: func(context.Context) ([]health.Cert, error) { return nil, nil },
+			validateFunc: func(got health.StatusResponse) {
+				s.Equal(&health.CertStats{Tone: "ok"}, got.Certificates)
+			},
+		},
+		{
+			name:  "when the token may not read the certificates, they have no tone",
+			resp:  health.StatusResponse{Status: "ok"},
+			certs: expiring,
+			validateFunc: func(got health.StatusResponse) {
+				s.Nil(got.Certificates)
 			},
 		},
 		{

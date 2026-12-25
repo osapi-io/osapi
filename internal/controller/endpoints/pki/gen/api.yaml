@@ -181,16 +181,25 @@ components:
       type: object
     PKICertList:
       properties:
+        expiry_counts:
+          additionalProperties:
+            type: integer
+          description: 'The number of the certificates by expiry: ok, soon, expired and unknown. The sum is total_items.'
+          type: object
         items:
+          description: The certificates, the first to expire first. A certificate with no days left, which osapi could not read, is last.
           items:
             $ref: '#/components/schemas/PKICert'
           type: array
+        soonest:
+          $ref: '#/components/schemas/PKISoonestCert'
         total_items:
           description: The number of certificates.
           type: integer
       required:
         - items
         - total_items
+        - expiry_counts
       type: object
     PKIKeyRotation:
       properties:
@@ -286,6 +295,28 @@ components:
         - hostname
         - machine_id
         - has_next
+      type: object
+    PKISoonestCert:
+      properties:
+        days_left:
+          description: The days that are left until it expires, less than 0 when it expired.
+          example: 78
+          type: integer
+        expiry:
+          $ref: '#/components/schemas/Expiry'
+        hostname:
+          description: The host that serves the certificate.
+          example: web-01
+          type: string
+        name:
+          description: The name of the certificate, such as api or agent-metrics.
+          example: agent-metrics
+          type: string
+      required:
+        - hostname
+        - name
+        - days_left
+        - expiry
       type: object
     PKITLSCert:
       properties:

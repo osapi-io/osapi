@@ -98,6 +98,8 @@ type StatusResponse struct {
 	Consumers    int                  `                   json:"consumers"               doc:"Total number of JetStream consumers: the sum of the consumers of each stream."                                                                                                                                                                                                                                                                       render:"-"`
 	NATS         *natsconn.Connection `                   json:"nats,omitempty"          doc:"The NATS server that the controller that answered is on, as it reads it at the request."                                                                                                                                                                                                                                                                                                              label:"NATS"`
 	Agents       *AgentStats          `                   json:"agents,omitempty"`
+	FIPS         *FIPSStats           `                   json:"fips,omitempty"          doc:"How many of the processes of the registry are approved in FIPS 140-3 mode. Absent when no process reports a mode."                                                                                                                                                                                                                                                                                    label:"FIPS"`
+	Certificates *CertStats           `                   json:"certificates,omitempty"  doc:"How the certificates are, for a token with pki:read. pki cert list has each one."`
 }
 
 // Attention is one thing that needs a person: what is wrong, where, and
@@ -158,7 +160,21 @@ type AgentStats struct {
 	Total    int           `json:"total"              doc:"Total number of registered agents."                                                                                                                                     example:"5"`
 	Ready    int           `json:"ready"              doc:"Number of agents with Ready status."                                                                                                                                    example:"5"`
 	Admitted int           `json:"admitted,omitempty" doc:"Number of machines whose admission record is admitted: the count that the fleet must have. A machine that stopped reporting stays in it until delete_after deletes it." example:"6"`
-	Agents   []AgentDetail `json:"agents,omitempty"   doc:"Per-agent registration details."                                                                                                                                                    render:"-"`
+	Tone     string        `json:"tone"               doc:"How the agents are: the worst tone of an agent that needs attention, else warn when fewer agents are Ready than admitted, else ok."                                     example:"ok" render:"status"`
+	Agents   []AgentDetail `json:"agents,omitempty"   doc:"Per-agent registration details."                                                                                                                                                     render:"-"`
+}
+
+// FIPSStats is how many of the processes of the registry are approved in
+// FIPS 140-3 mode, as fips_approved of each says.
+type FIPSStats struct {
+	Approved int    `json:"approved" doc:"The number of the processes that are approved in FIPS 140-3 mode: fips_approved of each is true."                        example:"2"`
+	Total    int    `json:"total"    doc:"The number of the processes that report a FIPS 140-3 mode. A host that asks to join is not one."                         example:"3"`
+	Tone     string `json:"tone"     doc:"ok when each process is approved in FIPS 140-3 mode, else warn: a process that is not approved needs a look, not a fix." example:"warn" render:"status"`
+}
+
+// CertStats is how the certificates are.
+type CertStats struct {
+	Tone string `json:"tone" doc:"err when a certificate expires in 30 days or less, or expired; warn when the certificates could not be read; else ok." example:"ok" render:"status"`
 }
 
 // AgentDetail is one registered agent.

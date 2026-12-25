@@ -5,9 +5,15 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { PKICert } from './pKICert';
+import type { PKICertListExpiryCounts } from './pKICertListExpiryCounts';
+import type { PKISoonestCert } from './pKISoonestCert';
 
 export interface PKICertList {
+  /** The number of the certificates by expiry: ok, soon, expired and unknown. The sum is total_items. */
+  expiry_counts: PKICertListExpiryCounts;
+  /** The certificates, the first to expire first. A certificate with no days left, which osapi could not read, is last. */
   items: PKICert[];
+  soonest?: PKISoonestCert;
   /** The number of certificates. */
   total_items: number;
 }

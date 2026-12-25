@@ -19,7 +19,6 @@ import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Chip } from "@/components/ui/chip";
 import { Time } from "@/components/ui/time";
-import { certSummary } from "@/lib/certs";
 import { formatAgeSince } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyField } from "@/components/ui/copy-field";
@@ -187,10 +186,9 @@ function AgentView({
 
 /** The certificate of the host that expires first, with a link to all. */
 function SoonestCert({ hostname }: { hostname: string }) {
-  const { certs } = useCerts();
-  const { soonest } = certSummary(certs.filter((c) => c.hostname === hostname));
+  const { soonest } = useCerts(hostname);
   if (!soonest) return null;
-  const days = soonest.days_left ?? 0;
+  const days = soonest.days_left;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
       <span

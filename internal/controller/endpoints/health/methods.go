@@ -83,14 +83,26 @@ func Status(
 		out.Agents = nil
 	}
 	rollup(out.Registry)
-	out.Attention = attention(out, certLines(ctx, d))
+	certs := certLines(ctx, d)
+	out.Attention = attention(out, certs)
+	if out.Agents != nil {
+		// A copy, because requests share the agents of the cached status.
+		agents := *out.Agents
+		agents.Tone = agentTone(agents, out.Attention)
+		out.Agents = &agents
+	}
+	out.FIPS = fipsOf(out.Registry)
+	if certs != nil {
+		out.Certificates = &CertStats{Tone: worst(certs)}
+	}
 
 	return out, nil
 }
 
 // certLines are the lines of the attention of each certificate that
 // expires soon or that expired, for a token that may read the
-// certificates. A list that cannot be read is one line.
+// certificates, and nil for another token. A list that cannot be read is
+// one line.
 func certLines(
 	ctx context.Context,
 	d Deps,

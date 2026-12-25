@@ -35,7 +35,7 @@ same.
 
 | NAME             | INPUT                                           | OUTPUT                                                                                                                                                                        |
 | ---------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| list             | ListInput &#123; hostname &#125;                | CertList &#123; items, total_items &#125;                                                                                                                                     |
+| list             | ListInput &#123; hostname &#125;                | CertList &#123; items, total_items, expiry_counts, soonest &#125;                                                                                                             |
 | tls              | TLSListInput &#123; hostname, component &#125;  | TLSList &#123; items, total_items &#125;                                                                                                                                      |
 | tlsget           | TLSGetInput &#123; component\*, hostname &#125; | TLS &#123; component, hostname, summary, fips, fips_mode, fips_approved, expiry, days_left, reasons, certificates, listeners, go, module, algorithms &#125;                   |
 | get              | GetInput &#123; name\*, hostname &#125;         | Cert &#123; hostname, name, state, component, source, file, names, subject, issuer, not_before, expires, days_left, expiry, fingerprint, key, signature, fips_approved &#125; |
