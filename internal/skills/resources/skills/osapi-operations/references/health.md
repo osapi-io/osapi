@@ -70,6 +70,9 @@ osapi client job deadletter list --limit 5 --offset 5 --json  # the next page; t
 osapi client job retry --id <job> --json                      # a new job with the same operation
 ```
 
+`dead_letter` of `osapi client job get --id <job> --json` is true when a dead
+letter carries the job.
+
 A dead letter stays in the stream until its max age (`nats.dlq.max_age`); retry
 makes a new job and leaves the dead letter as it was. A retry needs `job:write`
 and also the permission of the operation of the job, or it is `forbidden`.

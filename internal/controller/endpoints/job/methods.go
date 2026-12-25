@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -118,8 +119,30 @@ func Get(
 			Error:    s.Error,
 		})
 	}
+	if out.DeadLetter, err = deadLettered(ctx, d, out); err != nil {
+		return DetailResponse{}, endpoint.Internal("failed to list the dead letters", err)
+	}
 
 	return out, nil
+}
+
+// deadLettered reports whether a dead letter carries the job j. It reads each
+// dead letter, as the stream has no key by job. A completed job was delivered,
+// so it reads none.
+func deadLettered(
+	ctx context.Context,
+	d Deps,
+	j DetailResponse,
+) (bool, error) {
+	if j.Status == types.JobStatusCompleted {
+		return false, nil
+	}
+	dls, _, err := d.Jobs.ListDeadLetters(ctx, math.MaxInt, 0)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(dls, func(dl job.DeadLetter) bool { return dl.JobID == j.ID }), nil
 }
 
 // Delete removes a job from the queue.

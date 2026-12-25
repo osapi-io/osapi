@@ -873,6 +873,7 @@ schema JobDetailResponse.agent_states = [{duration:string,error:string,hostname!
 schema JobDetailResponse.chain = [string]
 schema JobDetailResponse.changed = boolean
 schema JobDetailResponse.created = string
+schema JobDetailResponse.dead_letter = boolean
 schema JobDetailResponse.error = string
 schema JobDetailResponse.hostname = string
 schema JobDetailResponse.hosts_done = integer

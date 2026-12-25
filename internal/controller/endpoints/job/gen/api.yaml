@@ -157,6 +157,9 @@ components:
         created:
           description: Creation timestamp.
           type: string
+        dead_letter:
+          description: 'Whether a dead letter carries the job: its delivery to an agent used up its retries, and job retry runs it again. Only job get answers it.'
+          type: boolean
         error:
           description: Error message if failed.
           type: string

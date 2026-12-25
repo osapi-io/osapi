@@ -19,6 +19,8 @@ export interface JobDetailResponse {
   changed?: boolean;
   /** Creation timestamp. */
   created?: string;
+  /** Whether a dead letter carries the job: its delivery to an agent used up its retries, and job retry runs it again. Only job get answers it. */
+  dead_letter?: boolean;
   /** Error message if failed. */
   error?: string;
   /** Agent hostname that processed the job. */
