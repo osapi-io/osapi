@@ -225,7 +225,7 @@ $ osapi client reconciler get --name cluster
 
 [1;38;2;255;0;255m6e0bd0b1c7a04d0e9b7f3c2a5d8e1f46:[0m
   [38;2;176;143;0mHost:[0m      controller-01
-  [38;2;176;143;0mOutcome:[0m   requeue
+  [38;2;176;143;0mOutcome:[0m   [38;5;222mrequeue[0m
   [38;2;176;143;0mNote:[0m      pending removal
   [38;2;176;143;0mRevision:[0m  3
   [38;2;176;143;0mError:[0m     none

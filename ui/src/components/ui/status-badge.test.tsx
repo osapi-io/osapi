@@ -10,6 +10,7 @@ describe("StatusBadge", () => {
     ["ok", "Ok", "text-primary"],
     ["paused", "Paused", "text-status-pending"],
     ["soon", "Soon", "text-status-pending"],
+    ["requeue", "Requeue", "text-status-pending"],
     ["failed", "Failed", "text-status-error"],
     ["expired", "Expired", "text-status-error"],
     ["unknown", "Unknown", "text-text-muted"],

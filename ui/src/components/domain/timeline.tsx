@@ -24,7 +24,7 @@ export interface TimelineItem {
   who?: string;
   /** The result, as a status word in the tone of StatusBadge. */
   status?: string;
-  /** The words of the badge in place of the status, such as Requeued. */
+  /** The words of the badge in place of the status, such as Refused 403. */
   label?: string;
   /**
    * The related thing, and its page of the app when it has one. mono is
