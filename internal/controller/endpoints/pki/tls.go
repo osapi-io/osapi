@@ -137,6 +137,9 @@ func section(
 	}
 	if r != nil {
 		out.FIPS = r.Verdict()
+		out.FIPSMode = r.Mode
+		approved := r.Approved()
+		out.FIPSApproved = &approved
 		out.Reasons = r.Reasons()
 		out.Listeners = r.Listeners
 		out.Go = r.Go

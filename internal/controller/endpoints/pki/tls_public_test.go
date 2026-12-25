@@ -134,6 +134,9 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 				ctl, nats, w1, w2 := got.Items[0], got.Items[1], got.Items[2], got.Items[3]
 				s.Equal(pkiEndpoint.ComponentController, ctl.Component)
 				s.Equal("FIPS off · cert 62d", ctl.Summary)
+				s.Equal(types.FIPSOff, ctl.FIPSMode)
+				s.Require().NotNil(ctl.FIPSApproved)
+				s.False(*ctl.FIPSApproved)
 				s.Equal(pkiEndpoint.ExpiryOK, ctl.Expiry)
 				s.Require().NotNil(ctl.DaysLeft)
 				s.Equal(62, *ctl.DaysLeft)
@@ -205,6 +208,8 @@ func (s *TLSPublicTestSuite) TestTLSSections() {
 				s.Require().Equal(1, got.Total)
 				s.Equal("FIPS unknown", got.Items[0].Summary)
 				s.Empty(got.Items[0].Reasons)
+				s.Empty(got.Items[0].FIPSMode)
+				s.Nil(got.Items[0].FIPSApproved)
 			},
 		},
 		{

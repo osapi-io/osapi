@@ -24,15 +24,17 @@ The command prints:
 ```ansi
 $ osapi client pki tls get --component controller
 [1;38;2;0;213;255mTLS:[0m
-  [38;2;10;143;176mComponent:[0m  controller
-  [38;2;10;143;176mHostname:[0m   osapi-controller
-  [38;2;10;143;176mSummary:[0m    FIPS off · cert 78d
-  [38;2;10;143;176mFIPS:[0m       off
-  [38;2;10;143;176mExpiry:[0m     [38;2;103;234;147mok[0m
-  [38;2;10;143;176mDays left:[0m  78
-  [38;2;10;143;176mReasons:[0m    FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it
-  [38;2;10;143;176mGo:[0m         go1.27.3
-  [38;2;10;143;176mModule:[0m     v1.0.0
+  [38;2;10;143;176mComponent:[0m      controller
+  [38;2;10;143;176mHostname:[0m       osapi-controller
+  [38;2;10;143;176mSummary:[0m        FIPS off · cert 78d
+  [38;2;10;143;176mFIPS:[0m           off
+  [38;2;10;143;176mFIPS mode:[0m      off
+  [38;2;10;143;176mFIPS approved:[0m  no
+  [38;2;10;143;176mExpiry:[0m         [38;2;103;234;147mok[0m
+  [38;2;10;143;176mDays left:[0m      78
+  [38;2;10;143;176mReasons:[0m        FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it
+  [38;2;10;143;176mGo:[0m             go1.27.3
+  [38;2;10;143;176mModule:[0m         v1.0.0
 
 [1;38;2;255;0;255mCertificates (1):[0m
   [38;2;176;48;176mNAME  [0m[38;2;176;48;176mSTATE  [0m[38;2;176;48;176mSUBJECT              [0m[38;2;176;48;176mSAN                          [0m[38;2;176;48;176mISSUER               [0m[38;2;176;48;176mSOURCE       [0m[38;2;176;48;176mVALID FROM           [0m[38;2;176;48;176mVALID TO             [0m[38;2;176;48;176mDAYS LEFT  [0m[38;2;176;48;176mEXPIRY  [0m[38;2;176;48;176mKEY          [0m[38;2;176;48;176mFIPS APPROVED[0m
@@ -58,6 +60,8 @@ With `--json`, the API's response:
   "hostname": "osapi-controller",
   "summary": "FIPS off · cert 78d",
   "fips": "off",
+  "fips_mode": "off",
+  "fips_approved": false,
   "expiry": "ok",
   "days_left": 78,
   "reasons": [

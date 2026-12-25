@@ -25,16 +25,23 @@ const pkiPath = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
 const realPki = await import(pkiPath);
 void mock.module(pkiPath, () => ({
   ...realPki,
-  listPKICerts: async () => ({
-    status: 200,
-    data: {
-      items: [
-        cert("controller", "hub", "api"),
-        cert("nats", "hub", "nats"),
-        cert("agent", "web-01", "agent-metrics"),
-      ],
-    },
-  }),
+  // pki cert get, which osapi client pki cert get calls: the page reads
+  // the one certificate, not the list.
+  getPKICert: async (name: string, params?: { hostname?: string }) => {
+    const c = [
+      cert("controller", "hub", "api"),
+      cert("nats", "hub", "nats"),
+      cert("agent", "web-01", "agent-metrics"),
+    ].find((x) => x.name === name && x.hostname === params?.hostname);
+    return c
+      ? { status: 200, data: c }
+      : {
+          status: 404,
+          data: {
+            error: `host "${params?.hostname}" has no certificate "${name}"`,
+          },
+        };
+  },
 }));
 
 // The timeline of each certificate, as the API merges it.
@@ -86,7 +93,7 @@ void mock.module(timelinePath, () => ({
 const { CertificatePage } = await import("@/pages/certificate");
 
 const auth = {
-  canCall: (op: string) => ["ListPKICerts", "GetTimeline"].includes(op),
+  canCall: (op: string) => ["GetPKICert", "GetTimeline"].includes(op),
 } as unknown as AuthState;
 
 function show(path: string) {
@@ -141,6 +148,13 @@ describe("CertificatePage", () => {
       screen.getByText("Started the rotation of the certificate"),
     ).toBeTruthy();
     expect(screen.getByText("by user alice")).toBeTruthy();
+  });
+
+  test("a certificate that the host does not have is the error of the API", async () => {
+    show("/certificates/web-01/api");
+    expect(
+      await screen.findByText('host "web-01" has no certificate "api"'),
+    ).toBeTruthy();
   });
 
   test("an agent host keeps no audit log, and the page says so", async () => {

@@ -16307,6 +16307,11 @@ components:
           description: The FIPS 140-3 mode, then what is not approved, by kind, or approved.
           example: "off"
           type: string
+        fips_approved:
+          description: 'Whether the component''s process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto.'
+          type: boolean
+        fips_mode:
+          $ref: '#/components/schemas/FIPSMode'
         go:
           description: The Go version that built the component.
           example: go1.27.3

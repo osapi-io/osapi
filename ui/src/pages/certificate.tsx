@@ -8,28 +8,38 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { KVList } from "@/components/ui/kv-list";
 import { CopyText, TextLink } from "@/components/ui/text-link";
 import { useAuth } from "@/hooks/use-auth";
-import { useCerts } from "@/hooks/use-certs";
+import { unwrap, usePolling } from "@/hooks/use-polling";
 import { useTimeline } from "@/hooks/use-timeline";
 import { certSource, expiresIn } from "@/lib/certs";
 import { formatTime } from "@/lib/format";
+import { getPKICert } from "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
+import type { PKICert } from "@/sdk/gen/schemas";
 
 /**
  * CertificatePage is one certificate at /certificates/<host>/<name>, from
- * the list of the certificates of the fleet: its fields, its timeline from
- * GET /api/timeline, and the JSON of the answer. An agent host keeps no
- * audit log, so the certificate of an agent has no event.
+ * GET /api/pki/cert/<name>?hostname=<host>, which osapi client pki cert get
+ * prints: its fields, its timeline from GET /api/timeline, and the JSON of
+ * the answer. An agent host keeps no audit log, so the certificate of an
+ * agent has no event.
  */
 export function CertificatePage() {
   const { host = "", name = "" } = useParams();
   const { canCall } = useAuth();
-  const { certs, error } = useCerts();
+  const { data: c, error } = usePolling(
+    async () =>
+      unwrap<PKICert>(
+        await getPKICert(name, { hostname: host }),
+        `No certificate ${name} on ${host}`,
+      ),
+    [name, host],
+    { enabled: canCall("GetPKICert"), intervalMs: 60000 },
+  );
   const timeline = useTimeline({ certificate: name });
 
-  if (!canCall("ListPKICerts")) {
-    return <PermissionDenied title={name} what="the certificates" />;
+  if (!canCall("GetPKICert")) {
+    return <PermissionDenied title={name} what="the certificate" />;
   }
 
-  const c = certs.find((x) => x.hostname === host && x.name === name);
   const events = timeline.items;
   const hostPage = `/agents/${encodeURIComponent(host)}`;
   const componentLink: ReactNode =
@@ -47,11 +57,8 @@ export function CertificatePage() {
       title={name}
       status={c?.expiry}
       subtitle={c && `${c.component} on ${c.hostname}`}
-      error={
-        error ??
-        (certs.length > 0 && !c ? `No certificate ${name} on ${host}` : null)
-      }
-      loading={!c && !error && certs.length === 0}
+      error={error}
+      loading={!c && !error}
       raw={c}
       tabs={
         c

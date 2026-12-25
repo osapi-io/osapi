@@ -265,6 +265,20 @@ describe("AgentPage", () => {
     expect(screen.getByText("Insufficient permissions")).toBeTruthy();
     expect(calls).toEqual([]);
   });
+  test("the overview has the age of the agent and the uptime of the system", async () => {
+    agent = {
+      ...base,
+      started_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+      uptime: "1 day, 2 hours, 5 minutes",
+    };
+    allowed = ["GetAgentDetails"];
+    show();
+    await loaded();
+    expect(screen.getByText("Age:")).toBeTruthy();
+    expect(screen.getByText("Uptime:")).toBeTruthy();
+    expect(screen.getByText("1 day, 2 hours, 5 minutes")).toBeTruthy();
+    expect(screen.queryByText("Up:")).toBeNull();
+  });
   test("the overview has the FIPS mode and the first certificate to expire", async () => {
     agent = {
       ...base,

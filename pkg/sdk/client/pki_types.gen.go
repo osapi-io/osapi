@@ -2,7 +2,11 @@
 
 package client
 
-import "time"
+import (
+	"time"
+
+	types "github.com/osapi-io/osapi/pkg/sdk/types"
+)
 
 // Component: Only this component: controller, nats or agent.
 type Component string
@@ -238,6 +242,15 @@ type PKITLSSection struct {
 
 	// The FIPS 140-3 mode, then what is not approved, by kind, or approved.
 	Fips string `json:"fips"`
+
+	// Whether the component's process is in FIPS 140-3 mode and each TLS listener
+	// and each algorithm is approved: the FIPS verdict that ends in approved.
+	// Absent when the component reports no crypto.
+	FipsApproved bool `json:"fips_approved,omitempty"`
+
+	// FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
+	// once, at the start of the process, from GODEBUG=fips140.
+	FipsMode types.FIPSMode `json:"fips_mode,omitzero"`
 
 	// The Go version that built the component.
 	Go string `json:"go,omitempty"`

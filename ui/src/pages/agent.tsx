@@ -229,14 +229,8 @@ function Overview({ agent }: { agent: AgentInfo }) {
         </span>
       ),
     ],
-    [
-      "Up",
-      agent.started_at && (
-        <span title={agent.uptime && `system up ${agent.uptime}`}>
-          {formatAgeSince(agent.started_at)}
-        </span>
-      ),
-    ],
+    ["Age", agent.started_at && formatAgeSince(agent.started_at)],
+    ["Uptime", agent.uptime],
     ["Load", agent.load_average?.["1min"].toFixed(2)],
     ["Memory", agent.memory && <MemoryBar memory={agent.memory} />],
     [

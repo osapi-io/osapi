@@ -307,6 +307,13 @@ A `string`, one of `controller`, `nats`, `agent`.
 
 A `string`, one of `ok`, `soon`, `expired`, `unknown`.
 
+### FIPSMode
+
+FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it
+once, at the start of the process, from GODEBUG=fips140.
+
+A `string`, one of `off`, `on`, `only`.
+
 ### PKICert
 
 | Field          | Type        | Description                                                                                      |
@@ -400,20 +407,22 @@ A `string`, one of `ok`, `soon`, `expired`, `unknown`.
 
 ### PKITLSSection
 
-| Field          | Type                | Description                                                                                                                                                  |
-| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Algorithms`   | `[]CryptoAlgorithm` | Each algorithm that the component uses, with whether FIPS 140-3 approves it.                                                                                 |
-| `Certificates` | `[]PKITLSCert`      | Each certificate that the component serves, from the certificates of pki cert list.                                                                          |
-| `Component`    | `Component`         |                                                                                                                                                              |
-| `DaysLeft`     | `int`               | The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.                              |
-| `Expiry`       | `Expiry`            |                                                                                                                                                              |
-| `Fips`         | `string`            | The FIPS 140-3 mode, then what is not approved, by kind, or approved.                                                                                        |
-| `Go`           | `string`            | The Go version that built the component.                                                                                                                     |
-| `Hostname`     | `string`            | The host of the component.                                                                                                                                   |
-| `Listeners`    | `[]CryptoListener`  | Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.                            |
-| `Module`       | `string`            | The version of the Go Cryptographic Module in the component.                                                                                                 |
-| `Reasons`      | `[]string`          | Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it. |
-| `Summary`      | `string`            | The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.                                      |
+| Field          | Type                | Description                                                                                                                                                                                      |
+| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Algorithms`   | `[]CryptoAlgorithm` | Each algorithm that the component uses, with whether FIPS 140-3 approves it.                                                                                                                     |
+| `Certificates` | `[]PKITLSCert`      | Each certificate that the component serves, from the certificates of pki cert list.                                                                                                              |
+| `Component`    | `Component`         |                                                                                                                                                                                                  |
+| `DaysLeft`     | `int`               | The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.                                                                  |
+| `Expiry`       | `Expiry`            |                                                                                                                                                                                                  |
+| `Fips`         | `string`            | The FIPS 140-3 mode, then what is not approved, by kind, or approved.                                                                                                                            |
+| `FipsApproved` | `bool`              | Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto. |
+| `FipsMode`     | `FIPSMode`          | FIPSMode is the FIPS 140-3 mode of a process, one of its Values. Go sets it once, at the start of the process, from GODEBUG=fips140.                                                             |
+| `Go`           | `string`            | The Go version that built the component.                                                                                                                                                         |
+| `Hostname`     | `string`            | The host of the component.                                                                                                                                                                       |
+| `Listeners`    | `[]CryptoListener`  | Each TLS listener of the component, with its lowest TLS version, its suites and its groups, and whether FIPS 140-3 approves them.                                                                |
+| `Module`       | `string`            | The version of the Go Cryptographic Module in the component.                                                                                                                                     |
+| `Reasons`      | `[]string`          | Each reason that the component is not in FIPS 140-3 mode with only approved algorithms, as a sentence with what closes it, or with the issue that tracks it.                                     |
+| `Summary`      | `string`            | The section in one line, for a table: the FIPS 140-3 verdict, then the days left of the certificate that expires first.                                                                          |
 
 ## Example
 

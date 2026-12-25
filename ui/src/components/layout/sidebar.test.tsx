@@ -72,6 +72,18 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Diagnostics")).toBeNull();
   });
 
+  test("Crypto shows with the pki read of its page, not with health", () => {
+    allowed = ["GetHealthStatus"];
+    permissions = ["health:read"];
+    const { unmount } = renderAt("/");
+    expect(links()).not.toContain("Crypto");
+    unmount();
+    allowed = ["ListPKITLS"];
+    permissions = ["pki:read"];
+    renderAt("/");
+    expect(links()).toContain("Crypto");
+  });
+
   test("a read-only role does not see Plans", () => {
     allowed = ["GetJobs"];
     permissions = ["job:read"];

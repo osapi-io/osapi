@@ -8,23 +8,12 @@ import { DataTable } from "@/components/ui/data-table";
 import { SectionLabel } from "@/components/ui/section-label";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/hooks/use-auth";
-import { useHealth } from "@/hooks/use-health";
+import { useTLS } from "@/hooks/use-tls";
 import { processLabel } from "@/lib/reconciler";
-import type {
-  ComponentEntry,
-  CryptoAlgorithm,
-  CryptoReport,
-  FIPSMode,
-} from "@/sdk/gen/schemas";
+import type { CryptoAlgorithm, PKITLSSection } from "@/sdk/gen/schemas";
 
-/** A process of the fleet with its crypto report. */
-interface Process {
-  type: string;
-  hostname: string;
-  mode?: FIPSMode;
-  approved?: boolean;
-  crypto: CryptoReport;
-}
+/** A process of the fleet: its section of pki tls. */
+type Process = PKITLSSection;
 
 /** One use of crypto, as the API judges it, and where it runs. */
 interface Use extends CryptoAlgorithm {
@@ -32,7 +21,7 @@ interface Use extends CryptoAlgorithm {
 }
 
 /** The filter of a process: in FIPS mode, or not. */
-const fipsOf = (p: Process) => (p.mode === "off" ? "off" : "on");
+const fipsOf = (p: Process) => (p.fips_mode === "off" ? "off" : "on");
 
 /** The tone of a use: not approved, refused in only mode, or approved. */
 const toneOfUse = (u: CryptoAlgorithm) =>
@@ -45,7 +34,7 @@ const toneOfUse = (u: CryptoAlgorithm) =>
 function usesOf(processes: Process[]): Use[] {
   const uses = new Map<string, Use>();
   for (const p of processes) {
-    for (const a of p.crypto.algorithms ?? []) {
+    for (const a of p.algorithms ?? []) {
       const key = [a.name, a.algorithm, a.standard, a.verdict].join("\n");
       const u = uses.get(key) ?? { ...a, where: [] };
       u.where.push(p);
@@ -60,11 +49,11 @@ function usesOf(processes: Process[]): Use[] {
 
 /** Where a use runs, short: the controller and NATS by name, the agents counted. */
 function whereOf(where: Process[]): string {
-  const agents = where.filter((p) => p.type === "agent").length;
+  const agents = where.filter((p) => p.component === "agent").length;
   return [
     ...where
-      .filter((p) => p.type !== "agent")
-      .map((p) => `${processLabel(p.type)} on ${p.hostname}`),
+      .filter((p) => p.component !== "agent")
+      .map((p) => `${processLabel(p.component)} on ${p.hostname}`),
     ...(agents ? [`${agents} ${agents === 1 ? "agent" : "agents"}`] : []),
   ].join(", ");
 }
@@ -131,41 +120,37 @@ const kinds = ["controller", "nats", "agent"];
 /**
  * Crypto is one place that says whether osapi uses approved algorithms in
  * FIPS 140-3 mode, and why not: each process with its mode, in groups by
- * kind, then each use of crypto from the crypto report of each process.
+ * kind, then each use of crypto, from the sections of pki tls list, which
+ * osapi client pki tls list prints.
  */
 export function Crypto() {
   const { canCall } = useAuth();
-  const { data: health, error, loading, refresh } = useHealth();
+  const { sections, error, loading, refresh } = useTLS();
   const [params] = useSearchParams();
   const [details, setDetails] = useState(false);
 
-  if (!canCall("GetHealthStatus")) {
-    return <PermissionDenied title="Crypto" what="the health of the fleet" />;
+  if (!canCall("ListPKITLS")) {
+    return <PermissionDenied title="Crypto" what="the TLS of each component" />;
   }
 
-  const all: Process[] = (health?.registry ?? [])
-    .filter((e): e is ComponentEntry & { crypto: CryptoReport } => !!e.crypto)
-    .map((e) => ({
-      type: e.type ?? "",
-      hostname: e.hostname ?? "",
-      mode: e.fips_mode,
-      approved: e.fips_approved,
-      crypto: e.crypto,
-    }));
+  // A process that reports no crypto has no FIPS mode.
+  const all = sections.filter((s) => s.fips_mode);
   const filter = params.get("status");
   // In groups by kind; in a group, a process not in FIPS mode first.
   const rows = all
     .filter((p) => !filter || fipsOf(p) === filter)
     .sort(
       (a, b) =>
-        kinds.indexOf(a.type) - kinds.indexOf(b.type) ||
-        Number(a.mode !== "off") - Number(b.mode !== "off") ||
+        kinds.indexOf(a.component) - kinds.indexOf(b.component) ||
+        Number(a.fips_mode !== "off") - Number(b.fips_mode !== "off") ||
         a.hostname.localeCompare(b.hostname),
     );
   const count = (f: string) => all.filter((p) => fipsOf(p) === f).length;
-  const approved = all.filter((p) => p.approved).length;
-  const inGroup = (t: string) => rows.filter((p) => p.type === t).length;
-  const modules = [...new Set(all.map((p) => p.crypto.module))];
+  const approved = all.filter((p) => p.fips_approved).length;
+  const inGroup = (t: string) => rows.filter((p) => p.component === t).length;
+  const modules = [
+    ...new Set(all.map((p) => p.module).filter((m) => m !== undefined)),
+  ];
   const uses = usesOf(all);
 
   return (
@@ -200,27 +185,27 @@ export function Crypto() {
       error={error}
       onRetry={refresh}
       rows={rows}
-      getRowKey={(p) => `${p.type}/${p.hostname}`}
-      status={(p) => (p.approved ? "ready" : "paused")}
-      statusLabel={(p) => `FIPS ${p.mode}`}
+      getRowKey={(p) => `${p.component}/${p.hostname}`}
+      status={(p) => (p.fips_approved ? "ready" : "paused")}
+      statusLabel={(p) => `FIPS ${p.fips_mode}`}
       nameHeader="Host"
       name={(p) => p.hostname}
       to={(p) =>
-        p.type === "agent"
+        p.component === "agent"
           ? `/agents/${encodeURIComponent(p.hostname)}`
           : undefined
       }
-      group={(p) => `${processLabel(p.type)} · ${inGroup(p.type)}`}
+      group={(p) => `${processLabel(p.component)} · ${inGroup(p.component)}`}
       empty="No process sent a crypto report."
       columns={[
-        { header: "Module", cell: (p) => moduleWords(p.crypto.module) },
-        { header: "Go", cell: (p) => p.crypto.go },
+        { header: "Module", cell: (p) => p.module && moduleWords(p.module) },
+        { header: "Go", cell: (p) => p.go },
         {
           header: "Why not in FIPS mode",
           cell: (p) =>
-            p.crypto.gaps?.length ? (
+            p.reasons?.length ? (
               <ul className="list-disc pl-4 text-text-muted">
-                {p.crypto.gaps.map((g) => (
+                {p.reasons.map((g) => (
                   <li key={g}>{g}</li>
                 ))}
               </ul>

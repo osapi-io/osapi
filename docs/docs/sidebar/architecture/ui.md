@@ -236,11 +236,12 @@ and the next NATS certificate. Drain and Undrain are in the header of the page.
 Each certificate of the fleet, from `GET /api/pki/cert`, the first to expire
 first. The status of a certificate is its `expiry` from the API: `ok`, `soon` at
 30 days or less, `expired`, or `unknown`. A chip for each expiry sets
-`?status=`. A row opens `/certificates/<host>/<name>`: **Overview**,
-**Timeline** and **Raw**. Timeline has the changes of the certificate in the
-audit log, from `GET /api/timeline?certificate=<name>`. For `nats`, it also has
-the rotations that people asked (`POST /api/pki/nats`). An agent host keeps no
-audit log, so the certificate of an agent has no event.
+`?status=`. A row opens `/certificates/<host>/<name>`, which reads
+`GET /api/pki/cert/<name>?hostname=<host>`, as `osapi client pki cert get` does:
+**Overview**, **Timeline** and **Raw**. Timeline has the changes of the
+certificate in the audit log, from `GET /api/timeline?certificate=<name>`. For
+`nats`, it also has the rotations that people asked (`POST /api/pki/nats`). An
+agent host keeps no audit log, so the certificate of an agent has no event.
 
 ### Crypto (`/crypto`)
 
@@ -252,17 +253,18 @@ Go version and the reasons why it is not in FIPS mode. The chips select the
 processes in FIPS mode or not in FIPS mode. **Uses** has each use of crypto,
 with the `verdict` of the API, what it protects, its algorithm, the `standard`
 that it meets and where it runs. **Show details** tells in four parts what FIPS
-140-3 means for osapi. The page needs the permission of
-`GET /api/health/status`.
+140-3 means for osapi. The page reads the sections of `GET /api/pki/tls`, which
+`osapi client pki tls list` prints, and needs its permission. A process that
+reports no crypto has no `fips_mode`, and no row.
 
 ### The controller and a NATS server (`/controller/<host>`, `/nats/<host>`)
 
 The page of one process, from `GET /api/health/status`. The header has the host,
-the status, the uptime, and the version: short, with the full version in the
-tooltip.
+the status, the age of the process, and the version: short, with the full
+version in the tooltip.
 
 - **Overview** has the card of the Dashboard in full: the status and the
-  conditions, the uptime, the version, FIPS, CPU, memory, the NATS line, the TLS
+  conditions, the age, the version, FIPS, CPU, memory, the NATS line, the TLS
   summary, and each component with its dot, its address, its URL and its error.
   It also has the rotation, from `GET /api/pki/key` for the controller and
   `GET /api/pki/nats` for NATS: the current and the next fingerprint, the times,

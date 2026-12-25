@@ -42,6 +42,8 @@ With `--json`, the API's response:
       "hostname": "osapi-controller",
       "summary": "FIPS off · cert 78d",
       "fips": "off",
+      "fips_mode": "off",
+      "fips_approved": false,
       "expiry": "ok",
       "days_left": 78,
       "reasons": [

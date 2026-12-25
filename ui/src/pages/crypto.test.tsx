@@ -4,71 +4,74 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
 
-const report = (mode: string, approved: boolean, gaps: string[] = []) => ({
-  mode,
-  module: "v1.26.0",
-  go: "go1.26.0",
-  enforceable: approved,
-  gaps,
-  algorithms: [
-    {
-      name: "Certificates",
-      algorithm: "ECDSA P-256",
-      approved: true,
-      only_mode: true,
-      standard: "FIPS 186-5",
-      verdict: "approved in FIPS mode",
-    },
-    approved
-      ? {
-          name: "TLS key exchange",
-          algorithm: "SecP256r1MLKEM768",
-          approved,
-          only_mode: approved,
-          standard: "FIPS 203, SP 800-56A",
-          verdict: "approved in FIPS mode",
-        }
-      : {
-          name: "TLS key exchange",
-          algorithm: "X25519",
-          approved,
-          only_mode: approved,
-          reason: "X25519 is not approved",
-          verdict: "not approved in FIPS mode",
-        },
-  ],
-});
+const algorithms = (approved: boolean) => [
+  {
+    name: "Certificates",
+    algorithm: "ECDSA P-256",
+    approved: true,
+    only_mode: true,
+    standard: "FIPS 186-5",
+    verdict: "approved in FIPS mode",
+  },
+  approved
+    ? {
+        name: "TLS key exchange",
+        algorithm: "SecP256r1MLKEM768",
+        approved,
+        only_mode: approved,
+        standard: "FIPS 203, SP 800-56A",
+        verdict: "approved in FIPS mode",
+      }
+    : {
+        name: "TLS key exchange",
+        algorithm: "X25519",
+        approved,
+        only_mode: approved,
+        reason: "X25519 is not approved",
+        verdict: "not approved in FIPS mode",
+      },
+];
 
-// An entry of the registry, with the FIPS fields that the API gives.
-const entry = (
-  type: string,
+// A section of pki tls list, with the FIPS fields that the API gives.
+const section = (
+  component: string,
   hostname: string,
   mode: string,
   approved: boolean,
-  gaps: string[] = [],
+  reasons: string[] = [],
 ) => ({
-  type,
+  component,
   hostname,
+  summary: `FIPS ${mode}`,
+  fips: mode,
+  expiry: "ok",
   fips_mode: mode,
   fips_approved: approved,
-  crypto: report(mode, approved, gaps),
+  module: "v1.26.0",
+  go: "go1.26.0",
+  reasons,
+  algorithms: algorithms(approved),
 });
 
-const healthPath = "@/sdk/gen/health-check-api-health/health-check-api-health";
-const realHealth = await import(healthPath);
-void mock.module(healthPath, () => ({
-  ...realHealth,
-  getHealthStatus: async () => ({
+const pkiPath = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
+const realPki = await import(pkiPath);
+void mock.module(pkiPath, () => ({
+  ...realPki,
+  listPKITLS: async () => ({
     status: 200,
     data: {
-      status: "ok",
-      registry: [
-        entry("controller", "hub", "on", true),
-        entry("nats", "hub", "on", true),
-        entry("agent", "web-01", "off", false, ["mode off"]),
+      items: [
+        section("controller", "hub", "on", true),
+        section("nats", "hub", "on", true),
+        section("agent", "web-01", "off", false, ["mode off"]),
+        { ...section("agent", "web-02", "on", true), module: "latest" },
+        // A process that reports no crypto has no FIPS mode, and no row.
         {
-          ...entry("agent", "web-02", "on", true),
-          crypto: { ...report("on", true), module: "latest" },
+          component: "agent",
+          hostname: "web-03",
+          summary: "FIPS unknown",
+          fips: "",
+          expiry: "unknown",
         },
       ],
     },
@@ -78,7 +81,7 @@ void mock.module(healthPath, () => ({
 const { Crypto } = await import("@/pages/crypto");
 
 const auth = {
-  canCall: (op: string) => op === "GetHealthStatus",
+  canCall: (op: string) => op === "ListPKITLS",
 } as unknown as AuthState;
 
 function show() {
@@ -142,6 +145,14 @@ describe("Crypto", () => {
     expect(cells(processes).map((r) => r[1] ?? r[0])).toEqual([
       "Agent · 1",
       "web-01",
+    ]);
+    // Why not in FIPS mode is the reasons of the section of pki tls.
+    expect(cells(processes)[1].slice(0, 5)).toEqual([
+      "FIPS off",
+      "web-01",
+      "v1.26.0",
+      "go1.26.0",
+      "mode off",
     ]);
   });
 
