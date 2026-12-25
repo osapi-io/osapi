@@ -436,15 +436,15 @@ func (s *EnrollmentPublicTestSuite) TestStartRevocation() {
 				job.ApplyNamespaceToInfraName("test", cfg.NATS.Audit.Stream),
 				job.ApplyNamespaceToSubjects("test", cfg.NATS.Audit.Subject))
 			s.Eventually(func() bool {
-				entries, _, err := log.List(ctx, 100, 0)
-				s.Require().NoError(err)
-				for _, e := range entries {
-					if e.Action == "nats.revocation.remove" && e.Target == userPub {
-						return true
-					}
-				}
+				found := false
+				err := log.Scan(ctx, 0, func(e audit.Entry) bool {
+					found = e.Action == "nats.revocation.remove" && e.Target == userPub
 
-				return false
+					return !found
+				})
+				s.Require().NoError(err)
+
+				return found
 			}, 5*time.Second, 50*time.Millisecond)
 		})
 	}

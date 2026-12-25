@@ -210,16 +210,20 @@ func (s *ControllerPublicTestSuite) auditEntry(
 	ns := cfg.Controller.NATS.Namespace
 	store := audit.NewStreamStore(slog.Default(), nc, bus.AuditStream(ns, cfg.NATS.Audit).Name,
 		ns+"."+cfg.NATS.Audit.Subject)
-	entries, _, err := store.List(context.Background(), 50, 0)
-	s.Require().NoError(err)
-	for _, e := range entries {
+	var found *audit.Entry
+	err = store.Scan(context.Background(), 0, func(e audit.Entry) bool {
 		if e.Action == action {
-			return e
-		}
-	}
-	s.FailNow("no audit entry " + action)
+			found = &e
 
-	return audit.Entry{}
+			return false
+		}
+
+		return true
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(found)
+
+	return *found
 }
 
 // natsOptions are the client options for the NATS that cfg names.

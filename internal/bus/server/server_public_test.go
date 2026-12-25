@@ -1211,7 +1211,12 @@ func auditEntries(
 	ns := cfg.Server.Namespace
 	store := audit.NewStreamStore(slog.Default(), nc,
 		bus.AuditStream(ns, cfg.Audit).Name, ns+"."+cfg.Audit.Subject)
-	entries, _, err := store.List(context.Background(), 10, 0)
+	var entries []audit.Entry
+	err = store.Scan(context.Background(), 0, func(e audit.Entry) bool {
+		entries = append(entries, e)
+
+		return len(entries) < 10
+	})
 	require.NoError(t, err)
 
 	return entries
