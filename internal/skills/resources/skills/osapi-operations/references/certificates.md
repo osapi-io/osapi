@@ -33,8 +33,9 @@ osapi client pki cert get --name api --json           # the controller's host
 osapi client pki cert get --name agent-metrics --hostname web-01 --json
 ```
 
-Each item has the `hostname` of its host, and the fields of `osapi pki cert`.
-Rotate stays a command on the host: it writes the files there.
+Each item has the `hostname` of its host, the fields of `osapi pki cert`, and
+`expiry`: `ok`, `soon` at 30 days or less, `expired`, or `unknown`. Rotate stays
+a command on the host: it writes the files there.
 
 ## The TLS of each component
 
@@ -51,6 +52,8 @@ osapi client pki tls get --component agent --hostname web-01 --json
 A section has:
 
 - `summary`, such as `FIPS off · cert 62d`.
+- `expiry` and `days_left` of the certificate that expires first. `days_left` is
+  -1 when it expired, and absent when the expiry is `unknown`.
 - `fips`: the mode, then what is not approved, by kind.
 - `reasons`: each reason as a sentence, with what closes it or the issue.
 - `certificates`, from `pki cert list`, with `subject`, `names`, `issuer`,

@@ -116,6 +116,8 @@ components:
           description: When the certificate expires.
           format: date-time
           type: string
+        expiry:
+          $ref: '#/components/schemas/Expiry'
         file:
           description: The certificate's file on the host.
           type: string
@@ -358,6 +360,9 @@ components:
           type: array
         component:
           $ref: '#/components/schemas/Component'
+        days_left:
+          description: 'The days that are left until the certificate that expires first expires: -1 when it expired. Absent when the expiry is unknown.'
+          type: integer
         expiry:
           $ref: '#/components/schemas/Expiry'
         fips:

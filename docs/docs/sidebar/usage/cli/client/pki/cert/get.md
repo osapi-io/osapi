@@ -32,6 +32,7 @@ $ osapi client pki cert get --name agent-metrics --hostname web-01
   [38;2;10;143;176mNames:[0m          web-01, 192.0.2.11
   [38;2;10;143;176mExpires:[0m        2027-02-12 19:40:01
   [38;2;10;143;176mDays left:[0m      78
+  [38;2;10;143;176mExpiry:[0m         [38;2;103;234;147mok[0m
   [38;2;10;143;176mFingerprint:[0m    SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d
   [38;2;10;143;176mKey:[0m            ECDSA P-256
   [38;2;10;143;176mSignature:[0m      ECDSA-SHA256
@@ -53,6 +54,7 @@ With `--json`, the API's response:
   "names": ["web-01", "192.0.2.11"],
   "expires": "2027-02-12T19:40:01Z",
   "days_left": 78,
+  "expiry": "ok",
   "fingerprint": "SHA256:3f1c0d9e4b2a7c6d5e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
   "key": "ECDSA P-256",
   "signature": "ECDSA-SHA256",

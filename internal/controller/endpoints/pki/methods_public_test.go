@@ -93,6 +93,29 @@ func (s *MethodsPublicTestSuite) TestList() {
 			},
 		},
 		{
+			name: "each certificate has its expiry, from when it expires",
+			validateFunc: func() {
+				s.agents.EXPECT().ListAgents(gomock.Any()).Return(nil, nil)
+				d := s.deps()
+				now := time.Now()
+				d.Local = func() []pki.Cert {
+					return []pki.Cert{
+						{Name: "api", State: pki.CertOK, Expires: now.AddDate(0, 0, 90)},
+						{Name: "nats", State: pki.CertOK, Expires: now.AddDate(0, 0, 10)},
+						{Name: "metrics", State: pki.CertOK, Expires: now.AddDate(0, 0, -1)},
+						{Name: "agent", State: pki.CertNotMade},
+					}
+				}
+				got, err := pkiEndpoint.List(context.Background(), d, pkiEndpoint.ListInput{})
+				s.Require().NoError(err)
+				s.Require().Equal(4, got.Total)
+				s.Equal(pkiEndpoint.ExpiryOK, got.Items[0].Expiry)
+				s.Equal(pkiEndpoint.ExpirySoon, got.Items[1].Expiry)
+				s.Equal(pkiEndpoint.ExpiryExpired, got.Items[2].Expiry)
+				s.Equal(pkiEndpoint.ExpiryUnknown, got.Items[3].Expiry)
+			},
+		},
+		{
 			name: "only the host that the input names",
 			validateFunc: func() {
 				s.fleet()

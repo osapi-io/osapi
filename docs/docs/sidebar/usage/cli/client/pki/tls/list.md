@@ -26,8 +26,8 @@ The command prints:
 ```ansi
 $ osapi client pki tls list
 [1;38;2;0;213;255mTLS (1):[0m
-  [38;2;10;143;176mCOMPONENT   [0m[38;2;10;143;176mHOSTNAME          [0m[38;2;10;143;176mSUMMARY              [0m[38;2;10;143;176mFIPS  [0m[38;2;10;143;176mEXPIRY[0m
-  controller  [1mosapi-controller[0m  FIPS off · cert 78d  off   [38;2;103;234;147mok[0m
+  [38;2;10;143;176mCOMPONENT   [0m[38;2;10;143;176mHOSTNAME          [0m[38;2;10;143;176mSUMMARY              [0m[38;2;10;143;176mFIPS  [0m[38;2;10;143;176mEXPIRY  [0m[38;2;10;143;176mDAYS LEFT[0m
+  controller  [1mosapi-controller[0m  FIPS off · cert 78d  off   [38;2;103;234;147mok[0m      78
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -43,6 +43,7 @@ With `--json`, the API's response:
       "summary": "FIPS off · cert 78d",
       "fips": "off",
       "expiry": "ok",
+      "days_left": 78,
       "reasons": [
         "FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it"
       ],
