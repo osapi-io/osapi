@@ -160,6 +160,7 @@ export * from './fileUpdateResult';
 export * from './fileUploadResponse';
 export * from './fIPSMode';
 export * from './getAdmissionsParams';
+export * from './getAgentsParams';
 export * from './getAuditExportParams';
 export * from './getAuditLogsParams';
 export * from './getHealthStatusParams';

@@ -20,5 +20,10 @@ target that is more than one host. The error names the host that has the name.
 When a person renamed a host to such a name by hand, rename it again with its
 machine ID as the target.
 
+`osapi client agent list --target <target> --json` lists the hosts that a job to
+the target reaches, by the same rule: `group:web` lists the hosts of `group=web`
+and of `group=web.dev`. A drained or a cordoned host is in the list: it gets the
+job after its undrain. Run it before a change to more than one host.
+
 Start with one host. Run the change against `_all` only after it has done what
 you expected on one.

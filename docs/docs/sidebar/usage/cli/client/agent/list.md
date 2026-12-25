@@ -7,13 +7,14 @@ agent writes a heartbeat every 10 seconds, with a 30-second TTL. When an agent
 stops its heartbeat, it goes from the list.
 
 ```bash
-osapi client agent list
+osapi client agent list [flags]
 ```
 
 ## Examples
 
 ```bash
 osapi client agent list
+osapi client agent list --target group:web
 ```
 
 ## Result
@@ -159,6 +160,12 @@ shows what a role grants.
 The `--json` output has more system facts that the agent collects: architecture,
 kernel version, FQDN, CPU count, network interfaces, service manager and package
 manager. The table view does not show these fields.
+
+## Flags
+
+| Flag           | Description                                                                                                                                                                                                                                                                                                                        | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `-T, --target` | Only the agents that a job to this target reaches, by the rule of the job routing: _all or _any, each agent that takes jobs; a label such as group:web, each agent whose value is web or starts with web., such as web.dev; or a hostname or a machine ID. A drained or a cordoned agent counts: it gets the job after its undrain |         |
 
 ## Global flags
 

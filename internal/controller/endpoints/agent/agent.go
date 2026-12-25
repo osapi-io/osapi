@@ -89,6 +89,7 @@ var Group = endpoint.Register(endpoint.Define(
 		Prints(sampleFacts).
 		Example("--json"),
 	endpoint.Get[ListInput, ListAgentsResponse]("list").
+		Fails("a target over 255 characters", ListInput{Target: long}).
 		Notes("The `--json` output has more system facts that the agent collects:\n"+
 			"architecture, kernel version, FQDN, CPU count, network interfaces, service\n"+
 			"manager and package manager. The table view does not show these fields.").
@@ -97,10 +98,12 @@ var Group = endpoint.Register(endpoint.Define(
 		Example("").
 		Prints(sampleList).
 		Check("client agent list", "", "items.[hostname=web-01].state", types.AgentReady).
+		Example("--target group:web").
 		Handle(List).
 		ID("GetAgents").
 		Describe("List active agents").
-		Explain("Discover all active agents in the fleet.").
+		Explain("Discover all active agents in the fleet. target lists only the agents "+
+			"that a job to the target reaches.").
 		Returns("List of active agents."),
 	endpoint.Get[GetInput, Info]("get").
 		Fails("a hostname over 255 characters", GetInput{Hostname: long}).

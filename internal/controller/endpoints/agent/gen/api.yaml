@@ -642,8 +642,17 @@ openapi: 3.0.0
 paths:
   /api/agent:
     get:
-      description: Discover all active agents in the fleet.
+      description: Discover all active agents in the fleet. target lists only the agents that a job to the target reaches.
       operationId: GetAgents
+      parameters:
+        - description: 'Only the agents that a job to this target reaches, by the rule of the job routing: _all or _any, each agent that takes jobs; a label such as group:web, each agent whose value is web or starts with web., such as web.dev; or a hostname or a machine ID. A drained or a cordoned agent counts: it gets the job after its undrain.'
+          in: query
+          name: target
+          schema:
+            maxLength: 255
+            type: string
+          x-oapi-codegen-extra-tags:
+            validate: omitempty,max=255
       responses:
         "200":
           content:
@@ -651,6 +660,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ListAgentsResponse'
           description: List of active agents.
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request is not valid.
         "401":
           content:
             application/json:
@@ -679,6 +694,9 @@ paths:
       x-osapi-examples:
         - doc: List active agents
           input: {}
+        - doc: List active agents, with --target group:web
+          input:
+            target: group:web
       x-osapi-method: list
   /api/agent/{hostname}:
     get:

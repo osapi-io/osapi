@@ -30,7 +30,9 @@ import (
 )
 
 // ListInput is the input of list, which has none.
-type ListInput struct{}
+type ListInput struct {
+	Target string `json:"target,omitempty" in:"query" validate:"omitempty,max=255" doc:"Only the agents that a job to this target reaches, by the rule of the job routing: _all or _any, each agent that takes jobs; a label such as group:web, each agent whose value is web or starts with web., such as web.dev; or a hostname or a machine ID. A drained or a cordoned agent counts: it gets the job after its undrain." flag:"target" short:"T"`
+}
 
 // GetInput names the agent to read.
 type GetInput struct {

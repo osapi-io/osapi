@@ -23,6 +23,12 @@ func decodeList(
 	c *echo.Context,
 ) (agent.ListInput, string, bool) {
 	var in agent.ListInput
+	if msg, ok := server.Query(c, "target", &in.Target); !ok {
+		return in, msg, false
+	}
+	if msg, ok := server.Valid(c, in); !ok {
+		return in, msg, false
+	}
 
 	return in, "", true
 }

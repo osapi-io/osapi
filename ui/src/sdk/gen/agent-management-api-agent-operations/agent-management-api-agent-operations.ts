@@ -10,6 +10,7 @@ import type {
   AgentInfo,
   ErrorResponse,
   FactKeysResponse,
+  GetAgentsParams,
   JoinRequest,
   JoinResponse,
   ListAgentsResponse
@@ -48,6 +49,11 @@ export type getAgentsResponse200 = {
   status: 200
 }
 
+export type getAgentsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
 export type getAgentsResponse401 = {
   data: ErrorResponse
   status: 401
@@ -66,27 +72,34 @@ export type getAgentsResponse500 = {
 export type getAgentsResponseSuccess = (getAgentsResponse200) & {
   headers: Headers;
 };
-export type getAgentsResponseError = (getAgentsResponse401 | getAgentsResponse403 | getAgentsResponse500) & {
+export type getAgentsResponseError = (getAgentsResponse400 | getAgentsResponse401 | getAgentsResponse403 | getAgentsResponse500) & {
   headers: Headers;
 };
 
 export type getAgentsResponse = (getAgentsResponseSuccess | getAgentsResponseError)
 
-export const getGetAgentsUrl = () => {
+export const getGetAgentsUrl = (params?: GetAgentsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/agent`
+  return stringifiedParams.length > 0 ? `/api/agent?${stringifiedParams}` : `/api/agent`
 }
 
 /**
- * Discover all active agents in the fleet.
+ * Discover all active agents in the fleet. target lists only the agents that a job to the target reaches.
  * @summary List active agents
  */
-export const getAgents = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getAgentsResponse> => {
+export const getAgents = async (params?: GetAgentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAgentsResponse> => {
 
-  return apiFetch<getAgentsResponse>(getGetAgentsUrl(),
+  return apiFetch<getAgentsResponse>(getGetAgentsUrl(params),
   {
     ...options,
     method: 'GET'

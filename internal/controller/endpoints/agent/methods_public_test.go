@@ -98,9 +98,59 @@ func (s *MethodsPublicTestSuite) TestList() {
 	tests := []struct {
 		name         string
 		scope        []string
+		target       string
 		setup        func()
 		validateFunc func(agent.ListAgentsResponse, error)
 	}{
+		{
+			name:   "when a label is the target, the agents whose value starts with it are listed",
+			target: "group:web",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{
+						MachineID: "m1",
+						Hostname:  "web-01",
+						Labels:    map[string]string{"group": "web.dev"},
+					},
+					{
+						MachineID: "m2", Hostname: "web-02", State: types.AgentDraining,
+						Labels: map[string]string{"group": "web"},
+					},
+					{
+						MachineID: "m3",
+						Hostname:  "web-03",
+						Labels:    map[string]string{"group": "webapp"},
+					},
+					{
+						MachineID: "m4", Hostname: "web-04", State: types.AgentPending,
+						Labels: map[string]string{"group": "web"},
+					},
+					{MachineID: "m5", Hostname: "db-01", Labels: map[string]string{"group": "db"}},
+				}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal(2, got.TotalItems)
+				s.Equal("web-01", got.Items[0].Hostname)
+				s.Equal("web-02", got.Items[1].Hostname)
+				s.Equal(types.AgentDraining, got.Items[1].State)
+			},
+		},
+		{
+			name:   "when a hostname is the target, only its verified agent is listed",
+			target: "web-02",
+			setup: func() {
+				s.jobs.EXPECT().ListAgents(gomock.Any()).Return([]job.AgentInfo{
+					{MachineID: "m1", Hostname: "web-01", Verified: true},
+					{MachineID: "m2", Hostname: "web-02", Verified: true},
+				}, nil)
+			},
+			validateFunc: func(got agent.ListAgentsResponse, err error) {
+				s.Require().NoError(err)
+				s.Require().Len(got.Items, 1)
+				s.Equal("web-02", got.Items[0].Hostname)
+			},
+		},
 		{
 			name: "when agents report, each is listed with the total",
 			setup: func() {
@@ -160,7 +210,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 		s.Run(tc.name, func() {
 			tc.setup()
 			ctx := authtoken.WithTargets(s.ctx, tc.scope)
-			tc.validateFunc(agent.List(ctx, s.deps(), agent.ListInput{}))
+			tc.validateFunc(agent.List(ctx, s.deps(), agent.ListInput{Target: tc.target}))
 		})
 	}
 }

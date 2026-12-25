@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/osapi-io/osapi/internal/audit"
@@ -41,22 +42,50 @@ import (
 func List(
 	ctx context.Context,
 	d Deps,
-	_ ListInput,
+	in ListInput,
 ) (ListAgentsResponse, error) {
 	agents, err := d.Jobs.ListAgents(ctx)
 	if err != nil {
 		return ListAgentsResponse{}, err
 	}
+	reached := reaches(agents, in.Target)
 
 	infos := make([]Info, 0, len(agents))
 	for i := range agents {
-		if !authtoken.Sees(ctx, agents[i].Hostname) {
+		if !authtoken.Sees(ctx, agents[i].Hostname) ||
+			reached != nil && !reached[agents[i].MachineID] {
 			continue
 		}
 		infos = append(infos, withController(ctx, d, buildAgentInfo(&agents[i])))
 	}
 
 	return ListAgentsResponse{Items: infos, TotalItems: len(infos)}, nil
+}
+
+// reaches is the machine ID of each agent that a job to target reaches, by
+// job.Recipients, also a drained or a cordoned one: its consumers stay, so
+// it gets the job after its undrain. A host target is a machine ID or the
+// hostname of a verified agent, as the routing finds a target that does not
+// resolve. It is nil when target is empty.
+func reaches(
+	agents []job.AgentInfo,
+	target string,
+) map[string]bool {
+	if target == "" {
+		return nil
+	}
+	routed := slices.Clone(agents)
+	for i := range routed {
+		if s := routed[i].State; s == types.AgentDraining || s == types.AgentCordoned {
+			routed[i].State = types.AgentReady
+		}
+	}
+	out := map[string]bool{}
+	for _, a := range job.Recipients(routed, target, target) {
+		out[a.MachineID] = true
+	}
+
+	return out
 }
 
 // Get is one agent.

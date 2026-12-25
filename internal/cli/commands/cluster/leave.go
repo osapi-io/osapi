@@ -105,7 +105,7 @@ func leavingID(
 	}
 	var agents []client.AgentInfo
 	if err := wait(ctx, func() error {
-		r, err := c.Agent.List(ctx)
+		r, err := c.Agent.List(ctx, client.AgentListParams{})
 		if err == nil {
 			agents = r.Data.Items
 		}
