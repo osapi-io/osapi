@@ -15,9 +15,13 @@ osapi agent collector spec --json               # the parts of a collector
 
 ## The audit log
 
-Each change is an entry with an actor: `user` for a request of the API, named
-by the subject of its token in `user`, or the kind of a change that did not go
-through it (`system`, `join-token`, `agent`, `local`, `reconciler`).
+Each change is an entry with an actor: `user` for a request of the API, named by
+the subject of its token in `user`, or the kind of a change that did not go
+through it (`system`, `join-token`, `agent`, `local`, `reconciler`). An entry
+that names a machine by its machine ID has its `hostname`: of `user` for an
+agent, else of `target`. A job and a dead letter whose target is a machine ID
+have `target_host`, and a result of a reconciler whose key ends in one has
+`key_name`, such as `agents.web-01`.
 
 Each entry has `what`: what it did, in words, such as
 `Paused reconciler cluster`, `Admitted machine <id>` or `Wrote a secret`. Each

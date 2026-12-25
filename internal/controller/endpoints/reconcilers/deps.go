@@ -31,6 +31,9 @@ type Deps struct {
 	// Reconcilers reads and changes the state of the reconcilers: the
 	// controller's reconciler.Manager.
 	Reconcilers Reconcilers
+	// Hostnames is the hostname of each machine ID that the agents and the
+	// admission records know. Nil names none.
+	Hostnames func(ctx context.Context) map[string]string
 }
 
 // Reconcilers reads the status and the timeline of the reconcilers, and

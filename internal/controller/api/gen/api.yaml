@@ -14185,6 +14185,10 @@ components:
           example: 42
           format: int64
           type: integer
+        hostname:
+          description: 'The hostname of the machine that the entry names by its machine ID: the user of an agent, else the target. Absent when it names no machine that osapi knows.'
+          example: web-01
+          type: string
         id:
           description: Unique identifier for the audit entry.
           example: 550e8400-e29b-41d4-a716-446655440000
@@ -15829,6 +15833,9 @@ components:
           description: The target of the job.
           example: _all
           type: string
+        target_host:
+          description: The hostname of the target when the target is a machine ID that osapi knows.
+          type: string
         time:
           description: When NATS gave up on the delivery.
           format: date-time
@@ -15946,6 +15953,9 @@ components:
           $ref: '#/components/schemas/JobStatus'
         target:
           description: 'The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered.'
+          type: string
+        target_host:
+          description: The hostname of the target when the target is a machine ID that osapi knows.
           type: string
         timeline:
           description: Chronological sequence of job lifecycle events.
@@ -16451,6 +16461,9 @@ components:
         key:
           description: The key.
           example: agents.web-01
+          type: string
+        key_name:
+          description: The key with the hostname in place of the machine ID at its end, such as agents.web-01. Absent when its end is no machine ID that osapi knows.
           type: string
         note:
           description: What the reconciler tells about the key, such as pending removal and removed for a host that leaves the cluster.

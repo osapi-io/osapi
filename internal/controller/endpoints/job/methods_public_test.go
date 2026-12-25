@@ -115,7 +115,9 @@ func (s *MethodsPublicTestSuite) TearDownSubTest() {
 }
 
 func (s *MethodsPublicTestSuite) deps() jobgroup.Deps {
-	return jobgroup.Deps{Jobs: s.jobs}
+	return jobgroup.Deps{Jobs: s.jobs, Hostnames: func(context.Context) map[string]string {
+		return map[string]string{"d530664edc1c431e": "web-01"}
+	}}
 }
 
 // TestSpecStatuses: the spec has an enum for the status of a job and for the
@@ -423,6 +425,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				body, err := json.Marshal(got)
 				s.Require().NoError(err)
 				s.NotContains(string(body), "marker")
+			},
+		},
+		{
+			name: "when the target is a machine ID, it has its hostname",
+			setup: func() {
+				qj := queued()
+				qj.Target = "d530664edc1c431e"
+				s.jobs.EXPECT().GetJobStatus(gomock.Any(), jobID).Return(qj, nil)
+			},
+			validateFunc: func(got jobgroup.DetailResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("d530664edc1c431e", got.Target)
+				s.Equal("web-01", got.TargetHost)
 			},
 		},
 		{

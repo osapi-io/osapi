@@ -21,6 +21,8 @@ export interface DeadLetter {
   seq: number;
   /** The target of the job. */
   target?: string;
+  /** The hostname of the target when the target is a machine ID that osapi knows. */
+  target_host?: string;
   /** When NATS gave up on the delivery. */
   time: string;
 }

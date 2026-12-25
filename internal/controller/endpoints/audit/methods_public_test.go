@@ -110,7 +110,9 @@ func (s *MethodsPublicTestSuite) deps(
 		return audit.Deps{}
 	}
 
-	return audit.Deps{Store: s.store}
+	return audit.Deps{Store: s.store, Hostnames: func(context.Context) map[string]string {
+		return map[string]string{"d530664edc1c431e": "web-01"}
+	}}
 }
 
 func (s *MethodsPublicTestSuite) TestList() {
@@ -530,6 +532,32 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Equal("7c9e6679-7425-40de-944b-e07fc1f90ae7", got.Entry.JobID)
 				s.Equal([]string{"web-01: managedfile update (failed)"}, got.Entry.Chain)
 				s.Equal("user", got.Entry.Actor)
+			},
+		},
+		{
+			name: "when the entry names a machine by its machine ID, it has its hostname",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(&auditstore.Entry{
+					ID: entryID, User: "ops@example.com", Action: "admission.admit",
+					Target: "d530664edc1c431e",
+				}, nil)
+			},
+			validateFunc: func(got audit.EntryResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("web-01", got.Entry.Hostname)
+			},
+		},
+		{
+			name: "when an agent made the entry, the hostname is of its user",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(&auditstore.Entry{
+					ID: entryID, Actor: auditstore.ActorAgent, User: "d530664edc1c431e",
+					Action: "enrollment.request", Target: "web-01.example.com",
+				}, nil)
+			},
+			validateFunc: func(got audit.EntryResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("web-01", got.Entry.Hostname)
 			},
 		},
 		{

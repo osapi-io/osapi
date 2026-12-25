@@ -25,6 +25,11 @@ type AuditEntry struct {
 	// Request duration in milliseconds.
 	DurationMS int64 `json:"duration_ms"`
 
+	// The hostname of the machine that the entry names by its machine ID: the user
+	// of an agent, else the target. Absent when it names no machine that osapi
+	// knows.
+	Hostname string `json:"hostname,omitempty"`
+
 	// Unique identifier for the audit entry.
 	ID string `json:"id"`
 

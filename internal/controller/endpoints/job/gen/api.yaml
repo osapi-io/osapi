@@ -79,6 +79,9 @@ components:
           description: The target of the job.
           example: _all
           type: string
+        target_host:
+          description: The hostname of the target when the target is a machine ID that osapi knows.
+          type: string
         time:
           description: When NATS gave up on the delivery.
           format: date-time
@@ -222,6 +225,9 @@ components:
           $ref: '#/components/schemas/JobStatus'
         target:
           description: 'The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered.'
+          type: string
+        target_host:
+          description: The hostname of the target when the target is a machine ID that osapi knows.
           type: string
         timeline:
           description: Chronological sequence of job lifecycle events.

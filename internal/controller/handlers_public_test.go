@@ -173,6 +173,37 @@ func (s *HandlersPublicTestSuite) TestPKIDeps() {
 	}
 }
 
+func (s *HandlersPublicTestSuite) TestHostnames() {
+	tests := []struct {
+		name    string
+		agents  []job.AgentInfo
+		listErr error
+		want    map[string]string
+	}{
+		{
+			name: "each agent of the registry names its machine ID",
+			agents: []job.AgentInfo{
+				{MachineID: "d530664edc1c431e", Hostname: "web-01"},
+				{Hostname: "web-02"},
+			},
+			want: map[string]string{"d530664edc1c431e": "web-01"},
+		},
+		{
+			name:    "a registry that cannot be read names nothing",
+			listErr: errors.New("kv down"),
+			want:    map[string]string{},
+		},
+	}
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			jobs := jobmocks.NewMockJobClient(gomock.NewController(s.T()))
+			jobs.EXPECT().ListAgents(gomock.Any()).Return(tc.agents, tc.listErr)
+
+			s.Equal(tc.want, controller.ExportHostnames(jobs)(context.Background()))
+		})
+	}
+}
+
 func (s *HandlersPublicTestSuite) TestTraceReader() {
 	var buf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&buf, nil))

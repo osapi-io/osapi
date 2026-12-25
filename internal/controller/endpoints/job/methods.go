@@ -64,8 +64,11 @@ func List(
 	}
 
 	items := make([]DetailResponse, 0, len(result.Jobs))
+	names := hostnames(ctx, d, len(result.Jobs))
 	for _, qj := range result.Jobs {
-		items = append(items, summary(qj))
+		item := summary(qj)
+		item.TargetHost = names[item.Target]
+		items = append(items, item)
 	}
 
 	return ListJobsResponse{
@@ -87,6 +90,7 @@ func Get(
 	}
 
 	out := summary(qj)
+	out.TargetHost = hostnames(ctx, d, 1)[out.Target]
 	for _, hostname := range slices.Sorted(maps.Keys(qj.Responses)) {
 		r := qj.Responses[hostname]
 		out.Responses = append(out.Responses, Response{
@@ -124,6 +128,21 @@ func Get(
 	}
 
 	return out, nil
+}
+
+// hostnames is the hostname of each machine ID that osapi knows, read when n,
+// the count of the items to name, is more than 0. It is empty when d names
+// none.
+func hostnames(
+	ctx context.Context,
+	d Deps,
+	n int,
+) map[string]string {
+	if d.Hostnames == nil || n == 0 {
+		return nil
+	}
+
+	return d.Hostnames(ctx)
 }
 
 // deadLettered reports whether a dead letter carries the job j. It reads each
@@ -357,6 +376,7 @@ func DeadLetters(
 		return DeadLetterList{}, endpoint.Internal("failed to list the dead letters", err)
 	}
 	out := DeadLetterList{TotalItems: total, Items: []DeadLetter{}}
+	names := hostnames(ctx, d, len(dls))
 	for _, dl := range dls {
 		item := DeadLetter{
 			Seq: dl.Seq, Time: dl.Time, JobID: dl.JobID,
@@ -366,6 +386,7 @@ func DeadLetters(
 			if qj, err := d.Jobs.GetJobStatus(ctx, dl.JobID); err == nil {
 				s := summary(qj)
 				item.Operation, item.Target, item.Error = s.Operation, s.Target, s.Error
+				item.TargetHost = names[item.Target]
 			}
 		}
 		if scoped && (item.Target == "" || !authtoken.Sees(ctx, item.Target)) {

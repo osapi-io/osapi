@@ -229,6 +229,7 @@ A `string`, one of `submitted`, `acknowledged`, `started`, `pending`,
 | `Operation`  | `DeadLetterOperation` | What the job asked for, with each secret masked.                                  |
 | `Seq`        | `int`                 | The dead letter's sequence in the dead letter stream.                             |
 | `Target`     | `string`              | The target of the job.                                                            |
+| `TargetHost` | `string`              | The hostname of the target when the target is a machine ID that osapi knows.      |
 | `Time`       | `time.Time`           | When NATS gave up on the delivery.                                                |
 
 ### DeadLetterList
@@ -267,6 +268,7 @@ What the job asked for, with each secret masked.
 | `Result`        | `any`                                | The result data if completed.                                                                                                                                                                                                                                                                                                                  |
 | `Status`        | `JobStatus`                          | The status of a job, which the controller computes from what each agent did. It is submitted, processing, completed, failed, partial_failure, skipped or not_found. partial_failure completed on some agents and failed on others. skipped is a job that each agent skipped. not_found is a read that found no item: an answer, not a failure. |
 | `Target`        | `string`                             | The target the request gave: _any, _all, a hostname, or a label such as group:web.dev. A job stored before targets were kept has the host that answered.                                                                                                                                                                                       |
+| `TargetHost`    | `string`                             | The hostname of the target when the target is a machine ID that osapi knows.                                                                                                                                                                                                                                                                   |
 | `Timeline`      | `[]JobDetailResponseTimelineItem`    | Chronological sequence of job lifecycle events.                                                                                                                                                                                                                                                                                                |
 | `UpdatedAt`     | `string`                             | Last update timestamp.                                                                                                                                                                                                                                                                                                                         |
 
