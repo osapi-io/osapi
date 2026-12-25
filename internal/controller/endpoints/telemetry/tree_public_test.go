@@ -300,6 +300,12 @@ func (s *TracePublicTestSuite) TestJobReadDetail() {
 			want:  "reconcilers=9",
 		},
 		{
+			name:  "when reconciler.results counts the results it says so",
+			span:  "reconciler.results",
+			attrs: map[string]string{"osapi.reconciler.results": "4"},
+			want:  "results=4",
+		},
+		{
 			name:  "when loop.list counts the loops it says so",
 			span:  "loop.list",
 			attrs: map[string]string{"osapi.loop.count": "12"},

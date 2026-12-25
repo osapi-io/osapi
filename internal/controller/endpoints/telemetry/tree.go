@@ -269,6 +269,7 @@ var opCounts = []struct{ attr, key string }{
 	{"osapi.event.count", "events"},
 	{"osapi.trace.spans", "spans"},
 	{"osapi.reconciler.count", "reconcilers"},
+	{"osapi.reconciler.results", "results"},
 	{"osapi.loop.count", "loops"},
 	{"osapi.component.count", "components"},
 	{"osapi.response.items", "items"},

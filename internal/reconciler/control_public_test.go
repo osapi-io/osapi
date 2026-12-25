@@ -514,8 +514,9 @@ func (s *ControlPublicTestSuite) TestResults() {
 				s.Equal("boom", got[0].Error)
 				s.Equal("web", got[1].Name)
 				s.Equal(reconciler.OutcomeDone, got[1].Outcome)
-				sp, _ := s.span("reconciler.results")
+				sp, attrs := s.span("reconciler.results")
 				s.Require().NotNil(sp)
+				s.Equal("2", attrs["osapi.reconciler.results"])
 			},
 		},
 		{
