@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useDrain } from "@/hooks/use-drain";
-import { AgentState, type TimelineEvent } from "@/sdk/gen/schemas";
+import { AgentState } from "@/sdk/gen/schemas";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,9 +18,10 @@ import { MetricValue } from "@/components/ui/metric-value";
 import { KVList } from "@/components/ui/kv-list";
 import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
-import { AgentTimeline } from "@/components/domain/agent-timeline";
+import { Timeline } from "@/components/domain/timeline";
 import { useAuth } from "@/hooks/use-auth";
 import { usePending } from "@/hooks/use-pending";
+import { useTimeline } from "@/hooks/use-timeline";
 import { formatAgeSince, shortVersion } from "@/lib/format";
 import { Monitor, Clock, Cpu, Pause, Play, Loader2 } from "lucide-react";
 import type {
@@ -30,8 +31,6 @@ import type {
   PKITLSSection,
 } from "@/sdk/gen/schemas";
 import { useStatus } from "@/hooks/use-status";
-import { getAgentDetails } from "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
-import { unwrap } from "@/hooks/use-polling";
 
 interface AgentCardProps {
   agent: AgentInfo;
@@ -53,35 +52,25 @@ function NotReported() {
 }
 
 /**
- * Timeline is the timeline of the agent behind a disclosure. Only agent get
- * carries it, so it reads it when a person opens it.
+ * AgentTimeline is the timeline of the agent behind a disclosure, from GET
+ * /api/timeline as on the page of the agent. It reads it while it is open.
  */
-function Timeline({ hostname }: { hostname: string }) {
-  const [events, setEvents] = useState<TimelineEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const onToggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
-    if (!e.currentTarget.open) return;
-    setError(null);
-    getAgentDetails(hostname)
-      .then(
-        (res) =>
-          unwrap<AgentInfo>(res, "Failed to fetch the timeline").timeline ?? [],
-      )
-      .then(setEvents)
-      .catch((err: Error) => setError(err.message));
-  };
+function AgentTimeline({ hostname }: { hostname: string }) {
+  const [open, setOpen] = useState(false);
+  const timeline = useTimeline({ agent: hostname }, open);
   return (
-    <details className="mt-2 min-w-0 text-small" onToggle={onToggle}>
+    <details
+      className="mt-2 min-w-0 text-small"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary className="cursor-pointer text-text-muted hover:text-text">
         Timeline
       </summary>
-      <div className="mt-1.5">
-        {error && <p className="text-status-error">{error}</p>}
-        {!error && events === null && (
-          <p className="text-text-muted">Loading</p>
-        )}
-        {events && <AgentTimeline events={events} />}
-      </div>
+      {open && (
+        <div className="mt-1.5">
+          <Timeline items={timeline.items} error={timeline.error} />
+        </div>
+      )}
     </details>
   );
 }
@@ -301,7 +290,7 @@ export function AgentCard({
           </details>
         )}
 
-        {!isPending && <Timeline hostname={agent.hostname} />}
+        {!isPending && <AgentTimeline hostname={agent.hostname} />}
 
         <div className="mt-auto pt-2">
           {/* Drain / Undrain: hidden when pending */}
