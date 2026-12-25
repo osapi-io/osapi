@@ -34,19 +34,26 @@ default:
 
 # Fetch shared justfiles from osapi-justfiles
 #
-# It fetches the commit that main is at, not refs/heads/main: the raw URL of a
-# branch is cached for five minutes, so a run just after a merge got the old
-# modules and said nothing (osapi-io/osapi-justfiles#108). git ls-remote asks
-# the server and has no cache, and the URL of a commit never changes. The
-# commit goes to .just/remote/VERSION, so a build records what it used.
+# It clones the latest commit of main from github.com. The raw URL of a branch
+# is cached for five minutes, so a run just after a merge got the old modules
+# and said nothing (osapi-io/osapi-justfiles#108). raw.githubusercontent.com
+# also answered 503 for more than a minute on 25 December 2026. A clone has
+# neither problem. The commit goes to .just/remote/VERSION, so a build records
+# what it used.
 fetch:
     #!/usr/bin/env bash
     set -euo pipefail
-    sha=$(git ls-remote https://github.com/osapi-io/osapi-justfiles refs/heads/main | cut -f1)
-    base="https://raw.githubusercontent.com/osapi-io/osapi-justfiles/$sha"
+    src=$(mktemp -d)
+    trap 'rm -rf "$src"' EXIT
+    for try in 1 2 3; do
+        git clone -q --depth 1 https://github.com/osapi-io/osapi-justfiles "$src" && break
+        [ "$try" = 3 ] && exit 1
+        sleep 10
+    done
+    sha=$(git -C "$src" rev-parse HEAD)
     mkdir -p .just/remote
     for module in go docusaurus md just react; do
-        curl -sSfL --retry 3 --retry-all-errors "$base/$module/$module.just" -o ".just/remote/$module.just"
+        cp "$src/$module/$module.just" .just/remote/
     done
     echo "$sha" > .just/remote/VERSION
     echo "osapi-justfiles $sha"
