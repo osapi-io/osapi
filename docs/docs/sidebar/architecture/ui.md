@@ -198,9 +198,13 @@ The Dashboard tells whether something is wrong, and where:
   is first. Each row opens its page. The row of the agents shows the ready
   agents of the admitted machines, such as `5/6 Ready`. A machine that stopped
   reporting stays in the admitted count of `GET /api/health/status`.
-- **Needs attention** has one line for each problem, the worst first: a
-  reconciler with an error or a pause, a part of the controller or NATS that
-  failed, a certificate that expires soon, and an agent that is not ready.
+- **Needs attention** has the `attention` lines of `GET /api/health/status`, the
+  worst first: a check of the controller that is not ok, a component that is not
+  Ready or has a condition, a part of a component that is not ok, and a
+  certificate that expires in 30 days or less. Each line opens the page of its
+  thing. The color of a Health row is the color of the worst line of its things,
+  and the Controller and NATS rows show the `parts` of the component, such as
+  `2/3 parts`.
 - the health of the controller and the NATS server, with hostnames and resource
   use. The controller card and each agent card have a NATS line: the name and
   the address of the NATS server that the process is on. Its tooltip has the
