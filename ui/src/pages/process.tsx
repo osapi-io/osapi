@@ -25,12 +25,15 @@ import { TextLink } from "@/components/ui/text-link";
 import { Time } from "@/components/ui/time";
 import { formatBytes, formatUptime, shortVersion } from "@/lib/format";
 import { controllerRows, subRows } from "@/lib/registry";
+import { componentItem } from "@/lib/timeline";
 import type {
   AuditEntry,
+  ComponentTimeline,
   PKINATSCertRotation,
   PKINATSCertRotationAgent,
 } from "@/sdk/gen/schemas";
 import { ComponentType } from "@/sdk/gen/schemas";
+import { getHealthTimeline } from "@/sdk/gen/health-check-api-health/health-check-api-health";
 
 // What each process reads from the audit log: the paths of the writes of
 // people, the actions of osapi, and the targets of those actions.
@@ -66,7 +69,12 @@ const kinds = {
 /**
  * ProcessPage is the controller at /controller/<host>, or a NATS server at
  * /nats/<host>: the card of the Dashboard in full as Overview, then
- * Timeline, from the audit log, and Raw, the entry of the registry.
+ * Timeline, and Raw, the entry of the registry. Timeline has two lists:
+ * the events that the process wrote, from GET /api/health/timeline, and
+ * its keys and certificates, from the audit log.
+ *
+ * shortcut: the first page of the events only, 100 events; read the pages
+ * after it by next when a process has more.
  */
 export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
   const { host = "" } = useParams();
@@ -80,6 +88,15 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
     [...k.audit],
     true,
     (e: AuditEntry) => e.actor === "user" || k.target(e.target ?? ""),
+  );
+  const events = usePolling(
+    async () =>
+      unwrap<ComponentTimeline>(
+        await getHealthTimeline({ component: ComponentType[kind], host }),
+        "Failed to read the timeline",
+      ),
+    [kind, host],
+    { enabled: canCall("GetHealthTimeline") },
   );
 
   if (!canCall("GetHealthStatus")) {
@@ -207,23 +224,38 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                   </div>
                 ),
               },
-              ...(canCall("GetAuditLogs")
+              ...(canCall("GetHealthTimeline") || canCall("GetAuditLogs")
                 ? [
                     {
                       id: "timeline",
                       label: "Timeline",
                       content: (
-                        // shortcut: no timeline of the controller or of
-                        // NATS (started, stopped, config applied, lease,
-                        // health of a component) is on this base; round 13
-                        // builds it. Pass its events as items here when its
-                        // API lands, and show the tab to each role.
-                        <Timeline
-                          items={history.items}
-                          error={history.error}
-                          caption={k.caption}
-                          empty="No events yet"
-                        />
+                        <div className="space-y-6">
+                          {canCall("GetHealthTimeline") && (
+                            <section>
+                              <SectionLabel>Events</SectionLabel>
+                              <Timeline
+                                items={(events.data?.items ?? []).map(
+                                  componentItem,
+                                )}
+                                error={events.error}
+                                caption={`The events that the ${k.parent} process wrote: starts, stops, changes of health, leases and certificate rotations`}
+                                empty="No events yet"
+                              />
+                            </section>
+                          )}
+                          {canCall("GetAuditLogs") && (
+                            <section>
+                              <SectionLabel>Changes</SectionLabel>
+                              <Timeline
+                                items={history.items}
+                                error={history.error}
+                                caption={k.caption}
+                                empty="No changes yet"
+                              />
+                            </section>
+                          )}
+                        </div>
                       ),
                     },
                   ]

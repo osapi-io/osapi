@@ -265,12 +265,14 @@ tooltip.
   It also has the rotation, from `GET /api/pki/key` for the controller and
   `GET /api/pki/nats` for NATS: the current and the next fingerprint, the times,
   and each agent that the switch waits for, with whether it has the next one.
-- **Timeline** has the events of the process from the audit log, for a role with
+- **Timeline** has two lists. Events has the events that the process wrote, from
+  `GET /api/health/timeline` for the process and its host, for a role with
+  `health:read`: a start, a stop, a change of health, a lease and a rotation of
+  a certificate. Changes has the writes of the audit log, for a role with
   `audit:read`. For the controller, it has the certificates and the keys that
   osapi made or rotated, and the key rotations of people (`POST /api/pki/key`).
   For NATS, it has the certificates that osapi made, switched or rotated, and
-  the rotations of people (`POST /api/pki/nats`). The events of the process
-  itself, such as a start or a stop, are not in it yet.
+  the rotations of people (`POST /api/pki/nats`).
 - **Raw** shows the entry of the registry that the API returned.
 
 ### Behaviors (`/behaviors`)

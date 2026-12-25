@@ -3,6 +3,7 @@ import { enumLabel } from "@/lib/format";
 import {
   EventKind,
   type AuditEntry,
+  type ComponentEvent,
   type Event,
   type TimelineActor,
 } from "@/sdk/gen/schemas";
@@ -61,6 +62,21 @@ export function timelineItem(ev: Event): TimelineItem {
     status: only ? undefined : ev.reason,
     link: ev.kind === EventKind.audit ? auditLink(ev.object) : undefined,
     note: ev.host ? `on ${ev.host}` : undefined,
+    details: ev,
+  };
+}
+
+/**
+ * componentItem is an event of the timeline of a controller or a NATS
+ * server as an event of a timeline, as osapi client health timeline list
+ * prints it: the event in words, and its message.
+ */
+export function componentItem(ev: ComponentEvent): TimelineItem {
+  return {
+    id: `${ev.time} ${ev.event}`,
+    at: ev.time,
+    what: enumLabel(ev.event),
+    note: ev.message,
     details: ev,
   };
 }
