@@ -13,7 +13,7 @@ details.
 
 | Method                                          | Returns                          | Permission    | Description                      |
 | ----------------------------------------------- | -------------------------------- | ------------- | -------------------------------- |
-| [`List(ctx)`](#list)                            | `*Response[ListAgentsResponse]`  | `agent:read`  | List active agents.              |
+| [`List(ctx, params)`](#list)                    | `*Response[ListAgentsResponse]`  | `agent:read`  | List active agents.              |
 | [`Getconfig(ctx, hostname)`](#getconfig)        | `*Response[AgentConfigResponse]` | `agent:read`  | Read the config of an agent.     |
 | [`Setconfig(ctx, hostname, input)`](#setconfig) | `*Response[AgentConfigResponse]` | `agent:write` | Set the config of an agent.      |
 | [`Facts(ctx)`](#facts)                          | `*Response[FactKeysResponse]`    | `agent:read`  | List the fact keys.              |
@@ -27,12 +27,14 @@ details.
 ```go
 func (s *AgentService) List(
 	ctx context.Context,
+	params AgentListParams,
 ) (*Response[ListAgentsResponse], error)
 ```
 
 List active agents.
 
-Discover all active agents in the fleet.
+Discover all active agents in the fleet. target lists only the agents that a job
+to the target reaches.
 
 It sends `GET /api/agent`, and needs the permission `agent:read`.
 
@@ -41,7 +43,13 @@ The examples of the method's definition:
 List active agents, `go run agent.go list`:
 
 ```go
-resp, err := c.Agent.List(ctx)
+resp, err := c.Agent.List(ctx, client.AgentListParams{})
+```
+
+List active agents, with --target group:web, `go run agent.go list-2`:
+
+```go
+resp, err := c.Agent.List(ctx, client.AgentListParams{Target: "group:web"})
 ```
 
 ### Getconfig

@@ -30,6 +30,7 @@ var examples = []struct {
 	run  func(ctx context.Context, c *client.Client) error
 }{
 	{"list", "List active agents", runList},
+	{"list-2", "List active agents, with --target group:web", runList2},
 	{"getconfig", "Read the config of an agent", runGetconfig},
 	{"setconfig", "Set the config of an agent", runSetconfig},
 	{"facts", "List the fact keys", runFacts},
@@ -43,7 +44,20 @@ func runList(
 	ctx context.Context,
 	c *client.Client,
 ) error {
-	resp, err := c.Agent.List(ctx)
+	resp, err := c.Agent.List(ctx, client.AgentListParams{})
+	if err != nil {
+		return err
+	}
+
+	return show(resp.Data)
+}
+
+// runList2 runs the example list-2: list active agents, with --target group:web.
+func runList2(
+	ctx context.Context,
+	c *client.Client,
+) error {
+	resp, err := c.Agent.List(ctx, client.AgentListParams{Target: "group:web"})
 	if err != nil {
 		return err
 	}

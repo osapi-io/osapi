@@ -55,7 +55,7 @@ func Services() []ServiceSpec {
 		Doc:  "Operations related to agent discovery and details.",
 		Methods: []MethodSpec{{
 			Doc:        "List active agents",
-			Examples:   1,
+			Examples:   2,
 			HTTP:       "GET /api/agent",
 			Name:       "List",
 			Permission: "agent:read",

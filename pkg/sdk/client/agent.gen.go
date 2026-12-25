@@ -16,15 +16,33 @@ type AgentService struct {
 	client *Client
 }
 
+// AgentListParams are the parameters of AgentService.List that a request can
+// leave out.
+type AgentListParams struct {
+	// Target is the target of the query: only the agents that a job to this target
+	// reaches, by the rule of the job routing: _all or _any, each agent that takes
+	// jobs; a label such as group:web, each agent whose value is web or starts
+	// with web., such as web.dev; or a hostname or a machine ID. A drained or a
+	// cordoned agent counts: it gets the job after its undrain. The zero value
+	// leaves it out.
+	Target string
+}
+
 // List is the operation GetAgents: list active agents.
 //
-// Discover all active agents in the fleet.
+// Discover all active agents in the fleet. target lists only the agents that a
+// job to the target reaches.
 //
 // It sends GET /api/agent, and needs the permission agent:read.
 func (s *AgentService) List(
 	ctx context.Context,
+	params AgentListParams,
 ) (*Response[ListAgentsResponse], error) {
-	return send[ListAgentsResponse](ctx, s.client, http.MethodGet, "/api/agent", nil, nil)
+	q := url.Values{}
+	if params.Target != "" {
+		q.Set("target", params.Target)
+	}
+	return send[ListAgentsResponse](ctx, s.client, http.MethodGet, "/api/agent", q, nil)
 }
 
 // Getconfig is the operation GetAgentConfig: read the config of an agent.
