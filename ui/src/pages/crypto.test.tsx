@@ -240,8 +240,11 @@ describe("Crypto", () => {
       expect(screen.getByRole("heading", { name: title })).toBeTruthy();
     expect(screen.getByText(/NATS runs inside/)).toBeTruthy();
     expect(screen.queryByText(/certified|validated/i)).toBeNull();
+    // The module of each process, from the API, not a copy in the page.
     expect(
-      screen.getByText(/The osapi build links the module v1\.26\.0/),
+      screen.getByText(
+        /The processes link the Go Cryptographic Module v1\.26\.0, and the toolchain's, not frozen\./,
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(/osapi-fips/)).toBeNull();
   });
