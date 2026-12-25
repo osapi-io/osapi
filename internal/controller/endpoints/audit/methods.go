@@ -271,6 +271,7 @@ func toEntry(
 		OperationID:    e.OperationID,
 		SourceIP:       e.SourceIP,
 		ResponseCode:   e.ResponseCode,
+		Result:         e.Result(),
 		DurationMs:     e.DurationMs,
 		TraceID:        e.TraceID,
 		JobID:          e.JobID,

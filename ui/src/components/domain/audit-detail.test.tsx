@@ -11,6 +11,7 @@ const entry = (e: Partial<AuditEntry>): AuditEntry => ({
   path: "",
   what: "",
   response_code: 200,
+  result: "ok",
   duration_ms: 0,
   roles: [],
   source_ip: "192.0.2.1",

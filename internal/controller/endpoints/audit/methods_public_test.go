@@ -148,6 +148,7 @@ func (s *MethodsPublicTestSuite) TestList() {
 					OperationID:    "PostNodeCommandExec",
 					SourceIP:       "192.0.2.100",
 					ResponseCode:   202,
+					Result:         "ok",
 					DurationMs:     42,
 					TraceID:        "4bf92f3577b34da6a3ce929d0e0e4736",
 					JobID:          "7c9e6679-7425-40de-944b-e07fc1f90ae7",
@@ -532,6 +533,19 @@ func (s *MethodsPublicTestSuite) TestGet() {
 				s.Equal("7c9e6679-7425-40de-944b-e07fc1f90ae7", got.Entry.JobID)
 				s.Equal([]string{"web-01: managedfile update (failed)"}, got.Entry.Chain)
 				s.Equal("user", got.Entry.Actor)
+				s.Equal("ok", got.Entry.Result)
+			},
+		},
+		{
+			name: "when the request was refused, the entry has the result refused",
+			setup: func() {
+				s.store.EXPECT().Get(gomock.Any(), entryID).Return(&auditstore.Entry{
+					ID: entryID, User: "ops@example.com", Method: "GET", ResponseCode: 403,
+				}, nil)
+			},
+			validateFunc: func(got audit.EntryResponse, err error) {
+				s.Require().NoError(err)
+				s.Equal("refused", got.Entry.Result)
 			},
 		},
 		{

@@ -251,6 +251,7 @@ schema AuditEntry.operation_id = string
 schema AuditEntry.path! = string
 schema AuditEntry.request_summary = string
 schema AuditEntry.response_code! = integer
+schema AuditEntry.result! = string
 schema AuditEntry.roles! = [string]
 schema AuditEntry.source_ip! = string
 schema AuditEntry.steps = [{hostname!:string,steps!:[Step]}]

@@ -34,6 +34,7 @@ $ osapi client audit get --id 550e8400-e29b-41d4-a716-446655440000
   [38;2;10;143;176mMethod:[0m     PUT
   [38;2;10;143;176mPath:[0m       /api/node/web-01/sysctl/net.ipv4.ip_forward
   [38;2;10;143;176mStatus:[0m     200
+  [38;2;10;143;176mResult:[0m     [38;2;103;234;147mok[0m
   [38;2;10;143;176mDuration:[0m   184ms
   [38;2;10;143;176mSource IP:[0m  192.0.2.5
   [38;2;10;143;176mOperation:[0m  UpdateSysctl
@@ -58,6 +59,7 @@ With `--json`, the API's response:
     "method": "PUT",
     "path": "/api/node/web-01/sysctl/net.ipv4.ip_forward",
     "response_code": 200,
+    "result": "ok",
     "duration_ms": 184,
     "source_ip": "192.0.2.5",
     "operation_id": "UpdateSysctl",
