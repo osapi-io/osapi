@@ -31,7 +31,7 @@ import (
 )
 
 // Deps is what the timeline group's handlers use: the four records that a
-// list reads.
+// list reads, and the hostnames of the machine IDs.
 type Deps struct {
 	// Store reads the audit log. Nil when nats.audit.stream is not set: the
 	// list then has no audit event.
@@ -41,6 +41,9 @@ type Deps struct {
 	// Reconcilers reads the results of the reconcilers. Nil on a controller
 	// that runs no reconcilers: the list then has no reconciler event.
 	Reconcilers Reconcilers
+	// Hostnames is the hostname of each machine ID that the agents and the
+	// admission records know. Nil names none.
+	Hostnames func(ctx context.Context) map[string]string
 }
 
 // Store reads the entries of the audit log, newest first.

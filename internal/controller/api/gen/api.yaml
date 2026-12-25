@@ -16873,13 +16873,13 @@ components:
         actor:
           $ref: '#/components/schemas/EventActor'
         host:
-          description: The hostname of an agent event, the target of a job or the agent that wrote its event, or the host that ran a reconciler. None for an audit entry.
+          description: The hostname of an agent event, the target of a job or the agent that wrote its event, or the host that ran a reconciler. A machine ID that osapi knows is its hostname. None for an audit entry.
           example: web-01
           type: string
         kind:
           $ref: '#/components/schemas/EventKind'
         message:
-          description: 'What happened: the message of an agent event or of a job event, the operation and the error of a failed job, the key and the error of a reconciler, or the words of an audit entry and its target.'
+          description: 'What happened: the message of an agent event or of a job event, the operation and the error of a failed job, the key and the error of a reconciler, with the hostname in place of the machine ID at the end of the key, or the words of an audit entry and its target.'
           type: string
         object:
           description: 'What the event is about: the machine ID of an agent, the ID of a job, the name of a reconciler, or the ID of an audit entry.'

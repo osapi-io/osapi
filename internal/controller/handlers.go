@@ -310,12 +310,12 @@ func secretDeps(
 }
 
 // timelineDeps is what the timeline group uses: the audit log, the job
-// client and the reconciler manager. A controller with no manager gives no
-// Reconcilers, not an interface that holds a nil pointer.
+// client, the reconciler manager and the hostnames. A controller with no
+// manager gives no Reconcilers, not an interface that holds a nil pointer.
 func timelineDeps(
 	d handlerDeps,
 ) timeline.Deps {
-	deps := timeline.Deps{Store: d.auditStore, Jobs: d.jobs}
+	deps := timeline.Deps{Store: d.auditStore, Jobs: d.jobs, Hostnames: hostnames(d)}
 	if d.reconcilers != nil {
 		deps.Reconcilers = d.reconcilers
 	}
