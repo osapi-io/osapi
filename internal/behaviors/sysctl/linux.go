@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/avfs/avfs"
@@ -38,6 +39,12 @@ import (
 	"github.com/osapi-io/osapi/internal/pattern"
 	"github.com/osapi-io/osapi/internal/rescue"
 )
+
+// holding keeps the check of a pending change on a conf file and the write
+// or the delete that follows it together. Jobs can run at once: two that
+// each find no pending change would each make one pending on the same file,
+// and the rescue of the second would put back the change of the first.
+var holding sync.Mutex
 
 // DefaultDir is where osapi writes its kernel parameter files unless
 // behaviors.sysctl.dir says otherwise.
@@ -185,6 +192,8 @@ func (d *Linux) deploy(
 	entry Entry,
 	opName string,
 ) (*CreateResult, error) {
+	holding.Lock()
+	defer holding.Unlock()
 	confPath := d.confPath(entry.Key)
 	content := d.before(confPath, entry.Key) + entry.Key + " = " + entry.Value + "\n"
 	held, err := d.held(ctx, confPath, content)
@@ -194,6 +203,12 @@ func (d *Linux) deploy(
 	if held {
 		return &CreateResult{Key: entry.Key}, nil
 	}
+	if j := rescue.FromContext(ctx); j != nil && !networkSafe(entry.Key) {
+		cur, readErr := d.fs.ReadFile(confPath)
+		if readErr != nil || string(cur) != content || d.differs(entry) {
+			return d.deployPending(ctx, j, entry, confPath, content, readErr == nil, opName)
+		}
+	}
 
 	// The file on disk, not the record, decides whether anything changes, so
 	// a drop-in edited by hand is rewritten rather than reported unchanged.
@@ -202,14 +217,7 @@ func (d *Linux) deploy(
 		managedfile.Behavior,
 		managedfile.Update,
 		d.files,
-		managedfile.UpdateInput{
-			Path:    confPath,
-			Content: content,
-			Metadata: map[string]string{
-				"key":   entry.Key,
-				"value": entry.Value,
-			},
-		},
+		confInput(confPath, entry, content),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("sysctl %s: %w", opName, err)
@@ -254,6 +262,70 @@ func (d *Linux) deploy(
 	}, nil
 }
 
+// deployPending writes a network parameter that can cut the host off from
+// osapi as a pending change, as netconfig writes a netplan file: it keeps a
+// snapshot and starts the rescue unit, which keeps the value of the kernel,
+// then writes the file and sets the value. The controller confirms the
+// change, or the rescue puts back the file and the value. A write or an
+// apply that fails rolls the change back at once.
+func (d *Linux) deployPending(
+	ctx context.Context,
+	j *rescue.Job,
+	entry Entry,
+	confPath string,
+	content string,
+	existed bool,
+	opName string,
+) (*CreateResult, error) {
+	if err := j.Begin(ctx, Name, opName+" "+confPath,
+		[]rescue.File{{Path: confPath, Existed: existed}}); err != nil {
+		return nil, fmt.Errorf("sysctl %s: make the change pending: %w", opName, err)
+	}
+	if _, err := behavior.Call(ctx, managedfile.Behavior, managedfile.Update, d.files,
+		confInput(confPath, entry, content)); err != nil {
+		return nil, abort(ctx, j, fmt.Errorf("sysctl %s: %w", opName, err))
+	}
+	if _, err := host.Escalate[struct{}](ctx, d.h, Name, "apply",
+		ApplyInput{Key: entry.Key, Value: entry.Value}); err != nil {
+		return nil, abort(ctx, j, fmt.Errorf("sysctl %s: apply %s: %w", opName, confPath, err))
+	}
+	d.logger.Info(
+		"sysctl entry pending",
+		slog.String("key", entry.Key),
+		slog.String("path", confPath),
+		slog.Time("rescue_at", j.RescueAt()),
+	)
+
+	return &CreateResult{Key: entry.Key, Changed: true}, nil
+}
+
+// confInput is the write of the conf file of entry, with its content.
+func confInput(
+	confPath string,
+	entry Entry,
+	content string,
+) managedfile.UpdateInput {
+	return managedfile.UpdateInput{
+		Path:     confPath,
+		Content:  content,
+		Metadata: map[string]string{"key": entry.Key, "value": entry.Value},
+	}
+}
+
+// abort rolls the pending change of j back after err, and says so in the
+// error.
+func abort(
+	ctx context.Context,
+	j *rescue.Job,
+	err error,
+) error {
+	if abortErr := j.Abort(ctx, err.Error()); abortErr != nil {
+		return fmt.Errorf("%w, and the roll back failed: %w", err, abortErr)
+	}
+
+	return fmt.Errorf("%w, so the change was rolled back", err)
+}
+
 // Delete removes a managed sysctl conf file and reloads defaults.
 func (d *Linux) Delete(
 	ctx context.Context,
@@ -267,6 +339,8 @@ func (d *Linux) Delete(
 		return nil, fmt.Errorf("sysctl delete: %w", err)
 	}
 
+	holding.Lock()
+	defer holding.Unlock()
 	confPath := d.confPath(key)
 	if _, err := d.held(ctx, confPath, ""); err != nil {
 		return nil, fmt.Errorf("sysctl delete: %w", err)

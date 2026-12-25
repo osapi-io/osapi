@@ -49,9 +49,11 @@ var keyRE = pattern.New(rescue.SysctlKey)
 // osapi, as path.Match patterns: a usual value of each changes the
 // addresses or the routes of the host, the hop limit of its packets, or
 // which packets and neighbors it answers
-// (Documentation/networking/ip-sysctl.rst). A tuning key, such as
-// net.core.*, net.ipv4.tcp_* or net.ipv4.ip_nonlocal_bind, is not one.
-// net.ipv4.ip_forward is not one either: a host of containers sets it.
+// (Documentation/networking/ip-sysctl.rst). A create or an update of one
+// is a pending change, which the rescue undoes when the controller does
+// not confirm it. A tuning key, such as net.core.*, net.ipv4.tcp_* or
+// net.ipv4.ip_nonlocal_bind, is not one. net.ipv4.ip_forward is not one
+// either: a host of containers sets it.
 var network = []string{
 	"net.ipv[46].conf.*.forwarding",
 	"net.ipv[46].conf.*.accept_redirects",
@@ -68,7 +70,8 @@ var network = []string{
 }
 
 // networkSafe reports whether no pattern of network matches key. A pattern
-// that does not parse matches each key, as in checkRefused.
+// that does not parse matches each key, as in checkRefused, so the write is
+// pending.
 func networkSafe(
 	key string,
 ) bool {
@@ -120,19 +123,6 @@ var Behavior = behavior.Register(behavior.Define(
 				"root, or that weakens a defense of the host: " + strings.Join(refused, ", ") + ".")
 		},
 		"is a kernel parameter that osapi refuses to set"),
-	// sysctl_network keeps osapi in contact with the host, unless the
-	// caller sets allow_disruptive. delete does not use it: it puts back the
-	// value from before osapi set the key.
-	behavior.Validator("sysctl_network", networkSafe,
-		func(t rule.Target) {
-			t.Describe("Without allow_disruptive, osapi does not set a network parameter that " +
-				"can cut the host off from osapi: " + strings.Join(network, ", ") + ".")
-		},
-		"is a network parameter that can cut the host off from osapi: a usual value changes "+
-			"the addresses or the routes of the host, the hop limit of its packets, or the packets "+
-			"and the neighbors that it answers. Set allow_disruptive (--allow-disruptive) to set "+
-			"it, or set it on the host by hand with a timer that puts the old value back "+
-			"(Sysctl management, Network parameters)"),
 	behavior.Read("list", List).Match("key").
 		Describe("List the kernel's parameters and which osapi manages").
 		Explain("Lists every parameter the kernel shows under /proc/sys, with its current "+
@@ -182,8 +172,10 @@ var Behavior = behavior.Register(behavior.Define(
 			"and sets it with sysctl -w. Root does both, in the privileged steps of sysctl, "+
 			"which refuse the parameters that make the kernel run a program as root, such as "+
 			"kernel.core_pattern. To set a kernel parameter is root equivalent. "+
-			"The API refuses a network parameter that can cut the host off from osapi, "+
-			"such as net.ipv6.conf.all.forwarding, unless allow_disruptive is set. "+
+			"A network parameter that can cut the host off from osapi, such as "+
+			"net.ipv6.conf.all.forwarding, is a pending change: when the controller does not "+
+			"confirm it in time, the rescue puts back the file and the value of the kernel. "+
+			"These keys are pending: "+strings.Join(network, ", ")+". "+
 			"The file keeps the value that the kernel had before osapi first set the parameter, "+
 			"on a # Before: line. A delete puts that value back. "+
 			"It fails when sysctl -w fails, because the value is not set. "+
@@ -197,8 +189,8 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.ip_forward=1"),
 			behavior.Reads(GetInput{Key: "net.ipv4.ip_forward"}, Entry{Key: "net.ipv4.ip_forward", Value: "1", Managed: true}),
 		).
-		Example("A network parameter that can cut the host off, with allow_disruptive",
-			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1", AllowDisruptive: true},
+		Example("A network parameter that can cut the host off",
+			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1"},
 			MutationResult{Key: "net.ipv6.conf.all.forwarding", Changed: true},
 			behavior.Wrote(conf("net.ipv6.conf.all.forwarding"), "net.ipv6.conf.all.forwarding = 1\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv6.conf.all.forwarding=1"),
@@ -218,8 +210,6 @@ var Behavior = behavior.Register(behavior.Define(
 		Fails("A parameter that makes the kernel run a program as root",
 			CreateInput{Key: coreDumpPattern, Value: "core"},
 			"sysctl_settable").
-		Fails("A network parameter that can cut the host off",
-			CreateInput{Key: "net.ipv6.conf.all.forwarding", Value: "1"}, "sysctl_network").
 		Fails("A key over 128 characters",
 			CreateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A value that sysctl does not set, such as a path",
@@ -247,10 +237,10 @@ var Behavior = behavior.Register(behavior.Define(
 			behavior.Ran("sysctl", "-e", "-w", "vm.swappiness=10"),
 			behavior.Reads(GetInput{Key: "vm.swappiness"}, Entry{Key: "vm.swappiness", Value: "10", Managed: true}),
 		).
-		Example("A network parameter that can cut the host off, with allow_disruptive",
-			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "2", AllowDisruptive: true},
+		Example("A network parameter that can cut the host off",
+			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "2"},
 			MutationResult{Key: "net.ipv4.conf.all.rp_filter", Changed: true},
-			behavior.After(CreateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1", AllowDisruptive: true}),
+			behavior.After(CreateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1"}),
 			behavior.Wrote(conf("net.ipv4.conf.all.rp_filter"), "net.ipv4.conf.all.rp_filter = 2\n"),
 			behavior.Ran("sysctl", "-e", "-w", "net.ipv4.conf.all.rp_filter=2"),
 			behavior.Reads(GetInput{Key: "net.ipv4.conf.all.rp_filter"},
@@ -266,8 +256,6 @@ var Behavior = behavior.Register(behavior.Define(
 			UpdateInput{Key: strings.Repeat("a", 129), Value: "1"}, "max").
 		Fails("A parameter that makes the kernel run a program as root",
 			UpdateInput{Key: coreDumpPattern, Value: "core"}, "sysctl_settable").
-		Fails("A network parameter that can cut the host off",
-			UpdateInput{Key: "net.ipv4.conf.all.rp_filter", Value: "1"}, "sysctl_network").
 		Fails("A value on two lines",
 			UpdateInput{Key: "vm.swappiness", Value: "10\nkernel.panic = 0"}, "sysctl_value"),
 	behavior.Write("delete", Delete).AdminOnly().Key("key").

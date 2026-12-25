@@ -20,8 +20,8 @@ osapi client node sysctl update --target web-01 --key vm.swappiness --value 10
 # A parameter osapi did not manage
 osapi client node sysctl update --target web-01 --key vm.swappiness --value 10
 
-# A network parameter that can cut the host off, with allow_disruptive
-osapi client node sysctl update --target web-01 --key net.ipv4.conf.all.rp_filter --value 2 --allow-disruptive
+# A network parameter that can cut the host off
+osapi client node sysctl update --target web-01 --key net.ipv4.conf.all.rp_filter --value 2
 ```
 
 ## Result
@@ -110,11 +110,10 @@ With `--json`, the API's response:
 }
 ```
 
-A network parameter that can cut the host off, with allow_disruptive, on one
-host:
+A network parameter that can cut the host off, on one host:
 
 ```ansi
-$ osapi client node sysctl update --target web-01 --key net.ipv4.conf.all.rp_filter --value 2 --allow-disruptive
+$ osapi client node sysctl update --target web-01 --key net.ipv4.conf.all.rp_filter --value 2
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv4.conf.all.rp_filter
@@ -125,7 +124,7 @@ $ osapi client node sysctl update --target web-01 --key net.ipv4.conf.all.rp_fil
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node sysctl update --target _all --key net.ipv4.conf.all.rp_filter --value 2 --allow-disruptive
+$ osapi client node sysctl update --target _all --key net.ipv4.conf.all.rp_filter --value 2
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv4.conf.all.rp_filter
@@ -155,11 +154,11 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                                              | On the host                                                                                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lower swappiness                                                     | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `vm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10`                                         |
-| A parameter osapi did not manage                                     | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `# Before: 60\nvm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10`                           |
-| A network parameter that can cut the host off, with allow_disruptive | writes `/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf`: `net.ipv4.conf.all.rp_filter = 2`; runs `sysctl -e -w net.ipv4.conf.all.rp_filter=2` |
+| Example                                       | On the host                                                                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lower swappiness                              | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `vm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10`                                         |
+| A parameter osapi did not manage              | writes `/etc/sysctl.d/osapi-vm.swappiness.conf`: `# Before: 60\nvm.swappiness = 10`; runs `sysctl -e -w vm.swappiness=10`                           |
+| A network parameter that can cut the host off | writes `/etc/sysctl.d/osapi-net.ipv4.conf.all.rp_filter.conf`: `net.ipv4.conf.all.rp_filter = 2`; runs `sysctl -e -w net.ipv4.conf.all.rp_filter=2` |
 
 The command fails in these cases:
 
@@ -171,7 +170,6 @@ The command fails in these cases:
 | No value                                                | `--key vm.swappiness`                                                                                                                               | value must not be empty |
 | A key over 128 characters                               | `--key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --value 1` | max                     |
 | A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`                                                                                                            | sysctl_settable         |
-| A network parameter that can cut the host off           | `--key net.ipv4.conf.all.rp_filter --value 1`                                                                                                       | sysctl_network          |
 | A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'`                                                                                               | sysctl_value            |
 
 ## Permission
@@ -181,13 +179,12 @@ It needs the `sysctl:write` permission.
 
 ## Flags
 
-| Flag                 | Description                                                                                                                  | Default |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--allow-disruptive` | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding                      |         |
-| `--key`              | Parameter name, such as net.ipv4.ip_forward (required)                                                                       |         |
-| `--no-wait`          | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
-| `-T, --target`       | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
-| `--value`            | Value to set (required)                                                                                                      |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--key`        | Parameter name, such as net.ipv4.ip_forward (required)                                                                       |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--value`      | Value to set (required)                                                                                                      |         |
 
 ## Global flags
 

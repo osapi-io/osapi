@@ -16258,7 +16258,7 @@
           ]
         },
         {
-          "doc": "A network parameter that can cut the host off, with allow_disruptive",
+          "doc": "A network parameter that can cut the host off",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [
@@ -16427,7 +16427,7 @@
           ]
         },
         {
-          "doc": "A network parameter that can cut the host off, with allow_disruptive",
+          "doc": "A network parameter that can cut the host off",
           "response": {
             "job_id": "550e8400-e29b-41d4-a716-446655440000",
             "results": [

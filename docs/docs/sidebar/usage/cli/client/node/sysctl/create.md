@@ -6,14 +6,21 @@ Writes osapi-net.ipv4.ip_forward.conf for net.ipv4.ip_forward to
 behaviors.sysctl.dir, /etc/sysctl.d by default, and sets it with sysctl -w. Root
 does both, in the privileged steps of sysctl, which refuse the parameters that
 make the kernel run a program as root, such as kernel.core_pattern. To set a
-kernel parameter is root equivalent. The API refuses a network parameter that
-can cut the host off from osapi, such as net.ipv6.conf.all.forwarding, unless
-allow_disruptive is set. The file keeps the value that the kernel had before
-osapi first set the parameter, on a # Before: line. A delete puts that value
-back. It fails when sysctl -w fails, because the value is not set. A second run
-with the same value changes nothing and reports changed: false. If the kernel
-has a different value, for example after a failed apply, it applies the value
-again.
+kernel parameter is root equivalent. A network parameter that can cut the host
+off from osapi, such as net.ipv6.conf.all.forwarding, is a pending change: when
+the controller does not confirm it in time, the rescue puts back the file and
+the value of the kernel. These keys are pending:
+net.ipv\[46].conf.\*.forwarding, net.ipv\[46].conf.\*.accept_redirects,
+net.ipv4.conf.\*.secure_redirects, net.ipv4.conf.\*.send_redirects,
+net.ipv4.conf.\*.rp_filter, net.ipv4.conf.\*.arp_\*,
+net.ipv6.conf.\*.disable_ipv6, net.ipv6.conf.\*.accept_ra\*,
+net.ipv6.conf.\*.autoconf, net.ipv6.conf.\*.addr_gen_mode,
+net.ipv6.conf.\*.hop_limit, net.ipv4.ip_default_ttl. The file keeps the value
+that the kernel had before osapi first set the parameter, on a # Before: line. A
+delete puts that value back. It fails when sysctl -w fails, because the value is
+not set. A second run with the same value changes nothing and reports changed:
+false. If the kernel has a different value, for example after a failed apply, it
+applies the value again.
 
 ```bash
 osapi client node sysctl create [flags]
@@ -25,8 +32,8 @@ osapi client node sysctl create [flags]
 # Turn on IP forwarding
 osapi client node sysctl create --target web-01 --key net.ipv4.ip_forward --value 1
 
-# A network parameter that can cut the host off, with allow_disruptive
-osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+# A network parameter that can cut the host off
+osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1
 ```
 
 ## Result
@@ -73,11 +80,10 @@ With `--json`, the API's response:
 }
 ```
 
-A network parameter that can cut the host off, with allow_disruptive, on one
-host:
+A network parameter that can cut the host off, on one host:
 
 ```ansi
-$ osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+$ osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwarding --value 1
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv6.conf.all.forwarding
@@ -88,7 +94,7 @@ $ osapi client node sysctl create --target web-01 --key net.ipv6.conf.all.forwar
 On each host, where one cannot run it:
 
 ```ansi
-$ osapi client node sysctl create --target _all --key net.ipv6.conf.all.forwarding --value 1 --allow-disruptive
+$ osapi client node sysctl create --target _all --key net.ipv6.conf.all.forwarding --value 1
 [1;38;2;0;213;255mResults:[0m
   [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mSTATUS   [0m[38;2;10;143;176mKEY[0m
   [1mweb-01[0m    [38;2;103;234;147mchanged[0m  net.ipv6.conf.all.forwarding
@@ -118,10 +124,10 @@ With `--json`, the API's response:
 
 With the default settings, each example does this on the host:
 
-| Example                                                              | On the host                                                                                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Turn on IP forwarding                                                | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -w net.ipv4.ip_forward=1`                            |
-| A network parameter that can cut the host off, with allow_disruptive | writes `/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf`: `net.ipv6.conf.all.forwarding = 1`; runs `sysctl -e -w net.ipv6.conf.all.forwarding=1` |
+| Example                                       | On the host                                                                                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Turn on IP forwarding                         | writes `/etc/sysctl.d/osapi-net.ipv4.ip_forward.conf`: `net.ipv4.ip_forward = 1`; runs `sysctl -e -w net.ipv4.ip_forward=1`                            |
+| A network parameter that can cut the host off | writes `/etc/sysctl.d/osapi-net.ipv6.conf.all.forwarding.conf`: `net.ipv6.conf.all.forwarding = 1`; runs `sysctl -e -w net.ipv6.conf.all.forwarding=1` |
 
 The command fails in these cases:
 
@@ -134,7 +140,6 @@ The command fails in these cases:
 | No value                                                | `--key vm.swappiness`                                                                                                                               | value must not be empty |
 | A value on two lines                                    | `--key vm.swappiness --value $'10\nkernel.panic = 0'`                                                                                               | sysctl_value            |
 | A parameter that makes the kernel run a program as root | `--key kernel.core_pattern --value core`                                                                                                            | sysctl_settable         |
-| A network parameter that can cut the host off           | `--key net.ipv6.conf.all.forwarding --value 1`                                                                                                      | sysctl_network          |
 | A key over 128 characters                               | `--key aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --value 1` | max                     |
 | A value that sysctl does not set, such as a path        | `--key vm.swappiness --value /bin/sh`                                                                                                               | sysctl_value            |
 
@@ -145,13 +150,12 @@ It needs the `sysctl:write` permission.
 
 ## Flags
 
-| Flag                 | Description                                                                                                                  | Default |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--allow-disruptive` | Also set a network parameter that can cut the host off from osapi, such as net.ipv6.conf.all.forwarding                      |         |
-| `--key`              | Parameter name, such as net.ipv4.ip_forward (required)                                                                       |         |
-| `--no-wait`          | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
-| `-T, --target`       | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
-| `--value`            | Value to set (required)                                                                                                      |         |
+| Flag           | Description                                                                                                                  | Default |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--key`        | Parameter name, such as net.ipv4.ip_forward (required)                                                                       |         |
+| `--no-wait`    | Do not wait for the host: answer 202 at once, with the job ID. osapi client job get reads the result. The target is one host |         |
+| `-T, --target` | Target: _all, _any, hostname, or label (group:web.dev) (required)                                                            |         |
+| `--value`      | Value to set (required)                                                                                                      |         |
 
 ## Global flags
 
