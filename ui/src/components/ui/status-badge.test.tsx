@@ -7,9 +7,9 @@ describe("StatusBadge", () => {
   test.each<[string, string, string]>([
     ["ready", "Ready", "text-primary"],
     ["healthy", "Healthy", "text-primary"],
-    ["valid", "Valid", "text-primary"],
+    ["ok", "Ok", "text-primary"],
     ["paused", "Paused", "text-status-pending"],
-    ["expiring", "Expiring", "text-status-pending"],
+    ["soon", "Soon", "text-status-pending"],
     ["failed", "Failed", "text-status-error"],
     ["expired", "Expired", "text-status-error"],
     ["unknown", "Unknown", "text-text-muted"],

@@ -4,7 +4,12 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
 
-const cert = (name: string, days: number | undefined, state = "ok") => ({
+const cert = (
+  name: string,
+  days: number | undefined,
+  expiry: string,
+  state = "ok",
+) => ({
   component: "controller",
   hostname: "hub",
   name,
@@ -12,6 +17,7 @@ const cert = (name: string, days: number | undefined, state = "ok") => ({
   source: "self-signed",
   state,
   days_left: days,
+  expiry,
 });
 
 const path = "@/sdk/gen/pki-api-pki-operations/pki-api-pki-operations";
@@ -22,11 +28,13 @@ void mock.module(path, () => ({
     status: 200,
     data: {
       items: [
-        cert("api", 89),
-        { ...cert("ca", 1824), source: "cert_file" },
-        cert("nats", 5),
-        cert("old", -2),
-        cert("agent", undefined, "not made"),
+        cert("api", 89, "ok"),
+        { ...cert("ca", 1824, "ok"), source: "cert_file" },
+        cert("nats", 5, "soon"),
+        // The API says soon at 30 days or less.
+        cert("nats-metrics", 30, "soon"),
+        cert("old", -2, "expired"),
+        cert("agent", undefined, "unknown", "not made"),
       ],
     },
   }),
@@ -60,14 +68,15 @@ const rows = () =>
     });
 
 describe("Certificates", () => {
-  test("a status first, the first to expire first", async () => {
+  test("the expiry of the API first, the first to expire first", async () => {
     show();
     await screen.findByText("api");
     expect(rows()).toEqual([
       ["Expired", "old", "2 days ago"],
-      ["Expiring", "nats", "in 5 days"],
-      ["Valid", "api", "in 89 days"],
-      ["Valid", "ca", "in 4 years"],
+      ["Soon", "nats", "in 5 days"],
+      ["Soon", "nats-metrics", "in 30 days"],
+      ["Ok", "api", "in 89 days"],
+      ["Ok", "ca", "in 4 years"],
       ["Unknown", "agent", "-"],
     ]);
   });
@@ -81,7 +90,7 @@ describe("Certificates", () => {
 
   test("a status chip filters", async () => {
     show();
-    fireEvent.click(await screen.findByRole("button", { name: /^Expiring/ }));
-    expect(rows().map((r) => r[1])).toEqual(["nats"]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Soon/ }));
+    expect(rows().map((r) => r[1])).toEqual(["nats", "nats-metrics"]);
   });
 });

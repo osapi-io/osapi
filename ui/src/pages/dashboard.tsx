@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import {
   AgentState,
   ComponentType,
+  Expiry,
   type AgentInfo,
   type Attention,
   type ComponentEntry,
@@ -223,7 +224,7 @@ export function Dashboard() {
 
   // Health: one row for each part of the system, the ones that are not
   // fine first.
-  const soonest = expiry.soonest?.days_left;
+  const soonest = expiry.soonest;
   const agentTone = toneOf((a) => a.kind === ComponentType.agent);
   const processes = [controllerEntry, natsEntry, ...fleet].filter(
     (p): p is ComponentEntry | AgentInfo => Boolean(p?.fips_mode),
@@ -297,9 +298,9 @@ export function Dashboard() {
           values: [
             soonest === undefined
               ? "none read"
-              : soonest < 0
+              : soonest.expiry === Expiry.expired
                 ? "one expired"
-                : `first expires in ${soonest} days`,
+                : `first expires in ${soonest.days_left} days`,
           ],
           to: "/certificates",
         },

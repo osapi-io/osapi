@@ -35,9 +35,27 @@ void mock.module(pkiPath, () => ({
     status: 200,
     data: {
       items: [
-        { hostname: "web-01", name: "agent", state: "ok", days_left: 12 },
-        { hostname: "web-01", name: "metrics", state: "ok", days_left: 80 },
-        { hostname: "web-02", name: "agent", state: "ok", days_left: 3 },
+        {
+          hostname: "web-01",
+          name: "agent",
+          state: "ok",
+          days_left: 12,
+          expiry: "soon",
+        },
+        {
+          hostname: "web-01",
+          name: "metrics",
+          state: "ok",
+          days_left: 80,
+          expiry: "ok",
+        },
+        {
+          hostname: "web-02",
+          name: "agent",
+          state: "ok",
+          days_left: 3,
+          expiry: "soon",
+        },
       ],
     },
   }),

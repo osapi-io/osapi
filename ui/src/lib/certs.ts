@@ -1,8 +1,5 @@
 import type { PKICert } from "@/sdk/gen/schemas";
 
-/** The days left below which a certificate needs attention. */
-export const CERT_WARN_DAYS = 30;
-
 /** CertSummary is what the dashboard says about the certificates. */
 export interface CertSummary {
   /** The certificate that expires first, of those that osapi read. */
@@ -27,18 +24,6 @@ export function certSummary(items: PKICert[]): CertSummary {
     undefined,
   );
   return { soonest, ok: read.length, total: items.length };
-}
-
-/**
- * certStatus is the status of a certificate: valid, expiring with less than
- * CERT_WARN_DAYS left, expired, or unknown when osapi could not read it.
- */
-export function certStatus(
-  c: PKICert,
-): "valid" | "expiring" | "expired" | "unknown" {
-  if (c.state !== "ok" || c.days_left === undefined) return "unknown";
-  if (c.days_left < 0) return "expired";
-  return c.days_left < CERT_WARN_DAYS ? "expiring" : "valid";
 }
 
 /** When a certificate expires, in words: in 89 days, in 4 years, 2 days ago. */
