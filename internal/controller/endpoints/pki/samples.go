@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/osapi-io/osapi/internal/cryptoreport"
+	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
 
 // The values of the samples: a certificate, an agent, the controller, a
@@ -38,9 +39,10 @@ const (
 )
 
 var (
-	sampleDays     = 78
-	sampleApproved = true
-	sampleCert     = Cert{
+	sampleDays        = 78
+	sampleApproved    = true
+	sampleNotApproved = false
+	sampleCert        = Cert{
 		Hostname: sampleHostname, Name: "agent-metrics", State: "ok", Component: "agent",
 		Source: sourceSelfSigned, File: "/var/lib/osapi/agent/pki/agent-metrics.crt",
 		Names:       []string{sampleHostname, "192.0.2.11"},
@@ -117,6 +119,7 @@ var sampleTLS = TLSList{
 		{
 			Component: ComponentController, Hostname: sampleController,
 			Summary: "FIPS off · cert 78d", FIPS: "off", Expiry: ExpiryOK, DaysLeft: &sampleDays,
+			FIPSMode: types.FIPSOff, FIPSApproved: &sampleNotApproved,
 			Reasons: []string{
 				"FIPS 140-3 mode is off: GODEBUG=fips140=off of the process turns it off; remove it",
 			},

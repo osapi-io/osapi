@@ -123,7 +123,7 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
         entry && (
           <span className="flex flex-wrap gap-x-4">
             <span>{k.title}</span>
-            {entry.age && <span>up {formatUptime(entry.age)}</span>}
+            {entry.age && <span>age {formatUptime(entry.age)}</span>}
             {version && <span title={version}>{shortVersion(version)}</span>}
           </span>
         )
@@ -157,7 +157,7 @@ export function ProcessPage({ kind }: { kind: "controller" | "nats" }) {
                               ) : null}
                             </span>,
                           ],
-                          ["Up", entry.age && formatUptime(entry.age)],
+                          ["Age", entry.age && formatUptime(entry.age)],
                           [
                             "Version",
                             version && (

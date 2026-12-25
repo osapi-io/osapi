@@ -246,7 +246,7 @@ export function Dashboard() {
           host: controllerEntry.hostname,
           values: [
             controllerEntry.parts && `${controllerEntry.parts} parts`,
-            `up ${formatUptime(health.uptime)}`,
+            `age ${formatUptime(health.uptime)}`,
             version(health.version, details),
             controllerEntry.fips_mode && `FIPS ${controllerEntry.fips_mode}`,
           ].filter(Boolean),
@@ -260,7 +260,7 @@ export function Dashboard() {
           host: natsEntry.hostname,
           values: [
             natsEntry.parts && `${natsEntry.parts} parts`,
-            natsEntry.age && `up ${formatUptime(natsEntry.age)}`,
+            natsEntry.age && `age ${formatUptime(natsEntry.age)}`,
             version(health.nats?.version ?? natsEntry.version, details),
             natsEntry.fips_mode && `FIPS ${natsEntry.fips_mode}`,
           ].filter(Boolean),
@@ -304,14 +304,15 @@ export function Dashboard() {
           ],
           to: "/certificates",
         },
-      processes.length > 0 && {
-        key: "fips",
-        // A process that is not in FIPS mode needs a look, not a fix.
-        tone: fipsOn < processes.length ? "warn" : "ok",
-        name: "FIPS",
-        values: [`${fipsOn}/${processes.length} processes in FIPS mode`],
-        to: "/crypto",
-      },
+      processes.length > 0 &&
+        canCall("ListPKITLS") && {
+          key: "fips",
+          // A process that is not in FIPS mode needs a look, not a fix.
+          tone: fipsOn < processes.length ? "warn" : "ok",
+          name: "FIPS",
+          values: [`${fipsOn}/${processes.length} processes in FIPS mode`],
+          to: "/crypto",
+        },
     ].filter((r) => !!r) as HealthRow[]
   ).sort((a, b) => rank[a.tone] - rank[b.tone]);
 

@@ -194,7 +194,7 @@ describe("Dashboard", () => {
   });
 
   test("Health has one row for each part, each a link, the ones that are not fine first", () => {
-    allowed = ["GetAgents", "ListPKICerts"];
+    allowed = ["GetAgents", "ListPKICerts", "ListPKITLS"];
     // A host that stopped reporting is not in total, and stays in admitted.
     health = { ...base, agents: { ready: 5, total: 5, admitted: 6 } };
     reconcilers = { total: 25, healthy: 25, errors: 0, paused: 0, trouble: [] };
@@ -205,7 +205,7 @@ describe("Dashboard", () => {
       ["Agents5/6 Ready", "/agents"],
       ["FIPS0/1 processes in FIPS mode", "/crypto"],
       [
-        "Controllercontroller-11/1 parts· up 1h 20m· v0.3.1· FIPS off",
+        "Controllercontroller-11/1 parts· age 1h 20m· v0.3.1· FIPS off",
         "/controller/controller-1",
       ],
       ["Reconcilers25/25 healthy", "/reconcilers"],
@@ -226,6 +226,7 @@ describe("Dashboard", () => {
   });
 
   test("the FIPS row is green only when each process is in FIPS mode", () => {
+    allowed = ["ListPKITLS"];
     health = {
       ...base,
       registry: [
@@ -240,6 +241,12 @@ describe("Dashboard", () => {
     show();
     const row = screen.getByRole("link", { name: /^FIPS\s*1\/1/ });
     expect(row.querySelector("span")!.className).toContain("bg-primary");
+  });
+
+  test("no FIPS row without the pki read of the Crypto page", () => {
+    allowed = ["GetHealthStatus"];
+    show();
+    expect(screen.queryByRole("link", { name: /^FIPS/ })).toBeNull();
   });
 
   test("the Controller card shows each part with its status, address and link", () => {

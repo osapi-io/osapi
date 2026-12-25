@@ -168,8 +168,8 @@ export function AgentCard({
         <div className="mt-2 grid grid-cols-2 gap-2">
           <MetricValue icon={Clock}>
             {agent.started_at ? (
-              <span title={agent.uptime && `system up ${agent.uptime}`}>
-                up {formatAgeSince(agent.started_at)}
+              <span title={agent.uptime && `Uptime ${agent.uptime}`}>
+                age {formatAgeSince(agent.started_at)}
               </span>
             ) : (
               <NotReported />

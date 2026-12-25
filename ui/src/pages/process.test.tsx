@@ -207,6 +207,10 @@ describe("ProcessPage", () => {
       "v0.2.1-0.20261119003517-f6bc5af55ceb",
     );
     expect(screen.getByText("0.0.0.0:8080")).toBeTruthy();
+    // age is the time since the process started, not the uptime of the host.
+    expect(screen.getByText(/^age 3h/)).toBeTruthy();
+    expect(screen.getByText("Age:")).toBeTruthy();
+    expect(screen.queryByText("Up:")).toBeNull();
     expect(
       screen.getByRole("link", { name: /reconcilers/ }).getAttribute("href"),
     ).toBe("/reconcilers");

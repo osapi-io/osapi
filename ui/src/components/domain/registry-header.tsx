@@ -48,7 +48,7 @@ export function RegistryHeader({
           </span>
         )}
         <div className="ml-auto flex items-center gap-3 whitespace-nowrap text-text-muted">
-          {entry.age && <span>up {formatUptime(entry.age)}</span>}
+          {entry.age && <span>age {formatUptime(entry.age)}</span>}
           {entry.cpu_percent != null && (
             <span>{entry.cpu_percent.toFixed(1)}%</span>
           )}

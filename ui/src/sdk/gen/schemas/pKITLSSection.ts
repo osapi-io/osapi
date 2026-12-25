@@ -8,6 +8,7 @@ import type { Component } from './component';
 import type { CryptoAlgorithm } from './cryptoAlgorithm';
 import type { CryptoListener } from './cryptoListener';
 import type { Expiry } from './expiry';
+import type { FIPSMode } from './fIPSMode';
 import type { PKITLSCert } from './pKITLSCert';
 
 export interface PKITLSSection {
@@ -21,6 +22,9 @@ export interface PKITLSSection {
   expiry: Expiry;
   /** The FIPS 140-3 mode, then what is not approved, by kind, or approved. */
   fips: string;
+  /** Whether the component's process is in FIPS 140-3 mode and each TLS listener and each algorithm is approved: the FIPS verdict that ends in approved. Absent when the component reports no crypto. */
+  fips_approved?: boolean;
+  fips_mode?: FIPSMode;
   /** The Go version that built the component. */
   go?: string;
   /** The host of the component. */

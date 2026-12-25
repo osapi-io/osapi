@@ -145,12 +145,12 @@ export function Agents() {
             ),
         },
         {
-          header: "Up",
+          header: "Age",
           cell: (a) =>
             a.started_at ? (
               <span
                 className="whitespace-nowrap"
-                title={a.uptime && `system up ${a.uptime}`}
+                title={a.uptime && `Uptime ${a.uptime}`}
               >
                 {formatAgeSince(a.started_at)}
               </span>

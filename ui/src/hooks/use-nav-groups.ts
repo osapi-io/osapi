@@ -84,7 +84,7 @@ const navGroups: { label: string; pages: NavPage[] }[] = [
         to: "/crypto",
         label: "Crypto",
         icon: Lock,
-        operation: "GetHealthStatus",
+        operation: "ListPKITLS",
       },
       {
         to: "/secrets",

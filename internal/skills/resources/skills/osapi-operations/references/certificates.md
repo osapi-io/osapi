@@ -55,6 +55,9 @@ A section has:
 - `expiry` and `days_left` of the certificate that expires first. `days_left` is
   -1 when it expired, and absent when the expiry is `unknown`.
 - `fips`: the mode, then what is not approved, by kind.
+- `fips_mode`, `off`, `on` or `only`, and `fips_approved`: true when the mode is
+  on or only and each TLS listener and each algorithm is approved. A component
+  that reports no crypto has neither field.
 - `reasons`: each reason as a sentence, with what closes it or the issue.
 - `certificates`, from `pki cert list`, with `subject`, `names`, `issuer`,
   `not_before`, `expires` and `expiry`. The expiry is `ok`, `soon` at 30 days or
