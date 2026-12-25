@@ -479,6 +479,12 @@ var Spec = guide.Spec{
 		},
 		{
 			Kind: KindDeps,
+			Name: "Hostnames",
+			Does: "The hostname of each machine ID, which handlers.go reads from the admission records and the agents of the registry at each call. The name that an agent reports wins. A test gives a func that returns fixed names, or nil for none.",
+			When: "For the audit, job and reconciler groups, whose responses give the hostname next to each machine ID.",
+		},
+		{
+			Kind: KindDeps,
 			Name: "Joiner",
 			Does: "The admission watcher, which admits the machine of a join request whose token admits, and gives the controller's public key.",
 			When: "For the agent group's join. A controller with no watcher gives none, and join answers 503.",
