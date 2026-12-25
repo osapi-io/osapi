@@ -419,13 +419,15 @@ func fromReconcilers(
 	}
 	items := make([]Item, 0, len(results))
 	for _, res := range results {
+		key, agent := keyName(res.Key, p.names)
 		items = append(items, Item{
 			Time:    res.Time,
 			Kind:    types.EventReconciler,
 			Host:    res.Host,
 			Reason:  string(res.Outcome),
-			Message: withError(keyName(res.Key, p.names), res.Error),
+			Message: withError(key, res.Error),
 			Object:  res.Name,
+			Agent:   agent,
 			Actor:   Actor{Kind: job.ActorReconciler, Name: "reconciler:" + res.Name},
 		})
 	}
@@ -436,17 +438,18 @@ func fromReconcilers(
 
 // keyName is key with the hostname in place of the machine ID after its
 // last dot, slash or colon, such as agents.web-01 for agents.<machine ID>,
-// as key_name of a result of a reconciler.
+// as key_name of a result of a reconciler, and that hostname: empty when
+// osapi does not know the machine ID.
 func keyName(
 	key string,
 	names map[string]string,
-) string {
+) (string, string) {
 	head := key[:strings.LastIndexAny(key, "./:")+1]
 	if name, ok := names[key[len(head):]]; ok {
-		return head + name
+		return head + name, name
 	}
 
-	return key
+	return key, ""
 }
 
 // fromAudit is each entry of the audit log that no request made, an entry

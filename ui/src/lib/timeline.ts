@@ -21,12 +21,22 @@ const auditLink = (id: string) => ({
   to: `/audit/${encodeURIComponent(id)}`,
 });
 
+/** The link of an event to the page of its thing, when it has one. */
+function linkOf(ev: Event): TimelineItem["link"] {
+  if (ev.kind === EventKind.audit) return auditLink(ev.object);
+  // The agent that the key of a reconciler names.
+  if (ev.agent)
+    return { label: "agent", to: `/agents/${encodeURIComponent(ev.agent)}` };
+  return undefined;
+}
+
 /**
  * timelineItem is an event of GET /api/timeline as an event of a timeline,
  * as osapi client timeline list prints it: the message, who made it, the
  * reason as the badge, the host, and a link to the entry of an audit
- * event. A message that is only its reason, such as admitted, is the
- * reason in words, with no badge that says it again.
+ * event or to the agent that the key of a reconciler names. A message that
+ * is only its reason, such as admitted, is the reason in words, with no
+ * badge that says it again.
  */
 export function timelineItem(ev: Event): TimelineItem {
   const only = !ev.message || ev.message === ev.reason;
@@ -37,7 +47,7 @@ export function timelineItem(ev: Event): TimelineItem {
     what: only ? enumLabel(ev.reason) : ev.message,
     who: actorWords(ev.actor) || undefined,
     status: only ? undefined : ev.reason,
-    link: ev.kind === EventKind.audit ? auditLink(ev.object) : undefined,
+    link: linkOf(ev),
     note: ev.host ? `on ${ev.host}` : undefined,
     details: ev,
   };

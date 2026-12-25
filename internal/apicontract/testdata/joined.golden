@@ -614,6 +614,7 @@ schema ErrorResponse.details = string
 schema ErrorResponse.error = string
 schema ErrorResponse.reason = string(invalid_request|unauthorized|forbidden|not_found|not_managed|not_installed|conflict|unavailable|job_store_full|server_error)
 schema Event.actor = EventActor
+schema Event.agent = string
 schema Event.host = string
 schema Event.kind! = EventKind
 schema Event.message! = string
