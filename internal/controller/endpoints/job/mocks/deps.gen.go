@@ -73,9 +73,9 @@ func (mr *MockJobsMockRecorder) GetJobStatus(ctx, jobID any) *gomock.Call {
 }
 
 // ListDeadLetters mocks base method.
-func (m *MockJobs) ListDeadLetters(ctx context.Context, limit int) ([]job.DeadLetter, int, error) {
+func (m *MockJobs) ListDeadLetters(ctx context.Context, limit, offset int) ([]job.DeadLetter, int, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListDeadLetters", ctx, limit)
+	ret := m.ctrl.Call(m, "ListDeadLetters", ctx, limit, offset)
 	ret0, _ := ret[0].([]job.DeadLetter)
 	ret1, _ := ret[1].(int)
 	ret2, _ := ret[2].(error)
@@ -83,9 +83,9 @@ func (m *MockJobs) ListDeadLetters(ctx context.Context, limit int) ([]job.DeadLe
 }
 
 // ListDeadLetters indicates an expected call of ListDeadLetters.
-func (mr *MockJobsMockRecorder) ListDeadLetters(ctx, limit any) *gomock.Call {
+func (mr *MockJobsMockRecorder) ListDeadLetters(ctx, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeadLetters", reflect.TypeOf((*MockJobs)(nil).ListDeadLetters), ctx, limit)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeadLetters", reflect.TypeOf((*MockJobs)(nil).ListDeadLetters), ctx, limit, offset)
 }
 
 // ListJobs mocks base method.

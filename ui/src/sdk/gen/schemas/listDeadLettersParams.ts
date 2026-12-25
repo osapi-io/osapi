@@ -12,4 +12,9 @@ export type ListDeadLettersParams = {
    * @maximum 100
    */
   limit?: number;
+  /**
+   * Number of dead letters to skip for pagination.
+   * @minimum 0
+   */
+  offset?: number;
 };

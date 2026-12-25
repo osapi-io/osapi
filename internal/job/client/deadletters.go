@@ -44,16 +44,17 @@ type advisory struct {
 	Deliveries uint64    `json:"deliveries"`
 }
 
-// ListDeadLetters is up to limit of the newest dead letters, newest first,
-// each with the job that it carried, and the count of them all, in a
-// job.deadletter.list span.
+// ListDeadLetters is up to limit of the dead letters after the newest
+// offset, newest first, each with the job that it carried, and the count of
+// them all, in a job.deadletter.list span.
 func (c *Client) ListDeadLetters(
 	ctx context.Context,
 	limit int,
+	offset int,
 ) ([]job.DeadLetter, int, error) {
 	ctx, span := opspan.Start(ctx, tracerName, "job.deadletter.list",
-		attribute.Int("osapi.limit", limit))
-	out, total, err := c.listDeadLetters(ctx, limit)
+		attribute.Int("osapi.limit", limit), attribute.Int("osapi.offset", offset))
+	out, total, err := c.listDeadLetters(ctx, limit, offset)
 	span.SetAttributes(attribute.Int("osapi.count", len(out)))
 
 	return out, total, opspan.End(span, err)
@@ -61,10 +62,12 @@ func (c *Client) ListDeadLetters(
 
 // listDeadLetters reads the dead letter stream from its last message back.
 // A sequence that the stream no longer has, such as one past its max age,
-// and an advisory that does not unmarshal, are skipped.
+// and an advisory that does not unmarshal, are skipped, and do not count in
+// the offset.
 func (c *Client) listDeadLetters(
 	ctx context.Context,
 	limit int,
+	offset int,
 ) ([]job.DeadLetter, int, error) {
 	dlq := c.streamName + "-DLQ"
 	info, err := c.natsClient.StreamInfo(ctx, dlq)
@@ -72,6 +75,7 @@ func (c *Client) listDeadLetters(
 		return nil, 0, fmt.Errorf("read the dead letter stream %s: %w", dlq, err)
 	}
 	out := []job.DeadLetter{}
+	skipped := 0
 	first, last := info.State.FirstSeq, info.State.LastSeq
 	for seq := last; seq >= first && seq > 0 && len(out) < limit; seq-- {
 		msg, err := c.natsClient.StreamGetMsg(ctx, dlq, seq)
@@ -88,6 +92,11 @@ func (c *Client) listDeadLetters(
 			c.logger.WarnContext(ctx, "skip a dead letter that does not unmarshal",
 				slog.Uint64("seq", seq),
 				slog.String("error", err.Error()))
+
+			continue
+		}
+		if skipped < offset {
+			skipped++
 
 			continue
 		}

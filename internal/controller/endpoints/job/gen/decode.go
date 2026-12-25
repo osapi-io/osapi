@@ -41,6 +41,9 @@ func decodeDeadletters(
 	if msg, ok := server.Query(c, "limit", &in.Limit); !ok {
 		return in, msg, false
 	}
+	if msg, ok := server.Query(c, "offset", &in.Offset); !ok {
+		return in, msg, false
+	}
 	if msg, ok := server.Valid(c, in); !ok {
 		return in, msg, false
 	}

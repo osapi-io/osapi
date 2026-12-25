@@ -58,9 +58,9 @@ When no agent takes the job, check `agent list` and the target.
 its retries. List them, newest first, and send one back to the queue:
 
 ```sh
-osapi client job deadletter list --json          # each with its job, target and error
-osapi client job deadletter list --limit 5 --json
-osapi client job retry --id <job> --json         # a new job with the same operation
+osapi client job deadletter list --json                       # each with its job, target and error
+osapi client job deadletter list --limit 5 --offset 5 --json  # the next page; total_items counts them all
+osapi client job retry --id <job> --json                      # a new job with the same operation
 ```
 
 A dead letter stays in the stream until its max age (`nats.dlq.max_age`); retry

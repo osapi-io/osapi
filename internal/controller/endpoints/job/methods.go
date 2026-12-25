@@ -306,9 +306,9 @@ func decode(
 	return v
 }
 
-// DeadLetters is the newest dead letters, each with its job. A scoped token
-// sees only the dead letters of the jobs whose target is in its scope, and
-// the total counts only those.
+// DeadLetters is a page of the dead letters, newest first, each with its
+// job. A scoped token sees only the dead letters of the jobs whose target
+// is in its scope, and the total counts only those.
 func DeadLetters(
 	ctx context.Context,
 	d Deps,
@@ -319,12 +319,16 @@ func DeadLetters(
 		limit = 20
 	}
 	scoped := len(authtoken.TargetsFrom(ctx)) > 0
-	dls, total, err := d.Jobs.ListDeadLetters(ctx, limit)
-	// A scoped token sees only some of the dead letters, so the newest
-	// limit of them all can hold fewer than limit of its own, or none. It
-	// reads them all, and the scope filter then takes its newest limit.
+	// A scoped token sees only some of the dead letters, so a page of them
+	// all can hold fewer than a page of its own, or none. It reads them all
+	// from the newest, and the scope filter then takes its page.
+	offset := in.Offset
+	if scoped {
+		offset = 0
+	}
+	dls, total, err := d.Jobs.ListDeadLetters(ctx, limit, offset)
 	if err == nil && scoped && total > len(dls) {
-		dls, total, err = d.Jobs.ListDeadLetters(ctx, total)
+		dls, total, err = d.Jobs.ListDeadLetters(ctx, total, 0)
 	}
 	if err != nil {
 		return DeadLetterList{}, endpoint.Internal("failed to list the dead letters", err)
@@ -348,6 +352,7 @@ func DeadLetters(
 	}
 	if scoped {
 		out.TotalItems = len(out.Items)
+		out.Items = out.Items[min(in.Offset, len(out.Items)):]
 		if len(out.Items) > limit {
 			out.Items = out.Items[:limit]
 		}

@@ -23,7 +23,7 @@ const getJobs = mock(async (_params?: Record<string, unknown>) => ({
     status_counts: { failed: 59, not_found: 1 },
   },
 }));
-const listDeadLetters = mock(async () => ({
+const listDeadLetters = mock(async (_params?: Record<string, unknown>) => ({
   status: 200,
   data: { items: [], total_items: 3 },
 }));
@@ -85,6 +85,13 @@ describe("Jobs", () => {
     renderAt(`/jobs${query}`);
     await waitFor(() => expect(getJobs).toHaveBeenCalled());
     expect(getJobs.mock.calls[0][0]).toEqual(want);
+  });
+
+  test("the dead letters read their page from the URL", async () => {
+    listDeadLetters.mockClear();
+    renderAt("/jobs?view=deadletters&offset=20");
+    await waitFor(() => expect(listDeadLetters).toHaveBeenCalled());
+    expect(listDeadLetters.mock.calls[0][0]).toEqual({ limit: 20, offset: 20 });
   });
 
   test.each<[string, string, "button" | "tab", RegExp, string]>([

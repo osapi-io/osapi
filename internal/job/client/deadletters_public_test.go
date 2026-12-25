@@ -85,7 +85,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(20)).
 					Return(nil, jetstream.ErrMsgNotFound)
 
-				got, total, err := s.jobs.ListDeadLetters(context.Background(), 2)
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 2, 0)
 				s.Require().NoError(err)
 				s.Equal(3, total)
 				s.Require().Len(got, 2)
@@ -98,6 +98,26 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 			},
 		},
 		{
+			name: "the offset skips the newest dead letters without reading their jobs",
+			validateFunc: func() {
+				s.state(1, 4, 4)
+				s.advisory(4, 40)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(3)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("not json")}, nil)
+				s.advisory(2, 20)
+				s.advisory(1, 10)
+				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
+					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
+
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 5, 2)
+				s.Require().NoError(err)
+				s.Equal(4, total)
+				s.Require().Len(got, 1)
+				s.Equal(uint64(1), got[0].Seq)
+				s.Equal("job-1", got[0].JobID)
+			},
+		},
+		{
 			name: "a sequence that the stream no longer has is skipped",
 			validateFunc: func() {
 				s.state(1, 2, 1)
@@ -107,7 +127,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
 					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
 
-				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.Require().NoError(err)
 				s.Require().Len(got, 1)
 				s.Equal(uint64(1), got[0].Seq)
@@ -117,7 +137,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 			name: "an empty stream is none",
 			validateFunc: func() {
 				s.state(0, 0, 0)
-				got, total, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				got, total, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.Require().NoError(err)
 				s.Empty(got)
 				s.Zero(total)
@@ -129,7 +149,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.nats.EXPECT().
 					StreamInfo(gomock.Any(), "JOBS-DLQ").
 					Return(nil, errors.New("nats down"))
-				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.ErrorContains(err, "read the dead letter stream JOBS-DLQ: nats down")
 			},
 		},
@@ -139,7 +159,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.state(1, 1, 1)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS-DLQ", uint64(1)).
 					Return(nil, errors.New("timeout"))
-				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				_, _, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.ErrorContains(err, "read dead letter 1: timeout")
 			},
 		},
@@ -152,7 +172,7 @@ func (s *DeadLettersPublicTestSuite) TestListDeadLetters() {
 				s.advisory(1, 10)
 				s.nats.EXPECT().StreamGetMsg(gomock.Any(), "JOBS", uint64(10)).
 					Return(&jetstream.RawStreamMsg{Data: []byte("job-1")}, nil)
-				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10)
+				got, _, err := s.jobs.ListDeadLetters(context.Background(), 10, 0)
 				s.Require().NoError(err)
 				s.Require().Len(got, 1)
 				s.Equal("job-1", got[0].JobID)
