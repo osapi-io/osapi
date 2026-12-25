@@ -25,3 +25,31 @@ export function useAgents(intervalMs = 10000) {
   );
   return { agents: data ?? [], error, loading, refresh };
 }
+
+/**
+ * The agents that a job to each target reaches, by the controller's rule of
+ * the job routing: group:web takes group=web.dev too. Each intervalMs.
+ */
+export function useTargetAgents(
+  targets: readonly string[],
+  intervalMs = 30000,
+): Readonly<Record<string, AgentInfo[]>> {
+  const { canCall } = useAuth();
+  const { data } = usePolling(
+    async () => {
+      const lists = await Promise.all(
+        targets.map(
+          async (target) =>
+            unwrap<ListAgentsResponse>(
+              await getAgents({ target }),
+              "Failed to fetch agents",
+            ).items,
+        ),
+      );
+      return Object.fromEntries(targets.map((t, i) => [t, lists[i]]));
+    },
+    [targets.join("\n")],
+    { enabled: canCall("GetAgents") && targets.length > 0, intervalMs },
+  );
+  return data ?? {};
+}

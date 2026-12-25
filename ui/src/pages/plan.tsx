@@ -5,7 +5,7 @@ import { FileCode } from "lucide-react";
 import { useVimNav } from "@/hooks/use-vim-nav";
 import { useStepFocus } from "@/hooks/use-step-focus";
 import { useAuth } from "@/hooks/use-auth";
-import { useAgents } from "@/hooks/use-agents";
+import { useTargetAgents } from "@/hooks/use-agents";
 import { useCatalog } from "@/hooks/use-catalog";
 import { usePlan } from "@/hooks/use-plan";
 import { ContentArea } from "@/components/layout/content-area";
@@ -62,7 +62,6 @@ import { runController } from "@/lib/run-controller";
  */
 export function Plan() {
   const { can, role } = useAuth();
-  const { agents } = useAgents(30000);
   const { steps: defs, step: stepDef, hostFamilies, outcomes } = useCatalog();
   const {
     steps,
@@ -100,9 +99,16 @@ export function Plan() {
   );
   const summary = runSummary(steps, withPending(outcomes));
 
+  // _any runs on one host that the controller picks, so no host is sure to
+  // skip.
+  const reached = useTargetAgents(
+    [...new Set(steps.map((s) => s.target))].filter(
+      (t) => t !== "" && t !== "_any",
+    ),
+  );
   const check = useMemo(
-    () => preflight(steps, stepDef, (p) => allowed(p), agents, hostFamilies),
-    [steps, stepDef, allowed, agents, hostFamilies],
+    () => preflight(steps, stepDef, (p) => allowed(p), reached, hostFamilies),
+    [steps, stepDef, allowed, reached, hostFamilies],
   );
 
   const add = useCallback(
