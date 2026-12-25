@@ -84,6 +84,12 @@ type UpdateInput struct {
 	// client or privileged step has them.
 	NATSURL  string       `json:"-"`
 	NATSAuth secret.Value `json:"-"`
+	// Credentials are the servers, api and nats, whose certificate and key
+	// the unit of each component loads with LoadCredential=, as name.crt and
+	// name.key, from a drop-in that the host has. The TLS of the config of
+	// the component names them, also in a config that the host has. Only
+	// osapi install sets it, as NATSURL.
+	Credentials []string `json:"-"`
 }
 
 // GetInput names the components whose install to read. The plan reads the

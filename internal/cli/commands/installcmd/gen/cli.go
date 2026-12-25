@@ -37,10 +37,11 @@ var installInstallCmd = &cobra.Command{
 		tracingTLS, _ := cmd.Flags().GetBool("tracing-tls")
 		tracingServerName, _ := cmd.Flags().GetString("tracing-server-name")
 		tracingCAFile, _ := cmd.Flags().GetString("tracing-ca-file")
+		tLSCredentials := clicommand.List(cmd.Flags(), "tls-credentials")
 		restart, _ := cmd.Flags().GetBool("restart")
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
 
-		return clicommand.Run(cmd, installcmd.Group, "install", installcmd.InstallInput{Agent: agent, Join: joinValue, NATS: nats, Controller: controller, URL: url, NATSURL: natsurl, NATSAuth: nATSAuthValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, Restart: restart, DryRun: dryRun})
+		return clicommand.Run(cmd, installcmd.Group, "install", installcmd.InstallInput{Agent: agent, Join: joinValue, NATS: nats, Controller: controller, URL: url, NATSURL: natsurl, NATSAuth: nATSAuthValue, Privileged: privileged, Labels: labels, Tracing: tracing, TracingTLS: tracingTLS, TracingServerName: tracingServerName, TracingCAFile: tracingCAFile, TLSCredentials: tLSCredentials, Restart: restart, DryRun: dryRun})
 	},
 	Short: "Install NATS, the controller and the agent on this host as services",
 	Use:   "install",
@@ -74,6 +75,7 @@ func init() {
 	installInstallCmd.Flags().Bool("tracing-tls", false, "Send the traces with TLS, as telemetry.tracing.tls.enabled of the config of each component")
 	installInstallCmd.Flags().String("tracing-server-name", "", "The name to check the certificate of the collector against, when it is not the host of --tracing: telemetry.tracing.tls.server_name")
 	installInstallCmd.Flags().String("tracing-ca-file", "", "A PEM certificate on this host to trust for the collector, besides the roots of the system: telemetry.tracing.tls.ca_file")
+	installInstallCmd.Flags().StringSlice("tls-credentials", nil, "The servers, api and nats, whose certificate and key the unit of each component loads as the credentials name.crt and name.key, with LoadCredential= in a drop-in that the host has. The install names them in the TLS of the config of NATS and of the controller, also of one that the host has, in place of a self-signed certificate. With nats on the host of the controller, the controller connects to NATS at the host of --url, which the certificate names")
 	installInstallCmd.Flags().Bool("restart", false, "Restart each component, also when nothing changed")
 	installInstallCmd.Flags().Bool("dry-run", false, "Print each step that the install would change, and change nothing")
 	installUninstallCmd.Flags().Bool("purge", false, "Also remove the configs and the state of each component")

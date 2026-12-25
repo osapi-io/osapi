@@ -85,13 +85,14 @@ sudo osapi install --url https://ops.example.com
 
 The service of the controller runs `osapi controller start` as the user
 `osapi-controller`, with no capability, and reads `/etc/osapi/controller.yaml`.
-The install writes that file only when the host does not have it. Put the
-settings of steps 1 and 2 in that file, then run
-`sudo osapi install --url <url> --restart`. The install copies the NATS
-credentials and the signing keys of the join that the controller uses from the
-NATS server of this host into `/var/lib/osapi/controller/nats-auth`, because the
-controller cannot read the directory of NATS. Run it again after the operator of
-NATS changes.
+The install writes that file only when the host does not have it. With
+`--tls-credentials`, it also sets the TLS keys of the credentials in a file that
+the host has ([osapi install](../usage/cli/install.md)). Put the settings of
+steps 1 and 2 in that file, then run `sudo osapi install --url <url> --restart`.
+The install copies the NATS credentials and the signing keys of the join that
+the controller uses from the NATS server of this host into
+`/var/lib/osapi/controller/nats-auth`, because the controller cannot read the
+directory of NATS. Run it again after the operator of NATS changes.
 [Least privilege](secure/least-privilege.md#the-units-of-nats-and-the-controller)
 has the files and their modes. `sudo osapi uninstall --purge` removes the
 services, the configs and the state, the vault key too.

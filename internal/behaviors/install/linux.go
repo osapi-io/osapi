@@ -512,6 +512,7 @@ func (r *run) nats(
 	if err != nil {
 		return err
 	}
+	cfg = withKeys(r.l, cfg, CredentialKeys(NATS, in.Credentials, true))
 	if err := r.component(ctx, natsUnit, cfg, natsUnits(in.Binary)); err != nil {
 		return err
 	}
@@ -583,7 +584,8 @@ func (r *run) controller(
 	if err != nil {
 		return err
 	}
-	fresh := controllerConfig(creds, in.URL, decode(r.configs[NATSConfig]), in.tracing())
+	nats := decode(r.configs[NATSConfig])
+	fresh := controllerConfig(creds, in.URL, nats, in.tracing())
 	if in.NATSURL != "" {
 		fresh = remoteNATS(fresh, in.NATSURL, cert)
 	}
@@ -592,6 +594,13 @@ func (r *run) controller(
 	cfg, err := r.l.managed(ctx, in, Controller, fresh, in.ControllerKeys, "controller.nats")
 	if err != nil {
 		return err
+	}
+	keys := CredentialKeys(Controller, in.Credentials, has(in.Components, NATS))
+	cfg = withKeys(r.l, cfg, keys)
+	// A certificate of NATS from the operator names the host of the URL, and not
+	// localhost, where the controller connects by default.
+	if u := natsURL(in.URL, nats); keys["nats.server.tls.cert_file"] != "" && u != "" {
+		cfg = withKeys(r.l, cfg, map[string][]any{"controller.nats.urls": {u}})
 	}
 	if err := r.component(ctx, controllerUnit, cfg, units); err != nil {
 		return err
@@ -914,6 +923,37 @@ func (l *linux) agentConfigOf(
 		if v := valueAt(fresh, path); !reflect.DeepEqual(valueAt(have, path), v) {
 			setKey(have, path, v)
 			f.body = encode(have)
+		}
+	}
+
+	return f
+}
+
+// withKeys is f, the config of a component that the install writes, with the
+// value of each key of keys, by its name in osapi config: in a new config, and
+// in the config that the host has, which stays byte for byte when it has each
+// value. A config that is not a YAML map stays as it is.
+func withKeys[V any](
+	l *linux,
+	f fileItem,
+	keys map[string]V,
+) fileItem {
+	if len(keys) == 0 {
+		return f
+	}
+	cfg := decode(f.body)
+	if data, err := l.fs.ReadFile(f.path); err == nil && f.config {
+		have := map[string]any{}
+		if yaml.Unmarshal(data, &have) != nil {
+			return f
+		}
+		cfg, f.body, f.config = have, data, false
+	}
+	for _, name := range slices.Sorted(maps.Keys(keys)) {
+		path := strings.Split(name, ".")
+		if !reflect.DeepEqual(valueAt(cfg, path), any(keys[name])) {
+			setKey(cfg, path, keys[name])
+			f.body = encode(cfg)
 		}
 	}
 

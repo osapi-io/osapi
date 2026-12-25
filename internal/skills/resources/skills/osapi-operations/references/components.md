@@ -17,14 +17,18 @@ sudo osapi uninstall --purge --json    # also the configs and the state
 ```
 
 The install writes the config of NATS and of the controller only when the host
-does not have it, so a second run keeps an edit. In the config of the agent that
-the host has, it sets the labels of `--labels`, removes each other label, and
-keeps each other key. It restarts a component only when its unit, its config or
-the binary changed; `--restart` restarts each one. When NATS makes no
-certificate in a minute, the install fails: read its log
-(`journalctl -u osapi-nats`). The install copies the NATS credentials that the
-controller uses from `/var/lib/osapi/nats/pki/nats-auth` into
-`/var/lib/osapi/controller/nats-auth` at each run. It then copies
+does not have it, so a second run keeps an edit. `--tls-credentials api,nats` is
+the exception: the unit of each component loads the certificate and the key of
+those servers as credentials, from a systemd drop-in that the host has, and the
+install sets their TLS keys in each config, also in one that the host has. The
+controller then connects to NATS at the host of `--url`, which the certificate
+names. In the config of the agent that the host has, it sets the labels of
+`--labels`, removes each other label, and keeps each other key. It restarts a
+component only when its unit, its config or the binary changed; `--restart`
+restarts each one. When NATS makes no certificate in a minute, the install
+fails: read its log (`journalctl -u osapi-nats`). The install copies the NATS
+credentials that the controller uses from `/var/lib/osapi/nats/pki/nats-auth`
+into `/var/lib/osapi/controller/nats-auth` at each run. It then copies
 `controller.pub`, the key of the controller, into the key directory of NATS.
 Install each other agent with a join string ([join.md](join.md)).
 
@@ -181,6 +185,25 @@ tracing:
 Apply writes the same keys in `config` of the Cluster spec, for each component,
 so the Cluster reconciler keeps the tracing.
 
+`tls` of the file names a certificate and its key that a host already has: `api`
+on the host of the controller, and `nats` on the host of NATS. Give both files
+or neither, each as an absolute path. `api` needs an `https` url. Apply writes
+the drop-in `osapi-cluster.conf` of the unit of NATS and of the controller,
+which loads the files as credentials, so a file that only root reads works. The
+install gets `--tls-credentials`, and names them in the TLS of each config, also
+of one that the host has, in place of a self-signed certificate. With `nats` on
+the host of the controller, the controller connects to NATS at the host of the
+url, which the certificate names. A unit that runs starts again when a file
+differs from the copy that the unit loaded, such as a renewed certificate:
+
+```yaml
+tls:
+  api: { cert_file: /etc/tls/ops.crt, key_file: /etc/tls/ops.key }
+  nats: { cert_file: /etc/tls/ops.crt, key_file: /etc/tls/ops.key }
+```
+
+`osapi cluster reset` removes the drop-ins.
+
 `config` of the file has other keys of `osapi config list` for `nats`, for
 `controller` and for `agent`, each with its value as text. A key that holds a
 list or a map is refused:
@@ -198,8 +221,8 @@ the Cluster spec. The install does not set them: the Cluster reconciler writes
 them at the first reconcile of each host. Thus a key that NATS or the controller
 needs at its first start goes in `/etc/osapi/nats.yaml` or
 `/etc/osapi/controller.yaml` of its host before the first apply, and in `config`
-too. The install adds no key to a file that is there, so give the file each key
-that `osapi install` writes.
+too. The install adds no key to a file that is there, other than the keys of
+`tls`, so give the file each other key that `osapi install` writes.
 
 `config` refuses a key that can cut a host from the cluster: its name, its port,
 its key directory, its NATS connection, and the names of the stream and the

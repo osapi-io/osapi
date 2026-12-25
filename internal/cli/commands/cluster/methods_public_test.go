@@ -487,6 +487,30 @@ const (
 		`mv -f "$1.new" "$1"' sh ` + natsTrusts
 )
 
+// tlsFiles are the TLS files of the API and of NATS of a cluster file, and
+// dropInHead the start of each drop-in that has them.
+const (
+	tlsFiles = "tls:\n" +
+		"  api: {cert_file: /etc/tls/api.crt, key_file: /etc/tls/api.key}\n" +
+		"  nats: {cert_file: /etc/tls/nats.crt, key_file: /etc/tls/nats.key}\n"
+	dropInHead = "# Written by osapi cluster apply: the TLS files of the cluster file.\n[Service]\n"
+)
+
+// dropInOf is the command that wrote the drop-in of the unit of role on h, or
+// "" for none.
+func dropInOf(
+	h *fakeHost,
+	role string,
+) string {
+	for _, cmd := range h.got {
+		if strings.Contains(cmd, "/osapi-"+role+".service.d/osapi-cluster.conf") {
+			return cmd
+		}
+	}
+
+	return ""
+}
+
 // natsSecret starts each file of nats-auth of a test.
 const natsSecret = "SecretOfNATSWithMoreThanOnePieceOfSixteen"
 
@@ -969,6 +993,116 @@ func (s *MethodsPublicTestSuite) TestApply() {
 				s.Contains(attrs, "osapi.exit_code=1")
 				s.NotContains(strings.Join(attrs, " "), "token=t")
 				s.NotContains(strings.Join(attrs, " "), adminToken)
+			},
+		},
+		{
+			name: "when the file has TLS files, the units of NATS and the controller load them, " +
+				"and the install and the spec name them",
+			file: clusterFile + tlsFiles,
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				ctrl := hosts["192.0.2.10"]
+				s.Equal(dropInHead+
+					"LoadCredential=nats.crt:/etc/tls/nats.crt\n"+
+					"LoadCredential=nats.key:/etc/tls/nats.key\n",
+					ctrl.stdin[dropInOf(ctrl, "nats")])
+				s.Equal(dropInHead+
+					"LoadCredential=api.crt:/etc/tls/api.crt\n"+
+					"LoadCredential=api.key:/etc/tls/api.key\n"+
+					"LoadCredential=nats.crt:/etc/tls/nats.crt\n"+
+					"LoadCredential=nats.key:/etc/tls/nats.key\n",
+					ctrl.stdin[dropInOf(ctrl, "controller")])
+				// The host compares each file with the copy of the unit that runs.
+				s.True(strings.HasSuffix(dropInOf(ctrl, "nats"), " osapi-nats.service "+
+					"/run/credentials/osapi-nats.service "+
+					"nats.crt=/etc/tls/nats.crt nats.key=/etc/tls/nats.key"))
+				s.Contains(ctrl.got, "sudo -n /usr/local/bin/osapi install "+
+					"--tls-credentials api,nats --url https://ops.example.com")
+				s.NotContains(strings.Join(ctrl.got, "\n"), "try-restart")
+				s.NotContains(strings.Join(hosts["192.0.2.11"].got, "\n"), "osapi-cluster.conf")
+				s.Equal("/run/credentials/osapi-controller.service/api.crt",
+					s.api.spec.Config.Controller["controller.api.tls.cert_file"])
+				s.Equal("/run/credentials/osapi-controller.service/api.key",
+					s.api.spec.Config.Controller["controller.api.tls.key_file"])
+			},
+		},
+		{
+			name: "when a unit runs with an older drop-in, it starts again after the install",
+			file: clusterFile + tlsFiles,
+			hosts: map[string]*fakeHost{"192.0.2.10": {answers: map[string]sshexec.Result{
+				"osapi-nats.service.d": {Stdout: []byte("again\n")},
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				got := hosts["192.0.2.10"].got
+				restart := slices.Index(got, "sudo -n systemctl try-restart osapi-nats.service")
+				s.Positive(restart)
+				s.Greater(restart, slices.Index(got, "sudo -n /usr/local/bin/osapi install "+
+					"--tls-credentials api,nats --url https://ops.example.com"))
+				s.NotContains(got, "sudo -n systemctl try-restart osapi-controller.service")
+			},
+		},
+		{
+			name: "when a drop-in cannot be written, it is the error, and no install runs",
+			file: clusterFile + tlsFiles,
+			hosts: map[string]*fakeHost{"192.0.2.10": {fail: map[string]error{
+				"osapi-cluster.conf": errBoom,
+			}}},
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+				s.NotContains(strings.Join(hosts["192.0.2.10"].got, "\n"), "osapi install")
+			},
+		},
+		{
+			name: "when a unit does not start again, it is the error",
+			file: clusterFile + tlsFiles,
+			hosts: map[string]*fakeHost{"192.0.2.10": {
+				answers: map[string]sshexec.Result{
+					"osapi-nats.service.d": {Stdout: []byte("again\n")},
+				},
+				fail: map[string]error{"try-restart": errBoom},
+			}},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when the drop-in of NATS on a host of its own cannot be written, it is the error",
+			file:  splitFile + tlsFiles,
+			hosts: splitFails("192.0.2.10", "osapi-cluster.conf"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when the drop-in of a controller on a host of its own cannot be written, it is the error",
+			file:  splitFile + tlsFiles,
+			hosts: splitFails("192.0.2.11", "osapi-cluster.conf"),
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
+			},
+		},
+		{
+			name:  "when NATS and the controller are on two hosts, each unit loads the files of its server",
+			file:  splitFile + tlsFiles,
+			hosts: splitHosts(nil),
+			validateFunc: func(_ cluster.ApplyOutput, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				nats, ctrl := hosts["192.0.2.10"], hosts["192.0.2.11"]
+				s.Equal(dropInHead+
+					"LoadCredential=nats.crt:/etc/tls/nats.crt\n"+
+					"LoadCredential=nats.key:/etc/tls/nats.key\n",
+					nats.stdin[dropInOf(nats, "nats")])
+				s.Equal(dropInHead+
+					"LoadCredential=api.crt:/etc/tls/api.crt\n"+
+					"LoadCredential=api.key:/etc/tls/api.key\n",
+					ctrl.stdin[dropInOf(ctrl, "controller")])
+				s.Empty(dropInOf(nats, "controller"))
+				s.Empty(dropInOf(ctrl, "nats"))
+				s.Contains(nats.got, "sudo -n /usr/local/bin/osapi install --tls-credentials nats "+
+					"--nats --nats-url tls://192.0.2.10:4222")
+				s.Contains(ctrl.got, strings.Replace(installController, "install --controller",
+					"install --tls-credentials api --controller", 1))
 			},
 		},
 		{
@@ -3415,6 +3549,28 @@ func (s *MethodsPublicTestSuite) TestReset() {
 				}
 				s.Contains(names, "cluster.reset")
 				s.Contains(names, "cluster.ssh")
+			},
+		},
+		{
+			name: "when a host has the drop-ins of apply, it removes them after the purge",
+			validateFunc: func(_ cluster.ResetOutput, _ []string, hosts map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				got := hosts["192.0.2.10"].got
+				drop := slices.IndexFunc(got, func(cmd string) bool {
+					return strings.Contains(cmd, "rm -f") && strings.HasSuffix(cmd,
+						" sh /etc/systemd/system/osapi-nats.service.d/osapi-cluster.conf "+
+							"/etc/systemd/system/osapi-controller.service.d/osapi-cluster.conf")
+				})
+				s.Greater(drop, slices.Index(got, "sudo -n /usr/local/bin/osapi uninstall --purge"))
+			},
+		},
+		{
+			name: "when the drop-ins cannot be removed, it is the error",
+			hosts: map[string]*fakeHost{"192.0.2.11": {fail: map[string]error{
+				"osapi-cluster.conf": errBoom,
+			}}},
+			validateFunc: func(_ cluster.ResetOutput, _ []string, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, errBoom)
 			},
 		},
 		{

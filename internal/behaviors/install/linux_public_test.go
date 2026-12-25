@@ -596,6 +596,7 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 	traced := map[string]string{}
 	tracedTLS := map[string]string{}
 	tracedAll := map[string]string{}
+	credentialed, credentialedKept := map[string]string{}, map[string]string{}
 	upgraded, kept, text, other := memfs.New(), memfs.New(), memfs.New(), memfs.New()
 	// signs is a host whose NATS signs its credentials again at its start.
 	signs := memfs.New()
@@ -1247,6 +1248,68 @@ func (s *LinuxPublicTestSuite) TestInstall() {
 				} {
 					s.Contains(tracedAll[path], "otlp_endpoint: hub.example.com:4317\n")
 				}
+			},
+		},
+		{
+			name: "when the units load the TLS files as credentials, each config of a server names them",
+			host: host{
+				files: natsReady, ping: "0 2147483647",
+				changed: map[string]bool{"file.deploy": true}, deployed: credentialed,
+			},
+			in: install.UpdateInput{
+				Components: all, Binary: bin, URL: "https://ops.example.com",
+				Join: "nats://hub:4222", Credentials: []string{"api", "nats"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Contains(credentialed[install.NATSConfig], "        tls:\n"+
+					"            cert_file: /run/credentials/osapi-nats.service/nats.crt\n"+
+					"            key_file: /run/credentials/osapi-nats.service/nats.key\n")
+				s.Contains(credentialed[install.ControllerConfig], "        tls:\n"+
+					"            cert_file: /run/credentials/osapi-controller.service/api.crt\n"+
+					"            enabled: true\n"+
+					"            key_file: /run/credentials/osapi-controller.service/api.key\n")
+				s.Contains(credentialed[install.ControllerConfig], "        tls:\n"+
+					"            cert_file: /run/credentials/osapi-controller.service/nats.crt\n"+
+					"            key_file: /run/credentials/osapi-controller.service/nats.key\n")
+				s.Contains(credentialed[install.ControllerConfig], "            type: creds\n"+
+					"        urls:\n"+
+					"            - tls://ops.example.com:4222\n")
+				s.NotContains(credentialed[install.AgentConfig], "/run/credentials")
+			},
+		},
+		{
+			name: "when the config of NATS is not a YAML map, the credentials do not change it",
+			host: host{files: map[string]string{
+				natsCreds: "creds", install.NATSConfig: "- a list\n",
+			}},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin,
+				Credentials: []string{"nats"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.ErrorContains(err, "parse "+install.NATSConfig)
+			},
+		},
+		{
+			name: "when NATS has a config, the credentials go in it beside its keys",
+			host: host{
+				files: map[string]string{
+					natsCreds: "creds", install.NATSConfig: "nats:\n    kv:\n        ttl: 24h\n",
+				},
+				changed: map[string]bool{"file.deploy": true}, deployed: credentialedKept,
+			},
+			in: install.UpdateInput{
+				Components: []install.Part{install.NATS}, Binary: bin,
+				Credentials: []string{"api", "nats"},
+			},
+			validateFunc: func(_ install.Result, _ *calls, err error) {
+				s.Require().NoError(err)
+				s.Equal("# Written by osapi install.\nnats:\n    kv:\n        ttl: 24h\n"+
+					"    server:\n        tls:\n"+
+					"            cert_file: /run/credentials/osapi-nats.service/nats.crt\n"+
+					"            key_file: /run/credentials/osapi-nats.service/nats.key\n",
+					credentialedKept[install.NATSConfig])
 			},
 		},
 		{

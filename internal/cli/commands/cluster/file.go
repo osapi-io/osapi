@@ -165,24 +165,33 @@ func (f File) natsURL() string {
 }
 
 // configProblems are the rules that the config of f breaks: those of the
-// Cluster spec, and no key of the tracing when f has tracing, so each value
-// has one source.
+// Cluster spec, no key of the tracing when f has tracing and no key of the TLS
+// of the API when f has tls.api, so each value has one source, and tls.api
+// only with an https url, as http turns the TLS of the API off.
 func (f File) configProblems() []string {
 	problems := f.Config.Problems()
-	if f.Tracing == nil {
-		return problems
+	api := f.TLS.API.CertFile != ""
+	if api && !strings.HasPrefix(f.URL, "https://") {
+		problems = append(problems, "tls.api needs an https url")
 	}
 	for _, keys := range []map[string]string{f.Config.NATS, f.Config.Controller, f.Config.Agent} {
 		for _, k := range slices.Sorted(maps.Keys(keys)) {
-			if strings.HasPrefix(k, tracingSection) {
+			switch {
+			case f.Tracing != nil && strings.HasPrefix(k, tracingSection):
 				problems = append(problems,
 					"config has "+k+", and the file has tracing: give it in one of them")
+			case api && strings.HasPrefix(k, apiTLSSection):
+				problems = append(problems,
+					"config has "+k+", and the file has tls.api: give it in one of them")
 			}
 		}
 	}
 
 	return problems
 }
+
+// apiTLSSection is the start of each key of the TLS of the API.
+const apiTLSSection = "controller.api.tls."
 
 // defaultURL is the API of a new controller on its host in f, or "" when no
 // host has the controller. It is https, as an http URL turns the TLS of the
