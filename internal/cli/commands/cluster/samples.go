@@ -95,6 +95,23 @@ var sampleLate = ApplyOutput{
 	Binaries: sampleApply.Binaries[:1],
 }
 
+// sampleNotReady is the output of a run with --wait whose agent did not get
+// Ready.
+var sampleNotReady = ApplyOutput{
+	URL:      sampleApply.URL,
+	Token:    sampleApply.Token,
+	Revision: 4,
+	Config:   sampleApply.Config,
+	Hosts: []HostResult{
+		{Address: sampleController, State: HostUnchanged, Roles: sampleApply.Hosts[0].Roles},
+		{
+			Address: sampleAgent, State: HostUpdated, Roles: []Role{RoleAgent},
+			Error: "its agent is Cordoned, not Ready",
+		},
+	},
+	Binaries: sampleApply.Binaries[:1],
+}
+
 // sampleReset is the output of the example of reset.
 var sampleReset = ResetOutput{
 	Hosts: []HostResult{

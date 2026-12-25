@@ -192,11 +192,12 @@ func (mr *MockInstallerMockRecorder) Delete(ctx, r, machineID, in any) *gomock.C
 }
 
 // Update mocks base method.
-func (m *MockInstaller) Update(ctx context.Context, r reconciler.Request, machineID string, in install.UpdateInput) error {
+func (m *MockInstaller) Update(ctx context.Context, r reconciler.Request, machineID string, in install.UpdateInput) (reconciler.Fixed, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Update", ctx, r, machineID, in)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(reconciler.Fixed)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Update indicates an expected call of Update.

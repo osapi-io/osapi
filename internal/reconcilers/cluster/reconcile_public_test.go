@@ -116,6 +116,11 @@ func (s *ReconcilePublicTestSuite) SetupSubTest() {
 	s.agents = mocks.NewMockAgents(s.ctrl)
 	s.install = mocks.NewMockInstaller(s.ctrl)
 	s.admission = mocks.NewMockAdmission(s.ctrl)
+	cluster.SetRestartWait(50*time.Millisecond, time.Millisecond)
+}
+
+func (s *ReconcilePublicTestSuite) TearDownSubTest() {
+	cluster.ResetRestartWait()
 }
 
 // leaving makes the spec name the host that leaves, and the admission give
@@ -153,7 +158,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 				Object:     object,
 				SHA256:     sum,
-			}).Return(nil)
+			}).Return(reconciler.Fixed{}, nil)
 		}
 	}
 	// alone expects install update with no binary on the host key of split, whose
@@ -169,13 +174,19 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 			s.install.EXPECT().Update(gomock.Any(), gomock.Any(), key, gomock.Any()).
 				DoAndReturn(func(
 					_ context.Context, _ reconciler.Request, _ string, in install.UpdateInput,
-				) error {
+				) (reconciler.Fixed, error) {
 					s.Empty(in.Object)
 					s.Empty(in.SHA256)
 
-					return nil
+					return reconciler.Fixed{}, nil
 				})
 		}
+	}
+	// restarted is the row of an update that started the services of names again.
+	restarted := func(names ...any) reconciler.Fixed {
+		return reconciler.Fixed{Results: []map[string]any{
+			{"hostname": "web-02", "status": "ok", "restarted": names},
+		}}
 	}
 	tests := []struct {
 		name string
@@ -243,7 +254,7 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 					AgentKeys:  map[string]string{"agent.max_jobs": "8"},
 					Object:     "osapi-0.3.0-linux-amd64",
 					SHA256:     "a1",
-				}).Return(nil)
+				}).Return(reconciler.Fixed{}, nil)
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.NoError(err)
@@ -295,11 +306,65 @@ func (s *ReconcilePublicTestSuite) TestReconcile() {
 				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
 					Return(&job.AgentInfo{Verified: true, AgentVersion: "0.3.0"}, nil)
 				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
-					Return(errors.New("the fix failed on web-01"))
+					Return(reconciler.Fixed{}, errors.New("the fix failed on web-01"))
 			},
 			validateFunc: func(res reconciler.Result, err error) {
 				s.ErrorContains(err, "the fix failed on web-01")
 				s.Equal(uint64(3), res.Revision)
+			},
+		},
+		{
+			name: "when the update restarts the agent, it is done when the registry has the new process",
+			key:  agentID,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				old := &job.AgentInfo{Verified: true, AgentVersion: "0.3.0", StartedAt: written}
+				gomock.InOrder(
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(old, nil),
+					s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+						Return(restarted(install.Service(install.Agent)), nil),
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(old, nil),
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(nil, job.ErrNotFound),
+					s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(&job.AgentInfo{
+						Verified: true, AgentVersion: "0.3.0", StartedAt: written.Add(time.Minute),
+					}, nil),
+				)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Revision: 3}, res)
+			},
+		},
+		{
+			name: "when the restarted agent does not start again, it is the error, for a retry",
+			key:  agentID,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).Return(&job.AgentInfo{
+					Verified: true, AgentVersion: "0.3.0", StartedAt: written,
+				}, nil).MinTimes(2)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Agent)), nil)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.ErrorContains(err, "the agent did not start again in ")
+				s.ErrorIs(err, context.DeadlineExceeded)
+				s.Equal(uint64(3), res.Revision)
+			},
+		},
+		{
+			name: "when the update restarts only the controller, it does not wait for the agent",
+			key:  agentID,
+			setup: func() {
+				s.spec.EXPECT().Get(gomock.Any()).Return(spec, uint64(3), nil)
+				s.agents.EXPECT().GetAgent(gomock.Any(), agentID).
+					Return(&job.AgentInfo{Verified: true, AgentVersion: "0.3.0"}, nil)
+				s.install.EXPECT().Update(gomock.Any(), gomock.Any(), agentID, gomock.Any()).
+					Return(restarted(install.Service(install.Controller)), nil)
+			},
+			validateFunc: func(res reconciler.Result, err error) {
+				s.NoError(err)
+				s.Equal(reconciler.Result{Revision: 3}, res)
 			},
 		},
 		{
@@ -700,7 +765,9 @@ func (s *ReconcilePublicTestSuite) TestInstall() {
 		{
 			name: "when the request of an update has no reconciler, the fix refuses it, and sends no job",
 			run: func() error {
-				return cluster.Install{}.Update(ctx, r, agentID, install.UpdateInput{})
+				_, err := cluster.Install{}.Update(ctx, r, agentID, install.UpdateInput{})
+
+				return err
 			},
 		},
 		{

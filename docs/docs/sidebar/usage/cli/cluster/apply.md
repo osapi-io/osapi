@@ -94,7 +94,13 @@ osapi.yaml before the wait. Fix the cause that the error names. The reconciler
 tries a host with an error again by itself, and osapi client reconciler run
 --name cluster tries each host now. osapi client reconciler get --name cluster
 shows the result of each host. For a host with no admitted agent, start its
-agent or run apply again.
+agent or run apply again. With --wait, it then reads the list of the agents
+until the agent of each host that stays is Ready. The reconciler is done with a
+host whose agent its update restarts only when the new process of the agent
+runs, so the old process does not end the wait. After --wait-timeout, 5m by
+default, it ends with exit code 1, and each host whose agent is not Ready has
+the reason in error: the state of its agent, or that the list has no agent with
+its machine ID.
 
 ```bash
 osapi cluster apply [flags]
@@ -114,6 +120,9 @@ osapi cluster apply --file osapi-cluster.yaml
 
 # A late host has the reason in error, and the exit code is 1
 osapi cluster apply --file osapi-cluster.yaml
+
+# It returns when each agent is Ready, or exits 1 with each agent that is not
+osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
 ```
 
 ## Result
@@ -337,11 +346,63 @@ With `--json`, the command prints:
 }
 ```
 
+It returns when each agent is Ready, or exits 1 with each agent that is not:
+
+```ansi
+$ osapi cluster apply --file osapi-cluster.yaml --wait --wait-timeout 10m
+[1;38;2;0;213;255mCluster:[0m
+  [38;2;10;143;176mURL:[0m          https://ops.example.com
+  [38;2;10;143;176mAdmin token:[0m  eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl
+  [38;2;10;143;176mRevision:[0m     4
+  [38;2;10;143;176mConfig:[0m       osapi.yaml
+
+[1;38;2;255;0;255mHosts (2):[0m
+  [38;2;176;48;176mADDRESS     [0m[38;2;176;48;176mROLES                    [0m[38;2;176;48;176mSTATE      [0m[38;2;176;48;176mERROR[0m
+  192.0.2.10  nats, controller, agent  unchanged
+  192.0.2.11  agent                    updated    its agent is Cordoned, not Ready
+
+[1;38;2;255;209;0mBinaries (1):[0m
+  [38;2;176;143;0mPLATFORM     [0m[38;2;176;143;0mSOURCE                [0m[38;2;176;143;0mVERIFIED[0m
+  linux/amd64  /usr/local/bin/osapi  not a verified release
+```
+
+With `--json`, the command prints:
+
+```json
+{
+  "url": "https://ops.example.com",
+  "token": "eyJhbGciOiJIUzI1NiIsImtpZCI6ImRlZmF1bHQifQ.eyJzdWIiOiJvc2FwaS1jbHVzdGVyLWFwcGx5In0.c2lnbmF0dXJl",
+  "revision": 4,
+  "config": "osapi.yaml",
+  "hosts": [
+    {
+      "address": "192.0.2.10",
+      "roles": ["nats", "controller", "agent"],
+      "state": "unchanged"
+    },
+    {
+      "address": "192.0.2.11",
+      "roles": ["agent"],
+      "state": "updated",
+      "error": "its agent is Cordoned, not Ready"
+    }
+  ],
+  "binaries": [
+    {
+      "platform": "linux/amd64",
+      "source": "/usr/local/bin/osapi"
+    }
+  ]
+}
+```
+
 ## Flags
 
-| Flag     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Default |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `--file` | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU |         |
+| Flag             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Default |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `--file`         | The cluster file, as YAML. The default is osapi-cluster.yaml in the directory of the osapi config file, which --osapi-file or OSAPI_OSAPIFILE names. It has url, the URL of the controller, which is https with the address of its host and port 8080 when the file has none; ssh, the user, the private key, which the SSH agent at SSH_AUTH_SOCK can replace, and a jump host; tracing, the otlp_endpoint of the traces of each component, its tls (enabled, server_name and ca_file), and the url where a person views the traces and the controller reads them; tls, the cert_file and the key_file on its host that the API (api) and NATS (nats) serve, which the unit of each loads as credentials; config, the keys of osapi config of nats, of controller and of agent, each with its value, which the Cluster reconciler writes; hosts, each with its address, its roles, its labels and the behaviors that its root broker runs work for, or with remove: true for a host that leaves the cluster, whose line can have its machine_id; and binaries, a path for each platform of another OS or CPU |         |
+| `--wait`         | After the Cluster reconciler is done, wait until the agent of each host of the file that stays is Ready in the list of the agents, or exit 1 with the state of each one that is not after --wait-timeout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |         |
+| `--wait-timeout` | How long --wait waits for the agents to be Ready, as a Go duration such as 5m                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `5m`    |
 
 ## Global flags
 

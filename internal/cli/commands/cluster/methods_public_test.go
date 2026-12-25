@@ -939,7 +939,9 @@ func (s *MethodsPublicTestSuite) TestApply() {
 		file  string
 		// noFlag is a run with no --file.
 		noFlag bool
-		edit   func(d *cluster.Deps)
+		// wait, when set, is the --wait-timeout of a run with --wait.
+		wait string
+		edit func(d *cluster.Deps)
 		// api, when set, sets the configs and the answers of the API.
 		api func(a *controllerAPI)
 		// validateFunc gets the hosts after the run.
@@ -2140,6 +2142,61 @@ telemetry:
 				s.Require().NoError(err)
 				s.Equal(cluster.HostUpdated, out.Hosts[0].State)
 				s.NotContains(strings.Join(hosts["192.0.2.10"].got, "\n"), "try-restart")
+			},
+		},
+		{
+			name: "with --wait, when the agent of each host is Ready, it returns",
+			wait: "1m",
+			api: func(a *controllerAPI) {
+				for _, addr := range []string{"192.0.2.10", "192.0.2.11"} {
+					a.agents[addr] = client.AgentInfo{
+						Hostname: addr, MachineID: machineID(addr), State: types.AgentReady,
+					}
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
+				for _, h := range out.Hosts {
+					s.Empty(h.Error)
+				}
+				ended := s.recorder.Ended()
+				names := make([]string, 0, len(ended))
+				for _, sp := range ended {
+					names = append(names, sp.Name())
+				}
+				s.Contains(names, "cluster.wait.ready")
+			},
+		},
+		{
+			name: "with --wait, when an agent is not Ready after the timeout, it exits 1 with " +
+				"the state of that agent",
+			wait: "20ms",
+			api: func(a *controllerAPI) {
+				a.agents["192.0.2.10"] = client.AgentInfo{
+					Hostname: "192.0.2.10", MachineID: machineID("192.0.2.10"),
+					State: types.AgentReady,
+				}
+				a.agents["192.0.2.11"] = client.AgentInfo{
+					Hostname: "192.0.2.11", MachineID: machineID("192.0.2.11"),
+					State: types.AgentCordoned,
+				}
+			},
+			validateFunc: func(out cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.ErrorIs(err, command.Fail())
+				s.Empty(out.Hosts[0].Error)
+				s.Equal("its agent is Cordoned, not Ready", out.Hosts[1].Error)
+			},
+		},
+		{
+			name: "with no --wait, an agent that is not Ready does not end the run",
+			api: func(a *controllerAPI) {
+				a.agents["192.0.2.11"] = client.AgentInfo{
+					Hostname: "192.0.2.11", MachineID: machineID("192.0.2.11"),
+					State: types.AgentCordoned,
+				}
+			},
+			validateFunc: func(_ cluster.ApplyOutput, _ map[string]*fakeHost, err error) {
+				s.Require().NoError(err)
 			},
 		},
 		{
@@ -3656,6 +3713,7 @@ telemetry:
 			if tc.noFlag {
 				in.File = ""
 			}
+			in.Wait, in.WaitTimeout = tc.wait != "", tc.wait
 			out, err := cluster.Apply(s.T().Context(), d, in)
 			tc.validateFunc(out, hosts, err)
 		})

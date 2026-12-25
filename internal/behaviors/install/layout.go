@@ -419,11 +419,18 @@ const (
 	ServerNATS = "nats"
 )
 
+// Service is the service of component c, as Result.Restarted names it.
+func Service(
+	c Part,
+) string {
+	return "osapi-" + unitOf[c]
+}
+
 // Unit is the systemd unit of the service of component c.
 func Unit(
 	c Part,
 ) string {
-	return "osapi-" + unitOf[c] + ".service"
+	return Service(c) + ".service"
 }
 
 // CredentialsDir is the directory where systemd puts the credentials that

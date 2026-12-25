@@ -138,7 +138,14 @@ var Group = command.Register(command.Define(
 			"names. The reconciler tries a host with an error again by itself, and\n"+
 			"osapi client reconciler run --name cluster tries each host now. osapi\n"+
 			"client reconciler get --name cluster shows the result of each host.\n"+
-			"For a host with no admitted agent, start its agent or run apply again.").
+			"For a host with no admitted agent, start its agent or run apply again.\n"+
+			"With --wait, it then reads the list of the agents until the agent of\n"+
+			"each host that stays is Ready. The reconciler is done with a host whose\n"+
+			"agent its update restarts only when the new process of the agent runs,\n"+
+			"so the old process does not end the wait. After --wait-timeout, 5m by\n"+
+			"default, it ends with exit code 1, and each host whose agent is not\n"+
+			"Ready has the reason in error: the state of its agent, or that the list\n"+
+			"has no agent with its machine ID.").
 		Example("--file osapi-cluster.yaml", "With no --file, it reads osapi-cluster.yaml in the "+
 			"directory of the osapi config file").
 		Prints(sampleApply).
@@ -151,6 +158,11 @@ var Group = command.Register(command.Define(
 		Example("--file osapi-cluster.yaml", "A late host has the reason in error, and the exit "+
 			"code is 1").
 		Prints(sampleLate).
+		Example("--file osapi-cluster.yaml --wait --wait-timeout 10m", "It returns when each "+
+			"agent is Ready, or exits 1 with each agent that is not").
+		Prints(sampleNotReady).
+		Fails("a --wait-timeout that is not a duration", ApplyInput{WaitTimeout: "soon"}).
+		Fails("a --wait-timeout of no time", ApplyInput{WaitTimeout: "0s"}).
 		NoAudit("installs osapi over SSH before the controller of the cluster runs or knows the "+
 			"host; the controller records each new host in the admission entries when its "+
 			"agent joins, and the routes of the object store and of the Cluster spec audit "+

@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/verify"
 	"go.opentelemetry.io/otel/attribute"
@@ -206,6 +207,11 @@ func Apply(
 		out.Config = cli
 	}
 	err = waitHosts(ctx, c, &out)
+	if err == nil && in.Wait {
+		//nolint:errcheck // the rule go_duration of the input refused another value
+		timeout, _ := time.ParseDuration(in.WaitTimeout)
+		err = waitReady(ctx, c, &out, timeout)
+	}
 
 	return out, err
 }
