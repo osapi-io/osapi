@@ -14,6 +14,7 @@ const span = (
   name,
   on: "controller",
   status,
+  duration: `${ms}ms`,
   detail: "",
   span: {
     span_id: id,
@@ -31,6 +32,25 @@ void mock.module(telemetryPath, () => ({
   ...realTelemetry,
   getTrace: async (id: string, params: unknown) => {
     reads.push([id, params]);
+    if (id === "e404") {
+      // A request that answered 404: no span failed, and the API gives the
+      // status and the duration of each span.
+      return {
+        status: 200,
+        data: {
+          started: "2026-12-20T10:00:00Z",
+          duration: "2.5s",
+          services: ["controller"],
+          spans: [
+            {
+              ...span("9", "GET /api/agent/x", "2026-12-20T10:00:00Z", 3),
+              status: "404 not found",
+              duration: "1.25s",
+            },
+          ],
+        },
+      };
+    }
     if (id !== "abc") return { status: 404, data: { error: "not found" } };
     return {
       status: 200,
@@ -109,6 +129,17 @@ describe("TracePage", () => {
       "Overview2",
       "Raw",
     ]);
+  });
+
+  test("each span's status and duration are the API's", async () => {
+    show("/traces/e404");
+    const badge = await screen.findByText("404 not found");
+    expect(badge.className).toContain("pending");
+    // The page has no status of its own: a 404 is not Ok.
+    expect(screen.queryByText("Ok")).toBeNull();
+    expect(screen.getByText(/2\.5s/)).toBeTruthy();
+    expect(screen.getByText("1.3s")).toBeTruthy();
+    expect(document.querySelector(".bg-status-pending.absolute")).toBeTruthy();
   });
 
   test("the NATS calls show on request", async () => {

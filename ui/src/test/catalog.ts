@@ -193,6 +193,7 @@ export const testCatalog: CatalogResponse = {
     completed: "ok",
     skipped: "warn",
     paused: "warn",
+    "404": "warn",
     failed: "err",
     error: "err",
   },

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { SpanStatus } from "@/sdk/gen/schemas";
 import type { TraceNode, TraceResponse } from "@/sdk/gen/schemas";
 import { getTrace } from "@/sdk/gen/telemetry-api-telemetry/telemetry-api-telemetry";
 import { DetailPage } from "@/components/layout/detail-page";
@@ -10,7 +9,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Text } from "@/components/ui/text";
 import { useAuth } from "@/hooks/use-auth";
-import { formatDurationMs, formatTime } from "@/lib/format";
+import { useStatus } from "@/hooks/use-status";
+import { formatDuration, formatTime } from "@/lib/format";
 
 // TraceRow is one span of the tree the API answers, with the tree lines
 // before its name and the place of its bar in the timing column.
@@ -24,6 +24,14 @@ interface TraceRow {
 }
 
 const startOf = (n: TraceNode) => new Date(n.span.start_time).getTime();
+
+// barColor is the color of a span's bar, in the tone of its status.
+const barColor = {
+  ready: "bg-primary",
+  muted: "bg-primary",
+  pending: "bg-status-pending",
+  error: "bg-status-error",
+} as const;
 
 // flatten is the rows of the span tree, each child under its parent, in
 // the order the API gives them.
@@ -50,6 +58,7 @@ function flatten(
  */
 export function TracePage() {
   const { canCall } = useAuth();
+  const statusColor = useStatus();
   const { id = "" } = useParams();
   const [showNATS, setShowNATS] = useState(false);
   // result is the answer for one trace ID. While the ID in the URL has no
@@ -97,8 +106,9 @@ export function TracePage() {
   const current = result?.id === id ? result : null;
   const trace = current?.trace ?? null;
 
-  // The API answers the tree and the summary; the page only lays out the
-  // rows and the bar of each span against the whole trace.
+  // The API answers the tree, the summary, and the status and the duration
+  // of each span; the page only lays out the rows and the bar of each span
+  // against the whole trace.
   const flat = trace ? flatten(trace.spans) : [];
   const start = trace?.started ? new Date(trace.started).getTime() : 0;
   const end = Math.max(
@@ -119,12 +129,11 @@ export function TracePage() {
     <DetailPage
       parent={{ label: "Traces", to: "/traces" }}
       title={id}
-      status={trace ? (failed > 0 ? "error" : "ok") : undefined}
       subtitle={
         trace &&
         [
-          `started ${formatTime(new Date(start).toISOString())}`,
-          formatDurationMs(end - start),
+          `started ${formatTime(trace.started)}`,
+          formatDuration(trace.duration),
           (trace.services ?? []).join(", "),
           failed > 0 && `${failed} failed ${failed === 1 ? "span" : "spans"}`,
         ]
@@ -198,7 +207,7 @@ export function TracePage() {
                           align: "right",
                           cell: (r: TraceRow) => (
                             <span className="whitespace-nowrap text-text-muted">
-                              {formatDurationMs(r.node.span.duration_ms)}
+                              {formatDuration(r.node.duration)}
                             </span>
                           ),
                         },
@@ -208,11 +217,7 @@ export function TracePage() {
                           cell: (r: TraceRow) => (
                             <div className="relative h-2 w-48 rounded bg-white/5">
                               <div
-                                className={
-                                  r.node.span.status === SpanStatus.error
-                                    ? "absolute h-2 rounded bg-status-error"
-                                    : "absolute h-2 rounded bg-primary"
-                                }
+                                className={`absolute h-2 rounded ${barColor[statusColor.variant(r.node.status)]}`}
                                 style={{
                                   left: `${r.offset * 100}%`,
                                   width: `${r.width * 100}%`,
