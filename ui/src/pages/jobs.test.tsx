@@ -9,7 +9,8 @@ const job = {
   status: "failed",
   created: "2026-12-20T10:00:00Z",
   target: "_all",
-  operation: { type: "behavior.sysctl.create" },
+  // The UI shows words as the API gives it, so the words are not the type's.
+  operation: { type: "behavior.sysctl.create", words: "Create sysctl" },
   hosts_done: 2,
   hosts_expected: 3,
 };
@@ -173,22 +174,22 @@ describe("Jobs", () => {
     );
   });
 
-  test("the operation is in plain words, with its name on hover", async () => {
+  test("the operation is the words of the API, with its type on hover", async () => {
     renderAt("/jobs");
-    const op = await screen.findByText("sysctl · create");
+    const op = await screen.findByText("Create sysctl");
     expect(op.getAttribute("title")).toBe("behavior.sysctl.create");
   });
 
   test("a row has the hosts done of the hosts that the job expects", async () => {
     renderAt("/jobs");
-    const row = (await screen.findByText("sysctl · create")).closest("tr")!;
+    const row = (await screen.findByText("Create sysctl")).closest("tr")!;
     expect(row.textContent).toContain("2/3");
     expect(screen.getByRole("columnheader", { name: "Done" })).toBeTruthy();
   });
 
   test("a row opens the page of its job, and the status is first", async () => {
     renderAt("/jobs");
-    const row = (await screen.findByText("sysctl · create")).closest("tr")!;
+    const row = (await screen.findByText("Create sysctl")).closest("tr")!;
     expect(row.querySelector("td")!.textContent).toBe("Failed");
     fireEvent.click(row);
     expect(screen.getByText("job page")).toBeTruthy();

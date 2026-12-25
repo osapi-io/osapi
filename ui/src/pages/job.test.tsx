@@ -46,6 +46,7 @@ void mock.module(auditPath, () => ({
             method: "POST",
             path: `/api/job/${id}/retry`,
             operation_id: "RetryJobByID",
+            what: "Retried job",
             response_code: 201,
             source_ip: "192.0.2.5",
             duration_ms: 3,
@@ -96,7 +97,8 @@ describe("JobPage", () => {
       status: "failed",
       created: "2026-12-20T10:00:00Z",
       target: "_all",
-      operation: { type: "behavior.sysctl.create" },
+      // The title is the words of the API, which are not the type's.
+      operation: { type: "behavior.sysctl.create", words: "Create sysctl" },
       timeline: [
         {
           timestamp: "2026-12-20T10:00:00Z",
@@ -120,7 +122,7 @@ describe("JobPage", () => {
   test("the breadcrumb, the operation as the title, and its status", async () => {
     show();
     expect(
-      await screen.findByRole("heading", { name: "sysctl · create" }),
+      await screen.findByRole("heading", { name: "Create sysctl" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Jobs" }).getAttribute("href"),
@@ -203,7 +205,7 @@ describe("JobPage", () => {
     // The events show once: the Overview has no Timeline table.
     expect(screen.queryByRole("heading", { name: "Timeline" })).toBeNull();
     fireEvent.click(await screen.findByRole("tab", { name: "Timeline" }));
-    expect(await screen.findByText("Retried")).toBeTruthy();
+    expect(await screen.findByText("Retried job")).toBeTruthy();
     expect(screen.getByText("Job submitted")).toBeTruthy();
     expect(screen.getByText("sysctl failed")).toBeTruthy();
     expect(screen.getByText("permission denied")).toBeTruthy();

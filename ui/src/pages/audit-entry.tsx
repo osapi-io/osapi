@@ -5,7 +5,7 @@ import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
 import { unwrap, usePolling } from "@/hooks/use-polling";
-import { auditOperation, auditResult } from "@/lib/audit";
+import { auditResult } from "@/lib/audit";
 import { getAuditLogByID } from "@/sdk/gen/audit-log-api-audit/audit-log-api-audit";
 import type { AuditEntryResponse } from "@/sdk/gen/schemas";
 
@@ -35,7 +35,7 @@ export function AuditEntryPage() {
   return (
     <DetailPage
       parent={{ label: "Audit Log", to: "/audit" }}
-      title={e ? auditOperation(e) : id}
+      title={e?.what || id}
       status={e ? auditResult(e.response_code) : undefined}
       subtitle={
         e && (

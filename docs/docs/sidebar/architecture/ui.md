@@ -347,15 +347,16 @@ method of each step.
 
 ### Audit Log (`/audit`)
 
-The history of the API requests: who sent each request, the operation, the
-status and the duration. Filters select by user, operation or path, and status,
-and the reads show only when you ask for them. The time of an entry has its age
-and the time zone in its tooltip. A badge tells the kind of who made the entry:
-`person` for a token whose subject is an email address, `token` for another
-token, or the actor of a change that did not go through the API, such as `agent`
-or `reconciler`. Each row links to the job, the trace and the agent of the
-entry, when it has them. An entry opens in full, with the chain of calls that
-its job made on each host. `/audit/<id>` is the page of one entry, and each
+The history of the API requests: who sent each request, what it did, the status
+and the duration. What it did is the `what` of the entry, the words that
+`osapi client audit list` prints. Filters select by user, operation or path, and
+status, and the reads show only when you ask for them. The time of an entry has
+its age and the time zone in its tooltip. A badge tells the kind of who made the
+entry: `person` for a token whose subject is an email address, `token` for
+another token, or the actor of a change that did not go through the API, such as
+`agent` or `reconciler`. Each row links to the job, the trace and the agent of
+the entry, when it has them. An entry opens in full, with the chain of calls
+that its job made on each host. `/audit/<id>` is the page of one entry, and each
 event of a timeline that comes from the audit log links to it. The page needs
 `audit:read`, which only the admin role has.
 
@@ -391,15 +392,15 @@ The job queue and its history. The tabs Jobs, Writes and Dead letters each have
 their count. **Writes** (`?view=writes`) shows only the jobs that change a host,
 as `osapi client job list --writes` does. Under the title, a chip for each
 status has its count. A click on a chip shows only the jobs with that status.
-The operation of a job shows in plain words, such as `sysctl · create`, with its
-name in the tooltip. **Done** shows the hosts that finished the job of the hosts
-that it expects, such as `2/3`, from `hosts_done` and `hosts_expected`. A row
-opens `/jobs/<id>`, the page of the job, as `osapi client job get` prints it:
-**Overview**, with the target of the job, such as `_all` or a label, Done, and
-each host that answered; **Timeline**, from the events of the job and the audit
-log; and **Raw**. The result of a step on the Plans page links to it. The header
-of the page has Retry, for a job that failed or a dead letter, and Delete, for a
-job that failed. Each asks first.
+The operation of a job shows in the words of the API, such as `sysctl · create`,
+with its type in the tooltip. **Done** shows the hosts that finished the job of
+the hosts that it expects, such as `2/3`, from `hosts_done` and
+`hosts_expected`. A row opens `/jobs/<id>`, the page of the job, as
+`osapi client job get` prints it: **Overview**, with the target of the job, such
+as `_all` or a label, Done, and each host that answered; **Timeline**, from the
+events of the job and the audit log; and **Raw**. The result of a step on the
+Plans page links to it. The header of the page has Retry, for a job that failed
+or a dead letter, and Delete, for a job that failed. Each asks first.
 
 ### Secrets (`/secrets`)
 
@@ -440,7 +441,8 @@ reads the list again every 10 seconds. It has no list of names, so a reconciler
 that a release adds shows with no change to the UI.
 
 - The rows are in groups by the process that runs them. The status of a row is
-  `paused`, `error` when a key failed, or `healthy`.
+  the `status` of the API: `paused`, `error` when a key failed, or `healthy`.
+  The chips count them from `status_counts`, and **Runs on** is `runs_on`.
 - A click on a row opens `/reconcilers/<name>`, the page of the reconciler.
   Under the name, the page tells what the reconciler does. A summary line tells
   where it runs, its ready keys of its keys, such as `Ready 6/6`, its queue, its

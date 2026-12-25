@@ -13,6 +13,7 @@ const row = (r: Partial<ReconcilerStatus>): ReconcilerStatus => ({
   mode: "leader",
   leader: "controller-01",
   runs_on: "the controller that holds the lease: controller-01",
+  status: "healthy",
   paused: false,
   no_pause: false,
   queue: 0,
@@ -21,20 +22,41 @@ const row = (r: Partial<ReconcilerStatus>): ReconcilerStatus => ({
 });
 
 const items = [
-  row({ name: "nats-cert", process: "nats", mode: "each", paused: true }),
+  row({
+    name: "nats-cert",
+    process: "nats",
+    mode: "each",
+    runs_on: "each NATS server: nats-01",
+    status: "paused",
+    paused: true,
+  }),
   row({
     name: "hostname",
     ready: 1,
+    status: "error",
     last_error: "web-02: the hostname is held",
   }),
-  row({ name: "agent-config", process: "agent", mode: "each", keys: 0 }),
+  row({
+    name: "agent-config",
+    process: "agent",
+    mode: "each",
+    runs_on: "each agent: web-01",
+    keys: 0,
+  }),
 ];
 
 const path = "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
 const real = await import(path);
 void mock.module(path, () => ({
   ...real,
-  getReconcilers: async () => ({ status: 200, data: { items } }),
+  getReconcilers: async () => ({
+    status: 200,
+    data: {
+      items,
+      total_items: 3,
+      status_counts: { healthy: 1, paused: 1, error: 1 },
+    },
+  }),
 }));
 
 const { Reconcilers } = await import("@/pages/reconcilers");
@@ -105,14 +127,16 @@ describe("Reconcilers", () => {
     expect(within(r).getAllByRole("cell")[0].textContent).toBe(status);
   });
 
-  test("a row has the kind with the name, where it runs and its keys ready", async () => {
+  test("a row has the kind with the name, the runs_on of the API and its keys ready", async () => {
     renderList();
     const r = (await screen.findByText("hostname")).closest("tr")!;
     expect(r.textContent).toContain("AgentHostname");
-    expect(r.textContent).toContain("leader: controller-01");
+    expect(r.textContent).toContain(
+      "the controller that holds the lease: controller-01",
+    );
     expect(r.textContent).toContain("1/2");
     const each = screen.getByText("nats-cert").closest("tr")!;
-    expect(each.textContent).toContain("each nats");
+    expect(each.textContent).toContain("each NATS server: nats-01");
     // The API leaves out a ready of 0.
     expect(each.textContent).toContain("0/2");
     expect(screen.getByRole("columnheader", { name: "Ready" })).toBeTruthy();

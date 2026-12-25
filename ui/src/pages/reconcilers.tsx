@@ -4,8 +4,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { ListPage } from "@/components/layout/list-page";
 import { PermissionDenied } from "@/components/layout/permission-denied";
 import { Time } from "@/components/ui/time";
-import { processLabel, reconcilerStatus, runsOn } from "@/lib/reconciler";
-import type { ReconcilerList } from "@/sdk/gen/schemas";
+import { processLabel } from "@/lib/reconciler";
+import { ReconcilerState, type ReconcilerList } from "@/sdk/gen/schemas";
 import { getReconcilers } from "@/sdk/gen/reconciler-api-reconciler/reconciler-api-reconciler";
 
 /**
@@ -22,7 +22,7 @@ export function Reconcilers() {
       unwrap<ReconcilerList>(
         await getReconcilers(),
         "Failed to fetch the reconcilers",
-      ).items,
+      ),
     [],
     { enabled: canCall("GetReconcilers") },
   );
@@ -31,13 +31,11 @@ export function Reconcilers() {
     return <PermissionDenied title="Reconcilers" what="the reconcilers" />;
   }
 
-  const all = list.data ?? [];
+  const all = list.data?.items ?? [];
   const status = params.get("status");
-  const count = (s: string) =>
-    all.filter((r) => reconcilerStatus(r) === s).length;
   // The rows of one process are together, so each group has one heading.
   const rows = all
-    .filter((r) => !status || reconcilerStatus(r) === status)
+    .filter((r) => !status || r.status === status)
     .sort((a, b) => a.process.localeCompare(b.process));
   const inGroup = (p: string) => rows.filter((r) => r.process === p).length;
 
@@ -46,18 +44,19 @@ export function Reconcilers() {
       title="Reconcilers"
       description="The background loops of the controller, the agents and NATS."
       filter={{
-        options: ["healthy", "paused", "error"].map((s) => ({
+        // The API leaves out a count of 0.
+        options: Object.values(ReconcilerState).map((s) => ({
           value: s,
-          count: count(s),
+          count: list.data?.status_counts?.[s] ?? 0,
         })),
-        total: all.length,
+        total: list.data?.total_items ?? 0,
       }}
       loading={list.loading}
       error={list.error}
       onRetry={list.refresh}
       rows={rows}
       getRowKey={(r) => r.name}
-      status={reconcilerStatus}
+      status={(r) => r.status ?? "unknown"}
       statusTitle={(r) => r.last_error}
       name={(r) => (
         <>
@@ -71,7 +70,7 @@ export function Reconcilers() {
       group={(r) => `${processLabel(r.process)} · ${inGroup(r.process)}`}
       empty="No process runs a reconciler."
       columns={[
-        { header: "Runs on", cell: (r) => runsOn(r) },
+        { header: "Runs on", cell: (r) => r.runs_on },
         // The API leaves out a ready of 0.
         { header: "Ready", cell: (r) => `${r.ready ?? 0}/${r.keys}` },
         {
