@@ -4,7 +4,6 @@ import { Time } from "@/components/ui/time";
 import { SectionLabel } from "@/components/ui/section-label";
 import { Text } from "@/components/ui/text";
 import { useStatus } from "@/hooks/use-status";
-import type { Hostnames } from "@/hooks/use-hostnames";
 import { Host } from "@/components/domain/host";
 import type {
   ReconcilerDetail as Detail,
@@ -18,8 +17,6 @@ interface ReconcilerKeysProps {
   onRun?: (key: string) => void | Promise<void>;
   /** The keys whose run the API took, until the next read. */
   queued?: ReadonlySet<string>;
-  /** The hostname of each machine ID: a key that is one shows the host. */
-  names?: Hostnames;
 }
 
 /** ReconcilerHosts is the status on each host of a reconciler in mode each. */
@@ -49,12 +46,7 @@ export function ReconcilerHosts({ hosts }: { hosts: ReconcilerHost[] }) {
  * ReconcilerKeys is the result of each key of a reconciler, as osapi client
  * reconciler get prints it, with a Run of each key for a role that may run it.
  */
-export function ReconcilerKeys({
-  detail,
-  onRun,
-  queued,
-  names = new Map(),
-}: ReconcilerKeysProps) {
+export function ReconcilerKeys({ detail, onRun, queued }: ReconcilerKeysProps) {
   const statusColor = useStatus();
 
   return (
@@ -68,7 +60,7 @@ export function ReconcilerKeys({
           columns={[
             {
               header: "Key",
-              cell: (r) => <Host id={r.key} names={names} />,
+              cell: (r) => <Host id={r.key} name={r.key_name} />,
             },
             { header: "Host", cell: (r) => r.host || "-" },
             {

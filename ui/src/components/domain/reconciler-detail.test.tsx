@@ -146,13 +146,15 @@ describe("ReconcilerKeys and ReconcilerHosts", () => {
     ).toBeTruthy();
   });
 
-  test("a key that is a machine ID shows the hostname", () => {
+  test("a key that is a machine ID shows the key name of the API", () => {
     const id = "238f027c5e1a4c0f9d3b6a7e8c1d2f30";
     const [first] = leader.results ?? [];
     render(
       <ReconcilerKeys
-        detail={{ ...leader, results: [{ ...first, key: id }] }}
-        names={new Map([[id, "web-01"]])}
+        detail={{
+          ...leader,
+          results: [{ ...first, key: id, key_name: "web-01" }],
+        }}
       />,
       { wrapper: WithCatalog },
     );

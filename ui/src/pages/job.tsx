@@ -8,7 +8,6 @@ import { PermissionDenied } from "@/components/layout/permission-denied";
 import { ActionButtons, type Action } from "@/components/ui/action-buttons";
 import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
-import { useHostnames } from "@/hooks/use-hostnames";
 import { useJob } from "@/hooks/use-job";
 import { enumLabel } from "@/lib/format";
 import {
@@ -52,7 +51,6 @@ export function JobPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { canCall } = useAuth();
-  const { names } = useHostnames();
   const [actionError, setActionError] = useState<string | null>(null);
   const job = useJob(id);
 
@@ -136,7 +134,7 @@ export function JobPage() {
             </span>
             {j.target && (
               <>
-                · <Host id={j.target} names={names} />
+                · <Host id={j.target} name={j.target_host} />
               </>
             )}
             {j.created && (
@@ -159,7 +157,7 @@ export function JobPage() {
               {
                 id: "overview",
                 label: "Overview",
-                content: <JobView job={j} names={names} timeline={false} />,
+                content: <JobView job={j} timeline={false} />,
               },
               {
                 id: "timeline",

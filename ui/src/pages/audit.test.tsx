@@ -41,6 +41,7 @@ const entries = [
     id: "e3",
     timestamp: at,
     user: machine,
+    hostname: "web-01",
     roles: [],
     method: "",
     path: "",
@@ -67,16 +68,6 @@ void mock.module(auditPath, () => ({
   getAuditLogByID,
 }));
 
-const agentsPath =
-  "@/sdk/gen/agent-management-api-agent-operations/agent-management-api-agent-operations";
-const realAgents = await import(agentsPath);
-void mock.module(agentsPath, () => ({
-  ...realAgents,
-  getAgents: async () => ({
-    status: 200,
-    data: { items: [{ hostname: "web-01", machine_id: machine }] },
-  }),
-}));
 void mock.module("@/hooks/use-vim-scroll", () => ({ useVimScroll: () => {} }));
 
 const { Audit } = await import("@/pages/audit");
@@ -205,7 +196,7 @@ describe("Audit", () => {
     ],
     ["a user with another subject", "pipeline", "user", []],
     [
-      "an agent, by the hostname of its machine ID",
+      "an agent, by the hostname that the API gives",
       "web-01",
       "agent",
       ["agent"],
