@@ -10,16 +10,13 @@ import { Time } from "@/components/ui/time";
 import { useAuth } from "@/hooks/use-auth";
 import { useHostnames } from "@/hooks/use-hostnames";
 import { useJob } from "@/hooks/use-job";
-import { unwrap, usePolling } from "@/hooks/use-polling";
 import { enumLabel, operationWords } from "@/lib/format";
 import {
   deleteJobByID,
-  listDeadLetters,
   retryJobByID,
 } from "@/sdk/gen/job-management-api-job-operations/job-management-api-job-operations";
 import {
   JobStatus,
-  type DeadLetterList,
   type JobDetailResponseTimelineItem,
 } from "@/sdk/gen/schemas";
 
@@ -46,9 +43,10 @@ function jobEventItem(
 
 /**
  * JobPage is one job at /jobs/<id>, as osapi client job get prints it; its
- * timeline, from the events of the job and the audit log; then Raw. Retry runs the operation again as a new job, for a job that failed
- * or a dead letter; Delete removes a job that failed. Each asks first, and
- * shows only to a role that may call it.
+ * timeline, from the events of the job and the audit log; then Raw. Retry
+ * runs the operation again as a new job, for a job that failed or a dead
+ * letter; Delete removes a job that failed. Each asks first, and shows only
+ * to a role that may call it.
  */
 export function JobPage() {
   const { id = "" } = useParams();
@@ -57,21 +55,6 @@ export function JobPage() {
   const { names } = useHostnames();
   const [actionError, setActionError] = useState<string | null>(null);
   const job = useJob(id);
-  // A dead letter can go back to the queue whatever the status of its job.
-  // shortcut: only the newest 100 dead letters; read the dead letter of
-  // the job when the API has that read.
-  const dead = usePolling(
-    async () =>
-      unwrap<DeadLetterList>(
-        await listDeadLetters({ limit: 100 }),
-        "Failed to fetch the dead letters",
-      ).items.some((dl) => dl.job_id === id),
-    [id],
-    {
-      enabled: canCall("ListDeadLetters") && canCall("RetryJobByID"),
-      intervalMs: 0,
-    },
-  );
 
   if (!canCall("GetJobByID")) {
     return <PermissionDenied title="Job" what="the jobs" />;
@@ -107,7 +90,8 @@ export function JobPage() {
   };
 
   const actions: Action[] = [
-    ...((failed || dead.data) && canCall("RetryJobByID")
+    // A dead letter can go back to the queue whatever the status of its job.
+    ...((failed || j?.dead_letter) && canCall("RetryJobByID")
       ? [
           {
             label: "Retry",

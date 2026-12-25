@@ -11,7 +11,6 @@ import { AuthContext, type AuthState } from "@/lib/auth-context";
 import { WithCatalog } from "@/test/with-catalog";
 
 let job: Record<string, unknown>;
-let deadIDs: string[] = [];
 const id = "550e8400-e29b-41d4-a716-446655440000";
 
 const jobsPath =
@@ -25,13 +24,6 @@ const deleteJobByID = mock(async () => ({ status: 204, data: undefined }));
 void mock.module(jobsPath, () => ({
   ...realJobs,
   getJobByID: async () => ({ status: 200, data: job }),
-  listDeadLetters: async () => ({
-    status: 200,
-    data: {
-      items: deadIDs.map((j, seq) => ({ seq, job_id: j })),
-      total_items: deadIDs.length,
-    },
-  }),
   retryJobByID,
   deleteJobByID,
 }));
@@ -88,7 +80,8 @@ function show() {
   );
 }
 
-const all = ["GetJobByID", "ListDeadLetters", "RetryJobByID", "DeleteJobByID"];
+// No ListDeadLetters: job get says if the job is a dead letter.
+const all = ["GetJobByID", "RetryJobByID", "DeleteJobByID"];
 
 const actions = (): string[] =>
   screen
@@ -119,7 +112,6 @@ describe("JobPage", () => {
         },
       ],
     };
-    deadIDs = [];
     allowed = all;
     retryJobByID.mockClear();
     deleteJobByID.mockClear();
@@ -136,13 +128,12 @@ describe("JobPage", () => {
     expect(screen.getAllByText("Failed").length).toBeGreaterThan(0);
   });
 
-  test.each<[string, Record<string, unknown>, string[], string[]]>([
-    ["a failed job", {}, [], ["Retry", "Delete"]],
-    ["a completed job", { status: "completed" }, [], []],
-    ["a dead letter", { status: "submitted" }, [id], ["Retry"]],
-  ])("the actions of %s", async (_, change, dead, want) => {
+  test.each<[string, Record<string, unknown>, string[]]>([
+    ["a failed job", {}, ["Retry", "Delete"]],
+    ["a completed job", { status: "completed" }, []],
+    ["a dead letter", { status: "submitted", dead_letter: true }, ["Retry"]],
+  ])("the actions of %s", async (_, change, want) => {
     job = { ...job, ...change };
-    deadIDs = dead;
     show();
     await screen.findByRole("tab", { name: "Overview" });
     await waitFor(() => expect(actions()).toEqual(want));
