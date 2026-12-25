@@ -2,8 +2,16 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/modal";
 import { SectionLabel } from "@/components/ui/section-label";
-import { getNodePendingByKey } from "@/sdk/gen/pending-api-pending-operations/pending-api-pending-operations";
-import type { PendingDetail, PendingEntry } from "@/sdk/gen/schemas";
+import { unwrap } from "@/hooks/use-polling";
+import {
+  getNodePending,
+  getNodePendingByKey,
+} from "@/sdk/gen/pending-api-pending-operations/pending-api-pending-operations";
+import type {
+  PendingCollectionResponse,
+  PendingDetail,
+  PendingEntry,
+} from "@/sdk/gen/schemas";
 import { formatLeft } from "@/lib/format";
 
 // useNow is the time, again each second, for a countdown.
@@ -16,25 +24,28 @@ function useNow(): number {
   return now;
 }
 
-// first is the change whose rescue comes first.
-function first(changes: PendingEntry[]): PendingEntry {
-  return [...changes].sort((a, b) =>
-    (a.rescue_at ?? "").localeCompare(b.rescue_at ?? ""),
-  )[0];
-}
-
 // PendingBadge says that a host has changes that wait for the controller's
-// confirm, with the time until the first rescue. It opens the list.
+// confirm, with their count, which the agent gives in its heartbeat. It
+// opens the list, which it reads from the host. No count is an agent that
+// could not read its changes, as the CLI prints unknown.
 export function PendingBadge({
   hostname,
-  changes,
+  count,
 }: {
   hostname: string;
-  changes: PendingEntry[];
+  count?: number;
 }) {
   const [open, setOpen] = useState(false);
-  const now = useNow();
-  if (changes.length === 0) return null;
+  if (count === undefined)
+    return (
+      <Badge
+        variant="muted"
+        title="The agent could not read its changes that wait for the controller's confirm"
+      >
+        pending unknown
+      </Badge>
+    );
+  if (!count) return null;
   return (
     <>
       <button
@@ -42,9 +53,7 @@ export function PendingBadge({
         onClick={() => setOpen(true)}
         title="Changes that wait for the controller's confirm"
       >
-        <Badge variant="pending">
-          pending {formatLeft(first(changes).rescue_at, now)}
-        </Badge>
+        <Badge variant="pending">{count} pending</Badge>
       </button>
       <Modal
         open={open}
@@ -52,10 +61,34 @@ export function PendingBadge({
         title={`Pending changes on ${hostname}`}
         className="max-h-[85vh] max-w-3xl overflow-y-auto"
       >
-        <PendingList hostname={hostname} changes={changes} now={now} />
+        <HostPending hostname={hostname} />
       </Modal>
     </>
   );
+}
+
+// HostPending is the pending changes of a host, which it reads when it
+// opens.
+function HostPending({ hostname }: { hostname: string }) {
+  const now = useNow();
+  const [changes, setChanges] = useState<PendingEntry[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    getNodePending(hostname)
+      .then((res) =>
+        // A host with none answers a row with no job.
+        setChanges(
+          unwrap<PendingCollectionResponse>(
+            res,
+            "Failed to fetch the pending changes",
+          ).results.filter((r) => !!r.job),
+        ),
+      )
+      .catch((err: Error) => setError(err.message));
+  }, [hostname]);
+  if (error) return <p className="text-xs text-status-error">{error}</p>;
+  if (!changes) return <p className="text-xs text-text-muted">Loading</p>;
+  return <PendingList hostname={hostname} changes={changes} now={now} />;
 }
 
 // PendingList is each pending change of a host, as osapi client node pending

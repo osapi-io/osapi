@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,8 @@ import (
 	loadMocks "github.com/osapi-io/osapi/internal/provider/node/load/mocks"
 	memProv "github.com/osapi-io/osapi/internal/provider/node/memory"
 	memoryMocks "github.com/osapi-io/osapi/internal/provider/node/memory/mocks"
+	"github.com/osapi-io/osapi/internal/rescue"
+	rescueMocks "github.com/osapi-io/osapi/internal/rescue/mocks"
 	processMocks "github.com/osapi-io/osapi/internal/telemetry/process/mocks"
 	"github.com/osapi-io/osapi/pkg/sdk/types"
 )
@@ -398,6 +401,63 @@ func (s *HeartbeatPublicTestSuite) TestWriteRegistration() {
 						s.False(c.LastTransitionTime.IsZero())
 					}
 				}
+			},
+		},
+		{
+			name: "when the host has pending changes the registration has their count",
+			setup: func() {
+				run := rescueMocks.NewMockRunner(s.mockCtrl)
+				run.EXPECT().RunPrivilegedCmd(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return("", nil)
+				store := rescue.NewAt(memfs.New(), run, rescue.Dir, time.Now)
+				s.Require().NoError(store.Begin(context.Background(), rescue.Change{
+					JobID:    "0f8fad5b-d9cb-469f-a165-70867728950e",
+					RescueAt: time.Now().Add(time.Minute),
+				}))
+				s.testAgent.SetPending(store, time.Minute, nil, "")
+				s.T().Cleanup(func() { s.testAgent.SetPending(nil, 0, nil, "") })
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal(new(1), regs[0].PendingChanges)
+			},
+		},
+		{
+			name: "when the agent cannot read its pending changes the count is absent, not 0",
+			setup: func() {
+				// The directory of the store is a file, so its read fails.
+				fs := memfs.New()
+				s.Require().NoError(fs.MkdirAll(filepath.Dir(rescue.Dir), 0o755))
+				s.Require().NoError(fs.WriteFile(rescue.Dir, []byte("x"), 0o600))
+				store := rescue.NewAt(
+					fs,
+					rescueMocks.NewMockRunner(s.mockCtrl),
+					rescue.Dir,
+					time.Now,
+				)
+				s.testAgent.SetPending(store, time.Minute, nil, "")
+				s.T().Cleanup(func() { s.testAgent.SetPending(nil, 0, nil, "") })
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Nil(regs[0].PendingChanges)
+			},
+		},
+		{
+			name: "when the host has no pending change the count is 0",
+			setup: func() {
+				store := rescue.NewAt(
+					memfs.New(), rescueMocks.NewMockRunner(s.mockCtrl), rescue.Dir, time.Now,
+				)
+				s.testAgent.SetPending(store, time.Minute, nil, "")
+				s.T().Cleanup(func() { s.testAgent.SetPending(nil, 0, nil, "") })
+			},
+			writes: 1,
+			validateFunc: func(regs []job.AgentRegistration, _ time.Time, _ time.Time) {
+				s.Require().Len(regs, 1)
+				s.Equal(new(0), regs[0].PendingChanges)
 			},
 		},
 		{

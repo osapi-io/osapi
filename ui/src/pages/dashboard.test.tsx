@@ -89,11 +89,6 @@ await fake("@/hooks/use-tls", "useTLS", () => ({
   find: () => undefined,
   error: null,
 }));
-await fake("@/hooks/use-pending", "usePending", () => ({
-  rows: [],
-  find: () => [],
-  error: null,
-}));
 await fake(
   "@/hooks/use-pending-admissions",
   "usePendingAdmissions",

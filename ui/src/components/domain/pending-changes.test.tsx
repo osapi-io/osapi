@@ -17,11 +17,16 @@ let answer: { status: number; data: { results: unknown[] } } = {
   status: 200,
   data: { results: [detail] },
 };
+// list is the answer of the pending changes of the host.
+let list: { status: number; data: unknown } = {
+  status: 200,
+  data: { results: [] },
+};
 void mock.module(
   "@/sdk/gen/pending-api-pending-operations/pending-api-pending-operations",
   () => ({
     getNodePendingByKey: async () => answer,
-    getNodePending: async () => ({ status: 200, data: { results: [] } }),
+    getNodePending: async () => list,
   }),
 );
 
@@ -57,19 +62,29 @@ describe("left", () => {
 
 describe("PendingBadge", () => {
   test("shows nothing for a host with no pending change", () => {
-    const { container } = render(
-      <PendingBadge hostname="web-1" changes={[]} />,
-    );
+    const { container } = render(<PendingBadge hostname="web-1" count={0} />);
     expect(container.textContent).toBe("");
   });
-  test("counts down to the first rescue and opens the list", () => {
-    render(<PendingBadge hostname="web-1" changes={[change]} />);
-    const badge = screen.getByText(/^pending 1m/);
-    fireEvent.click(badge);
+  test("says unknown when the agent could not read its changes", () => {
+    const { container } = render(<PendingBadge hostname="web-1" />);
+    expect(container.textContent).toBe("pending unknown");
+  });
+  test("shows the count and opens the list that it reads from the host", async () => {
+    list = {
+      status: 200,
+      data: { results: [change, { hostname: "web-1", status: "ok" }] },
+    };
+    render(<PendingBadge hostname="web-1" count={1} />);
+    fireEvent.click(screen.getByText("1 pending"));
     expect(screen.getByText("Pending changes on web-1")).toBeDefined();
-    expect(
-      screen.getByText("update /etc/netplan/osapi-dns.yaml"),
-    ).toBeDefined();
+    await waitFor(() => screen.getByText("update /etc/netplan/osapi-dns.yaml"));
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+  });
+  test("says why the list could not be read", async () => {
+    list = { status: 403, data: { error: "the token cannot read pending" } };
+    render(<PendingBadge hostname="web-1" count={2} />);
+    fireEvent.click(screen.getByText("2 pending"));
+    await waitFor(() => screen.getByText("the token cannot read pending"));
   });
 });
 

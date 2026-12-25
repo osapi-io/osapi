@@ -132,6 +132,11 @@ type AgentInfo struct {
 	// Package manager.
 	PackageMgr string `json:"package_mgr,omitempty"`
 
+	// The number of the changes on the host that wait for the controller's
+	// confirm, which osapi client node pending list shows: 0 when the host has
+	// none. Absent when the agent could not read them.
+	PendingChanges int `json:"pending_changes,omitempty"`
+
 	// Name of the interface used for the default route.
 	PrimaryInterface string `json:"primary_interface,omitempty"`
 

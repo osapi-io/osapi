@@ -1427,6 +1427,31 @@ func (s *AgentPublicTestSuite) TestGetAgent() {
 			},
 		},
 		{
+			name:   "when the registration has pending changes the info has their count",
+			target: "abc123",
+			setupClient: func() *client.Client {
+				entry := jobmocks.NewMockKeyValueEntry(s.mockCtrl)
+				entry.EXPECT().Value().Return([]byte(
+					`{"machine_id":"abc123","hostname":"server1","pending_changes":2}`,
+				))
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "registry", "agents.abc123").
+					Return(entry, nil)
+				s.mockNATSClient.EXPECT().
+					KVGet(gomock.Any(), "state", "drain.abc123").
+					Return(nil, jetstream.ErrKeyNotFound)
+				s.mockNATSClient.EXPECT().
+					KVKeys(gomock.Any(), "state", "timeline.abc123.>").
+					Return([]string{}, nil)
+
+				return s.newClientWithAllKVs("registry", "", "state")
+			},
+			validateFunc: func(info *job.AgentInfo) {
+				s.Require().NotNil(info)
+				s.Equal(new(2), info.PendingChanges)
+			},
+		},
+		{
 			name:   "when unmarshal fails on direct lookup returns error",
 			target: "abc123",
 			setupClient: func() *client.Client {

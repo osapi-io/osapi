@@ -24,9 +24,9 @@ The command prints:
 ```ansi
 $ osapi client agent list
 [1;38;2;0;213;255mAgents (2):[0m
-  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mMACHINE ID                        [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mCONDITIONS  [0m[38;2;10;143;176mLABELS     [0m[38;2;10;143;176mAGE     [0m[38;2;10;143;176mLOAD            [0m[38;2;10;143;176mOS                    [0m[38;2;10;143;176mVERSION  [0m[38;2;10;143;176mFIPS  [0m[38;2;10;143;176mNATS[0m
-  [1mweb-01[0m    [38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5[0m  [38;2;103;234;147mReady[0m     [38;2;138;138;138m-[0m           group:web  [38;2;138;138;138m2d 3h[0m   0.32 0.28 0.25  Ubuntu 24.04 debian   v1.4.0   off   nats-1 192.0.2.11:4222
-  [1mdb-01[0m     [38;2;138;138;138m[0m                                  [38;5;222mDraining[0m  [38;2;138;138;138m-[0m                      [38;2;138;138;138m1h 30m[0m  1.12 0.94 0.88  Rocky Linux 9.4 rhel  v1.4.0
+  [38;2;10;143;176mHOSTNAME  [0m[38;2;10;143;176mMACHINE ID                        [0m[38;2;10;143;176mSTATE     [0m[38;2;10;143;176mCONDITIONS  [0m[38;2;10;143;176mLABELS     [0m[38;2;10;143;176mAGE     [0m[38;2;10;143;176mLOAD            [0m[38;2;10;143;176mOS                    [0m[38;2;10;143;176mVERSION  [0m[38;2;10;143;176mFIPS  [0m[38;2;10;143;176mPENDING  [0m[38;2;10;143;176mNATS[0m
+  [1mweb-01[0m    [38;2;138;138;138md530664edc1c431eb5ef1e9dfd6617a5[0m  [38;2;103;234;147mReady[0m     [38;2;138;138;138m-[0m           group:web  [38;2;138;138;138m2d 3h[0m   0.32 0.28 0.25  Ubuntu 24.04 debian   v1.4.0   off   1        nats-1 192.0.2.11:4222
+  [1mdb-01[0m     [38;2;138;138;138m[0m                                  [38;5;222mDraining[0m  [38;2;138;138;138m-[0m                      [38;2;138;138;138m1h 30m[0m  1.12 0.94 0.88  Rocky Linux 9.4 rhel  v1.4.0         0
 
   [38;2;138;138;138mtrace 26e448c9dbe1c4a8d216a98c675079c9[0m
 ```
@@ -58,6 +58,7 @@ With `--json`, the API's response:
       "fips": "off",
       "fips_mode": "off",
       "fips_approved": false,
+      "pending_changes": 1,
       "crypto": {
         "go": "go1.27.3",
         "module": "v1.0.0",
@@ -145,6 +146,7 @@ With `--json`, the API's response:
         "family": "rhel"
       },
       "version": "v1.4.0",
+      "pending_changes": 0,
       "registered_at": "2026-01-15T09:59:52Z"
     }
   ],

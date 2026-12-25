@@ -68,6 +68,8 @@ export interface AgentInfo {
   os_info?: OSInfoResponse;
   /** Package manager. */
   package_mgr?: string;
+  /** The number of the changes on the host that wait for the controller's confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them. */
+  pending_changes?: number;
   /** Name of the interface used for the default route. */
   primary_interface?: string;
   /** When the agent last refreshed its heartbeat. */

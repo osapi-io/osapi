@@ -64,6 +64,7 @@ var (
 		FIPS:             "off",
 		FIPSMode:         types.FIPSOff,
 		FIPSApproved:     &sampleNotApproved,
+		PendingChanges:   new(1),
 		Crypto:           &sampleCrypto,
 		NATS: &natsconn.Connection{
 			Configured: []string{"tls://nats.example.com:4222"},
@@ -82,6 +83,8 @@ var (
 		LoadAverage:  &LoadAverageResponse{OneMin: 1.12, FiveMin: 0.94, FifteenMin: 0.88},
 		OSInfo:       &OSInfoResponse{Distribution: "Rocky Linux", Version: "9.4", Family: "rhel"},
 		Version:      "v1.4.0",
+		// 0: the host has none. Absent is an agent that could not read them.
+		PendingChanges: new(0),
 	}
 
 	sampleList = ListAgentsResponse{Items: []Info{sampleWeb01, sampleDB01}, TotalItems: 2}

@@ -160,11 +160,13 @@ pending change:
 The rescue comes 90 s after the change, or after `agent.pending.rescue_after`.
 `--rescue-after` on a write sets the time for that change, from 15s to 10m.
 `osapi client node pending list` shows each change that waits, and
-`osapi client node pending get --job <job>` shows what its rescue does. The
-dashboard shows a `pending` badge with the countdown on the card of the host. A
-file status of a pending change is `pending`, not `drifted`. A reboot during the
-wait rolls each pending change back: `osapi install` adds
-`osapi-rescue-boot.service`, which runs `osapi agent rescue --all` at boot.
+`osapi client node pending get --job <job>` shows what its rescue does.
+`osapi client agent list` and the Agents page show the number of changes that
+wait on each host, or `unknown` when the agent cannot read them. The badge on
+the page opens each change, with the time until its rescue. A file status of a
+pending change is `pending`, not `drifted`. A reboot during the wait rolls each
+pending change back: `osapi install` adds `osapi-rescue-boot.service`, which
+runs `osapi agent rescue --all` at boot.
 
 While a file has a pending change, a second change to it from another job does
 not run. The same change again changes nothing and waits for the first change:

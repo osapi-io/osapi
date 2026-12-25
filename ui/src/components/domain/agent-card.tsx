@@ -20,14 +20,12 @@ import { MemoryBar } from "@/components/domain/memory-bar";
 import { NATSServer } from "@/components/domain/nats-server";
 import { Timeline } from "@/components/domain/timeline";
 import { useAuth } from "@/hooks/use-auth";
-import { usePending } from "@/hooks/use-pending";
 import { useTimeline } from "@/hooks/use-timeline";
 import { formatAgeSince, shortVersion } from "@/lib/format";
 import { Monitor, Clock, Cpu, Pause, Play, Loader2 } from "lucide-react";
 import type {
   AgentInfo,
   ComponentEntry,
-  PendingEntry,
   PKITLSSection,
 } from "@/sdk/gen/schemas";
 import { useStatus } from "@/hooks/use-status";
@@ -42,8 +40,6 @@ interface AgentCardProps {
   controllerVersion?: string;
   // tls is the agent's TLS section, which its summary opens.
   tls?: PKITLSSection;
-  // changes are the host's changes that wait for the controller's confirm.
-  changes?: PendingEntry[];
   onRefresh?: () => void;
 }
 
@@ -80,7 +76,6 @@ export function AgentCard({
   components,
   controllerVersion,
   tls,
-  changes,
   onRefresh,
 }: AgentCardProps) {
   const { canCall } = useAuth();
@@ -120,7 +115,10 @@ export function AgentCard({
           </TextLink>
         </CardTitle>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          <PendingBadge hostname={agent.hostname} changes={changes ?? []} />
+          <PendingBadge
+            hostname={agent.hostname}
+            count={agent.pending_changes}
+          />
           {shownState && shownState !== AgentState.Ready ? (
             <Badge
               variant={pending ? "pending" : statusColor.variant(shownState)}
@@ -373,7 +371,6 @@ export function AgentGrid({
   tls?: (hostname: string) => PKITLSSection | undefined;
   onRefresh?: () => void;
 }) {
-  const pending = usePending();
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
       {agents.map((a) => (
@@ -387,7 +384,6 @@ export function AgentGrid({
           }
           controllerVersion={controllerVersion}
           tls={tls?.(a.hostname)}
-          changes={pending.find(a.hostname)}
           onRefresh={onRefresh}
         />
       ))}
