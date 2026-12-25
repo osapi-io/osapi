@@ -98,8 +98,8 @@ const (
 // attention, red for wrong. The key is the whole cell or its first word,
 // lowercased, so "ok nats://localhost:4222" and "Ready" both match, and a
 // verdict of several words has its own tone. A word
-// that is not here is plain, such as requeue, the outcome of a reconcile
-// that waits in normal work. An ended reconcile is red: it does not run
+// that is not here is plain. A requeue is amber, as pending is: the
+// reconcile runs again soon. An ended reconcile is red: it does not run
 // again until its key changes, so a person must act on it. The catalog
 // endpoint serves this map to the UI, so a page and a terminal show a word
 // in the same color.
@@ -128,6 +128,8 @@ var StatusTones = map[string]string{
 	"partial_failure": ToneWarn,
 	"degraded":        ToneWarn,
 	"unknown":         ToneWarn,
+	"requeue":         ToneWarn,
+	"soon":            ToneWarn,
 	"err":             ToneErr,
 	"error":           ToneErr,
 	"failed":          ToneErr,
@@ -138,6 +140,7 @@ var StatusTones = map[string]string{
 	"revoked":         ToneErr,
 	"refused":         ToneErr,
 	"ended":           ToneErr,
+	"expired":         ToneErr,
 	// The verdicts of a use of crypto, whole: two start with approved.
 	strings.ToLower(cryptoreport.VerdictApproved):    ToneOK,
 	strings.ToLower(cryptoreport.VerdictNotOnlyMode): ToneWarn,

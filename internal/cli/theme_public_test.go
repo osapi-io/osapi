@@ -389,7 +389,7 @@ func (suite *ThemePublicTestSuite) TestStatus() {
 				suite.Equal(cli.OKStyle.Render("done"), cli.RenderStatus("done"))
 				suite.Equal(cli.ErrStyle.Render("error"), cli.RenderStatus("error"))
 				suite.Equal(cli.ErrStyle.Render("ended"), cli.RenderStatus("ended"))
-				suite.Equal(cli.ValueStyle.Render("requeue"), cli.RenderStatus("requeue"))
+				suite.Equal(cli.WarnStyle.Render("requeue"), cli.RenderStatus("requeue"))
 				suite.Equal(cli.WarnStyle.Render("paused"), cli.RenderStatus("paused"))
 			},
 		},
@@ -467,7 +467,10 @@ func (suite *ThemePublicTestSuite) TestToneOf() {
 		{name: "a word that needs attention", cell: "Draining", want: cli.ToneWarn},
 		{name: "the warn tone is its own word", cell: "warn", want: cli.ToneWarn},
 		{name: "a wrong word, the first of the cell", cell: "error nats down", want: cli.ToneErr},
-		{name: "a word with no tone", cell: "requeue", want: ""},
+		{name: "a word with no tone", cell: "removed", want: ""},
+		{name: "a requeue runs again soon", cell: "requeue", want: cli.ToneWarn},
+		{name: "a certificate that expires soon", cell: "soon", want: cli.ToneWarn},
+		{name: "a certificate that expired", cell: "expired", want: cli.ToneErr},
 		{
 			name: "a verdict whole, not by its first word",
 			cell: cryptoreport.VerdictNotOnlyMode,
