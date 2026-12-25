@@ -263,6 +263,7 @@ func buildAgentInfo(
 		ServiceMgr:        a.ServiceMgr,
 		PackageMgr:        a.PackageMgr,
 		PrimaryInterface:  a.PrimaryInterface,
+		PendingChanges:    a.PendingChanges,
 		State:             job.EffectiveState(a.State, false),
 		KeyStored:         &keyStored,
 		Verified:          &verified,

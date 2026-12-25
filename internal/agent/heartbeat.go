@@ -154,6 +154,13 @@ func (a *Agent) writeRegistration(
 	if a.loops != nil {
 		reg.Loops = a.loops.Loops()
 	}
+	// A store that the agent cannot read leaves the count absent, not 0.
+	if a.pending != nil {
+		if changes, err := a.pending.List(); err == nil {
+			n := len(changes)
+			reg.PendingChanges = &n
+		}
+	}
 
 	if info, err := a.hostProvider.GetOSInfo(ctx); err == nil {
 		info.Family = detectFn()

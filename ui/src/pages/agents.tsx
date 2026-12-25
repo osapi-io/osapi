@@ -11,7 +11,6 @@ import { useAgents } from "@/hooks/use-agents";
 import { useAuth } from "@/hooks/use-auth";
 import { useHealth } from "@/hooks/use-health";
 import { useTLS } from "@/hooks/use-tls";
-import { usePending } from "@/hooks/use-pending";
 import { formatAgeSince } from "@/lib/format";
 import { patchParams } from "@/lib/search-params";
 import { AgentState, type AgentInfo } from "@/sdk/gen/schemas";
@@ -28,7 +27,6 @@ const dash = <span className="text-text-muted">-</span>;
 export function Agents() {
   const { canCall } = useAuth();
   const { agents, error, loading, refresh } = useAgents();
-  const pending = usePending();
   const health = useHealth();
   const tls = useTLS();
   const [params, setParams] = useSearchParams();
@@ -172,10 +170,7 @@ export function Agents() {
           cell: (a) => (
             // The badge opens the pending changes, not the agent.
             <span onClick={(e) => e.stopPropagation()}>
-              <PendingBadge
-                hostname={a.hostname}
-                changes={pending.find(a.hostname)}
-              />
+              <PendingBadge hostname={a.hostname} count={a.pending_changes} />
             </span>
           ),
         },

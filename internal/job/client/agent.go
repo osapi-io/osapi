@@ -482,6 +482,7 @@ func agentInfoFromRegistration(
 		ControllerKeyNext: reg.ControllerKeyNext,
 		NATSCertNext:      reg.NATSCertNext,
 		MissingPrograms:   reg.MissingPrograms,
+		PendingChanges:    reg.PendingChanges,
 		Conditions:        reg.Conditions,
 		State:             reg.State,
 		Fingerprint:       reg.Fingerprint,

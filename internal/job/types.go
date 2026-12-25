@@ -478,6 +478,10 @@ type AgentRegistration struct {
 	// MissingPrograms are the programs that the agent's behaviors declare
 	// and that the host lacks.
 	MissingPrograms []string `json:"missing_programs,omitempty"`
+	// PendingChanges is the number of the changes on the host that wait for
+	// the controller's confirm, as pending list reads them, or nil when the
+	// agent could not read them.
+	PendingChanges *int `json:"pending_changes,omitempty"`
 	// Process holds process-level resource usage.
 	Process *ProcessMetrics `json:"process,omitempty"`
 	// Conditions contains the evaluated node conditions.
@@ -555,6 +559,9 @@ type AgentInfo struct {
 	// MissingPrograms are the programs that the agent's behaviors declare
 	// and that the host lacks.
 	MissingPrograms []string `json:"missing_programs,omitempty"`
+	// PendingChanges is the number of the changes on the host that wait for
+	// the controller's confirm, or nil when the agent could not read them.
+	PendingChanges *int `json:"pending_changes,omitempty"`
 	// Architecture is the CPU architecture (e.g., x86_64, aarch64).
 	Architecture string `json:"architecture,omitempty"`
 	// KernelVersion is the kernel version string.

@@ -245,6 +245,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				}},
 				Facts:           map[string]any{"rack": "a1"},
 				MissingPrograms: []string{"chronyc"},
+				PendingChanges:  new(2),
 				State:           types.AgentDraining,
 				Conditions: []job.Condition{{
 					Type: "HighLoad", Status: true, Reason: "load", LastTransitionTime: at,
@@ -288,6 +289,7 @@ func (s *MethodsPublicTestSuite) TestBuildAgentInfo() {
 				s.Equal(100, got.Routes[0].Metric)
 				s.Equal(map[string]any{"rack": "a1"}, got.Facts)
 				s.Equal([]string{"chronyc"}, got.MissingPrograms)
+				s.Equal(new(2), got.PendingChanges)
 				s.Equal(types.AgentDraining, got.State)
 				s.Equal(
 					[]agent.NodeCondition{

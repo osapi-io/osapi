@@ -32,6 +32,7 @@ $ osapi client agent get --hostname web-01
   [38;2;176;48;176mFIPS:[0m               off
   [38;2;176;48;176mFIPS mode:[0m          off
   [38;2;176;48;176mFIPS approved:[0m      no
+  [38;2;176;48;176mPending:[0m            1
   [38;2;176;48;176mLast seen:[0m          8s
   [38;2;176;48;176mUptime:[0m             2 days, 3 hours
   [38;2;176;48;176mArchitecture:[0m       amd64
@@ -110,6 +111,7 @@ With `--json`, the API's response:
   "fips": "off",
   "fips_mode": "off",
   "fips_approved": false,
+  "pending_changes": 1,
   "crypto": {
     "go": "go1.27.3",
     "module": "v1.0.0",

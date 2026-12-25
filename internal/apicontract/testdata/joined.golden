@@ -217,6 +217,7 @@ schema AgentInfo.nats = NATSConnection
 schema AgentInfo.nats_cert_next = string
 schema AgentInfo.os_info = OSInfoResponse
 schema AgentInfo.package_mgr = string
+schema AgentInfo.pending_changes = integer
 schema AgentInfo.primary_interface = string
 schema AgentInfo.registered_at = string/date-time
 schema AgentInfo.routes = [RouteResponse]

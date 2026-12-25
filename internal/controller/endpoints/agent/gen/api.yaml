@@ -152,6 +152,10 @@ components:
           description: Package manager.
           example: apt
           type: string
+        pending_changes:
+          description: 'The number of the changes on the host that wait for the controller''s confirm, which osapi client node pending list shows: 0 when the host has none. Absent when the agent could not read them.'
+          example: 1
+          type: integer
         primary_interface:
           description: Name of the interface used for the default route.
           example: eth0
